@@ -152,7 +152,7 @@ kept_boards(const std::filesystem::path& file) {
     if (!std::filesystem::exists(file, error)) {
         return {};
     }
-    BoardList list = parse_boards(read_text(file));
+    const BoardList list = parse_boards(read_text(file));
     return list.why.empty() ? list : BoardList{};
 }
 

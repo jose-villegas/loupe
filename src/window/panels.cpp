@@ -193,6 +193,28 @@ draw_start(const Library& library, const std::string& refusal, Start& start) {
     scene_list("Recent", library.recent, [](const std::filesystem::path& scene) { return utf8(scene); }, start);
 }
 
+namespace {
+
+// A board plugged in here: View, disabled saying why when it is held, and where it is.
+void
+board_row(const Board& board, bool disabled, Attach& attach) {
+    ImGui::PushID(board.id.c_str());
+    ImGui::BeginDisabled(disabled);
+    if (ImGui::Button("View")) {
+        attach.view = board.id;
+    }
+    ImGui::EndDisabled();
+    if (!board.busy.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("%s", board.busy.c_str());
+    }
+    const std::string where = std::format("{}  {}{}", board.id, board.port, holder_text(board));
+    flow(text_width(where.c_str()));
+    ImGui::TextWrapped("%s", where.c_str());
+    ImGui::PopID();
+}
+
+} // namespace
+
 void
 draw_attach(Attach& attach) {
     ImGui::SeparatorText("Boards");
@@ -214,19 +236,7 @@ draw_attach(Attach& attach) {
     const bool reserving = attach.reserving.valid();
     const BoardRows rows = board_rows(attach.list);
     for (const Board* board : rows.here) {
-        ImGui::PushID(board->id.c_str());
-        ImGui::BeginDisabled(!recordable(*board, !attach.lock_token.empty()) || reserving);
-        if (ImGui::Button("View")) {
-            attach.view = board->id;
-        }
-        ImGui::EndDisabled();
-        if (!board->busy.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            ImGui::SetTooltip("%s", board->busy.c_str());
-        }
-        const std::string where = std::format("{}  {}{}", board->id, board->port, holder_text(*board));
-        flow(text_width(where.c_str()));
-        ImGui::TextWrapped("%s", where.c_str());
-        ImGui::PopID();
+        board_row(*board, !recordable(*board, !attach.lock_token.empty()) || reserving, attach);
     }
     if (!rows.elsewhere.empty() && ImGui::TreeNode("elsewhere", "not here (%zu)", rows.elsewhere.size())) {
         // A tree row cannot wrap: the heading stays short, and this line says what it holds.

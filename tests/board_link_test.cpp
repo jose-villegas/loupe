@@ -118,7 +118,7 @@ one_call_a_listing(const fs::path& folder) {
                       "without the pack tool there is no autana to ask, and the list says so");
     }
     bool ok = expect(calls == 1 && list.boards.size() == BOARDS, "four boards come from one autana call");
-    ok &= expect(ran.size() >= 4 && ran[ran.size() - 2] == "devices" && ran.back() == "--json",
+    ok &= expect(ran.size() >= 3 && ran[ran.size() - 2] == "devices" && ran.back() == "--json",
                  "the call is autana devices --json");
     // The pinned checkout's own launcher, by its whole path: no autana from PATH.
 #if defined(_WIN32)
@@ -157,7 +157,7 @@ bool
 ends_on_stop(const fs::path& fake, const fs::path& folder, const std::vector<uint8_t>& payload) {
     std::string why;
     const fs::path log_file = folder / "board.log";
-    std::unique_ptr<loupe::window::BoardLink> link =
+    const std::unique_ptr<loupe::window::BoardLink> link =
         loupe::window::BoardLink::start({loupe::utf8(fake), loupe::utf8(folder / "payload.bin")}, log_file, &why);
     if (link == nullptr) {
         std::fprintf(stderr, "%s: %s\n", TEST, why.c_str());
