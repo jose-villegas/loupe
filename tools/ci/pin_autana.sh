@@ -1,5 +1,5 @@
 #!/bin/sh
-# Commits AUTANA_SHA as the autana pin along with the downloaded doc pictures.
+# Commits the downloaded doc pictures only when the autana pin moves to AUTANA_SHA.
 # Run from Loupe's root after replacing docs/shots/*.png with the nightly's
 # pictures. RUN_URL names the run that tested the pin. If main has moved,
 # the next nightly tries again. Sets the pushed output only after a push.
@@ -9,6 +9,12 @@ set -eu
 sha=$1
 run_url=$2
 
+pin=$(git rev-parse HEAD:third_party/autana)
+if [ "$pin" = "$sha" ]; then
+    echo "pin already at $sha"
+    exit 0
+fi
+
 git update-index --cacheinfo "160000,$sha,third_party/autana"
 git add -- docs/shots
 unexpected=$(git diff --cached --name-only --no-renames -- . \
@@ -17,11 +23,6 @@ if [ -n "$unexpected" ]; then
     printf '::error::Unexpected paths staged for the autana pin:\n%s\n' "$unexpected" >&2
     exit 1
 fi
-if git diff --cached --quiet; then
-    echo "pin already at $sha"
-    exit 0
-fi
-
 short=$(printf '%.9s' "$sha")
 git -c user.name='github-actions[bot]' \
     -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
