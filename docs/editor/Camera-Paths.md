@@ -13,8 +13,7 @@ While a path differs from the one the pack was built with, the camera flies
 the edited path on every frame, and lands back on its clip when the path is
 the pack's again. Save writes each changed path with `scene_edit.py set-keys`,
 which keeps the file's comments and each kept key's lines, then runs the bake
-check. A path a bake reads, such as one a probe fit samples, asks before the
-first edit. A path from a `.glb` clip is shown, not edited.
+check. A path from a `.glb` clip is shown, not edited.
 
 | | |
 |---|---|
@@ -24,5 +23,3 @@ first edit. A path from a `.glb` clip is shown, not edited.
 | Free view, flown back from the scene's camera so the whole tour is in sight | Key 3's eye moved: the curve bends to it, and the change is unsaved |
 | ![Through the tour at 18 s, the path as packed](../shots/tour-before.png) | ![Through the tour at 18 s, key 3 moved](../shots/tour-after.png) |
 | Through the tour at 18 s, on the path the pack was built with | The same frame with key 3's eye moved: the camera flies the edited path |
-| ![Bistro's camera selected: the bake warning](../shots/bake-warning.png) | |
-| Bistro's street path, which a bake reads: the Inspector asks before the first edit | |
