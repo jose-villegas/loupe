@@ -15,9 +15,10 @@ The Linux build is made on Ubuntu 24.04 with GCC's runtime linked in, so it
 needs only glibc 2.39 or newer, X11 or Wayland, and a Vulkan driver.
 
 The [main build](https://github.com/jose-villegas/loupe/releases/tag/main-build)
-pre-release holds the same downloads built from the latest push to `main`,
-named `main` in place of the version (`loupe-main-windows-portable.zip`), so
-its links stay the same.
+pre-release holds the downloads built from Loupe's `main` with its autana
+pin. A green nightly can move that pin to the autana commit it tested and
+republish the downloads. The files use `main` in place of the version
+(`loupe-main-windows-portable.zip`), so the links stay the same.
 
 About, on the window's menu bar, or `loupe --version`, names the build:
 

@@ -36,8 +36,11 @@ The preset's test step (`ctest --preset default`) builds the packs it opens with
 | `path_save` | on a copy of the tour's keys with comments added, a moved eye, an added and a deleted key change only their own lines and the comments stay; a path that would not build is refused with the file unchanged; a delete undone after a save saves again with each comment above its key |
 | `include_gate` | only `src/engine/autana.hpp` includes autana's engine headers; autana's packages, below the engine, are open to every file |
 
-CI runs them on Linux and Windows at the pinned autana on every pull request,
-and nightly against autana's `main`, keeping one issue open while that fails.
+CI runs them on Linux and Windows at the autana pin on every pull request.
+The nightly resolves autana's `main` once and tests that commit on both
+systems. It redraws the doc pictures on Linux. A green run on Loupe's `main`
+commits the tested pin and any changed pictures together. One issue stays
+open while the nightly build fails.
 
 The pictures of the window in these docs, `docs/shots`, are drawn by Loupe
 itself: each recipe in `tests/stories/doc_shots` opens its scene, clicks and

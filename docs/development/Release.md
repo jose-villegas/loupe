@@ -13,7 +13,9 @@ request and nightly run builds and smoke-tests the downloads the same way,
 without publishing them. A tag `v<version>-rc.1` publishes a pre-release whose
 files and `--version` still name `<version>`.
 
-Every push to `main` builds the same downloads with `-DLOUPE_CHANNEL=Main` and
-puts them on the `main-build` pre-release (`tools/ci/publish_main.sh`): the tag
-moves to the pushed commit, the files are replaced under the same names and the
-notes list the pull requests since the latest release.
+A push to `main` or a direct dispatch of `build.yml` on `main` builds the
+downloads with `-DLOUPE_CHANNEL=Main` and puts them on the `main-build`
+pre-release (`tools/ci/publish_main.sh`). The tag moves to the built commit,
+the files keep their names, and the notes list the pull requests since the
+latest release. After a green nightly moves the autana pin on `main`, it
+dispatches `build.yml` to republish `main-build` with that pin.
