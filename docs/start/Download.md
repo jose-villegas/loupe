@@ -45,13 +45,26 @@ follows; each copy starts on its own channel, and a local build never updates.
 | Official releases | the latest release, when its version is higher than this copy's |
 | Main builds | the main build, when it is of another commit than this copy |
 
-Each time the window opens, Loupe asks GitHub once, in the background. A newer
-build is downloaded and checked against GitHub's SHA-256 digest of the file,
-then kept in Loupe's settings folder (`%APPDATA%\autana\loupe` or
-`~/.local/share/autana/loupe`) until the window closes. Then it takes this
-copy's place: a portable copy's files are replaced, the running `loupe` renamed
-aside until the next start; an installed copy runs the new setup silently,
-which asks Windows for permission once. The next start's About says what it was
-updated to. It downloads and unpacks with the system's own `curl` and `tar`,
-nothing ever pops up, and every step is logged to the Console and `loupe.log` in
-the settings folder. Runs with `-o`, `--video` or `--ticks` never update.
+Each time the window opens, and when About's **Check now** is pressed, Loupe
+asks GitHub in the background. A newer build is downloaded, checked against
+GitHub's SHA-256 digest of the file and kept in Loupe's settings folder
+(`%APPDATA%\autana\loupe` or `~/.local/share/autana/loupe`).
+
+About shows where it stands: checking, up to date, downloading, ready or failed
+with its reason. While a build is ready, the menu bar's item reads
+**About (update ready)**, and About's **Restart to update** closes Loupe,
+then puts it in and starts it:
+
+| Copy | Restart to update |
+|---|---|
+| Portable | its files are replaced, the running `loupe` renamed aside until the next start, and the new `loupe` started |
+| Installed | the new setup runs silently, asking Windows for permission once, and starts Loupe when done |
+
+A build never restarted for stays ready; closing the window leaves this copy as
+it is. The next start's About says what it was updated to. Loupe downloads and
+unpacks with the system's own `curl` and `tar`, nothing ever pops up, and every
+step is logged to the Console and `loupe.log` in the settings folder.
+
+![About with a main build ready: Check now and Restart to update](../shots/about.png)
+
+Runs with `-o`, `--video` or `--ticks` never update.
