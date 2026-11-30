@@ -4,6 +4,7 @@
 #include <format>
 #include <utility>
 
+#include "imgui_internal.h"
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "window/fonts.hpp"
@@ -101,12 +102,14 @@ apply_filter(ProjectView& view) {
     view.filtered_for = view.filter.InputBuf;
 }
 
-// A folder's row, `name` its ID, its icon open or closed as the node is
-// (`opened` when the caller set it open this frame); whether it is open.
+// A folder's row, `name` its ID, open when `force_open`; its icon open or
+// closed as the node is, read as TreeNodeEx reads it; whether it is open.
 bool
-folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool opened) {
-    const int default_open = (flags & ImGuiTreeNodeFlags_DefaultOpen) != 0 ? 1 : 0;
-    const bool open = opened || ImGui::GetStateStorage()->GetInt(ImGui::GetID(name.c_str()), default_open) != 0;
+folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open) {
+    if (force_open) {
+        ImGui::SetNextItemOpen(true);
+    }
+    const bool open = ImGui::TreeNodeUpdateNextOpen(ImGui::GetID(name.c_str()), flags);
     return ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", open ? icon::FOLDER_OPEN : icon::FOLDER, name.c_str());
 }
 
@@ -148,9 +151,6 @@ draw_folder(ProjectView& view, const Folder& folder, ProjectAsk& ask) {
     for (const Folder& sub : folder.folders) {
         if (!sub.shown) {
             continue;
-        }
-        if (filtering) {
-            ImGui::SetNextItemOpen(true);
         }
         if (folder_node(sub.name, ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth, filtering)) {
             draw_folder(view, sub, ask);
@@ -204,9 +204,6 @@ draw_project(ProjectView& view) {
         const Folder& root = view.roots[i];
         // Two roots may share a folder name: each keeps its own IDs and open state.
         ImGui::PushID(static_cast<int>(i));
-        if (view.filter.IsActive()) {
-            ImGui::SetNextItemOpen(true);
-        }
         if (folder_node(root.name, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
                         view.filter.IsActive())) {
             draw_folder(view, root, ask);

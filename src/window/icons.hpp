@@ -1,6 +1,7 @@
 // The icons the panels draw, Lucide's (assets/fonts/lucide.ttf, merged into
-// every face by load_fonts()), named by what they stand for: the one file that
-// names a glyph, so no panel writes a codepoint or a Lucide name.
+// every face by load_fonts()), named by what they stand for, and the labels
+// built from them: the one file that names a glyph, so no panel writes a
+// codepoint or a Lucide name.
 #pragma once
 
 #include <array>
@@ -55,54 +56,60 @@ of(project::AssetKind kind) {
 
 } // namespace icon
 
+// The windows' names, which are their IDs.
+namespace name {
+
+constexpr const char VIEWPORT[] = "Viewport";
+constexpr const char OUTLINER[] = "Outliner";
+constexpr const char INSPECTOR[] = "Inspector";
+constexpr const char DEBUGGER[] = "Frame debugger";
+constexpr const char CONSOLE[] = "Console";
+constexpr const char PROJECT[] = "Project";
+constexpr const char ABOUT[] = "About";
+
+} // namespace name
+
+// The strings `parts`, one after another, as one string.
+template <size_t... N>
+consteval std::array<char, (N + ...) - sizeof...(N) + 1>
+joined(const char (&... parts)[N]) {
+    std::array<char, (N + ...) - sizeof...(N) + 1> out{};
+    size_t at = 0;
+    const auto append = [&](const auto& part) {
+        for (size_t i = 0; part[i] != '\0'; i++) {
+            out[at++] = part[i];
+        }
+    };
+    (append(parts), ...);
+    return out;
+}
+
 // `icon`, a space and `text`, as one label.
 template <size_t I, size_t T>
-consteval std::array<char, I + T>
+consteval auto
 labeled(const char (&icon)[I], const char (&text)[T]) {
-    std::array<char, I + T> out{};
-    size_t at = 0;
-    for (size_t i = 0; i + 1 < I; i++) {
-        out[at++] = icon[i];
-    }
-    out[at++] = ' ';
-    for (size_t i = 0; i + 1 < T; i++) {
-        out[at++] = text[i];
-    }
-    return out;
+    return joined(icon, " ", text);
 }
 
 // A window's title: `icon` and `name`, then ###`name`. ImGui hashes only what
 // follows ###, so the window's ID, which docks it and which a story's //name
 // ref finds, is the one a window named `name` alone has.
 template <size_t I, size_t N>
-consteval std::array<char, I + (2 * N) + 2>
+consteval auto
 titled(const char (&icon)[I], const char (&name)[N]) {
-    constexpr char ID[] = "###";
-    std::array<char, I + (2 * N) + 2> out{};
-    const std::array<char, I + N> shown = labeled(icon, name);
-    size_t at = 0;
-    for (size_t i = 0; i + 1 < shown.size(); i++) {
-        out[at++] = shown[i];
-    }
-    for (size_t i = 0; i + 1 < sizeof ID; i++) {
-        out[at++] = ID[i];
-    }
-    for (size_t i = 0; i + 1 < N; i++) {
-        out[at++] = name[i];
-    }
-    return out;
+    return joined(icon, " ", name, "###", name);
 }
 
-// The dock windows' titles.
+// The windows' titles.
 namespace title {
 
-constexpr auto VIEWPORT = titled(icon::VIEWPORT, "Viewport");
-constexpr auto OUTLINER = titled(icon::OUTLINER, "Outliner");
-constexpr auto INSPECTOR = titled(icon::INSPECTOR, "Inspector");
-constexpr auto DEBUGGER = titled(icon::DEBUGGER, "Frame debugger");
-constexpr auto CONSOLE = titled(icon::CONSOLE, "Console");
-constexpr auto PROJECT = titled(icon::PROJECT, "Project");
-constexpr auto ABOUT = titled(icon::ABOUT, "About");
+constexpr auto VIEWPORT = titled(icon::VIEWPORT, name::VIEWPORT);
+constexpr auto OUTLINER = titled(icon::OUTLINER, name::OUTLINER);
+constexpr auto INSPECTOR = titled(icon::INSPECTOR, name::INSPECTOR);
+constexpr auto DEBUGGER = titled(icon::DEBUGGER, name::DEBUGGER);
+constexpr auto CONSOLE = titled(icon::CONSOLE, name::CONSOLE);
+constexpr auto PROJECT = titled(icon::PROJECT, name::PROJECT);
+constexpr auto ABOUT = titled(icon::ABOUT, name::ABOUT);
 
 } // namespace title
 

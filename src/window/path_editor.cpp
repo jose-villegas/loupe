@@ -506,6 +506,7 @@ draw_path_rows(Editor& editor, float column) {
         key_fields(editor, *pick, keys, column);
     }
     const float at = editor::clip_seconds(keys, editor.path.shown_ms);
+    // labeled()'s, at run time, for the time in it.
     if (ImGui::Button(std::format("{} Add key at {:.2f} s", icon::ADD, at).c_str())) {
         (void)add_key(editor, at);
     }

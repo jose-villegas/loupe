@@ -17,7 +17,6 @@ namespace loupe::window {
 
 namespace {
 
-constexpr const char ABOUT[] = "About";
 // Shows or hides the Console, as in Unity.
 constexpr ImGuiKeyChord CONSOLE_KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_C;
 
@@ -95,12 +94,12 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, bool* console) {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {
-        if (ImGui::MenuItemEx("Console", icon::CONSOLE, "Ctrl+Shift+C", *console)) {
+        if (ImGui::MenuItemEx(name::CONSOLE, icon::CONSOLE, "Ctrl+Shift+C", *console)) {
             *console = !*console;
         }
         ImGui::EndMenu();
     }
-    const bool about = ImGui::MenuItem(ABOUT);
+    const bool about = ImGui::MenuItemEx(name::ABOUT, icon::ABOUT);
     ImGui::EndMenuBar();
     return about;
 }
@@ -171,20 +170,25 @@ void
 draw_timeline(const Frames& frames, Timeline& timeline) {
     const int shown = frames.index() - 1;
     const int last = std::max(frames.count() - 1, Frames::FIRST_SEEKABLE);
-    if (ImGui::Button(timeline.playing ? icon::PAUSE : icon::PLAY)) {
+    // One ID, ###play, whichever it shows.
+    static constexpr auto PLAY = joined(icon::PLAY, "###play");
+    static constexpr auto PAUSE = joined(icon::PAUSE, "###play");
+    static constexpr auto BACK = joined(icon::STEP_BACK, "##back");
+    static constexpr auto FORWARD = joined(icon::STEP_FORWARD, "##forward");
+    if (ImGui::Button(timeline.playing ? PAUSE.data() : PLAY.data())) {
         timeline.playing = !timeline.playing;
     }
     ImGui::SetItemTooltip(timeline.playing ? "Pause" : "Play");
     ImGui::SameLine();
     ImGui::BeginDisabled(shown <= Frames::FIRST_SEEKABLE);
-    if (ImGui::Button(icon::STEP_BACK)) {
+    if (ImGui::Button(BACK.data())) {
         timeline.seek_to = shown - 1;
     }
     ImGui::SetItemTooltip("Previous frame");
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(shown >= last);
-    if (ImGui::Button(icon::STEP_FORWARD)) {
+    if (ImGui::Button(FORWARD.data())) {
         timeline.seek_to = shown + 1;
     }
     ImGui::SetItemTooltip("Next frame");
