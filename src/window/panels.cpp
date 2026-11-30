@@ -9,6 +9,7 @@
 #include "imgui_internal.h"
 #include "paths.hpp"
 #include "window/fonts.hpp"
+#include "window/icons.hpp"
 
 namespace loupe::window {
 
@@ -74,14 +75,16 @@ draw_menu_bar(EditMenu& edit, bool* console) {
         return false;
     }
     if (edit.shown && ImGui::BeginMenu("Edit")) {
-        edit.undo = ImGui::MenuItem("Undo", "Ctrl+Z", false, edit.can_undo);
-        edit.redo = ImGui::MenuItem("Redo", "Ctrl+Y", false, edit.can_redo);
+        edit.undo = ImGui::MenuItemEx("Undo", icon::UNDO, "Ctrl+Z", false, edit.can_undo);
+        edit.redo = ImGui::MenuItemEx("Redo", icon::REDO, "Ctrl+Y", false, edit.can_redo);
         ImGui::Separator();
-        edit.save = ImGui::MenuItem("Save", "Ctrl+S", false, edit.can_save);
+        edit.save = ImGui::MenuItemEx("Save", icon::SAVE, "Ctrl+S", false, edit.can_save);
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {
-        ImGui::MenuItem("Console", "Ctrl+Shift+C", console);
+        if (ImGui::MenuItemEx("Console", icon::CONSOLE, "Ctrl+Shift+C", *console)) {
+            *console = !*console;
+        }
         ImGui::EndMenu();
     }
     const bool about = ImGui::MenuItem(ABOUT);
@@ -98,10 +101,10 @@ draw_menu(About& about, EditMenu& edit, bool* console) {
     }
     // Opened outside the menu bar, whose ID scope the modal is not in.
     if (draw_menu_bar(edit, console)) {
-        ImGui::OpenPopup(ABOUT);
+        ImGui::OpenPopup(title::ABOUT.data());
     }
     bool changed = false;
-    if (ImGui::BeginPopupModal(ABOUT, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (ImGui::BeginPopupModal(title::ABOUT.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         {
             // Both lines carry a commit's hash.
             const FontScope mono(FontRole::Mono);
@@ -133,7 +136,7 @@ draw_menu(About& about, EditMenu& edit, bool* console) {
 
 void
 draw_start(const Library& library, const std::string& refusal, Start& start) {
-    if (ImGui::Button("Open...")) {
+    if (ImGui::Button(labeled(icon::OPEN, "Open...").data())) {
         start.browse = true;
     }
     if (!refusal.empty()) {
@@ -148,20 +151,23 @@ void
 draw_timeline(const Frames& frames, Timeline& timeline) {
     const int shown = frames.index() - 1;
     const int last = std::max(frames.count() - 1, Frames::FIRST_SEEKABLE);
-    if (ImGui::Button(timeline.playing ? "Pause" : "Play")) {
+    if (ImGui::Button(timeline.playing ? icon::PAUSE : icon::PLAY)) {
         timeline.playing = !timeline.playing;
     }
+    ImGui::SetItemTooltip(timeline.playing ? "Pause" : "Play");
     ImGui::SameLine();
     ImGui::BeginDisabled(shown <= Frames::FIRST_SEEKABLE);
-    if (ImGui::ArrowButton("back", ImGuiDir_Left)) {
+    if (ImGui::Button(icon::STEP_BACK)) {
         timeline.seek_to = shown - 1;
     }
+    ImGui::SetItemTooltip("Previous frame");
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(shown >= last);
-    if (ImGui::ArrowButton("forward", ImGuiDir_Right)) {
+    if (ImGui::Button(icon::STEP_FORWARD)) {
         timeline.seek_to = shown + 1;
     }
+    ImGui::SetItemTooltip("Next frame");
     ImGui::EndDisabled();
     ImGui::SameLine();
     int picked = shown;

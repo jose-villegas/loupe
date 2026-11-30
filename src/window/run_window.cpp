@@ -28,6 +28,7 @@
 #include "window/files.hpp"
 #include "window/frame_texture.hpp"
 #include "window/gpu.hpp"
+#include "window/icons.hpp"
 #include "window/observer.hpp"
 #include "window/panels.hpp"
 
@@ -36,11 +37,6 @@ namespace loupe {
 namespace {
 
 constexpr const char TITLE[] = "loupe";
-// The scene's panels, docked by lay_out().
-constexpr const char VIEWPORT[] = "Viewport";
-constexpr const char OUTLINER[] = "Outliner";
-constexpr const char INSPECTOR[] = "Inspector";
-constexpr const char DEBUGGER[] = "Frame debugger";
 // The scratch frame autana's close writes (Window::scratch_), and the suffix
 // of the engine's stdout beside it, which the log reads as ENGINE's lines.
 constexpr const char FRAME_BMP[] = "frame.bmp";
@@ -159,10 +155,10 @@ lay_out(ImGuiID dock, ImVec2 size) {
     const ImGuiID left = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, OUTLINER_SHARE, nullptr, &middle);
     const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, INSPECTOR_SHARE, nullptr, &middle);
     const ImGuiID below = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, DEBUGGER_SHARE, nullptr, &middle);
-    ImGui::DockBuilderDockWindow(OUTLINER, left);
-    ImGui::DockBuilderDockWindow(INSPECTOR, right);
-    ImGui::DockBuilderDockWindow(DEBUGGER, below);
-    ImGui::DockBuilderDockWindow(VIEWPORT, middle);
+    ImGui::DockBuilderDockWindow(window::title::OUTLINER.data(), left);
+    ImGui::DockBuilderDockWindow(window::title::INSPECTOR.data(), right);
+    ImGui::DockBuilderDockWindow(window::title::DEBUGGER.data(), below);
+    ImGui::DockBuilderDockWindow(window::title::VIEWPORT.data(), middle);
     ImGui::DockBuilderFinish(dock);
     return middle;
 }
@@ -179,7 +175,7 @@ place_console(ImGuiID viewport_node) {
 
     ImGuiID viewport = viewport_node;
     const ImGuiID console = ImGui::DockBuilderSplitNode(viewport, ImGuiDir_Down, CONSOLE_SHARE, nullptr, &viewport);
-    ImGui::DockBuilderDockWindow(window::CONSOLE, console);
+    ImGui::DockBuilderDockWindow(window::title::CONSOLE.data(), console);
     ImGui::DockBuilderFinish(viewport_node);
 }
 
@@ -234,16 +230,16 @@ draw_shown(Shown& shown, const window::EditMenu& menu, bool* ok) {
     Asked asked;
     const bool was_on = shown.observer.on;
     bool back = false;
-    if (ImGui::Begin(DEBUGGER)) {
+    if (ImGui::Begin(window::title::DEBUGGER.data())) {
         back = draw_debugger(shown, asked);
     }
     ImGui::End();
     bool moved = false;
-    if (ImGui::Begin(VIEWPORT)) {
+    if (ImGui::Begin(window::title::VIEWPORT.data())) {
         moved = draw_viewport(shown);
     }
     ImGui::End();
-    if (ImGui::Begin(OUTLINER)) {
+    if (ImGui::Begin(window::title::OUTLINER.data())) {
         if (shown.editor) {
             window::draw_outliner(*shown.editor);
         } else {
@@ -251,7 +247,7 @@ draw_shown(Shown& shown, const window::EditMenu& menu, bool* ok) {
         }
     }
     ImGui::End();
-    if (ImGui::Begin(INSPECTOR) && shown.editor) {
+    if (ImGui::Begin(window::title::INSPECTOR.data()) && shown.editor) {
         window::draw_inspector(*shown.editor);
     }
     ImGui::End();
@@ -418,7 +414,7 @@ Window::draw_console() {
     }
 
     ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(window::CONSOLE, &console_.open)) {
+    if (ImGui::Begin(window::title::CONSOLE.data(), &console_.open)) {
         window::draw_console(console_);
     }
     ImGui::End();

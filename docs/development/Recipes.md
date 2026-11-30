@@ -18,22 +18,22 @@ its line, and `loupe-storyboard` exits 1.
 ```yaml
 - name: The Sponza scene
   loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --dt 100
-- loupe.click: //Outliner/tour
-- loupe.input: {ref: "//Inspector/eye/$$0", value: "500"}
-- loupe.screenshot: {out: key-moved.png, crop: Viewport}
+- loupe.click: //###Outliner/tour
+- loupe.input: {ref: "//###Inspector/eye/$$0", value: "500"}
+- loupe.screenshot: {out: key-moved.png, crop: "###Viewport"}
 ```
 
 | Step | Does |
 |---|---|
 | `loupe.open: SCENE [flags]` | opens a scene as `loupe SCENE [flags]` would; SCENE relative to the recipe |
-| `loupe.click: ITEM` | clicks an item: `//Window/label`, ImGui's id path, such as `//Outliner/tour` |
+| `loupe.click: ITEM` | clicks an item: `//###Window/label`, ImGui's id path (a panel's title ends in `###` and its name, which is its ID), such as `//###Outliner/tour` |
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |
 | `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks |
 | `loupe.wait: N` | lets N ticks pass |
 | `loupe.clipboard: TEXT` | fails unless the clipboard contains TEXT, as the Console's Copy leaves it |
-| `loupe.screenshot: OUT.png` or `{out: OUT.png, crop: PANEL}` | moves the mouse off the window, lets 4 ticks settle, and writes the window, or the panel PANEL names, under `-o` |
+| `loupe.screenshot: OUT.png` or `{out: OUT.png, crop: PANEL}` | moves the mouse off the window, lets 4 ticks settle, and writes the window, or the panel whose ID is PANEL, such as `###Viewport`, under `-o` |
 
 Every tick stands for 1/30 s, whatever the machine, so a held key moves as far
 anywhere. `--scale` is the panels' scale, 1 when left out.
