@@ -118,8 +118,9 @@ struct Root {
         reading = false;
         DWORD bytes = 0;
         if (GetOverlappedResult(folder, &overlapped, &bytes, FALSE) == 0) {
+            const DWORD error = GetLastError();
             changes.note(path);
-            return GetLastError() == ERROR_NOTIFY_ENUM_DIR;
+            return error == ERROR_NOTIFY_ENUM_DIR;
         }
         if (bytes == 0) {
             changes.note(path);
@@ -157,10 +158,10 @@ struct Watcher::State {
             }
             auto root = std::make_unique<Root>();
             root->path = path.lexically_normal();
+            root->done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
             root->folder =
                 CreateFileW(path.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                             nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr);
-            root->done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
             if (root->folder == INVALID_HANDLE_VALUE || root->done == nullptr || !root->read()) {
                 log::warn(std::format("cannot watch {} (error {})", utf8(path), GetLastError()));
                 continue;
@@ -196,7 +197,8 @@ struct Watcher::State {
             }
             Root& root = *roots[woke - WAIT_OBJECT_0 - 1];
             if (!root.heard(changes) || !root.read()) {
-                log::warn(std::format("stopped watching {} (error {})", utf8(root.path), GetLastError()));
+                const DWORD error = GetLastError();
+                log::warn(std::format("stopped watching {} (error {})", utf8(root.path), error));
                 // Its wait and its root go together, so each later wait still names its own root.
                 waits.erase(waits.begin() + static_cast<std::ptrdiff_t>(woke - WAIT_OBJECT_0));
                 roots.erase(roots.begin() + static_cast<std::ptrdiff_t>(woke - WAIT_OBJECT_0 - 1));

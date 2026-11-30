@@ -43,6 +43,13 @@ struct ProjectView {
     std::vector<bool> kept;
     std::optional<std::string> filtered_for;
     std::filesystem::path selected;
+
+    ProjectView() = default;
+    ProjectView(const ProjectView&) = delete;
+    ProjectView& operator=(const ProjectView&) = delete;
+    ProjectView(ProjectView&&) = delete;
+    ProjectView& operator=(ProjectView&&) = delete;
+    ~ProjectView() = default;
 };
 
 // What the panel asked this tick: an asset to open, and whether one was selected.

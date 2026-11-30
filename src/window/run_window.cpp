@@ -599,6 +599,12 @@ Window::save_project_as(const std::filesystem::path& picked) {
         return;
     }
     const std::filesystem::path file = picked.parent_path() / project::PROJECT_FILE;
+    // The dialog asked about the name typed, not this one: another project's file is not replaced.
+    std::error_code same_error;
+    if (std::filesystem::exists(file) && !std::filesystem::equivalent(file, project_->project.file, same_error)) {
+        log::error(std::format("{} already holds a project; save it in another folder", utf8(file.parent_path())));
+        return;
+    }
     std::string why;
     if (!project::write_project(project_->project, file, &why)) {
         log::error(why);

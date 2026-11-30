@@ -190,7 +190,10 @@ draw_project(ProjectView& view) {
     filter_box(view.filter);
     apply_filter(view);
     ProjectAsk ask;
-    for (const Folder& root : view.roots) {
+    for (size_t i = 0; i < view.roots.size(); i++) {
+        const Folder& root = view.roots[i];
+        // Two roots may share a folder name: each keeps its own IDs and open state.
+        ImGui::PushID(static_cast<int>(i));
         if (view.filter.IsActive()) {
             ImGui::SetNextItemOpen(true);
         }
@@ -198,6 +201,7 @@ draw_project(ProjectView& view) {
             draw_folder(view, root, ask);
             ImGui::TreePop();
         }
+        ImGui::PopID();
     }
     return ask;
 }
