@@ -65,15 +65,16 @@ class Runner final : public Script {
     bool watch(ImGuiTestContext* ctx, const nlohmann::json& checks, bool until, int seconds, std::string* why);
     // Runs Loupe's autana, again until its output matches when asked to.
     bool autana(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
+    bool update_copy(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
     // Asks the window for `request` and yields ticks until it is done; why it
     // failed, or empty when it was done.
-    std::string request(ImGuiTestContext* ctx, std::variant<Options, Shot> request);
+    std::string request(ImGuiTestContext* ctx, std::variant<Options, Shot, update::Copy> request);
 
     Recipe recipe_;
     std::filesystem::path out_dir_;
     ImGuiTestEngine* engine_ = nullptr;
     // Asked by a step, done by the window between ticks, and why it failed.
-    std::optional<std::variant<Options, Shot>> pending_;
+    std::optional<std::variant<Options, Shot, update::Copy>> pending_;
     std::string pending_why_;
     std::map<std::string, std::string> names_;
     std::string lock_token_;

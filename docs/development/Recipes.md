@@ -30,6 +30,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | Step | Does |
 |---|---|
 | `loupe.open: FILE [flags]` | opens a scene or a `loupe.project.toml` as `loupe FILE [flags]` would; FILE relative to the recipe |
+| `loupe.update_copy: DIR` | About shows the update of the copy whose settings folder is DIR, relative to the recipe, as a main build of a fixed commit; it is never checked or applied. `tests/stories/update` holds a staged build |
 | `loupe.click: ITEM` | clicks an item: `//Window/label`, ImGui's id path, such as `//Outliner/tour` |
 | `loupe.double_click: ITEM` | double-clicks an item, as the Project panel opens a scene |
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |

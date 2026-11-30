@@ -48,6 +48,8 @@ if(WIN32)
         set(${step}_nsh "${CMAKE_CURRENT_LIST_DIR}/nsis/${step}.nsh")
         cmake_path(NATIVE_PATH ${step}_nsh ${step}_nsh)
     endforeach()
+    # install.nsh reads the setup's options with FileFunc's GetOptions.
+    set(CPACK_NSIS_DEFINES "!include FileFunc.nsh")
     set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS "!include \"${install_nsh}\"")
     set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS "!include \"${uninstall_nsh}\"")
     # CPack removes Software\<vendor>\Loupe after the commands above, and

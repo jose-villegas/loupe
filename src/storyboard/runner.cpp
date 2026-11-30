@@ -32,6 +32,8 @@
 #include "paths.hpp"
 #include "process.hpp"
 #include "storyboard/check.hpp"
+#include "update/update.hpp"
+#include "version.hpp"
 
 namespace loupe::storyboard {
 
@@ -45,6 +47,14 @@ constexpr const char AUTANA[] = "loupe.autana";
 constexpr int AUTANA_UNTIL_S = 60;
 // How long loupe.autana waits between tries.
 constexpr auto AUTANA_AGAIN = std::chrono::seconds(1);
+// About on the copy whose settings folder it names, as a main build would show it.
+constexpr const char UPDATE_COPY[] = "loupe.update_copy";
+// That copy's build: the same in every picture, whatever this build is.
+const BuildId STORY_BUILD = {.version = "0.1.0",
+                             .commit = "1a2b3c4d5",
+                             .autana_commit = "262e7d0ab",
+                             .built_for = Channel::Main,
+                             .installed = false};
 // Where a picture is taken with the mouse: off the window, so no item shows hovered.
 constexpr ImVec2 OFF_WINDOW(-FLT_MAX, -FLT_MAX);
 
@@ -353,6 +363,8 @@ Runner::before_tick() {
     if (pending_) {
         if (const Options* open = std::get_if<Options>(&*pending_)) {
             ask.open = *open;
+        } else if (const update::Copy* copy = std::get_if<update::Copy>(&*pending_)) {
+            ask.update_copy = *copy;
         } else {
             ask.picture = true;
         }
@@ -368,6 +380,11 @@ Runner::after_tick(const Ask& asked, Outcome outcome) {
     observed_ = std::move(outcome.observed);
     if (asked.open) {
         pending_why_ = outcome.opened ? "" : "the scene did not open, as said above";
+        pending_.reset();
+        return;
+    }
+    if (asked.update_copy) {
+        pending_why_.clear();
         pending_.reset();
         return;
     }
@@ -425,6 +442,8 @@ Runner::step(ImGuiTestContext* ctx, const Item& item, std::string* why) {
         ran = open(ctx, value, why);
     } else if (item.key == SCREENSHOT) {
         ran = screenshot(ctx, value, why);
+    } else if (item.key == UPDATE_COPY) {
+        ran = update_copy(ctx, value, why);
     } else if (item.key == WAIT) {
         ran = wait(ctx, value, why);
     } else if (item.key == AUTANA) {
@@ -576,8 +595,22 @@ Runner::screenshot(ImGuiTestContext* ctx, const nlohmann::json& value, std::stri
     return why->empty();
 }
 
+bool
+Runner::update_copy(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    if (!value.is_string()) {
+        *why = "loupe.update_copy takes the copy's settings folder";
+        return false;
+    }
+    std::filesystem::path config = from_utf8(value.get<std::string>());
+    if (config.is_relative()) {
+        config = recipe_.path.parent_path() / config;
+    }
+    *why = request(ctx, update::Copy{.id = STORY_BUILD, .exe = {}, .config = config});
+    return why->empty();
+}
+
 std::string
-Runner::request(ImGuiTestContext* ctx, std::variant<Options, Shot> request) {
+Runner::request(ImGuiTestContext* ctx, std::variant<Options, Shot, update::Copy> request) {
     pending_ = std::move(request);
     pending_why_.clear();
     while (pending_ && !ctx->IsError()) {
