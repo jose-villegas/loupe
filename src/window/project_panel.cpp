@@ -1,0 +1,193 @@
+#include "window/project_panel.hpp"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+// ImGuiTextFilter's items, which moving a view copies.
+#include "imgui_internal.h"
+#include "log/log.hpp"
+#include "paths.hpp"
+#include "window/fonts.hpp"
+#include "window/panels.hpp"
+
+namespace fs = std::filesystem;
+
+namespace loupe::window {
+
+namespace {
+
+// `parent`'s subfolder `name`, made when it has none.
+Folder&
+subfolder(Folder& parent, const std::string& name) {
+    const auto found = std::ranges::find(parent.folders, name, &Folder::name);
+    if (found != parent.folders.end()) {
+        return *found;
+    }
+    return parent.folders.emplace_back(Folder{.name = name, .folders = {}, .files = {}});
+}
+
+// The display name of a root folder: its last part.
+std::string
+root_name(const fs::path& root) {
+    return utf8(root.filename());
+}
+
+// Each root's tree of the assets under it.
+std::vector<Folder>
+build_tree(const project::Project& project, const std::vector<project::Asset>& assets) {
+    std::vector<Folder> roots;
+    for (const fs::path& root : project.roots) {
+        roots.push_back({.name = root_name(root), .folders = {}, .files = {}});
+    }
+    for (size_t i = 0; i < assets.size(); i++) {
+        const project::Asset& asset = assets[i];
+        Folder* folder = &roots[asset.root];
+        const fs::path relative = asset.path.parent_path().lexically_relative(project.roots[asset.root]);
+        for (const fs::path& part : relative) {
+            if (part != ".") {
+                folder = &subfolder(*folder, utf8(part));
+            }
+        }
+        folder->files.push_back(i);
+    }
+    return roots;
+}
+
+// The asset's path under its root, with forward slashes: what the filter reads.
+std::string
+filter_text(const ProjectView& view, const project::Asset& asset) {
+    const std::u8string text = asset.path.lexically_relative(view.project.roots[asset.root]).generic_u8string();
+    return {text.begin(), text.end()};
+}
+
+// Whether `folder` holds a file the filter keeps, at any depth.
+bool
+visible(const Folder& folder, const std::vector<bool>& kept) {
+    return std::ranges::any_of(folder.files, [&kept](size_t file) { return kept[file]; })
+           || std::ranges::any_of(folder.folders, [&kept](const Folder& sub) { return visible(sub, kept); });
+}
+
+// One file's row: its name, dimmed for a kind Loupe does not use, then its kind.
+void
+draw_file(ProjectView& view, size_t index, ProjectAsk& ask) {
+    const project::Asset& asset = view.assets[index];
+    const std::string name = utf8(asset.path.filename());
+    ImGuiTreeNodeFlags flags =
+        ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
+    if (view.selected == asset.path) {
+        flags |= ImGuiTreeNodeFlags_Selected;
+    }
+    const bool other = asset.kind == project::AssetKind::Other;
+    if (other) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    }
+    ImGui::TreeNodeEx(name.c_str(), flags, "%s", name.c_str());
+    if (other) {
+        ImGui::PopStyleColor();
+    }
+    if (ImGui::IsItemClicked()) {
+        view.selected = asset.path;
+        ask.selected = true;
+    }
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && opens(asset.kind)) {
+        ask.open = asset.path;
+    }
+    if (!other) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", project::kind_name(asset.kind));
+    }
+}
+
+// `folder`'s subfolders, then its files, those the filter keeps; every folder open while it filters.
+void
+draw_folder(ProjectView& view, const Folder& folder, const std::vector<bool>& kept, ProjectAsk& ask) {
+    const bool filtering = view.filter.IsActive();
+    for (const Folder& sub : folder.folders) {
+        if (!visible(sub, kept)) {
+            continue;
+        }
+        if (filtering) {
+            ImGui::SetNextItemOpen(true);
+        }
+        if (ImGui::TreeNodeEx(sub.name.c_str(), ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth)) {
+            draw_folder(view, sub, kept, ask);
+            ImGui::TreePop();
+        }
+    }
+    for (const size_t file : folder.files) {
+        if (kept[file]) {
+            draw_file(view, file, ask);
+        }
+    }
+}
+
+} // namespace
+
+ProjectView
+view_project(project::Project opened) {
+    ProjectView view;
+    view.watcher = std::make_unique<project::Watcher>(opened.roots);
+    view.assets = project::scan(opened);
+    view.roots = build_tree(opened, view.assets);
+    view.project = std::move(opened);
+    return view;
+}
+
+bool
+refresh(ProjectView& view) {
+    if (view.watcher->take().empty()) {
+        return false;
+    }
+    view.assets = project::scan(view.project);
+    view.roots = build_tree(view.project, view.assets);
+    if (std::ranges::find(view.assets, view.selected, &project::Asset::path) == view.assets.end()) {
+        view.selected.clear();
+    }
+    log::info(std::format("{}: {} files", view.project.name, view.assets.size()));
+    return true;
+}
+
+bool
+opens(project::AssetKind kind) {
+    return kind == project::AssetKind::Scene || kind == project::AssetKind::Pack;
+}
+
+ProjectAsk
+draw_project(ProjectView& view) {
+    ImGui::TextDisabled("%s", view.project.name.c_str());
+    if (!view.project.file.empty()) {
+        ImGui::SetItemTooltip("%s", utf8(view.project.file).c_str());
+    }
+    filter_box(view.filter);
+    std::vector<bool> kept(view.assets.size());
+    for (size_t i = 0; i < view.assets.size(); i++) {
+        kept[i] = view.filter.PassFilter(filter_text(view, view.assets[i]).c_str());
+    }
+    ProjectAsk ask;
+    for (const Folder& root : view.roots) {
+        if (view.filter.IsActive()) {
+            ImGui::SetNextItemOpen(true);
+        }
+        if (ImGui::TreeNodeEx(root.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth)) {
+            draw_folder(view, root, kept, ask);
+            ImGui::TreePop();
+        }
+    }
+    return ask;
+}
+
+void
+draw_asset_inspector(const ProjectView& view) {
+    const auto asset = std::ranges::find(view.assets, view.selected, &project::Asset::path);
+    if (asset == view.assets.end()) {
+        return;
+    }
+    ImGui::TextUnformatted(utf8(asset->path.filename()).c_str());
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", project::kind_name(asset->kind));
+    const FontScope mono(FontRole::Mono);
+    ImGui::TextWrapped("%s", utf8(asset->path).c_str());
+}
+
+} // namespace loupe::window

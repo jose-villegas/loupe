@@ -1,0 +1,13 @@
+# The Project panel on autana's demo scenes: filtered to the scene files but
+# the stress ones, then Sponza opened from it by a double-click, and an object
+# of it selected, which takes the selection from the asset.
+- name: The demo project
+  loupe.open: ../demo_project/loupe.project.toml
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml,-stress"}
+- loupe.click: //Project/demo/sponza/sponza.scene.toml
+- loupe.screenshot: {out: project-filtered.png, crop: Project}
+- name: Sponza, opened from the panel
+  loupe.double_click: //Project/demo/sponza/sponza.scene.toml
+- name: Its tour, selected in the Outliner
+  loupe.click: //Outliner/tour
+- loupe.screenshot: project.png

@@ -1,0 +1,3 @@
+# The Project panel recipe's project: autana's demo scenes, from the pinned checkout.
+name = "autana demos"
+roots = ["../../../third_party/autana/launcher/demo"]

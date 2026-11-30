@@ -42,7 +42,7 @@ built_pack(const fs::path& scene_toml, const std::string& id, std::string* why) 
     char tag[17];
     std::snprintf(tag, sizeof tag, "%016llx", static_cast<unsigned long long>(path_hash(scene.generic_string())));
     const fs::path folder = pack_cache() / (id + "-" + tag);
-    if (!build_pack({.checkout = autana_dir(), .scene = scene, .folder = folder}, why)) {
+    if (!build_pack({.checkout = tool_checkout(), .scene = scene, .folder = folder}, why)) {
         return std::nullopt;
     }
     return ScenePack{.folder = folder, .id = id};

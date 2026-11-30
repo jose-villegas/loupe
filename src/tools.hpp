@@ -23,6 +23,11 @@ struct PackBuild {
 bool builds_packs();
 // The autana checkout loupe is built against.
 std::filesystem::path autana_dir();
+// The checkout whose tools autana_tool() and the pack build run: the open
+// project's (set_tool_checkout), or autana_dir() when it names none.
+std::filesystem::path tool_checkout();
+// Runs the tools from `checkout` from now on; empty for autana_dir().
+void set_tool_checkout(const std::filesystem::path& checkout);
 // Where packs built from a .scene.toml are kept, one folder per scene file.
 std::filesystem::path pack_cache();
 // Runs `build`; false with `why` set when it failed.

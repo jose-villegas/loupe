@@ -1,5 +1,5 @@
 // Bump pull requests for every pin Loupe holds: the submodules (autana, c4tree, and
-// the window's SDL3, Vulkan-Headers, volk, Dear ImGui (its docking line) and ImGuizmo, nlohmann/json and Mbed TLS), the GitHub Actions
+// the window's SDL3, Vulkan-Headers, volk, Dear ImGui (its docking line) and ImGuizmo, nlohmann/json, toml++ and Mbed TLS), the GitHub Actions
 // and the CI tools in tools/ci/requirements.txt. Validated by
 // .github/workflows/standards.yml.
 {
@@ -57,6 +57,13 @@
       versioning: 'regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
       groupName: 'nlohmann/json',
       groupSlug: 'json',
+    },
+    {
+      matchManagers: ['git-submodules'],
+      matchDepNames: ['third_party/tomlplusplus'],
+      versioning: 'regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
+      groupName: 'toml++',
+      groupSlug: 'tomlplusplus',
     },
     {
       // Mbed TLS stays on its long-term support line, 3.6.

@@ -15,6 +15,7 @@ namespace loupe {
 namespace {
 
 constexpr const char RECENT_FILE[] = "recent.txt";
+constexpr const char PROJECTS_FILE[] = "projects.txt";
 
 // The .apak files in `folder`, by name; none when there is no such folder.
 std::vector<fs::path>
@@ -30,20 +31,58 @@ packs_in(const fs::path& folder) {
     return packs;
 }
 
-// <config>/recent.txt's scenes, one UTF-8 path a line, most recent first;
-// none without a config folder.
+// <config>/`list`'s files, one UTF-8 path a line, most recent first; none
+// without a config folder.
 std::vector<fs::path>
-read_recent(const fs::path& config) {
+read_recent(const fs::path& config, const char* list) {
     std::vector<fs::path> recent;
     if (config.empty()) {
         return recent;
     }
-    for (const std::string& line : read_lines(config / RECENT_FILE)) {
+    for (const std::string& line : read_lines(config / list)) {
         if (!line.empty()) {
             recent.push_back(from_utf8(line));
         }
     }
     return recent;
+}
+
+// The files of <config>/`list` that are still there.
+std::vector<fs::path>
+still_there(const fs::path& config, const char* list) {
+    std::vector<fs::path> there;
+    std::error_code error;
+    for (fs::path& file : read_recent(config, list)) {
+        if (fs::is_regular_file(file, error)) {
+            there.push_back(std::move(file));
+        }
+    }
+    return there;
+}
+
+// Puts `file` first in <config>/`list`, RECENT_KEPT kept.
+bool
+remember_in(const fs::path& config, const char* list, const fs::path& file) {
+    if (config.empty()) {
+        return false;
+    }
+    std::error_code error;
+    const fs::path absolute = fs::absolute(file, error).lexically_normal();
+    if (error) {
+        return false;
+    }
+    std::vector<fs::path> recent = {absolute};
+    for (fs::path& path : read_recent(config, list)) {
+        if (path != absolute && recent.size() < RECENT_KEPT) {
+            recent.push_back(std::move(path));
+        }
+    }
+    std::vector<std::string> lines;
+    lines.reserve(recent.size());
+    for (const fs::path& path : recent) {
+        lines.push_back(utf8(path));
+    }
+    return write_lines(config / list, lines);
 }
 
 } // namespace
@@ -57,38 +96,19 @@ Library
 library(const Folders& folders) {
     Library found;
     found.samples = packs_in(samples_dir(folders));
-    std::error_code error;
-    for (const fs::path& scene : read_recent(folders.config)) {
-        if (fs::is_regular_file(scene, error)) {
-            found.recent.push_back(scene);
-        }
-    }
+    found.recent = still_there(folders.config, RECENT_FILE);
+    found.projects = still_there(folders.config, PROJECTS_FILE);
     return found;
 }
 
 bool
 remember(const Folders& folders, const fs::path& scene) {
-    const fs::path& config = folders.config;
-    if (config.empty()) {
-        return false;
-    }
-    std::error_code error;
-    const fs::path absolute = fs::absolute(scene, error).lexically_normal();
-    if (error) {
-        return false;
-    }
-    std::vector<fs::path> recent = {absolute};
-    for (fs::path& path : read_recent(config)) {
-        if (path != absolute && recent.size() < RECENT_KEPT) {
-            recent.push_back(std::move(path));
-        }
-    }
-    std::vector<std::string> lines;
-    lines.reserve(recent.size());
-    for (const fs::path& path : recent) {
-        lines.push_back(utf8(path));
-    }
-    return write_lines(config / RECENT_FILE, lines);
+    return remember_in(folders.config, RECENT_FILE, scene);
+}
+
+bool
+remember_project(const Folders& folders, const fs::path& project) {
+    return remember_in(folders.config, PROJECTS_FILE, project);
 }
 
 } // namespace loupe
