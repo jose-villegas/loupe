@@ -8,14 +8,24 @@
 // a swap that fails part way puts every file back; and a setup is held
 // unchangeable from its hash until it has started.
 //
+// Then the Updater About drives: each state a check passes through, one check
+// at a time, a build staged before shown as ready, Restart to update
+// swapping a copy and starting its new build or saying at the next start
+// why it did not, a refused setup keeping its build, and the stops a check
+// depends on. Its starts are recorded, never made.
+//
 // usage: update_test FIXTURES OUT_DIR, which runs copies of itself as
 // update_test --swap CONFIG for the swap and update_test --touch FILE.
+#include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <functional>
 #include <optional>
 #include <stop_token>
 #include <string>
@@ -32,6 +42,7 @@
 
 namespace fs = std::filesystem;
 using loupe::update::Follow;
+using loupe::update::State;
 
 namespace {
 
@@ -412,7 +423,7 @@ check_rollback(const fs::path& out, const std::string& name) {
         ok &= check(entry.path().extension() != ".old", "nothing is left aside: " + loupe::utf8(entry.path()));
     }
     const bool again = loupe::update::apply_staged(copy, Follow::Releases, &why);
-    ok &= check(!again && why.find("cannot") != std::string::npos, "the stage is kept for the next close: " + why);
+    ok &= check(!again && why.find("cannot") != std::string::npos, "the stage is kept for the next restart: " + why);
     return ok;
 }
 
@@ -552,6 +563,281 @@ check_setup_folder(const fs::path& out) {
 }
 #endif
 
+// Whether `done` holds within ten seconds, asked every few milliseconds.
+bool
+eventually(const std::function<bool()>& done) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (!done()) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return true;
+}
+
+// FakeGitHub's answers, each request held until the test lets that many
+// through, or the check is stopped; counted from any thread.
+struct GatedGitHub : FakeGitHub {
+    std::atomic<int> arrived = 0;
+    std::atomic<int> allowed = INT32_MAX;
+
+    loupe::update::MakeFetch
+    make_fetch() {
+        return [this](const std::stop_token& stop) -> loupe::update::Fetch {
+            return
+                [this, stop](const std::string& url, const std::string& accept, const fs::path& out, std::string* why) {
+                    const int ordinal = ++arrived;
+                    while (allowed < ordinal && !stop.stop_requested()) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                    }
+                    if (stop.stop_requested()) {
+                        *why = "stopped";
+                        return false;
+                    }
+                    return fetch()(url, accept, out, why);
+                };
+        };
+    }
+};
+
+// The starts an Updater asked for, made by none.
+struct Launches {
+    std::vector<fs::path> started;
+
+    loupe::update::Launch
+    launch() {
+        return [this](const fs::path& program, const std::vector<std::string>&) {
+            started.push_back(program);
+            return true;
+        };
+    }
+};
+
+// Whether `updater` is between checks.
+bool
+settled(const loupe::update::Updater& updater) {
+    const State state = updater.status().state;
+    return state != State::Checking && state != State::Downloading;
+}
+
+std::string
+said(const loupe::update::Status& status) {
+    return std::format("state {} '{}' '{}' '{}'", static_cast<int>(status.state), status.version, status.commit,
+                       status.why);
+}
+
+// A local build, or a copy that follows Off, is Off and asks nothing.
+bool
+check_updater_off(const fs::path& out) {
+    GatedGitHub github;
+    Launches launches;
+    bool ok = true;
+    {
+        loupe::update::Updater local(copy_of(loupe::Channel::None, out / "off" / "loupe", out / "off"),
+                                     github.make_fetch(), launches.launch());
+        local.check();
+        ok &= check(local.status().state == State::Off, "a local build is Off");
+    }
+    const loupe::update::Copy main = copy_of(loupe::Channel::Main, out / "off" / "loupe", out / "off");
+    ok &= check(loupe::update::set_follow(main, Follow::Off), "set to Off");
+    loupe::update::Updater off(main, github.make_fetch(), launches.launch());
+    off.check();
+    ok &=
+        check(off.status().state == State::Off && github.arrived == 0, "a copy that follows Off is Off, asks nothing");
+    std::string why;
+    ok &= check(!off.restart(&why) && launches.started.empty(), "and restarts into nothing: " + why);
+    return ok;
+}
+
+// A check passes through Checking and Downloading to Ready, one at a time;
+// Check now while it runs asks nothing more; nothing newer is up to date and
+// a refused request is Failed with GitHub's reason.
+bool
+check_updater_states(const fs::path& out, const std::string& name, const fs::path& archive) {
+    const fs::path config = out / "states";
+    write(config / "new.json", release_json("v9.9.9", name, loupe::update::sha256_file(archive)));
+    write(config / "old.json", release_json("v0.0.1", name, loupe::update::sha256_file(archive)));
+    GatedGitHub github;
+    github.answers = {{"/" + name, archive}, {"/releases/latest", config / "new.json"}};
+    github.allowed = 0;
+    Launches launches;
+    const loupe::update::Copy copy = copy_of(loupe::Channel::Releases, config / "loupe", config);
+    loupe::update::Updater updater(copy, github.make_fetch(), launches.launch());
+    bool ok = check(updater.status().state == State::Idle, "nothing checked is Idle: " + said(updater.status()));
+
+    updater.check();
+    ok &= check(eventually([&] { return github.arrived == 1; }) && updater.status().state == State::Checking,
+                "asking is Checking: " + said(updater.status()));
+    updater.check();
+    github.allowed = 1;
+    ok &= check(eventually([&] { return github.arrived == 2; }) && updater.status().state == State::Downloading
+                    && updater.status().version == "9.9.9",
+                "Check now meanwhile asks nothing more; the download is Downloading 9.9.9: " + said(updater.status()));
+    github.allowed = 2;
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready
+                    && updater.status().version == "9.9.9" && github.arrived == 2,
+                "the staged build is Ready 9.9.9: " + said(updater.status()));
+
+    github.allowed = INT32_MAX;
+    github.answers.back().second = config / "old.json";
+    updater.check();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::UpToDate
+                    && updater.status().version == "0.0.1",
+                "nothing newer is UpToDate, saying what is offered: " + said(updater.status()));
+
+    github.answers.pop_back();
+    updater.check();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Failed
+                    && updater.status().why.find("404") != std::string::npos,
+                "a refused request is Failed with its reason: " + said(updater.status()));
+    return ok;
+}
+
+// The main build's offer is Ready with its commit, and a build staged in an
+// earlier run is Ready from the start, until another channel is followed.
+bool
+check_updater_staged(const fs::path& out, const std::string& name, const fs::path& archive) {
+    const fs::path config = out / "staged_before";
+    write(config / "main.json", release_json("v9.9.9", name, loupe::update::sha256_file(archive)));
+    write(config / "commit.txt", std::string(NEW_COMMIT) + "0123456789012345678901234567890\n");
+    GatedGitHub github;
+    github.answers = {{"/" + name, archive},
+                      {"/releases/tags/main-build", config / "main.json"},
+                      {"/commits/v9.9.9", config / "commit.txt"}};
+    Launches launches;
+    const loupe::update::Copy copy = copy_of(loupe::Channel::Main, config / "loupe", config);
+    bool ok = true;
+    {
+        loupe::update::Updater updater(copy, github.make_fetch(), launches.launch());
+        updater.check();
+        ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready
+                        && updater.status().commit == NEW_COMMIT,
+                    "the main build is Ready with its commit: " + said(updater.status()));
+    }
+    const int asked = github.arrived;
+    const loupe::update::Updater next(copy, github.make_fetch(), launches.launch());
+    ok &= check(next.status().state == State::Ready && next.status().commit == NEW_COMMIT && github.arrived == asked,
+                "the next start shows it Ready, asking nothing: " + said(next.status()));
+    ok &= check(loupe::update::set_follow(copy, Follow::Releases), "set to releases");
+    const loupe::update::Updater other(copy, github.make_fetch(), launches.launch());
+    ok &= check(other.status().state == State::Idle, "but not on another channel: " + said(other.status()));
+    return ok;
+}
+
+// A portable copy in `dir`, its executable "old exe", and a GitHub whose
+// latest release and main build, 9.9.9 of `bbbbbbbbb...`, offer `archive` as `name`.
+struct TestCopy {
+    fs::path exe, config;
+    GatedGitHub github;
+    Launches launches;
+    loupe::update::Copy copy;
+
+    TestCopy(const fs::path& dir, const std::string& name, const fs::path& archive)
+        : exe(dir / "copy" / loupe::exe_path().filename()), config(dir / "config"),
+          copy(copy_of(loupe::Channel::Releases, exe, config)) {
+        write(exe, "old exe");
+        write(config / "new.json", release_json("v9.9.9", name, loupe::update::sha256_file(archive)));
+        write(config / "commit.txt", std::string(NEW_COMMIT) + "0123456789012345678901234567890\n");
+        github.answers = {{"/" + name, archive},
+                          {"/releases/latest", config / "new.json"},
+                          {"/releases/tags/main-build", config / "new.json"},
+                          {"/commits/v9.9.9", config / "commit.txt"}};
+    }
+};
+
+// Restart to update with nothing staged fails and starts nothing; with a
+// build staged, the portable copy is swapped and its new executable started, once.
+bool
+check_updater_restart(const fs::path& out, const std::string& name, const fs::path& archive) {
+    TestCopy portable(out / "restart", name, archive);
+    loupe::update::Updater updater(portable.copy, portable.github.make_fetch(), portable.launches.launch());
+    std::string why;
+    bool ok = check(!updater.restart(&why) && !why.empty() && updater.status().state == State::Failed
+                        && portable.launches.started.empty(),
+                    "nothing staged: Failed, nothing started: " + why);
+    const std::optional<std::string> said_next = loupe::update::settle(portable.copy);
+    ok &= check(said_next && said_next->find(why) != std::string::npos && !loupe::update::settle(portable.copy),
+                "the next start says, once, that it did not go in: " + said_next.value_or("nothing"));
+    updater.check();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
+                "staged: " + said(updater.status()));
+    ok &= check(updater.restart(&why), "Restart to update swaps it in: " + why);
+    ok &= check(loupe::read_text(portable.exe) == NEW_EXE, "the new build is in its place");
+    ok &= check(portable.launches.started.size() == 1 && portable.launches.started[0] == portable.exe,
+                "and started, once");
+    return ok;
+}
+
+// An installed copy's setup that does not start (Windows' permission
+// refused) keeps the build staged, still Ready.
+bool
+check_setup_refused(const fs::path& out, const fs::path& archive) {
+    loupe::update::Copy kind = copy_of(loupe::Channel::Releases, {}, {});
+    kind.id.installed = true;
+    TestCopy installed(out / "refused", "loupe-9.9.9" + std::string(loupe::update::asset_suffix(kind)), archive);
+    installed.copy.id.installed = true;
+    const loupe::update::Launch refuse = [](const fs::path&, const std::vector<std::string>&) { return false; };
+    loupe::update::Updater updater(installed.copy, installed.github.make_fetch(), refuse);
+    updater.check();
+    bool ok = check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
+                    "staged: " + said(updater.status()));
+    std::string why;
+    ok &= check(!updater.restart(&why) && why.find("did not start") != std::string::npos,
+                "the setup does not start: " + why);
+    ok &= check(loupe::update::staged(installed.copy, Follow::Releases).has_value(), "and the build stays staged");
+    return ok;
+}
+
+// The stops a check depends on: another channel followed mid-check stops it
+// and checks the new one; an Updater going away mid-check returns (this hangs
+// without the stop); Restart to update mid-check stops it, then applies.
+bool
+check_updater_stops(const fs::path& out, const std::string& name, const fs::path& archive) {
+    TestCopy portable(out / "stops", name, archive);
+    GatedGitHub& github = portable.github;
+    github.allowed = 0;
+    bool ok = true;
+    {
+        loupe::update::Updater updater(portable.copy, github.make_fetch(), portable.launches.launch());
+        updater.check();
+        ok &= check(eventually([&] { return github.arrived == 1; }), "a check of releases is held");
+        ok &= check(updater.set_follow(Follow::Main) && updater.status().state == State::Checking
+                        && updater.follow() == Follow::Main,
+                    "following main stops it and checks main: " + said(updater.status()));
+        github.allowed = INT32_MAX;
+        ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready
+                        && updater.status().commit == NEW_COMMIT,
+                    "main's build is Ready: " + said(updater.status()));
+        ok &= check(loupe::update::follow(portable.copy) == Follow::Main, "and the setting is saved");
+        ok &= check(loupe::update::set_follow(portable.copy, Follow::Releases), "set back to releases");
+    }
+    {
+        github.allowed = github.arrived.load();
+        loupe::update::Updater updater(portable.copy, github.make_fetch(), portable.launches.launch());
+        const int before = github.arrived;
+        updater.check();
+        ok &= check(eventually([&] { return github.arrived == before + 1; }), "a check is held");
+    }
+    ok &= check(true, "an Updater going away mid-check returns");
+
+    github.allowed = INT32_MAX;
+    loupe::update::Updater updater(portable.copy, github.make_fetch(), portable.launches.launch());
+    updater.check();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
+                "staged: " + said(updater.status()));
+    github.allowed = github.arrived.load();
+    const int before = github.arrived;
+    updater.check();
+    ok &= check(eventually([&] { return github.arrived == before + 1; }), "a check again, held");
+    std::string why;
+    ok &= check(updater.restart(&why) && updater.status().why.ends_with("stopped"),
+                "Restart to update stops it first: " + said(updater.status()));
+    ok &= check(loupe::read_text(portable.exe) == NEW_EXE && portable.launches.started.size() == 1,
+                "then applies: " + why);
+    return ok;
+}
+
 // The child: this process, a staged copy's running executable, swaps itself.
 int
 swap_self(const fs::path& config) {
@@ -574,7 +860,7 @@ run(int argc, char** argv) {
             copy_of(loupe::Channel::Releases, loupe::from_utf8(argv[3]), loupe::from_utf8(argv[2]));
         return loupe::update::apply_staged(copy, Follow::Releases, &why) ? 0 : 1;
     }
-    if (argc == 2 && std::string(argv[1]) == "/S") {
+    if (argc == 3 && std::string(argv[1]) == "/S" && std::string(argv[2]) == "/relaunch") {
         const char* ran = std::getenv(SETUP_OUT);
         write(loupe::from_utf8(ran != nullptr ? ran : ""), loupe::utf8(loupe::exe_path()));
         return 0;
@@ -607,6 +893,12 @@ run(int argc, char** argv) {
     ok &= check_held(out);
     ok &= check_staged_by(out, name, archive);
     ok &= check_crash(out, name);
+    ok &= check_updater_off(out);
+    ok &= check_updater_states(out, name, archive);
+    ok &= check_updater_staged(out, name, archive);
+    ok &= check_updater_restart(out, name, archive);
+    ok &= check_updater_stops(out, name, archive);
+    ok &= check_setup_refused(out, archive);
 #if defined(_WIN32)
     ok &= check_setup_folder(out);
 #endif

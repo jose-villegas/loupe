@@ -55,15 +55,16 @@ class Runner final : public Script {
     bool step(ImGuiTestContext* ctx, const Item& item, std::string* why);
     bool open(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
     bool screenshot(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
+    bool update_copy(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
     // Asks the window for `request` and yields ticks until it is done; why it
     // failed, or empty when it was done.
-    std::string request(ImGuiTestContext* ctx, std::variant<Options, Shot> request);
+    std::string request(ImGuiTestContext* ctx, std::variant<Options, Shot, update::Copy> request);
 
     Recipe recipe_;
     std::filesystem::path out_dir_;
     ImGuiTestEngine* engine_ = nullptr;
     // Asked by a step, done by the window between ticks, and why it failed.
-    std::optional<std::variant<Options, Shot>> pending_;
+    std::optional<std::variant<Options, Shot, update::Copy>> pending_;
     std::string pending_why_;
     bool ok_ = true;
 };
