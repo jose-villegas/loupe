@@ -4,9 +4,11 @@
 #include <format>
 #include <utility>
 
+#include "imgui_internal.h"
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "window/fonts.hpp"
+#include "window/icons.hpp"
 #include "window/panels.hpp"
 
 namespace fs = std::filesystem;
@@ -100,6 +102,17 @@ apply_filter(ProjectView& view) {
     view.filtered_for = view.filter.InputBuf;
 }
 
+// A folder's row, `name` its ID, open when `force_open`; its icon open or
+// closed as the node is, read as TreeNodeEx reads it; whether it is open.
+bool
+folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open) {
+    if (force_open) {
+        ImGui::SetNextItemOpen(true);
+    }
+    const bool open = ImGui::TreeNodeUpdateNextOpen(ImGui::GetID(name.c_str()), flags);
+    return ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", open ? icon::FOLDER_OPEN : icon::FOLDER, name.c_str());
+}
+
 // One file's row: its name, dimmed for a kind Loupe does not use, then its kind.
 void
 draw_file(ProjectView& view, size_t index, ProjectAsk& ask) {
@@ -114,7 +127,7 @@ draw_file(ProjectView& view, size_t index, ProjectAsk& ask) {
     if (other) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     }
-    ImGui::TreeNodeEx(name.c_str(), flags, "%s", name.c_str());
+    ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", icon::of(asset.kind), name.c_str());
     if (other) {
         ImGui::PopStyleColor();
     }
@@ -139,10 +152,7 @@ draw_folder(ProjectView& view, const Folder& folder, ProjectAsk& ask) {
         if (!sub.shown) {
             continue;
         }
-        if (filtering) {
-            ImGui::SetNextItemOpen(true);
-        }
-        if (ImGui::TreeNodeEx(sub.name.c_str(), ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth)) {
+        if (folder_node(sub.name, ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth, filtering)) {
             draw_folder(view, sub, ask);
             ImGui::TreePop();
         }
@@ -194,10 +204,8 @@ draw_project(ProjectView& view) {
         const Folder& root = view.roots[i];
         // Two roots may share a folder name: each keeps its own IDs and open state.
         ImGui::PushID(static_cast<int>(i));
-        if (view.filter.IsActive()) {
-            ImGui::SetNextItemOpen(true);
-        }
-        if (ImGui::TreeNodeEx(root.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth)) {
+        if (folder_node(root.name, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
+                        view.filter.IsActive())) {
             draw_folder(view, root, ask);
             ImGui::TreePop();
         }

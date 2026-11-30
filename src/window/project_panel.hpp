@@ -16,9 +16,6 @@
 
 namespace loupe::window {
 
-// The panel's name, which docks it.
-constexpr const char PROJECT_PANEL[] = "Project";
-
 // A folder of the tree: its subfolders, then its files (indices into the
 // assets), each by name; and whether it holds a file the filter keeps.
 struct Folder {

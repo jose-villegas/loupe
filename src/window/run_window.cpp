@@ -29,6 +29,7 @@
 #include "window/files.hpp"
 #include "window/frame_texture.hpp"
 #include "window/gpu.hpp"
+#include "window/icons.hpp"
 #include "window/observer.hpp"
 #include "window/panels.hpp"
 #include "window/project_panel.hpp"
@@ -38,11 +39,6 @@ namespace loupe {
 namespace {
 
 constexpr const char TITLE[] = "loupe";
-// The scene's panels, docked by lay_out().
-constexpr const char VIEWPORT[] = "Viewport";
-constexpr const char OUTLINER[] = "Outliner";
-constexpr const char INSPECTOR[] = "Inspector";
-constexpr const char DEBUGGER[] = "Frame debugger";
 // The scratch frame autana's close writes (Window::scratch_), and the suffix
 // of the engine's stdout beside it, which the log reads as ENGINE's lines.
 constexpr const char FRAME_BMP[] = "frame.bmp";
@@ -161,11 +157,11 @@ lay_out(ImGuiID dock, ImVec2 size) {
     const ImGuiID files = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, PROJECT_SHARE, nullptr, &left);
     const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, INSPECTOR_SHARE, nullptr, &middle);
     const ImGuiID below = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, DEBUGGER_SHARE, nullptr, &middle);
-    ImGui::DockBuilderDockWindow(OUTLINER, left);
-    ImGui::DockBuilderDockWindow(window::PROJECT_PANEL, files);
-    ImGui::DockBuilderDockWindow(INSPECTOR, right);
-    ImGui::DockBuilderDockWindow(DEBUGGER, below);
-    ImGui::DockBuilderDockWindow(VIEWPORT, middle);
+    ImGui::DockBuilderDockWindow(window::title::OUTLINER.data(), left);
+    ImGui::DockBuilderDockWindow(window::title::PROJECT.data(), files);
+    ImGui::DockBuilderDockWindow(window::title::INSPECTOR.data(), right);
+    ImGui::DockBuilderDockWindow(window::title::DEBUGGER.data(), below);
+    ImGui::DockBuilderDockWindow(window::title::VIEWPORT.data(), middle);
     ImGui::DockBuilderFinish(dock);
     return middle;
 }
@@ -182,7 +178,7 @@ place_console(ImGuiID viewport_node) {
 
     ImGuiID viewport = viewport_node;
     const ImGuiID console = ImGui::DockBuilderSplitNode(viewport, ImGuiDir_Down, CONSOLE_SHARE, nullptr, &viewport);
-    ImGui::DockBuilderDockWindow(window::CONSOLE, console);
+    ImGui::DockBuilderDockWindow(window::title::CONSOLE.data(), console);
     ImGui::DockBuilderFinish(viewport_node);
 }
 
@@ -264,7 +260,7 @@ apply_shown(Shown& shown, Asked asked, bool moved, bool was_on, const window::Ed
 std::optional<std::filesystem::path>
 draw_project_panel(window::ProjectView& view, window::Editor* editor) {
     window::ProjectAsk ask;
-    if (ImGui::Begin(window::PROJECT_PANEL)) {
+    if (ImGui::Begin(window::title::PROJECT.data())) {
         ask = window::draw_project(view);
         if (ask.selected && editor != nullptr) {
             editor->selected.clear();
@@ -496,12 +492,12 @@ Window::draw_docked(const window::EditMenu& menu) {
     // Taken before the viewport, whose click may pick an object.
     const std::string object_before = shown_ && shown_->editor ? shown_->editor->selected : "";
     bool back = false;
-    if (ImGui::Begin(DEBUGGER)) {
+    if (ImGui::Begin(window::title::DEBUGGER.data())) {
         back = shown_ ? draw_debugger(*shown_, asked) : ImGui::Button("Scenes");
     }
     ImGui::End();
     bool moved = false;
-    if (ImGui::Begin(VIEWPORT)) {
+    if (ImGui::Begin(window::title::VIEWPORT.data())) {
         if (shown_) {
             moved = draw_viewport(*shown_);
         } else {
@@ -519,7 +515,7 @@ Window::draw_docked(const window::EditMenu& menu) {
 void
 Window::draw_selection_panels(const std::string& object_before) {
     window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
-    if (ImGui::Begin(OUTLINER)) {
+    if (ImGui::Begin(window::title::OUTLINER.data())) {
         if (editor != nullptr) {
             window::draw_outliner(*editor);
         } else if (shown_) {
@@ -535,7 +531,7 @@ Window::draw_selection_panels(const std::string& object_before) {
         || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
         view.selected.clear();
     }
-    if (ImGui::Begin(INSPECTOR)) {
+    if (ImGui::Begin(window::title::INSPECTOR.data())) {
         if (!view.selected.empty()) {
             window::draw_asset_inspector(view);
         } else if (editor != nullptr) {
@@ -562,7 +558,7 @@ Window::draw_console() {
     }
 
     ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(window::CONSOLE, &console_.open)) {
+    if (ImGui::Begin(window::title::CONSOLE.data(), &console_.open)) {
         window::draw_console(console_);
     }
     ImGui::End();

@@ -58,3 +58,7 @@ under its own licence, into every program it builds, `loupe` too; the downloads
 are built without it (the `release` preset).
 The panels' typefaces, Latin Modern Sans and Mono, are under the
 [GUST Font License](assets/fonts/GUST-FONT-LICENSE.txt).
+The icons are [Lucide](https://lucide.dev)'s, under the
+[ISC License](assets/fonts/LUCIDE-LICENSE.txt), named through
+[IconFontCppHeaders](https://github.com/juliettef/IconFontCppHeaders)
+(zlib, [its licence](third_party/IconFontCppHeaders/licence.txt)).

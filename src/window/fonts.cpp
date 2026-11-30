@@ -1,10 +1,32 @@
 #include "window/fonts.hpp"
 
+#include "IconsLucide.h"
 #include "imgui.h"
 
 namespace loupe::window {
 
 namespace {
+
+// Lucide's icons (window/icons.hpp names them), as CMake built them in.
+constexpr unsigned char ICONS_TTF[] = {
+#include "window/lucide.inc"
+};
+
+// A font merged into every face, its glyphs only in `ranges` (pairs, then 0),
+// each at least `min_advance` faces' heights wide.
+struct Merged {
+    const unsigned char* bytes;
+    int size;
+    const ImWchar* ranges;
+    float min_advance;
+};
+
+// Lucide's private-use block only: the font maps ASCII too, which stays the face's.
+constexpr ImWchar ICON_RANGES[] = {ICON_MIN_LC, ICON_MAX_16_LC, 0};
+// Each icon a face's height wide, so a column of them lines up.
+constexpr Merged MERGED[] = {
+    {.bytes = ICONS_TTF, .size = sizeof ICONS_TTF, .ranges = ICON_RANGES, .min_advance = 1.0F},
+};
 
 #if LOUPE_LATIN_MODERN
 // Latin Modern Sans and Mono, assets/fonts, as CMake built them in.
@@ -18,25 +40,43 @@ constexpr unsigned char MONO_OTF[] = {
 // this is above ImGui's own 13 to keep the text as tall.
 constexpr float PIXELS = 17.0F;
 
-void
+ImFont*
 add(const unsigned char* otf, int size, bool whole_pixels) {
     ImFontConfig config;
     config.FontDataOwnedByAtlas = false;
     // A monospaced face's columns on whole pixels, as a terminal's cells.
     config.PixelSnapH = whole_pixels;
     // ImGui only reads the bytes; it takes them as writable.
-    ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(otf), size, PIXELS, &config);
+    return ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(otf), size, PIXELS, &config);
 }
 #endif
 
+// Merges every MERGED font into `face`, the face added last, at its size.
+void
+merge_into(const ImFont* face) {
+    const float pixels = face->LegacySize;
+    for (const Merged& merged : MERGED) {
+        ImFontConfig config;
+        config.FontDataOwnedByAtlas = false;
+        config.MergeMode = true;
+        config.GlyphRanges = merged.ranges;
+        config.GlyphMinAdvanceX = merged.min_advance * pixels;
+        ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(merged.bytes), merged.size, pixels,
+                                                   &config);
+    }
+}
+
 } // namespace
 
-// The atlas holds the faces in FontRole's order; a role without its own face draws in the first.
+// The atlas holds the faces in FontRole's order, each with MERGED merged in;
+// a role without its own face draws in the first.
 void
 load_fonts() {
 #if LOUPE_LATIN_MODERN
-    add(SANS_OTF, sizeof SANS_OTF, false);
-    add(MONO_OTF, sizeof MONO_OTF, true);
+    merge_into(add(SANS_OTF, sizeof SANS_OTF, false));
+    merge_into(add(MONO_OTF, sizeof MONO_OTF, true));
+#else
+    merge_into(ImGui::GetIO().Fonts->AddFontDefault());
 #endif
 }
 

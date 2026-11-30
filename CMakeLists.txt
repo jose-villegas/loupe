@@ -144,7 +144,7 @@ add_library(loupe_window OBJECT
     src/window/path_editor.cpp
     src/window/project_panel.cpp
     src/window/run_window.cpp)
-target_link_libraries(loupe_window PUBLIC loupe_core imgui imguizmo)
+target_link_libraries(loupe_window PUBLIC loupe_core imgui imguizmo icon_font_headers)
 # Builds FILE into the binary: generated/INC holds its bytes as "0x..," for an array's braces.
 function(loupe_embed file inc)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${file}")
@@ -154,7 +154,8 @@ function(loupe_embed file inc)
 endfunction()
 # The window's icon, the app logo, as the bytes of its PNG.
 loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/loupe.png" window/icon_png.inc)
-# The panels' faces (src/window/fonts.cpp).
+# The panels' faces and Lucide's icons, merged into each (src/window/fonts.cpp).
+loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/lucide.ttf" window/lucide.inc)
 if(LOUPE_LATIN_MODERN)
     loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/lmsans10-regular.otf" window/lmsans10_regular.inc)
     loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/lmmono10-regular.otf" window/lmmono10_regular.inc)
