@@ -325,7 +325,7 @@ class Window {
     void draw_console();
     // What About asked of the update this tick: another channel followed
     // (`follow_changed`); Check now; Restart to update, done by finish().
-    void act_on_update(bool follow_changed);
+    void act_on_update(update::Updater& updater, bool follow_changed);
 
     window::Gpu& gpu_;
     // A window run's stand-in for -o: autana's close writes the last frame, to
@@ -338,7 +338,6 @@ class Window {
     update::Copy copy_;
     // Only a window someone uses updates and remembers what it opened.
     bool scripted_ = false;
-    bool updates_ = false;
     window::About about_;
     std::optional<update::Updater> updater_;
     bool restart_ = false;
@@ -360,17 +359,16 @@ class Window {
 Window::Window(window::Gpu& gpu, const Options& options, bool scripted)
     : gpu_(gpu), checkpoint_mb_(options.checkpoint_mb), folders_(window::folders()),
       copy_{.id = build_id(folders_.exe_dir), .exe = exe_path(), .config = folders_.config}, scripted_(scripted),
-      updates_(!scripted_ && update::can_update(copy_)), library_(library(folders_)) {
+      library_(library(folders_)) {
     if (!scripted_ && !copy_.config.empty() && !log::sink().open_file(copy_.config / LOG_FILE)) {
         log::warn(std::format("cannot write the log in {}", utf8(copy_.config / LOG_FILE)));
     }
     about_.version = version_line(copy_.id);
-    about_.can_update = updates_;
-    if (updates_) {
+    if (!scripted_ && update::can_update(copy_)) {
         about_.updated = update::settle(copy_).value_or("");
-        updater_.emplace(copy_, update::curl_checks(copy_), start_unwaited);
-        updater_->check();
+        updater_.emplace(copy_, update::curl_checks(copy_), start_unwaited).check();
     }
+    about_.can_update = updater_.has_value();
 }
 
 void
@@ -391,12 +389,12 @@ Window::show_update(update::Copy copy) {
 }
 
 void
-Window::act_on_update(bool follow_changed) {
-    if (follow_changed && !updater_->set_follow(about_.follow)) {
+Window::act_on_update(update::Updater& updater, bool follow_changed) {
+    if (follow_changed && !updater.set_follow(about_.follow)) {
         log::error(std::format("cannot save the update setting in {}", utf8(copy_.config)));
     }
     if (about_.check_now) {
-        updater_->check();
+        updater.check();
     }
     restart_ |= about_.restart;
 }
@@ -424,8 +422,9 @@ Window::tick(std::optional<window::Picture>* picture) {
     }
     window::FileMenu file{.project = project_.has_value()};
     const bool follow_changed = window::draw_menu(about_, file, menu, &console_.open);
-    if (updates_) {
-        act_on_update(follow_changed);
+    // A story's About is only shown (show_update()).
+    if (updater_ && !scripted_) {
+        act_on_update(*updater_, follow_changed);
     }
     window::Start start;
     bool back = false;
@@ -573,7 +572,7 @@ bool
 Window::finish() {
     close_project();
     std::string why;
-    if (restart_ && !updater_->restart(&why)) {
+    if (restart_ && updater_ && !updater_->restart(&why)) {
         log::error(why);
     }
     updater_.reset();

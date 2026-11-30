@@ -56,7 +56,7 @@ constexpr const char* FOLLOW_WORDS[] = {"off", "releases", "main"};
 // <config>/update/'s files: the answers and the download on their way, the
 // staged build with its record (write_stage_record()), and a swap's journal.
 struct Files {
-    fs::path dir, release, commit, part, staged, record, applied, unpacked, journal, tool_log;
+    fs::path dir, release, commit, part, staged, record, applied, failed, unpacked, journal, tool_log;
 };
 
 Files
@@ -69,6 +69,7 @@ files_of(const Copy& copy) {
             .staged = dir / "staged",
             .record = dir / "staged.json",
             .applied = dir / "applied.txt",
+            .failed = dir / "failed.txt",
             .unpacked = dir / "unpacked",
             .journal = dir / "swap.json",
             .tool_log = dir / "tool.log"};
@@ -393,16 +394,21 @@ swap_portable(const Copy& copy, const Files& files, const fs::path& archive, std
 
 // The staged setup copied into a fresh folder, so nothing beside it there
 // (a DLL it would load) was put by anyone else, then run as hashed: no one
-// can change it between the two.
+// can change it between the two. False with `why` set when it was as hashed
+// but did not start (permission refused), empty when it changed.
 bool
-run_setup(const fs::path& file, const std::string& sha256, const Launch& launch) {
+run_setup(const fs::path& file, const std::string& sha256, const Launch& launch, std::string* why) {
     // Kept: the setup runs on after Loupe has closed; settle() removes it.
     Scratch folder(SETUP_FOLDER_PREFIX);
     folder.keep();
     const fs::path setup = folder.path() / file.filename();
     std::error_code error;
     return !folder.path().empty() && fs::copy_file(file, setup, error) && run_verified(setup, sha256, [&] {
-        return launch(setup, std::vector<std::string>(std::begin(SETUP_ARGS), std::end(SETUP_ARGS)));
+        if (launch(setup, std::vector<std::string>(std::begin(SETUP_ARGS), std::end(SETUP_ARGS)))) {
+            return true;
+        }
+        *why = std::format("{} did not start", utf8(setup.filename()));
+        return false;
     });
 }
 
@@ -640,13 +646,13 @@ apply_staged(const Copy& copy, Follow follow, std::string* why, const Launch& la
         *why = std::format("cannot write {}", utf8(files.applied));
         return false;
     }
-    const bool applied = copy.id.installed ? run_setup(file, offer.sha256, launch)
+    const bool applied = copy.id.installed ? run_setup(file, offer.sha256, launch, why)
                                            : sha256_file(file) == offer.sha256 && swap_portable(copy, files, file, why);
     std::error_code error;
     if (!applied) {
         fs::remove(files.applied, error);
         if (why->empty()) {
-            *why = std::format("{} changed since it was staged, or would not start: cleared", utf8(file));
+            *why = std::format("{} changed since it was staged: cleared", utf8(file));
             clear_stage(files);
         }
         return false;
@@ -684,9 +690,12 @@ settle(const Copy& copy) {
         fs::remove(aside(copy.exe), error);
         fs::remove(fs::path(copy.exe) += DISCARD_SUFFIX, error);
     }
+    const std::vector<std::string> failed = read_lines(files.failed);
+    fs::remove(files.failed, error);
     const std::vector<std::string> applied = read_lines(files.applied);
     if (applied.empty()) {
-        return std::nullopt;
+        return failed.empty() ? std::nullopt
+                              : std::optional(std::format("The last update did not go in: {}", failed[0]));
     }
     fs::remove(files.applied, error);
     fs::remove_all(files.staged, error);
@@ -730,10 +739,6 @@ void
 Updater::set(const Status& status) {
     const std::scoped_lock hold(lock_);
     status_ = status;
-    // A check's last word ends it: Check now right after it starts the next.
-    if (status.state != State::Checking && status.state != State::Downloading) {
-        running_ = false;
-    }
 }
 
 void
@@ -742,8 +747,6 @@ Updater::stop() {
     if (thread_.joinable()) {
         thread_.join();
     }
-    const std::scoped_lock hold(lock_);
-    running_ = false;
 }
 
 bool
@@ -753,7 +756,8 @@ Updater::set_follow(Follow follow) {
     {
         const std::scoped_lock hold(lock_);
         follow_ = follow;
-        status_ = asks(copy_, follow) ? staged(copy_, follow).value_or(only(State::Idle)) : only(State::Off);
+        // A check of it, about to start, says the rest.
+        status_ = only(asks(copy_, follow) ? State::Idle : State::Off);
     }
     check();
     return saved;
@@ -764,24 +768,19 @@ Updater::check() {
     Follow follow = Follow::Off;
     {
         const std::scoped_lock hold(lock_);
-        if (running_ || !asks(copy_, follow_)) {
+        // Every check ends on its last word (check()): until then it is under way.
+        if (status_.state == State::Checking || status_.state == State::Downloading || !asks(copy_, follow_)) {
             return;
         }
         follow = follow_;
     }
     // The check before it, if any, has said its last word: joined at once.
     stop();
-    {
-        const std::scoped_lock hold(lock_);
-        running_ = true;
-        status_ = only(State::Checking);
-    }
+    set(only(State::Checking));
     thread_ = std::jthread([this, follow](const std::stop_token& stop) {
         const std::string line =
             update::check(copy_, follow, make_fetch_(stop), [this](const Status& status) { set(status); });
         log(line);
-        const std::scoped_lock hold(lock_);
-        running_ = false;
     });
 }
 
@@ -799,6 +798,8 @@ Updater::restart(std::string* why) {
     log(restarted ? "swapped the staged build in, starting it" : *why);
     if (!restarted) {
         set(only(State::Failed, *why));
+        // Said by About at the next start (settle()): the window is gone by now.
+        (void)write_lines(files_of(copy_).failed, {*why});
     }
     return restarted;
 }

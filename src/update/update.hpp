@@ -143,9 +143,9 @@ class Updater {
     void check();
     // Stops a check under way and puts the staged build in (apply_staged()),
     // then starts it: a portable copy's new executable, through `launch`; an
-    // installed copy's setup starts it when done. Run once the window is
-    // down, so nothing of the old copy is still running. False with `why`,
-    // which the status shows as Failed.
+    // installed copy's setup starts it when done. Run once the window's loop
+    // has ended. False with `why`, which the status shows as Failed and the
+    // next start's settle() says.
     bool restart(std::string* why);
 
   private:
@@ -158,13 +158,13 @@ class Updater {
     mutable std::mutex lock_;
     Status status_;
     Follow follow_ = Follow::Off;
-    bool running_ = false;
     // Last: stopped and joined before the members it reads go.
     std::jthread thread_;
 };
 
 // At start: removes what the last swap set aside; "Updated to <version> (<commit>)"
-// when `copy` is a build swapped in since the last start.
+// when `copy` is a build swapped in since the last start, or "The last update
+// did not go in: <why>" after a Restart to update that failed.
 std::optional<std::string> settle(const Copy& copy);
 // `line` in Loupe's log, from "update".
 void log(const std::string& line);
