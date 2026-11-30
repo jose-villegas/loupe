@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "options.hpp"
+#include "update/update.hpp"
 #include "window/gpu.hpp"
 
 namespace loupe {
@@ -19,9 +20,11 @@ bool run_window(const Options& options);
 // tick's outcome, and stops before the window goes down.
 class Script {
   public:
-    // Before a tick: a scene to open first, whether to read the tick's picture back, or the end of the run.
+    // Before a tick: a scene to open first, a copy whose update About shows
+    // (never checked or applied), whether to read the tick's picture back, or the end of the run.
     struct Ask {
         std::optional<Options> open;
+        std::optional<update::Copy> update_copy;
         bool picture = false;
         bool done = false;
     };

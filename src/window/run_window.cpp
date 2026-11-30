@@ -299,6 +299,16 @@ class Window {
     // Closes the open scene; false when a run failed along the way.
     bool finish();
 
+    // Whether Restart to update started the new build, so the window closes now.
+    bool
+    quit() const {
+        return quit_;
+    }
+
+    // About shows `copy`'s update, as a scripted window's story: read from
+    // its folder, never checked or applied.
+    void show_update(update::Copy copy);
+
   private:
     // Closes the open scene, if any, back to the start panel.
     void close();
@@ -318,8 +328,8 @@ class Window {
     bool scripted_ = false;
     bool updates_ = false;
     window::About about_;
-    // The update check, stopped and joined before the staged build is applied.
-    std::jthread checker_;
+    std::optional<update::Updater> updater_;
+    bool quit_ = false;
     Library library_;
     std::string refusal_;
     std::optional<Shown> shown_;
@@ -342,8 +352,27 @@ Window::Window(window::Gpu& gpu, const Options& options, bool scripted)
     if (updates_) {
         about_.updated = update::settle(copy_).value_or("");
         about_.follow = update::follow(copy_);
-        checker_ = update::check_in_background(copy_, about_.follow);
+        updater_.emplace(copy_, about_.follow, update::curl_checks(copy_), start_unwaited);
+        updater_->check(about_.follow);
     }
+}
+
+void
+Window::show_update(update::Copy copy) {
+    updater_.reset();
+    copy_ = std::move(copy);
+    about_.version = version_line(copy_.id);
+    about_.can_update = true;
+    about_.follow = update::follow(copy_);
+    updater_.emplace(
+        copy_, about_.follow,
+        [](const std::stop_token&) -> update::Fetch {
+            return [](const std::string&, const std::string&, const std::filesystem::path&, std::string* why) {
+                *why = "a story asks no one";
+                return false;
+            };
+        },
+        [](const std::filesystem::path&, const std::vector<std::string>&) { return false; });
 }
 
 void
@@ -363,9 +392,24 @@ Window::tick(std::optional<window::Picture>* picture) {
                 .can_redo = editor.edits.can_redo(),
                 .can_save = !window::dragging(editor)};
     }
-    if (window::draw_menu(about_, menu, &console_.open) && !update::set_follow(copy_, about_.follow)) {
-        log::error(std::format("cannot save the update setting in {}", utf8(copy_.config)));
+    if (updater_) {
+        about_.status = updater_->status();
     }
+    const bool follow_changed = window::draw_menu(about_, menu, &console_.open);
+    if (updates_ && follow_changed) {
+        if (!update::set_follow(copy_, about_.follow)) {
+            log::error(std::format("cannot save the update setting in {}", utf8(copy_.config)));
+        }
+        updater_->check(about_.follow);
+    }
+    if (updates_ && about_.check_now) {
+        updater_->check(about_.follow);
+    }
+    std::string why;
+    if (updates_ && about_.restart && !updater_->restart(about_.follow, &why)) {
+        log::error(why);
+    }
+    quit_ = updates_ && about_.restart && why.empty();
     window::Start start;
     bool back = false;
     if (shown_) {
@@ -427,17 +471,7 @@ Window::draw_console() {
 bool
 Window::finish() {
     close();
-    checker_.request_stop();
-    if (checker_.joinable()) {
-        checker_.join();
-    }
-    std::string why;
-    const update::Follow follow = update::follow(copy_);
-    if (updates_ && follow != update::Follow::Off) {
-        update::log(update::apply_staged(copy_, follow, &why) ? "swapped the staged build in"
-                    : why.empty()                             ? "nothing staged"
-                                                              : why);
-    }
+    updater_.reset();
     return ok_;
 }
 
@@ -494,7 +528,7 @@ run_window(const Options& options) {
     }
     Window window(*gpu, options, options.ticks.has_value());
     const bool opened = options.scene.empty() || window.open(options);
-    for (int tick = 0; (!options.ticks || tick < *options.ticks) && gpu->begin_frame(); tick++) {
+    for (int tick = 0; (!options.ticks || tick < *options.ticks) && !window.quit() && gpu->begin_frame(); tick++) {
         window.tick();
     }
     return window.finish() && opened;
@@ -520,6 +554,9 @@ run_scripted(float content_scale, Script& script) {
         Script::Outcome outcome;
         if (ask.open) {
             outcome.opened = window.open(*ask.open);
+        }
+        if (ask.update_copy) {
+            window.show_update(std::move(*ask.update_copy));
         }
         if (!gpu->begin_frame()) {
             break;

@@ -30,12 +30,15 @@ struct Start {
 };
 
 // What About shows and sets: the build's version_line(), "Updated to ..."
-// after a swap, and what the copy follows, which a local build cannot change.
+// after a swap, what the copy follows, which a local build cannot change, and
+// where the update stands; then what was pressed this tick.
 struct About {
     std::string version;
     std::string updated;
     bool can_update = false;
     update::Follow follow = update::Follow::Off;
+    update::Status status;
+    bool check_now = false, restart = false;
 };
 
 // The menu bar's Edit menu, shown when a scene file is open: what it may do
@@ -46,7 +49,8 @@ struct EditMenu {
 };
 
 // The menu bar: Edit, Window, whose Console item (Ctrl+Shift+C) shows or hides
-// the Console as `console` says, then About. True when the viewer picked another `about.follow`.
+// the Console as `console` says, then About, which says when an update is
+// ready. True when the viewer picked another `about.follow`.
 bool draw_menu(About& about, EditMenu& edit, bool* console);
 
 // The window without a scene: the samples, the recent scenes and Open...;

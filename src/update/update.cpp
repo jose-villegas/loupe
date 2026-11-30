@@ -36,6 +36,11 @@ constexpr const char SHA_TYPE[] = "application/vnd.github.sha";
 constexpr const char DOWNLOAD_TYPE[] = "application/octet-stream";
 constexpr const char DIGEST_PREFIX[] = "sha256:";
 constexpr size_t SHA256_HEX = 64;
+// How many of a commit's hex digits name it to a person, as git's short hashes do.
+constexpr size_t SHORT_COMMIT = 9;
+// What an installed copy's setup is started with: silent, and to start Loupe
+// again when done (cmake/nsis/install.nsh).
+constexpr const char* SETUP_ARGS[] = {"/S", "/relaunch"};
 // What a portable swap renames each file it replaces to: put back when the
 // swap fails, removed when it succeeds; the running executable's at the next start.
 constexpr const char ASIDE_SUFFIX[] = ".old";
@@ -116,7 +121,24 @@ version_parts(const std::string& version) {
 // The commit, short, or the version an offer names.
 std::string
 describe(const Offer& offer) {
-    return offer.version.empty() ? std::format("{} at {}", offer.tag, offer.commit.substr(0, 9)) : offer.version;
+    return offer.version.empty() ? std::format("{} at {}", offer.tag, offer.commit.substr(0, SHORT_COMMIT))
+                                 : offer.version;
+}
+
+// How About names `offer`: its version, or its tag for the main build, and its commit, short.
+Status
+status_of(State state, const Offer& offer) {
+    return {.state = state,
+            .version = offer.version.empty() ? offer.tag : offer.version,
+            .commit = offer.commit.substr(0, SHORT_COMMIT),
+            .why = ""};
+}
+
+void
+tell(const Report& report, const Status& status) {
+    if (report) {
+        report(status);
+    }
 }
 
 // A staged build as its record, staged.json, tells it: the offer, the channel
@@ -162,14 +184,17 @@ clear_stage(const Files& files) {
 
 // `offer`'s download into the staging folder for `copy`, verified; what happened.
 std::string
-stage(const Copy& copy, const Files& files, const Offer& offer, Follow follow, const Fetch& fetch) {
+stage(const Copy& copy, const Files& files, const Offer& offer, Follow follow, const Fetch& fetch,
+      const Report& report) {
     const std::optional<Staged> staged = staged_build(files);
     if (staged && staged->offer.sha256 == offer.sha256
         && staged->followed == FOLLOW_WORDS[static_cast<size_t>(follow)]) {
         // Staged again by this copy, which may not be the one that staged it.
         write_stage_record(files, offer, follow, copy.id.commit);
+        tell(report, status_of(State::Ready, offer));
         return std::format("{} is already staged", describe(offer));
     }
+    tell(report, status_of(State::Downloading, offer));
     std::string why;
     std::error_code error;
     if (!fetch(offer.url, DOWNLOAD_TYPE, files.part, &why)) {
@@ -187,6 +212,7 @@ stage(const Copy& copy, const Files& files, const Offer& offer, Follow follow, c
     if (error || !write_stage_record(files, offer, follow, copy.id.commit)) {
         return std::format("cannot stage {} in {}", offer.name, utf8(files.staged));
     }
+    tell(report, status_of(State::Ready, offer));
     return std::format("staged {}: {}", describe(offer), offer.name);
 }
 
@@ -363,14 +389,15 @@ swap_portable(const Copy& copy, const Files& files, const fs::path& archive, std
 // (a DLL it would load) was put by anyone else, then run as hashed: no one
 // can change it between the two.
 bool
-run_setup(const fs::path& file, const std::string& sha256) {
+run_setup(const fs::path& file, const std::string& sha256, const Launch& launch) {
     // Kept: the setup runs on after Loupe has closed; settle() removes it.
     Scratch folder(SETUP_FOLDER_PREFIX);
     folder.keep();
     const fs::path setup = folder.path() / file.filename();
     std::error_code error;
-    return !folder.path().empty() && fs::copy_file(file, setup, error)
-           && run_verified(setup, sha256, [&setup] { return start_unwaited(setup, {"/S"}); });
+    return !folder.path().empty() && fs::copy_file(file, setup, error) && run_verified(setup, sha256, [&] {
+        return launch(setup, std::vector<std::string>(std::begin(SETUP_ARGS), std::end(SETUP_ARGS)));
+    });
 }
 
 } // namespace
@@ -493,8 +520,11 @@ curl(const fs::path& log, const std::stop_token& stop) {
     };
 }
 
+namespace {
+
+// check()'s steps; what it did, as one line, and Ready or UpToDate told to `report`.
 std::string
-check(const Copy& copy, Follow follow, const Fetch& fetch) {
+check_steps(const Copy& copy, Follow follow, const Fetch& fetch, const Report& report) {
     if (copy.id.built_for == Channel::None) {
         return "a local build never updates";
     }
@@ -526,22 +556,49 @@ check(const Copy& copy, Follow follow, const Fetch& fetch) {
     }
     if (!is_newer(*offer, copy.id, follow)) {
         clear_stage(files);
+        tell(report, status_of(State::UpToDate, *offer));
         return std::format("up to date: {} offers {}", release_url, describe(*offer));
     }
-    return stage(copy, files, *offer, follow, fetch);
+    return stage(copy, files, *offer, follow, fetch, report);
 }
 
-std::jthread
-check_in_background(const Copy& copy, Follow follow) {
+} // namespace
+
+std::string
+check(const Copy& copy, Follow follow, const Fetch& fetch, const Report& report) {
     if (copy.id.built_for == Channel::None || follow == Follow::Off || copy.config.empty()) {
-        return {};
+        tell(report, {});
+        return check_steps(copy, follow, fetch, {});
     }
-    return std::jthread(
-        [copy, follow](const std::stop_token& stop) { log(check(copy, follow, curl(files_of(copy).tool_log, stop))); });
+    tell(report, {.state = State::Checking, .version = "", .commit = "", .why = ""});
+    State ended = State::Failed;
+    std::string line = check_steps(copy, follow, fetch, [&](const Status& status) {
+        ended = status.state;
+        tell(report, status);
+    });
+    if (ended != State::Ready && ended != State::UpToDate) {
+        tell(report, {.state = State::Failed, .version = "", .commit = "", .why = line});
+    }
+    return line;
+}
+
+std::optional<Status>
+staged(const Copy& copy, Follow follow) {
+    if (copy.id.built_for == Channel::None || follow == Follow::Off || copy.config.empty()) {
+        return std::nullopt;
+    }
+    const Files files = files_of(copy);
+    const std::optional<Staged> build = staged_build(files);
+    std::error_code error;
+    if (!build || build->staged_by != copy.id.commit || build->followed != FOLLOW_WORDS[static_cast<size_t>(follow)]
+        || !is_newer(build->offer, copy.id, follow) || !fs::exists(files.staged / build->offer.name, error)) {
+        return std::nullopt;
+    }
+    return status_of(State::Ready, build->offer);
 }
 
 bool
-apply_staged(const Copy& copy, Follow follow, std::string* why) {
+apply_staged(const Copy& copy, Follow follow, std::string* why, const Launch& launch) {
     why->clear();
     if (copy.config.empty()) {
         return false;
@@ -570,7 +627,7 @@ apply_staged(const Copy& copy, Follow follow, std::string* why) {
         *why = std::format("cannot write {}", utf8(files.applied));
         return false;
     }
-    const bool applied = copy.id.installed ? run_setup(file, offer.sha256)
+    const bool applied = copy.id.installed ? run_setup(file, offer.sha256, launch)
                                            : sha256_file(file) == offer.sha256 && swap_portable(copy, files, file, why);
     std::error_code error;
     if (!applied) {
@@ -627,6 +684,94 @@ settle(const Copy& copy) {
     std::string updated = std::format("Updated to {} ({})", copy.id.version, copy.id.commit);
     log(updated);
     return updated;
+}
+
+MakeFetch
+curl_checks(const Copy& copy) {
+    return [log = files_of(copy).tool_log](const std::stop_token& stop) { return curl(log, stop); };
+}
+
+Updater::Updater(Copy copy, Follow follow, MakeFetch make_fetch, Launch launch)
+    : copy_(std::move(copy)), make_fetch_(std::move(make_fetch)), launch_(std::move(launch)) {
+    if (copy_.id.built_for != Channel::None && follow != Follow::Off && !copy_.config.empty()) {
+        status_ = staged(copy_, follow).value_or(Status{.state = State::Idle, .version = "", .commit = "", .why = ""});
+    }
+}
+
+Updater::~Updater() { stop(); }
+
+Status
+Updater::status() const {
+    const std::scoped_lock hold(lock_);
+    return status_;
+}
+
+bool
+Updater::checking() const {
+    const std::scoped_lock hold(lock_);
+    return running_;
+}
+
+void
+Updater::set(const Status& status) {
+    const std::scoped_lock hold(lock_);
+    status_ = status;
+}
+
+void
+Updater::stop() {
+    thread_.request_stop();
+    if (thread_.joinable()) {
+        thread_.join();
+    }
+    const std::scoped_lock hold(lock_);
+    running_ = false;
+}
+
+void
+Updater::check(Follow follow) {
+    {
+        const std::scoped_lock hold(lock_);
+        if (running_ && checked_ == follow) {
+            return;
+        }
+    }
+    stop();
+    if (copy_.id.built_for == Channel::None || follow == Follow::Off || copy_.config.empty()) {
+        set({});
+        return;
+    }
+    {
+        const std::scoped_lock hold(lock_);
+        running_ = true;
+        checked_ = follow;
+        status_ = {.state = State::Checking, .version = "", .commit = "", .why = ""};
+    }
+    thread_ = std::jthread([this, follow](const std::stop_token& stop) {
+        const std::string line =
+            update::check(copy_, follow, make_fetch_(stop), [this](const Status& status) { set(status); });
+        log(line);
+        const std::scoped_lock hold(lock_);
+        running_ = false;
+    });
+}
+
+bool
+Updater::restart(Follow follow, std::string* why) {
+    stop();
+    bool restarted = apply_staged(copy_, follow, why, launch_);
+    if (!restarted && why->empty()) {
+        *why = "nothing is staged";
+    }
+    if (restarted && !copy_.id.installed && !launch_(copy_.exe, {})) {
+        restarted = false;
+        *why = std::format("the new build is in place, but {} did not start: start it again", utf8(copy_.exe));
+    }
+    log(restarted ? "swapped the staged build in, starting it" : *why);
+    if (!restarted) {
+        set({.state = State::Failed, .version = "", .commit = "", .why = *why});
+    }
+    return restarted;
 }
 
 void

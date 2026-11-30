@@ -11,3 +11,10 @@ WriteRegStr SHCTX "Software\Classes\.apak" "Loupe.previous" $0
 WriteRegStr SHCTX "Software\Classes\.apak" "" "Loupe.apak"
 ; SHCNE_ASSOCCHANGED, so Explorer shows the new icon without a sign-out.
 System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+; Started by Loupe's Restart to update with /relaunch: Loupe again when the
+; files are in, through Explorer, so it runs as the signed-in user, not as this setup's admin.
+${GetParameters} $0
+ClearErrors
+${GetOptions} $0 "/relaunch" $1
+IfErrors +2
+Exec '"$WINDIR\explorer.exe" "$INSTDIR\loupe.exe"'

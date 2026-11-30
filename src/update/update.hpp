@@ -1,22 +1,26 @@
-// Loupe keeps itself current from its GitHub releases. Once per window start
-// it asks, on its own thread, what the followed channel offers; a newer build
-// is downloaded, checked against GitHub's SHA-256 digest and staged in
-// <config>/update/. When the window closes, the staged build takes this copy's
-// place, so the next start is the new one. A local build (Channel::None)
-// never asks. Every step is logged to the Console and <config>/loupe.log; nothing pops up.
+// Loupe keeps itself current from its GitHub releases. At each window start,
+// and when About's Check now asks, it asks on its own thread what the followed
+// channel offers; a newer build is downloaded, checked against GitHub's
+// SHA-256 digest and staged in <config>/update/. About shows each step, and
+// its Restart to update puts the staged build in this copy's place and starts
+// it (Updater). A local build (Channel::None) never asks. Every step is logged
+// to the Console and <config>/loupe.log; nothing pops up.
 #pragma once
 
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <mutex>
 #include <optional>
 #include <stop_token>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 #include <nlohmann/json_fwd.hpp>
 
+#include "process.hpp"
 #include "version.hpp"
 
 namespace loupe::update {
@@ -62,21 +66,94 @@ using Fetch = std::function<bool(const std::string& url, const std::string& acce
 // `stop` ends a fetch under way.
 Fetch curl(const std::filesystem::path& log, const std::stop_token& stop = {});
 
+// Where an update stands, as About shows it.
+enum class State : uint8_t {
+    Off,         // a local build, Off, or no settings folder
+    Idle,        // nothing checked yet
+    Checking,    // asking what the channel offers
+    UpToDate,    // the channel offers nothing newer
+    Downloading, // a newer build on its way
+    Ready,       // a newer build staged, Restart to update puts it in
+    Failed,      // a check or a restart that did not go through
+};
+
+// The state and what it is about: the build offered (its version, or its tag
+// for the main build, and its commit, short, when known), or why it failed.
+struct Status {
+    State state = State::Off;
+    std::string version, commit, why;
+};
+
+// Told each step of a check: Checking, Downloading, then where it ended.
+using Report = std::function<void(const Status&)>;
+
 // One check of `follow`'s channel through `fetch`; stages a newer, verified
 // build, and clears the stage when nothing is newer. What it did, as one line
 // for the log.
-std::string check(const Copy& copy, Follow follow, const Fetch& fetch);
-// check() through curl on its own thread, logged; no thread for a local
-// build, Off, or no settings folder. Stopping the thread ends its download.
-std::jthread check_in_background(const Copy& copy, Follow follow);
+std::string check(const Copy& copy, Follow follow, const Fetch& fetch, const Report& report = {});
+// The build staged for `copy` on `follow`'s channel, by this copy and still
+// newer, as Ready; none otherwise.
+std::optional<Status> staged(const Copy& copy, Follow follow);
+
+// Starts `program` with `args` without waiting: start_unwaited(), or a test's stand-in.
+using Launch = std::function<bool(const std::filesystem::path& program, const std::vector<std::string>& args)>;
 
 // Puts the staged build in place of `copy` when it is newer on `follow`'s
 // channel, and clears it otherwise. A portable copy's files are replaced from
 // the archive, each renamed aside first and all put back if one cannot be;
-// an installed copy's setup runs silently, asking Windows for elevation, and
-// cannot be changed from its hash to its start (run_verified()). False with
-// `why` empty when nothing is staged, or set when nothing was swapped.
-bool apply_staged(const Copy& copy, Follow follow, std::string* why);
+// an installed copy's setup is started through `launch`, silent and told to
+// start Loupe again when done, asking Windows for elevation; it cannot be
+// changed from its hash to its start (run_verified()). False with `why` empty
+// when nothing is staged, or set when nothing was swapped.
+bool apply_staged(const Copy& copy, Follow follow, std::string* why, const Launch& launch = start_unwaited);
+
+// A Fetch for one check, which `stop` ends.
+using MakeFetch = std::function<Fetch(const std::stop_token& stop)>;
+// curl() for `copy`'s checks, its output into <config>/update/.
+MakeFetch curl_checks(const Copy& copy);
+
+// The update as the window drives it: one check at a time on its own thread,
+// its Status read from the window's at any time.
+class Updater {
+  public:
+    // At first Off for a local build, Off or no settings folder; else Ready
+    // with a build staged before (staged()), or Idle.
+    Updater(Copy copy, Follow follow, MakeFetch make_fetch, Launch launch);
+    Updater(const Updater&) = delete;
+    Updater& operator=(const Updater&) = delete;
+    Updater(Updater&&) = delete;
+    Updater& operator=(Updater&&) = delete;
+    // Stops a check under way.
+    ~Updater();
+
+    Status status() const;
+    // Whether a check is under way.
+    bool checking() const;
+    // Checks `follow`'s channel on its own thread, logged; nothing while a
+    // check of it is under way. A check of another channel is stopped first;
+    // Off stops it and shows Off.
+    void check(Follow follow);
+    // Stops a check under way and puts the staged build in (apply_staged()),
+    // then starts it: a portable copy's new executable, through `launch`; an
+    // installed copy's setup starts it when done. True when the window should
+    // close now; false with `why`, which the status shows as Failed.
+    bool restart(Follow follow, std::string* why);
+
+  private:
+    void set(const Status& status);
+    void stop();
+
+    Copy copy_;
+    MakeFetch make_fetch_;
+    Launch launch_;
+    mutable std::mutex lock_;
+    Status status_;
+    Follow checked_ = Follow::Off;
+    bool running_ = false;
+    // Last: stopped and joined before the members it reads go.
+    std::jthread thread_;
+};
+
 // At start: removes what the last swap set aside; "Updated to <version> (<commit>)"
 // when `copy` is a build swapped in since the last start.
 std::optional<std::string> settle(const Copy& copy);

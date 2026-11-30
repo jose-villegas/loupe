@@ -4,6 +4,8 @@
 #include <array>
 #include <cfloat>
 #include <cstddef>
+#include <format>
+#include <string>
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -15,6 +17,11 @@ namespace loupe::window {
 namespace {
 
 constexpr const char ABOUT[] = "About";
+// The menu bar's About item, one ID whichever it says.
+constexpr const char ABOUT_ITEM[] = "About###About";
+constexpr const char ABOUT_READY_ITEM[] = "About (update ready)###About";
+// How wide About's lines may run, in lines' heights, before a failure's reason wraps.
+constexpr float ABOUT_WRAP_LINES = 32.0F;
 // Shows or hides the Console, as in Unity.
 constexpr ImGuiKeyChord CONSOLE_KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_C;
 
@@ -69,7 +76,7 @@ scene_list(const char* heading, const std::vector<std::filesystem::path>& scenes
 
 // The menu bar's menus; whether About was clicked.
 bool
-draw_menu_bar(EditMenu& edit, bool* console) {
+draw_menu_bar(EditMenu& edit, bool* console, bool update_ready) {
     if (!ImGui::BeginMenuBar()) {
         return false;
     }
@@ -84,9 +91,42 @@ draw_menu_bar(EditMenu& edit, bool* console) {
         ImGui::MenuItem("Console", "Ctrl+Shift+C", console);
         ImGui::EndMenu();
     }
-    const bool about = ImGui::MenuItem(ABOUT);
+    const bool about = ImGui::MenuItem(update_ready ? ABOUT_READY_ITEM : ABOUT_ITEM);
     ImGui::EndMenuBar();
     return about;
+}
+
+// Where the update stands, as one line.
+std::string
+status_line(const update::Status& status) {
+    const std::string commit = status.commit.empty() ? "" : std::format(" ({})", status.commit);
+    switch (status.state) {
+        case update::State::Off: return "Updates are off";
+        case update::State::Idle: return "Not checked yet";
+        case update::State::Checking: return "Checking for updates...";
+        case update::State::UpToDate: return std::format("Up to date: the channel offers {}{}", status.version, commit);
+        case update::State::Downloading: return std::format("Downloading {}{}...", status.version, commit);
+        case update::State::Ready: return std::format("Ready: {}{}", status.version, commit);
+        case update::State::Failed: return std::format("Failed: {}", status.why);
+    }
+    return "";
+}
+
+// The update's line, Check now, and Restart to update once a build is ready.
+void
+draw_update(About& about) {
+    const update::State state = about.status.state;
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * ABOUT_WRAP_LINES);
+    ImGui::TextUnformatted(status_line(about.status).c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::BeginDisabled(state == update::State::Off || state == update::State::Checking
+                         || state == update::State::Downloading);
+    about.check_now = ImGui::Button("Check now");
+    ImGui::EndDisabled();
+    if (state == update::State::Ready) {
+        ImGui::SameLine();
+        about.restart = ImGui::Button("Restart to update");
+    }
 }
 
 } // namespace
@@ -97,7 +137,9 @@ draw_menu(About& about, EditMenu& edit, bool* console) {
         *console = !*console;
     }
     // Opened outside the menu bar, whose ID scope the modal is not in.
-    if (draw_menu_bar(edit, console)) {
+    about.check_now = false;
+    about.restart = false;
+    if (draw_menu_bar(edit, console, about.status.state == update::State::Ready)) {
         ImGui::OpenPopup(ABOUT);
     }
     bool changed = false;
@@ -119,7 +161,8 @@ draw_menu(About& about, EditMenu& edit, bool* console) {
             ImGui::SameLine();
             changed |= ImGui::RadioButton("Main builds", &follow, static_cast<int>(update::Follow::Main));
             about.follow = static_cast<update::Follow>(follow);
-            ImGui::TextDisabled("Checked at each start, applied when Loupe closes");
+            ImGui::TextDisabled("Checked at each start");
+            draw_update(about);
         } else {
             ImGui::TextDisabled("A local build does not update");
         }

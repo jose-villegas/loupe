@@ -1,0 +1,7 @@
+# About on a main build with a newer main build staged (stories/update, a
+# copy's settings folder): the update ready, Check now and Restart to update.
+- name: A copy with a build staged
+  loupe.update_copy: ../update
+- name: About, from the menu bar, which says the update is ready
+  loupe.click: "//loupe/##menubar/###About"
+- loupe.screenshot: {out: about.png, crop: About}
