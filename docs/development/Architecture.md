@@ -7,7 +7,7 @@ flowchart LR
   cli --> core
   window --> core
   path --> core
-  core["loupe_core<br/>Frames · documents · undo · options · pack · tools · library"]
+  core["loupe_core<br/>Frames · documents · undo · options · pack · tools · library<br/>project · watcher (toml++)"]
   core -- "render_host_*" --> autana["autana::scene_provider<br/>third_party/autana"]
   core -- "pack tool builds only" --> tools["git · build_pack.py · render_compare.py<br/>scene_edit.py · bake.py list"]
 ```

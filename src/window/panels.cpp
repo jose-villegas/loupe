@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <format>
 #include <string>
+#include <utility>
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -55,20 +56,23 @@ drag_left(float* value, float speed, const char* format) {
     return changed;
 }
 
-// One selectable row per scene under `heading`, labelled by `label`; a click picks it.
-template <typename Label>
+// One selectable row per item under `heading`; `label` gives its text and file,
+// the file shown as a tooltip and picked by a click.
+template <typename Item, typename Label>
 void
-scene_list(const char* heading, const std::vector<std::filesystem::path>& scenes, Label label, Start& start) {
+scene_list(const char* heading, const std::vector<Item>& items, Label label, Start& start) {
     ImGui::SeparatorText(heading);
-    if (scenes.empty()) {
+    if (items.empty()) {
         ImGui::TextDisabled("none");
     }
     ImGui::PushID(heading);
-    for (size_t i = 0; i < scenes.size(); i++) {
+    for (size_t i = 0; i < items.size(); i++) {
         ImGui::PushID(static_cast<int>(i));
-        if (ImGui::Selectable(label(scenes[i]).c_str())) {
-            start.picked = scenes[i];
+        const auto& [text, file] = label(items[i]);
+        if (ImGui::Selectable(text.c_str())) {
+            start.picked = file;
         }
+        ImGui::SetItemTooltip("%s", utf8(file).c_str());
         ImGui::PopID();
     }
     ImGui::PopID();
@@ -76,9 +80,17 @@ scene_list(const char* heading, const std::vector<std::filesystem::path>& scenes
 
 // The menu bar's menus; whether About was clicked.
 bool
-draw_menu_bar(EditMenu& edit, bool* console, bool update_ready) {
+draw_menu_bar(FileMenu& file, EditMenu& edit, bool* console, bool update_ready) {
     if (!ImGui::BeginMenuBar()) {
         return false;
+    }
+    if (ImGui::BeginMenu("File")) {
+        file.open = ImGui::MenuItem("Open...");
+        file.open_project = ImGui::MenuItem("Open Project...");
+        ImGui::Separator();
+        file.save_project_as = ImGui::MenuItem("Save Project As...", nullptr, false, file.project);
+        file.close_project = ImGui::MenuItem("Close Project", nullptr, false, file.project);
+        ImGui::EndMenu();
     }
     if (edit.shown && ImGui::BeginMenu("Edit")) {
         edit.undo = ImGui::MenuItem("Undo", "Ctrl+Z", false, edit.can_undo);
@@ -132,14 +144,14 @@ draw_update(About& about) {
 } // namespace
 
 bool
-draw_menu(About& about, EditMenu& edit, bool* console) {
+draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console) {
     if (!ImGui::GetIO().WantTextInput && ImGui::Shortcut(CONSOLE_KEYS, ImGuiInputFlags_RouteGlobal)) {
         *console = !*console;
     }
     // Opened outside the menu bar, whose ID scope the modal is not in.
     about.check_now = false;
     about.restart = false;
-    if (draw_menu_bar(edit, console, about.status.state == update::State::Ready)) {
+    if (draw_menu_bar(file, edit, console, about.status.state == update::State::Ready)) {
         ImGui::OpenPopup(ABOUT);
     }
     bool changed = false;
@@ -176,15 +188,22 @@ draw_menu(About& about, EditMenu& edit, bool* console) {
 
 void
 draw_start(const Library& library, const std::string& refusal, Start& start) {
-    if (ImGui::Button("Open...")) {
-        start.browse = true;
-    }
+    start.browse = ImGui::Button("Open...");
+    ImGui::SameLine();
+    start.browse_project = ImGui::Button("Open Project...");
     if (!refusal.empty()) {
         ImGui::TextWrapped("%s", refusal.c_str());
     }
+    using Labelled = std::pair<std::string, std::filesystem::path>;
     scene_list(
-        "Samples", library.samples, [](const std::filesystem::path& scene) { return utf8(scene.stem()); }, start);
-    scene_list("Recent", library.recent, [](const std::filesystem::path& scene) { return utf8(scene); }, start);
+        "Samples", library.samples,
+        [](const std::filesystem::path& scene) { return Labelled{utf8(scene.stem()), scene}; }, start);
+    scene_list(
+        "Recent", library.recent, [](const std::filesystem::path& scene) { return Labelled{utf8(scene), scene}; },
+        start);
+    scene_list(
+        "Recent projects", library.projects,
+        [](const RecentProject& project) { return Labelled{project.name, project.file}; }, start);
 }
 
 void
@@ -289,6 +308,13 @@ field_row(const char* label, float column, std::span<float> values, float speed,
     ImGui::EndGroup();
     ImGui::PopStyleVar();
     return changed;
+}
+
+void
+filter_box(ImGuiTextFilter& filter) {
+    constexpr const char FILTER[] = "Filter";
+    ImGui::SetNextItemWidth(-(ImGui::CalcTextSize(FILTER).x + ImGui::GetStyle().ItemInnerSpacing.x));
+    filter.Draw(FILTER);
 }
 
 void

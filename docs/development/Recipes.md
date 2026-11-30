@@ -25,9 +25,10 @@ its line, and `loupe-storyboard` exits 1.
 
 | Step | Does |
 |---|---|
-| `loupe.open: SCENE [flags]` | opens a scene as `loupe SCENE [flags]` would; SCENE relative to the recipe |
+| `loupe.open: FILE [flags]` | opens a scene or a `loupe.project.toml` as `loupe FILE [flags]` would; FILE relative to the recipe |
 | `loupe.update_copy: DIR` | About shows the update of the copy whose settings folder is DIR, relative to the recipe, as a main build of a fixed commit; it is never checked or applied. `tests/stories/update` holds a staged build |
 | `loupe.click: ITEM` | clicks an item: `//Window/label`, ImGui's id path, such as `//Outliner/tour` |
+| `loupe.double_click: ITEM` | double-clicks an item, as the Project panel opens a scene |
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |

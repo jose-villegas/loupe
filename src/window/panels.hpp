@@ -23,10 +23,10 @@ struct Timeline {
 };
 
 struct Start {
-    // A sample or recent scene to open.
+    // A sample, recent scene or recent project to open.
     std::optional<std::filesystem::path> picked;
-    // Open... was pressed: show the open-file dialog.
-    bool browse = false;
+    // Open... or Open Project... was pressed: show the open-file dialog for one.
+    bool browse = false, browse_project = false;
 };
 
 // What About shows and sets: the build's version_line(), "Updated to ..."
@@ -48,13 +48,21 @@ struct EditMenu {
     bool undo = false, redo = false, save = false;
 };
 
-// The menu bar: Edit, Window, whose Console item (Ctrl+Shift+C) shows or hides
+// The menu bar's File menu: what was picked this tick. Save Project As... and
+// Close Project need an open project (`project`).
+struct FileMenu {
+    bool project = false;
+    bool open = false, open_project = false, save_project_as = false, close_project = false;
+};
+
+// The menu bar: File, Edit, Window, whose Console item (Ctrl+Shift+C) shows or hides
 // the Console as `console` says, then About, which says when an update is
 // ready. True when the viewer picked another `about.follow`.
-bool draw_menu(About& about, EditMenu& edit, bool* console);
+bool draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console);
 
-// The window without a scene: the samples, the recent scenes and Open...;
-// `refusal` says why the last scene picked did not open.
+// The window without a project: Open..., Open Project..., the samples, the
+// recent scenes and the recent projects; `refusal` says why the last file
+// picked did not open.
 void draw_start(const Library& library, const std::string& refusal, Start& start);
 // Play or pause, a step back and forward, and a scrubber over the run's frames.
 void draw_timeline(const Frames& frames, Timeline& timeline);
@@ -62,6 +70,9 @@ void draw_timeline(const Frames& frames, Timeline& timeline);
 bool draw_view_picker(const std::vector<DebugView>& views, int* view);
 // `text` in the disabled colour, wrapped to the panel.
 void hint(const char* text);
+// A filter box across the panel, labelled Filter: ImGuiTextFilter's syntax,
+// "a,b" keeping lines holding either and "-a" dropping those holding a.
+void filter_box(ImGuiTextFilter& filter);
 
 // Field rows, as an inspector lays them out: a label, then its values. The
 // labels share one column, so every row's values start at the same x.

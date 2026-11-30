@@ -1,0 +1,73 @@
+// The Project panel: the open project's roots as a folder tree, each file with
+// its kind, a filter in the Console's syntax, and a watch that keeps the tree
+// as the files on disk are. A click selects an asset; a double-click opens a
+// scene or a pack.
+#pragma once
+
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "imgui.h"
+#include "project/project.hpp"
+#include "project/watcher.hpp"
+
+namespace loupe::window {
+
+// The panel's name, which docks it.
+constexpr const char PROJECT_PANEL[] = "Project";
+
+// A folder of the tree: its subfolders, then its files (indices into the
+// assets), each by name; and whether it holds a file the filter keeps.
+struct Folder {
+    std::string name;
+    std::vector<Folder> folders;
+    std::vector<size_t> files;
+    bool shown = true;
+};
+
+// The open project, its assets as last scanned, each one's path under its root
+// (what the filter reads), and as a tree per root; the watch on its roots; the
+// filter, which assets it keeps and the filter text that was for, none after a
+// scan; and the selected asset (empty for none). Made in place, never moved:
+// ImGuiTextFilter keeps pointers into its own text.
+struct ProjectView {
+    loupe::project::Project project;
+    std::vector<loupe::project::Asset> assets;
+    std::vector<std::string> texts;
+    std::vector<Folder> roots;
+    std::unique_ptr<loupe::project::Watcher> watcher;
+    ImGuiTextFilter filter;
+    std::vector<bool> kept;
+    std::optional<std::string> filtered_for;
+    std::filesystem::path selected;
+
+    ProjectView() = default;
+    ProjectView(const ProjectView&) = delete;
+    ProjectView& operator=(const ProjectView&) = delete;
+    ProjectView(ProjectView&&) = delete;
+    ProjectView& operator=(ProjectView&&) = delete;
+    ~ProjectView() = default;
+};
+
+// What the panel asked this tick: an asset to open, and whether one was selected.
+struct ProjectAsk {
+    std::optional<std::filesystem::path> open;
+    bool selected = false;
+};
+
+// Makes `view` the view of `opened`, scanned, its roots watched.
+void open_view(ProjectView& view, project::Project opened);
+// Scans again when the watch heard changes, dropping a selection that went;
+// true when it did.
+bool refresh(ProjectView& view);
+// The scenes and packs a double-click opens; the rest only select.
+bool opens(project::AssetKind kind);
+// The panel's contents, inside its window.
+ProjectAsk draw_project(ProjectView& view);
+// The selected asset in the Inspector: its path and kind.
+void draw_asset_inspector(const ProjectView& view);
+
+} // namespace loupe::window
