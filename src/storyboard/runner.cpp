@@ -173,54 +173,35 @@ item_ref(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     return ref;
 }
 
-// Clicks the item `value` names, twice in quick succession when `twice`.
+// Does `act` to the item `value` names; false, with `why` set, for none or a disabled one.
+template <typename Act>
 bool
-press(ImGuiTestContext* ctx, const nlohmann::json& value, bool twice, std::string* why) {
+on_item(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why, Act act) {
     const std::string ref = item_ref(ctx, value, why);
-    if (ref.empty()) {
-        return false;
+    if (!ref.empty()) {
+        act(ref.c_str());
     }
-    if (twice) {
-        ctx->ItemDoubleClick(ref.c_str());
-    } else {
-        ctx->ItemClick(ref.c_str());
-    }
-    return true;
+    return !ref.empty();
 }
 
 bool
 click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return press(ctx, value, false, why);
-}
-
-// Ticks the checkbox `value` names, or clears it when `on` is false.
-bool
-tick_box(ImGuiTestContext* ctx, const nlohmann::json& value, bool on, std::string* why) {
-    const std::string ref = item_ref(ctx, value, why);
-    if (ref.empty()) {
-        return false;
-    }
-    if (on) {
-        ctx->ItemCheck(ref.c_str());
-    } else {
-        ctx->ItemUncheck(ref.c_str());
-    }
-    return true;
+    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemClick(ref); });
 }
 
 bool
 double_click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return press(ctx, value, true, why);
+    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemDoubleClick(ref); });
 }
 
 bool
 check(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return tick_box(ctx, value, true, why);
+    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemCheck(ref); });
 }
 
 bool
 uncheck(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return tick_box(ctx, value, false, why);
+    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemUncheck(ref); });
 }
 
 bool

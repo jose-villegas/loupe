@@ -477,6 +477,34 @@ draw_project_panel(window::ProjectView& view, window::Editor* editor) {
     return ask.open;
 }
 
+// The Outliner: `editor`'s objects, or why `shown` has none; empty with nothing shown.
+void
+draw_outliner_panel(const Shown* shown, window::Editor* editor) {
+    // A tree row cannot wrap: an object named wider than the panel scrolls sideways.
+    if (ImGui::Begin(window::title::OUTLINER.data(), nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
+        if (editor != nullptr) {
+            window::draw_outliner(*editor);
+        } else if (shown != nullptr) {
+            ImGui::TextWrapped("%s", shown->editor_why.c_str());
+        }
+    }
+    ImGui::End();
+}
+
+// The Inspector: the asset selected in `view`, else `editor`'s object; a live
+// board has no project, so no `view`.
+void
+draw_inspector_panel(window::ProjectView* view, window::Editor* editor) {
+    if (ImGui::Begin(window::title::INSPECTOR.data())) {
+        if (view != nullptr && !view->selected.empty()) {
+            window::draw_asset_inspector(*view);
+        } else if (editor != nullptr) {
+            window::draw_inspector(*editor);
+        }
+    }
+    ImGui::End();
+}
+
 // The window's state between ticks: the open project and its scene, a live
 // board, or the start panel's.
 class Window {
@@ -517,6 +545,11 @@ class Window {
   private:
     // The project's docked panels and its scene's tick; true when Scenes was pressed.
     bool draw_docked(const window::EditMenu& menu);
+    // The frame debugger: the shown frame's or live board's controls, or Scenes
+    // alone; true when Scenes was pressed. A view picked goes into `asked`.
+    bool draw_debugger_panel(const std::optional<window::BoardLink::Status>& status, Asked& asked);
+    // The viewport: the shown frame, its wait, or what to open; true when the observer moved.
+    bool draw_viewport_panel(const std::optional<window::BoardLink::Status>& status);
     // The Outliner, the Project panel and the Inspector, one selection across
     // them; `object_before` is the object selected before this tick's panels.
     void draw_selection_panels(const std::string& object_before);
@@ -751,9 +784,20 @@ Window::draw_docked(const window::EditMenu& menu) {
     const bool was_on = shown_ && shown_->observer.on;
     // Taken before the viewport, whose click may pick an object.
     const std::string object_before = shown_ && shown_->editor ? shown_->editor->selected : "";
-    bool back = false;
     const std::optional<window::BoardLink::Status> status =
         shown_ && shown_->link ? std::optional(shown_->link->status()) : std::nullopt;
+    const bool back = draw_debugger_panel(status, asked);
+    const bool moved = draw_viewport_panel(status);
+    draw_selection_panels(object_before);
+    if (shown_) {
+        apply_shown(*shown_, folders_, asked, moved, was_on, menu, &ok_);
+    }
+    return back;
+}
+
+bool
+Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& status, Asked& asked) {
+    bool back = false;
     if (ImGui::Begin(window::title::DEBUGGER.data())) {
         if (shown_) {
             back = window::draw_debugger({.frames = *shown_->frames,
@@ -769,6 +813,11 @@ Window::draw_docked(const window::EditMenu& menu) {
         }
     }
     ImGui::End();
+    return back;
+}
+
+bool
+Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& status) {
     bool moved = false;
     if (ImGui::Begin(window::title::VIEWPORT.data())) {
         if (shown_) {
@@ -778,49 +827,24 @@ Window::draw_docked(const window::EditMenu& menu) {
         }
     }
     ImGui::End();
-    draw_selection_panels(object_before);
-    if (shown_) {
-        apply_shown(*shown_, folders_, asked, moved, was_on, menu, &ok_);
-    }
-    return back;
+    return moved;
 }
 
 void
 Window::draw_selection_panels(const std::string& object_before) {
     window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
-    // A tree row cannot wrap: an object named wider than the panel scrolls sideways.
-    if (ImGui::Begin(window::title::OUTLINER.data(), nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
-        if (editor != nullptr) {
-            window::draw_outliner(*editor);
-        } else if (shown_) {
-            ImGui::TextWrapped("%s", shown_->editor_why.c_str());
+    draw_outliner_panel(shown_ ? &*shown_ : nullptr, editor);
+    window::ProjectView* view = project_ ? &*project_ : nullptr;
+    if (view != nullptr) {
+        open_asset_ = draw_project_panel(*view, editor);
+        // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset,
+        // and Escape clears an asset's as it clears an object's.
+        const bool picked = editor != nullptr && !editor->selected.empty() && editor->selected != object_before;
+        if (picked || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
+            view->selected.clear();
         }
     }
-    ImGui::End();
-    if (!project_) {
-        // A live board belongs to no project: no assets to pick, the editor's inspector alone.
-        if (ImGui::Begin(window::title::INSPECTOR.data()) && editor != nullptr) {
-            window::draw_inspector(*editor);
-        }
-        ImGui::End();
-        return;
-    }
-    window::ProjectView& view = *project_;
-    open_asset_ = draw_project_panel(view, editor);
-    // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset,
-    // and Escape clears an asset's as it clears an object's.
-    if ((editor != nullptr && !editor->selected.empty() && editor->selected != object_before)
-        || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
-        view.selected.clear();
-    }
-    if (ImGui::Begin(window::title::INSPECTOR.data())) {
-        if (!view.selected.empty()) {
-            window::draw_asset_inspector(view);
-        } else if (editor != nullptr) {
-            window::draw_inspector(*editor);
-        }
-    }
-    ImGui::End();
+    draw_inspector_panel(view, editor);
 }
 
 // Waiting's names, in its order, for a test to read.
