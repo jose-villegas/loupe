@@ -292,30 +292,35 @@ struct Watcher::State {
         for (size_t at = 0; at < bytes;) {
             inotify_event event{};
             std::memcpy(&event, buffer + at, sizeof(event));
-            const char* name = reinterpret_cast<const char*>(buffer + at + sizeof(event));
+            heard_one(event, reinterpret_cast<const char*>(buffer + at + sizeof(event)));
             at += sizeof(event) + event.len;
-            if ((event.mask & IN_Q_OVERFLOW) != 0) {
-                for (const fs::path& root : roots) {
-                    changes.note(root);
-                }
-                continue;
+        }
+    }
+
+    // One event, `name` its file's name under the watched folder.
+    void
+    heard_one(const inotify_event& event, const char* name) {
+        if ((event.mask & IN_Q_OVERFLOW) != 0) {
+            for (const fs::path& root : roots) {
+                changes.note(root);
             }
-            const auto folder = folders.find(event.wd);
-            if (folder == folders.end()) {
-                continue;
-            }
-            if ((event.mask & IN_IGNORED) != 0) {
-                folders.erase(folder);
-                continue;
-            }
-            const fs::path path = event.len > 0 ? folder->second / from_utf8(name) : folder->second;
-            if (hidden(path)) {
-                continue;
-            }
-            changes.note(path);
-            if ((event.mask & IN_ISDIR) != 0 && (event.mask & (IN_CREATE | IN_MOVED_TO)) != 0) {
-                watch_tree(path, true);
-            }
+            return;
+        }
+        const auto folder = folders.find(event.wd);
+        if (folder == folders.end()) {
+            return;
+        }
+        if ((event.mask & IN_IGNORED) != 0) {
+            folders.erase(folder);
+            return;
+        }
+        const fs::path path = event.len > 0 ? folder->second / from_utf8(name) : folder->second;
+        if (hidden(path)) {
+            return;
+        }
+        changes.note(path);
+        if ((event.mask & IN_ISDIR) != 0 && (event.mask & (IN_CREATE | IN_MOVED_TO)) != 0) {
+            watch_tree(path, true);
         }
     }
 
