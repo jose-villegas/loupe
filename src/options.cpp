@@ -228,7 +228,8 @@ parse_count(const std::string& text, long long least, long long most, long long*
 
 const char*
 usage() {
-    return "usage: loupe [SCENE.apak | SCENE.scene.toml] [--object NAME ...] [--camera NAME] [--view NAME]\n"
+    return "usage: loupe [SCENE.apak | SCENE.scene.toml | loupe.project.toml] [--object NAME ...] [--camera NAME] "
+           "[--view NAME]\n"
            "             [--frames N] [--dt MS] [--set owner.name=value ...] [-o out.bmp] [--video out.avi]\n"
            "             [--record out.framerec] [--checkpoint-mb MB] [--ticks N]\n"
            "       loupe RECORDING.framerec [--checkpoint-mb MB] [--ticks N]\n"

@@ -1,7 +1,5 @@
 #include "pack.hpp"
 
-#include <cstdint>
-#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -30,12 +28,6 @@ built_for(const fs::path& folder, const std::string& commit) {
            && read_text(folder / FIRMWARE_STAMP) == commit;
 }
 
-// One cache folder per scene file, wherever two scenes share a name.
-uint64_t
-path_hash(const std::string& text) {
-    return name_hash64_n(NAME_HASH64_OFFSET_BASIS, text.data(), text.size());
-}
-
 // `path`'s file name without `suffix`, or empty when it does not end in it.
 std::string
 stem_before(const fs::path& path, std::string_view suffix) {
@@ -53,10 +45,10 @@ built_pack(const fs::path& scene_toml, const std::string& id, std::string* why) 
         *why = "no scene file: " + utf8(scene_toml);
         return std::nullopt;
     }
-    char tag[17];
-    std::snprintf(tag, sizeof tag, "%016llx", static_cast<unsigned long long>(path_hash(scene.generic_string())));
-    const fs::path folder = pack_cache() / (id + "-" + tag);
-    if (!build_pack({.checkout = autana_dir(), .scene = scene, .folder = folder}, why)) {
+    // One cache folder per scene file and checkout building it, wherever two scenes share a name.
+    const fs::path checkout = tool_checkout();
+    const fs::path folder = pack_cache() / (id + "-" + path_tag(utf8(scene) + '\n' + utf8(checkout)));
+    if (!build_pack({.checkout = checkout, .scene = scene, .folder = folder}, why)) {
         return std::nullopt;
     }
     return ScenePack{.folder = folder, .id = id};
@@ -111,17 +103,12 @@ firmware_packs(const std::string& commit, const fs::path& shipped, std::string* 
                + " and was built without the pack tool that builds them";
         return std::nullopt;
     }
-    fs::path folder = pack_cache() / ("firmware-" + commit);
+    const fs::path folder = pack_cache() / ("firmware-" + commit);
     if (built_for(folder, commit)) {
         return folder;
     }
-    std::error_code error;
-    if (fs::create_directories(folder, error), error) {
-        *why = "cannot make " + utf8(folder) + ": " + error.message();
-        return std::nullopt;
-    }
-    // No scene named: build_pack.py builds every pack the firmware carries.
-    if (!autana_tool(fs::path("r3d") / "build_pack.py", {"-o", utf8(folder)}, folder / "build_pack.log", why)) {
+    // The pin's own checkout, whatever project is open: these are the packs of `commit`.
+    if (!build_pack({.checkout = autana_dir(), .scene = {}, .folder = folder}, why)) {
         return std::nullopt;
     }
     std::ofstream(folder / FIRMWARE_STAMP, std::ios::binary) << commit;

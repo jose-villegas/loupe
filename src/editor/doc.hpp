@@ -40,10 +40,9 @@ constexpr std::array<PlacementField, 3> PLACEMENT_FIELDS = {{
 }};
 
 // Where a camera's path comes from: its .keys.toml, empty for a clip from a
-// .glb, which the editor cannot write; and whether a bake reads the path.
+// .glb, which the editor cannot write.
 struct PathSource {
     std::filesystem::path keys;
-    bool feeds_bakes = false;
 };
 
 // One scene object. `kind` is its one component: mesh_renderer,

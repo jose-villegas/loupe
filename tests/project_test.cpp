@@ -1,0 +1,262 @@
+// Projects: a loupe.project.toml read (relative roots, a root outside its
+// folder, the checkout) and refused (an unknown key, a missing root, a wrong
+// type); every kind from its file name; a scan's order, and a source linked to
+// the imports that name it; an untitled project kept in the settings folder;
+// Save Project As; and the checkout a project names running autana's tools.
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "checks.hpp"
+#include "paths.hpp"
+#include "project/project.hpp"
+#include "tools.hpp"
+
+namespace fs = std::filesystem;
+using loupe::project::AssetKind;
+
+namespace {
+
+constexpr const char TEST[] = "project_test";
+constexpr loupe::test::Checks check{TEST};
+
+void
+put(const fs::path& file, const std::string& text) {
+    fs::create_directories(file.parent_path());
+    loupe::test::write_file(file, text);
+}
+
+bool
+same(const fs::path& a, const fs::path& b) {
+    std::error_code error;
+    return fs::equivalent(a, b, error);
+}
+
+// The project file `text` at `file`, read: none, with `why`, when refused.
+std::optional<loupe::project::Project>
+read(const fs::path& file, const std::string& text, std::string* why) {
+    put(file, text);
+    return loupe::project::read_project(file, why);
+}
+
+bool
+kinds() {
+    const std::vector<std::pair<const char*, AssetKind>> named = {
+        {"a.scene.toml", AssetKind::Scene},
+        {"a.import.toml", AssetKind::Import},
+        {"a.obj", AssetKind::Source},
+        {"a.glb", AssetKind::Source},
+        {"a.gltf", AssetKind::Source},
+        {"a.blend", AssetKind::Source},
+        {"a.png", AssetKind::Texture},
+        {"A.PNG", AssetKind::Texture},
+        {"a.jpg", AssetKind::Texture},
+        {"a.textures.toml", AssetKind::Texture},
+        {"a.anim.toml", AssetKind::Animation},
+        {"a.keys.toml", AssetKind::Animation},
+        {"a.probes.toml", AssetKind::Probes},
+        {"a.apak", AssetKind::Pack},
+        {"a.framerec", AssetKind::Recording},
+        {"a.toml", AssetKind::Other},
+        {"a.mtl", AssetKind::Other},
+        {"scene.toml", AssetKind::Other},
+        {"loupe.project.toml", AssetKind::Other},
+        {"README.md", AssetKind::Other},
+    };
+    bool ok = true;
+    for (const auto& [name, kind] : named) {
+        ok &= check(loupe::project::kind_of(fs::path("x") / name) == kind,
+                    std::string(name) + " is " + loupe::project::kind_name(kind));
+        const bool opens = kind == AssetKind::Scene || kind == AssetKind::Pack || kind == AssetKind::Recording;
+        ok &= check(loupe::project::opens(kind) == opens,
+                    std::string(name) + (opens ? " opens on a double-click" : " only selects"));
+    }
+    return ok;
+}
+
+bool
+parsing(const fs::path& out) {
+    bool ok = true;
+    const fs::path file = out / "here" / "loupe.project.toml";
+    fs::create_directories(out / "here" / "assets");
+    fs::create_directories(out / "outside");
+    fs::create_directories(out / "checkout");
+    std::string why;
+    const std::optional<loupe::project::Project> read_back =
+        read(file, "name = \"demo\"\nroots = [\"assets\", \"../outside\"]\nautana = \"../checkout\"\n", &why);
+    ok &= check(read_back.has_value(), "a project reads: " + why);
+    if (read_back) {
+        ok &= check(read_back->name == "demo" && read_back->file == file, "its name and file");
+        ok &= check(read_back->roots.size() == 2 && same(read_back->roots[0], out / "here" / "assets")
+                        && same(read_back->roots[1], out / "outside") && read_back->roots[1].is_absolute(),
+                    "its roots, relative to the file, one outside its folder");
+        ok &= check(same(read_back->autana, out / "checkout"), "its checkout, relative to the file");
+    }
+    const std::optional<loupe::project::Project> pinned = read(file, "name = \"demo\"\nroots = [\"assets\"]\n", &why);
+    ok &= check(pinned && pinned->autana.empty(), "without autana, the pinned checkout");
+
+    why.clear();
+    ok &= check(!read(file, "name = \"demo\"\nroots = [\"assets\"]\ncolour = 3\n", &why)
+                    && why.find("colour") != std::string::npos,
+                "an unknown key is refused by name: " + why);
+    why.clear();
+    ok &= check(!read(file, "name = \"demo\"\nroots = [\"assets\", \"gone\"]\n", &why)
+                    && why.find("gone") != std::string::npos,
+                "a missing root is refused by name: " + why);
+    why.clear();
+    ok &= check(!read(file, "name = \"demo\"\nroots = \"assets\"\n", &why) && why.find("roots") != std::string::npos,
+                "roots must be a list: " + why);
+    why.clear();
+    ok &= check(!read(file, "roots = [\"assets\"]\n", &why) && why.find("name") != std::string::npos,
+                "a project needs a name: " + why);
+    why.clear();
+    ok &= check(!read(file, "name = \"demo\"\nroots = [\"assets\"]\nautana = \"nowhere\"\n", &why)
+                    && why.find("nowhere") != std::string::npos,
+                "a missing checkout is refused by name: " + why);
+    why.clear();
+    ok &=
+        check(!read(file, "name = \"demo\"\nroots = [\n", &why) && !why.empty(), "a file that does not parse: " + why);
+    why.clear();
+    ok &= check(!loupe::project::read_project(out / "no" / "loupe.project.toml", &why) && !why.empty(),
+                "a file that is not there: " + why);
+    return ok;
+}
+
+bool
+scanning(const fs::path& out) {
+    const fs::path assets = out / "scan" / "assets";
+    const fs::path outside = out / "scan" / "outside";
+    put(assets / "b" / "town.scene.toml", "");
+    put(assets / "b" / "far.glb", "");
+    put(assets / "a" / "mesh.obj", "");
+    put(assets / "a" / "mesh.import.toml", "[source]\npath = \"mesh.obj\"\ncredit = \"x\"\n");
+    put(assets / "a" / "far.import.toml", "[source]\npath = \"../b/far.glb\"\n");
+    put(assets / "a" / "broken.import.toml", "[source\n");
+    put(assets / "a" / "Wall.png", "");
+    put(assets / "top.apak", "");
+    put(outside / "run.framerec", "");
+    put(assets / ".git" / "HEAD", "");
+    put(assets / "b" / ".hidden.apak", "");
+    const loupe::project::Project project = {
+        .file = out / "scan" / "loupe.project.toml", .name = "scan", .roots = {assets, outside}, .autana = {}};
+
+    const std::vector<loupe::project::Asset> assets_found = loupe::project::scan(project);
+    std::vector<fs::path> paths;
+    paths.reserve(assets_found.size());
+    for (const loupe::project::Asset& asset : assets_found) {
+        paths.push_back(asset.path);
+    }
+    const std::vector<fs::path> expected = {
+        assets / "top.apak",
+        assets / "a" / "Wall.png",
+        assets / "a" / "broken.import.toml",
+        assets / "a" / "far.import.toml",
+        assets / "a" / "mesh.import.toml",
+        assets / "a" / "mesh.obj",
+        assets / "b" / "far.glb",
+        assets / "b" / "town.scene.toml",
+        outside / "run.framerec",
+    };
+    bool ok = check(
+        paths.size() == expected.size()
+            && std::ranges::equal(paths, expected,
+                                  [](const fs::path& a, const fs::path& b) { return same(a, b) && a.is_absolute(); }),
+        "every file but the hidden ones, root by root, by folder then name");
+    const auto find = [&assets_found](const fs::path& path) {
+        return std::ranges::find_if(assets_found,
+                                    [&path](const loupe::project::Asset& asset) { return same(asset.path, path); });
+    };
+    const auto mesh = find(assets / "a" / "mesh.obj");
+    ok &= check(mesh != assets_found.end() && mesh->kind == AssetKind::Source && mesh->imports.size() == 1
+                    && same(mesh->imports[0], assets / "a" / "mesh.import.toml"),
+                "a source lists the import that names it");
+    const auto far = find(assets / "b" / "far.glb");
+    ok &= check(far != assets_found.end() && far->imports.size() == 1
+                    && same(far->imports[0], assets / "a" / "far.import.toml"),
+                "an import names its source from its own folder");
+    const auto run = find(outside / "run.framerec");
+    ok &= check(run != assets_found.end() && run->root == 1 && run->kind == AssetKind::Recording,
+                "an asset knows its root");
+    ok &= check(loupe::project::contains(project, assets / "b" / "town.scene.toml")
+                    && !loupe::project::contains(project, out / "scan" / "elsewhere.apak"),
+                "contains: under a root or not");
+    return ok;
+}
+
+bool
+untitled(const fs::path& out) {
+    const fs::path config = out / "config";
+    const fs::path folder = out / "lone";
+    const fs::path scene = folder / "lone.scene.toml";
+    put(scene, "");
+    const loupe::project::Project project = loupe::project::untitled(config, scene);
+    bool ok = check(!project.file.empty() && same(project.file.parent_path().parent_path(), config / "projects")
+                        && project.file.filename() == loupe::project::PROJECT_FILE && fs::is_regular_file(project.file),
+                    "an untitled project is kept in <config>/projects/<id>/");
+    ok &= check(project.name == "lone" && project.roots.size() == 1 && same(project.roots[0], folder),
+                "named after its file's folder, its one root");
+    ok &= check(std::distance(fs::directory_iterator(folder), fs::directory_iterator()) == 1,
+                "nothing is written beside the file");
+    ok &= check(loupe::project::untitled(config, folder / "other.apak").file == project.file,
+                "another file of the folder opens the same project");
+    std::string why;
+    const std::optional<loupe::project::Project> read_back = loupe::project::read_project(project.file, &why);
+    ok &= check(read_back && read_back->name == project.name && read_back->roots.size() == 1
+                    && same(read_back->roots[0], folder),
+                "it reads back: " + why);
+    // An edit to the kept file, here a checkout, survives the folder opening again.
+    const std::string edited = loupe::test::read_file(project.file) + "autana = '" + loupe::utf8(config) + "'\n";
+    loupe::test::write_file(project.file, edited);
+    ok &= check(same(loupe::project::untitled(config, scene).autana, config)
+                    && loupe::test::read_file(project.file) == edited,
+                "its own edits are kept when it opens again");
+    const loupe::project::Project in_memory = loupe::project::untitled({}, scene);
+    ok &= check(in_memory.file.empty() && in_memory.roots.size() == 1 && same(in_memory.roots[0], folder),
+                "without a config folder, in memory alone");
+
+    // Save Project As: the roots still name the same folders from the new file.
+    const fs::path moved = out / "saved" / "deep" / "loupe.project.toml";
+    ok &= check(loupe::project::write_project(project, moved, &why), "saved as: " + why);
+    const std::optional<loupe::project::Project> saved = loupe::project::read_project(moved, &why);
+    ok &=
+        check(saved && saved->roots.size() == 1 && same(saved->roots[0], folder), "saved as, its roots follow: " + why);
+    return ok;
+}
+
+// A project's checkout runs autana's tools: a stand-in tool there answers.
+bool
+checkout(const fs::path& out) {
+    if (!loupe::builds_packs()) {
+        return check(true, "no pack tool: the checkout is not run");
+    }
+    const fs::path fake = out / "fake_autana";
+    put(fake / "launcher" / "tools" / "hello.py", "print('from the project checkout')\n");
+    std::string why;
+    loupe::set_tool_checkout(fake);
+    const std::optional<std::string> said = loupe::autana_tool("hello.py", {}, out / "hello.log", &why);
+    bool ok = check(said == "from the project checkout", "a project's checkout runs the tools: " + why);
+    loupe::set_tool_checkout({});
+    ok &= check(same(loupe::tool_checkout(), loupe::autana_dir()), "no checkout given: the pinned one");
+    return ok;
+}
+
+} // namespace
+
+int
+main(int argc, char** argv) {
+    if (argc != 2) {
+        std::fprintf(stderr, "usage: %s OUT_DIR\n", TEST);
+        return 2;
+    }
+    const fs::path out = fs::absolute(argv[1]);
+    fs::remove_all(out);
+    bool ok = kinds();
+    ok &= parsing(out);
+    ok &= scanning(out);
+    ok &= untitled(out);
+    ok &= checkout(out);
+    return ok ? 0 : 1;
+}

@@ -30,10 +30,10 @@ struct Timeline {
 };
 
 struct Start {
-    // A sample or recent scene to open.
+    // A sample, recent scene or recent project to open.
     std::optional<std::filesystem::path> picked;
-    // Open... was pressed: show the open-file dialog.
-    bool browse = false;
+    // Open... or Open Project... was pressed: show the open-file dialog for one.
+    bool browse = false, browse_project = false;
 };
 
 // The listing's boards as the panel shows them: those plugged in here, which
@@ -93,12 +93,20 @@ struct EditMenu {
     bool undo = false, redo = false, save = false;
 };
 
-// The menu bar: Edit, Window, whose Console item (Ctrl+Shift+C) shows or hides
-// the Console as `console` says, then About. True when the viewer picked another `about.follow`.
-bool draw_menu(About& about, EditMenu& edit, bool* console);
+// The menu bar's File menu: what was picked this tick. Save Project As... and
+// Close Project need an open project (`project`).
+struct FileMenu {
+    bool project = false;
+    bool open = false, open_project = false, save_project_as = false, close_project = false;
+};
 
-// The window without a scene: the samples, the recent scenes and Open...;
-// `refusal` says why the last scene picked did not open.
+// The menu bar: File, Edit, Window, whose Console item (Ctrl+Shift+C) shows or hides
+// the Console as `console` says, then About. True when the viewer picked another `about.follow`.
+bool draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console);
+
+// The window without a project: Open..., Open Project..., the samples, the
+// recent scenes and the recent projects; `refusal` says why the last file
+// picked did not open.
 void draw_start(const Library& library, const std::string& refusal, Start& start);
 // The boards to record from: List boards, then each with its port and Record when free.
 void draw_attach(Attach& attach);
@@ -112,6 +120,9 @@ void draw_timeline(const Frames& frames, Timeline& timeline);
 float view_picker_width(const std::vector<DebugView>& views);
 // The debug-view picker; true when `view` changed.
 bool draw_view_picker(const std::vector<DebugView>& views, int* view);
+// A filter box across the panel, labelled Filter: ImGuiTextFilter's syntax,
+// "a,b" keeping lines holding either and "-a" dropping those holding a.
+void filter_box(ImGuiTextFilter& filter);
 
 // What the frame debugger shows: the run, its views, and for a stream its
 // counts and, while it is live, the board's link and the save.

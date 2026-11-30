@@ -188,6 +188,15 @@ tick_box(ImGuiTestContext* ctx, const nlohmann::json& value, bool on, std::strin
 }
 
 bool
+double_click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const std::string ref = item_ref(ctx, value, why);
+    if (!ref.empty()) {
+        ctx->ItemDoubleClick(ref.c_str());
+    }
+    return !ref.empty();
+}
+
+bool
 check(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     return tick_box(ctx, value, true, why);
 }
@@ -265,6 +274,7 @@ constexpr std::array INPUT_STEPS = {
     InputStep{.key = "loupe.key", .run = key},
     InputStep{.key = "loupe.hold", .run = hold},
     InputStep{.key = "loupe.clipboard", .run = clipboard},
+    InputStep{.key = "loupe.double_click", .run = double_click},
 };
 
 // Ticks for `span` by the wall clock.

@@ -78,6 +78,8 @@ add_library(loupe_core OBJECT
     src/pack.cpp
     src/paths.cpp
     src/process.cpp
+    src/project/project.cpp
+    src/project/watcher.cpp
     src/record/stream_saver.cpp
     src/scratch.cpp
     src/tools.cpp
@@ -117,6 +119,7 @@ foreach(package math kinematics)
 endforeach()
 target_link_libraries(loupe_core PUBLIC math kinematics)
 target_link_libraries(loupe_core PUBLIC nlohmann_json::nlohmann_json mbedtls_sha256)
+target_link_libraries(loupe_core PRIVATE tomlplusplus)
 # The pack tool's own programs, and where it keeps packs; --compare also
 # checks out revisions with git and lays the sides out with autana's
 # render_compare.py, and the editor saves through autana's scene_edit.py.
@@ -159,6 +162,7 @@ add_library(loupe_window OBJECT
     src/window/path_editor.cpp
     src/window/spinner.cpp
     src/window/board_link.cpp
+    src/window/project_panel.cpp
     src/window/run_window.cpp)
 target_link_libraries(loupe_window PUBLIC loupe_core imgui imguizmo)
 # Builds FILE into the binary: generated/INC holds its bytes as "0x..," for an array's braces.

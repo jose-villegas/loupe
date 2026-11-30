@@ -1,7 +1,7 @@
 // The editor's camera paths without a window: a key drag ends in one SetKeys,
-// a path a bake reads waits for its warning, keys are added and deleted
-// through the undo stack, the engine flies a camera only while its path is
-// not the pack's, and the scrub bar's time maps to the frame on the shown lap.
+// keys are added and deleted through the undo stack, the engine flies a camera
+// only while its path is not the pack's, and the scrub bar's time maps to the
+// frame on the shown lap.
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -29,7 +29,7 @@ constexpr uint32_t DT_MS = 250;
 constexpr loupe::test::Checks check{TEST};
 
 loupe::editor::Object
-camera(const char* name, bool feeds_bakes) {
+camera(const char* name) {
     return {.path = name,
             .parent = "",
             .kind = "camera",
@@ -37,8 +37,7 @@ camera(const char* name, bool feeds_bakes) {
             .saved = {},
             .baked = false,
             .locked = "",
-            .path_source =
-                loupe::editor::PathSource{.keys = std::string(name) + ".keys.toml", .feeds_bakes = feeds_bakes}};
+            .path_source = loupe::editor::PathSource{.keys = std::string(name) + ".keys.toml"}};
 }
 
 // Three keys over 10 s, open: the eye walks along x looking down -z.
@@ -59,7 +58,7 @@ loupe::window::Editor
 two_cameras() {
     loupe::editor::SceneDoc doc;
     doc.toml = "walk.scene.toml";
-    doc.objects = {camera(CAMERA, false), camera(STREET, true)};
+    doc.objects = {camera(CAMERA), camera(STREET)};
     loupe::window::Editor editor = loupe::window::editor_over(std::move(doc));
     for (const char* name : {CAMERA, STREET}) {
         loupe::window::open_path(editor, name,
@@ -98,34 +97,6 @@ a_drag_is_one_edit() {
     loupe::window::drag_keys(editor, CAMERA, walk());
     loupe::window::end_key_drag(editor);
     ok &= check(!editor.edits.can_undo(), "a drag back to where it began pushes nothing");
-    return ok;
-}
-
-bool
-a_baked_path_waits_for_its_warning() {
-    loupe::window::Editor editor = two_cameras();
-    bool ok = check(loupe::window::may_edit(editor, CAMERA) && !loupe::window::may_edit(editor, STREET),
-                    "a path no bake reads edits at once; a baked one waits");
-    editor.selected = STREET;
-    std::string why;
-    std::vector<CameraKey> moved = walk();
-    moved[1].eye[1] = 3.0F;
-    loupe::window::drag_keys(editor, STREET, moved);
-    ok &= check(!editor.path.drag && loupe::window::shown_keys(editor, STREET) == walk(),
-                "before its warning, a drag on a baked path starts nothing and shows its keys");
-    loupe::window::end_key_drag(editor);
-    editor.path.key = loupe::window::KeyPick{.index = 1, .point = loupe::editor::KeyPoint::Eye, .camera = STREET};
-    ok &= check(!loupe::window::add_key(editor, 2.5F) && !loupe::window::delete_key(editor, &why) && !why.empty()
-                    && !editor.edits.can_undo() && keys_of(editor, STREET) == walk(),
-                "before its warning, a baked path takes no drag, add or delete");
-    editor.path.warned.insert(CAMERA);
-    ok &= check(!loupe::window::may_edit(editor, STREET), "another camera's warning does not unlock it");
-    editor.path.warned.insert(STREET);
-    loupe::window::drag_keys(editor, STREET, moved);
-    loupe::window::end_key_drag(editor);
-    ok &= check(loupe::window::may_edit(editor, STREET) && keys_of(editor, STREET) == moved
-                    && loupe::window::add_key(editor, 1.0F),
-                "once warned, the baked path drags and adds");
     return ok;
 }
 
@@ -246,7 +217,6 @@ the_engine_flies_only_an_edited_path() {
 bool
 cameras_sync_apart() {
     loupe::window::Editor editor = two_cameras();
-    editor.path.warned.insert(STREET);
     Engine engine;
     std::vector<CameraKey> moved = walk();
     moved[1].eye[1] = 6.0F;
@@ -310,7 +280,6 @@ the_scrub_seeks_on_the_shown_lap() {
 int
 main() {
     bool ok = a_drag_is_one_edit();
-    ok &= a_baked_path_waits_for_its_warning();
     ok &= keys_are_added_and_deleted();
     ok &= the_engine_flies_only_an_edited_path();
     ok &= cameras_sync_apart();

@@ -241,10 +241,11 @@ tool_calls_are_scene_edits() {
     ok &= check(!loupe::editor::parse_path(R"({"keys": [{"t": 0}]})", "walk.keys.toml", &why) && !why.empty(),
                 "a key without its points is refused, saying why");
 
+    // A path with keys from current autana and a clip from the older pin.
     const std::optional<loupe::editor::SceneDoc> scene = loupe::editor::parse_scene(
         R"({"objects": [{"name": "tour", "parent": null, "kind": "camera", "baked": false, "locked": "a camera",)"
         R"( "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1],)"
-        R"( "path": {"anim": "a/tour.anim.toml", "keys": "a/tour.keys.toml", "feeds_bakes": true}},)"
+        R"( "path": {"anim": "a/tour.anim.toml", "keys": "a/tour.keys.toml"}},)"
         R"( {"name": "fly", "parent": null, "kind": "camera", "baked": false, "locked": "a camera",)"
         R"( "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1],)"
         R"( "path": {"anim": "a/fly.anim.toml", "keys": null, "feeds_bakes": false}},)"
@@ -257,8 +258,7 @@ tool_calls_are_scene_edits() {
     const std::vector<loupe::editor::Object>& objects = scene->objects;
     const std::optional<loupe::editor::PathSource>& tour = objects[0].path_source;
     const std::optional<loupe::editor::PathSource>& fly = objects[1].path_source;
-    ok &= check(tour && tour->keys == "a/tour.keys.toml" && tour->feeds_bakes,
-                "a camera's keys path and whether bakes read it are read");
+    ok &= check(tour && tour->keys == "a/tour.keys.toml", "a camera's keys path is read");
     ok &= check(fly && fly->keys.empty(), "a camera on a .glb clip has a path with no keys file");
     ok &= check(!objects[2].path_source, "a camera on no path has none");
     return ok;

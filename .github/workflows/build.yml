@@ -1,12 +1,10 @@
 name: Build
 
-# Loupe built and tested on Linux and on Windows with MinGW, the compilers
-# autana's host builds use: at the autana pin on every pull request, and
-# against autana's main when the nightly calls it with autana-ref. Each run
-# also builds the downloads and renders every sample from them; a tag
-# v<version>, or v<version>-<pre-release> for a pre-release, publishes them as
-# that tag's GitHub Release, and a push to main as the rolling pre-release
-# main-build (tools/ci/publish_main.sh).
+# Loupe builds and tests on Linux and Windows with MinGW. The nightly passes
+# the autana commit to test and redraws the doc pictures on Linux. Other runs
+# use the pin. Each run builds the downloads and renders every sample from them.
+# Pushing a v<version> tag publishes its release. Pushing to main or directly
+# dispatching this workflow on main republishes main-build.
 
 on:
   pull_request:
@@ -17,7 +15,7 @@ on:
   workflow_call:
     inputs:
       autana-ref:
-        description: An autana branch to build against instead of the pin
+        description: An autana ref to build against instead of the pin
         type: string
         default: ""
 
@@ -68,6 +66,16 @@ jobs:
         run: tools/ci/install-linux-packages.sh
       - name: Build and test
         run: cmake --workflow --preset default
+      - name: Redraw the doc pictures
+        if: ${{ runner.os == 'Linux' && inputs.autana-ref != '' }}
+        run: cmake --build build/default --target doc_shots
+      - name: Upload the doc pictures
+        if: ${{ runner.os == 'Linux' && inputs.autana-ref != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: doc-shots
+          path: docs/shots
+          if-no-files-found: error
       # Also run before a push that changes C++ or CMake (docs/development/Standards.md).
       # Built without the pack tool, so it proves loupe opens .apak files alone.
       - name: Build and test under the sanitizers, without the pack tool
@@ -87,11 +95,13 @@ jobs:
           "$RUNNER_TEMP/nsis-3.13/makensis.exe" -VERSION
       # The downloads: optimized, without the pack tool, every autana demo scene
       # as a sample; then each is unpacked and every sample rendered from it.
-      # Their channel (src/version.hpp): Releases from a v* tag, Main from a push
-      # to main, None from any other run. The workflow's configure keeps it.
+      # The release preset keeps the channel set here (src/version.hpp).
       - name: Build, test and pack the downloads
         env:
-          CHANNEL: ${{ github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') && 'Releases' || github.ref == 'refs/heads/main' && 'Main') || 'None' }}
+          CHANNEL: ${{
+            github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'Releases' ||
+            (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+            github.ref == 'refs/heads/main' && inputs.autana-ref == '' && 'Main' || 'None' }}
         run: |
           cmake --preset release -DLOUPE_CHANNEL="$CHANNEL"
           cmake --workflow --preset release
@@ -127,12 +137,15 @@ jobs:
   publish:
     name: GitHub Release
     needs: build
-    if: ${{ github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') }}
+    if: ${{
+      github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main' && inputs.autana-ref == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
-    # One main-build publish at a time; a newer push's waits, an older one's is dropped.
+    # One main-build publish at a time. The newest pending run waits its turn.
     concurrency:
       group: ${{ github.workflow }}-publish-${{ github.ref }}
     steps:

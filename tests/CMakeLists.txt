@@ -242,6 +242,17 @@ add_executable(library_test library_test.cpp)
 target_link_libraries(library_test PRIVATE loupe_core)
 add_test(NAME library COMMAND library_test "${CMAKE_CURRENT_BINARY_DIR}/library")
 
+# Projects: the file, the scan, untitled projects and the checkout; and the
+# watch on the roots, on the system's own file events.
+add_executable(project_test project_test.cpp)
+target_link_libraries(project_test PRIVATE loupe_core)
+add_test(NAME project COMMAND project_test "${CMAKE_CURRENT_BINARY_DIR}/project")
+add_executable(watcher_test watcher_test.cpp)
+target_link_libraries(watcher_test PRIVATE loupe_core)
+add_test(NAME project_watch COMMAND watcher_test "${CMAKE_CURRENT_BINARY_DIR}/project_watch")
+# A watch that hangs fails here rather than holding the run.
+set_tests_properties(project_watch PROPERTIES TIMEOUT 120)
+
 # The window drawn offscreen for a few ticks, on SCENE or on the start panel
 # without one: on Linux CI, Mesa's lavapipe.
 set(window_ticks 10)

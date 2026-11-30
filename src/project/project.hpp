@@ -1,0 +1,84 @@
+// A project: the folders of assets Loupe works on, named by a loupe.project.toml
+// anywhere on disk, and the assets found under them. A file opened alone gets an
+// untitled project around its folder, kept in Loupe's settings folder.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace loupe::project {
+
+// The project file's name: a file of this name opens as a project.
+inline constexpr std::string_view PROJECT_FILE = "loupe.project.toml";
+// Where untitled projects are kept, under the settings folder: <config>/projects/<id>/.
+inline constexpr std::string_view UNTITLED_DIR = "projects";
+
+// What an asset is, from its file name alone.
+enum class AssetKind : uint8_t {
+    Scene,     // .scene.toml
+    Import,    // .import.toml
+    Source,    // .obj .glb .gltf .blend: what an import reads
+    Texture,   // .png .jpg .textures.toml
+    Animation, // .anim.toml .keys.toml
+    Probes,    // .probes.toml
+    Pack,      // .apak
+    Recording, // .framerec
+    Other,     // shown dimmed, never opened
+};
+
+// `kind`'s name as the Project panel labels it: "scene", "import", ...
+const char* kind_name(AssetKind kind);
+// The kinds a double-click opens in the window: scenes, packs and recordings; the rest only select.
+bool opens(AssetKind kind);
+// The kind `file`'s name says, its case ignored; no file is opened.
+AssetKind kind_of(const std::filesystem::path& file);
+
+struct Asset {
+    std::filesystem::path path; // absolute
+    size_t root = 0;            // the index of the root it was found under
+    AssetKind kind = AssetKind::Other;
+    // A Source's: the .import.toml files whose [source].path names it, by path.
+    std::vector<std::filesystem::path> imports;
+};
+
+// A project file as read: every path absolute and normal.
+struct Project {
+    std::filesystem::path file; // the loupe.project.toml; empty for one never written
+    std::string name;
+    std::vector<std::filesystem::path> roots;
+    std::filesystem::path autana; // the checkout its tool calls use; empty for Loupe's pinned one
+};
+
+// The project `file` names, its keys `name` and `roots`, and `autana` when
+// given, paths relative to the file. None, with `why` set, for a file that does
+// not read or parse, a key it does not know, a value of the wrong type, or a
+// root or checkout that is no folder.
+std::optional<Project> read_project(const std::filesystem::path& file, std::string* why);
+// `project` as the project file `file`, its paths relative to it (absolute on
+// another drive), its folder made; false, with `why` set, when it cannot be
+// written. `project.file` is not changed.
+bool write_project(const Project& project, const std::filesystem::path& file, std::string* why);
+// The untitled project around `opened`, a file opened alone: named after its
+// folder, which is its one root. Kept as <config>/projects/<id>/loupe.project.toml,
+// the id the folder's, so the folder's file always opens the same one; nothing
+// is written beside `opened`. Without a config folder, or when it cannot be
+// written, the project is kept in memory alone (its file empty). A kept file is
+// read as it is, its own edits too, and written only when missing or unreadable.
+Project untitled(const std::filesystem::path& config, const std::filesystem::path& opened);
+// Whether `path` is hidden: a name starting with a dot, such as .git or
+// .venv. A hidden file or folder is neither scanned nor watched, with all under it.
+bool hidden(const std::filesystem::path& path);
+// Whether `file` lies under one of `project`'s roots.
+bool contains(const Project& project, const std::filesystem::path& file);
+
+// Every file under the project's roots but the hidden ones, root by root, each root's sorted by
+// folder then name. A source's imports come from each .import.toml's
+// [source].path, relative to the import; an import that does not parse links nothing.
+std::vector<Asset> scan(const Project& project);
+
+} // namespace loupe::project

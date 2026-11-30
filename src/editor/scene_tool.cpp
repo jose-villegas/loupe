@@ -59,8 +59,7 @@ read_source(const nlohmann::json& item) {
         return std::nullopt;
     }
     const nlohmann::json& path = item.at("path");
-    return PathSource{.keys = path.at("keys").is_null() ? fs::path() : from_utf8(path.at("keys").get<std::string>()),
-                      .feeds_bakes = path.at("feeds_bakes").get<bool>()};
+    return PathSource{.keys = path.at("keys").is_null() ? fs::path() : from_utf8(path.at("keys").get<std::string>())};
 }
 
 // A path key's set-keys argument: FROM:T:EX,EY,EZ:LX,LY,LZ, FROM the place in

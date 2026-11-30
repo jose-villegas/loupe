@@ -13,7 +13,6 @@
 #include <functional>
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -41,16 +40,14 @@ struct KeyDrag {
     std::vector<editor::CameraKey> before, now;
 };
 
-// The paths' editing state: the pick, the drag, the cameras whose bake
-// warning was accepted, each path as the pack was built with it, what the
-// engine flies each camera on (absent: its own clip), the free view (its
-// camera, and whether it moved since the engine was told), and the shown
-// frame's time of play, where a key is added.
+// The paths' editing state: the pick, the drag, each path as the pack was
+// built with it, what the engine flies each camera on (absent: its own clip),
+// the free view (its camera, and whether it moved since the engine was told),
+// and the shown frame's time of play, where a key is added.
 struct PathEdit {
     std::optional<KeyPick> key;
     std::optional<KeyDrag> drag;
     bool handles_held = false;
-    std::set<std::string> warned;
     std::map<std::string, std::vector<editor::CameraKey>> packed, flown;
     Observer free;
     std::string free_camera;
@@ -66,15 +63,13 @@ bool load_paths(Editor& editor, const std::filesystem::path& folder, std::string
 const editor::CameraPath* selected_path(const Editor& editor);
 // `camera`'s keys as shown: the drag's while it lasts.
 const std::vector<editor::CameraKey>& shown_keys(const Editor& editor, const std::string& camera);
-// Whether `camera`'s path may be edited now: no bake reads it, or its warning was accepted.
-bool may_edit(const Editor& editor, const std::string& camera);
-// Moves the drag on `camera` to `now`, starting it from the camera's keys; nothing while !may_edit.
+// Moves the drag on `camera` to `now`, starting it from the camera's keys if loaded.
 void drag_keys(Editor& editor, const std::string& camera, std::vector<editor::CameraKey> now);
 // Ends the key drag as one SetKeys, or as nothing when it came back to where it began.
 void end_key_drag(Editor& editor);
-// Adds a key to the selected path at `seconds` on its curve and picks it; false when one sits there or !may_edit.
+// Adds a key to the selected path at `seconds` on its curve and picks it; false when one sits there or no path loaded.
 bool add_key(Editor& editor, float seconds);
-// Deletes the picked key; false with `why` set when it may not go (delete_refusal, or !may_edit).
+// Deletes the picked key; false with `why` set when no key is picked or delete_refusal says it may not go.
 bool delete_key(Editor& editor, std::string* why);
 // Whether any path holds keys other than its file's.
 bool paths_unsaved(const Editor& editor);
@@ -118,8 +113,7 @@ PathHandles draw_path(Editor& editor, const Frames& frames, const FrameRect& fra
 constexpr std::array<const char*, 3> KEY_FIELD_LABELS = {"t (s)", "eye", "look_at"};
 // The selected camera's path rows: the keys, the picked key's time and points
 // as field rows starting `column` along (field_column), Add key and Delete
-// key; a .glb path says it is read-only, and a path a bake reads asks before
-// the first edit.
+// key; a .glb path says it is read-only.
 void draw_path_rows(Editor& editor, float column);
 // A scrub bar over the selected camera's path that sets `seek_to` to the frame at the time picked.
 void draw_path_scrub(Editor& editor, const Frames& frames, std::optional<int>* seek_to);

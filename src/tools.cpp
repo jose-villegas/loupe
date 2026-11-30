@@ -1,6 +1,7 @@
 #include "tools.hpp"
 
 #include <filesystem>
+#include <mutex>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -25,6 +26,10 @@ constexpr const char* PACK_CACHE = "";
 constexpr const char* PYTHON = "";
 constexpr const char* GIT = "";
 #endif
+
+// The open project's checkout, read by the tools' threads too; empty for the pinned one.
+std::mutex checkout_lock;
+fs::path checkout;
 
 // False with `why` set in a build without the pack tool.
 bool
@@ -83,6 +88,18 @@ autana_cli(const std::vector<std::string>& args) {
 }
 
 fs::path
+tool_checkout() {
+    const std::scoped_lock hold(checkout_lock);
+    return checkout.empty() ? autana_dir() : checkout;
+}
+
+void
+set_tool_checkout(const fs::path& path) {
+    const std::scoped_lock hold(checkout_lock);
+    checkout = path;
+}
+
+fs::path
 pack_cache() {
     return PACK_CACHE;
 }
@@ -99,7 +116,11 @@ build_pack(const PackBuild& build, std::string* why) {
     }
     const fs::path script = build.checkout / "launcher" / "tools" / "r3d" / "build_pack.py";
     const fs::path log = build.folder / "build_pack.log";
-    if (!run(PYTHON, {utf8(script), "-o", utf8(build.folder), utf8(build.scene)}, log)) {
+    std::vector<std::string> line = {utf8(script), "-o", utf8(build.folder)};
+    if (!build.scene.empty()) {
+        line.push_back(utf8(build.scene));
+    }
+    if (!run(PYTHON, line, log)) {
         *why = "build_pack.py failed:\n" + read_text(log);
         return false;
     }
@@ -126,7 +147,7 @@ autana_tool(const fs::path& script, const std::vector<std::string>& args, const 
     if (!has_tool(why)) {
         return std::nullopt;
     }
-    std::vector<std::string> line = {utf8(autana_dir() / "launcher" / "tools" / script)};
+    std::vector<std::string> line = {utf8(tool_checkout() / "launcher" / "tools" / script)};
     line.insert(line.end(), args.begin(), args.end());
     const bool ok = run(PYTHON, line, log, stop);
     std::string out = read_trimmed(log);
