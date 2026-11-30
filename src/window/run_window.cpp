@@ -299,10 +299,11 @@ class Window {
     // Closes the open scene; false when a run failed along the way.
     bool finish();
 
-    // Whether Restart to update started the new build, so the window closes now.
+    // Whether Restart to update was pressed: the window closes now, and
+    // finish() puts the staged build in and starts it.
     bool
     quit() const {
-        return quit_;
+        return restart_;
     }
 
     // About shows `copy`'s update, as a scripted window's story: read from
@@ -315,7 +316,7 @@ class Window {
     // The Console, when open: under the viewport when it opens over a scene, over the start panel otherwise.
     void draw_console();
     // What About asked of the update this tick: another channel followed
-    // (`follow_changed`), saved and checked; Check now; Restart to update.
+    // (`follow_changed`); Check now; Restart to update, done by finish().
     void act_on_update(bool follow_changed);
 
     window::Gpu& gpu_;
@@ -332,7 +333,7 @@ class Window {
     bool updates_ = false;
     window::About about_;
     std::optional<update::Updater> updater_;
-    bool quit_ = false;
+    bool restart_ = false;
     Library library_;
     std::string refusal_;
     std::optional<Shown> shown_;
@@ -345,8 +346,7 @@ class Window {
 Window::Window(window::Gpu& gpu, const Options& options, bool scripted)
     : gpu_(gpu), checkpoint_mb_(options.checkpoint_mb), folders_(window::folders()),
       copy_{.id = build_id(folders_.exe_dir), .exe = exe_path(), .config = folders_.config}, scripted_(scripted),
-      updates_(!scripted_ && copy_.id.built_for != Channel::None && !copy_.config.empty()),
-      library_(library(folders_)) {
+      updates_(!scripted_ && update::can_update(copy_)), library_(library(folders_)) {
     if (!scripted_ && !copy_.config.empty() && !log::sink().open_file(copy_.config / LOG_FILE)) {
         log::warn(std::format("cannot write the log in {}", utf8(copy_.config / LOG_FILE)));
     }
@@ -354,9 +354,8 @@ Window::Window(window::Gpu& gpu, const Options& options, bool scripted)
     about_.can_update = updates_;
     if (updates_) {
         about_.updated = update::settle(copy_).value_or("");
-        about_.follow = update::follow(copy_);
-        updater_.emplace(copy_, about_.follow, update::curl_checks(copy_), start_unwaited);
-        updater_->check(about_.follow);
+        updater_.emplace(copy_, update::curl_checks(copy_), start_unwaited);
+        updater_->check();
     }
 }
 
@@ -366,9 +365,8 @@ Window::show_update(update::Copy copy) {
     copy_ = std::move(copy);
     about_.version = version_line(copy_.id);
     about_.can_update = true;
-    about_.follow = update::follow(copy_);
     updater_.emplace(
-        copy_, about_.follow,
+        copy_,
         [](const std::stop_token&) -> update::Fetch {
             return [](const std::string&, const std::string&, const std::filesystem::path&, std::string* why) {
                 *why = "a story asks no one";
@@ -380,19 +378,13 @@ Window::show_update(update::Copy copy) {
 
 void
 Window::act_on_update(bool follow_changed) {
-    if (follow_changed && !update::set_follow(copy_, about_.follow)) {
+    if (follow_changed && !updater_->set_follow(about_.follow)) {
         log::error(std::format("cannot save the update setting in {}", utf8(copy_.config)));
     }
-    if (follow_changed || about_.check_now) {
-        updater_->check(about_.follow);
+    if (about_.check_now) {
+        updater_->check();
     }
-    std::string why;
-    if (about_.restart) {
-        quit_ = updater_->restart(about_.follow, &why);
-        if (!quit_) {
-            log::error(why);
-        }
-    }
+    restart_ |= about_.restart;
 }
 
 void
@@ -414,6 +406,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     }
     if (updater_) {
         about_.status = updater_->status();
+        about_.follow = updater_->follow();
     }
     const bool follow_changed = window::draw_menu(about_, menu, &console_.open);
     if (updates_) {
@@ -480,6 +473,10 @@ Window::draw_console() {
 bool
 Window::finish() {
     close();
+    std::string why;
+    if (restart_ && !updater_->restart(&why)) {
+        log::error(why);
+    }
     updater_.reset();
     return ok_;
 }

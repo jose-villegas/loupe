@@ -52,8 +52,8 @@ GitHub's SHA-256 digest of the file and kept in Loupe's settings folder
 
 About shows where it stands: checking, up to date, downloading, ready or failed
 with its reason. While a build is ready, the menu bar's item reads
-**About (update ready)**, and About's **Restart to update** puts it in and
-starts it:
+**About (update ready)**, and About's **Restart to update** closes Loupe,
+then puts it in and starts it:
 
 | Copy | Restart to update |
 |---|---|

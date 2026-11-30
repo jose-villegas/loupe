@@ -134,6 +134,12 @@ status_of(State state, const Offer& offer) {
             .why = ""};
 }
 
+// A Status of `state` alone, or with why it failed.
+Status
+only(State state, std::string why = "") {
+    return {.state = state, .version = "", .commit = "", .why = std::move(why)};
+}
+
 void
 tell(const Report& report, const Status& status) {
     if (report) {
@@ -402,12 +408,22 @@ run_setup(const fs::path& file, const std::string& sha256, const Launch& launch)
 
 } // namespace
 
+bool
+can_update(const Copy& copy) {
+    return copy.id.built_for != Channel::None && !copy.config.empty();
+}
+
+bool
+asks(const Copy& copy, Follow follow) {
+    return can_update(copy) && follow != Follow::Off;
+}
+
 Follow
 follow(const Copy& copy) {
-    const Follow own = own_channel(copy.id.built_for);
-    if (own == Follow::Off || copy.config.empty()) {
+    if (!can_update(copy)) {
         return Follow::Off;
     }
+    const Follow own = own_channel(copy.id.built_for);
     for (const std::string& line : read_lines(copy.config / SETTINGS_FILE)) {
         if (!line.starts_with(FOLLOW_KEY)) {
             continue;
@@ -511,7 +527,7 @@ curl(const fs::path& log, const std::stop_token& stop) {
             return true;
         }
         if (stop.stop_requested()) {
-            *why = "stopped: Loupe closed";
+            *why = "stopped";
             return false;
         }
         const std::vector<std::string> said = read_lines(log);
@@ -525,11 +541,8 @@ namespace {
 // check()'s steps; what it did, as one line, and Ready or UpToDate told to `report`.
 std::string
 check_steps(const Copy& copy, Follow follow, const Fetch& fetch, const Report& report) {
-    if (copy.id.built_for == Channel::None) {
-        return "a local build never updates";
-    }
-    if (follow == Follow::Off || copy.config.empty()) {
-        return "updates are off";
+    if (!asks(copy, follow)) {
+        return copy.id.built_for == Channel::None ? "a local build never updates" : "updates are off";
     }
     const Files files = files_of(copy);
     const std::string tag = follow == Follow::Releases ? std::string() : LOUPE_MAIN_TAG;
@@ -566,25 +579,25 @@ check_steps(const Copy& copy, Follow follow, const Fetch& fetch, const Report& r
 
 std::string
 check(const Copy& copy, Follow follow, const Fetch& fetch, const Report& report) {
-    if (copy.id.built_for == Channel::None || follow == Follow::Off || copy.config.empty()) {
-        tell(report, {});
+    if (!asks(copy, follow)) {
+        tell(report, only(State::Off));
         return check_steps(copy, follow, fetch, {});
     }
-    tell(report, {.state = State::Checking, .version = "", .commit = "", .why = ""});
+    tell(report, only(State::Checking));
     State ended = State::Failed;
     std::string line = check_steps(copy, follow, fetch, [&](const Status& status) {
         ended = status.state;
         tell(report, status);
     });
     if (ended != State::Ready && ended != State::UpToDate) {
-        tell(report, {.state = State::Failed, .version = "", .commit = "", .why = line});
+        tell(report, only(State::Failed, line));
     }
     return line;
 }
 
 std::optional<Status>
 staged(const Copy& copy, Follow follow) {
-    if (copy.id.built_for == Channel::None || follow == Follow::Off || copy.config.empty()) {
+    if (!asks(copy, follow)) {
         return std::nullopt;
     }
     const Files files = files_of(copy);
@@ -691,10 +704,11 @@ curl_checks(const Copy& copy) {
     return [log = files_of(copy).tool_log](const std::stop_token& stop) { return curl(log, stop); };
 }
 
-Updater::Updater(Copy copy, Follow follow, MakeFetch make_fetch, Launch launch)
-    : copy_(std::move(copy)), make_fetch_(std::move(make_fetch)), launch_(std::move(launch)) {
-    if (copy_.id.built_for != Channel::None && follow != Follow::Off && !copy_.config.empty()) {
-        status_ = staged(copy_, follow).value_or(Status{.state = State::Idle, .version = "", .commit = "", .why = ""});
+Updater::Updater(Copy copy, MakeFetch make_fetch, Launch launch)
+    : copy_(std::move(copy)), make_fetch_(std::move(make_fetch)), launch_(std::move(launch)),
+      follow_(update::follow(copy_)) {
+    if (asks(copy_, follow_)) {
+        status_ = staged(copy_, follow_).value_or(only(State::Idle));
     }
 }
 
@@ -706,16 +720,20 @@ Updater::status() const {
     return status_;
 }
 
-bool
-Updater::checking() const {
+Follow
+Updater::follow() const {
     const std::scoped_lock hold(lock_);
-    return running_;
+    return follow_;
 }
 
 void
 Updater::set(const Status& status) {
     const std::scoped_lock hold(lock_);
     status_ = status;
+    // A check's last word ends it: Check now right after it starts the next.
+    if (status.state != State::Checking && status.state != State::Downloading) {
+        running_ = false;
+    }
 }
 
 void
@@ -728,24 +746,35 @@ Updater::stop() {
     running_ = false;
 }
 
-void
-Updater::check(Follow follow) {
+bool
+Updater::set_follow(Follow follow) {
+    const bool saved = update::set_follow(copy_, follow);
+    stop();
     {
         const std::scoped_lock hold(lock_);
-        if (running_ && checked_ == follow) {
+        follow_ = follow;
+        status_ = asks(copy_, follow) ? staged(copy_, follow).value_or(only(State::Idle)) : only(State::Off);
+    }
+    check();
+    return saved;
+}
+
+void
+Updater::check() {
+    Follow follow = Follow::Off;
+    {
+        const std::scoped_lock hold(lock_);
+        if (running_ || !asks(copy_, follow_)) {
             return;
         }
+        follow = follow_;
     }
+    // The check before it, if any, has said its last word: joined at once.
     stop();
-    if (copy_.id.built_for == Channel::None || follow == Follow::Off || copy_.config.empty()) {
-        set({});
-        return;
-    }
     {
         const std::scoped_lock hold(lock_);
         running_ = true;
-        checked_ = follow;
-        status_ = {.state = State::Checking, .version = "", .commit = "", .why = ""};
+        status_ = only(State::Checking);
     }
     thread_ = std::jthread([this, follow](const std::stop_token& stop) {
         const std::string line =
@@ -757,9 +786,9 @@ Updater::check(Follow follow) {
 }
 
 bool
-Updater::restart(Follow follow, std::string* why) {
+Updater::restart(std::string* why) {
     stop();
-    bool restarted = apply_staged(copy_, follow, why, launch_);
+    bool restarted = apply_staged(copy_, follow(), why, launch_);
     if (!restarted && why->empty()) {
         *why = "nothing is staged";
     }
@@ -769,7 +798,7 @@ Updater::restart(Follow follow, std::string* why) {
     }
     log(restarted ? "swapped the staged build in, starting it" : *why);
     if (!restarted) {
-        set({.state = State::Failed, .version = "", .commit = "", .why = *why});
+        set(only(State::Failed, *why));
     }
     return restarted;
 }

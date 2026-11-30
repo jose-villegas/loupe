@@ -9,8 +9,9 @@
 // unchangeable from its hash until it has started.
 //
 // Then the Updater About drives: each state a check passes through, one check
-// at a time, a build staged before shown as ready, and Restart to update
-// swapping a copy and starting its new build. Its starts are recorded, never made.
+// at a time, a build staged before shown as ready, Restart to update
+// swapping a copy and starting its new build, and the stops a check depends
+// on. Its starts are recorded, never made.
 //
 // usage: update_test FIXTURES OUT_DIR, which runs copies of itself as
 // update_test --swap CONFIG for the swap and update_test --touch FILE.
@@ -620,6 +621,13 @@ struct Launches {
     }
 };
 
+// Whether `updater` is between checks.
+bool
+settled(const loupe::update::Updater& updater) {
+    const State state = updater.status().state;
+    return state != State::Checking && state != State::Downloading;
+}
+
 std::string
 said(const loupe::update::Status& status) {
     return std::format("state {} '{}' '{}' '{}'", static_cast<int>(status.state), status.version, status.commit,
@@ -633,18 +641,19 @@ check_updater_off(const fs::path& out) {
     Launches launches;
     bool ok = true;
     {
-        loupe::update::Updater local(copy_of(loupe::Channel::None, out / "off" / "loupe", out / "off"), Follow::Main,
+        loupe::update::Updater local(copy_of(loupe::Channel::None, out / "off" / "loupe", out / "off"),
                                      github.make_fetch(), launches.launch());
-        local.check(Follow::Main);
-        ok &= check(local.status().state == State::Off && !local.checking(), "a local build is Off");
+        local.check();
+        ok &= check(local.status().state == State::Off, "a local build is Off");
     }
-    loupe::update::Updater off(copy_of(loupe::Channel::Main, out / "off" / "loupe", out / "off"), Follow::Off,
-                               github.make_fetch(), launches.launch());
-    off.check(Follow::Off);
+    const loupe::update::Copy main = copy_of(loupe::Channel::Main, out / "off" / "loupe", out / "off");
+    ok &= check(loupe::update::set_follow(main, Follow::Off), "set to Off");
+    loupe::update::Updater off(main, github.make_fetch(), launches.launch());
+    off.check();
     ok &=
         check(off.status().state == State::Off && github.arrived == 0, "a copy that follows Off is Off, asks nothing");
     std::string why;
-    ok &= check(!off.restart(Follow::Off, &why) && launches.started.empty(), "and restarts into nothing: " + why);
+    ok &= check(!off.restart(&why) && launches.started.empty(), "and restarts into nothing: " + why);
     return ok;
 }
 
@@ -661,33 +670,32 @@ check_updater_states(const fs::path& out, const std::string& name, const fs::pat
     github.allowed = 0;
     Launches launches;
     const loupe::update::Copy copy = copy_of(loupe::Channel::Releases, config / "loupe", config);
-    loupe::update::Updater updater(copy, Follow::Releases, github.make_fetch(), launches.launch());
+    loupe::update::Updater updater(copy, github.make_fetch(), launches.launch());
     bool ok = check(updater.status().state == State::Idle, "nothing checked is Idle: " + said(updater.status()));
 
-    updater.check(Follow::Releases);
-    ok &= check(eventually([&] { return github.arrived == 1; }) && updater.status().state == State::Checking
-                    && updater.checking(),
+    updater.check();
+    ok &= check(eventually([&] { return github.arrived == 1; }) && updater.status().state == State::Checking,
                 "asking is Checking: " + said(updater.status()));
-    updater.check(Follow::Releases);
+    updater.check();
     github.allowed = 1;
     ok &= check(eventually([&] { return github.arrived == 2; }) && updater.status().state == State::Downloading
                     && updater.status().version == "9.9.9",
                 "Check now meanwhile asks nothing more; the download is Downloading 9.9.9: " + said(updater.status()));
     github.allowed = 2;
-    ok &= check(eventually([&] { return !updater.checking(); }) && updater.status().state == State::Ready
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready
                     && updater.status().version == "9.9.9" && github.arrived == 2,
                 "the staged build is Ready 9.9.9: " + said(updater.status()));
 
     github.allowed = INT32_MAX;
     github.answers.back().second = config / "old.json";
-    updater.check(Follow::Releases);
-    ok &= check(eventually([&] { return !updater.checking(); }) && updater.status().state == State::UpToDate
+    updater.check();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::UpToDate
                     && updater.status().version == "0.0.1",
                 "nothing newer is UpToDate, saying what is offered: " + said(updater.status()));
 
     github.answers.pop_back();
-    updater.check(Follow::Releases);
-    ok &= check(eventually([&] { return !updater.checking(); }) && updater.status().state == State::Failed
+    updater.check();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Failed
                     && updater.status().why.find("404") != std::string::npos,
                 "a refused request is Failed with its reason: " + said(updater.status()));
     return ok;
@@ -708,17 +716,18 @@ check_updater_staged(const fs::path& out, const std::string& name, const fs::pat
     const loupe::update::Copy copy = copy_of(loupe::Channel::Main, config / "loupe", config);
     bool ok = true;
     {
-        loupe::update::Updater updater(copy, Follow::Main, github.make_fetch(), launches.launch());
-        updater.check(Follow::Main);
-        ok &= check(eventually([&] { return !updater.checking(); }) && updater.status().state == State::Ready
+        loupe::update::Updater updater(copy, github.make_fetch(), launches.launch());
+        updater.check();
+        ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready
                         && updater.status().commit == NEW_COMMIT,
                     "the main build is Ready with its commit: " + said(updater.status()));
     }
     const int asked = github.arrived;
-    const loupe::update::Updater next(copy, Follow::Main, github.make_fetch(), launches.launch());
+    const loupe::update::Updater next(copy, github.make_fetch(), launches.launch());
     ok &= check(next.status().state == State::Ready && next.status().commit == NEW_COMMIT && github.arrived == asked,
                 "the next start shows it Ready, asking nothing: " + said(next.status()));
-    const loupe::update::Updater other(copy, Follow::Releases, github.make_fetch(), launches.launch());
+    ok &= check(loupe::update::set_follow(copy, Follow::Releases), "set to releases");
+    const loupe::update::Updater other(copy, github.make_fetch(), launches.launch());
     ok &= check(other.status().state == State::Idle, "but not on another channel: " + said(other.status()));
     return ok;
 }
@@ -737,17 +746,76 @@ check_updater_restart(const fs::path& out, const std::string& name, const fs::pa
     github.answers = {{"/" + name, archive}, {"/releases/latest", config / "new.json"}};
     Launches launches;
     const loupe::update::Copy copy = copy_of(loupe::Channel::Releases, exe, config);
-    loupe::update::Updater updater(copy, Follow::Releases, github.make_fetch(), launches.launch());
+    loupe::update::Updater updater(copy, github.make_fetch(), launches.launch());
     std::string why;
-    bool ok = check(!updater.restart(Follow::Releases, &why) && !why.empty() && updater.status().state == State::Failed
+    bool ok = check(!updater.restart(&why) && !why.empty() && updater.status().state == State::Failed
                         && launches.started.empty(),
                     "nothing staged: Failed, nothing started: " + why);
-    updater.check(Follow::Releases);
-    ok &= check(eventually([&] { return !updater.checking(); }) && updater.status().state == State::Ready,
+    updater.check();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
                 "staged: " + said(updater.status()));
-    ok &= check(updater.restart(Follow::Releases, &why), "Restart to update swaps it in: " + why);
+    ok &= check(updater.restart(&why), "Restart to update swaps it in: " + why);
     ok &= check(loupe::read_text(exe) == NEW_EXE, "the new build is in its place");
     ok &= check(launches.started.size() == 1 && launches.started[0] == exe, "and started, once");
+    return ok;
+}
+
+// The stops a check depends on: another channel followed mid-check stops it
+// and checks the new one; an Updater going away mid-check returns (this hangs
+// without the stop); Restart to update mid-check stops it and applies.
+bool
+check_updater_stops(const fs::path& out, const std::string& name, const fs::path& archive) {
+    const fs::path dir = out / "stops";
+    const fs::path exe = dir / "copy" / loupe::exe_path().filename();
+    write(exe, "old exe");
+    const fs::path config = dir / "config";
+    const std::string digest = loupe::update::sha256_file(archive);
+    write(config / "new.json", release_json("v9.9.9", name, digest));
+    write(config / "commit.txt", std::string(NEW_COMMIT) + "0123456789012345678901234567890\n");
+    GatedGitHub github;
+    github.answers = {{"/" + name, archive},
+                      {"/releases/latest", config / "new.json"},
+                      {"/releases/tags/main-build", config / "new.json"},
+                      {"/commits/v9.9.9", config / "commit.txt"}};
+    github.allowed = 0;
+    Launches launches;
+    const loupe::update::Copy copy = copy_of(loupe::Channel::Releases, exe, config);
+    bool ok = true;
+    {
+        loupe::update::Updater updater(copy, github.make_fetch(), launches.launch());
+        updater.check();
+        ok &= check(eventually([&] { return github.arrived == 1; }), "a check of releases is held");
+        ok &= check(updater.set_follow(Follow::Main) && updater.status().state == State::Checking
+                        && updater.follow() == Follow::Main,
+                    "following main stops it and checks main: " + said(updater.status()));
+        github.allowed = INT32_MAX;
+        ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready
+                        && updater.status().commit == NEW_COMMIT,
+                    "main's build is Ready: " + said(updater.status()));
+        ok &= check(loupe::update::follow(copy) == Follow::Main, "and the setting is saved");
+        ok &= check(loupe::update::set_follow(copy, Follow::Releases), "set back to releases");
+    }
+    {
+        github.allowed = github.arrived.load();
+        loupe::update::Updater updater(copy, github.make_fetch(), launches.launch());
+        const int before = github.arrived;
+        updater.check();
+        ok &= check(eventually([&] { return github.arrived == before + 1; }), "a check is held");
+    }
+    ok &= check(true, "an Updater going away mid-check returns");
+
+    github.allowed = INT32_MAX;
+    loupe::update::Updater updater(copy, github.make_fetch(), launches.launch());
+    updater.check();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
+                "staged: " + said(updater.status()));
+    github.allowed = github.arrived.load();
+    const int before = github.arrived;
+    updater.check();
+    ok &= check(eventually([&] { return github.arrived == before + 1; }), "a check again, held");
+    std::string why;
+    ok &= check(updater.restart(&why) && loupe::read_text(exe) == NEW_EXE && launches.started.size() == 1,
+                "Restart to update stops it and applies: " + why);
     return ok;
 }
 
@@ -810,6 +878,7 @@ run(int argc, char** argv) {
     ok &= check_updater_states(out, name, archive);
     ok &= check_updater_staged(out, name, archive);
     ok &= check_updater_restart(out, name, archive);
+    ok &= check_updater_stops(out, name, archive);
 #if defined(_WIN32)
     ok &= check_setup_folder(out);
 #endif

@@ -2,8 +2,8 @@
 // and when About's Check now asks, it asks on its own thread what the followed
 // channel offers; a newer build is downloaded, checked against GitHub's
 // SHA-256 digest and staged in <config>/update/. About shows each step, and
-// its Restart to update puts the staged build in this copy's place and starts
-// it (Updater). A local build (Channel::None) never asks. Every step is logged
+// its Restart to update closes the window, puts the staged build in this
+// copy's place and starts it (Updater). A local build (Channel::None) never asks. Every step is logged
 // to the Console and <config>/loupe.log; nothing pops up.
 #pragma once
 
@@ -35,8 +35,13 @@ struct Copy {
     std::filesystem::path config;
 };
 
+// Whether `copy` can update at all: built for a channel, with a settings folder.
+bool can_update(const Copy& copy);
+// Whether `copy` asks `follow`'s channel: it can update, and `follow` is not Off.
+bool asks(const Copy& copy, Follow follow);
+
 // <config>/settings.txt's `updates=` line; when unset, the channel the copy
-// was built for. Off for a local build, whatever the file says.
+// was built for. Off for a copy that cannot update, whatever the file says.
 Follow follow(const Copy& copy);
 // Writes `follow` to <config>/settings.txt, keeping its other lines; false
 // when it cannot be written.
@@ -112,13 +117,14 @@ using MakeFetch = std::function<Fetch(const std::stop_token& stop)>;
 // curl() for `copy`'s checks, its output into <config>/update/.
 MakeFetch curl_checks(const Copy& copy);
 
-// The update as the window drives it: one check at a time on its own thread,
-// its Status read from the window's at any time.
+// The update as the window drives it: the channel `copy` follows, and one
+// check of it at a time on its own thread, its Status read from the window's
+// at any time.
 class Updater {
   public:
-    // At first Off for a local build, Off or no settings folder; else Ready
-    // with a build staged before (staged()), or Idle.
-    Updater(Copy copy, Follow follow, MakeFetch make_fetch, Launch launch);
+    // At first Off when `copy` does not ask (asks()); else Ready with a build
+    // staged before (staged()), or Idle.
+    Updater(Copy copy, MakeFetch make_fetch, Launch launch);
     Updater(const Updater&) = delete;
     Updater& operator=(const Updater&) = delete;
     Updater(Updater&&) = delete;
@@ -127,17 +133,20 @@ class Updater {
     ~Updater();
 
     Status status() const;
-    // Whether a check is under way.
-    bool checking() const;
-    // Checks `follow`'s channel on its own thread, logged; nothing while a
-    // check of it is under way. A check of another channel is stopped first;
-    // Off stops it and shows Off.
-    void check(Follow follow);
+    Follow follow() const;
+    // Follows `follow` from now on: saved (set_follow()), a check under way
+    // stopped, and the new channel checked; Off shows Off. False when it
+    // cannot be saved.
+    bool set_follow(Follow follow);
+    // Checks the channel followed on its own thread, logged; nothing while a
+    // check is under way, or when the copy does not ask.
+    void check();
     // Stops a check under way and puts the staged build in (apply_staged()),
     // then starts it: a portable copy's new executable, through `launch`; an
-    // installed copy's setup starts it when done. True when the window should
-    // close now; false with `why`, which the status shows as Failed.
-    bool restart(Follow follow, std::string* why);
+    // installed copy's setup starts it when done. Run once the window is
+    // down, so nothing of the old copy is still running. False with `why`,
+    // which the status shows as Failed.
+    bool restart(std::string* why);
 
   private:
     void set(const Status& status);
@@ -148,7 +157,7 @@ class Updater {
     Launch launch_;
     mutable std::mutex lock_;
     Status status_;
-    Follow checked_ = Follow::Off;
+    Follow follow_ = Follow::Off;
     bool running_ = false;
     // Last: stopped and joined before the members it reads go.
     std::jthread thread_;
