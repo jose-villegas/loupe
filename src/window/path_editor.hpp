@@ -67,7 +67,7 @@ const std::vector<editor::CameraKey>& shown_keys(const Editor& editor, const std
 void drag_keys(Editor& editor, const std::string& camera, std::vector<editor::CameraKey> now);
 // Ends the key drag as one SetKeys, or as nothing when it came back to where it began.
 void end_key_drag(Editor& editor);
-// Adds a key to the selected path at `seconds` on its curve and picks it; false when one sits there or no path is loaded.
+// Adds a key to the selected path at `seconds` on its curve and picks it; false when one sits there or no path loaded.
 bool add_key(Editor& editor, float seconds);
 // Deletes the picked key; false with `why` set when no key is picked or delete_refusal says it may not go.
 bool delete_key(Editor& editor, std::string* why);
