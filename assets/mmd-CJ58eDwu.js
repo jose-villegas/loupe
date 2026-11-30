@@ -96,6 +96,7 @@ graph TB
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_src
   LoupeLoupe.C_update -.-> LoupeLoupe.C_src
   LoupeLoupe.C_window -.-> LoupeLoupe.C_src
+  LoupeLoupe.C_storyboard -.-> LoupeLoupe.C_update
   LoupeLoupe.C_storyboard -.-> LoupeLoupe.C_window
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_storyboard
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_update
@@ -230,6 +231,7 @@ graph TB
   LoupeLoupeC_path -.-> LoupeLoupeC_src.M_scratch
   LoupeLoupeC_project -.-> LoupeLoupeC_src.M_pack
   LoupeLoupeC_storyboard -.-> LoupeLoupeC_src.M_options
+  LoupeLoupeC_storyboard -.-> LoupeLoupeC_src.M_version
   LoupeLoupeC_update -.-> LoupeLoupeC_src.M_options
   LoupeLoupeC_update -.-> LoupeLoupeC_src.M_scratch
   LoupeLoupeC_update -.-> LoupeLoupeC_src.M_version
@@ -254,11 +256,13 @@ graph TB
     LoupeLoupeC_storyboard.M_recipe@{ shape: rectangle, label: "recipe" }
     LoupeLoupeC_storyboard.C_config@{ shape: rectangle, label: "storyboard/config" }
   end
+  LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   LoupeLoupeC_src@{ shape: rectangle, label: "src" }
   LoupeLoupeC_storyboard.M_main -.-> LoupeLoupeC_storyboard.M_runner
   LoupeLoupeC_storyboard.M_runner -.-> LoupeLoupeC_storyboard.M_recipe
   LoupeLoupeC_storyboard.M_recipe -.-> LoupeLoupeC_src
+  LoupeLoupeC_storyboard.M_runner -.-> LoupeLoupeC_update
   LoupeLoupeC_storyboard.M_runner -.-> LoupeLoupeC_window
 `;case`c_tests`:return`---
 title: "tests"
@@ -268,6 +272,7 @@ graph TB
 title: "update"
 ---
 graph TB
+  LoupeLoupeC_storyboard@{ shape: rectangle, label: "storyboard" }
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   subgraph LoupeLoupeC_update["\`update\`"]
     LoupeLoupeC_update.M_update@{ shape: rectangle, label: "update" }
@@ -275,6 +280,7 @@ graph TB
   end
   LoupeLoupeC_log@{ shape: rectangle, label: "log" }
   LoupeLoupeC_src@{ shape: rectangle, label: "src" }
+  LoupeLoupeC_storyboard -.-> LoupeLoupeC_update.M_update
   LoupeLoupeC_window -.-> LoupeLoupeC_update.M_update
   LoupeLoupeC_update.M_update -.-> LoupeLoupeC_update.M_sha256
   LoupeLoupeC_update.M_update -.-> LoupeLoupeC_log
