@@ -32,12 +32,15 @@ The preset's test step (`ctest --preset default`) builds the packs it opens with
 | `scene_save` | on a copy of the capybara scene, moving and scaling the capybara adds only its two lines and the read sees them; a baked renderer is refused, saying why, with the file unchanged and the change still unsaved |
 | `camera_paths` | the curve matches `camera_keys.py`'s numbers, open and looped; key edits keep a loop closed, times in order and each key's id; adds and deletes follow their rules; a path that would not build, or holds more keys than a clip counts, is a fault; set-keys gets each kept key by its table in the file |
 | `path_tour`, `path_lion` | on the Sponza pack, the camera stands where the curve puts it at every frame; flown on an edited path, the shown and later frames follow it while frames it does not reach stay the clip's; landed, every frame is the clip's again |
-| `path_editor` | a key drag is one undo step and holds save; adds pick the new key; deletes refuse the first key and a two-key path; a path a bake reads waits for its warning; each camera flies and lands apart, once per change; the scrub's frame for a time |
+| `path_editor` | a key drag is one undo step and holds save; adds pick the new key; deletes refuse the first key and a two-key path; each camera flies and lands apart, once per change; the scrub's frame for a time |
 | `path_save` | on a copy of the tour's keys with comments added, a moved eye, an added and a deleted key change only their own lines and the comments stay; a path that would not build is refused with the file unchanged; a delete undone after a save saves again with each comment above its key |
 | `include_gate` | only `src/engine/autana.hpp` includes autana's engine headers; autana's packages, below the engine, are open to every file |
 
-CI runs them on Linux and Windows at the pinned autana on every pull request,
-and nightly against autana's `main`, keeping one issue open while that fails.
+CI runs them on Linux and Windows at the autana pin on every pull request.
+The nightly resolves autana's `main` once and tests that commit on both
+systems. It redraws the doc pictures on Linux. A green run on Loupe's `main`
+commits any changed pictures only when it moves the pin to the tested commit.
+One issue stays open while the nightly build fails.
 
 The pictures of the window in these docs, `docs/shots`, are drawn by Loupe
 itself: each recipe in `tests/stories/doc_shots` opens its scene, clicks and

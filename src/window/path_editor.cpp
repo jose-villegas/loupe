@@ -30,7 +30,6 @@ constexpr ImU32 CURVE_COLOUR = IM_COL32(255, 200, 60, 220);
 constexpr ImU32 KEY_COLOUR = IM_COL32(255, 255, 255, 200);
 constexpr ImU32 PICKED_COLOUR = IM_COL32(80, 220, 255, 255);
 constexpr ImU32 MARKER_COLOUR = IM_COL32(255, 90, 90, 255);
-constexpr ImVec4 WARNING_COLOUR = {0.95F, 0.75F, 0.3F, 1.0F};
 // Inspector drag speeds per pixel: seconds, scene units.
 constexpr float TIME_SPEED = 0.01F, POINT_SPEED = 0.05F;
 
@@ -294,16 +293,9 @@ shown_keys(const Editor& editor, const std::string& camera) {
     return drag && drag->camera == camera ? drag->now : editor.docs.paths.at(camera).keys;
 }
 
-bool
-may_edit(const Editor& editor, const std::string& camera) {
-    const editor::Object* object = editor.docs.scene.find(camera);
-    const bool baked = object != nullptr && object->path_source && object->path_source->feeds_bakes;
-    return editor.docs.paths.contains(camera) && (!baked || editor.path.warned.contains(camera));
-}
-
 void
 drag_keys(Editor& editor, const std::string& camera, std::vector<CameraKey> now) {
-    if (!may_edit(editor, camera)) {
+    if (!editor.docs.paths.contains(camera)) {
         return;
     }
     std::optional<KeyDrag>& drag = editor.path.drag;
@@ -329,7 +321,7 @@ end_key_drag(Editor& editor) {
 bool
 add_key(Editor& editor, float seconds) {
     const editor::CameraPath* path = selected_path(editor);
-    if (path == nullptr || !may_edit(editor, editor.selected)) {
+    if (path == nullptr) {
         return false;
     }
     size_t added = 0;
@@ -349,10 +341,6 @@ delete_key(Editor& editor, std::string* why) {
         path != nullptr ? pick_on(editor, editor.selected, path->keys.size()) : std::nullopt;
     if (!pick) {
         *why = "no key is picked";
-        return false;
-    }
-    if (!may_edit(editor, editor.selected)) {
-        *why = "a bake reads this path: accept its warning first";
         return false;
     }
     if (const std::optional<std::string> refusal = editor::delete_refusal(path->keys, pick->index)) {
@@ -464,7 +452,7 @@ draw_path(Editor& editor, const Frames& frames, const FrameRect& frame, const ma
     }
     draw.PopClipRect();
     bool over_handle = false;
-    if (pick && may_edit(editor, editor.selected)) {
+    if (pick) {
         point_handle(editor, *pick, keys, *parent, editor::gizmo(view), editor::gizmo(projection));
         over_handle = ImGuizmo::IsOver() || editor.path.handles_held;
     } else if (editor.path.handles_held) {
@@ -478,18 +466,6 @@ draw_path(Editor& editor, const Frames& frames, const FrameRect& frame, const ma
 }
 
 namespace {
-
-// The warning a path a bake reads shows, and its Edit anyway button.
-void
-bake_warning(Editor& editor) {
-    ImGui::PushStyleColor(ImGuiCol_Text, WARNING_COLOUR);
-    ImGui::TextWrapped("A bake reads this path: saving an edit re-keys those bakes, and the board shows it only "
-                       "once they are rebuilt.");
-    ImGui::PopStyleColor();
-    if (ImGui::Button("Edit anyway")) {
-        editor.path.warned.insert(editor.selected);
-    }
-}
 
 // A row per key, its time; a click picks it, the handle on the same point as before.
 // The row's id is its index alone, so it stays one row while its time changes.
@@ -522,11 +498,6 @@ draw_path_rows(Editor& editor, float column) {
         hint("This camera's keys file did not read; the status below says why.");
         return;
     }
-    const bool editable = may_edit(editor, editor.selected);
-    if (!editable) {
-        bake_warning(editor);
-    }
-    ImGui::BeginDisabled(!editable);
     const std::vector<CameraKey>& keys = shown_keys(editor, editor.selected);
     const std::optional<KeyPick> pick = pick_on(editor, editor.selected, keys.size());
     key_rows(editor, keys, pick);
@@ -549,7 +520,6 @@ draw_path_rows(Editor& editor, float column) {
     if (refusal) {
         ImGui::SetItemTooltip("%s", refusal->c_str());
     }
-    ImGui::EndDisabled();
 }
 
 void
