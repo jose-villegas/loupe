@@ -54,7 +54,7 @@ constexpr const char LOG_FILE[] = "loupe.log";
 constexpr ImVec2 CONSOLE_SIZE(720, 280);
 // Each side panel's share of the window: outliner, inspector, frame debugger;
 // the Project panel's of the outliner's column, under it.
-constexpr float OUTLINER_SHARE = 0.18F;
+constexpr float OUTLINER_SHARE = 0.22F;
 constexpr float PROJECT_SHARE = 0.5F;
 constexpr float INSPECTOR_SHARE = 0.26F;
 constexpr float DEBUGGER_SHARE = 0.16F;
