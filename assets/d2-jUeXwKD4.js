@@ -501,6 +501,9 @@ LoupeLoupeC_window: {
   M_frame_texture: {
     label: "frame_texture"
   }
+  M_icons: {
+    label: "icons"
+  }
   M_observer: {
     label: "observer"
   }
@@ -520,11 +523,11 @@ LoupeLoupeC_window: {
     label: "fonts"
   }
 }
-LoupeLoupeC_project: {
-  label: "project"
-}
 LoupeLoupeC_update: {
   label: "update"
+}
+LoupeLoupeC_project: {
+  label: "project"
 }
 LoupeLoupeC_engine: {
   label: "engine"
@@ -546,6 +549,7 @@ LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_files
 LoupeLoupeC_window.M_gpu -> LoupeLoupeC_window.M_fonts
 LoupeLoupeC_window.M_frame_texture -> LoupeLoupeC_window.M_gpu
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_frame_texture
+LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_icons
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_observer
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_panels
@@ -553,10 +557,10 @@ LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_project_panel
 LoupeLoupeC_window.M_files -> LoupeLoupeC_src
 LoupeLoupeC_window.M_frame_texture -> LoupeLoupeC_engine
 LoupeLoupeC_window.M_gpu -> LoupeLoupeC_log
+LoupeLoupeC_window.M_icons -> LoupeLoupeC_project
 LoupeLoupeC_window.M_observer -> LoupeLoupeC_engine
 LoupeLoupeC_window.M_panels -> LoupeLoupeC_src
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_editor
-LoupeLoupeC_window.M_run_window -> LoupeLoupeC_project
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_update
 `;case`c_storyboard_config`:return`direction: down
 

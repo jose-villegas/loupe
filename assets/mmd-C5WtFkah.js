@@ -297,6 +297,7 @@ graph TB
     LoupeLoupeC_window.M_editor@{ shape: rectangle, label: "editor" }
     LoupeLoupeC_window.M_files@{ shape: rectangle, label: "files" }
     LoupeLoupeC_window.M_frame_texture@{ shape: rectangle, label: "frame_texture" }
+    LoupeLoupeC_window.M_icons@{ shape: rectangle, label: "icons" }
     LoupeLoupeC_window.M_observer@{ shape: rectangle, label: "observer" }
     LoupeLoupeC_window.M_project_panel@{ shape: rectangle, label: "project_panel" }
     LoupeLoupeC_window.M_path_editor@{ shape: rectangle, label: "path_editor" }
@@ -304,8 +305,8 @@ graph TB
     LoupeLoupeC_window.M_panels@{ shape: rectangle, label: "panels" }
     LoupeLoupeC_window.M_fonts@{ shape: rectangle, label: "fonts" }
   end
-  LoupeLoupeC_project@{ shape: rectangle, label: "project" }
   LoupeLoupeC_update@{ shape: rectangle, label: "update" }
+  LoupeLoupeC_project@{ shape: rectangle, label: "project" }
   LoupeLoupeC_engine@{ shape: rectangle, label: "engine" }
   LoupeLoupeC_editor@{ shape: rectangle, label: "editor" }
   LoupeLoupeC_log@{ shape: rectangle, label: "log" }
@@ -319,6 +320,7 @@ graph TB
   LoupeLoupeC_window.M_gpu -.-> LoupeLoupeC_window.M_fonts
   LoupeLoupeC_window.M_frame_texture -.-> LoupeLoupeC_window.M_gpu
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_frame_texture
+  LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_icons
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_observer
   LoupeLoupeC_window.M_path_editor -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_project_panel -.-> LoupeLoupeC_window.M_panels
@@ -326,10 +328,10 @@ graph TB
   LoupeLoupeC_window.M_files -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_frame_texture -.-> LoupeLoupeC_engine
   LoupeLoupeC_window.M_gpu -.-> LoupeLoupeC_log
+  LoupeLoupeC_window.M_icons -.-> LoupeLoupeC_project
   LoupeLoupeC_window.M_observer -.-> LoupeLoupeC_engine
   LoupeLoupeC_window.M_panels -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_path_editor -.-> LoupeLoupeC_editor
-  LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_project
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_update
 `;case`c_storyboard_config`:return`---
 title: "config"
