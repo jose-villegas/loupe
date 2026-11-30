@@ -1,5 +1,12 @@
 #include "paths.hpp"
 
+extern "C" {
+#include "hash/name_hash64.h"
+}
+
+#include <algorithm>
+#include <cctype>
+#include <format>
 #include <fstream>
 #include <sstream>
 #include <system_error>
@@ -7,6 +14,19 @@
 namespace fs = std::filesystem;
 
 namespace loupe {
+
+std::string
+path_tag(std::string_view text) {
+    return std::format("{:016x}", name_hash64_n(NAME_HASH64_OFFSET_BASIS, text.data(), text.size()));
+}
+
+std::string
+lowered(std::string_view text) {
+    std::string lower(text);
+    std::ranges::transform(lower, lower.begin(),
+                           [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
+    return lower;
+}
 
 std::string
 utf8(const fs::path& path) {

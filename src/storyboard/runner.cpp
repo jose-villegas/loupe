@@ -166,6 +166,15 @@ click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
 }
 
 bool
+double_click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const std::string ref = item_ref(value, why);
+    if (!ref.empty()) {
+        ctx->ItemDoubleClick(ref.c_str());
+    }
+    return !ref.empty();
+}
+
+bool
 check(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     const std::string ref = item_ref(value, why);
     if (!ref.empty()) {
@@ -244,10 +253,15 @@ clipboard(ImGuiTestContext* /*ctx*/, const nlohmann::json& value, std::string* w
 }
 
 constexpr std::array INPUT_STEPS = {
-    InputStep{.key = "loupe.wait", .run = wait},   InputStep{.key = "loupe.click", .run = click},
-    InputStep{.key = "loupe.check", .run = check}, InputStep{.key = "loupe.uncheck", .run = uncheck},
-    InputStep{.key = "loupe.input", .run = input}, InputStep{.key = "loupe.key", .run = key},
-    InputStep{.key = "loupe.hold", .run = hold},   InputStep{.key = "loupe.clipboard", .run = clipboard},
+    InputStep{.key = "loupe.wait", .run = wait},
+    InputStep{.key = "loupe.click", .run = click},
+    InputStep{.key = "loupe.check", .run = check},
+    InputStep{.key = "loupe.uncheck", .run = uncheck},
+    InputStep{.key = "loupe.input", .run = input},
+    InputStep{.key = "loupe.key", .run = key},
+    InputStep{.key = "loupe.hold", .run = hold},
+    InputStep{.key = "loupe.clipboard", .run = clipboard},
+    InputStep{.key = "loupe.double_click", .run = double_click},
 };
 
 } // namespace

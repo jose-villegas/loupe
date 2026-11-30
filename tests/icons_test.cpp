@@ -1,7 +1,7 @@
 // The icons load_fonts() merges in: every codepoint IconsLucide.h names is in
 // every role's face, so the pinned font and header agree and no icon a panel
-// draws falls back to a missing glyph; and a window's title keeps its name as
-// its ID.
+// draws falls back to a missing glyph; every asset kind's icon is one of them;
+// and a window's title keeps its name as its ID.
 #include <cstdio>
 #include <regex>
 #include <string>
@@ -9,6 +9,8 @@
 
 #include "checks.hpp"
 #include "imgui.h"
+#include "imgui_internal.h"
+#include "project/project.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
 
@@ -47,6 +49,20 @@ main(int argc, char** argv) {
     }
     ok &= check(names > 0, std::to_string(names) + " icons named");
     ok &= check(missing == 0, std::to_string(missing) + " missing from a face");
+
+    // Each kind, Scene to Other, the enum's last: its icon is one glyph every face holds.
+    using loupe::project::AssetKind;
+    for (int k = 0; k <= static_cast<int>(AssetKind::Other); k++) {
+        const auto kind = static_cast<AssetKind>(k);
+        const char* icon = loupe::window::icon::of(kind);
+        unsigned int codepoint = 0;
+        const int bytes = ImTextCharFromUtf8(&codepoint, icon, nullptr);
+        bool held = bytes > 0 && icon[bytes] == '\0';
+        for (ImFont* font : fonts) {
+            held = held && font->IsGlyphInFont(static_cast<ImWchar>(codepoint));
+        }
+        ok &= check(held, std::string(loupe::project::kind_name(kind)) + "'s icon is in every face");
+    }
 
     const std::string_view title(VIEWPORT.data());
     ok &= check(title.starts_with(loupe::window::icon::VIEWPORT), "a title starts with its icon");

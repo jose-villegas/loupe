@@ -1,8 +1,9 @@
-// The window's files through SDL: the system's open-file dialog for a scene,
-// and the folders the start panel reads. The dialog answers on its own
-// thread, so the window asks for the answer each tick.
+// The window's files through SDL: the system's file dialogs for a scene, a
+// project and Save Project As..., and the folders the start panel reads. A
+// dialog answers on its own thread, so the window asks for the answer each tick.
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 
@@ -12,10 +13,20 @@ struct SDL_Window;
 
 namespace loupe::window {
 
-// Shows the dialog over `window` for the scene files this build opens; one at a time.
-void browse(SDL_Window* window);
+// What a dialog is for: a scene file this build opens, a project file, or
+// where Save Project As... writes one.
+enum class Dialog : uint8_t { Scene, Project, SaveProject };
+
+// What the viewer picked in a dialog.
+struct Browsed {
+    Dialog dialog;
+    std::filesystem::path file;
+};
+
+// Shows `dialog` over `window`, opening at `at` when given; one at a time.
+void browse(SDL_Window* window, Dialog dialog, const std::filesystem::path& at = {});
 // The file the viewer picked since the last call, once.
-std::optional<std::filesystem::path> browsed();
+std::optional<Browsed> browsed();
 // The folder loupe's executable is in, and its settings folder, made if
 // missing: %APPDATA%\autana\loupe or ~/.local/share/autana/loupe. Each
 // empty when the system does not say.

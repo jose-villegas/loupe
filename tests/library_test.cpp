@@ -1,6 +1,7 @@
 // The start panel's library: the sample packs in the folder they install to,
 // and a recent list that keeps the last RECENT_KEPT scenes opened, most
-// recent first, each once, without the files gone since; none without a config folder.
+// recent first, each once, without the files gone since; none without a config
+// folder; and recent projects kept the same way.
 #include <cstdio>
 #include <filesystem>
 #include <format>
@@ -69,5 +70,20 @@ main(int argc, char** argv) {
     // Without a config folder, nothing is remembered, and nothing lands in the working directory.
     const loupe::Folders none = {.exe_dir = folders.exe_dir, .config = {}};
     ok &= check(!loupe::remember(none, scenes[1]) && loupe::library(none).recent.empty(), "no config folder");
+
+    // Projects are kept the same way, in a list of their own.
+    const fs::path project_a = out / "pa" / "loupe.project.toml";
+    const fs::path project_b = out / "pb" / "loupe.project.toml";
+    touch(project_a);
+    touch(project_b);
+    loupe::test::write_file(project_a, "name = \"first\"\nroots = [\".\"]\n");
+    ok &= loupe::remember_project(folders, project_a);
+    ok &= loupe::remember_project(folders, project_b);
+    ok &= loupe::remember_project(folders, project_a);
+    const loupe::Library with_projects = loupe::library(folders);
+    ok &= check(with_projects.projects.size() == 2 && with_projects.projects[0].file == project_a
+                    && with_projects.projects[0].name == "first" && with_projects.projects[1].file == project_b
+                    && with_projects.projects[1].name == "pb" && with_projects.recent == expected,
+                "recent projects, most recent first, by name (their folder's when unread), apart from the scenes");
     return ok ? 0 : 1;
 }

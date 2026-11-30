@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "window/fonts.hpp"
+#include "window/panels.hpp"
 
 namespace loupe::window {
 
@@ -150,9 +151,7 @@ draw_console(Console& console) {
     ImGui::SameLine();
     ImGui::Checkbox("Time", &console.times);
     ImGui::SameLine();
-    constexpr const char FILTER[] = "Filter";
-    ImGui::SetNextItemWidth(-(ImGui::CalcTextSize(FILTER).x + ImGui::GetStyle().ItemInnerSpacing.x));
-    console.filter.Draw(FILTER);
+    filter_box(console.filter);
     filter_rows(console);
     if (copy) {
         std::string text;
