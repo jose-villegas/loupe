@@ -71,8 +71,9 @@ labeled(const char (&icon)[I], const char (&text)[T]) {
     return out;
 }
 
-// A window's title: `icon` and `name`, then ###`name`, so its ID, which docks
-// it and which a story's //###name ref finds, is its name's alone.
+// A window's title: `icon` and `name`, then ###`name`. ImGui hashes only what
+// follows ###, so the window's ID, which docks it and which a story's //name
+// ref finds, is the one a window named `name` alone has.
 template <size_t I, size_t N>
 consteval std::array<char, I + (2 * N) + 2>
 titled(const char (&icon)[I], const char (&name)[N]) {

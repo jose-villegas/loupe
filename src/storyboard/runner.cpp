@@ -150,7 +150,7 @@ wait(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
 std::string
 item_ref(const nlohmann::json& value, std::string* why) {
     if (!value.is_string() || value.get<std::string>().empty()) {
-        *why = "the step needs an item, such as //###Outliner/tour";
+        *why = "the step needs an item, such as //Outliner/tour";
         return "";
     }
     return value.get<std::string>();

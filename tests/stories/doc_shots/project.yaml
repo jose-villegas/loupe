@@ -3,11 +3,11 @@
 # of it selected, which takes the selection from the asset.
 - name: The demo project
   loupe.open: ../demo_project/loupe.project.toml
-- loupe.input: {ref: "//###Project/Filter", value: "scene.toml,-stress"}
-- loupe.click: //###Project/$$0/demo/sponza/sponza.scene.toml
-- loupe.screenshot: {out: project-filtered.png, crop: "###Project"}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml,-stress"}
+- loupe.click: //Project/$$0/demo/sponza/sponza.scene.toml
+- loupe.screenshot: {out: project-filtered.png, crop: Project}
 - name: Sponza, opened from the panel
-  loupe.double_click: //###Project/$$0/demo/sponza/sponza.scene.toml
+  loupe.double_click: //Project/$$0/demo/sponza/sponza.scene.toml
 - name: Its tour, selected in the Outliner
-  loupe.click: //###Outliner/tour
+  loupe.click: //Outliner/tour
 - loupe.screenshot: project.png

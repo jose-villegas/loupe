@@ -66,7 +66,9 @@ main(int argc, char** argv) {
 
     const std::string_view title(VIEWPORT.data());
     ok &= check(title.starts_with(loupe::window::icon::VIEWPORT), "a title starts with its icon");
-    ok &= check(title.ends_with(" Viewport###Viewport"), "a title's ID is its name");
+    ok &= check(title.ends_with(" Viewport###Viewport"), "a title ends in ###name");
+    // A window's ID is its name's hash.
+    ok &= check(ImHashStr(VIEWPORT.data()) == ImHashStr("Viewport"), "a title's ID is its name's");
 
     ImGui::DestroyContext();
     return ok ? 0 : 1;
