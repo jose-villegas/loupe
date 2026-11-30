@@ -103,7 +103,7 @@ firmware_packs(const std::string& commit, const fs::path& shipped, std::string* 
                + " and was built without the pack tool that builds them";
         return std::nullopt;
     }
-    const fs::path folder = pack_cache() / ("firmware-" + commit);
+    fs::path folder = pack_cache() / ("firmware-" + commit);
     if (built_for(folder, commit)) {
         return folder;
     }

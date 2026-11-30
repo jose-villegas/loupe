@@ -163,13 +163,24 @@ item_ref(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     return ref;
 }
 
+// Clicks the item `value` names, twice in quick succession when `twice`.
 bool
-click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+press(ImGuiTestContext* ctx, const nlohmann::json& value, bool twice, std::string* why) {
     const std::string ref = item_ref(ctx, value, why);
-    if (!ref.empty()) {
+    if (ref.empty()) {
+        return false;
+    }
+    if (twice) {
+        ctx->ItemDoubleClick(ref.c_str());
+    } else {
         ctx->ItemClick(ref.c_str());
     }
-    return !ref.empty();
+    return true;
+}
+
+bool
+click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    return press(ctx, value, false, why);
 }
 
 // Ticks the checkbox `value` names, or clears it when `on` is false.
@@ -189,11 +200,7 @@ tick_box(ImGuiTestContext* ctx, const nlohmann::json& value, bool on, std::strin
 
 bool
 double_click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    const std::string ref = item_ref(ctx, value, why);
-    if (!ref.empty()) {
-        ctx->ItemDoubleClick(ref.c_str());
-    }
-    return !ref.empty();
+    return press(ctx, value, true, why);
 }
 
 bool
