@@ -1,7 +1,5 @@
 #include "pack.hpp"
 
-#include <cstdint>
-#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -15,12 +13,6 @@ namespace fs = std::filesystem;
 namespace loupe {
 
 namespace {
-
-// One cache folder per scene file, wherever two scenes share a name.
-uint64_t
-path_hash(const std::string& text) {
-    return name_hash64_n(NAME_HASH64_OFFSET_BASIS, text.data(), text.size());
-}
 
 // `path`'s file name without `suffix`, or empty when it does not end in it.
 std::string
@@ -39,10 +31,10 @@ built_pack(const fs::path& scene_toml, const std::string& id, std::string* why) 
         *why = "no scene file: " + utf8(scene_toml);
         return std::nullopt;
     }
-    char tag[17];
-    std::snprintf(tag, sizeof tag, "%016llx", static_cast<unsigned long long>(path_hash(scene.generic_string())));
-    const fs::path folder = pack_cache() / (id + "-" + tag);
-    if (!build_pack({.checkout = tool_checkout(), .scene = scene, .folder = folder}, why)) {
+    // One cache folder per scene file and checkout building it, wherever two scenes share a name.
+    const fs::path checkout = tool_checkout();
+    const fs::path folder = pack_cache() / (id + "-" + path_tag(utf8(scene) + '\n' + utf8(checkout)));
+    if (!build_pack({.checkout = checkout, .scene = scene, .folder = folder}, why)) {
         return std::nullopt;
     }
     return ScenePack{.folder = folder, .id = id};

@@ -65,12 +65,16 @@ bool write_project(const Project& project, const std::filesystem::path& file, st
 // folder, which is its one root. Kept as <config>/projects/<id>/loupe.project.toml,
 // the id the folder's, so the folder's file always opens the same one; nothing
 // is written beside `opened`. Without a config folder, or when it cannot be
-// written, the project is kept in memory alone (its file empty).
+// written, the project is kept in memory alone (its file empty). A kept file is
+// read as it is, its own edits too, and written only when missing or unreadable.
 Project untitled(const std::filesystem::path& config, const std::filesystem::path& opened);
+// Whether `path` is hidden: a name starting with a dot, such as .git or
+// .venv. A hidden file or folder is neither scanned nor watched, with all under it.
+bool hidden(const std::filesystem::path& path);
 // Whether `file` lies under one of `project`'s roots.
 bool contains(const Project& project, const std::filesystem::path& file);
 
-// Every file under the project's roots, root by root, each root's sorted by
+// Every file under the project's roots but the hidden ones, root by root, each root's sorted by
 // folder then name. A source's imports come from each .import.toml's
 // [source].path, relative to the import; an import that does not parse links nothing.
 std::vector<Asset> scan(const Project& project);

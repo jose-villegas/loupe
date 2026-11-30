@@ -19,21 +19,29 @@ namespace loupe::window {
 // The panel's name, which docks it.
 constexpr const char PROJECT_PANEL[] = "Project";
 
-// A folder of the tree: its subfolders, then its files (indices into the assets), each by name.
+// A folder of the tree: its subfolders, then its files (indices into the
+// assets), each by name; and whether it holds a file the filter keeps.
 struct Folder {
     std::string name;
     std::vector<Folder> folders;
     std::vector<size_t> files;
+    bool shown = true;
 };
 
-// The open project, its assets as last scanned and as a tree per root, the
-// watch on its roots, the filter, and the selected asset (empty for none).
+// The open project, its assets as last scanned, each one's path under its root
+// (what the filter reads), and as a tree per root; the watch on its roots; the
+// filter, which assets it keeps and the filter text that was for, none after a
+// scan; and the selected asset (empty for none). Made in place, never moved:
+// ImGuiTextFilter keeps pointers into its own text.
 struct ProjectView {
     loupe::project::Project project;
     std::vector<loupe::project::Asset> assets;
+    std::vector<std::string> texts;
     std::vector<Folder> roots;
     std::unique_ptr<loupe::project::Watcher> watcher;
     ImGuiTextFilter filter;
+    std::vector<bool> kept;
+    std::optional<std::string> filtered_for;
     std::filesystem::path selected;
 };
 
@@ -43,8 +51,8 @@ struct ProjectAsk {
     bool selected = false;
 };
 
-// The view of `opened`, scanned, its roots watched.
-ProjectView view_project(project::Project opened);
+// Makes `view` the view of `opened`, scanned, its roots watched.
+void open_view(ProjectView& view, project::Project opened);
 // Scans again when the watch heard changes, dropping a selection that went;
 // true when it did.
 bool refresh(ProjectView& view);

@@ -4,8 +4,6 @@
 #include <format>
 #include <utility>
 
-// ImGuiTextFilter's items, which moving a view copies.
-#include "imgui_internal.h"
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "window/fonts.hpp"
@@ -24,7 +22,7 @@ subfolder(Folder& parent, const std::string& name) {
     if (found != parent.folders.end()) {
         return *found;
     }
-    return parent.folders.emplace_back(Folder{.name = name, .folders = {}, .files = {}});
+    return parent.folders.emplace_back(Folder{.name = name, .folders = {}, .files = {}, .shown = true});
 }
 
 // The display name of a root folder: its last part.
@@ -39,7 +37,7 @@ build_tree(const project::Project& project, const std::vector<project::Asset>& a
     std::vector<Folder> roots;
     roots.reserve(project.roots.size());
     for (const fs::path& root : project.roots) {
-        roots.push_back({.name = root_name(root), .folders = {}, .files = {}});
+        roots.push_back({.name = root_name(root), .folders = {}, .files = {}, .shown = true});
     }
     for (size_t i = 0; i < assets.size(); i++) {
         const project::Asset& asset = assets[i];
@@ -57,16 +55,49 @@ build_tree(const project::Project& project, const std::vector<project::Asset>& a
 
 // The asset's path under its root, with forward slashes: what the filter reads.
 std::string
-filter_text(const ProjectView& view, const project::Asset& asset) {
-    const std::u8string text = asset.path.lexically_relative(view.project.roots[asset.root]).generic_u8string();
+filter_text(const project::Project& project, const project::Asset& asset) {
+    const std::u8string text = asset.path.lexically_relative(project.roots[asset.root]).generic_u8string();
     return {text.begin(), text.end()};
 }
 
-// Whether `folder` holds a file the filter keeps, at any depth.
+// Marks `folder` and those under it shown when they hold a file `kept`; whether it does.
 bool
-visible(const Folder& folder, const std::vector<bool>& kept) {
-    return std::ranges::any_of(folder.files, [&kept](size_t file) { return kept[file]; })
-           || std::ranges::any_of(folder.folders, [&kept](const Folder& sub) { return visible(sub, kept); });
+mark_shown(Folder& folder, const std::vector<bool>& kept) {
+    bool shown = std::ranges::any_of(folder.files, [&kept](size_t file) { return kept[file]; });
+    for (Folder& sub : folder.folders) {
+        shown |= mark_shown(sub, kept);
+    }
+    folder.shown = shown;
+    return shown;
+}
+
+// The view's assets, their texts and tree from a fresh scan.
+void
+scan_into(ProjectView& view) {
+    view.assets = project::scan(view.project);
+    view.texts.clear();
+    view.texts.reserve(view.assets.size());
+    for (const project::Asset& asset : view.assets) {
+        view.texts.push_back(filter_text(view.project, asset));
+    }
+    view.roots = build_tree(view.project, view.assets);
+    view.filtered_for.reset();
+}
+
+// Which files and folders the filter keeps, worked out again only when the filter or the files changed.
+void
+apply_filter(ProjectView& view) {
+    if (view.filtered_for == view.filter.InputBuf) {
+        return;
+    }
+    view.kept.assign(view.assets.size(), false);
+    for (size_t i = 0; i < view.assets.size(); i++) {
+        view.kept[i] = view.filter.PassFilter(view.texts[i].c_str());
+    }
+    for (Folder& root : view.roots) {
+        mark_shown(root, view.kept);
+    }
+    view.filtered_for = view.filter.InputBuf;
 }
 
 // One file's row: its name, dimmed for a kind Loupe does not use, then its kind.
@@ -102,22 +133,22 @@ draw_file(ProjectView& view, size_t index, ProjectAsk& ask) {
 
 // `folder`'s subfolders, then its files, those the filter keeps; every folder open while it filters.
 void
-draw_folder(ProjectView& view, const Folder& folder, const std::vector<bool>& kept, ProjectAsk& ask) {
+draw_folder(ProjectView& view, const Folder& folder, ProjectAsk& ask) {
     const bool filtering = view.filter.IsActive();
     for (const Folder& sub : folder.folders) {
-        if (!visible(sub, kept)) {
+        if (!sub.shown) {
             continue;
         }
         if (filtering) {
             ImGui::SetNextItemOpen(true);
         }
         if (ImGui::TreeNodeEx(sub.name.c_str(), ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth)) {
-            draw_folder(view, sub, kept, ask);
+            draw_folder(view, sub, ask);
             ImGui::TreePop();
         }
     }
     for (const size_t file : folder.files) {
-        if (kept[file]) {
+        if (view.kept[file]) {
             draw_file(view, file, ask);
         }
     }
@@ -125,14 +156,11 @@ draw_folder(ProjectView& view, const Folder& folder, const std::vector<bool>& ke
 
 } // namespace
 
-ProjectView
-view_project(project::Project opened) {
-    ProjectView view;
+void
+open_view(ProjectView& view, project::Project opened) {
     view.watcher = std::make_unique<project::Watcher>(opened.roots);
-    view.assets = project::scan(opened);
-    view.roots = build_tree(opened, view.assets);
     view.project = std::move(opened);
-    return view;
+    scan_into(view);
 }
 
 bool
@@ -140,8 +168,7 @@ refresh(ProjectView& view) {
     if (view.watcher->take().empty()) {
         return false;
     }
-    view.assets = project::scan(view.project);
-    view.roots = build_tree(view.project, view.assets);
+    scan_into(view);
     if (std::ranges::find(view.assets, view.selected, &project::Asset::path) == view.assets.end()) {
         view.selected.clear();
     }
@@ -161,17 +188,14 @@ draw_project(ProjectView& view) {
         ImGui::SetItemTooltip("%s", utf8(view.project.file).c_str());
     }
     filter_box(view.filter);
-    std::vector<bool> kept(view.assets.size());
-    for (size_t i = 0; i < view.assets.size(); i++) {
-        kept[i] = view.filter.PassFilter(filter_text(view, view.assets[i]).c_str());
-    }
+    apply_filter(view);
     ProjectAsk ask;
     for (const Folder& root : view.roots) {
         if (view.filter.IsActive()) {
             ImGui::SetNextItemOpen(true);
         }
         if (ImGui::TreeNodeEx(root.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth)) {
-            draw_folder(view, root, kept, ask);
+            draw_folder(view, root, ask);
             ImGui::TreePop();
         }
     }

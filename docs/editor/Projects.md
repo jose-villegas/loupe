@@ -46,8 +46,8 @@ each file with its kind, read from its name alone:
 | pack | `.apak` |
 | recording | `.framerec` |
 
-Any other file is shown dimmed, without a kind. A source knows the imports
-whose `[source].path` names it.
+Any other file is shown dimmed, without a kind. Files and folders whose names
+start with a dot, such as `.git`, are left out of the panel and its watch.
 
 ![The Project panel filtered to the scene files but the stress ones](../shots/project-filtered.png)
 
@@ -58,7 +58,8 @@ filters, every folder holding a file it keeps is open.
 The panel follows the disk: a file added, renamed or deleted under a root shows
 in it at once, the system's own file events (ReadDirectoryChangesW on Windows,
 inotify on Linux) heard on a thread of its own, and a burst of them applied
-once the roots have been quiet for a tenth of a second.
+once the roots have been quiet for a tenth of a second. Each change scans the
+roots again, so a root holding a whole drive's worth of files is slow to follow.
 
 A click selects a file, and the Inspector shows its path and kind. The window
 has one selection: an object picked in the Outliner or the viewport takes it
@@ -75,8 +76,9 @@ after it. Its `loupe.project.toml` is kept in the settings folder, as
 from the same folder opens the same project. Nothing is written beside the
 file. A file under the open project's roots opens in that project.
 
-File > Save Project As... writes the project where it is wanted, its roots
-rewritten relative to the new file, and the recent list keeps it there.
+File > Save Project As... writes `loupe.project.toml` in the folder picked,
+whatever name was typed, its roots rewritten relative to the new file, and the
+recent list keeps it there, by its name.
 File > Close Project goes back to the start panel.
 
 `--frame`, `--compare`, `-o` and `--video` render a scene file as before, and

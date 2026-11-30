@@ -76,12 +76,14 @@ main(int argc, char** argv) {
     const fs::path project_b = out / "pb" / "loupe.project.toml";
     touch(project_a);
     touch(project_b);
+    loupe::test::write_file(project_a, "name = \"first\"\nroots = [\".\"]\n");
     ok &= loupe::remember_project(folders, project_a);
     ok &= loupe::remember_project(folders, project_b);
     ok &= loupe::remember_project(folders, project_a);
     const loupe::Library with_projects = loupe::library(folders);
-    ok &=
-        check(with_projects.projects == std::vector<fs::path>{project_a, project_b} && with_projects.recent == expected,
-              "recent projects, most recent first, apart from the scenes");
+    ok &= check(with_projects.projects.size() == 2 && with_projects.projects[0].file == project_a
+                    && with_projects.projects[0].name == "first" && with_projects.projects[1].file == project_b
+                    && with_projects.projects[1].name == "pb" && with_projects.recent == expected,
+                "recent projects, most recent first, by name (their folder's when unread), apart from the scenes");
     return ok ? 0 : 1;
 }

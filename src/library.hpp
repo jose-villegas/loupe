@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 namespace loupe {
@@ -11,8 +12,15 @@ namespace loupe {
 // How many scenes the recent list keeps.
 constexpr size_t RECENT_KEPT = 10;
 
+// A recent project: its file, and the name it gives itself (its folder's when it no longer reads).
+struct RecentProject {
+    std::filesystem::path file;
+    std::string name;
+};
+
 struct Library {
-    std::vector<std::filesystem::path> samples, recent, projects;
+    std::vector<std::filesystem::path> samples, recent;
+    std::vector<RecentProject> projects;
 };
 
 // Where the library is kept: the folder loupe's executable is in, and loupe's settings folder.

@@ -226,6 +226,8 @@ add_test(NAME project COMMAND project_test "${CMAKE_CURRENT_BINARY_DIR}/project"
 add_executable(watcher_test watcher_test.cpp)
 target_link_libraries(watcher_test PRIVATE loupe_core)
 add_test(NAME project_watch COMMAND watcher_test "${CMAKE_CURRENT_BINARY_DIR}/project_watch")
+# A watch that hangs fails here rather than holding the run.
+set_tests_properties(project_watch PROPERTIES TIMEOUT 120)
 
 # The window drawn offscreen for a few ticks, on SCENE or on the start panel
 # without one: on Linux CI, Mesa's lavapipe.

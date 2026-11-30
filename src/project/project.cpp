@@ -2,8 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
-#include <cstdint>
 #include <format>
 #include <map>
 #include <sstream>
@@ -11,6 +9,7 @@
 #include <toml++/toml.hpp>
 #include <utility>
 
+#include "pack.hpp"
 #include "paths.hpp"
 
 namespace fs = std::filesystem;
@@ -26,7 +25,7 @@ struct Suffix {
 
 // Each kind's file name endings, the longer ones first: a.textures.toml is a texture, not just a .toml.
 constexpr std::array SUFFIXES = {
-    Suffix{.suffix = ".scene.toml", .kind = AssetKind::Scene},
+    Suffix{.suffix = SCENE_SUFFIX, .kind = AssetKind::Scene},
     Suffix{.suffix = ".import.toml", .kind = AssetKind::Import},
     Suffix{.suffix = ".textures.toml", .kind = AssetKind::Texture},
     Suffix{.suffix = ".anim.toml", .kind = AssetKind::Animation},
@@ -38,7 +37,7 @@ constexpr std::array SUFFIXES = {
     Suffix{.suffix = ".blend", .kind = AssetKind::Source},
     Suffix{.suffix = ".png", .kind = AssetKind::Texture},
     Suffix{.suffix = ".jpg", .kind = AssetKind::Texture},
-    Suffix{.suffix = ".apak", .kind = AssetKind::Pack},
+    Suffix{.suffix = PACK_SUFFIX, .kind = AssetKind::Pack},
     Suffix{.suffix = ".framerec", .kind = AssetKind::Recording},
 };
 
@@ -50,16 +49,6 @@ constexpr std::array PROJECT_KEYS = {NAME_KEY, ROOTS_KEY, AUTANA_KEY};
 // An import's table and key naming its source.
 constexpr std::string_view SOURCE_TABLE = "source";
 constexpr std::string_view SOURCE_PATH_KEY = "path";
-
-// FNV-1a, 64-bit: an untitled project's id from its folder.
-constexpr uint64_t FNV_OFFSET = 0xcbf29ce484222325ULL;
-constexpr uint64_t FNV_PRIME = 0x100000001b3ULL;
-
-std::string
-lower(std::string text) {
-    std::ranges::transform(text, text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
-}
 
 // `path` made absolute against `base` and normal, without a trailing separator.
 fs::path
@@ -175,7 +164,9 @@ files_under(const fs::path& root, size_t index) {
     std::error_code error;
     for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, error), end;
          !error && it != end; it.increment(error)) {
-        if (it->is_regular_file(error)) {
+        if (hidden(it->path())) {
+            it.disable_recursion_pending();
+        } else if (it->is_regular_file(error)) {
             const fs::path path = it->path().lexically_normal();
             found.push_back({.path = path, .root = index, .kind = kind_of(path), .imports = {}});
         }
@@ -184,15 +175,6 @@ files_under(const fs::path& root, size_t index) {
         return std::pair(a.path.parent_path(), a.path.filename()) < std::pair(b.path.parent_path(), b.path.filename());
     });
     return found;
-}
-
-std::string
-untitled_id(const fs::path& folder) {
-    uint64_t hash = FNV_OFFSET;
-    for (const char c : utf8(folder)) {
-        hash = (hash ^ static_cast<unsigned char>(c)) * FNV_PRIME;
-    }
-    return std::format("{:016x}", hash);
 }
 
 } // namespace
@@ -215,7 +197,7 @@ kind_name(AssetKind kind) {
 
 AssetKind
 kind_of(const fs::path& file) {
-    const std::string name = lower(utf8(file.filename()));
+    const std::string name = lowered(utf8(file.filename()));
     for (const Suffix& suffix : SUFFIXES) {
         if (name.size() > suffix.suffix.size() && name.ends_with(suffix.suffix)) {
             return suffix.kind;
@@ -298,12 +280,24 @@ untitled(const fs::path& config, const fs::path& opened) {
     if (config.empty()) {
         return project;
     }
-    const fs::path file = config / UNTITLED_DIR / untitled_id(folder) / PROJECT_FILE;
+    const fs::path file = config / UNTITLED_DIR / path_tag(utf8(folder)) / PROJECT_FILE;
     std::string why;
+    std::error_code error;
+    if (fs::exists(file, error)) {
+        // Kept as last written, its own edits too; a file that no longer reads is written afresh.
+        if (std::optional<Project> kept = read_project(file, &why)) {
+            return std::move(*kept);
+        }
+    }
     if (write_project(project, file, &why)) {
         project.file = fs::absolute(file).lexically_normal();
     }
     return project;
+}
+
+bool
+hidden(const fs::path& path) {
+    return utf8(path.filename()).starts_with('.');
 }
 
 bool

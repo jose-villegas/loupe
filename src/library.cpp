@@ -2,8 +2,10 @@
 
 #include "pack.hpp"
 #include "paths.hpp"
+#include "project/project.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -97,7 +99,12 @@ library(const Folders& folders) {
     Library found;
     found.samples = packs_in(samples_dir(folders));
     found.recent = still_there(folders.config, RECENT_FILE);
-    found.projects = still_there(folders.config, PROJECTS_FILE);
+    for (fs::path& file : still_there(folders.config, PROJECTS_FILE)) {
+        std::string why;
+        const std::optional<project::Project> read = project::read_project(file, &why);
+        std::string name = read ? read->name : utf8(file.parent_path().filename());
+        found.projects.push_back({.file = std::move(file), .name = std::move(name)});
+    }
     return found;
 }
 

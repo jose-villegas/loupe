@@ -12,6 +12,7 @@
 
 #include "log/log.hpp"
 #include "paths.hpp"
+#include "project/project.hpp"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -35,7 +36,7 @@ namespace fs = std::filesystem;
 
 namespace loupe::project {
 
-namespace {} // namespace
+namespace {
 
 // The paths heard since the last take, and when the latest came.
 struct Changes {
@@ -51,9 +52,17 @@ struct Changes {
     }
 };
 
+} // namespace
+
 #if defined(_WIN32)
 
 namespace {
+
+// Whether any part of `relative` is hidden (project.hpp): what is under it is never scanned.
+bool
+under_hidden(const fs::path& relative) {
+    return std::ranges::any_of(relative, [](const fs::path& part) { return hidden(part); });
+}
 
 // ReadDirectoryChangesW's buffer: its records are DWORD-aligned.
 constexpr DWORD BUFFER_BYTES = 64 * 1024;
@@ -66,6 +75,8 @@ struct Root {
     HANDLE folder = INVALID_HANDLE_VALUE;
     HANDLE done = nullptr;
     OVERLAPPED overlapped{};
+    // Whether a read is in flight: only one is cancelled and waited for.
+    bool reading = false;
     std::vector<DWORD> buffer = std::vector<DWORD>(BUFFER_BYTES / sizeof(DWORD));
 
     Root() = default;
@@ -75,10 +86,12 @@ struct Root {
     Root& operator=(Root&&) = delete;
 
     ~Root() {
-        if (folder != INVALID_HANDLE_VALUE) {
+        if (reading) {
             CancelIoEx(folder, &overlapped);
             DWORD bytes = 0;
             GetOverlappedResult(folder, &overlapped, &bytes, TRUE);
+        }
+        if (folder != INVALID_HANDLE_VALUE) {
             CloseHandle(folder);
         }
         if (done != nullptr) {
@@ -92,27 +105,39 @@ struct Root {
         ResetEvent(done);
         overlapped = {};
         overlapped.hEvent = done;
-        return ReadDirectoryChangesW(folder, buffer.data(), BUFFER_BYTES, TRUE, NOTIFY, nullptr, &overlapped, nullptr)
-               != 0;
+        reading =
+            ReadDirectoryChangesW(folder, buffer.data(), BUFFER_BYTES, TRUE, NOTIFY, nullptr, &overlapped, nullptr)
+            != 0;
+        return reading;
     }
 
-    // The paths the finished read named, or the root itself when the system dropped some.
-    void
+    // The paths the finished read named, or the root itself when the system
+    // dropped some; false when the root can no longer be read, as when deleted.
+    bool
     heard(Changes& changes) {
+        reading = false;
         DWORD bytes = 0;
-        if (GetOverlappedResult(folder, &overlapped, &bytes, FALSE) == 0 || bytes == 0) {
+        if (GetOverlappedResult(folder, &overlapped, &bytes, FALSE) == 0) {
             changes.note(path);
-            return;
+            return GetLastError() == ERROR_NOTIFY_ENUM_DIR;
+        }
+        if (bytes == 0) {
+            changes.note(path);
+            return true;
         }
         const auto* at = reinterpret_cast<const std::byte*>(buffer.data());
         for (;;) {
             const auto* info = reinterpret_cast<const FILE_NOTIFY_INFORMATION*>(at);
-            changes.note(path / std::wstring(info->FileName, info->FileNameLength / sizeof(WCHAR)));
+            const fs::path name(std::wstring(info->FileName, info->FileNameLength / sizeof(WCHAR)));
+            if (!under_hidden(name)) {
+                changes.note(path / name);
+            }
             if (info->NextEntryOffset == 0) {
                 break;
             }
             at += info->NextEntryOffset;
         }
+        return true;
     }
 };
 
@@ -170,10 +195,11 @@ struct Watcher::State {
                 break;
             }
             Root& root = *roots[woke - WAIT_OBJECT_0 - 1];
-            root.heard(changes);
-            if (!root.read()) {
+            if (!root.heard(changes) || !root.read()) {
                 log::warn(std::format("stopped watching {} (error {})", utf8(root.path), GetLastError()));
+                // Its wait and its root go together, so each later wait still names its own root.
                 waits.erase(waits.begin() + static_cast<std::ptrdiff_t>(woke - WAIT_OBJECT_0));
+                roots.erase(roots.begin() + static_cast<std::ptrdiff_t>(woke - WAIT_OBJECT_0 - 1));
             }
         }
     }
@@ -185,7 +211,7 @@ namespace {
 
 constexpr uint32_t EVENTS = IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_CLOSE_WRITE | IN_DELETE_SELF;
 // Room for many events at a time: each is a header and a name.
-constexpr size_t BUFFER_BYTES = 64 * 1024;
+constexpr size_t BUFFER_BYTES = size_t{64} * 1024;
 
 } // namespace
 
@@ -235,6 +261,10 @@ struct Watcher::State {
         std::error_code error;
         for (fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, error), end;
              !error && it != end; it.increment(error)) {
+            if (hidden(it->path())) {
+                it.disable_recursion_pending();
+                continue;
+            }
             if (it->is_directory(error)) {
                 watch(it->path());
             }
@@ -277,6 +307,9 @@ struct Watcher::State {
                 continue;
             }
             const fs::path path = event.len > 0 ? folder->second / from_utf8(name) : folder->second;
+            if (hidden(path)) {
+                continue;
+            }
             changes.note(path);
             if ((event.mask & IN_ISDIR) != 0 && (event.mask & (IN_CREATE | IN_MOVED_TO)) != 0) {
                 watch_tree(path, true);

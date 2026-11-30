@@ -293,8 +293,9 @@ class Window {
   private:
     // The project's docked panels and its scene's tick; true when Scenes was pressed.
     bool draw_docked(const window::EditMenu& menu);
-    // The Outliner, the Project panel and the Inspector, one selection across them.
-    void draw_selection_panels();
+    // The Outliner, the Project panel and the Inspector, one selection across
+    // them; `object_before` is the object selected before this tick's panels.
+    void draw_selection_panels(const std::string& object_before);
     // What the menus, the start panel, the panels and the dialogs asked, after the tick.
     void follow(const window::FileMenu& file, const window::Start& start);
     // Opens the project `file`; false, said on the start panel, when it does not read.
@@ -447,6 +448,8 @@ Window::draw_docked(const window::EditMenu& menu) {
     ImGui::DockSpace(dock);
     Asked asked;
     const bool was_on = shown_ && shown_->observer.on;
+    // Taken before the viewport, whose click may pick an object.
+    const std::string object_before = shown_ && shown_->editor ? shown_->editor->selected : "";
     bool back = false;
     if (ImGui::Begin(DEBUGGER)) {
         back = shown_ ? draw_debugger(*shown_, asked) : ImGui::Button("Scenes");
@@ -461,7 +464,7 @@ Window::draw_docked(const window::EditMenu& menu) {
         }
     }
     ImGui::End();
-    draw_selection_panels();
+    draw_selection_panels(object_before);
     if (shown_) {
         apply_shown(*shown_, asked, moved, was_on, menu, &ok_);
     }
@@ -469,9 +472,8 @@ Window::draw_docked(const window::EditMenu& menu) {
 }
 
 void
-Window::draw_selection_panels() {
+Window::draw_selection_panels(const std::string& object_before) {
     window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
-    const std::string object_before = editor != nullptr ? editor->selected : "";
     if (ImGui::Begin(OUTLINER)) {
         if (editor != nullptr) {
             window::draw_outliner(*editor);
@@ -482,8 +484,10 @@ Window::draw_selection_panels() {
     ImGui::End();
     window::ProjectView& view = *project_; // NOLINT(bugprone-unchecked-optional-access): drawn with a project only
     open_asset_ = draw_project_panel(view, editor);
-    // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset.
-    if (editor != nullptr && !editor->selected.empty() && editor->selected != object_before) {
+    // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset,
+    // and Escape clears an asset's as it clears an object's.
+    if ((editor != nullptr && !editor->selected.empty() && editor->selected != object_before)
+        || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
         view.selected.clear();
     }
     if (ImGui::Begin(INSPECTOR)) {
@@ -572,7 +576,7 @@ Window::use_project(project::Project opened) {
         (void)remember_project(folders_, opened.file);
     }
     set_tool_checkout(opened.autana);
-    project_.emplace(window::view_project(std::move(opened)));
+    window::open_view(project_.emplace(), std::move(opened));
 }
 
 bool

@@ -4,6 +4,8 @@
 #include <array>
 #include <cfloat>
 #include <cstddef>
+#include <string>
+#include <utility>
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -48,20 +50,23 @@ drag_left(float* value, float speed, const char* format) {
     return changed;
 }
 
-// One selectable row per file under `heading`, labelled by `label`; a click picks it.
-template <typename Label>
+// One selectable row per item under `heading`; `label` gives its text and file,
+// the file shown as a tooltip and picked by a click.
+template <typename Item, typename Label>
 void
-scene_list(const char* heading, const std::vector<std::filesystem::path>& scenes, Label label, Start& start) {
+scene_list(const char* heading, const std::vector<Item>& items, Label label, Start& start) {
     ImGui::SeparatorText(heading);
-    if (scenes.empty()) {
+    if (items.empty()) {
         ImGui::TextDisabled("none");
     }
     ImGui::PushID(heading);
-    for (size_t i = 0; i < scenes.size(); i++) {
+    for (size_t i = 0; i < items.size(); i++) {
         ImGui::PushID(static_cast<int>(i));
-        if (ImGui::Selectable(label(scenes[i]).c_str())) {
-            start.picked = scenes[i];
+        const auto& [text, file] = label(items[i]);
+        if (ImGui::Selectable(text.c_str())) {
+            start.picked = file;
         }
+        ImGui::SetItemTooltip("%s", utf8(file).c_str());
         ImGui::PopID();
     }
     ImGui::PopID();
@@ -147,11 +152,16 @@ draw_start(const Library& library, const std::string& refusal, Start& start) {
     if (!refusal.empty()) {
         ImGui::TextWrapped("%s", refusal.c_str());
     }
-    const auto whole = [](const std::filesystem::path& file) { return utf8(file); };
+    using Labelled = std::pair<std::string, std::filesystem::path>;
     scene_list(
-        "Samples", library.samples, [](const std::filesystem::path& scene) { return utf8(scene.stem()); }, start);
-    scene_list("Recent", library.recent, whole, start);
-    scene_list("Recent projects", library.projects, whole, start);
+        "Samples", library.samples,
+        [](const std::filesystem::path& scene) { return Labelled{utf8(scene.stem()), scene}; }, start);
+    scene_list(
+        "Recent", library.recent, [](const std::filesystem::path& scene) { return Labelled{utf8(scene), scene}; },
+        start);
+    scene_list(
+        "Recent projects", library.projects,
+        [](const RecentProject& project) { return Labelled{project.name, project.file}; }, start);
 }
 
 void

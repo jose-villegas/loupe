@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "checks.hpp"
+#include "paths.hpp"
 #include "project/project.hpp"
 #include "tools.hpp"
 
@@ -134,6 +135,8 @@ scanning(const fs::path& out) {
     put(assets / "a" / "Wall.png", "");
     put(assets / "top.apak", "");
     put(outside / "run.framerec", "");
+    put(assets / ".git" / "HEAD", "");
+    put(assets / "b" / ".hidden.apak", "");
     const loupe::project::Project project = {
         .file = out / "scan" / "loupe.project.toml", .name = "scan", .roots = {assets, outside}, .autana = {}};
 
@@ -158,7 +161,7 @@ scanning(const fs::path& out) {
         paths.size() == expected.size()
             && std::ranges::equal(paths, expected,
                                   [](const fs::path& a, const fs::path& b) { return same(a, b) && a.is_absolute(); }),
-        "every file, root by root, by folder then name");
+        "every file but the hidden ones, root by root, by folder then name");
     const auto find = [&assets_found](const fs::path& path) {
         return std::ranges::find_if(assets_found,
                                     [&path](const loupe::project::Asset& asset) { return same(asset.path, path); });
@@ -201,6 +204,12 @@ untitled(const fs::path& out) {
     ok &= check(read_back && read_back->name == project.name && read_back->roots.size() == 1
                     && same(read_back->roots[0], folder),
                 "it reads back: " + why);
+    // An edit to the kept file, here a checkout, survives the folder opening again.
+    const std::string edited = loupe::test::read_file(project.file) + "autana = '" + loupe::utf8(config) + "'\n";
+    loupe::test::write_file(project.file, edited);
+    ok &= check(same(loupe::project::untitled(config, scene).autana, config)
+                    && loupe::test::read_file(project.file) == edited,
+                "its own edits are kept when it opens again");
     const loupe::project::Project in_memory = loupe::project::untitled({}, scene);
     ok &= check(in_memory.file.empty() && in_memory.roots.size() == 1 && same(in_memory.roots[0], folder),
                 "without a config folder, in memory alone");
