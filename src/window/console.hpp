@@ -16,9 +16,6 @@
 
 namespace loupe::window {
 
-// The panel's name, which docks it.
-constexpr const char CONSOLE[] = "Console";
-
 // The panel's lines, pulled from the sink after `seen`, its settings, and the
 // seqs of the lines its filter passed, up to `rows_seen`, under `rows_filter`.
 struct Console {

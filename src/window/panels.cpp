@@ -16,13 +16,13 @@
 #include "paths.hpp"
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
+#include "window/icons.hpp"
 #include "window/spinner.hpp"
 
 namespace loupe::window {
 
 namespace {
 
-constexpr const char ABOUT[] = "About";
 // The console lines a live board's controls send (console_freeze).
 constexpr const char FREEZE[] = "FREEZE";
 constexpr const char RESUME[] = "RESUME";
@@ -38,9 +38,8 @@ counts_line(const Frames::StreamState& stream) {
     return std::format("{} frames, {} dropped", stream.frames, stream.dropped);
 }
 
-// The menu bar's About item, one ID whichever it says.
-constexpr const char ABOUT_ITEM[] = "About###About";
-constexpr const char ABOUT_READY_ITEM[] = "About (update ready)###About";
+// The menu bar's About item while an update waits; ###About keeps its ID the plain item's.
+constexpr auto ABOUT_READY_ITEM = joined(name::ABOUT, " (update ready)###", name::ABOUT);
 // How wide About's lines may run, in lines' heights, before a failure's reason wraps.
 constexpr float ABOUT_WRAP_LINES = 32.0F;
 // Shows or hides the Console, as in Unity.
@@ -123,25 +122,27 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, bool* console, bool update_ready) 
         return false;
     }
     if (ImGui::BeginMenu("File")) {
-        file.open = ImGui::MenuItem("Open...");
-        file.open_project = ImGui::MenuItem("Open Project...");
+        file.open = ImGui::MenuItemEx("Open...", icon::OPEN);
+        file.open_project = ImGui::MenuItemEx("Open Project...", icon::PROJECT);
         ImGui::Separator();
         file.save_project_as = ImGui::MenuItem("Save Project As...", nullptr, false, file.project);
         file.close_project = ImGui::MenuItem("Close Project", nullptr, false, file.project);
         ImGui::EndMenu();
     }
     if (edit.shown && ImGui::BeginMenu("Edit")) {
-        edit.undo = ImGui::MenuItem("Undo", "Ctrl+Z", false, edit.can_undo);
-        edit.redo = ImGui::MenuItem("Redo", "Ctrl+Y", false, edit.can_redo);
+        edit.undo = ImGui::MenuItemEx("Undo", icon::UNDO, "Ctrl+Z", false, edit.can_undo);
+        edit.redo = ImGui::MenuItemEx("Redo", icon::REDO, "Ctrl+Y", false, edit.can_redo);
         ImGui::Separator();
-        edit.save = ImGui::MenuItem("Save", "Ctrl+S", false, edit.can_save);
+        edit.save = ImGui::MenuItemEx("Save", icon::SAVE, "Ctrl+S", false, edit.can_save);
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {
-        ImGui::MenuItem("Console", "Ctrl+Shift+C", console);
+        if (ImGui::MenuItemEx(name::CONSOLE, icon::CONSOLE, "Ctrl+Shift+C", *console)) {
+            *console = !*console;
+        }
         ImGui::EndMenu();
     }
-    const bool about = ImGui::MenuItem(update_ready ? ABOUT_READY_ITEM : ABOUT_ITEM);
+    const bool about = ImGui::MenuItemEx(update_ready ? ABOUT_READY_ITEM.data() : name::ABOUT, icon::ABOUT);
     ImGui::EndMenuBar();
     return about;
 }
@@ -199,10 +200,10 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console) {
     about.check_now = false;
     about.restart = false;
     if (draw_menu_bar(file, edit, console, about.status.state == update::State::Ready)) {
-        ImGui::OpenPopup(ABOUT);
+        ImGui::OpenPopup(title::ABOUT.data());
     }
     bool changed = false;
-    if (ImGui::BeginPopupModal(ABOUT, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (ImGui::BeginPopupModal(title::ABOUT.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         {
             // Both lines carry a commit's hash.
             const FontScope mono(FontRole::Mono);
@@ -235,9 +236,9 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console) {
 
 void
 draw_start(const Library& library, const std::string& refusal, Start& start) {
-    start.browse = ImGui::Button("Open...");
+    start.browse = ImGui::Button(labeled(icon::OPEN, "Open...").data());
     ImGui::SameLine();
-    start.browse_project = ImGui::Button("Open Project...");
+    start.browse_project = ImGui::Button(labeled(icon::PROJECT, "Open Project...").data());
     if (!refusal.empty()) {
         ImGui::TextWrapped("%s", refusal.c_str());
     }
@@ -260,7 +261,8 @@ void
 board_row(const Board& board, bool disabled, Attach& attach) {
     ImGui::PushID(board.id.c_str());
     ImGui::BeginDisabled(disabled);
-    if (ImGui::Button("View")) {
+    static constexpr auto VIEW_BOARD = titled(icon::VIEW_LIVE, "View");
+    if (ImGui::Button(VIEW_BOARD.data())) {
         attach.view = board.id;
     }
     ImGui::EndDisabled();
@@ -280,7 +282,9 @@ draw_attach(Attach& attach) {
     ImGui::SeparatorText("Boards");
     const bool listing = attach.listing.valid();
     ImGui::BeginDisabled(listing);
-    attach.refresh = ImGui::Button(attach.listed ? "List again" : "List boards");
+    static constexpr auto LIST = titled(icon::LIST_BOARDS, "List boards");
+    static constexpr auto LIST_AGAIN = titled(icon::LIST_BOARDS, "List again");
+    attach.refresh = ImGui::Button(attach.listed ? LIST_AGAIN.data() : LIST.data());
     ImGui::EndDisabled();
     if (listing) {
         const std::string asking = spinning(std::format(
@@ -316,14 +320,19 @@ draw_board_controls(const Frames::StreamState& stream, const BoardLink::Status& 
                     BoardControls& controls) {
     ImGui::PushID("board");
     ImGui::BeginDisabled(status.stopped || !status.running);
-    controls.record = ImGui::Button(saving == StreamSaver::State::Off ? "Record" : "Stop recording");
-    const char* freeze = controls.paused ? "Unfreeze board" : "Freeze board";
+    static constexpr auto RECORD = titled(icon::RECORD, "Record");
+    static constexpr auto STOP_RECORDING = titled(icon::STOP, "Stop recording");
+    static constexpr auto FREEZE_BOARD = titled(icon::FREEZE, "Freeze board");
+    static constexpr auto UNFREEZE_BOARD = titled(icon::PLAY, "Unfreeze board");
+    static constexpr auto STEP_BOARD = titled(icon::STEP_FORWARD, "Step board");
+    controls.record = ImGui::Button(saving == StreamSaver::State::Off ? RECORD.data() : STOP_RECORDING.data());
+    const char* freeze = controls.paused ? UNFREEZE_BOARD.data() : FREEZE_BOARD.data();
     flow(button_width(freeze));
     if (ImGui::Button(freeze)) {
         controls.send = controls.paused ? RESUME : FREEZE;
         controls.paused = !controls.paused;
     }
-    const char* step = "Step board";
+    const char* step = STEP_BOARD.data();
     flow(button_width(step));
     ImGui::BeginDisabled(!controls.paused);
     if (ImGui::Button(step)) {
@@ -351,20 +360,28 @@ draw_timeline(const Frames& frames, Timeline& timeline) {
     const int shown = frames.index() - 1;
     const int first = frames.first_seekable();
     const int last = std::max(frames.count() - 1, first);
-    if (ImGui::Button(timeline.playing ? "Pause" : "Play")) {
+    // One ID, ###play, whichever it shows.
+    static constexpr auto PLAY = joined(icon::PLAY, "###play");
+    static constexpr auto PAUSE = joined(icon::PAUSE, "###play");
+    static constexpr auto BACK = joined(icon::STEP_BACK, "##back");
+    static constexpr auto FORWARD = joined(icon::STEP_FORWARD, "##forward");
+    if (ImGui::Button(timeline.playing ? PAUSE.data() : PLAY.data())) {
         timeline.playing = !timeline.playing;
     }
-    flow(ImGui::GetFrameHeight());
+    ImGui::SetItemTooltip(timeline.playing ? "Pause" : "Play");
+    flow(button_width(BACK.data()));
     ImGui::BeginDisabled(shown <= first);
-    if (ImGui::ArrowButton("back", ImGuiDir_Left)) {
+    if (ImGui::Button(BACK.data())) {
         timeline.seek_to = shown - 1;
     }
+    ImGui::SetItemTooltip("Previous frame");
     ImGui::EndDisabled();
-    flow(ImGui::GetFrameHeight());
+    flow(button_width(FORWARD.data()));
     ImGui::BeginDisabled(shown >= last);
-    if (ImGui::ArrowButton("forward", ImGuiDir_Right)) {
+    if (ImGui::Button(FORWARD.data())) {
         timeline.seek_to = shown + 1;
     }
+    ImGui::SetItemTooltip("Next frame");
     ImGui::EndDisabled();
     flow(ImGui::GetFontSize() * SCRUBBER_MIN_FONTS);
     int picked = shown;

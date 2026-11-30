@@ -16,6 +16,7 @@
 #include "window/editor.hpp"
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
+#include "window/icons.hpp"
 
 namespace loupe::window {
 
@@ -506,14 +507,15 @@ draw_path_rows(Editor& editor, float column) {
         key_fields(editor, *pick, keys, column);
     }
     const float at = editor::clip_seconds(keys, editor.path.shown_ms);
-    if (ImGui::Button(std::format("Add key at {:.2f} s", at).c_str())) {
+    // labeled()'s, at run time, for the time in it.
+    if (ImGui::Button(std::format("{} Add key at {:.2f} s", icon::ADD, at).c_str())) {
         (void)add_key(editor, at);
     }
     ImGui::SameLine();
     const std::optional<std::string> refusal =
         pick ? editor::delete_refusal(keys, pick->index) : std::optional<std::string>("pick a key first");
     ImGui::BeginDisabled(refusal.has_value());
-    if (ImGui::Button("Delete key")) {
+    if (ImGui::Button(labeled(icon::DELETE, "Delete key").data())) {
         std::string why;
         (void)delete_key(editor, &why);
     }

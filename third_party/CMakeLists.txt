@@ -52,6 +52,11 @@ add_library(imguizmo STATIC "${imguizmo}/ImGuizmo.cpp")
 target_include_directories(imguizmo SYSTEM PUBLIC "${imguizmo}")
 target_link_libraries(imguizmo PUBLIC imgui)
 
+# IconFontCppHeaders: Lucide's icon names, for the codepoints of assets/fonts/lucide.ttf
+# (lucide-static 1.17.0, the release this commit's IconsLucide.h was made from).
+add_library(icon_font_headers INTERFACE)
+target_include_directories(icon_font_headers SYSTEM INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/IconFontCppHeaders")
+
 # nlohmann/json: GitHub's release answers, for the self-update.
 set(JSON_BuildTests OFF CACHE BOOL "Build nlohmann/json's tests")
 set(JSON_Install OFF CACHE BOOL "Install nlohmann/json")
