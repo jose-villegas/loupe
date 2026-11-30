@@ -139,6 +139,7 @@ scanning(const fs::path& out) {
 
     const std::vector<loupe::project::Asset> assets_found = loupe::project::scan(project);
     std::vector<fs::path> paths;
+    paths.reserve(assets_found.size());
     for (const loupe::project::Asset& asset : assets_found) {
         paths.push_back(asset.path);
     }

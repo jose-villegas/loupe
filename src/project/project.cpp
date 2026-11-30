@@ -26,20 +26,20 @@ struct Suffix {
 
 // Each kind's file name endings, the longer ones first: a.textures.toml is a texture, not just a .toml.
 constexpr std::array SUFFIXES = {
-    Suffix{".scene.toml", AssetKind::Scene},
-    Suffix{".import.toml", AssetKind::Import},
-    Suffix{".textures.toml", AssetKind::Texture},
-    Suffix{".anim.toml", AssetKind::Animation},
-    Suffix{".keys.toml", AssetKind::Animation},
-    Suffix{".probes.toml", AssetKind::Probes},
-    Suffix{".obj", AssetKind::Source},
-    Suffix{".glb", AssetKind::Source},
-    Suffix{".gltf", AssetKind::Source},
-    Suffix{".blend", AssetKind::Source},
-    Suffix{".png", AssetKind::Texture},
-    Suffix{".jpg", AssetKind::Texture},
-    Suffix{".apak", AssetKind::Pack},
-    Suffix{".framerec", AssetKind::Recording},
+    Suffix{.suffix = ".scene.toml", .kind = AssetKind::Scene},
+    Suffix{.suffix = ".import.toml", .kind = AssetKind::Import},
+    Suffix{.suffix = ".textures.toml", .kind = AssetKind::Texture},
+    Suffix{.suffix = ".anim.toml", .kind = AssetKind::Animation},
+    Suffix{.suffix = ".keys.toml", .kind = AssetKind::Animation},
+    Suffix{.suffix = ".probes.toml", .kind = AssetKind::Probes},
+    Suffix{.suffix = ".obj", .kind = AssetKind::Source},
+    Suffix{.suffix = ".glb", .kind = AssetKind::Source},
+    Suffix{.suffix = ".gltf", .kind = AssetKind::Source},
+    Suffix{.suffix = ".blend", .kind = AssetKind::Source},
+    Suffix{.suffix = ".png", .kind = AssetKind::Texture},
+    Suffix{.suffix = ".jpg", .kind = AssetKind::Texture},
+    Suffix{.suffix = ".apak", .kind = AssetKind::Pack},
+    Suffix{.suffix = ".framerec", .kind = AssetKind::Recording},
 };
 
 // The keys a project file may hold.
@@ -64,7 +64,7 @@ lower(std::string text) {
 // `path` made absolute against `base` and normal, without a trailing separator.
 fs::path
 resolved(const fs::path& base, const fs::path& path) {
-    fs::path normal = (base / path).lexically_normal();
+    const fs::path normal = (base / path).lexically_normal();
     return normal.has_filename() ? normal : normal.parent_path();
 }
 
@@ -99,7 +99,7 @@ parse_file(const fs::path& file, std::string* why) {
 // with `why` set, when it is no folder.
 std::optional<fs::path>
 folder(const fs::path& file, std::string_view key, const std::string& text, std::string* why) {
-    const fs::path path = resolved(file.parent_path(), from_utf8(text));
+    fs::path path = resolved(file.parent_path(), from_utf8(text));
     std::error_code error;
     if (!fs::is_directory(path, error)) {
         *why = std::format("{}: {} \"{}\" is no folder ({})", utf8(file), key, text, utf8(path));
@@ -291,6 +291,7 @@ write_project(const Project& project, const fs::path& file, std::string* why) {
 }
 
 Project
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the settings folder, then the file opened.
 untitled(const fs::path& config, const fs::path& opened) {
     const fs::path folder = fs::absolute(opened).lexically_normal().parent_path();
     Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = {}};

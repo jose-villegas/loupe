@@ -37,6 +37,7 @@ root_name(const fs::path& root) {
 std::vector<Folder>
 build_tree(const project::Project& project, const std::vector<project::Asset>& assets) {
     std::vector<Folder> roots;
+    roots.reserve(project.roots.size());
     for (const fs::path& root : project.roots) {
         roots.push_back({.name = root_name(root), .folders = {}, .files = {}});
     }

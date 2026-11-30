@@ -259,6 +259,21 @@ apply_shown(Shown& shown, Asked asked, bool moved, bool was_on, const window::Ed
     }
 }
 
+// The Project panel over `view`: an asset picked takes the selection from
+// `editor`'s object; the asset a double-click asked to open, if any.
+std::optional<std::filesystem::path>
+draw_project_panel(window::ProjectView& view, window::Editor* editor) {
+    window::ProjectAsk ask;
+    if (ImGui::Begin(window::PROJECT_PANEL)) {
+        ask = window::draw_project(view);
+        if (ask.selected && editor != nullptr) {
+            editor->selected.clear();
+        }
+    }
+    ImGui::End();
+    return ask.open;
+}
+
 // The window's state between ticks: the open project and its scene, or the start panel's.
 class Window {
   public:
@@ -465,23 +480,15 @@ Window::draw_selection_panels() {
         }
     }
     ImGui::End();
-    if (ImGui::Begin(window::PROJECT_PANEL)) {
-        const window::ProjectAsk ask = window::draw_project(*project_);
-        if (ask.selected && editor != nullptr) {
-            editor->selected.clear();
-        }
-        if (ask.open) {
-            open_asset_ = ask.open;
-        }
-    }
-    ImGui::End();
+    window::ProjectView& view = *project_; // NOLINT(bugprone-unchecked-optional-access): drawn with a project only
+    open_asset_ = draw_project_panel(view, editor);
     // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset.
     if (editor != nullptr && !editor->selected.empty() && editor->selected != object_before) {
-        project_->selected.clear();
+        view.selected.clear();
     }
     if (ImGui::Begin(INSPECTOR)) {
-        if (!project_->selected.empty()) {
-            window::draw_asset_inspector(*project_);
+        if (!view.selected.empty()) {
+            window::draw_asset_inspector(view);
         } else if (editor != nullptr) {
             window::draw_inspector(*editor);
         }
