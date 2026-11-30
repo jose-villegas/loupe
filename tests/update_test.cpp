@@ -578,33 +578,25 @@ eventually(const std::function<bool()>& done) {
 
 // FakeGitHub's answers, each request held until the test lets that many
 // through, or the check is stopped; counted from any thread.
-struct GatedGitHub {
-    std::vector<std::pair<std::string, fs::path>> answers;
+struct GatedGitHub : FakeGitHub {
     std::atomic<int> arrived = 0;
     std::atomic<int> allowed = INT32_MAX;
 
     loupe::update::MakeFetch
     make_fetch() {
         return [this](const std::stop_token& stop) -> loupe::update::Fetch {
-            return [this, stop](const std::string& url, const std::string&, const fs::path& out, std::string* why) {
-                const int ordinal = ++arrived;
-                while (allowed < ordinal && !stop.stop_requested()) {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
-                }
-                if (stop.stop_requested()) {
-                    *why = "stopped";
-                    return false;
-                }
-                for (const auto& [ending, file] : answers) {
-                    if (url.ends_with(ending)) {
-                        std::error_code error;
-                        fs::create_directories(out.parent_path(), error);
-                        return fs::copy_file(file, out, fs::copy_options::overwrite_existing, error);
+            return
+                [this, stop](const std::string& url, const std::string& accept, const fs::path& out, std::string* why) {
+                    const int ordinal = ++arrived;
+                    while (allowed < ordinal && !stop.stop_requested()) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(1));
                     }
-                }
-                *why = "404 " + url;
-                return false;
-            };
+                    if (stop.stop_requested()) {
+                        *why = "stopped";
+                        return false;
+                    }
+                    return fetch()(url, accept, out, why);
+                };
         };
     }
 };
