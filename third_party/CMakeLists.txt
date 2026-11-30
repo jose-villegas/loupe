@@ -57,6 +57,12 @@ set(JSON_BuildTests OFF CACHE BOOL "Build nlohmann/json's tests")
 set(JSON_Install OFF CACHE BOOL "Install nlohmann/json")
 add_subdirectory(json SYSTEM)
 
+# toml++: project files and the imports a project's sources are named by, read
+# as TOML; header only, without exceptions, its errors returned.
+add_library(tomlplusplus INTERFACE)
+target_include_directories(tomlplusplus SYSTEM INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/tomlplusplus/include")
+target_compile_definitions(tomlplusplus INTERFACE TOML_EXCEPTIONS=0 TOML_HEADER_ONLY=1)
+
 # Mbed TLS (the LTS line): only its SHA-256, for the self-update's digests.
 set(mbedtls "${CMAKE_CURRENT_SOURCE_DIR}/mbedtls")
 add_library(mbedtls_sha256 STATIC "${mbedtls}/library/sha256.c" "${mbedtls}/library/platform_util.c")

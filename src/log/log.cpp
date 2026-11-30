@@ -1,5 +1,7 @@
 #include "log/log.hpp"
 
+#include "paths.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -109,13 +111,6 @@ keep_from_programs(int fd) {
     fcntl(fd, F_SETFD, FD_CLOEXEC);
 }
 #endif
-
-std::string
-lowered(std::string_view text) {
-    std::string lower(text);
-    std::ranges::transform(lower, lower.begin(), [](char c) { return std::tolower(static_cast<unsigned char>(c)); });
-    return lower;
-}
 
 // Whether `words` stands in `lower` at `at`, no letter running on after it.
 bool

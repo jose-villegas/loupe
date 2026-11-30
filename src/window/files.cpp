@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <format>
 #include <mutex>
 #include <string>
@@ -34,30 +35,39 @@ scene_filter() {
     return filter;
 }
 
+// A project file, by its extension: the dialogs' filter for Open Project... and Save Project As....
+const SDL_DialogFileFilter&
+project_filter() {
+    static const SDL_DialogFileFilter filter = {.name = "Loupe projects", .pattern = "toml"};
+    return filter;
+}
+
 // What the dialog's thread hands the window's.
 struct Pending {
     std::mutex lock;
     bool showing = false;
-    std::optional<std::filesystem::path> picked;
+    std::optional<Browsed> picked;
 };
 
 Pending pending;
 
+// `userdata` is the Dialog shown, as a number.
 void SDLCALL
-on_picked(void* /*userdata*/, const char* const* files, int /*filter*/) {
+on_picked(void* userdata, const char* const* files, int /*filter*/) {
     const std::scoped_lock hold(pending.lock);
     pending.showing = false;
     if (files == nullptr) {
-        log::error(std::format("no open dialog: {}", SDL_GetError()));
+        log::error(std::format("no file dialog: {}", SDL_GetError()));
     } else if (files[0] != nullptr) {
-        pending.picked = from_utf8(files[0]);
+        pending.picked =
+            Browsed{.dialog = static_cast<Dialog>(reinterpret_cast<uintptr_t>(userdata)), .file = from_utf8(files[0])};
     }
 }
 
 } // namespace
 
 void
-browse(SDL_Window* window) {
+browse(SDL_Window* window, Dialog dialog, const std::filesystem::path& at) {
     {
         const std::scoped_lock hold(pending.lock);
         if (pending.showing) {
@@ -65,10 +75,25 @@ browse(SDL_Window* window) {
         }
         pending.showing = true;
     }
-    SDL_ShowOpenFileDialog(on_picked, nullptr, window, &scene_filter(), 1, nullptr, false);
+    // SDL copies the location before it returns.
+    const std::string location = utf8(at);
+    const char* start = location.empty() ? nullptr : location.c_str();
+    // NOLINTNEXTLINE(performance-no-int-to-ptr): SDL hands the dialog back through a pointer.
+    void* userdata = reinterpret_cast<void*>(static_cast<uintptr_t>(dialog));
+    switch (dialog) {
+        case Dialog::Scene:
+            SDL_ShowOpenFileDialog(on_picked, userdata, window, &scene_filter(), 1, start, false);
+            break;
+        case Dialog::Project:
+            SDL_ShowOpenFileDialog(on_picked, userdata, window, &project_filter(), 1, start, false);
+            break;
+        case Dialog::SaveProject:
+            SDL_ShowSaveFileDialog(on_picked, userdata, window, &project_filter(), 1, start);
+            break;
+    }
 }
 
-std::optional<std::filesystem::path>
+std::optional<Browsed>
 browsed() {
     const std::scoped_lock hold(pending.lock);
     return std::exchange(pending.picked, std::nullopt);

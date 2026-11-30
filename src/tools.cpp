@@ -1,6 +1,7 @@
 #include "tools.hpp"
 
 #include <filesystem>
+#include <mutex>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -25,6 +26,10 @@ constexpr const char* PACK_CACHE = "";
 constexpr const char* PYTHON = "";
 constexpr const char* GIT = "";
 #endif
+
+// The open project's checkout, read by the tools' threads too; empty for the pinned one.
+std::mutex checkout_lock;
+fs::path checkout;
 
 // False with `why` set in a build without the pack tool.
 bool
@@ -62,6 +67,18 @@ builds_packs() {
 fs::path
 autana_dir() {
     return AUTANA_DIR;
+}
+
+fs::path
+tool_checkout() {
+    const std::scoped_lock hold(checkout_lock);
+    return checkout.empty() ? autana_dir() : checkout;
+}
+
+void
+set_tool_checkout(const fs::path& path) {
+    const std::scoped_lock hold(checkout_lock);
+    checkout = path;
 }
 
 fs::path
@@ -108,7 +125,7 @@ autana_tool(const fs::path& script, const std::vector<std::string>& args, const 
     if (!has_tool(why)) {
         return std::nullopt;
     }
-    std::vector<std::string> line = {utf8(autana_dir() / "launcher" / "tools" / script)};
+    std::vector<std::string> line = {utf8(tool_checkout() / "launcher" / "tools" / script)};
     line.insert(line.end(), args.begin(), args.end());
     const bool ok = run(PYTHON, line, log, stop);
     std::string out = read_trimmed(log);
