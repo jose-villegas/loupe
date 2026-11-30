@@ -3,5 +3,5 @@
 - name: A copy with a build staged
   loupe.update_copy: ../update
 - name: About, from the menu bar, which says the update is ready
-  loupe.click: "//loupe/##menubar/###About"
+  loupe.click: "//loupe/##MenuBar/###About"
 - loupe.screenshot: {out: about.png, crop: About}

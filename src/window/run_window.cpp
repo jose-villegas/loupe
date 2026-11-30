@@ -314,6 +314,9 @@ class Window {
     void close();
     // The Console, when open: under the viewport when it opens over a scene, over the start panel otherwise.
     void draw_console();
+    // What About asked of the update this tick: another channel followed
+    // (`follow_changed`), saved and checked; Check now; Restart to update.
+    void act_on_update(bool follow_changed);
 
     window::Gpu& gpu_;
     // A window run's stand-in for -o: autana's close writes the last frame, to
@@ -376,6 +379,23 @@ Window::show_update(update::Copy copy) {
 }
 
 void
+Window::act_on_update(bool follow_changed) {
+    if (follow_changed && !update::set_follow(copy_, about_.follow)) {
+        log::error(std::format("cannot save the update setting in {}", utf8(copy_.config)));
+    }
+    if (follow_changed || about_.check_now) {
+        updater_->check(about_.follow);
+    }
+    std::string why;
+    if (about_.restart) {
+        quit_ = updater_->restart(about_.follow, &why);
+        if (!quit_) {
+            log::error(why);
+        }
+    }
+}
+
+void
 Window::tick(std::optional<window::Picture>* picture) {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -396,20 +416,9 @@ Window::tick(std::optional<window::Picture>* picture) {
         about_.status = updater_->status();
     }
     const bool follow_changed = window::draw_menu(about_, menu, &console_.open);
-    if (updates_ && follow_changed) {
-        if (!update::set_follow(copy_, about_.follow)) {
-            log::error(std::format("cannot save the update setting in {}", utf8(copy_.config)));
-        }
-        updater_->check(about_.follow);
+    if (updates_) {
+        act_on_update(follow_changed);
     }
-    if (updates_ && about_.check_now) {
-        updater_->check(about_.follow);
-    }
-    std::string why;
-    if (updates_ && about_.restart && !updater_->restart(about_.follow, &why)) {
-        log::error(why);
-    }
-    quit_ = updates_ && about_.restart && why.empty();
     window::Start start;
     bool back = false;
     if (shown_) {
