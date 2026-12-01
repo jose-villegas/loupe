@@ -2,7 +2,7 @@
 // of rows in the file's order, each value as TOML writes it; an invalid file
 // keeps its rows and its refusal; JSON of another shape is refused; the import
 // an asset shows, for a source no import names and one several name; and the
-// real tool on bistro's import and on an invalid copy.
+// real tool on an import of the test's own and on an invalid copy.
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -61,6 +61,24 @@ constexpr const char READ_JSON[] = R"({
       {"line": 17, "keys": [{"key": "name", "value": "half", "line": 18}], "tables": []}]}
   ]
 })";
+
+// An import the pinned import_edit.py accepts, kept here rather than read from
+// autana's demo, whose lines move with each pin: a table, inline tables, an
+// empty one and an array of tables, on as few of its keys as give each.
+constexpr const char MESH_IMPORT[] = R"([source]
+path = "source/mesh.obj"
+credit = "a test mesh"
+
+[output]
+position_scale = 4
+
+[geometry]
+alpha_mask = { keep_alpha = 0.5 }
+cards = {}
+
+[[variants]]
+name = "mesh"
+)";
 
 bool
 same(const fs::path& a, const fs::path& b) {
@@ -174,30 +192,29 @@ shown() {
     return ok;
 }
 
-// The real tool: bistro's tables in the file's order, and a copy made invalid
-// that still shows its rows.
+// The real tool: MESH_IMPORT's tables in the file's order, and a copy made
+// invalid that still shows its rows.
 bool
 tool(const fs::path& out) {
     if (!loupe::builds_packs()) {
         return check(true, "no pack tool: import_edit.py is not run");
     }
-    const fs::path bistro = loupe::autana_dir() / "launcher" / "demo" / "bistro" / "bistro.import.toml";
+    const fs::path mesh = out / "mesh" / "mesh.import.toml";
+    fs::create_directories(mesh.parent_path());
+    loupe::test::write_file(mesh, MESH_IMPORT);
     std::string why;
-    const std::optional<ImportRead> read = loupe::project::read_import(bistro, out, &why);
-    const bool valid = read && read->valid && same(read->file, bistro);
-    bool ok = check(valid, "bistro's import reads, valid: " + why);
+    const std::optional<ImportRead> read = loupe::project::read_import(mesh, out, &why);
+    const bool valid = read && read->valid && same(read->file, mesh);
+    bool ok = check(valid, "the import reads, valid: " + why);
     if (read) {
-        const std::vector<std::string> order = {"source@1",           "output@5",
-                                                "materials@8",        "process@11",
-                                                "geometry@14",        "geometry.alpha_mask@15",
-                                                "geometry.thin@16",   "geometry.simplify@17",
-                                                "geometry.probes@19", "variants[0]@23"};
-        ok &= check(names(*read) == order, "bistro's tables in its order");
+        const std::vector<std::string> order = {
+            "source@1", "output@5", "geometry@8", "geometry.alpha_mask@9", "geometry.cards@10", "variants[0]@12"};
+        ok &= check(names(*read) == order, "its tables in its order");
     }
     // An unknown key: import_settings refuses it, the read keeps it.
-    const fs::path broken = out / "broken" / "bistro.import.toml";
+    const fs::path broken = out / "broken" / "mesh.import.toml";
     fs::create_directories(broken.parent_path());
-    loupe::test::write_file(broken, loupe::test::read_file(bistro) + "\n[output2]\nscale = 2\n");
+    loupe::test::write_file(broken, std::string(MESH_IMPORT) + "\n[output2]\nscale = 2\n");
     why.clear();
     const std::optional<ImportRead> bad = loupe::project::read_import(broken, out, &why);
     ok &=
