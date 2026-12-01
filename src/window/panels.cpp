@@ -220,6 +220,15 @@ draw_timeline_row(int shown, int first, int last, Timeline& timeline) {
     static constexpr auto PAUSE = joined(icon::PAUSE, "###play");
     static constexpr auto BACK = joined(icon::STEP_BACK, "##back");
     static constexpr auto FORWARD = joined(icon::STEP_FORWARD, "##forward");
+    // Left too little room beside what came before, the timeline starts its own line.
+    const ImGuiStyle& style = ImGui::GetStyle();
+    float needed = TIMELINE_MIN_EMS * ImGui::GetFontSize();
+    for (const char* label : {PLAY.data(), BACK.data(), FORWARD.data()}) {
+        needed += ImGui::CalcTextSize(label, nullptr, true).x + (2 * style.FramePadding.x) + style.ItemSpacing.x;
+    }
+    if (ImGui::GetCurrentWindow()->DC.IsSameLine && ImGui::GetContentRegionAvail().x < needed) {
+        ImGui::NewLine();
+    }
     if (ImGui::Button(timeline.playing ? PAUSE.data() : PLAY.data())) {
         timeline.playing = !timeline.playing;
     }
@@ -250,6 +259,12 @@ bool
 draw_view_picker(const std::vector<DebugView>& views, int* view) {
     const auto current = std::ranges::find(views, *view, &DebugView::id);
     bool changed = false;
+    // As wide as its widest view, so the timeline beside it keeps the rest of the row.
+    float widest = 0.0F;
+    for (const DebugView& row : views) {
+        widest = std::max(widest, ImGui::CalcTextSize(row.name.c_str()).x);
+    }
+    ImGui::SetNextItemWidth(widest + ImGui::GetFrameHeight() + (2 * ImGui::GetStyle().FramePadding.x));
     if (ImGui::BeginCombo("view", current == views.end() ? "" : current->name.c_str())) {
         for (const DebugView& row : views) {
             const bool selected = row.id == *view;
