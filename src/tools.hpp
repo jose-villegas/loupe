@@ -12,7 +12,8 @@
 namespace loupe {
 
 // One build_pack.py run: the checkout whose script builds, the .scene.toml it
-// builds, and the folder the pack and its build_pack.log go to.
+// builds (none: every pack that checkout's firmware carries), and the folder
+// the packs and build_pack.log go to.
 struct PackBuild {
     std::filesystem::path checkout;
     std::filesystem::path scene;
@@ -23,6 +24,11 @@ struct PackBuild {
 bool builds_packs();
 // The autana checkout loupe is built against.
 std::filesystem::path autana_dir();
+// The command line that runs that autana's CLI with `args`: its own
+// launcher, tools/autana (autana.cmd on Windows), never an autana on PATH,
+// so the boards, their packs and Record share one version. Empty in a build
+// without the pack tool.
+std::vector<std::string> autana_cli(const std::vector<std::string>& args);
 // The checkout whose tools autana_tool() and the pack build run: the open
 // project's (set_tool_checkout), or autana_dir() when it names none.
 std::filesystem::path tool_checkout();

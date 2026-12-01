@@ -38,7 +38,7 @@ constexpr std::array SUFFIXES = {
     Suffix{.suffix = ".png", .kind = AssetKind::Texture},
     Suffix{.suffix = ".jpg", .kind = AssetKind::Texture},
     Suffix{.suffix = PACK_SUFFIX, .kind = AssetKind::Pack},
-    Suffix{.suffix = ".framerec", .kind = AssetKind::Recording},
+    Suffix{.suffix = RECORDING_SUFFIX, .kind = AssetKind::Recording},
 };
 
 // The keys a project file may hold.
@@ -178,6 +178,11 @@ files_under(const fs::path& root, size_t index) {
 }
 
 } // namespace
+
+bool
+opens(AssetKind kind) {
+    return kind == AssetKind::Scene || kind == AssetKind::Pack || kind == AssetKind::Recording;
+}
 
 const char*
 kind_name(AssetKind kind) {

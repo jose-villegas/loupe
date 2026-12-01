@@ -64,7 +64,7 @@ roots again, so a root holding a whole drive's worth of files is slow to follow.
 A click selects a file, and the Inspector shows its path and kind. The window
 has one selection: an object picked in the Outliner or the viewport takes it
 from the file, and a file picked takes it from the object. A double-click on a
-scene or a pack opens it, the project staying open.
+scene, a pack or a recording opens it, the project staying open.
 
 ## Untitled projects
 

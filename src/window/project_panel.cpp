@@ -135,7 +135,7 @@ draw_file(ProjectView& view, size_t index, ProjectAsk& ask) {
         view.selected = asset.path;
         ask.selected = true;
     }
-    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && opens(asset.kind)) {
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && project::opens(asset.kind)) {
         ask.open = asset.path;
     }
     if (!other) {
@@ -184,11 +184,6 @@ refresh(ProjectView& view) {
     }
     log::info(std::format("{}: {} files", view.project.name, view.assets.size()));
     return true;
-}
-
-bool
-opens(project::AssetKind kind) {
-    return kind == project::AssetKind::Scene || kind == project::AssetKind::Pack;
 }
 
 ProjectAsk

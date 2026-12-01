@@ -36,6 +36,12 @@ constexpr const char STEP_BACK[] = ICON_LC_STEP_BACK;
 constexpr const char STEP_FORWARD[] = ICON_LC_STEP_FORWARD;
 constexpr const char ADD[] = ICON_LC_PLUS;
 constexpr const char DELETE[] = ICON_LC_TRASH_2;
+// A board's: listed, viewed live, recorded, frozen and stepped.
+constexpr const char LIST_BOARDS[] = ICON_LC_REFRESH_CW;
+constexpr const char VIEW_LIVE[] = ICON_LC_MONITOR_PLAY;
+constexpr const char RECORD[] = ICON_LC_CIRCLE_DOT;
+constexpr const char STOP[] = ICON_LC_SQUARE;
+constexpr const char FREEZE[] = ICON_LC_SNOWFLAKE;
 
 // The Project panel's icon for a file of `kind`.
 constexpr const char*
@@ -91,9 +97,9 @@ labeled(const char (&icon)[I], const char (&text)[T]) {
     return joined(icon, " ", text);
 }
 
-// A window's title: `icon` and `name`, then ###`name`. ImGui hashes only what
-// follows ###, so the window's ID, which docks it and which a story's //name
-// ref finds, is the one a window named `name` alone has.
+// A window's title or a button's label: `icon` and `name`, then ###`name`.
+// ImGui hashes only what follows ###, so the ID, which docks a window and
+// which a story's //name ref finds, is the one `name` alone has.
 template <size_t I, size_t N>
 consteval auto
 titled(const char (&icon)[I], const char (&name)[N]) {

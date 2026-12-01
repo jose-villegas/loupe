@@ -70,6 +70,9 @@ kinds() {
     for (const auto& [name, kind] : named) {
         ok &= check(loupe::project::kind_of(fs::path("x") / name) == kind,
                     std::string(name) + " is " + loupe::project::kind_name(kind));
+        const bool opens = kind == AssetKind::Scene || kind == AssetKind::Pack || kind == AssetKind::Recording;
+        ok &= check(loupe::project::opens(kind) == opens,
+                    std::string(name) + (opens ? " opens on a double-click" : " only selects"));
     }
     return ok;
 }

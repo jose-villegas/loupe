@@ -6,12 +6,13 @@ build/default/loupe third_party/autana/launcher/demo/sponza/sponza.scene.toml
 
 Run without a scene, the window opens on a start panel: the sample packs beside
 `loupe` (`scenes/`, or `../share/loupe/scenes/` when installed), the last 10
-scenes and projects opened, Open... for any other scene and Open Project... for
-a `loupe.project.toml`. A scene picked there opens in this window with the
-scene's own defaults, in a [project](Projects.md) around its folder. Scenes, in a
-project's window, closes it and goes back to the panel. The recent lists are
-`recent.txt` and `projects.txt` in `%APPDATA%\autana\loupe` on Windows and
-`~/.local/share/autana/loupe` on Linux.
+scenes, recordings and projects opened, Open... for any other scene or recording
+and Open Project... for a `loupe.project.toml`. A scene picked there opens in
+this window with the scene's own defaults, in a [project](Projects.md) around
+its folder. Scenes, in a project's window, closes it and goes back to the panel,
+ending a live board first ([View a board](../board/View-a-Board.md)). The recent
+lists are `recent.txt` and `projects.txt` in `%APPDATA%\autana\loupe` on Windows
+and `~/.local/share/autana/loupe` on Linux.
 
 The window shows the engine's frame at the largest whole zoom that fits. Play
 steps one frame per display refresh; the arrows and the scrubber seek through
