@@ -1,6 +1,7 @@
 #include "window/asset_inspector.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -83,12 +84,15 @@ draw_tables(const project::ImportRead& read) {
     }
     const float column = field_column(labels);
     const std::string file = utf8(read.file.filename());
-    for (const project::ImportTable& table : read.tables) {
+    for (size_t i = 0; i < read.tables.size(); i++) {
+        const project::ImportTable& table = read.tables[i];
         if (!table.name.empty()) {
             ImGui::SeparatorText(table.name.c_str());
         }
         ImGui::PushID(table.name.c_str());
-        if (table.rows.empty()) {
+        // A table holding only tables, such as [geometry] before geometry.simplify, has them next.
+        const bool holds_tables = i + 1 < read.tables.size() && read.tables[i + 1].name.starts_with(table.name + ".");
+        if (table.rows.empty() && !holds_tables) {
             hint("No keys");
         }
         for (const project::ImportRow& row : table.rows) {

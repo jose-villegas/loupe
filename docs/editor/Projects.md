@@ -61,10 +61,42 @@ inotify on Linux) heard on a thread of its own, and a burst of them applied
 once the roots have been quiet for a tenth of a second. Each change scans the
 roots again, so a root holding a whole drive's worth of files is slow to follow.
 
-A click selects a file, and the Inspector shows its path and kind. The window
-has one selection: an object picked in the Outliner or the viewport takes it
-from the file, and a file picked takes it from the object. A double-click on a
-scene or a pack opens it, the project staying open.
+A click selects a file, and the Inspector shows it (below). The window has one
+selection: an object picked in the Outliner or the viewport takes it from the
+file, and a file picked takes it from the object. A double-click on a scene or a
+pack opens it, the project staying open.
+
+## The Inspector
+
+There is one Inspector, and the selection picks what it shows: a file's name,
+kind and path, or an object's placement ([Edit a scene](Edit-a-Scene.md)).
+
+An import (`.import.toml`) also shows its settings, read-only for now, as
+autana's `launcher/tools/r3d/import_edit.py read` gives them:
+
+- **Validity:** a green "valid" at the top, or in red the reason autana's
+  import checks refuse the file, such as an unknown key. The rows still show
+  when the file is refused.
+- **Rows:** each table in the file's order under its name, one row per key, its
+  value as the file writes it. An inline table, such as
+  `simplify = { ... }`, is a table of its own (`geometry.simplify`), and each
+  `[[variants]]` is one, `variants[0]` first. Only the keys the file sets show,
+  not the defaults of those it leaves out. A value too long for the panel ends
+  in an ellipsis. Hovering shows it whole, with its line in the file, and a click
+  copies it.
+- **Used by:** the scenes whose mesh or skinned renderers name the import, each
+  a link that opens the scene.
+
+A source (`.obj`, `.glb`, `.gltf`, `.blend`) shows the settings of the import
+whose `[source].path` names it. When several do, an Import list picks one; when
+none does, the Inspector says so.
+
+| ![bistro.import.toml selected: its rows and the scene that uses it](../shots/import-settings.png) | ![bistro.obj selected: the settings of the import that names it](../shots/import-source.png) |
+|---|---|
+| bistro.import.toml: its last tables, and Used by | bistro.obj, its source: the same import, from the top |
+
+Each selection reads the file once through the tool, about a quarter of a
+second, and again after any change under the roots.
 
 ## Untitled projects
 
