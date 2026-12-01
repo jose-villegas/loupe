@@ -1,6 +1,7 @@
 # About
 
-The build's name, and what its updates follow. The menu bar's **About** opens it;
+The build's version line and commit, as `--version` prints it, and what its
+updates follow, checked at each start. The menu bar's **About** opens it;
 while an update is ready the item reads **About (update ready)**.
 
 ![About with a main build ready: Check now and Restart to update](../../shots/about.png)
@@ -8,7 +9,7 @@ while an update is ready the item reads **About (update ready)**.
 | Control | Does |
 |---|---|
 | Off, Official releases, Main builds | what this copy's updates follow, kept in `settings.txt` ([Settings](../Settings.md)) |
-| Check now | asks the channel again |
+| Check now | asks the channel again; greyed while updates are off, a check runs or a build downloads |
 | Restart to update | shown once a build is ready: closes Loupe, puts the new build in and starts it |
 | Close | closes About |
 

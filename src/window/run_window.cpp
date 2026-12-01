@@ -448,9 +448,7 @@ Window::tick(std::optional<window::Picture>* picture) {
         (void)window::refresh(*project_);
         back = draw_docked(menu);
     } else {
-        ImGui::PushID(window::name::START);
         window::draw_start(library_, refusal_, start);
-        ImGui::PopID();
     }
     ImGui::End();
     draw_console();

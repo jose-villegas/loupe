@@ -10,14 +10,14 @@ name, kind and path. It docks right of the Viewport.
 | position, rotation, scale | the object's placement, rotation in degrees; drag or Ctrl+click to type. Greyed for an object that may not move |
 | t (s), eye, look_at | the picked key of a camera's path: its time and its two points |
 | Add key at … s | adds a key on the curve at the shown frame's time |
-| Delete key | removes the picked key; greyed, with the reason on hover, for the first key or a two-key path |
+| Delete key | removes the picked key; greyed, with the reason on hover, with no key picked, for the first key, or on a two-key path |
 | Import | for a source picked in the Project panel that several imports name: which import's settings show |
 
 | Part | Shows |
 |---|---|
 | name and kind | the object's path in the scene and its kind |
 | Baked: locked | a baked renderer, which may not move; the reason on hover. Other objects that may not move say why beneath |
-| Path | a camera on a `.keys.toml` path: one row per key, `key 3: t = 12.000 s`; a click picks it. The eye and look_at choice says which point the Viewport's handle moves |
+| Path | a camera on a `.keys.toml` path: one row per key, `key 3: t = 12.000 s`; a click picks it. The eye and look_at choice says which point the Viewport's handle moves. A path from a `.glb` clip is shown, not edited; a keys file that did not read says so |
 | unsaved | `Unsaved changes (Ctrl+S saves)` or `No unsaved changes` |
 | status | why the last save was refused, if it was |
 | bake check | the bakes the last save re-keys |

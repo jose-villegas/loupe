@@ -6,7 +6,7 @@ The window's menu bar, on the start panel and over a project alike.
 
 | Item | Keys | Shown or enabled | Does |
 |---|---|---|---|
-| File > Open... | | always | picks a `.scene.toml` or `.apak` and opens it, in the open project when it lies under its roots, else in an untitled one ([Projects](../editor/Projects.md)) |
+| File > Open... | | always | picks a `.scene.toml` or `.apak` (`.apak` only in a build without the pack tool) and opens it, in the open project when it lies under its roots, else in an untitled one ([Projects](../editor/Projects.md)) |
 | File > Open Project... | | always | picks a `loupe.project.toml` and opens it |
 | File > Save Project As... | | with a project | writes the project's `loupe.project.toml` into the folder picked, its roots rewritten relative to it |
 | File > Close Project | | with a project | closes it and goes back to the [Start panel](windows/Start-Panel.md) |
@@ -17,5 +17,4 @@ The window's menu bar, on the start panel and over a project alike.
 | About | | always | opens [About](windows/About.md) |
 | About (update ready) | | in place of About while an update is ready | opens About, where Restart to update puts it in |
 
-Every key above also works with the menus closed, except while a text field has
-the keys ([Shortcuts](Shortcuts.md)).
+Every key above also works with the menus closed ([Shortcuts](Shortcuts.md)).

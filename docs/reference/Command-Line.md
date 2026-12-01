@@ -27,10 +27,12 @@ takes one value.
 | `--b-args "FLAGS"` | A's | side B's own `--object`, `--camera`, `--view` and `--set` | `--compare` |
 | `--checkpoint-mb MB` | 1024 | the window's checkpoint memory; past it, every other checkpoint goes | the window |
 | `--ticks N` | | closes the window after N ticks, for scripted runs | the window |
-| `--version` | | prints the build's version, commit, channel and autana commit, and exits | alone |
+| `--version` | | prints the build's version, commit, channel, whether it is installed or portable, and autana commit, and exits | alone |
 
 A flag that does not fit the others, a value out of range and an unknown flag
-exit 2 and print the usage. The flags from `--object` to `--video` are autana's
+exit 2 and print the usage; a scene that does not render or a window that fails
+exits 1. `--frames`, `--ticks` and `--checkpoint-mb` count from 1, `--frame`
+from 0. The flags from `--object` to `--video` are autana's
 `scene_viewer.sh` flags, and the output is the same bytes.
 
 See also: [Render a scene](../render/Render-a-Scene.md), [Frames and compares](../render/Frames-and-Compares.md).

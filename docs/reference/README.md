@@ -32,7 +32,7 @@ the details.
 The build's options are in [Build](../start/Build.md), and `loupe-storyboard`'s
 flags and recipe steps in [Recipes](../development/Recipes.md).
 
-A test, `manual_complete`, reads every window, menu item, control, key, asset
-kind, setting and flag from the source, and fails when one has no page or row
-here, or when a row names one the source no longer has
+A test, `manual_complete`, reads every window, menu item, control, key, mouse
+gesture, asset kind, setting and flag from the source. It fails when one has
+no page or row here, or when a row names one the source no longer has
 ([Tests](../development/Tests.md)).

@@ -7,12 +7,12 @@ What the window shows with no project open: at start without a file, and after
 
 | Control | Does |
 |---|---|
-| Open... | picks a `.scene.toml` or `.apak` to open, in a project around its folder ([Projects](../../editor/Projects.md#untitled-projects)) |
+| Open... | picks a `.scene.toml` or `.apak` (`.apak` only in a build without the pack tool) to open, in a project around its folder ([Projects](../../editor/Projects.md#untitled-projects)) |
 | Open Project... | picks a `loupe.project.toml` to open |
 
 | List | Holds |
 |---|---|
-| Samples | the packs in `scenes/` beside `loupe` (`../share/loupe/scenes/` when installed) |
+| Samples | the packs in `scenes/` beside `loupe` on Windows, `../share/loupe/scenes/` on Linux |
 | Recent | the last 10 scenes opened, most recent first |
 | Recent projects | the last 10 projects opened, by name |
 

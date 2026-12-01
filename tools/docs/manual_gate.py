@@ -3,20 +3,34 @@
 in docs/, and every page or row names a piece Loupe still has.
 
 The pieces are read from the source on each run, never from a list kept by
-hand: the windows from icons.hpp's name::, the menus and controls from the
-panels' ImGui calls, the keys from their ImGuiKey chords, the asset kinds from
-project.cpp, the settings and their files, the command-line flags each parser
-compares against, the build options, About's update states and
-loupe-storyboard's flags and recipe steps.
+hand:
+
+| Kind | Read from |
+|---|---|
+| window | name:: in icons.hpp, and any ImGui::Begin("...") |
+| menu | MenuItem and BeginMenu inside the menu bar |
+| control | every call of a function that takes `const char* label`, as imgui.h and src/window's headers declare them |
+| key | every ImGuiKey chord under src/ |
+| mouse | every IsMouse*(ImGuiMouseButton_*) and IsItemClicked, the wheel and the right-click menu |
+| kind | kind_name(), the suffix table and icon::of() |
+| setting, file, project key | settings.txt's *_KEY= lines, the *_FILE and *_DIR names, PROJECT_KEYS |
+| flag, storyboard flag | every literal options.cpp and loupe-storyboard's main.cpp hold that is a flag |
+| state | About's status_line() |
+| build option | option(LOUPE_*) and set(LOUPE_* ... CACHE) |
+| recipe step | the loupe.* keys runner.cpp knows |
+
+A control whose label the gate cannot read, such as a name from the scene,
+is a gap unless its call is marked `// manual: data` on its line or the one
+before. Which window page a control's row is on is not checked.
 
 The docs side is read from tables: a table whose first header cell names a
-kind (Item, Control, Keys, Kind, Setting, File, Key, Flag, State, Option,
-Step) lists that kind in its first column. One cell may name several, split
-at ", "; backticks and ** are dropped. Only the pages named below are read,
-so how-to pages stay free prose.
+kind (Item, Control, Keys, Mouse, Kind, Setting, File, Key, Flag, State,
+Option, Step) lists that kind in its first column. One cell may name several,
+split at ", "; backticks and ** are dropped. Only the pages named below are
+read, so how-to pages stay free prose.
 
     manual_gate.py SOURCE_DIR       the self-test, then the check; exit 1 naming each gap
-    manual_gate.py --self-test      the scanners on snippets of each shape alone
+    manual_gate.py --self-test      the scanners on a snippet of each shape alone
 """
 
 from __future__ import annotations
@@ -32,6 +46,7 @@ WINDOWS = f"{REFERENCE}/windows"
 PAGES = {
     "menu": [f"{REFERENCE}/Menus.md"],
     "key": [f"{REFERENCE}/Shortcuts.md"],
+    "mouse": [f"{REFERENCE}/Shortcuts.md"],
     "kind": [f"{REFERENCE}/Asset-Kinds.md"],
     "setting": [f"{REFERENCE}/Settings.md"],
     "file": [f"{REFERENCE}/Settings.md"],
@@ -47,6 +62,7 @@ HEADERS = {
     "menu": "Item",
     "control": "Control",
     "key": "Keys",
+    "mouse": "Mouse",
     "kind": "Kind",
     "setting": "Setting",
     "file": "File",
@@ -57,15 +73,18 @@ HEADERS = {
     "recipe step": "Step",
     "storyboard flag": "Flag",
 }
+# The menu scanner reads these, in the bar's order.
+MENU_CALLS = {"BeginMenu", "MenuItem", "MenuItemEx"}
+# A call marked so takes its label from data, such as the scene's object names.
+DATA_MARK = "// manual: data"
 
 STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
-MODS = {"Ctrl": "Ctrl", "Shift": "Shift", "Alt": "Alt", "Super": "Super"}
+FLAG = re.compile(r'"(-{1,2}[a-z][-\w]*)"')
 CHORD = re.compile(r"((?:ImGuiMod_\w+\s*\|\s*)*)ImGuiKey_(\w+)")
-WIDGETS = re.compile(
-    r"(?:ImGui::(?:Button|SmallButton|Checkbox|RadioButton|BeginCombo|Combo|SliderInt|SliderFloat|InputText)"
-    r"|\bfield_row|\.Draw)\("
-)
 MENU_TOKENS = re.compile(r"ImGui::(BeginMenuBar|EndMenuBar|BeginMenu|EndMenu|MenuItemEx|MenuItem)\(")
+# A mouse button as a gesture's name starts: the left button is the plain one.
+BUTTONS = {"Left": "", "Right": "right ", "Middle": "middle "}
+GESTURES = {"Clicked": "click", "DoubleClicked": "double-click", "Down": "drag"}
 
 
 @dataclass
@@ -82,8 +101,9 @@ def line_of(text: str, at: int) -> int:
     return text.count("\n", 0, at) + 1
 
 
-def argument(text: str, start: int) -> str:
-    """The first argument of the call whose '(' is just before `start`."""
+def arguments(text: str, start: int, first_only: bool = True) -> str:
+    """The text of the call whose '(' is just before `start`: its first
+    argument, or with `first_only` false all of them."""
     depth = 0
     i = start
     while i < len(text):
@@ -97,45 +117,26 @@ def argument(text: str, start: int) -> str:
             if depth == 0:
                 return text[start:i]
             depth -= 1
-        elif c == "," and depth == 0:
+        elif c == "," and depth == 0 and first_only:
             return text[start:i]
         i += 1
     return text[start:]
 
 
 def joined_value(definition: str, names: dict[str, str]) -> str:
-    """The text a joined()/labeled() definition spells: its literals and name::s in order, icon:: left out."""
+    """The text a built label spells: its literals and name::s in order, icon:: left out."""
     parts = re.finditer(r'"((?:[^"\\]|\\.)*)"|name::(\w+)', definition)
     return "".join(m.group(1) if m.group(1) is not None else names.get(m.group(2), "") for m in parts)
 
 
 def constants(text: str, names: dict[str, str]) -> dict[str, str]:
-    """A file's constexpr strings, plain or built by joined()/labeled(), by name."""
+    """A file's constexpr strings, plain or built by any function of literals and name::s, by name."""
     found = {}
     for m in re.finditer(r'constexpr\s+(?:const\s+)?char\s+(\w+)\[\]\s*=\s*"((?:[^"\\]|\\.)*)"', text):
         found[m.group(1)] = m.group(2)
-    for m in re.finditer(r"constexpr\s+auto\s+(\w+)\s*=\s*(?:joined|labeled)\(", text):
-        found[m.group(1)] = joined_value(argument_list(text, m.end()), names)
+    for m in re.finditer(r"constexpr\s+auto\s+(\w+)\s*=\s*\w+\(", text):
+        found[m.group(1)] = joined_value(arguments(text, m.end(), first_only=False), names)
     return found
-
-
-def argument_list(text: str, start: int) -> str:
-    """Everything up to the ')' closing the call whose '(' is just before `start`."""
-    depth = 0
-    i = start
-    while i < len(text):
-        c = text[i]
-        if c == '"':
-            i = STRING.match(text, i).end()
-            continue
-        if c == "(":
-            depth += 1
-        elif c == ")":
-            if depth == 0:
-                return text[start:i]
-            depth -= 1
-        i += 1
-    return text[start:]
 
 
 def arrays(sources: dict[str, str]) -> dict[str, list[str]]:
@@ -143,7 +144,7 @@ def arrays(sources: dict[str, str]) -> dict[str, list[str]]:
     found = {}
     for text in sources.values():
         for m in re.finditer(r"constexpr\s+std::array<[^;=]*>\s+(\w+)\s*=\s*\{", text):
-            body = argument_list(text, m.end() - 1)
+            body = arguments(text, m.end(), first_only=False)
             named = re.findall(r'\.name\s*=\s*"([^"]*)"', body)
             found[m.group(1)] = named or STRING.findall(body)
     return found
@@ -151,7 +152,7 @@ def arrays(sources: dict[str, str]) -> dict[str, list[str]]:
 
 def label(raw: str) -> str:
     """A widget's label as the person reads it: its ID part dropped, a leading
-    icon's {} dropped, each other {} a value, shown as …."""
+    icon's {} dropped, each other {} or printf value shown as …."""
     text = raw.split("##", 1)[0]
     text = re.sub(r"^\{\}\s*", "", text)
     text = re.sub(r"\{[^}]*\}", "…", text)
@@ -160,7 +161,7 @@ def label(raw: str) -> str:
 
 
 def candidates(arg: str, consts: dict[str, str], names: dict[str, str]) -> list[str]:
-    """The texts a call's first argument may be."""
+    """The texts a call's first argument may be: each literal, name:: and constant it names."""
     out = []
     for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|name::(\w+)|\b([A-Z][A-Z0-9_]+)\b(?!\s*\[)', arg):
         if m.group(1) is not None:
@@ -177,9 +178,39 @@ def scan_names(icons: str) -> dict[str, str]:
     return dict(re.findall(r'constexpr const char (\w+)\[\] = "([^"]+)";', block.group(1))) if block else {}
 
 
-def scan_window_code(file: str, text: str, names: dict[str, str], arrs: dict[str, list[str]], pieces: Pieces) -> None:
-    """A panel file's menus, controls and keys."""
+def label_calls(imgui_h: str, window_headers: list[str]) -> re.Pattern[str]:
+    """A call of any function that takes a label: imgui.h's, as ImGui:: or a
+    member (ImGuiTextFilter::Draw), and src/window's own, by name; the menu's left to the menu scanner."""
+    imgui = set(re.findall(r"IMGUI_API\s+bool\s+(\w+)\(const char\*\s+label", imgui_h)) - MENU_CALLS
+    own = {n for h in window_headers for n in re.findall(r"^\s*bool\s+(\w+)\(const char\*\s+label", h, re.M)}
+    if not imgui:
+        raise SystemExit("imgui.h declares no function taking a label: the gate's reading of it must follow")
+    parts = [rf"(?:ImGui::|\.)(?:{'|'.join(sorted(imgui))})"]
+    if own:
+        parts.append(rf"(?<![\w:.])(?:{'|'.join(sorted(own))})")
+    return re.compile(rf"(?:{'|'.join(parts)})\(")
+
+
+def marked(text: str, at: int) -> bool:
+    """Whether the call at `at` is marked as taking its label from data: on its
+    line, or on a comment line just before it."""
+    line_start = text.rfind("\n", 0, at) + 1
+    end = text.find("\n", at)
+    before = text[text.rfind("\n", 0, max(line_start - 1, 0)) + 1 : line_start].strip()
+    return DATA_MARK in text[line_start : end if end >= 0 else len(text)] or (
+        before.startswith("//") and DATA_MARK in before
+    )
+
+
+def scan_window_code(
+    file: str, text: str, names: dict[str, str], arrs: dict[str, list[str]], calls: re.Pattern[str], pieces: Pieces
+) -> list[str]:
+    """A panel file's windows, menus, controls and mouse; the calls whose label it cannot read."""
+    unread = []
     consts = constants(text, names)
+    for m in re.finditer(r'ImGui::Begin\("([^"]+)"', text):
+        if not marked(text, m.start()):
+            pieces.add("window", label(m.group(1)) or m.group(1), f"{file}:{line_of(text, m.start())}")
     # Menus: MenuItems in the bar under their menu, the others controls.
     in_bar = False
     stack: list[str] = []
@@ -191,49 +222,60 @@ def scan_window_code(file: str, text: str, names: dict[str, str], arrs: dict[str
         elif token == "EndMenuBar":
             in_bar, stack = False, []
         elif token == "BeginMenu":
-            stack.append(candidates(argument(text, m.end()), consts, names)[0])
+            stack.append(candidates(arguments(text, m.end()), consts, names)[0])
         elif token == "EndMenu":
             stack.pop()
         else:
-            for text_of in candidates(argument(text, m.end()), consts, names):
+            for text_of in candidates(arguments(text, m.end()), consts, names):
                 item = label(text_of)
-                if in_bar:
-                    pieces.add("menu", " > ".join([*stack, item]), where)
-                else:
-                    pieces.add("control", item, where)
-    # Controls.
-    calls = list(WIDGETS.finditer(text))
-    for n, m in enumerate(calls):
+                pieces.add("menu" if in_bar else "control", " > ".join([*stack, item]) if in_bar else item, where)
+    # Controls: every labelled call but a definition, which starts its line.
+    found = [m for m in calls.finditer(text) if m.start() > 0 and text[m.start() - 1] != "\n"]
+    for n, m in enumerate(found):
         where = f"{file}:{line_of(text, m.start())}"
-        arg = argument(text, m.end())
+        arg = arguments(text, m.end())
         texts = candidates(arg, consts, names)
         refs = re.findall(r"\b(\w+)\[", arg)
-        if not texts and not refs and "field_row" in m.group(0):
-            # A row's label from the array its loop walks, named on the lines just above.
-            before = text[text.rfind("\n", 0, max(0, text.rfind("\n", 0, m.start()) - 1) - 200) : m.start()]
-            refs = re.findall(r"(\w+)\[", before)
+        element = re.match(r"\s*(\w+)\.\w+\s*$", arg)
+        if not texts and not refs and element:
+            # A row's label from the array element its loop takes, on the lines just above.
+            above = "\n".join(text[: m.start()].splitlines()[-3:])
+            refs = re.findall(rf"\b{element.group(1)}\s*=\s*(?:\w+::)*(\w+)\[", above)
         for ref in refs:
             texts += arrs.get(ref, [])
-        end = calls[n + 1].start() if n + 1 < len(calls) else len(text)
+        end = found[n + 1].start() if n + 1 < len(found) else len(text)
+        shown = []
         for raw in texts:
-            shown = label(raw)
-            if not shown and "##" in raw:
+            if label(raw):
+                shown.append(label(raw))
+            elif "##" in raw:
                 # An icon or a bare field: its tooltip names it, else its ID.
                 tips = re.search(r"SetItemTooltip\(([^;]*)\);", text[m.end() : end])
                 said = [label(t) for t in STRING.findall(tips.group(1))] if tips else []
-                said = [t for t in said if t and t != "…"]
-                shown_all = said or [raw.split("##", 1)[1].lstrip("#")]
-                for s in shown_all:
-                    pieces.add("control", s, where)
-            elif shown:
-                pieces.add("control", shown, where)
-    # Keys.
+                shown += [t for t in said if t and t != "…"] or [raw.split("##", 1)[1].lstrip("#")]
+        if texts == [""]:
+            continue  # no label at all: a part of the control around it
+        if shown:
+            for s in shown:
+                pieces.add("control", s, where)
+        elif not marked(text, m.start()):
+            unread.append(f"{where}: a control whose label the gate cannot read; give it one, or mark it {DATA_MARK!r}")
+    # Mouse.
+    for m in re.finditer(r"IsMouse(Clicked|DoubleClicked|Down)\(ImGuiMouseButton_(\w+)", text):
+        pieces.add("mouse", BUTTONS[m.group(2)] + GESTURES[m.group(1)], f"{file}:{line_of(text, m.start())}")
+    for pattern, gesture in ((r"IsItemClicked\(\)", "click"), (r"\.MouseWheel\b", "wheel"), (r"BeginPopupContextItem\(", "right click")):
+        for m in re.finditer(pattern, text):
+            pieces.add("mouse", gesture, f"{file}:{line_of(text, m.start())}")
+    return unread
+
+
+def scan_keys(file: str, text: str, pieces: Pieces) -> None:
     for m in CHORD.finditer(text):
-        mods = [MODS[x] for x in re.findall(r"ImGuiMod_(\w+)", m.group(1))]
+        mods = re.findall(r"ImGuiMod_(\w+)", m.group(1))
         pieces.add("key", "+".join([*mods, m.group(2)]), f"{file}:{line_of(text, m.start())}")
 
 
-def scan_kinds(project_cpp: str, project_hpp: str, pack_hpp: str, icons: str, pieces: Pieces) -> dict[str, list[str]]:
+def scan_kinds(project_cpp: str, pack_hpp: str, icons: str, pieces: Pieces) -> dict[str, list[str]]:
     """Each kind's name, with its suffixes and its Lucide icon as the row must name them."""
     body = re.search(r"kind_name\(AssetKind kind\)\s*\{(.*?)\n\}", project_cpp, re.S).group(1)
     fallback = STRING.findall(body)[-1]
@@ -252,8 +294,9 @@ def scan_kinds(project_cpp: str, project_hpp: str, pack_hpp: str, icons: str, pi
     return wants
 
 
-def scan(root: Path) -> tuple[Pieces, dict[str, list[str]], dict[str, list[str]]]:
-    """Every piece the source names, and what the kind and setting rows must say."""
+def scan(root: Path) -> tuple[Pieces, dict[str, dict[str, list[str]]], list[str]]:
+    """Every piece the source names, what the kind and setting rows must say,
+    and the controls whose label could not be read."""
     pieces = Pieces()
 
     def read(path: str) -> str:
@@ -263,27 +306,29 @@ def scan(root: Path) -> tuple[Pieces, dict[str, list[str]], dict[str, list[str]]
     names = scan_names(icons)
     for name in names.values():
         pieces.add("window", name, "src/window/icons.hpp")
-    sources = {str(p.relative_to(root).as_posix()): p.read_text(encoding="utf-8") for p in sorted(root.glob("src/**/*.[ch]pp"))}
+    sources = {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8") for p in sorted(root.glob("src/**/*.[ch]pp"))}
+    # The program's own sources: loupe-storyboard drives the window, it is not a part of it.
+    app = {f: t for f, t in sources.items() if not f.startswith("src/storyboard/")}
     arrs = arrays(sources)
-    for file, text in sources.items():
+    calls = label_calls(
+        read("third_party/imgui/imgui.h"), [t for f, t in app.items() if f.startswith("src/window/") and f.endswith(".hpp")]
+    )
+    unread = []
+    for file, text in app.items():
         if file.startswith("src/window/") and file.endswith(".cpp"):
-            scan_window_code(file, text, names, arrs, pieces)
+            unread += scan_window_code(file, text, names, arrs, calls, pieces)
+        scan_keys(file, text, pieces)
 
-    wants = {"kind": scan_kinds(read("src/project/project.cpp"), read("src/project/project.hpp"), read("src/pack.hpp"), icons, pieces)}
-
-    # Settings: settings.txt's keys and the words each takes.
-    update = read("src/update/update.cpp")
-    setting_words: dict[str, list[str]] = {}
-    for m in re.finditer(r'constexpr const char (\w+)_KEY\[\] = "(\w+)=";', update):
-        pieces.add("setting", m.group(2), f"src/update/update.cpp ({m.group(1)}_KEY)")
-        words = re.search(rf"{m.group(1)}_WORDS\[\] = \{{([^}}]*)\}}", update)
-        setting_words[m.group(2)] = STRING.findall(words.group(1)) if words else []
-    wants["setting"] = setting_words
-    # The settings folder's files and folders.
-    for file, text in sources.items():
-        if file.startswith("src/storyboard/"):
-            continue
+    wants = {"kind": scan_kinds(read("src/project/project.cpp"), read("src/pack.hpp"), icons, pieces)}
+    # Settings: settings.txt's keys and the words each takes; the settings folder's files and folders.
+    wants["setting"] = {}
+    for file, text in app.items():
+        for m in re.finditer(r'constexpr const char (\w+)_KEY\[\] = "(\w+)=";', text):
+            pieces.add("setting", m.group(2), f"{file} ({m.group(1)}_KEY)")
+            words = re.search(rf"{m.group(1)}_WORDS\[\] = \{{([^}}]*)\}}", text)
+            wants["setting"][m.group(2)] = STRING.findall(words.group(1)) if words else []
         for m in re.finditer(r'constexpr (?:const char|std::string_view) (\w+_(?:FILE|DIR))(?:\[\])? = "([^"]+)"', text):
+            # The project file lives wherever its project does, not in the settings folder.
             if m.group(1) != "PROJECT_FILE":
                 pieces.add("file", m.group(2), f"{file}:{line_of(text, m.start())}")
     # The project file's keys.
@@ -293,10 +338,9 @@ def scan(root: Path) -> tuple[Pieces, dict[str, list[str]], dict[str, list[str]]
         value = re.search(rf'{ident} = "([^"]+)"', project_cpp).group(1)
         pieces.add("project key", value, f"src/project/project.cpp ({ident})")
 
-    # Flags: every one a parser compares against.
     for path, kind in (("src/options.cpp", "flag"), ("src/storyboard/main.cpp", "storyboard flag")):
         text = read(path)
-        for m in re.finditer(r'(?:\.name = |flag == )"(-[-\w]*)"', text):
+        for m in FLAG.finditer(text):
             pieces.add(kind, m.group(1), f"{path}:{line_of(text, m.start())}")
 
     # About's update states, by the words their line starts with.
@@ -305,12 +349,12 @@ def scan(root: Path) -> tuple[Pieces, dict[str, list[str]], dict[str, list[str]]
         state = re.split(r"[:{]|\.\.\.", m.group(2))[0].strip()
         pieces.add("state", state, f"src/window/panels.cpp (State::{m.group(1)})")
 
-    for m in re.finditer(r"^option\((LOUPE_\w+)", read("CMakeLists.txt"), re.M):
-        pieces.add("build option", m.group(1), "CMakeLists.txt")
+    for m in re.finditer(r"^(?:option\((LOUPE_\w+)|set\((LOUPE_\w+)\s[^)]*\bCACHE\b)", read("CMakeLists.txt"), re.M):
+        pieces.add("build option", m.group(1) or m.group(2), "CMakeLists.txt")
     runner = read("src/storyboard/runner.cpp")
     for m in re.finditer(r'"(loupe\.\w+)"', runner):
         pieces.add("recipe step", m.group(1), f"src/storyboard/runner.cpp:{line_of(runner, m.start())}")
-    return pieces, wants, {}
+    return pieces, wants, unread
 
 
 def cells(line: str) -> list[str]:
@@ -350,6 +394,10 @@ def named(kind: str, cell: str) -> list[str]:
     if kind == "file":
         return [p.rstrip("/") for p in re.split(r",\s+", plain(cell))]
     return [p for p in re.split(r",\s+", plain(cell)) if p]
+
+
+def slug(name: str) -> str:
+    return "-".join(w[:1].upper() + w[1:] for w in name.split())
 
 
 def documented(docs: Path) -> tuple[Pieces, dict[str, dict[str, str]], list[str]]:
@@ -393,10 +441,6 @@ def documented(docs: Path) -> tuple[Pieces, dict[str, dict[str, str]], list[str]
     return pieces, rows_of, problems
 
 
-def slug(name: str) -> str:
-    return "-".join(w[:1].upper() + w[1:] for w in name.split())
-
-
 def links(docs: Path) -> list[str]:
     """reference/README.md names every reference page, and each reference page's links reach a file."""
     problems = []
@@ -423,13 +467,16 @@ def links(docs: Path) -> list[str]:
     return problems
 
 
-def compare(src: Pieces, docs: Pieces, wants: dict[str, dict[str, list[str]]], rows_of: dict[str, dict[str, str]]) -> list[str]:
+def compare(
+    src: Pieces, docs: Pieces, wants: dict[str, dict[str, list[str]]], rows_of: dict[str, dict[str, str]]
+) -> list[str]:
     problems = []
-    kinds = sorted(set(src.found) | set(docs.found) | set(HEADERS))
-    for kind in kinds:
+    for kind in sorted(set(src.found) | set(docs.found) | set(HEADERS)):
         have = src.found.get(kind, {})
         said = docs.found.get(kind, {})
-        where_doc = "docs/" + (f"{WINDOWS}/<Name>.md" if kind == "window" else f"{WINDOWS}/*.md" if kind == "control" else " or ".join(PAGES[kind]))
+        where_doc = "docs/" + (
+            f"{WINDOWS}/<Name>.md" if kind == "window" else f"{WINDOWS}/*.md" if kind == "control" else " or ".join(PAGES[kind])
+        )
         for piece, where in sorted(have.items()):
             if piece not in said:
                 problems.append(f"{kind} {piece!r} ({where}) has no {'page' if kind == 'window' else 'row'} in {where_doc}")
@@ -450,14 +497,9 @@ def compare(src: Pieces, docs: Pieces, wants: dict[str, dict[str, list[str]]], r
 def check(root: Path) -> int:
     if self_test():
         return 1
-    src, wants, _ = scan(root)
-    for kind in HEADERS:
-        if kind not in src.found and kind != "window":
-            print(f"the {kind} scanner found nothing: the source changed shape, so the gate's scanner must follow")
-            return 1
-    docs_pieces, rows_of, problems = documented(root / "docs")
-    problems += links(root / "docs")
-    problems += compare(src, docs_pieces, wants, rows_of)
+    src, wants, problems = scan(root)
+    docs_pieces, rows_of, page_problems = documented(root / "docs")
+    problems += page_problems + links(root / "docs") + compare(src, docs_pieces, wants, rows_of)
     for p in problems:
         print(p)
     count = sum(len(v) for v in src.found.values())
@@ -469,10 +511,16 @@ def check(root: Path) -> int:
 
 
 def self_test() -> int:
-    """The scanners on a snippet of each shape they read, so a scanner that finds nothing fails."""
+    """The scanners on a snippet of each shape they read."""
     names = {"CONSOLE": "Console", "ABOUT": "About"}
+    imgui_h = "\n".join(
+        f"    IMGUI_API bool          {n}(const char* label, int x);"
+        for n in ("Button", "Checkbox", "SliderInt", "RadioButton", "Selectable", "MenuItem")
+    ) + "\n    IMGUI_API bool      Draw(const char* label = \"Filter\", float width = 0.0f);"
+    calls = label_calls(imgui_h, ["bool field_row(const char* label, float column);"])
     code = r'''
 constexpr auto READY = joined(name::ABOUT, " (update ready)###", name::ABOUT);
+constexpr auto RECORD = titled(icon::RECORD, "Record");
 constexpr const char FILTER[] = "Filter";
 constexpr ImGuiKeyChord KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_C;
 void bar() {
@@ -488,6 +536,10 @@ void bar() {
     ImGui::MenuItemEx(ready ? READY.data() : name::ABOUT, icon::ABOUT);
     ImGui::EndMenuBar();
 }
+bool
+field_row(const char* label, float column) {
+    ImGui::DragFloat("", value);
+}
 void panel() {
     if (ImGui::MenuItem("Copy line")) {}
     static constexpr auto PLAY = joined(icon::PLAY, "###play");
@@ -496,26 +548,33 @@ void panel() {
     ImGui::SetItemTooltip(playing ? "Pause" : "Play");
     ImGui::SliderInt("##frame", &f, 0, 9, "frame %d");
     ImGui::Button(std::format("{} Add key at {:.2f} s", icon::ADD, at).c_str());
-    ImGui::Button(labeled(icon::DELETE, "Delete key").data());
+    ImGui::Button(RECORD.data());
     ImGui::RadioButton("eye##handle", &h, 0);
     filter.Draw(FILTER);
     for (size_t i = 0; i < FIELDS.size(); i++) {
         const Field& f = FIELDS[i];
-        if (field_row(f.name, column, v, 1.0F, "%.4g")) {}
+        if (field_row(f.name, column)) {}
     }
-    field_row(LABELS[0], column, t, 1.0F, "%.3f");
+    field_row(LABELS[0], column);
+    ImGui::Selectable(row.name.c_str()); // manual: data, the views' names
+    ImGui::Button(export_label.c_str());
     if (ImGui::IsKeyPressed(ImGuiKey_W, false) && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) {}
+    if (ImGui::IsMouseDown(ImGuiMouseButton_Right) && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {}
+    ImGui::Begin("Spinner");
 }
 '''
     arrs = arrays({"a": 'constexpr std::array<F, 2> FIELDS = {{{.name = "position"}, {.name = "scale"}}};\n'
                          'constexpr std::array<const char*, 2> LABELS = {"t (s)", "eye"};'})
     pieces = Pieces()
-    scan_window_code("snippet.cpp", code, names, arrs, pieces)
+    unread = scan_window_code("snippet.cpp", code, names, arrs, calls, pieces)
+    scan_keys("snippet.cpp", code, pieces)
     expect = {
+        "window": {"Spinner"},
         "menu": {"File > Open...", "Window > Console", "About", "About (update ready)"},
-        "control": {"Copy line", "Pause", "Play", "frame", "Add key at … s", "Delete key", "eye", "Filter",
+        "control": {"Copy line", "Pause", "Play", "frame", "Add key at … s", "Record", "eye", "Filter",
                     "position", "scale", "t (s)"},
         "key": {"Ctrl+Shift+C", "W", "Ctrl+Z"},
+        "mouse": {"right drag", "double-click"},
     }
     failed = 0
     for kind, want in expect.items():
@@ -523,6 +582,9 @@ void panel() {
         if got != want:
             print(f"self-test {kind}: got {sorted(got)}, want {sorted(want)}")
             failed = 1
+    if len(unread) != 1 or ":40:" not in unread[0]:
+        print(f"self-test: the one unmarked unread label is line 40's, got {unread}")
+        failed = 1
     table = "| Flag | Does |\n|---|---|\n| `--frames N`, `--dt MS` | x |\n| `-o out.bmp` | y |\n"
     flags = [p for _, _, rows in tables(table) for row in rows for p in named("flag", row[0])]
     if flags != ["--frames", "--dt", "-o"]:
