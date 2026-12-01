@@ -334,18 +334,18 @@ field_row(const char* label, float column, std::string_view value) {
     }
     ImGui::SameLine(0.0F, column - width);
     const FontScope mono(FontRole::Mono);
-    const float room = std::max(1.0F, ImGui::GetContentRegionAvail().x);
-    const float wrap = std::max(1.0F, room - (2 * pad.x));
-    const char* end = value.data() + value.size();
-    const ImVec2 text = ImGui::CalcTextSize(value.data(), end, false, wrap);
-    const bool clicked = ImGui::InvisibleButton(label, ImVec2(room, text.y + (2 * pad.y)));
+    const bool clicked = ImGui::InvisibleButton(
+        label, ImVec2(std::max(1.0F, ImGui::GetContentRegionAvail().x), ImGui::GetFrameHeight()));
     const ImVec2 min = ImGui::GetItemRectMin();
-    ImDrawList* list = ImGui::GetWindowDrawList();
-    list->AddRectFilled(min, ImGui::GetItemRectMax(),
-                        ImGui::GetColorU32(ImGui::IsItemHovered() ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg),
-                        style.FrameRounding);
-    list->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(min.x + pad.x, min.y + pad.y),
-                  ImGui::GetColorU32(ImGuiCol_TextDisabled), value.data(), end, wrap);
+    const ImVec2 max = ImGui::GetItemRectMax();
+    ImGui::GetWindowDrawList()->AddRectFilled(
+        min, max, ImGui::GetColorU32(ImGui::IsItemHovered() ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg),
+        style.FrameRounding);
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), ImVec2(min.x + pad.x, min.y + pad.y),
+                              ImVec2(max.x - pad.x, max.y), max.x - pad.x, value.data(), value.data() + value.size(),
+                              nullptr);
+    ImGui::PopStyleColor();
     ImGui::PopStyleVar();
     return clicked;
 }

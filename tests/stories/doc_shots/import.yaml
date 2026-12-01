@@ -1,9 +1,9 @@
 # The Inspector on an asset: bistro's import settings, each row checked
 # against what import_edit.py read gives for bistro.import.toml (a click on a
 # row copies its value), then bistro.obj, its source, showing the same import.
-- name: The demo project, filtered to bistro
+- name: The demo project, filtered to bistro's import and source
   loupe.open: ../demo_project/loupe.project.toml
-- loupe.input: {ref: "//Project/Filter", value: "bistro"}
+- loupe.input: {ref: "//Project/Filter", value: "bistro.import,bistro.obj"}
 - name: bistro's import, selected
   loupe.click: //Project/$$0/demo/bistro/bistro.import.toml
 - name: A string row
@@ -18,7 +18,7 @@
 - name: Its boolean row
   loupe.click: //Inspector/geometry.simplify/seal_seams
 - loupe.clipboard: "false"
-- name: An array of tables' item's row
+- name: An array of tables' item's row, the panel scrolled to the end, Used by
   loupe.click: //Inspector/variants[0]/triangles
 - loupe.clipboard: "33178"
 - loupe.screenshot: {out: import-settings.png, crop: Inspector}
@@ -27,4 +27,7 @@
 - name: Showing the same import's rows
   loupe.click: //Inspector/variants[0]/name
 - loupe.clipboard: '"bistro_fitted_full"'
+- name: The panel scrolled back to its top
+  loupe.click: //Inspector/source/path
+- loupe.clipboard: '"source/bistro.obj"'
 - loupe.screenshot: import-source.png

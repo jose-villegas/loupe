@@ -87,9 +87,9 @@ float field_column(std::span<const char* const> labels);
 // sharing the rest of the panel's width. Laid out and named as
 // DragFloatN(label) lays out and names its values. True when a value changed.
 bool field_row(const char* label, float column, std::span<float> values, float speed, const char* format);
-// A read-only row: `label` as above, then `value` greyed in Mono, wrapped in
-// one frame across the rest of the panel's width, an item named `label`.
-// True when it was clicked.
+// A read-only row: `label` as above, then `value` greyed in Mono on one line,
+// cut with an ellipsis where it does not fit, in a frame across the rest of
+// the panel's width: an item named `label`. True when it was clicked.
 bool field_row(const char* label, float column, std::string_view value);
 
 // Where draw_frame put the frame, in screen pixels.

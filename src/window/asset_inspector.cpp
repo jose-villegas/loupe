@@ -95,7 +95,7 @@ draw_tables(const project::ImportRead& read) {
             if (field_row(row.key.c_str(), column, row.value)) {
                 ImGui::SetClipboardText(row.value.c_str());
             }
-            ImGui::SetItemTooltip("%s:%d, click to copy", file.c_str(), row.line);
+            ImGui::SetItemTooltip("%s\n%s:%d, click to copy", row.value.c_str(), file.c_str(), row.line);
         }
         ImGui::PopID();
     }
