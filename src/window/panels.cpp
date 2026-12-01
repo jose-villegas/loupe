@@ -209,8 +209,12 @@ draw_start(const Library& library, const std::string& refusal, Start& start) {
 
 void
 draw_timeline(const Frames& frames, Timeline& timeline) {
-    const int shown = frames.index() - 1;
-    const int last = std::max(frames.count() - 1, Frames::FIRST_SEEKABLE);
+    draw_timeline_row(frames.index() - 1, Frames::FIRST_SEEKABLE,
+                      std::max(frames.count() - 1, Frames::FIRST_SEEKABLE), timeline);
+}
+
+void
+draw_timeline_row(int shown, int first, int last, Timeline& timeline) {
     // One ID, ###play, whichever it shows.
     static constexpr auto PLAY = joined(icon::PLAY, "###play");
     static constexpr auto PAUSE = joined(icon::PAUSE, "###play");
@@ -221,7 +225,7 @@ draw_timeline(const Frames& frames, Timeline& timeline) {
     }
     ImGui::SetItemTooltip(timeline.playing ? "Pause" : "Play");
     ImGui::SameLine();
-    ImGui::BeginDisabled(shown <= Frames::FIRST_SEEKABLE);
+    ImGui::BeginDisabled(shown <= first);
     if (ImGui::Button(BACK.data())) {
         timeline.seek_to = shown - 1;
     }
@@ -237,7 +241,7 @@ draw_timeline(const Frames& frames, Timeline& timeline) {
     ImGui::SameLine();
     int picked = shown;
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::SliderInt("##frame", &picked, Frames::FIRST_SEEKABLE, last, "frame %d")) {
+    if (ImGui::SliderInt("##frame", &picked, first, last, "frame %d")) {
         timeline.seek_to = picked;
     }
 }

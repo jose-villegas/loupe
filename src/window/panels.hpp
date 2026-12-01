@@ -66,6 +66,10 @@ bool draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console);
 void draw_start(const Library& library, const std::string& refusal, Start& start);
 // Play or pause, a step back and forward, and a scrubber over the run's frames.
 void draw_timeline(const Frames& frames, Timeline& timeline);
+// The same for frame `shown` of frames `first` to `last`: the scrubber last,
+// at least TIMELINE_MIN_EMS font sizes wide.
+void draw_timeline_row(int shown, int first, int last, Timeline& timeline);
+inline constexpr float TIMELINE_MIN_EMS = 10.0F;
 // The debug-view picker; true when `view` changed.
 bool draw_view_picker(const std::vector<DebugView>& views, int* view);
 // `text` in the disabled colour, wrapped to the panel.
