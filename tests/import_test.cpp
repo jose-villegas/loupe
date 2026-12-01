@@ -64,7 +64,7 @@ constexpr const char READ_JSON[] = R"({
 
 // An import the pinned import_edit.py accepts, kept here rather than read from
 // autana's demo, whose lines move with each pin: a table, inline tables, an
-// empty one and an array of tables.
+// empty one and an array of tables, on as few of its keys as give each.
 constexpr const char MESH_IMPORT[] = R"([source]
 path = "source/mesh.obj"
 credit = "a test mesh"
@@ -74,12 +74,10 @@ position_scale = 4
 
 [geometry]
 alpha_mask = { keep_alpha = 0.5 }
-simplify = { dense_edge = 300.0, props = [], props_share = 0.1, seal_seams = false, colour_deviation = 2.0 }
-probes = {}
+cards = {}
 
 [[variants]]
-name = "mesh_full"
-triangles = 1000
+name = "mesh"
 )";
 
 bool
@@ -210,8 +208,7 @@ tool(const fs::path& out) {
     bool ok = check(valid, "the import reads, valid: " + why);
     if (read) {
         const std::vector<std::string> order = {
-            "source@1",           "output@5",      "geometry@8", "geometry.alpha_mask@9", "geometry.simplify@10",
-            "geometry.probes@11", "variants[0]@13"};
+            "source@1", "output@5", "geometry@8", "geometry.alpha_mask@9", "geometry.cards@10", "variants[0]@12"};
         ok &= check(names(*read) == order, "its tables in its order");
     }
     // An unknown key: import_settings refuses it, the read keeps it.
