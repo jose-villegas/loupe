@@ -136,6 +136,20 @@ autana_tool(const fs::path& script, const std::vector<std::string>& args, const 
     return out;
 }
 
+std::optional<std::string>
+autana_read(const fs::path& script, const std::string& command, const fs::path& file, const fs::path& folder,
+            std::string* why) {
+    std::error_code error;
+    fs::create_directories(folder, error);
+    const fs::path json = folder / (command + ".json");
+    fs::remove(json, error);
+    const fs::path log = folder / (utf8(script.stem()) + ".log");
+    if (!autana_tool(script, {command, utf8(file), "-o", utf8(json)}, log, why)) {
+        return std::nullopt;
+    }
+    return read_text(json);
+}
+
 bool
 render_compare(const std::vector<std::string>& args, const fs::path& log, std::string* why) {
     return autana_tool(fs::path("render") / "render_compare.py", args, log, why).has_value();

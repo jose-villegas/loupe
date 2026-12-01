@@ -96,11 +96,11 @@ template <typename Doc>
 std::optional<Doc>
 read_with(const char* command, const fs::path& toml, const fs::path& folder, std::string* why,
           std::optional<Doc> (*parse)(const std::string&, const fs::path&, std::string*)) {
-    const fs::path json = folder / (std::string(command) + ".json");
-    if (!scene_edit(command, toml, {"-o", utf8(json)}, folder, why)) {
+    const std::optional<std::string> json = autana_read(SCENE_EDIT, command, toml, folder, why);
+    if (!json) {
         return std::nullopt;
     }
-    return parse(read_text(json), toml, why);
+    return parse(*json, toml, why);
 }
 
 // scene_edit.py `command` on `toml` with `args`, then `saved` to mark the

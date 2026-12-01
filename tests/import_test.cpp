@@ -42,7 +42,12 @@ constexpr const char READ_JSON[] = R"({
     {"name": "geometry.simplify", "line": 8, "keys": [
       {"key": "dense_edge", "value": 300.0, "line": 8},
       {"key": "props", "value": ["a", "b"], "line": 8},
-      {"key": "seal_seams", "value": false, "line": 8}]},
+      {"key": "seal_seams", "value": false, "line": 8},
+      {"key": "share", "value": 0.13, "line": 8},
+      {"key": "back", "value": "a\\b", "line": 8},
+      {"key": "none", "value": [], "line": 8},
+      {"key": "bare", "value": {}, "line": 8},
+      {"key": "on", "value": true, "line": 8}]},
     {"name": "geometry.probes", "line": 9, "keys": []},
     {"name": "variants", "line": 11, "array": true, "items": [
       {"line": 11, "keys": [{"key": "name", "value": "full", "line": 12},
@@ -79,23 +84,6 @@ names(const ImportRead& read) {
 }
 
 bool
-values() {
-    using loupe::project::value_text;
-    bool ok = check(value_text(300.0) == "300.0" && value_text(0.13) == "0.13" && value_text(4) == "4",
-                    "a number as written: " + value_text(300.0) + ", " + value_text(0.13) + ", " + value_text(4));
-    ok &= check(value_text(true) == "true", "a boolean");
-    ok &= check(value_text("a \"b\"\\") == R"("a \"b\"\\")", "a string quoted, its quotes escaped");
-    ok &= check(value_text(nlohmann::ordered_json::array({"x", 1})) == R"(["x", 1])", "a list in brackets");
-    ok &= check(value_text(nlohmann::ordered_json::object()) == "{}"
-                    && value_text(nlohmann::ordered_json::array()) == "[]",
-                "empty ones");
-    ok &= check(value_text(nlohmann::ordered_json::parse(R"({"keep": 0.5, "material": "m"})"))
-                    == R"({keep = 0.5, material = "m"})",
-                "a table in braces, keys bare");
-    return ok;
-}
-
-bool
 parsing() {
     std::string why;
     const std::optional<ImportRead> read = loupe::project::parse_import_read(READ_JSON, &why);
@@ -122,8 +110,10 @@ parsing() {
                 "a table's keys in order, each with its line");
     ok &= check(read->tables[2].rows.empty() && read->tables[4].rows.empty(), "an empty table keeps its place");
     ok &= check(said(read->tables[3])
-                    == std::vector<std::string>{"dense_edge=300.0@8", R"(props=["a", "b"]@8)", "seal_seams=false@8"},
-                "each value as TOML writes it");
+                    == std::vector<std::string>{"dense_edge=300.0@8", R"(props=["a", "b"]@8)", "seal_seams=false@8",
+                                                "share=0.13@8", R"(back="a\\b"@8)", "none=[]@8", "bare={}@8",
+                                                "on=true@8"},
+                "each value as TOML writes it: a float keeps its point, a string its escapes");
     ok &= check(said(read->tables[5]) == std::vector<std::string>{R"(name="full"@12)", "triangles=33178@13"}
                     && said(read->tables[6]) == std::vector<std::string>{"steps=[{a = 1, b = 0.5}]@15"},
                 "an item's keys, then its own table");
@@ -141,12 +131,17 @@ invalid() {
         check(read && !read->valid && read->error == "geometry.probes shapes a fit, which needs geometry.simplify",
               "an invalid file reads, not valid, with its refusal: " + why);
     ok &= check(read && read->tables.size() == 8 && read->tables[1].rows.size() == 2, "and keeps its rows");
+    // A file that is not TOML: import_edit.py gives no tables.
+    const std::optional<ImportRead> not_toml = loupe::project::parse_import_read(
+        R"({"file": "f", "valid": false, "error": "Expected '='", "keys": [], "tables": []})", &why);
+    ok &= check(not_toml && !not_toml->valid && not_toml->error == "Expected '='" && not_toml->tables.empty(),
+                "a file that is not TOML: not valid, its error, no tables");
 
     for (const char* bad : {"not json", "[]", R"({"valid": true})", R"({"file": "f", "valid": true, "error": null,
          "keys": [], "tables": [{"name": "t", "line": 1, "keys": [{"key": 1, "value": 2, "line": 1}]}]})"}) {
         why.clear();
-        ok &= check(!loupe::project::parse_import_read(bad, &why) && !why.empty(),
-                    std::string("JSON of another shape is refused: ") + why);
+        const bool refused = !loupe::project::parse_import_read(bad, &why) && !why.empty();
+        ok &= check(refused, "JSON of another shape is refused: " + why);
     }
     return ok;
 }
@@ -182,7 +177,8 @@ tool(const fs::path& out) {
     const fs::path bistro = loupe::autana_dir() / "launcher" / "demo" / "bistro" / "bistro.import.toml";
     std::string why;
     const std::optional<ImportRead> read = loupe::project::read_import(bistro, out, &why);
-    bool ok = check(read && read->valid && same(read->file, bistro), "bistro's import reads, valid: " + why);
+    const bool valid = read && read->valid && same(read->file, bistro);
+    bool ok = check(valid, "bistro's import reads, valid: " + why);
     if (read) {
         const std::vector<std::string> order = {"source@1",           "output@5",
                                                 "materials@8",        "process@11",
@@ -204,9 +200,17 @@ tool(const fs::path& out) {
                                                      + std::to_string(
                                                          loupe::test::lines(loupe::test::read_file(broken)).size())},
               "an invalid copy reads, not valid, with every row: " + (bad ? bad->error : why));
+    // Not TOML: the real tool reads it, not valid, with no tables.
+    const fs::path garbled = out / "garbled" / "garbled.import.toml";
+    fs::create_directories(garbled.parent_path());
+    loupe::test::write_file(garbled, "[source\n");
     why.clear();
-    ok &= check(!loupe::project::read_import(out / "missing.import.toml", out, &why) && !why.empty(),
-                "a file that is not there is refused: " + why);
+    const std::optional<ImportRead> not_toml = loupe::project::read_import(garbled, out, &why);
+    ok &= check(not_toml && !not_toml->valid && !not_toml->error.empty() && not_toml->tables.empty(),
+                "a file that is not TOML reads, not valid, no tables: " + (not_toml ? not_toml->error : why));
+    why.clear();
+    const bool refused = !loupe::project::read_import(out / "missing.import.toml", out, &why) && !why.empty();
+    ok &= check(refused, "a file that is not there is refused: " + why);
     return ok;
 }
 
@@ -221,8 +225,7 @@ main(int argc, char** argv) {
     const fs::path out = fs::absolute(argv[1]);
     fs::remove_all(out);
     fs::create_directories(out);
-    bool ok = values();
-    ok &= parsing();
+    bool ok = parsing();
     ok &= invalid();
     ok &= shown();
     ok &= tool(out);

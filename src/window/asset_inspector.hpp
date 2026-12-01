@@ -1,7 +1,7 @@
 // The Inspector's asset mode, shown while the one selection is an asset of
 // the Project panel: its name, kind and path, then, for an import or a source
 // an import names, the import's settings as autana's import_edit.py reads
-// them, read-only until P2: a validity line, a row per key under each table in
+// them, read-only: a validity line, a row per key under each table in
 // the file's order, and the scenes that use it, each a link that opens it.
 #pragma once
 

@@ -32,6 +32,15 @@ constexpr float FIELD_PADDING = 0.5F;
 // Room for one value as a field row's format writes it: DragScalar's own buffer.
 constexpr size_t FIELD_TEXT_SIZE = 64;
 
+// A field row's label in the Text face, its values to start `column` along.
+void
+field_label(const char* label, float column) {
+    const FontScope text(FontRole::Text);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine(0.0F, column - ImGui::CalcTextSize(label).x);
+}
+
 // A DragFloat with its value left-aligned: ImGui centres a drag's text, so
 // this draws it unseen and writes the value again from the frame's left. A
 // value being typed is ImGui's own text field, left-aligned already.
@@ -292,14 +301,7 @@ field_row(const char* label, float column, std::span<float> values, float speed,
     const ImGuiStyle& style = ImGui::GetStyle();
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
                         ImVec2(style.FramePadding.x * FIELD_PADDING, style.FramePadding.y * FIELD_PADDING));
-    float width = 0.0F;
-    {
-        const FontScope text(FontRole::Text);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(label);
-        width = ImGui::CalcTextSize(label).x;
-    }
-    ImGui::SameLine(0.0F, column - width);
+    field_label(label, column);
     const FontScope mono(FontRole::Mono);
     bool changed = false;
     ImGui::BeginGroup();
@@ -325,14 +327,7 @@ field_row(const char* label, float column, std::string_view value) {
     const ImGuiStyle& style = ImGui::GetStyle();
     const ImVec2 pad(style.FramePadding.x * FIELD_PADDING, style.FramePadding.y * FIELD_PADDING);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, pad);
-    float width = 0.0F;
-    {
-        const FontScope text(FontRole::Text);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(label);
-        width = ImGui::CalcTextSize(label).x;
-    }
-    ImGui::SameLine(0.0F, column - width);
+    field_label(label, column);
     const FontScope mono(FontRole::Mono);
     const bool clicked = ImGui::InvisibleButton(
         label, ImVec2(std::max(1.0F, ImGui::GetContentRegionAvail().x), ImGui::GetFrameHeight()));

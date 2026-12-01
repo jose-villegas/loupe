@@ -4,6 +4,8 @@
 #include <format>
 #include <utility>
 
+#include <nlohmann/json.hpp>
+
 #include "paths.hpp"
 #include "tools.hpp"
 
@@ -14,6 +16,8 @@ namespace loupe::project {
 namespace {
 
 constexpr const char* IMPORT_EDIT = "r3d/import_edit.py";
+
+std::string value_text(const nlohmann::ordered_json& value);
 
 // A table's rows from its JSON "keys"; throws nlohmann's errors on another shape.
 std::vector<ImportRow>
@@ -63,8 +67,7 @@ quoted(const std::string& text) {
     return out + "\"";
 }
 
-} // namespace
-
+// `value` as TOML writes it: a string quoted, a list in brackets, a table in braces.
 std::string
 value_text(const nlohmann::ordered_json& value) {
     if (value.is_string()) {
@@ -90,6 +93,8 @@ value_text(const nlohmann::ordered_json& value) {
     return value.dump();
 }
 
+} // namespace
+
 std::optional<ImportRead>
 parse_import_read(const std::string& json, std::string* why) {
     try {
@@ -112,14 +117,11 @@ parse_import_read(const std::string& json, std::string* why) {
 
 std::optional<ImportRead>
 read_import(const fs::path& import, const fs::path& folder, std::string* why) {
-    std::error_code error;
-    fs::create_directories(folder, error);
-    const fs::path json = folder / "import_read.json";
-    fs::remove(json, error);
-    if (!autana_tool(IMPORT_EDIT, {"read", utf8(import), "-o", utf8(json)}, folder / "import_edit.log", why)) {
+    const std::optional<std::string> json = autana_read(IMPORT_EDIT, "read", import, folder, why);
+    if (!json) {
         return std::nullopt;
     }
-    return parse_import_read(read_text(json), why);
+    return parse_import_read(*json, why);
 }
 
 std::optional<fs::path>
