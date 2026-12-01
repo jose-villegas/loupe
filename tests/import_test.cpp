@@ -3,8 +3,11 @@
 // keeps its rows and its refusal; JSON of another shape is refused; the import
 // an asset shows, for a source no import names and one several name; and the
 // real tool on bistro's import and on an invalid copy.
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -225,10 +228,7 @@ main(int argc, char** argv) {
     if (!dir) {
         return 2;
     }
-    const fs::path& out = *dir;
-    bool ok = parsing();
-    ok &= invalid();
-    ok &= shown();
-    ok &= tool(out);
-    return ok ? 0 : 1;
+    // Every part runs, whatever an earlier one says.
+    const std::array passed = {parsing(), invalid(), shown(), tool(*dir)};
+    return std::ranges::all_of(passed, std::identity{}) ? 0 : 1;
 }
