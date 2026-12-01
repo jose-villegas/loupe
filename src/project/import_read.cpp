@@ -17,6 +17,23 @@ namespace {
 
 constexpr const char* IMPORT_EDIT = "r3d/import_edit.py";
 
+// `text` in TOML's basic string quotes, its quotes, backslashes and control characters escaped.
+std::string
+quoted(const std::string& text) {
+    std::string out = "\"";
+    for (const char c : text) {
+        switch (c) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n"; break;
+            case '\t': out += "\\t"; break;
+            case '\r': out += "\\r"; break;
+            default: out += c;
+        }
+    }
+    return out + "\"";
+}
+
 // `value` as TOML writes it: a string quoted, a list in brackets, a table in braces.
 std::string
 value_text(const nlohmann::ordered_json& value) {
@@ -72,23 +89,6 @@ add_tables(const nlohmann::ordered_json& tables, const std::string& prefix, std:
             add_tables(items[i].at("tables"), item + ".", out);
         }
     }
-}
-
-// `text` in TOML's basic string quotes, its quotes, backslashes and control characters escaped.
-std::string
-quoted(const std::string& text) {
-    std::string out = "\"";
-    for (const char c : text) {
-        switch (c) {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\n': out += "\\n"; break;
-            case '\t': out += "\\t"; break;
-            case '\r': out += "\\r"; break;
-            default: out += c;
-        }
-    }
-    return out + "\"";
 }
 
 } // namespace
