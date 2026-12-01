@@ -171,15 +171,22 @@ constexpr std::array LINKS = {
     Link{.naming = AssetKind::Scene, .named = AssetKind::Import, .names = &scene_meshes, .links = &Asset::used_by},
 };
 
+// Each asset of kind `kind`, by path, to its place in `assets`.
+std::map<fs::path, size_t>
+indexed(const std::vector<Asset>& assets, AssetKind kind) {
+    std::map<fs::path, size_t> places;
+    for (size_t i = 0; i < assets.size(); i++) {
+        if (assets[i].kind == kind) {
+            places.emplace(assets[i].path, i);
+        }
+    }
+    return places;
+}
+
 // Makes `link` between `assets`, in the assets' order, each asset listed once.
 void
 make_link(std::vector<Asset>& assets, const Link& link) {
-    std::map<fs::path, size_t> targets;
-    for (size_t i = 0; i < assets.size(); i++) {
-        if (assets[i].kind == link.named) {
-            targets.emplace(assets[i].path, i);
-        }
-    }
+    const std::map<fs::path, size_t> targets = indexed(assets, link.named);
     for (const Asset& asset : assets) {
         if (asset.kind != link.naming) {
             continue;
