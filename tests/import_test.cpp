@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <exception>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -220,10 +221,8 @@ tool(const fs::path& out) {
     return ok;
 }
 
-} // namespace
-
 int
-main(int argc, char** argv) {
+run(int argc, char** argv) {
     const std::optional<fs::path> dir = loupe::test::out_dir(argc, argv, TEST);
     if (!dir) {
         return 2;
@@ -231,4 +230,16 @@ main(int argc, char** argv) {
     // Every part runs, whatever an earlier one says.
     const std::array passed = {parsing(), invalid(), shown(), tool(*dir)};
     return std::ranges::all_of(passed, std::identity{}) ? 0 : 1;
+}
+
+} // namespace
+
+int
+main(int argc, char** argv) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "%s: FAILED by an exception: %s\n", TEST, error.what());
+        return 1;
+    }
 }
