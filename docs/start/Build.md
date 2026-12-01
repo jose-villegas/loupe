@@ -16,3 +16,10 @@ cmake --workflow --preset default
 ```
 
 `cmake --preset default -DAUTANA_DIR=<path>` configures against another autana checkout instead of the submodule.
+
+| Option | Default | Does |
+|---|---|---|
+| `LOUPE_PACK_TOOL` | `ON` | opens a `.scene.toml` by building its pack with autana's `build_pack.py`; `OFF`, `.apak` files only, and no Python needed |
+| `LOUPE_SAMPLES` | `OFF` | installs every autana demo scene's pack as a sample for the start panel; the `release` preset turns it on |
+| `LOUPE_STORYBOARD` | `OFF` | builds `loupe-storyboard` with Dear ImGui's test engine ([Recipes](../development/Recipes.md)); the development presets turn it on, the downloads never do |
+| `LOUPE_LATIN_MODERN` | `ON` | draws the panels in Latin Modern Sans and Mono; `OFF`, in ImGui's own font |

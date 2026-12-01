@@ -1,0 +1,28 @@
+# About
+
+The build's name, and what its updates follow. The menu bar's **About** opens it;
+while an update is ready the item reads **About (update ready)**.
+
+![About with a main build ready: Check now and Restart to update](../../shots/about.png)
+
+| Control | Does |
+|---|---|
+| Off, Official releases, Main builds | what this copy's updates follow, kept in `settings.txt` ([Settings](../Settings.md)) |
+| Check now | asks the channel again |
+| Restart to update | shown once a build is ready: closes Loupe, puts the new build in and starts it |
+| Close | closes About |
+
+A local build says it does not update, and shows none of the update's controls.
+The update's line says where it stands:
+
+| State | When |
+|---|---|
+| Updates are off | updates follow nothing |
+| Not checked yet | before the first check |
+| Checking for updates | asking GitHub what the channel offers |
+| Up to date | the channel offers nothing newer than this copy |
+| Downloading | a newer build is on its way |
+| Ready | a newer build is downloaded and checked; Restart to update puts it in |
+| Failed | a check or a restart did not go through, with the reason |
+
+See also: [Download](../../start/Download.md#updates) for the channels and how a copy is swapped.

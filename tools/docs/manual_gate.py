@@ -414,6 +414,10 @@ def links(docs: Path) -> list[str]:
         for target in re.findall(r"\]\(([^)\s#]+)(?:#[^)]*)?\)", page.read_text(encoding="utf-8")):
             if re.match(r"^[a-z]+:", target):
                 continue
+            # A submodule's docs are checked where it is checked out, as CI's is.
+            submodule = re.match(r"((?:\.\./)*third_party/[^/]+)/", target)
+            if submodule and not any((page.parent / submodule.group(1)).glob("*")):
+                continue
             if not (page.parent / target).resolve().exists():
                 problems.append(f"docs/{REFERENCE}/{rel}: {target} does not exist")
     return problems

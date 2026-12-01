@@ -1,0 +1,4 @@
+# The window with no file: the start panel, its buttons and its lists.
+- name: The start panel
+  loupe.wait: 2
+- loupe.screenshot: start-panel.png

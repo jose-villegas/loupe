@@ -1,0 +1,26 @@
+# Inspector
+
+The selection's details: an object's placement and a camera's path, or a file's
+name, kind and path. It docks right of the Viewport.
+
+![The Inspector on the capybara: its placement, and nothing unsaved](../../shots/inspector.png)
+
+| Control | Does |
+|---|---|
+| position, rotation, scale | the object's placement, rotation in degrees; drag or Ctrl+click to type. Greyed for an object that may not move |
+| t (s), eye, look_at | the picked key of a camera's path: its time and its two points |
+| Add key at … s | adds a key on the curve at the shown frame's time |
+| Delete key | removes the picked key; greyed, with the reason on hover, for the first key or a two-key path |
+
+| Part | Shows |
+|---|---|
+| name and kind | the object's path in the scene and its kind |
+| Baked: locked | a baked renderer, which may not move; the reason on hover. Other objects that may not move say why beneath |
+| Path | a camera on a `.keys.toml` path: one row per key, `key 3: t = 12.000 s`; a click picks it. The eye and look_at choice says which point the Viewport's handle moves |
+| unsaved | `Unsaved changes (Ctrl+S saves)` or `No unsaved changes` |
+| status | why the last save was refused, if it was |
+| bake check | the bakes the last save re-keys |
+
+A file picked in the Project panel shows its name, kind and path instead.
+
+See also: [Edit a scene](../../editor/Edit-a-Scene.md), [Camera paths](../../editor/Camera-Paths.md).
