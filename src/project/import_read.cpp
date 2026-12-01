@@ -17,7 +17,31 @@ namespace {
 
 constexpr const char* IMPORT_EDIT = "r3d/import_edit.py";
 
-std::string value_text(const nlohmann::ordered_json& value);
+// `value` as TOML writes it: a string quoted, a list in brackets, a table in braces.
+std::string
+value_text(const nlohmann::ordered_json& value) {
+    if (value.is_string()) {
+        return quoted(value.get<std::string>());
+    }
+    if (value.is_array()) {
+        std::string out = "[";
+        for (size_t i = 0; i < value.size(); i++) {
+            out += (i > 0 ? ", " : "") + value_text(value[i]);
+        }
+        return out + "]";
+    }
+    if (value.is_object()) {
+        std::string out = "{";
+        bool first = true;
+        for (const auto& [key, held] : value.items()) {
+            out += (first ? "" : ", ") + key + " = " + value_text(held);
+            first = false;
+        }
+        return out + "}";
+    }
+    // A number as JSON writes it: a float keeps its point (300.0), an integer has none.
+    return value.dump();
+}
 
 // A table's rows from its JSON "keys"; throws nlohmann's errors on another shape.
 std::vector<ImportRow>
@@ -65,32 +89,6 @@ quoted(const std::string& text) {
         }
     }
     return out + "\"";
-}
-
-// `value` as TOML writes it: a string quoted, a list in brackets, a table in braces.
-std::string
-value_text(const nlohmann::ordered_json& value) {
-    if (value.is_string()) {
-        return quoted(value.get<std::string>());
-    }
-    if (value.is_array()) {
-        std::string out = "[";
-        for (size_t i = 0; i < value.size(); i++) {
-            out += (i > 0 ? ", " : "") + value_text(value[i]);
-        }
-        return out + "]";
-    }
-    if (value.is_object()) {
-        std::string out = "{";
-        bool first = true;
-        for (const auto& [key, held] : value.items()) {
-            out += (first ? "" : ", ") + key + " = " + value_text(held);
-            first = false;
-        }
-        return out + "}";
-    }
-    // A number as JSON writes it: a float keeps its point (300.0), an integer has none.
-    return value.dump();
 }
 
 } // namespace

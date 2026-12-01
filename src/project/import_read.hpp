@@ -19,11 +19,11 @@ struct ImportRow {
     int line = 0;
 };
 
-// A table of the file, each value as TOML writes it (a string quoted, a list
-// in brackets, a table in braces), in the file's order: its dotted name (`geometry.simplify`),
+// A table of the file, in the file's order: its dotted name (`geometry.simplify`),
 // empty for the keys before the first table; an array of tables' items each
 // one table, `variants[0]`, their own tables named from it (`variants[0].fit`).
-// Its line is its header's, or that of the key that opens it.
+// Its line is its header's, or that of the key that opens it. Each row's value
+// is as TOML writes it: a string quoted, a list in brackets, a table in braces.
 struct ImportTable {
     std::string name;
     int line = 0;
