@@ -26,6 +26,10 @@ file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/include_dirs.txt"
      CONTENT "$<JOIN:$<TARGET_PROPERTY:loupe_core,INCLUDE_DIRECTORIES>,\n>\n")
 add_test(NAME include_gate COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DAUTANA_DIR=${AUTANA_DIR}"
          "-DINCLUDE_DIRS=${CMAKE_BINARY_DIR}/include_dirs.txt" -P "${CMAKE_CURRENT_SOURCE_DIR}/include_gate.cmake")
+# Every window, menu item, control, key, asset kind, setting and flag the source
+# has, a page or row in docs/, and no row for one it no longer has.
+add_test(NAME manual_complete COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/docs/manual_gate.py"
+                                      "${PROJECT_SOURCE_DIR}")
 
 # loupe on SCENE and autana's scene_viewer.sh on sponza's .scene.toml, same arguments; ARGS are |-separated.
 function(parity name scene args)
