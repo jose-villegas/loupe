@@ -231,6 +231,11 @@ add_test(NAME library COMMAND library_test "${CMAKE_CURRENT_BINARY_DIR}/library"
 add_executable(project_test project_test.cpp)
 target_link_libraries(project_test PRIVATE loupe_core)
 add_test(NAME project COMMAND project_test "${CMAKE_CURRENT_BINARY_DIR}/project")
+
+add_executable(import_test import_test.cpp)
+target_link_libraries(import_test PRIVATE loupe_core)
+add_test(NAME import_settings COMMAND import_test "${CMAKE_CURRENT_BINARY_DIR}/import")
+
 add_executable(watcher_test watcher_test.cpp)
 target_link_libraries(watcher_test PRIVATE loupe_core)
 add_test(NAME project_watch COMMAND watcher_test "${CMAKE_CURRENT_BINARY_DIR}/project_watch")

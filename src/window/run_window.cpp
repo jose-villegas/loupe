@@ -24,6 +24,7 @@
 #include "tools.hpp"
 #include "update/update.hpp"
 #include "version.hpp"
+#include "window/asset_inspector.hpp"
 #include "window/console.hpp"
 #include "window/editor.hpp"
 #include "window/files.hpp"
@@ -44,6 +45,8 @@ constexpr const char TITLE[] = "loupe";
 constexpr const char FRAME_BMP[] = "frame.bmp";
 constexpr const char ENGINE_OUT_SUFFIX[] = ".console";
 constexpr const char ENGINE[] = "autana";
+// Where the Inspector reads imports, under the scratch folder: import_edit.py's log and JSON.
+constexpr const char IMPORT_READS[] = "imports";
 // Where an unscripted window keeps its log, in the settings folder.
 constexpr const char LOG_FILE[] = "loupe.log";
 // The Console's size when it first opens over the start panel, undocked.
@@ -268,6 +271,23 @@ draw_project_panel(window::ProjectView& view, window::Editor* editor) {
     }
     ImGui::End();
     return ask.open;
+}
+
+// The one Inspector, its mode the selection's: the asset selected in `view`
+// (its import read into `folder`), or `editor`'s object. The scene a Used by
+// link asked to open, if any.
+std::optional<std::filesystem::path>
+draw_inspector_panel(window::ProjectView& view, window::Editor* editor, const std::filesystem::path& folder) {
+    std::optional<std::filesystem::path> open;
+    if (ImGui::Begin(window::title::INSPECTOR.data())) {
+        if (!view.selected.empty()) {
+            open = window::draw_asset_inspector(view, folder);
+        } else if (editor != nullptr) {
+            window::draw_inspector(*editor);
+        }
+    }
+    ImGui::End();
+    return open;
 }
 
 // The window's state between ticks: the open project and its scene, or the start panel's.
@@ -533,14 +553,10 @@ Window::draw_selection_panels(const std::string& object_before) {
         || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
         view.selected.clear();
     }
-    if (ImGui::Begin(window::title::INSPECTOR.data())) {
-        if (!view.selected.empty()) {
-            window::draw_asset_inspector(view);
-        } else if (editor != nullptr) {
-            window::draw_inspector(*editor);
-        }
+    if (std::optional<std::filesystem::path> scene =
+            draw_inspector_panel(view, editor, scratch_.path() / IMPORT_READS)) {
+        open_asset_ = std::move(scene);
     }
-    ImGui::End();
 }
 
 void
