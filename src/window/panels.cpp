@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <format>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "imgui.h"
@@ -317,6 +318,36 @@ field_row(const char* label, float column, std::span<float> values, float speed,
     ImGui::EndGroup();
     ImGui::PopStyleVar();
     return changed;
+}
+
+bool
+field_row(const char* label, float column, std::string_view value) {
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const ImVec2 pad(style.FramePadding.x * FIELD_PADDING, style.FramePadding.y * FIELD_PADDING);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, pad);
+    float width = 0.0F;
+    {
+        const FontScope text(FontRole::Text);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(label);
+        width = ImGui::CalcTextSize(label).x;
+    }
+    ImGui::SameLine(0.0F, column - width);
+    const FontScope mono(FontRole::Mono);
+    const float room = std::max(1.0F, ImGui::GetContentRegionAvail().x);
+    const float wrap = std::max(1.0F, room - (2 * pad.x));
+    const char* end = value.data() + value.size();
+    const ImVec2 text = ImGui::CalcTextSize(value.data(), end, false, wrap);
+    const bool clicked = ImGui::InvisibleButton(label, ImVec2(room, text.y + (2 * pad.y)));
+    const ImVec2 min = ImGui::GetItemRectMin();
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    list->AddRectFilled(min, ImGui::GetItemRectMax(),
+                        ImGui::GetColorU32(ImGui::IsItemHovered() ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg),
+                        style.FrameRounding);
+    list->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(min.x + pad.x, min.y + pad.y),
+                  ImGui::GetColorU32(ImGuiCol_TextDisabled), value.data(), end, wrap);
+    ImGui::PopStyleVar();
+    return clicked;
 }
 
 void

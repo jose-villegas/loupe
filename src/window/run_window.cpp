@@ -24,6 +24,7 @@
 #include "tools.hpp"
 #include "update/update.hpp"
 #include "version.hpp"
+#include "window/asset_inspector.hpp"
 #include "window/console.hpp"
 #include "window/editor.hpp"
 #include "window/files.hpp"
@@ -44,6 +45,8 @@ constexpr const char TITLE[] = "loupe";
 constexpr const char FRAME_BMP[] = "frame.bmp";
 constexpr const char ENGINE_OUT_SUFFIX[] = ".console";
 constexpr const char ENGINE[] = "autana";
+// Where the Inspector reads imports, under the scratch folder: import_edit.py's log and JSON.
+constexpr const char IMPORT_READS[] = "imports";
 // Where an unscripted window keeps its log, in the settings folder.
 constexpr const char LOG_FILE[] = "loupe.log";
 // The Console's size when it first opens over the start panel, undocked.
@@ -531,9 +534,13 @@ Window::draw_selection_panels(const std::string& object_before) {
         || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
         view.selected.clear();
     }
+    // One Inspector, its mode the selection's: an asset's settings, or an object's placement.
     if (ImGui::Begin(window::title::INSPECTOR.data())) {
         if (!view.selected.empty()) {
-            window::draw_asset_inspector(view);
+            if (std::optional<std::filesystem::path> scene =
+                    window::draw_asset_inspector(view, scratch_.path() / IMPORT_READS)) {
+                open_asset_ = std::move(scene);
+            }
         } else if (editor != nullptr) {
             window::draw_inspector(*editor);
         }

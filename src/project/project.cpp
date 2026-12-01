@@ -49,6 +49,10 @@ constexpr std::array PROJECT_KEYS = {NAME_KEY, ROOTS_KEY, AUTANA_KEY};
 // An import's table and key naming its source.
 constexpr std::string_view SOURCE_TABLE = "source";
 constexpr std::string_view SOURCE_PATH_KEY = "path";
+// A scene's objects, the renderers whose mesh names an import, and that key.
+constexpr std::string_view OBJECTS_KEY = "objects";
+constexpr std::array<std::string_view, 2> RENDERERS = {"mesh_renderer", "skinned_renderer"};
+constexpr std::string_view MESH_KEY = "mesh";
 
 // `path` made absolute against `base` and normal, without a trailing separator.
 fs::path
@@ -157,6 +161,53 @@ link_imports(std::vector<Asset>& assets) {
     }
 }
 
+// The imports a scene's mesh and skinned renderers name, from its own folder,
+// each once; none when it does not parse.
+std::vector<fs::path>
+scene_meshes(const fs::path& scene) {
+    std::string why;
+    const std::optional<toml::table> table = parse_file(scene, &why);
+    std::vector<fs::path> meshes;
+    const toml::array* objects = table ? (*table)[OBJECTS_KEY].as_array() : nullptr;
+    if (objects == nullptr) {
+        return meshes;
+    }
+    for (const toml::node& object : *objects) {
+        for (const std::string_view renderer : RENDERERS) {
+            const std::optional<std::string> mesh = object.at_path(renderer)[MESH_KEY].value<std::string>();
+            if (!mesh) {
+                continue;
+            }
+            fs::path path = resolved(scene.parent_path(), from_utf8(*mesh));
+            if (std::ranges::find(meshes, path) == meshes.end()) {
+                meshes.push_back(std::move(path));
+            }
+        }
+    }
+    return meshes;
+}
+
+// Links each import to the scenes that use it.
+void
+link_scenes(std::vector<Asset>& assets) {
+    std::map<fs::path, size_t> imports;
+    for (size_t i = 0; i < assets.size(); i++) {
+        if (assets[i].kind == AssetKind::Import) {
+            imports.emplace(assets[i].path, i);
+        }
+    }
+    for (const Asset& asset : assets) {
+        if (asset.kind != AssetKind::Scene) {
+            continue;
+        }
+        for (const fs::path& mesh : scene_meshes(asset.path)) {
+            if (const auto found = imports.find(mesh); found != imports.end()) {
+                assets[found->second].used_by.push_back(asset.path);
+            }
+        }
+    }
+}
+
 // Every file under `root`, by folder then name.
 std::vector<Asset>
 files_under(const fs::path& root, size_t index) {
@@ -168,7 +219,7 @@ files_under(const fs::path& root, size_t index) {
             it.disable_recursion_pending();
         } else if (it->is_regular_file(error)) {
             const fs::path path = it->path().lexically_normal();
-            found.push_back({.path = path, .root = index, .kind = kind_of(path), .imports = {}});
+            found.push_back({.path = path, .root = index, .kind = kind_of(path), .imports = {}, .used_by = {}});
         }
     }
     std::ranges::sort(found, [](const Asset& a, const Asset& b) {
@@ -317,6 +368,7 @@ scan(const Project& project) {
         assets.insert(assets.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
     }
     link_imports(assets);
+    link_scenes(assets);
     return assets;
 }
 
