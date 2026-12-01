@@ -10,6 +10,7 @@
 #include <format>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -216,13 +217,11 @@ console_shows_the_sinks_lines() {
 
 int
 main(int argc, char** argv) {
-    if (argc != 2) {
-        std::fprintf(stderr, "usage: %s OUT_DIR\n", TEST);
+    const std::optional<fs::path> dir = loupe::test::out_dir(argc, argv, TEST);
+    if (!dir) {
         return 2;
     }
-    const fs::path out = fs::absolute(argv[1]);
-    fs::remove_all(out);
-    fs::create_directories(out);
+    const fs::path& out = *dir;
     bool ok = ring_keeps_the_latest();
     ok &= sink_orders_and_bounds();
     ok &= levels_from_words();

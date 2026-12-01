@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -46,6 +47,20 @@ lines(const std::string& text) {
 inline void
 write_file(const std::filesystem::path& path, const std::string& text) {
     std::ofstream(path, std::ios::binary) << text;
+}
+
+// The folder a test given OUT_DIR as its one argument writes into, absolute,
+// emptied and made; none, with its usage said on stderr, for other arguments.
+inline std::optional<std::filesystem::path>
+out_dir(int argc, char** argv, const char* test) {
+    if (argc != 2) {
+        std::fprintf(stderr, "usage: %s OUT_DIR\n", test);
+        return std::nullopt;
+    }
+    std::filesystem::path out = std::filesystem::absolute(argv[1]);
+    std::filesystem::remove_all(out);
+    std::filesystem::create_directories(out);
+    return out;
 }
 
 } // namespace loupe::test

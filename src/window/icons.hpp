@@ -36,6 +36,11 @@ constexpr const char STEP_BACK[] = ICON_LC_STEP_BACK;
 constexpr const char STEP_FORWARD[] = ICON_LC_STEP_FORWARD;
 constexpr const char ADD[] = ICON_LC_PLUS;
 constexpr const char DELETE[] = ICON_LC_TRASH_2;
+// The Inspector's validity line for an import: accepted, or refused.
+constexpr const char VALID[] = ICON_LC_CIRCLE_CHECK;
+constexpr const char INVALID[] = ICON_LC_CIRCLE_ALERT;
+// Its note that the settings are read-only.
+constexpr const char READ_ONLY[] = ICON_LC_LOCK;
 
 // The Project panel's icon for a file of `kind`.
 constexpr const char*

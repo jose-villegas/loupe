@@ -1,8 +1,9 @@
 // Projects: a loupe.project.toml read (relative roots, a root outside its
 // folder, the checkout) and refused (an unknown key, a missing root, a wrong
-// type); every kind from its file name; a scan's order, and a source linked to
-// the imports that name it; an untitled project kept in the settings folder;
-// Save Project As; and the checkout a project names running autana's tools.
+// type); every kind from its file name; a scan's order, a source linked to
+// the imports that name it, and an import to the scenes that use it; an
+// untitled project kept in the settings folder; Save Project As; and the
+// checkout a project names running autana's tools.
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -126,11 +127,18 @@ bool
 scanning(const fs::path& out) {
     const fs::path assets = out / "scan" / "assets";
     const fs::path outside = out / "scan" / "outside";
-    put(assets / "b" / "town.scene.toml", "");
+    put(assets / "b" / "town.scene.toml",
+        "[[objects]]\nname = \"m\"\n[objects.mesh_renderer]\nmesh = \"../a/mesh.import.toml\"\n"
+        "[[objects]]\nname = \"s\"\n[objects.skinned_renderer]\nmesh = \"../a/far.import.toml\"\n");
+    put(assets / "b" / "village.scene.toml",
+        "[[objects]]\nname = \"m\"\n[objects.mesh_renderer]\nmesh = \"../a/mesh.import.toml\"\n"
+        "[[objects]]\nname = \"again\"\n[objects.mesh_renderer]\nmesh = \"../a/mesh.import.toml\"\n");
+    put(assets / "b" / "broken.scene.toml", "[[objects\n");
     put(assets / "b" / "far.glb", "");
     put(assets / "a" / "mesh.obj", "");
     put(assets / "a" / "mesh.import.toml", "[source]\npath = \"mesh.obj\"\ncredit = \"x\"\n");
     put(assets / "a" / "far.import.toml", "[source]\npath = \"../b/far.glb\"\n");
+    put(assets / "a" / "mesh_lite.import.toml", "[source]\npath = \"mesh.obj\"\n");
     put(assets / "a" / "broken.import.toml", "[source\n");
     put(assets / "a" / "Wall.png", "");
     put(assets / "top.apak", "");
@@ -153,8 +161,11 @@ scanning(const fs::path& out) {
         assets / "a" / "far.import.toml",
         assets / "a" / "mesh.import.toml",
         assets / "a" / "mesh.obj",
+        assets / "a" / "mesh_lite.import.toml",
+        assets / "b" / "broken.scene.toml",
         assets / "b" / "far.glb",
         assets / "b" / "town.scene.toml",
+        assets / "b" / "village.scene.toml",
         outside / "run.framerec",
     };
     bool ok = check(
@@ -167,9 +178,21 @@ scanning(const fs::path& out) {
                                     [&path](const loupe::project::Asset& asset) { return same(asset.path, path); });
     };
     const auto mesh = find(assets / "a" / "mesh.obj");
-    ok &= check(mesh != assets_found.end() && mesh->kind == AssetKind::Source && mesh->imports.size() == 1
-                    && same(mesh->imports[0], assets / "a" / "mesh.import.toml"),
-                "a source lists the import that names it");
+    ok &= check(mesh != assets_found.end() && mesh->kind == AssetKind::Source && mesh->imports.size() == 2
+                    && same(mesh->imports[0], assets / "a" / "mesh.import.toml")
+                    && same(mesh->imports[1], assets / "a" / "mesh_lite.import.toml"),
+                "a source lists every import that names it, by path");
+    const auto import = find(assets / "a" / "mesh.import.toml");
+    ok &= check(import != assets_found.end() && import->used_by.size() == 2
+                    && same(import->used_by[0], assets / "b" / "town.scene.toml")
+                    && same(import->used_by[1], assets / "b" / "village.scene.toml"),
+                "an import lists each scene whose mesh renderers name it once, by path");
+    const auto skinned = find(assets / "a" / "far.import.toml");
+    ok &= check(skinned != assets_found.end() && skinned->used_by.size() == 1
+                    && same(skinned->used_by[0], assets / "b" / "town.scene.toml"),
+                "and those whose skinned renderers do");
+    const auto lite = find(assets / "a" / "mesh_lite.import.toml");
+    ok &= check(lite != assets_found.end() && lite->used_by.empty(), "an import no scene names is used by none");
     const auto far = find(assets / "b" / "far.glb");
     ok &= check(far != assets_found.end() && far->imports.size() == 1
                     && same(far->imports[0], assets / "a" / "far.import.toml"),

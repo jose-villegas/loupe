@@ -13,9 +13,8 @@ namespace loupe::window {
 
 namespace {
 
-// Warnings and errors, in the colours editors give them.
+// Warnings, in the colour editors give them; errors in ERROR_COLOUR.
 constexpr ImVec4 WARNING_COLOUR(1.0F, 0.8F, 0.35F, 1.0F);
-constexpr ImVec4 ERROR_COLOUR(1.0F, 0.42F, 0.4F, 1.0F);
 
 const char*
 level_word(log::Level level) {

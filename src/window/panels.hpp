@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "engine/frames.hpp"
@@ -15,6 +16,9 @@
 #include "window/frame_texture.hpp"
 
 namespace loupe::window {
+
+// Errors, in the colour editors give them: the Console's error lines, an import's refusal.
+inline constexpr ImVec4 ERROR_COLOUR(1.0F, 0.42F, 0.4F, 1.0F);
 
 struct Timeline {
     bool playing = false;
@@ -83,6 +87,10 @@ float field_column(std::span<const char* const> labels);
 // sharing the rest of the panel's width. Laid out and named as
 // DragFloatN(label) lays out and names its values. True when a value changed.
 bool field_row(const char* label, float column, std::span<float> values, float speed, const char* format);
+// A read-only row: `label` as above, then `value` greyed in Mono on one line,
+// cut with an ellipsis where it does not fit, in a frame across the rest of
+// the panel's width: an item named `label`. True when it was clicked.
+bool field_row(const char* label, float column, std::string_view value);
 
 // Where draw_frame put the frame, in screen pixels.
 struct FrameRect {
