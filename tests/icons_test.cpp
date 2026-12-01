@@ -1,8 +1,10 @@
 // The icons load_fonts() merges in: every codepoint IconsLucide.h names is in
 // every role's face, so the pinned font and header agree and no icon a panel
 // draws falls back to a missing glyph; every asset kind's icon is one of them;
-// and a window's title keeps its name as its ID.
+// a window's title keeps its name as its ID; and an icon is a letter of the
+// text, its em the face's and its middle on the capitals' middle, at any size.
 #include <charconv>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <exception>
@@ -11,12 +13,27 @@
 #include <string_view>
 #include <system_error>
 
+#include "IconsLucide.h"
 #include "checks.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "project/project.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
+
+// stb_truetype, as ImGui reads fonts, for the faces' own metrics: static and
+// in its own namespace, as ImGui's copy is, since imgui_internal.h names its
+// rectangle packer. The C headers it includes come first, outside it.
+#include <assert.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+namespace stb {
+#define STBTT_STATIC
+#define STB_TRUETYPE_IMPLEMENTATION
+#include "imstb_truetype.h"
+} // namespace stb
 
 namespace {
 
@@ -27,6 +44,21 @@ constexpr const char DEFINE[] = "#define ICON_LC_";
 constexpr const char CODEPOINT[] = "// U+";
 
 const loupe::test::Checks check{"icons"};
+
+// The letter the capitals' middle is measured on, flat at both ends.
+constexpr ImWchar CAPITAL = 'H';
+// Lucide's square: an outline centred in its em box, so its middle is the box's.
+constexpr const char SQUARE[] = ICON_LC_SQUARE;
+// The sizes a face is measured at, as multiples of its own: the UI scales.
+constexpr float SCALES[] = {1.0F, 1.5F, 2.0F};
+// How far an icon's middle may sit from the capitals', in pixels: half a
+// pixel each for ImGui snapping the icons' offset to whole pixels and for the
+// two glyph boxes, which are whole pixels around their ink.
+constexpr float HALF_PIXEL = 0.5F;
+constexpr float CENTRE_SLACK = 3 * HALF_PIXEL;
+// How far an icon's advance may be from the face's em, in pixels: an advance
+// is not rounded, so only float error.
+constexpr float EM_SLACK = 0.01F;
 
 // Whether every face holds `codepoint`.
 bool
@@ -97,6 +129,55 @@ titles() {
     return ok;
 }
 
+// `face`'s em in pixels at `size`: ImGui sizes a font by its ascent less its
+// descent, so the em is that size times the units per em over that span.
+float
+em_pixels(const ImFont* face, float size) {
+    const ImFontConfig* source = face->Sources[0];
+    const auto* data = static_cast<const unsigned char*>(source->FontData);
+    stb::stbtt_fontinfo info;
+    if (stb::stbtt_InitFont(&info, data, stb::stbtt_GetFontOffsetForIndex(data, static_cast<int>(source->FontNo)))
+        == 0) {
+        return 0.0F;
+    }
+    return size * stb::stbtt_ScaleForPixelHeight(&info, 1.0F) / stb::stbtt_ScaleForMappingEmToPixels(&info, 1.0F)
+           * source->ExtraSizeScale;
+}
+
+// The middle of `glyph`'s box, down from the line's top.
+float
+middle(const ImFontGlyph* glyph) {
+    return (glyph->Y0 + glyph->Y1) / 2.0F;
+}
+
+// In every face at every scale, the square's middle is H's, within the slack, and
+// its advance, Lucide's em, is the face's em.
+bool
+icon_metrics() {
+    bool ok = true;
+    const ImVector<ImFont*>& faces = ImGui::GetIO().Fonts->Fonts;
+    for (int i = 0; i < faces.Size; i++) {
+        ImFont* face = faces[i];
+        for (const float scale : SCALES) {
+            const float size = face->LegacySize * scale;
+            ImFontBaked* baked = face->GetFontBaked(size);
+            const ImFontGlyph* capital = baked->FindGlyph(CAPITAL);
+            unsigned int square = 0;
+            ImTextCharFromUtf8(&square, SQUARE, nullptr);
+            const ImFontGlyph* icon = baked->FindGlyph(static_cast<ImWchar>(square));
+            const std::string at = "face " + std::to_string(i) + " at " + std::to_string(baked->Size) + " px: ";
+            const float off = middle(icon) - middle(capital);
+            ok &= check(std::fabs(off) <= CENTRE_SLACK,
+                        at + "the icon's middle is " + std::to_string(off) + " px from the capitals'");
+            const float em = em_pixels(face, baked->Size);
+            ok &= check(std::fabs(icon->AdvanceX - em) <= EM_SLACK, at + "the icon's em is "
+                                                                        + std::to_string(icon->AdvanceX)
+                                                                        + " px, the face's " + std::to_string(em));
+        }
+    }
+    return ok;
+}
+
 // The checks on the header at argv[1].
 int
 run(int argc, char** argv) {
@@ -112,6 +193,7 @@ run(int argc, char** argv) {
     ok &= header_icons(header);
     ok &= kind_icons();
     ok &= titles();
+    ok &= icon_metrics();
     ImGui::DestroyContext();
     return ok ? 0 : 1;
 }
