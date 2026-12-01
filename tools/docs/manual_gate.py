@@ -11,7 +11,7 @@ hand:
 | menu | MenuItem and BeginMenu inside the menu bar |
 | control | every call of a function that takes `const char* label`, as imgui.h and src/window's headers declare them |
 | key | every ImGuiKey chord under src/ |
-| mouse | every IsMouse*(ImGuiMouseButton_*) and IsItemClicked, the wheel and the right-click menu |
+| mouse | every IsMouse*(ImGuiMouseButton_*) and IsItemClicked, the wheel and the right-click menus |
 | kind | kind_name(), the suffix table and icon::of() |
 | setting, file, project key | settings.txt's *_KEY= lines, the *_FILE and *_DIR names, PROJECT_KEYS |
 | flag, storyboard flag | every literal options.cpp and loupe-storyboard's main.cpp hold that is a flag |
@@ -21,7 +21,10 @@ hand:
 
 A control whose label the gate cannot read, such as a name from the scene,
 is a gap unless its call is marked `// manual: data` on its line or the one
-before. Which window page a control's row is on is not checked.
+before; so is a mouse query the gate cannot name. A label with a literal on
+one side and data on the other counts only the literal. Which window page a
+control's row is on is not checked, and SeparatorText headings are layout,
+not controls.
 
 The docs side is read from tables: a table whose first header cell names a
 kind (Item, Control, Keys, Mouse, Kind, Setting, File, Key, Flag, State,
@@ -84,7 +87,8 @@ CHORD = re.compile(r"((?:ImGuiMod_\w+\s*\|\s*)*)ImGuiKey_(\w+)")
 MENU_TOKENS = re.compile(r"ImGui::(BeginMenuBar|EndMenuBar|BeginMenu|EndMenu|MenuItemEx|MenuItem)\(")
 # A mouse button as a gesture's name starts: the left button is the plain one.
 BUTTONS = {"Left": "", "Right": "right ", "Middle": "middle "}
-GESTURES = {"Clicked": "click", "DoubleClicked": "double-click", "Down": "drag"}
+GESTURES = {"Clicked": "click", "DoubleClicked": "double-click", "Down": "drag", "Dragging": "drag", "Released": "release"}
+UNREAD = f"a control whose label the gate cannot read; give it one, or mark it {DATA_MARK!r}"
 
 
 @dataclass
@@ -226,9 +230,12 @@ def scan_window_code(
         elif token == "EndMenu":
             stack.pop()
         else:
-            for text_of in candidates(arguments(text, m.end()), consts, names):
+            texts = candidates(arguments(text, m.end()), consts, names)
+            for text_of in texts:
                 item = label(text_of)
                 pieces.add("menu" if in_bar else "control", " > ".join([*stack, item]) if in_bar else item, where)
+            if not texts and not marked(text, m.start()):
+                unread.append(f"{where}: {UNREAD}")
     # Controls: every labelled call but a definition, which starts its line.
     found = [m for m in calls.finditer(text) if m.start() > 0 and text[m.start() - 1] != "\n"]
     for n, m in enumerate(found):
@@ -259,11 +266,16 @@ def scan_window_code(
             for s in shown:
                 pieces.add("control", s, where)
         elif not marked(text, m.start()):
-            unread.append(f"{where}: a control whose label the gate cannot read; give it one, or mark it {DATA_MARK!r}")
-    # Mouse.
-    for m in re.finditer(r"IsMouse(Clicked|DoubleClicked|Down)\(ImGuiMouseButton_(\w+)", text):
-        pieces.add("mouse", BUTTONS[m.group(2)] + GESTURES[m.group(1)], f"{file}:{line_of(text, m.start())}")
-    for pattern, gesture in ((r"IsItemClicked\(\)", "click"), (r"\.MouseWheel\b", "wheel"), (r"BeginPopupContextItem\(", "right click")):
+            unread.append(f"{where}: {UNREAD}")
+    # Mouse: every button query; one whose gesture the gate cannot name is a gap.
+    for m in re.finditer(r"IsMouse(\w+)\(ImGuiMouseButton_(\w+)|IsItemClicked\((?:ImGuiMouseButton_(\w+))?\)", text):
+        verb, button = ("Clicked", m.group(3) or "Left") if m.group(1) is None else (m.group(1), m.group(2))
+        where = f"{file}:{line_of(text, m.start())}"
+        if verb in GESTURES and button in BUTTONS:
+            pieces.add("mouse", BUTTONS[button] + GESTURES[verb], where)
+        else:
+            unread.append(f"{where}: a mouse gesture the gate cannot name; add it to GESTURES or BUTTONS")
+    for pattern, gesture in ((r"\.MouseWheel\b", "wheel"), (r"BeginPopupContext\w+\(", "right click")):
         for m in re.finditer(pattern, text):
             pieces.add("mouse", gesture, f"{file}:{line_of(text, m.start())}")
     return unread
@@ -310,12 +322,12 @@ def scan(root: Path) -> tuple[Pieces, dict[str, dict[str, list[str]]], list[str]
     # The program's own sources: loupe-storyboard drives the window, it is not a part of it.
     app = {f: t for f, t in sources.items() if not f.startswith("src/storyboard/")}
     arrs = arrays(sources)
-    calls = label_calls(
-        read("third_party/imgui/imgui.h"), [t for f, t in app.items() if f.startswith("src/window/") and f.endswith(".hpp")]
-    )
+    if not (root / "third_party/imgui/imgui.h").is_file():
+        raise SystemExit("third_party/imgui is not checked out: the gate reads its widgets from imgui.h")
+    calls = label_calls(read("third_party/imgui/imgui.h"), [t for f, t in app.items() if f.endswith(".hpp")])
     unread = []
     for file, text in app.items():
-        if file.startswith("src/window/") and file.endswith(".cpp"):
+        if file.endswith(".cpp"):
             unread += scan_window_code(file, text, names, arrs, calls, pieces)
         scan_keys(file, text, pieces)
 
@@ -561,6 +573,8 @@ void panel() {
     if (ImGui::IsKeyPressed(ImGuiKey_W, false) && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) {}
     if (ImGui::IsMouseDown(ImGuiMouseButton_Right) && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {}
     ImGui::Begin("Spinner");
+    ImGui::MenuItem(recent.c_str());
+    if (ImGui::IsMouseReleased(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_X1)) {}
 }
 '''
     arrs = arrays({"a": 'constexpr std::array<F, 2> FIELDS = {{{.name = "position"}, {.name = "scale"}}};\n'
@@ -574,7 +588,7 @@ void panel() {
         "control": {"Copy line", "Pause", "Play", "frame", "Add key at … s", "Record", "eye", "Filter",
                     "position", "scale", "t (s)"},
         "key": {"Ctrl+Shift+C", "W", "Ctrl+Z"},
-        "mouse": {"right drag", "double-click"},
+        "mouse": {"right drag", "double-click", "release"},
     }
     failed = 0
     for kind, want in expect.items():
@@ -582,8 +596,9 @@ void panel() {
         if got != want:
             print(f"self-test {kind}: got {sorted(got)}, want {sorted(want)}")
             failed = 1
-    if len(unread) != 1 or ":40:" not in unread[0]:
-        print(f"self-test: the one unmarked unread label is line 40's, got {unread}")
+    lines = sorted(int(u.split(":")[1]) for u in unread)
+    if lines != [40, 44, 45]:
+        print(f"self-test: the unread are line 40's button, 44's menu item and 45's X1 click, got {unread}")
         failed = 1
     table = "| Flag | Does |\n|---|---|\n| `--frames N`, `--dt MS` | x |\n| `-o out.bmp` | y |\n"
     flags = [p for _, _, rows in tables(table) for row in rows for p in named("flag", row[0])]
