@@ -193,11 +193,14 @@ graph TB
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   subgraph LoupeLoupeC_project["\`project\`"]
     LoupeLoupeC_project.M_project@{ shape: rectangle, label: "project" }
+    LoupeLoupeC_project.M_import_read@{ shape: rectangle, label: "import_read" }
     LoupeLoupeC_project.M_watcher@{ shape: rectangle, label: "watcher" }
   end
   LoupeLoupeC_log@{ shape: rectangle, label: "log" }
   LoupeLoupeC_src -.-> LoupeLoupeC_project.M_project
+  LoupeLoupeC_window -.-> LoupeLoupeC_project.M_import_read
   LoupeLoupeC_window -.-> LoupeLoupeC_project.M_watcher
+  LoupeLoupeC_project.M_import_read -.-> LoupeLoupeC_src
   LoupeLoupeC_project.M_project -.-> LoupeLoupeC_src
   LoupeLoupeC_project.M_watcher -.-> LoupeLoupeC_log
   LoupeLoupeC_project.M_watcher -.-> LoupeLoupeC_src
@@ -293,6 +296,7 @@ graph TB
   LoupeLoupeC_storyboard@{ shape: rectangle, label: "storyboard" }
   subgraph LoupeLoupeC_window["\`window\`"]
     LoupeLoupeC_window.M_run_window@{ shape: rectangle, label: "run_window" }
+    LoupeLoupeC_window.M_asset_inspector@{ shape: rectangle, label: "asset_inspector" }
     LoupeLoupeC_window.M_console@{ shape: rectangle, label: "console" }
     LoupeLoupeC_window.M_editor@{ shape: rectangle, label: "editor" }
     LoupeLoupeC_window.M_files@{ shape: rectangle, label: "files" }
@@ -312,6 +316,8 @@ graph TB
   LoupeLoupeC_log@{ shape: rectangle, label: "log" }
   LoupeLoupeC_src -.-> LoupeLoupeC_window.M_run_window
   LoupeLoupeC_storyboard -.-> LoupeLoupeC_window.M_run_window
+  LoupeLoupeC_window.M_asset_inspector -.-> LoupeLoupeC_window.M_project_panel
+  LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_asset_inspector
   LoupeLoupeC_window.M_console -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_console
   LoupeLoupeC_window.M_editor -.-> LoupeLoupeC_window.M_path_editor
@@ -324,7 +330,6 @@ graph TB
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_observer
   LoupeLoupeC_window.M_path_editor -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_project_panel -.-> LoupeLoupeC_window.M_panels
-  LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_project_panel
   LoupeLoupeC_window.M_files -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_frame_texture -.-> LoupeLoupeC_engine
   LoupeLoupeC_window.M_gpu -.-> LoupeLoupeC_log

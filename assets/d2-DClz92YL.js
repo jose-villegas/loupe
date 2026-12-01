@@ -317,6 +317,9 @@ LoupeLoupeC_project: {
   M_project: {
     label: "project"
   }
+  M_import_read: {
+    label: "import_read"
+  }
   M_watcher: {
     label: "watcher"
   }
@@ -326,7 +329,9 @@ LoupeLoupeC_log: {
 }
 
 LoupeLoupeC_src -> LoupeLoupeC_project.M_project
+LoupeLoupeC_window -> LoupeLoupeC_project.M_import_read
 LoupeLoupeC_window -> LoupeLoupeC_project.M_watcher
+LoupeLoupeC_project.M_import_read -> LoupeLoupeC_src
 LoupeLoupeC_project.M_project -> LoupeLoupeC_src
 LoupeLoupeC_project.M_watcher -> LoupeLoupeC_log
 LoupeLoupeC_project.M_watcher -> LoupeLoupeC_src
@@ -489,6 +494,9 @@ LoupeLoupeC_window: {
   M_run_window: {
     label: "run_window"
   }
+  M_asset_inspector: {
+    label: "asset_inspector"
+  }
   M_console: {
     label: "console"
   }
@@ -541,6 +549,8 @@ LoupeLoupeC_log: {
 
 LoupeLoupeC_src -> LoupeLoupeC_window.M_run_window
 LoupeLoupeC_storyboard -> LoupeLoupeC_window.M_run_window
+LoupeLoupeC_window.M_asset_inspector -> LoupeLoupeC_window.M_project_panel
+LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_asset_inspector
 LoupeLoupeC_window.M_console -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_console
 LoupeLoupeC_window.M_editor -> LoupeLoupeC_window.M_path_editor
@@ -553,7 +563,6 @@ LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_icons
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_observer
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_panels
-LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_project_panel
 LoupeLoupeC_window.M_files -> LoupeLoupeC_src
 LoupeLoupeC_window.M_frame_texture -> LoupeLoupeC_engine
 LoupeLoupeC_window.M_gpu -> LoupeLoupeC_log
