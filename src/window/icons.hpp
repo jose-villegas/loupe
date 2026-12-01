@@ -66,6 +66,9 @@ constexpr const char DEBUGGER[] = "Frame debugger";
 constexpr const char CONSOLE[] = "Console";
 constexpr const char PROJECT[] = "Project";
 constexpr const char ABOUT[] = "About";
+// The panel the window shows without a project: no dock window, so no title,
+// but the ID its buttons and lists sit under.
+constexpr const char START[] = "Start panel";
 
 } // namespace name
 
