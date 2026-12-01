@@ -137,7 +137,11 @@ draw_asset_inspector(ProjectView& view, const fs::path& folder) {
     ImGui::TextDisabled("%s", project::kind_name(asset->kind));
     {
         const FontScope mono(FontRole::Mono);
-        ImGui::TextWrapped("%s", utf8(asset->path).c_str());
+        // Under its root, as the Project panel shows it, the same in any checkout; the whole path on hover.
+        const auto index = static_cast<size_t>(asset - view.assets.data());
+        const std::string under_root = utf8(view.project.roots[asset->root].filename()) + "/" + view.texts[index];
+        ImGui::TextWrapped("%s", under_root.c_str());
+        ImGui::SetItemTooltip("%s", utf8(asset->path).c_str());
     }
     const std::optional<fs::path> import = project::shown_import(*asset, view.picked_import);
     if (!import) {

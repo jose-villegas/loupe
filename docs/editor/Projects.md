@@ -69,7 +69,8 @@ pack opens it, the project staying open.
 ## The Inspector
 
 There is one Inspector, and the selection picks what it shows: a file's name,
-kind and path, or an object's placement ([Edit a scene](Edit-a-Scene.md)).
+kind and path under its root (the whole path on hover), or an object's placement
+([Edit a scene](Edit-a-Scene.md)).
 
 An import (`.import.toml`) also shows its settings, read-only for now, as
 autana's `launcher/tools/r3d/import_edit.py read` gives them:

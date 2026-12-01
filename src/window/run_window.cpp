@@ -273,6 +273,23 @@ draw_project_panel(window::ProjectView& view, window::Editor* editor) {
     return ask.open;
 }
 
+// The one Inspector, its mode the selection's: the asset selected in `view`
+// (its import read into `folder`), or `editor`'s object. The scene a Used by
+// link asked to open, if any.
+std::optional<std::filesystem::path>
+draw_inspector_panel(window::ProjectView& view, window::Editor* editor, const std::filesystem::path& folder) {
+    std::optional<std::filesystem::path> open;
+    if (ImGui::Begin(window::title::INSPECTOR.data())) {
+        if (!view.selected.empty()) {
+            open = window::draw_asset_inspector(view, folder);
+        } else if (editor != nullptr) {
+            window::draw_inspector(*editor);
+        }
+    }
+    ImGui::End();
+    return open;
+}
+
 // The window's state between ticks: the open project and its scene, or the start panel's.
 class Window {
   public:
@@ -534,18 +551,10 @@ Window::draw_selection_panels(const std::string& object_before) {
         || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
         view.selected.clear();
     }
-    // One Inspector, its mode the selection's: an asset's settings, or an object's placement.
-    if (ImGui::Begin(window::title::INSPECTOR.data())) {
-        if (!view.selected.empty()) {
-            if (std::optional<std::filesystem::path> scene =
-                    window::draw_asset_inspector(view, scratch_.path() / IMPORT_READS)) {
-                open_asset_ = std::move(scene);
-            }
-        } else if (editor != nullptr) {
-            window::draw_inspector(*editor);
-        }
+    if (std::optional<std::filesystem::path> scene =
+            draw_inspector_panel(view, editor, scratch_.path() / IMPORT_READS)) {
+        open_asset_ = std::move(scene);
     }
-    ImGui::End();
 }
 
 void

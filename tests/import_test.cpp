@@ -5,6 +5,7 @@
 // real tool on bistro's import and on an invalid copy.
 #include <cstdio>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -67,6 +68,7 @@ same(const fs::path& a, const fs::path& b) {
 std::vector<std::string>
 said(const ImportTable& table) {
     std::vector<std::string> out;
+    out.reserve(table.rows.size());
     for (const ImportRow& row : table.rows) {
         out.push_back(row.key + "=" + row.value + "@" + std::to_string(row.line));
     }
@@ -77,6 +79,7 @@ said(const ImportTable& table) {
 std::vector<std::string>
 names(const ImportRead& read) {
     std::vector<std::string> out;
+    out.reserve(read.tables.size());
     for (const ImportTable& table : read.tables) {
         out.push_back(table.name + "@" + std::to_string(table.line));
     }
@@ -87,8 +90,8 @@ bool
 parsing() {
     std::string why;
     const std::optional<ImportRead> read = loupe::project::parse_import_read(READ_JSON, &why);
-    if (!check(read.has_value(), "the read's JSON parses: " + why)) {
-        return false;
+    if (!read) {
+        return check(false, "the read's JSON parses: " + why);
     }
     bool ok = check(read->valid && read->error.empty() && read->file == fs::path("/p/mesh.import.toml"),
                     "valid, no error, its file");
@@ -218,13 +221,11 @@ tool(const fs::path& out) {
 
 int
 main(int argc, char** argv) {
-    if (argc != 2) {
-        std::fprintf(stderr, "usage: %s OUT_DIR\n", TEST);
+    const std::optional<fs::path> dir = loupe::test::out_dir(argc, argv, TEST);
+    if (!dir) {
         return 2;
     }
-    const fs::path out = fs::absolute(argv[1]);
-    fs::remove_all(out);
-    fs::create_directories(out);
+    const fs::path& out = *dir;
     bool ok = parsing();
     ok &= invalid();
     ok &= shown();

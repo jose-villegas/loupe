@@ -96,7 +96,8 @@ template <typename Doc>
 std::optional<Doc>
 read_with(const char* command, const fs::path& toml, const fs::path& folder, std::string* why,
           std::optional<Doc> (*parse)(const std::string&, const fs::path&, std::string*)) {
-    const std::optional<std::string> json = autana_read(SCENE_EDIT, command, toml, folder, why);
+    const std::optional<std::string> json =
+        autana_read({.script = SCENE_EDIT, .command = command, .file = toml, .folder = folder}, why);
     if (!json) {
         return std::nullopt;
     }

@@ -43,13 +43,20 @@ std::optional<std::string> git(const std::vector<std::string>& args, const std::
 std::optional<std::string> autana_tool(const std::filesystem::path& script, const std::vector<std::string>& args,
                                        const std::filesystem::path& log, std::string* why,
                                        const std::stop_token& stop = {});
-// autana's reader `script` (scene_edit.py, import_edit.py) running `command`
-// on `file` with `-o` a JSON file in `folder`, made when missing, its log
-// there too: the JSON's text, or none with `why` set. A JSON left by an
-// earlier run is removed first, so a failed run never reads it.
-std::optional<std::string> autana_read(const std::filesystem::path& script, const std::string& command,
-                                       const std::filesystem::path& file, const std::filesystem::path& folder,
-                                       std::string* why);
+
+// One run of an autana reader: `script` (scene_edit.py, import_edit.py)
+// running `command` on `file`, with `-o` a JSON file in `folder`.
+struct AutanaRead {
+    std::filesystem::path script;
+    std::string command;
+    std::filesystem::path file;
+    std::filesystem::path folder;
+};
+
+// Runs `read`, its folder made when missing and its log there too: the JSON's
+// text, or none with `why` set. A JSON left by an earlier run is removed
+// first, so a failed run never reads it.
+std::optional<std::string> autana_read(const AutanaRead& read, std::string* why);
 // autana's render_compare.py with `args`, its output into `log`; false with `why` set.
 bool render_compare(const std::vector<std::string>& args, const std::filesystem::path& log, std::string* why);
 
