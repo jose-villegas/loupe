@@ -8,8 +8,8 @@ there holds its keys.
 | Kind | Files | Icon | In Loupe | Format |
 |---|---|---|---|---|
 | scene | `.scene.toml` | `clapperboard` | double-click opens it; its pack is built first | [Scene files](../../third_party/autana/docs/render/scene/Scene-Files.md) |
-| import | `.import.toml` | `file-input` | listed; the Inspector shows its path | [Mesh import](../../third_party/autana/docs/render/offline/Mesh-Import.md) |
-| source | `.obj`, `.glb`, `.gltf`, `.blend` | `box` | listed: what an import reads | [Mesh import](../../third_party/autana/docs/render/offline/Mesh-Import.md) |
+| import | `.import.toml` | `file-input` | the Inspector shows its [settings](Import-Settings.md) and the scenes that use it | [Mesh import](../../third_party/autana/docs/render/offline/Mesh-Import.md) |
+| source | `.obj`, `.glb`, `.gltf`, `.blend` | `box` | what an import reads; the Inspector shows the settings of the import that names it | [Mesh import](../../third_party/autana/docs/render/offline/Mesh-Import.md) |
 | texture | `.textures.toml`, `.png`, `.jpg` | `image` | listed | [Image entries](../../third_party/autana/docs/assets/Image-Entries.md) |
 | animation | `.anim.toml`, `.keys.toml` | `spline` | listed; a camera's `.keys.toml` is edited from the scene ([Camera paths](../editor/Camera-Paths.md)) | [Animation tracks](../../third_party/autana/docs/render/animation/Animation-Tracks.md) |
 | probes | `.probes.toml` | `lightbulb` | listed | [SH probes](../../third_party/autana/docs/render/offline/SH-Probes.md) |

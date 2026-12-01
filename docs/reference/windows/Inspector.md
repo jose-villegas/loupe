@@ -11,6 +11,7 @@ name, kind and path. It docks right of the Viewport.
 | t (s), eye, look_at | the picked key of a camera's path: its time and its two points |
 | Add key at … s | adds a key on the curve at the shown frame's time |
 | Delete key | removes the picked key; greyed, with the reason on hover, for the first key or a two-key path |
+| Import | for a source picked in the Project panel that several imports name: which import's settings show |
 
 | Part | Shows |
 |---|---|
@@ -21,6 +22,8 @@ name, kind and path. It docks right of the Viewport.
 | status | why the last save was refused, if it was |
 | bake check | the bakes the last save re-keys |
 
-A file picked in the Project panel shows its name, kind and path instead.
+A file picked in the Project panel shows instead its icon, name and kind, its
+path under its root (the whole path on hover), and for an import or a source
+the [import settings](../Import-Settings.md).
 
 See also: [Edit a scene](../../editor/Edit-a-Scene.md), [Camera paths](../../editor/Camera-Paths.md).
