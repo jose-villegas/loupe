@@ -21,7 +21,8 @@ int failures = 0;
 
 void
 expect(bool ok, const char* what, float width_ems) {
-    std::fprintf(stderr, "timeline_test: %s at %.0f font sizes %s\n", what, static_cast<double>(width_ems), ok ? "ok" : "FAILED");
+    std::fprintf(stderr, "timeline_test: %s at %.0f font sizes %s\n", what, static_cast<double>(width_ems),
+                 ok ? "ok" : "FAILED");
     failures += ok ? 0 : 1;
 }
 

@@ -209,8 +209,8 @@ draw_start(const Library& library, const std::string& refusal, Start& start) {
 
 void
 draw_timeline(const Frames& frames, Timeline& timeline) {
-    draw_timeline_row(frames.index() - 1, Frames::FIRST_SEEKABLE,
-                      std::max(frames.count() - 1, Frames::FIRST_SEEKABLE), timeline);
+    draw_timeline_row(frames.index() - 1, Frames::FIRST_SEEKABLE, std::max(frames.count() - 1, Frames::FIRST_SEEKABLE),
+                      timeline);
 }
 
 void
