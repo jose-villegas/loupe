@@ -68,3 +68,4 @@ step is logged to the Console and `loupe.log` in the settings folder.
 ![About with a main build ready: Check now and Restart to update](../shots/about.png)
 
 Runs with `-o`, `--video` or `--ticks` never update.
+About's controls and states are in [About](../reference/windows/About.md).
