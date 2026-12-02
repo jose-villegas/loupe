@@ -25,13 +25,13 @@ autana = "../autana"
 ```
 
 Open it with **File > Open Project...**, the start panel's **Open Project...**,
-or on the command line. The start panel lists the last 10 opened.
+or on the command line.
 
 ## Find and open a file
 
 The Project panel shows each root as a folder tree, each file with its
-[kind](../reference/Asset-Kinds.md). Type in its filter to narrow it:
-`a,b` keeps files holding either, `-a` drops those holding `a`.
+[kind](../reference/Asset-Kinds.md). Type in its filter to narrow it
+([Project](../reference/windows/Project.md)).
 
 ![The Project panel filtered to the scene files but the stress ones](../shots/project-filtered.png)
 
@@ -40,11 +40,7 @@ shows it; for a mesh import or its source, that is its
 [import settings](../reference/Import-Settings.md). A double-click on a scene or a
 pack opens it, the project staying open.
 
-The panel follows the disk: a file added, renamed or deleted under a root shows
-at once. The system's own file events (ReadDirectoryChangesW on Windows,
-inotify on Linux) are applied once the roots have been quiet for a tenth of a
-second. Each change scans the roots again, so a root holding a whole drive is
-slow to follow.
+The panel follows the disk; a root holding a whole drive is slow to follow.
 
 ## Untitled projects
 

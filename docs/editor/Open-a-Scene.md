@@ -25,17 +25,13 @@ The [Frame debugger](../reference/windows/Frame-Debugger.md) drives the
 A view that draws the frame a second time from elsewhere, such as `cull`,
 shows an **observer** checkbox. While it is on, the timeline pauses and the
 shown frame is drawn again from a camera you fly, the frame's own camera left
-where its path put it. W, A, S, D, Q and E fly it, a right drag looks round,
-and the wheel scales the speed ([Shortcuts](../reference/Shortcuts.md)).
-
-autana's `fly_motion` flies it. Each move costs one engine frame, from a
-checkpoint held just before the shown frame. Unticked, or with another view
-picked, the frame is the straight run's again.
+where its path put it; its keys are in [Shortcuts](../reference/Shortcuts.md).
+Unticked, or with another view picked, the frame is the straight run's again.
 
 ## Console
 
 **Window > Console** (Ctrl+Shift+C) shows what Loupe and the tools it runs
-said, warnings in yellow and errors in red; its filter and buttons are in
+said; its filter and buttons are in
 [Console](../reference/windows/Console.md). Every line also goes to `loupe.log`
 in the [settings folder](../reference/Settings.md).
 
