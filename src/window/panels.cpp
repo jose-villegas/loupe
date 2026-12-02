@@ -78,6 +78,7 @@ scene_list(const char* heading, const std::vector<Item>& items, Label label, Sta
     for (size_t i = 0; i < items.size(); i++) {
         ImGui::PushID(static_cast<int>(i));
         const auto& [text, file] = label(items[i]);
+        // manual: data, the recent scenes and samples
         if (ImGui::Selectable(text.c_str())) {
             start.picked = file;
         }
@@ -199,6 +200,7 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console) {
 
 void
 draw_start(const Library& library, const std::string& refusal, Start& start) {
+    ImGui::PushID(name::START);
     start.browse = ImGui::Button(labeled(icon::OPEN, "Open...").data());
     ImGui::SameLine();
     start.browse_project = ImGui::Button(labeled(icon::PROJECT, "Open Project...").data());
@@ -215,6 +217,7 @@ draw_start(const Library& library, const std::string& refusal, Start& start) {
     scene_list(
         "Recent projects", library.projects,
         [](const RecentProject& project) { return Labelled{project.name, project.file}; }, start);
+    ImGui::PopID();
 }
 
 void
@@ -259,6 +262,7 @@ draw_view_picker(const std::vector<DebugView>& views, int* view) {
     if (ImGui::BeginCombo("view", current == views.end() ? "" : current->name.c_str())) {
         for (const DebugView& row : views) {
             const bool selected = row.id == *view;
+            // manual: data, the frame's debug views
             if (ImGui::Selectable(row.name.c_str(), selected) && !selected) {
                 *view = row.id;
                 changed = true;

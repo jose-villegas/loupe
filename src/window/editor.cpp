@@ -141,6 +141,7 @@ outliner_node(Editor& editor, size_t index) {
     if (editor.selected == object.path) {
         flags |= ImGuiTreeNodeFlags_Selected;
     }
+    // manual: data, the scene's objects
     const bool open = ImGui::TreeNodeEx(object.path.c_str(), flags, "%s", object.path.c_str());
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
         editor.selected = object.path;

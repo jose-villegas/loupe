@@ -1,0 +1,37 @@
+# Settings
+
+What Loupe keeps between runs, all in its settings folder, and the project file
+it reads. A scripted run (`--ticks`, a recipe) writes none of it.
+
+| System | Settings folder |
+|---|---|
+| Windows | `%APPDATA%\autana\loupe` |
+| Linux | `~/.local/share/autana/loupe` |
+
+## The settings folder
+
+| File | Holds |
+|---|---|
+| `settings.txt` | the settings below, one `key=value` per line |
+| `recent.txt` | the last 10 scenes opened, most recent first |
+| `projects.txt` | the last 10 projects opened, most recent first |
+| `loupe.log` | every line the [Console](windows/Console.md) shows; the last run's is kept as `loupe-prev.log` |
+| `projects/` | each untitled project's `loupe.project.toml`, in `projects/<id>/` ([Projects](../editor/Projects.md#untitled-projects)) |
+| `update/` | the update on its way, the build staged and the record of its swap ([Download](../start/Download.md#updates)) |
+
+## settings.txt
+
+| Setting | Values | Default | Set by |
+|---|---|---|---|
+| `updates` | `off`, `releases`, `main` | the channel the copy was built for; `off` for a local build, whatever the file says | [About](windows/About.md)'s Off, Official releases and Main builds |
+
+## loupe.project.toml
+
+| Key | Holds |
+|---|---|
+| `name` | the project's name, shown above its files |
+| `roots` | one or more folders of assets, relative to the file; a root may sit outside the file's folder |
+| `autana` | optional: the autana checkout whose tools (`build_pack.py`, `scene_edit.py`, `bake.py`) the project runs, relative to the file. Left out, Loupe's own (`third_party/autana`) |
+
+Any other key is refused, and the message names it, as is a root or a checkout
+that is no folder.

@@ -1,0 +1,10 @@
+# The capybara scene's dock windows one by one, the capybara selected, for
+# each window's reference page.
+- name: The capybara scene
+  loupe.open: ../../../third_party/autana/launcher/demo/capybara/capybara.scene.toml
+- name: The capybara selected
+  loupe.click: //Outliner/capybara
+- loupe.screenshot: {out: viewport.png, crop: Viewport}
+- loupe.screenshot: {out: outliner.png, crop: Outliner}
+- loupe.screenshot: {out: inspector.png, crop: Inspector}
+- loupe.screenshot: {out: frame-debugger.png, crop: Frame debugger}

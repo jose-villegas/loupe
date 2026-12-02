@@ -110,6 +110,7 @@ folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open) 
         ImGui::SetNextItemOpen(true);
     }
     const bool open = ImGui::TreeNodeUpdateNextOpen(ImGui::GetID(name.c_str()), flags);
+    // manual: data, the project's folders
     return ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", open ? icon::FOLDER_OPEN : icon::FOLDER, name.c_str());
 }
 
@@ -127,6 +128,7 @@ draw_file(ProjectView& view, size_t index, ProjectAsk& ask) {
     if (other) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     }
+    // manual: data, the project's files
     ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", icon::of(asset.kind), name.c_str());
     if (other) {
         ImGui::PopStyleColor();

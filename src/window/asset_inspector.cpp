@@ -52,6 +52,7 @@ draw_import_pick(ProjectView& view, const project::Asset& source, const fs::path
     }
     if (ImGui::BeginCombo(IMPORT_LABEL, utf8(import.filename()).c_str())) {
         for (const fs::path& each : source.imports) {
+            // manual: data, the imports' file names
             if (ImGui::Selectable(utf8(each.filename()).c_str(), each == import)) {
                 view.picked_import = each;
             }
@@ -96,6 +97,7 @@ draw_tables(const project::ImportRead& read) {
             hint("No keys");
         }
         for (const project::ImportRow& row : table.rows) {
+            // manual: data, the import file's keys
             if (field_row(row.key.c_str(), column, row.value)) {
                 ImGui::SetClipboardText(row.value.c_str());
             }
@@ -116,6 +118,7 @@ draw_used_by(const project::Asset* import) {
     std::optional<fs::path> open;
     for (const fs::path& scene : import->used_by) {
         const std::string label = std::string(icon::of(project::AssetKind::Scene)) + " " + utf8(scene.filename());
+        // manual: data, the scenes that use the import
         if (ImGui::TextLink(label.c_str())) {
             open = scene;
         }
