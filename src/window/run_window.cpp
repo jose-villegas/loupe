@@ -1208,11 +1208,19 @@ Window::attach(const window::Reserved& reserved) {
         Options live;
         live.out_bmp = utf8(scratch_.path() / "frame.bmp");
         frames = open_recording(live, reserved.packs, board, &why);
-        std::vector<std::string> args = {"-b", board, "record"};
-        if (!reserved.token.empty()) {
-            args.insert(args.begin(), {"--lock-token", reserved.token});
+        const auto on_board = [&reserved, &board](std::initializer_list<std::string> words) {
+            std::vector<std::string> args = {"-b", board};
+            args.insert(args.end(), words);
+            if (!reserved.token.empty()) {
+                args.insert(args.begin(), {"--lock-token", reserved.token});
+            }
+            return autana_command(args);
+        };
+        link = frames != nullptr ? window::BoardLink::start(on_board({"record"}), log, &why) : nullptr;
+        if (link != nullptr) {
+            // A record that ended early may leave the board recording.
+            link->after_failure(on_board({"FRAMEREC", "STOP"}));
         }
-        link = frames != nullptr ? window::BoardLink::start(autana_command(args), log, &why) : nullptr;
     }
     if (link == nullptr) {
         refusal_ = std::format("{}: {}", board, why);

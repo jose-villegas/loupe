@@ -96,13 +96,8 @@ BoardLink::read_pipes(const std::stop_token& stop) {
         size_t count = 0;
         if (!read_some(out, buffer, &count)) {
             out = nullptr; // the child closed stdout
-        } else if (count > 0) {
-            received_ += count;
-            const std::scoped_lock lock(mutex_);
-            if (pending_.empty()) {
-                pending_since_ = std::chrono::steady_clock::now();
-            }
-            pending_.insert(pending_.end(), buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(count));
+        } else {
+            keep(std::span(buffer.data(), count));
         }
         const bool wrote = count > 0;
         if (!read_some(err, buffer, &count)) {
@@ -119,6 +114,19 @@ BoardLink::read_pipes(const std::stop_token& stop) {
     if (out == nullptr && err == nullptr) {
         drained_ = true;
     }
+}
+
+void
+BoardLink::keep(std::span<const uint8_t> bytes) {
+    if (bytes.empty()) {
+        return;
+    }
+    received_ += bytes.size();
+    const std::scoped_lock lock(mutex_);
+    if (pending_.empty()) {
+        pending_since_ = std::chrono::steady_clock::now();
+    }
+    pending_.insert(pending_.end(), bytes.begin(), bytes.end());
 }
 
 void
@@ -155,6 +163,10 @@ BoardLink::~BoardLink() {
     reader_.request_stop();
     reader_ = {};
     SDL_DestroyProcess(process_);
+    const bool failed = !ended || (exit_ ? *exit_ : exit_code_->of(code)) != 0;
+    if (failed && !after_failure_.empty()) {
+        (void)run_logged(after_failure_, after_failure_log(log_));
+    }
 }
 
 size_t
@@ -179,6 +191,16 @@ BoardLink::send(std::string_view line) {
     }
     const std::string text = std::string(line) + "\n";
     return SDL_WriteIO(in, text.data(), text.size()) == text.size();
+}
+
+std::filesystem::path
+after_failure_log(const std::filesystem::path& log) {
+    return log.parent_path() / (log.stem().string() + "-after-failure" + log.extension().string());
+}
+
+void
+BoardLink::after_failure(std::vector<std::string> command) {
+    after_failure_ = std::move(command);
 }
 
 void

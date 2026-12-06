@@ -11,6 +11,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -32,6 +33,10 @@ constexpr std::string_view RECORDING_BEGAN = "FRAMEREC_BEGIN";
 // How long the link may take to end once its input closes: autana gives
 // the board's drain 30 s (RECORD_END_SECONDS in its device.py), and a margin.
 constexpr std::chrono::seconds END_WITHIN{35};
+
+// The log a link's after-failure command writes to: `log` with
+// "-after-failure" before its extension.
+std::filesystem::path after_failure_log(const std::filesystem::path& log);
 
 // One window's live board: send, stop and status come from one thread; only
 // take shares the bytes with the reader.
@@ -55,6 +60,10 @@ class BoardLink {
     // Appends the stream bytes read since the last take to `out`; how many.
     // `arrived`, when given and bytes came, gets when the first of them was read.
     size_t take(std::vector<uint8_t>& out, std::chrono::steady_clock::time_point* arrived = nullptr);
+    // Runs `command` once the child has ended with a failure, or was killed,
+    // when the link is dropped: autana's FRAMEREC STOP, so a board whose
+    // record ended early is not left recording. Its output goes to after_failure_log.
+    void after_failure(std::vector<std::string> command);
     // One console line to the board; false once stdin is closed or the child is gone.
     bool send(std::string_view line);
     // Closes stdin: autana sends FRAMEREC STOP, drains the board and exits.
@@ -83,6 +92,8 @@ class BoardLink {
     // log and its lines, until both close or `stop` is asked.
     void read_pipes(const std::stop_token& stop);
     // Takes the whole lines in `bytes`, after what came before them, as stderr's latest.
+    // The reader's: stdout bytes to pending_, for take.
+    void keep(std::span<const uint8_t> bytes);
     void take_lines(std::string_view bytes);
 
     SDL_Process* process_ = nullptr;
@@ -100,6 +111,7 @@ class BoardLink {
     std::string partial_; // the reader's: a stderr line not ended yet
     bool stopped_ = false;
     std::optional<int> exit_;
+    std::vector<std::string> after_failure_;
     std::unique_ptr<ExitCode> exit_code_; // the code the child gave, where SDL does not say
     std::jthread reader_;
 };

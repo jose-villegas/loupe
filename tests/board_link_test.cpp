@@ -2,7 +2,9 @@
 // through take(), stderr goes to the log, console lines reach the child's stdin, and
 // stop() ends it; a child that never ends is let go within its bound, and a
 // link that cannot start says so at once. A board's serial names its log. The
-// child gets no console window of its own, and its exit code comes back.
+// child gets no console window of its own, and its exit code comes back. A
+// child that failed has its after-failure command run once it is dropped, and
+// one that ended well does not.
 // parse_boards reads `autana devices --json`'s shape, naming who holds a board
 // a command holds; a listing is one autana call, and the last one kept reads back.
 #include <algorithm>
@@ -278,6 +280,40 @@ no_console_window(const fs::path& fake, const fs::path& folder) {
     return ok;
 }
 
+// The after-failure command runs once a child that failed is dropped, its
+// output in the link's log named with AFTER_FAILURE; after a child that
+// ended well it does not run.
+bool
+after_failure_only_on_failure(const fs::path& fake, const fs::path& folder) {
+    std::string why;
+    const fs::path failed_log = folder / "failed.log";
+    std::unique_ptr<loupe::window::BoardLink> failed =
+        loupe::window::BoardLink::start({loupe::utf8(fake), "--report"}, failed_log, &why);
+    const fs::path well_log = folder / "well.log";
+    std::unique_ptr<loupe::window::BoardLink> well =
+        loupe::window::BoardLink::start({loupe::utf8(fake), loupe::utf8(folder / "payload.bin")}, well_log, &why);
+    if (failed == nullptr || well == nullptr) {
+        std::fprintf(stderr, "%s: %s\n", TEST, why.c_str());
+        return false;
+    }
+    failed->after_failure({loupe::utf8(fake), "--report"});
+    well->after_failure({loupe::utf8(fake), "--report"});
+    const auto deadline = std::chrono::steady_clock::now() + END_WITHIN;
+    while (failed->status().running && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(POLL);
+    }
+    failed.reset();
+    well->stop();
+    well.reset();
+    const fs::path ran = loupe::window::after_failure_log(failed_log);
+    const std::vector<std::string> lines = fs::exists(ran) ? loupe::read_lines(ran) : std::vector<std::string>{};
+    bool ok = expect(std::ranges::find(lines, std::string(NO_WINDOW)) != lines.end(),
+                     "a failed child's after-failure command runs, its output in its own log");
+    ok &= expect(!fs::exists(loupe::window::after_failure_log(well_log)),
+                 "a child that ended well runs no after-failure command");
+    return ok;
+}
+
 } // namespace
 
 int
@@ -304,5 +340,6 @@ main(int argc, char** argv) {
     ok &= unwritable_log_refused_at_once(fake, folder);
     ok &= serial_names_a_log(fake, folder);
     ok &= no_console_window(fake, folder);
+    ok &= after_failure_only_on_failure(fake, folder);
     return ok ? 0 : 1;
 }
