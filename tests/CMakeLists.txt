@@ -26,6 +26,10 @@ file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/include_dirs.txt"
      CONTENT "$<JOIN:$<TARGET_PROPERTY:loupe_core,INCLUDE_DIRECTORIES>,\n>\n")
 add_test(NAME include_gate COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}" "-DAUTANA_DIR=${AUTANA_DIR}"
          "-DINCLUDE_DIRS=${CMAKE_BINARY_DIR}/include_dirs.txt" -P "${CMAKE_CURRENT_SOURCE_DIR}/include_gate.cmake")
+# Every window, menu item, control, key, asset kind, setting and flag the source
+# has, a page or row in docs/, and no row for one it no longer has.
+add_test(NAME manual_complete COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/docs/manual_gate.py"
+                                      "${PROJECT_SOURCE_DIR}")
 
 # loupe on SCENE and autana's scene_viewer.sh on sponza's .scene.toml, same arguments; ARGS are |-separated.
 function(parity name scene args)
@@ -251,6 +255,11 @@ add_test(NAME library COMMAND library_test "${CMAKE_CURRENT_BINARY_DIR}/library"
 add_executable(project_test project_test.cpp)
 target_link_libraries(project_test PRIVATE loupe_core)
 add_test(NAME project COMMAND project_test "${CMAKE_CURRENT_BINARY_DIR}/project")
+
+add_executable(import_test import_test.cpp)
+target_link_libraries(import_test PRIVATE loupe_core)
+add_test(NAME import_settings COMMAND import_test "${CMAKE_CURRENT_BINARY_DIR}/import")
+
 add_executable(watcher_test watcher_test.cpp)
 target_link_libraries(watcher_test PRIVATE loupe_core)
 add_test(NAME project_watch COMMAND watcher_test "${CMAKE_CURRENT_BINARY_DIR}/project_watch")

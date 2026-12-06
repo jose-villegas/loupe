@@ -29,6 +29,7 @@
 #include "tools.hpp"
 #include "update/update.hpp"
 #include "version.hpp"
+#include "window/asset_inspector.hpp"
 #include "window/board_link.hpp"
 #include "window/console.hpp"
 #include "window/editor.hpp"
@@ -51,6 +52,8 @@ constexpr const char TITLE[] = "loupe";
 constexpr const char FRAME_BMP[] = "frame.bmp";
 constexpr const char ENGINE_OUT_SUFFIX[] = ".console";
 constexpr const char ENGINE[] = "autana";
+// Where the Inspector reads imports, under the scratch folder: import_edit.py's log and JSON.
+constexpr const char IMPORT_READS[] = "imports";
 // Where an unscripted window keeps its log, in the settings folder.
 constexpr const char LOG_FILE[] = "loupe.log";
 // The last board listing, kept in the settings folder to show at once next time.
@@ -491,18 +494,21 @@ draw_outliner_panel(const Shown* shown, window::Editor* editor) {
     ImGui::End();
 }
 
-// The Inspector: the asset selected in `view`, else `editor`'s object; a live
-// board has no project, so no `view`.
-void
-draw_inspector_panel(window::ProjectView* view, window::Editor* editor) {
+// The one Inspector, its mode the selection's: the asset selected in `view`
+// (its import read into `folder`), or `editor`'s object; a live board has no
+// project, so no `view`. The scene a Used by link asked to open, if any.
+std::optional<std::filesystem::path>
+draw_inspector_panel(window::ProjectView* view, window::Editor* editor, const std::filesystem::path& folder) {
+    std::optional<std::filesystem::path> open;
     if (ImGui::Begin(window::title::INSPECTOR.data())) {
         if (view != nullptr && !view->selected.empty()) {
-            window::draw_asset_inspector(*view);
+            open = window::draw_asset_inspector(*view, folder);
         } else if (editor != nullptr) {
             window::draw_inspector(*editor);
         }
     }
     ImGui::End();
+    return open;
 }
 
 // The window's state between ticks: the open project and its scene, a live
@@ -844,7 +850,10 @@ Window::draw_selection_panels(const std::string& object_before) {
             view->selected.clear();
         }
     }
-    draw_inspector_panel(view, editor);
+    if (std::optional<std::filesystem::path> scene =
+            draw_inspector_panel(view, editor, scratch_.path() / IMPORT_READS)) {
+        open_asset_ = std::move(scene);
+    }
 }
 
 // Waiting's names, in its order, for a test to read.

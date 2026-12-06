@@ -78,6 +78,7 @@ add_library(loupe_core OBJECT
     src/pack.cpp
     src/paths.cpp
     src/process.cpp
+    src/project/import_read.cpp
     src/project/project.cpp
     src/project/watcher.cpp
     src/record/stream_saver.cpp
@@ -150,6 +151,7 @@ set_property(SOURCE src/pack.cpp APPEND PROPERTY COMPILE_DEFINITIONS "LOUPE_FIRM
 # The window: SDL3, Vulkan through volk, Dear ImGui (third_party/CMakeLists.txt).
 # Only runs that write no file open it, so those need no GPU.
 add_library(loupe_window OBJECT
+    src/window/asset_inspector.cpp
     src/window/console.cpp
     src/window/editor.cpp
     src/window/files.cpp

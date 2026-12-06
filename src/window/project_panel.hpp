@@ -5,12 +5,14 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "imgui.h"
+#include "project/import_read.hpp"
 #include "project/project.hpp"
 #include "project/watcher.hpp"
 
@@ -25,10 +27,18 @@ struct Folder {
     bool shown = true;
 };
 
+// An import as the Inspector read it: its settings, or why they did not read.
+struct ImportShown {
+    std::optional<loupe::project::ImportRead> read;
+    std::string why;
+};
+
 // The open project, its assets as last scanned, each one's path under its root
 // (what the filter reads), and as a tree per root; the watch on its roots; the
 // filter, which assets it keeps and the filter text that was for, none after a
-// scan; and the selected asset (empty for none). Made in place, never moved:
+// scan; the selected asset (empty for none); and for the Inspector, each
+// import read since the last scan, or why it did not read, and the import
+// picked for a source several name. Made in place, never moved:
 // ImGuiTextFilter keeps pointers into its own text.
 struct ProjectView {
     loupe::project::Project project;
@@ -40,6 +50,8 @@ struct ProjectView {
     std::vector<bool> kept;
     std::optional<std::string> filtered_for;
     std::filesystem::path selected;
+    std::map<std::filesystem::path, ImportShown> imports;
+    std::filesystem::path picked_import;
 
     ProjectView() = default;
     ProjectView(const ProjectView&) = delete;
@@ -62,7 +74,5 @@ void open_view(ProjectView& view, project::Project opened);
 bool refresh(ProjectView& view);
 // The panel's contents, inside its window.
 ProjectAsk draw_project(ProjectView& view);
-// The selected asset in the Inspector: its path and kind.
-void draw_asset_inspector(const ProjectView& view);
 
 } // namespace loupe::window

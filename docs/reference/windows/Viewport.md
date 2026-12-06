@@ -1,0 +1,26 @@
+# Viewport
+
+The engine's frame at the largest whole zoom that fits, and over it the handles
+on the selected object, a cube showing which way the camera looks, and a
+selected camera's path. It docks in the middle of a project's window.
+
+![The Viewport on the capybara scene: the move handles on the capybara](../../shots/viewport.png)
+
+| Control | Does |
+|---|---|
+| Move (W), Rotate (E), Scale (R) | which handles the selected object shows |
+| Local axes | the handles along the object's own axes; off, the world's |
+| Free view | flies the active camera by hand, so a path can be seen from outside |
+| path | the scrub bar over a selected camera's path: the frame at the time picked |
+
+The handles and Free view show only for a `.scene.toml`, and not while the
+Frame debugger's observer is on. A drag of a handle is one undo step.
+
+| On the frame | Does |
+|---|---|
+| click | selects the object whose origin lies nearest, or a path's key near the click |
+| drag a handle | moves, turns or scales the object, or a key's eye or look_at |
+
+The keys that fly the observer and Free view are in [Shortcuts](../Shortcuts.md).
+
+See also: [Edit a scene](../../editor/Edit-a-Scene.md), [Camera paths](../../editor/Camera-Paths.md).

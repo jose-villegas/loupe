@@ -51,6 +51,15 @@ constexpr float FIELD_PADDING = 0.5F;
 // Room for one value as a field row's format writes it: DragScalar's own buffer.
 constexpr size_t FIELD_TEXT_SIZE = 64;
 
+// A field row's label in the Text face, its values to start `column` along.
+void
+field_label(const char* label, float column) {
+    const FontScope text(FontRole::Text);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine(0.0F, column - ImGui::CalcTextSize(label).x);
+}
+
 // A DragFloat with its value left-aligned: ImGui centres a drag's text, so
 // this draws it unseen and writes the value again from the frame's left. A
 // value being typed is ImGui's own text field, left-aligned already.
@@ -88,6 +97,7 @@ scene_list(const char* heading, const std::vector<Item>& items, Label label, Sta
     for (size_t i = 0; i < items.size(); i++) {
         ImGui::PushID(static_cast<int>(i));
         const auto& [text, file] = label(items[i]);
+        // manual: data, the recent scenes and samples
         if (ImGui::Selectable(text.c_str())) {
             start.picked = file;
         }
@@ -236,6 +246,7 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console) {
 
 void
 draw_start(const Library& library, const std::string& refusal, Start& start) {
+    ImGui::PushID(name::START);
     start.browse = ImGui::Button(labeled(icon::OPEN, "Open...").data());
     ImGui::SameLine();
     start.browse_project = ImGui::Button(labeled(icon::PROJECT, "Open Project...").data());
@@ -252,6 +263,7 @@ draw_start(const Library& library, const std::string& refusal, Start& start) {
     scene_list(
         "Recent projects", library.projects,
         [](const RecentProject& project) { return Labelled{project.name, project.file}; }, start);
+    ImGui::PopID();
 }
 
 namespace {
@@ -302,7 +314,7 @@ draw_attach(Attach& attach) {
     for (const Board* board : rows.here) {
         board_row(*board, !recordable(*board, !attach.lock_token.empty()) || reserving, attach);
     }
-    if (!rows.elsewhere.empty() && ImGui::TreeNode("elsewhere", "not here (%zu)", rows.elsewhere.size())) {
+    if (!rows.elsewhere.empty() && ImGui::TreeNode("not here", "not here (%zu)", rows.elsewhere.size())) {
         // A tree row cannot wrap: the heading stays short, and this line says what it holds.
         hint("not plugged in here: boards the pool saw here before, or names in a lapsed lock");
         for (const Board* board : rows.elsewhere) {
@@ -326,16 +338,14 @@ draw_board_controls(const Frames::StreamState& stream, const BoardLink::Status& 
     static constexpr auto UNFREEZE_BOARD = titled(icon::PLAY, "Unfreeze board");
     static constexpr auto STEP_BOARD = titled(icon::STEP_FORWARD, "Step board");
     controls.record = ImGui::Button(saving == StreamSaver::State::Off ? RECORD.data() : STOP_RECORDING.data());
-    const char* freeze = controls.paused ? UNFREEZE_BOARD.data() : FREEZE_BOARD.data();
-    flow(button_width(freeze));
-    if (ImGui::Button(freeze)) {
+    flow(button_width(controls.paused ? UNFREEZE_BOARD.data() : FREEZE_BOARD.data()));
+    if (ImGui::Button(controls.paused ? UNFREEZE_BOARD.data() : FREEZE_BOARD.data())) {
         controls.send = controls.paused ? RESUME : FREEZE;
         controls.paused = !controls.paused;
     }
-    const char* step = STEP_BOARD.data();
-    flow(button_width(step));
+    flow(button_width(STEP_BOARD.data()));
     ImGui::BeginDisabled(!controls.paused);
-    if (ImGui::Button(step)) {
+    if (ImGui::Button(STEP_BOARD.data())) {
         controls.send = STEP;
     }
     ImGui::EndDisabled();
@@ -421,10 +431,7 @@ draw_debugger(const Debugger& shown, BoardControls& controls, Observer& observer
             *view = picked;
         }
     }
-    if (shown.frames.can_observe()) {
-        flow(check_width(OBSERVER));
-        draw_observer_toggle(shown.frames, observer);
-    }
+    draw_observer_toggle(shown.frames, observer);
     if (shown.stream && shown.link) {
         // Live: the newest frame shows, so there is no timeline to step.
         draw_board_controls(*shown.stream, *shown.link, shown.saving, controls);
@@ -460,6 +467,7 @@ draw_view_picker(const std::vector<DebugView>& views, int* view) {
     if (ImGui::BeginCombo(VIEW, current == views.end() ? "" : current->name.c_str())) {
         for (const DebugView& row : views) {
             const bool selected = row.id == *view;
+            // manual: data, the frame's debug views
             if (ImGui::Selectable(row.name.c_str(), selected) && !selected) {
                 *view = row.id;
                 changed = true;
@@ -554,14 +562,7 @@ field_row(const char* label, float column, std::span<float> values, float speed,
     const ImGuiStyle& style = ImGui::GetStyle();
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
                         ImVec2(style.FramePadding.x * FIELD_PADDING, style.FramePadding.y * FIELD_PADDING));
-    float width = 0.0F;
-    {
-        const FontScope text(FontRole::Text);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(label);
-        width = ImGui::CalcTextSize(label).x;
-    }
-    ImGui::SameLine(0.0F, column - width);
+    field_label(label, column);
     const FontScope mono(FontRole::Mono);
     bool changed = false;
     ImGui::BeginGroup();
@@ -580,6 +581,29 @@ field_row(const char* label, float column, std::span<float> values, float speed,
     ImGui::EndGroup();
     ImGui::PopStyleVar();
     return changed;
+}
+
+bool
+field_row(const char* label, float column, std::string_view value) {
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const ImVec2 pad(style.FramePadding.x * FIELD_PADDING, style.FramePadding.y * FIELD_PADDING);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, pad);
+    field_label(label, column);
+    const FontScope mono(FontRole::Mono);
+    const bool clicked = ImGui::InvisibleButton(
+        label, ImVec2(std::max(1.0F, ImGui::GetContentRegionAvail().x), ImGui::GetFrameHeight()));
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    ImGui::GetWindowDrawList()->AddRectFilled(
+        min, max, ImGui::GetColorU32(ImGui::IsItemHovered() ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg),
+        style.FrameRounding);
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), ImVec2(min.x + pad.x, min.y + pad.y),
+                              ImVec2(max.x - pad.x, max.y), max.x - pad.x, value.data(), value.data() + value.size(),
+                              nullptr);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+    return clicked;
 }
 
 void

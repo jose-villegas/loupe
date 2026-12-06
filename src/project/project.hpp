@@ -44,6 +44,8 @@ struct Asset {
     AssetKind kind = AssetKind::Other;
     // A Source's: the .import.toml files whose [source].path names it, by path.
     std::vector<std::filesystem::path> imports;
+    // An Import's: the scenes whose mesh or skinned renderers name it, by path.
+    std::vector<std::filesystem::path> used_by;
 };
 
 // A project file as read: every path absolute and normal.
@@ -78,7 +80,8 @@ bool contains(const Project& project, const std::filesystem::path& file);
 
 // Every file under the project's roots but the hidden ones, root by root, each root's sorted by
 // folder then name. A source's imports come from each .import.toml's
-// [source].path, relative to the import; an import that does not parse links nothing.
+// [source].path, relative to the import, and an import's scenes from each
+// scene's renderers; a file that does not parse links nothing.
 std::vector<Asset> scan(const Project& project);
 
 } // namespace loupe::project

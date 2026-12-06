@@ -2,10 +2,14 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "window/flow.hpp"
 
 namespace loupe::window {
 
 namespace {
+
+// The observer checkbox's label.
+constexpr const char OBSERVER[] = "observer";
 
 float
 axis(ImGuiKey positive, ImGuiKey negative) {
@@ -52,6 +56,7 @@ draw_observer_toggle(const Frames& frames, Observer& observer) {
     if (!frames.can_observe()) {
         return;
     }
+    flow(check_width(OBSERVER));
     const bool was = observer.on;
     ImGui::Checkbox(OBSERVER, &observer.on);
     if (observer.on && !was) {

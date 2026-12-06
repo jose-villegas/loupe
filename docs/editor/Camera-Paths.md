@@ -15,6 +15,9 @@ the pack's again. Save writes each changed path with `scene_edit.py set-keys`,
 which keeps the file's comments and each kept key's lines, then runs the bake
 check. A path from a `.glb` clip is shown, not edited.
 
+The [Inspector](../reference/windows/Inspector.md) and
+[Viewport](../reference/windows/Viewport.md) pages list each control.
+
 | | |
 |---|---|
 | ![Sponza's tour selected: its curve and keys over the frame](../shots/path-keys.png) | ![Key 3 picked: the handle on its eye, its fields in the Inspector](../shots/key-picked.png) |

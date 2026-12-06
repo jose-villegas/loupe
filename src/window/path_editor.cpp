@@ -476,6 +476,7 @@ key_rows(Editor& editor, const std::vector<CameraKey>& keys, const std::optional
     const FontScope mono(FontRole::Mono);
     for (size_t i = 0; i < keys.size(); i++) {
         const std::string label = std::format("key {}: t = {:.3f} s###key{}", i, keys[i].t, i);
+        // manual: data, the path's keys
         if (ImGui::Selectable(label.c_str(), pick && pick->index == i)) {
             editor.path.key =
                 KeyPick{.index = i, .point = pick ? pick->point : KeyPoint::Eye, .camera = editor.selected};

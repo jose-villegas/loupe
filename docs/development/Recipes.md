@@ -12,6 +12,15 @@ focus, and it keeps its settings and recordings under `-o/config`, not yours.
 build/default/loupe-storyboard --recipe tests/stories/doc_shots/sponza.yaml -o shots --scale 1.5
 ```
 
+| Flag | Default | Does |
+|---|---|---|
+| `--recipe RECIPE.yaml` | | the recipe to run; required |
+| `-o DIR` | `.` | where its pictures go |
+| `--scale S` | 1 | the panels' scale |
+| `--set NAME=VALUE` | | `${NAME}` in the recipe's steps; repeatable |
+| `--lock-token TOKEN` | | the board hold a live view records inside, as a board job gives it |
+| `--console none\|keep` | `keep` | `none` gives up the storyboard's console first, as Loupe has none |
+
 A recipe is a YAML list of steps. Each step is a map of one `loupe.` key,
 its value the step's arguments, an optional `name` and an optional `check`;
 any other map is refused at its line before the run starts. A step that fails
@@ -45,7 +54,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.screenshot: OUT.png` or `{out: OUT.png, crop: PANEL}` | moves the mouse off the window, lets 4 ticks settle, and writes the window, or the panel PANEL names, under `-o` |
 
 Every tick stands for 1/30 s, whatever the machine, so a held key moves as far
-anywhere. `--scale` is the panels' scale, 1 when left out.
+anywhere.
 
 ## Checks
 

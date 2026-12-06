@@ -29,3 +29,5 @@ revision that does not exist and a checkout without the scene exit 2 saying
 why. `--compare` needs the pack tool, git, ffmpeg and the Python modules in
 `third_party/autana/launcher/tools/render/requirements.txt`; a build with
 `-DLOUPE_PACK_TOOL=OFF` refuses it, and says so.
+
+Every flag, with its default: [Command line](../reference/Command-Line.md).

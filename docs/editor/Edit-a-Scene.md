@@ -1,19 +1,26 @@
 # Edit a scene
 
-A `.scene.toml` opens as docked panels:
+A `.scene.toml` opens as docked panels: the
+[Outliner](../reference/windows/Outliner.md) and [Project](../reference/windows/Project.md)
+on the left, the [Viewport](../reference/windows/Viewport.md) in the middle, the
+[Inspector](../reference/windows/Inspector.md) on the right, and the
+[Frame debugger](../reference/windows/Frame-Debugger.md) and
+[Console](../reference/windows/Console.md) below.
 
-| Panel | Shows |
-|---|---|
-| Viewport | the frame, the move, rotate and scale handles on the selected object (W, E, R; along its own axes or the world's), and a cube showing which way the camera looks; for a camera on a path, the path, a scrub bar over it and the Free view |
-| Outliner | the scene's objects by parent, each with its kind, and whether it is baked |
-| Project | the project's files, under the Outliner, as [Projects](Projects.md) describes |
-| Inspector | the selected asset's path and kind, or the selected object's position, rotation in degrees and scale as numbers, why it may not move when it may not, a camera path's keys, whether anything is unsaved, then the last save and which bakes it re-keys |
-| Frame debugger | Scenes, a live board's controls ([View a board](../board/View-a-Board.md)), the view picker, the observer and the timeline, as [Open a scene](Open-a-Scene.md) describes |
-| Console | what Loupe and the programs it runs said, from Window > Console, as [Open a scene](Open-a-Scene.md#console) describes |
+![Loupe editing the capybara scene: the Outliner, the Viewport with the
+capybara's move handles, the Inspector and the Frame debugger](../shots/editor.png)
 
-A click on a name in the Outliner, or on the frame (the object whose origin
-lies nearest the click), selects an object. A drag of a handle or a field, from
-any panel, is one step of Edit's undo (Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z redoes).
+## Move an object
+
+1. Select it: a click on its name in the Outliner, or on the frame (the object
+   whose origin lies nearest the click).
+2. Pick the handles: W moves, E rotates, R scales; **Local axes** turns them to
+   the object's own axes.
+3. Drag a handle, or a field in the Inspector. Each drag is one step of
+   **Edit > Undo** (Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z redoes).
+
+Every key is in [Shortcuts](../reference/Shortcuts.md).
+
 The frame shows the object where it is now on every frame sought or played;
 each move of a drag draws one engine frame, from a checkpoint held just before
 the shown frame.
@@ -32,6 +39,8 @@ flowchart LR
   KT --> B
 ```
 
+## What may move
+
 What may move is what autana's
 `third_party/autana/launcher/tools/scene/scene_edit.py` will write: renderers
 that are not baked, such as a skinned one. A baked renderer's lighting was
@@ -43,7 +52,9 @@ for the others.
 
 ![The baked meadow selected: the Inspector shows it locked](../shots/editor-baked.png)
 
-Save (Ctrl+S) writes the moved values into the `.scene.toml` with that tool,
+## Save
+
+**Edit > Save** (Ctrl+S) writes the moved values into the `.scene.toml` with that tool,
 which keeps the file's comments and layout and changes only those values. Then
 `third_party/autana/launcher/tools/bake/bake.py list --missing` names the bakes
 the saved scene re-keys, in the Inspector; moving a skinned or

@@ -7,7 +7,6 @@
 #include "imgui_internal.h"
 #include "log/log.hpp"
 #include "paths.hpp"
-#include "window/fonts.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"
 
@@ -84,6 +83,7 @@ scan_into(ProjectView& view) {
     }
     view.roots = build_tree(view.project, view.assets);
     view.filtered_for.reset();
+    view.imports.clear();
 }
 
 // Which files and folders the filter keeps, worked out again only when the filter or the files changed.
@@ -110,6 +110,7 @@ folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open) 
         ImGui::SetNextItemOpen(true);
     }
     const bool open = ImGui::TreeNodeUpdateNextOpen(ImGui::GetID(name.c_str()), flags);
+    // manual: data, the project's folders
     return ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", open ? icon::FOLDER_OPEN : icon::FOLDER, name.c_str());
 }
 
@@ -127,6 +128,7 @@ draw_file(ProjectView& view, size_t index, ProjectAsk& ask) {
     if (other) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     }
+    // manual: data, the project's files
     ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", icon::of(asset.kind), name.c_str());
     if (other) {
         ImGui::PopStyleColor();
@@ -207,19 +209,6 @@ draw_project(ProjectView& view) {
         ImGui::PopID();
     }
     return ask;
-}
-
-void
-draw_asset_inspector(const ProjectView& view) {
-    const auto asset = std::ranges::find(view.assets, view.selected, &project::Asset::path);
-    if (asset == view.assets.end()) {
-        return;
-    }
-    ImGui::TextUnformatted(utf8(asset->path.filename()).c_str());
-    ImGui::SameLine();
-    ImGui::TextDisabled("%s", project::kind_name(asset->kind));
-    const FontScope mono(FontRole::Mono);
-    ImGui::TextWrapped("%s", utf8(asset->path).c_str());
 }
 
 } // namespace loupe::window

@@ -30,12 +30,10 @@ constexpr ImU32 CUBE_BACKGROUND = IM_COL32(0, 0, 0, 0);
 // Inspector drag speeds per pixel for editor::PLACEMENT_FIELDS in order: scene units, degrees, scale.
 constexpr std::array<float, 3> FIELD_SPEEDS = {0.01F, 0.5F, 0.005F};
 constexpr ImVec4 BAKED_COLOUR = {0.95F, 0.75F, 0.3F, 1.0F};
-// The handle bar's choices, in order, and its axes toggle.
-constexpr std::array<std::pair<const char*, Handle>, 3> HANDLE_LABELS = {{
-    {"Move (W)", Handle::Move},
-    {"Rotate (E)", Handle::Rotate},
-    {"Scale (R)", Handle::Scale},
-}};
+// The handle bar's choices and its axes toggle.
+constexpr const char MOVE[] = "Move (W)";
+constexpr const char ROTATE[] = "Rotate (E)";
+constexpr const char SCALE[] = "Scale (R)";
 constexpr const char LOCAL_AXES[] = "Local axes";
 
 using editor::from_gizmo;
@@ -150,6 +148,7 @@ outliner_node(Editor& editor, size_t index) {
     if (editor.selected == object.path) {
         flags |= ImGuiTreeNodeFlags_Selected;
     }
+    // manual: data, the scene's objects
     const bool open = ImGui::TreeNodeEx(object.path.c_str(), flags, "%s", object.path.c_str());
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
         editor.selected = object.path;
@@ -380,12 +379,11 @@ draw_inspector(Editor& editor) {
 void
 draw_handle_bar(Editor& editor) {
     int handle = static_cast<int>(editor.handle);
-    for (const auto& [label, which] : HANDLE_LABELS) {
-        if (which != Handle::Move) {
-            flow(check_width(label));
-        }
-        ImGui::RadioButton(label, &handle, static_cast<int>(which));
-    }
+    ImGui::RadioButton(MOVE, &handle, static_cast<int>(Handle::Move));
+    flow(check_width(ROTATE));
+    ImGui::RadioButton(ROTATE, &handle, static_cast<int>(Handle::Rotate));
+    flow(check_width(SCALE));
+    ImGui::RadioButton(SCALE, &handle, static_cast<int>(Handle::Scale));
     editor.handle = static_cast<Handle>(handle);
     flow(check_width(LOCAL_AXES));
     ImGui::Checkbox(LOCAL_AXES, &editor.local_axes);

@@ -49,6 +49,10 @@ constexpr std::array PROJECT_KEYS = {NAME_KEY, ROOTS_KEY, AUTANA_KEY};
 // An import's table and key naming its source.
 constexpr std::string_view SOURCE_TABLE = "source";
 constexpr std::string_view SOURCE_PATH_KEY = "path";
+// A scene's objects, the renderers whose mesh names an import, and that key.
+constexpr std::string_view OBJECTS_KEY = "objects";
+constexpr std::array<std::string_view, 2> RENDERERS = {"mesh_renderer", "skinned_renderer"};
+constexpr std::string_view MESH_KEY = "mesh";
 
 // `path` made absolute against `base` and normal, without a trailing separator.
 fs::path
@@ -122,36 +126,76 @@ read_roots(const fs::path& file, const toml::node_view<const toml::node>& node, 
 }
 
 // The source an import names, from its own folder; none when it names none or does not parse.
-std::optional<fs::path>
+std::vector<fs::path>
 import_source(const fs::path& import) {
     std::string why;
     const std::optional<toml::table> table = parse_file(import, &why);
-    if (!table) {
-        return std::nullopt;
-    }
-    const std::optional<std::string> path = (*table)[SOURCE_TABLE][SOURCE_PATH_KEY].value<std::string>();
+    const std::optional<std::string> path =
+        table ? (*table)[SOURCE_TABLE][SOURCE_PATH_KEY].value<std::string>() : std::nullopt;
     if (!path) {
-        return std::nullopt;
+        return {};
     }
-    return resolved(import.parent_path(), from_utf8(*path));
+    return {resolved(import.parent_path(), from_utf8(*path))};
 }
 
-// Links each source to the imports that name it.
-void
-link_imports(std::vector<Asset>& assets) {
-    std::map<fs::path, size_t> sources;
-    for (size_t i = 0; i < assets.size(); i++) {
-        if (assets[i].kind == AssetKind::Source) {
-            sources.emplace(assets[i].path, i);
+// The imports a scene's mesh and skinned renderers name, from its own folder;
+// none when it does not parse.
+std::vector<fs::path>
+scene_meshes(const fs::path& scene) {
+    std::string why;
+    const std::optional<toml::table> table = parse_file(scene, &why);
+    std::vector<fs::path> meshes;
+    const toml::array* objects = table ? (*table)[OBJECTS_KEY].as_array() : nullptr;
+    for (size_t i = 0; objects != nullptr && i < objects->size(); i++) {
+        for (const std::string_view renderer : RENDERERS) {
+            if (const auto mesh = (*objects)[i].at_path(renderer)[MESH_KEY].value<std::string>()) {
+                meshes.push_back(resolved(scene.parent_path(), from_utf8(*mesh)));
+            }
         }
     }
+    return meshes;
+}
+
+// A link the scan makes: each asset of kind `named` lists, in `links`, the
+// assets of kind `naming` whose files name it, as `names` reads them.
+struct Link {
+    AssetKind naming;
+    AssetKind named;
+    std::vector<fs::path> (*names)(const fs::path&);
+    std::vector<fs::path> Asset::* links;
+};
+
+// The scan's links: a source's imports, and an import's scenes.
+constexpr std::array LINKS = {
+    Link{.naming = AssetKind::Import, .named = AssetKind::Source, .names = &import_source, .links = &Asset::imports},
+    Link{.naming = AssetKind::Scene, .named = AssetKind::Import, .names = &scene_meshes, .links = &Asset::used_by},
+};
+
+// Each asset of kind `kind`, by path, to its place in `assets`.
+std::map<fs::path, size_t>
+indexed(const std::vector<Asset>& assets, AssetKind kind) {
+    std::map<fs::path, size_t> places;
+    for (size_t i = 0; i < assets.size(); i++) {
+        if (assets[i].kind == kind) {
+            places.emplace(assets[i].path, i);
+        }
+    }
+    return places;
+}
+
+// Makes `link` between `assets`, in the assets' order, each asset listed once.
+void
+make_link(std::vector<Asset>& assets, const Link& link) {
+    const std::map<fs::path, size_t> targets = indexed(assets, link.named);
     for (const Asset& asset : assets) {
-        if (asset.kind != AssetKind::Import) {
+        if (asset.kind != link.naming) {
             continue;
         }
-        if (const std::optional<fs::path> source = import_source(asset.path)) {
-            if (const auto found = sources.find(*source); found != sources.end()) {
-                assets[found->second].imports.push_back(asset.path);
+        for (const fs::path& target : link.names(asset.path)) {
+            const auto found = targets.find(target);
+            std::vector<fs::path>* links = found == targets.end() ? nullptr : &(assets[found->second].*link.links);
+            if (links != nullptr && (links->empty() || links->back() != asset.path)) {
+                links->push_back(asset.path);
             }
         }
     }
@@ -168,7 +212,7 @@ files_under(const fs::path& root, size_t index) {
             it.disable_recursion_pending();
         } else if (it->is_regular_file(error)) {
             const fs::path path = it->path().lexically_normal();
-            found.push_back({.path = path, .root = index, .kind = kind_of(path), .imports = {}});
+            found.push_back({.path = path, .root = index, .kind = kind_of(path), .imports = {}, .used_by = {}});
         }
     }
     std::ranges::sort(found, [](const Asset& a, const Asset& b) {
@@ -321,7 +365,9 @@ scan(const Project& project) {
         std::vector<Asset> found = files_under(project.roots[i], i);
         assets.insert(assets.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
     }
-    link_imports(assets);
+    for (const Link& link : LINKS) {
+        make_link(assets, link);
+    }
     return assets;
 }
 

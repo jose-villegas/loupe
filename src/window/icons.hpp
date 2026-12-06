@@ -42,6 +42,11 @@ constexpr const char VIEW_LIVE[] = ICON_LC_MONITOR_PLAY;
 constexpr const char RECORD[] = ICON_LC_CIRCLE_DOT;
 constexpr const char STOP[] = ICON_LC_SQUARE;
 constexpr const char FREEZE[] = ICON_LC_SNOWFLAKE;
+// The Inspector's validity line for an import: accepted, or refused.
+constexpr const char VALID[] = ICON_LC_CIRCLE_CHECK;
+constexpr const char INVALID[] = ICON_LC_CIRCLE_ALERT;
+// Its note that the settings are read-only.
+constexpr const char READ_ONLY[] = ICON_LC_LOCK;
 
 // The Project panel's icon for a file of `kind`.
 constexpr const char*
@@ -72,6 +77,9 @@ constexpr const char DEBUGGER[] = "Frame debugger";
 constexpr const char CONSOLE[] = "Console";
 constexpr const char PROJECT[] = "Project";
 constexpr const char ABOUT[] = "About";
+// The panel the window shows without a project: no dock window, so no title,
+// but the ID its buttons and lists sit under.
+constexpr const char START[] = "Start panel";
 
 } // namespace name
 

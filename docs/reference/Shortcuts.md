@@ -1,0 +1,34 @@
+# Shortcuts
+
+Every key Loupe binds; the bindings are fixed. While a text field, such as a
+filter or a typed value, has the keys, Escape, Ctrl+Shift+C and the letters do
+nothing; Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z and Ctrl+S are read whatever has them.
+
+| Keys | Where | Does |
+|---|---|---|
+| Ctrl+Z | a `.scene.toml` open | undo |
+| Ctrl+Y, Ctrl+Shift+Z | a `.scene.toml` open | redo |
+| Ctrl+S | a `.scene.toml` open | save |
+| Ctrl+Shift+C | anywhere | shows or hides the [Console](windows/Console.md) |
+| Escape | a project open | clears the selection: the object, the picked key, or the file |
+| W, E, R | the [Viewport](windows/Viewport.md)'s handles | Move, Rotate, Scale |
+| W, S | the observer or Free view flying | forward, back |
+| A, D | the observer or Free view flying | left, right |
+| Q, E | the observer or Free view flying | down, up |
+
+While the observer or Free view flies, W and E fly rather than pick a handle.
+
+| Mouse | Where | Does |
+|---|---|---|
+| click | the frame | selects the nearest object, or a path's key |
+| right drag | the frame, flying | looks round |
+| wheel | the frame, flying | scales the speed, which starts at crossing the scene's box in 20 seconds |
+| double-click | a scene or pack in the [Project](windows/Project.md) panel | opens it |
+| right click | a [Console](windows/Console.md) line | Copy line |
+
+The handles and fields take the gestures their widgets are built with:
+
+| Gesture | Where | Does |
+|---|---|---|
+| drag a handle | the frame | moves, turns or scales; one undo step |
+| Ctrl+click | a number field | types a value |
