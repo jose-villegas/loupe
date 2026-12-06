@@ -9,32 +9,7 @@
 # Loupe pins:
 #   loupe-storyboard --recipe tests/stories/board/live.yaml --set BOARD=<serial> --set SCENE=<id> \
 #       --set LIST_S=S --set FIRST_FRAME_S=S --set MIN_FPS=N --set LATENCY_MS=MS --lock-token TOKEN -o DIR
-- name: The board in render_lab
-  loupe.autana: [open, Render Lab]
-- name: ${SCENE} asked for
-  loupe.autana: render scene ${SCENE}
-- name: ${SCENE} showing
-  loupe.autana:
-    args: render scenes
-    until: "scene=${SCENE} name=[^\n]* current=1"
-    timeout_s: 60
-
-- name: The boards listed
-  loupe.click: "//loupe/List boards"
-- loupe.wait: {until: [{loupe.boards: ~, match: "${BOARD}"}, {loupe.listed_s: ~, ge: 0}], timeout_s: 60}
-- name: The listing within LIST_S
-  loupe.keep: {LISTED_S: listed_s}
-  check: [{loupe.listed_s: ~, le: "${LIST_S}"}]
-
-- name: View pressed
-  loupe.click: "//loupe/${BOARD}/View"
-- name: The live view's first frame
-  loupe.wait: {until: [{loupe.phase: ~, eq: Shown}], timeout_s: 60}
-  check: [{loupe.screen: ~, eq: live}, {loupe.refusal: ~, eq: ""}]
-- name: View to the first frame within FIRST_FRAME_S
-  loupe.keep: {READY_S: ready_s, AUTANA_S: autana_s, LINKED_S: linked_s, READING_S: reading_s, SHOWN_S: shown_s,
-               FIRST_FRAME: view_to_frame_s}
-  check: [{loupe.view_to_frame_s: ~, le: "${FIRST_FRAME_S}"}]
+- loupe.include: view.yaml
 - name: Frames keep coming
   loupe.wait: {while: [{loupe.phase: ~, eq: Shown}, {loupe.frame_age_s: ~, lt: 1}], for_s: 5}
 - name: At least MIN_FPS frames a second
@@ -72,14 +47,7 @@
   loupe.click: "//Frame debugger/Scenes"
 - loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}
 
-- name: The recording reopened, every frame in it
-  loupe.open: ${FILE}
-  check: [{loupe.screen: ~, eq: scene}, {loupe.frames: ~, eq: "${SAVED}"}]
-- name: Every frame drawn, none differing from its CHECK
-  loupe.click: "//Frame debugger/play"
-- loupe.wait: {until: [{loupe.index: ~, eq: "${SAVED}"}], timeout_s: 120}
-  check: [{loupe.checks_differ: ~, eq: 0}]
-- loupe.keep: {CHECKS_SAME: checks_same}
+- loupe.include: replay.yaml
 - name: A seek back to frame 10
   loupe.input: {ref: "//Frame debugger/##frame", value: "10"}
-  check: [{loupe.index: ~, eq: 11}]
+  check: [{loupe.drawn: ~, eq: 11}]

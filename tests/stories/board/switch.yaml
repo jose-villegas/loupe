@@ -4,23 +4,7 @@
 # drained; the board seen on ${NEXT} and live again, as leaving let it go;
 # and the recording reopened and drawn frame by frame. Run as live.yaml is,
 # with --set NEXT=<id> beside SCENE.
-- name: The board in render_lab
-  loupe.autana: [open, Render Lab]
-- name: ${SCENE} asked for
-  loupe.autana: render scene ${SCENE}
-- name: ${SCENE} showing
-  loupe.autana:
-    args: render scenes
-    until: "scene=${SCENE} name=[^\n]* current=1"
-    timeout_s: 60
-
-- name: The boards listed
-  loupe.click: "//loupe/List boards"
-- loupe.wait: {until: [{loupe.boards: ~, match: "${BOARD}"}], timeout_s: 60}
-- name: View pressed
-  loupe.click: "//loupe/${BOARD}/View"
-- name: The live view's first frame
-  loupe.wait: {until: [{loupe.phase: ~, eq: Shown}], timeout_s: 60}
+- loupe.include: view.yaml
 
 - name: Record pressed
   loupe.click: "//Frame debugger/board/Record"
@@ -53,11 +37,4 @@
   loupe.click: "//Frame debugger/Scenes"
 - loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}
 
-- name: The recording reopened, every frame in it
-  loupe.open: ${FILE}
-  check: [{loupe.screen: ~, eq: scene}, {loupe.frames: ~, eq: "${SAVED}"}]
-- name: Every frame drawn, none differing from its CHECK
-  loupe.click: "//Frame debugger/play"
-- loupe.wait: {until: [{loupe.index: ~, eq: "${SAVED}"}], timeout_s: 180}
-  check: [{loupe.checks_differ: ~, eq: 0}]
-- loupe.keep: {CHECKS_SAME: checks_same}
+- loupe.include: replay.yaml

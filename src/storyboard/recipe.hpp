@@ -19,6 +19,8 @@ constexpr const char LOUPE_KEY_PREFIX[] = "loupe.";
 struct Item {
     nlohmann::json raw;
     std::string key;
+    // The file the step is in, the recipe or one it includes, and its line there.
+    std::filesystem::path file;
     int line = 0;
 
     // The step's label: its name, or its key.
@@ -33,7 +35,8 @@ struct Recipe {
 
 // The recipe at `path`; none, with `why` set, when it does not read, is not a
 // list of maps, a map is not one "loupe.*" key with an optional name and
-// check, or a check is refused (check_refused()).
+// check, or a check is refused (check_refused()). Each loupe.include step
+// becomes the steps of the recipe it names, relative to the one it is in.
 std::optional<Recipe> load_recipe(const std::filesystem::path& path, std::string* why);
 // The steps of YAML text; `path` only names it in `why`.
 std::optional<std::vector<Item>> parse_recipe(const std::string& text, const std::filesystem::path& path,

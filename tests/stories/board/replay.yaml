@@ -1,0 +1,10 @@
+# The recording ${FILE} reopened, holding its ${SAVED} frames, and drawn
+# frame by frame, none differing from the CHECK the stream holds for it.
+- name: The recording reopened, every frame in it
+  loupe.open: ${FILE}
+  check: [{loupe.screen: ~, eq: scene}, {loupe.frames: ~, eq: "${SAVED}"}]
+- name: Every frame drawn, none differing from its CHECK
+  loupe.click: "//Frame debugger/play"
+- loupe.wait: {until: [{loupe.drawn: ~, eq: "${SAVED}"}], timeout_s: 120}
+  check: [{loupe.checks_differ: ~, eq: 0}]
+- loupe.keep: {CHECKS_SAME: checks_same}

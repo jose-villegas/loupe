@@ -62,9 +62,9 @@ run() {
     grep -h "loupe-storyboard: [A-Z_0-9]* = " "$OUT/$name.out" | sed "s/^loupe-storyboard: /run.sh: $name /"
 }
 
+CEILINGS=("LIST_S=$LIST_S" "FIRST_FRAME_S=$FIRST_FRAME_S" "MIN_FPS=$MIN_FPS" "LATENCY_MS=$LATENCY_MS")
 for scene in "${SCENES[@]}"; do
-    run "live-$scene" live.yaml "SCENE=$scene" "LIST_S=$LIST_S" "FIRST_FRAME_S=$FIRST_FRAME_S" "MIN_FPS=$MIN_FPS" \
-        "LATENCY_MS=$LATENCY_MS"
+    run "live-$scene" live.yaml "SCENE=$scene" "${CEILINGS[@]}"
 done
-run "switch-${SCENES[0]}-${SCENES[1]}" switch.yaml "SCENE=${SCENES[0]}" "NEXT=${SCENES[1]}"
+run "switch-${SCENES[0]}-${SCENES[1]}" switch.yaml "SCENE=${SCENES[0]}" "NEXT=${SCENES[1]}" "${CEILINGS[@]}"
 exit $failed

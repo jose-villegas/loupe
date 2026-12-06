@@ -337,7 +337,6 @@ draw_board_controls(const Frames::StreamState& stream, const BoardLink::Status& 
     flow(button_width(controls.paused ? UNFREEZE_BOARD.data() : FREEZE_BOARD.data()));
     if (ImGui::Button(controls.paused ? UNFREEZE_BOARD.data() : FREEZE_BOARD.data())) {
         controls.send = controls.paused ? RESUME : FREEZE;
-        controls.paused = !controls.paused;
     }
     flow(button_width(STEP_BOARD.data()));
     ImGui::BeginDisabled(!controls.paused);

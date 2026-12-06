@@ -17,7 +17,7 @@ hand:
 | flag, storyboard flag | every literal options.cpp and loupe-storyboard's main.cpp hold that is a flag |
 | state | About's status_line() |
 | build option | option(LOUPE_*) and set(LOUPE_* ... CACHE) |
-| recipe step | the loupe.* keys runner.cpp knows |
+| recipe step | the loupe.* keys runner.cpp and recipe.cpp know |
 
 A control whose label the gate cannot read, such as a name from the scene,
 is a gap unless its call is marked `// manual: data` on its line or the one
@@ -363,9 +363,10 @@ def scan(root: Path) -> tuple[Pieces, dict[str, dict[str, list[str]]], list[str]
 
     for m in re.finditer(r"^(?:option\((LOUPE_\w+)|set\((LOUPE_\w+)\s[^)]*\bCACHE\b)", read("CMakeLists.txt"), re.M):
         pieces.add("build option", m.group(1) or m.group(2), "CMakeLists.txt")
-    runner = read("src/storyboard/runner.cpp")
-    for m in re.finditer(r'"(loupe\.\w+)"', runner):
-        pieces.add("recipe step", m.group(1), f"src/storyboard/runner.cpp:{line_of(runner, m.start())}")
+    for source in ("src/storyboard/runner.cpp", "src/storyboard/recipe.cpp"):
+        text = read(source)
+        for m in re.finditer(r'"(loupe\.\w+)"', text):
+            pieces.add("recipe step", m.group(1), f"{source}:{line_of(text, m.start())}")
     return pieces, wants, unread
 
 

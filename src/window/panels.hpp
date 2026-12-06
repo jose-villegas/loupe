@@ -2,6 +2,7 @@
 // (run_window.cpp) applies it to Frames.
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -77,9 +78,9 @@ constexpr const char FREEZE[] = "FREEZE";
 constexpr const char RESUME[] = "RESUME";
 constexpr const char STEP[] = "STEP";
 
-// A live board's controls: what was asked this tick. `paused` is the
-// panel's own state between ticks: FREEZE sent, RESUME not yet. `record`
-// turns saving on or off.
+// A live board's controls: what was asked this tick. `paused` says whether
+// the last FREEZE or RESUME the board took was FREEZE, whoever sent it.
+// `record` turns saving on or off.
 struct BoardControls {
     bool paused = false;
     bool record = false;
@@ -168,6 +169,10 @@ bool draw_debugger(const Debugger& shown, BoardControls& controls, Observer& obs
 // written so far: started, its own lines, the board streaming, stream bytes
 // read; or why it ended or was refused before any frame.
 enum class Waiting : uint8_t { Starting, Autana, Linked, Reading, Shown, Ended, Refused };
+// Waiting's names, in its order, for a test to read.
+constexpr std::array<const char*, 7> WAITING_NAMES = {"Starting", "Autana", "Linked", "Reading",
+                                                      "Shown",    "Ended",  "Refused"};
+static_assert(WAITING_NAMES.size() == static_cast<size_t>(Waiting::Refused) + 1, "a name for each Waiting");
 
 struct WaitLine {
     Waiting phase = Waiting::Starting;

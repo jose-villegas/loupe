@@ -4,6 +4,7 @@
 // misspelt step never passes unrun. A check compares what the window shows,
 // and a recipe's ${NAME}s take the values given.
 #include <cstdio>
+#include <filesystem>
 #include <map>
 #include <optional>
 #include <string>
@@ -20,6 +21,7 @@ constexpr loupe::test::Checks check{TEST};
 
 using loupe::storyboard::checks_hold;
 using loupe::storyboard::Item;
+using loupe::storyboard::load_recipe;
 using loupe::storyboard::parse_recipe;
 using loupe::storyboard::substituted;
 
@@ -140,6 +142,26 @@ refuses(const Refusal& refusal) {
 
 } // namespace
 
+// A recipe including another, relative to itself, gets its steps in the
+// include's place, each naming the file it is in; an include of itself is refused.
+bool
+includes(const std::filesystem::path& folder) {
+    std::filesystem::create_directories(folder / "parts");
+    loupe::test::write_file(folder / "parts" / "open.yaml", "- loupe.wait: 1\n- loupe.wait: 2\n");
+    loupe::test::write_file(folder / "main.yaml",
+                            "- loupe.key: Escape\n- loupe.include: parts/open.yaml\n- loupe.wait: 3\n");
+    loupe::test::write_file(folder / "loop.yaml", "- loupe.include: loop.yaml\n");
+    std::string why;
+    const std::optional<loupe::storyboard::Recipe> recipe = load_recipe(folder / "main.yaml", &why);
+    bool ok = check(recipe && recipe->steps.size() == 4 && recipe->steps[1].raw["loupe.wait"] == "1"
+                        && recipe->steps[1].file == folder / "parts" / "open.yaml" && recipe->steps[1].line == 1
+                        && recipe->steps[3].file == folder / "main.yaml",
+                    "an include's steps take its place, each naming its own file and line");
+    ok &= check(!load_recipe(folder / "loop.yaml", &why) && why.find("loupe.include") != std::string::npos,
+                "an include that loops is refused, naming the step");
+    return ok;
+}
+
 int
 main() {
     const std::string not_a_step = "r.yaml:2: a step is one loupe.* key";
@@ -164,6 +186,7 @@ main() {
     ok &= reads_a_check();
     ok &= compares();
     ok &= substitutes();
+    ok &= includes(std::filesystem::temp_directory_path() / "loupe_recipe_test");
     for (const Refusal& refusal : refusals) {
         ok &= refuses(refusal);
     }

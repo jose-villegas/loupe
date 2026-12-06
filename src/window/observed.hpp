@@ -27,14 +27,14 @@ struct Observed {
     // its reservation readied; from autana record's start, each wait step
     // reached; and View to the first frame.
     std::optional<double> listed_s, ready_s, autana_s, linked_s, reading_s, shown_s, view_to_frame_s;
-    // A live stream's frames per second, the 95th percentile of its frames'
-    // waits from their bytes' arrival to their draw, and its frames since a
-    // board control was last pressed or a line sent.
+    // A live stream's frames per second (LiveMeter::fps()), its frames' waits
+    // to their draw (LiveMeter::latency_ms()), and its frames since a line
+    // was last sent to the board.
     double fps = 0.0, latency_ms = 0.0;
     int since_press = 0;
     // A saved recording's frames drawn (Frames::index()), and how many of
     // them drew the same as the CHECK the stream holds, and how many differ.
-    int index = 0, checks_same = 0, checks_differ = 0;
+    int drawn = 0, checks_same = 0, checks_differ = 0;
 };
 
 } // namespace loupe

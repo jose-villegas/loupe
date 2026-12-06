@@ -172,7 +172,7 @@ observed_fields(const Observed& observed) {
             {"fps", observed.fps},
             {"latency_ms", observed.latency_ms},
             {"since_press", observed.since_press},
-            {"index", observed.index},
+            {"drawn", observed.drawn},
             {"checks_same", observed.checks_same},
             {"checks_differ", observed.checks_differ}};
 }

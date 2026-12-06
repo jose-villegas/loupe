@@ -404,8 +404,8 @@ Runner::stop() {
 void
 Runner::run_steps(ImGuiTestContext* ctx) {
     Runner& self = *static_cast<Runner*>(ctx->Test->UserData);
-    const std::string recipe = utf8(self.recipe_.path);
     for (const Item& item : self.recipe_.steps) {
+        const std::string recipe = utf8(item.file);
         std::string why;
         const auto began = std::chrono::steady_clock::now();
         if (!self.step(ctx, item, &why) || ctx->IsError()) {

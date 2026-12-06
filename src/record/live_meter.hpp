@@ -1,6 +1,7 @@
 // A live stream's pace as the window sees it: the frames per second over the
-// last RATE_SPAN, how long each new frame waited from its bytes' arrival to
-// its draw, and the frames since a mark (a board control pressed).
+// last RATE_SPAN, how long each new frame waited to its draw from the arrival
+// of the first byte of the read that completed it, and the frames since a
+// mark (a line sent to the board).
 #pragma once
 
 #include <chrono>
