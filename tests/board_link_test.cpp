@@ -165,11 +165,17 @@ ends_on_stop(const fs::path& fake, const fs::path& folder, const std::vector<uin
     }
     bool ok = expect(link->send("FREEZE") && link->send("STEP"), "console lines sent");
     std::vector<uint8_t> taken;
-    const auto deadline = std::chrono::steady_clock::now() + END_WITHIN;
+    const auto started = std::chrono::steady_clock::now();
+    const auto deadline = started + END_WITHIN;
+    bool arrivals_in_order = true;
     while (taken.size() < payload.size() && std::chrono::steady_clock::now() < deadline) {
-        link->take(taken);
+        std::chrono::steady_clock::time_point arrived{};
+        if (link->take(taken, &arrived) > 0) {
+            arrivals_in_order &= arrived >= started && arrived <= std::chrono::steady_clock::now();
+        }
         std::this_thread::sleep_for(POLL);
     }
+    ok &= expect(arrivals_in_order, "each take says when its first byte was read: after the start, by the take");
     // While it runs, the log's lines come in as written: STEP, echoed after
     // FRAMEREC_BEGIN, is the latest, and the begin stays seen past it.
     loupe::window::BoardLink::Status running = link->status();

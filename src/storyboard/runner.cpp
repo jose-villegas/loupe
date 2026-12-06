@@ -49,6 +49,8 @@ constexpr int AUTANA_UNTIL_S = 60;
 constexpr auto AUTANA_AGAIN = std::chrono::seconds(1);
 // About on the copy whose settings folder it names, as a main build would show it.
 constexpr const char UPDATE_COPY[] = "loupe.update_copy";
+constexpr const char SEND[] = "loupe.send";
+constexpr const char KEEP[] = "loupe.keep";
 // That copy's build: the same in every picture, whatever this build is.
 const BuildId STORY_BUILD = {.version = "0.1.0",
                              .commit = "1a2b3c4d5",
@@ -346,6 +348,8 @@ Runner::before_tick() {
             ask.open = *open;
         } else if (const update::Copy* copy = std::get_if<update::Copy>(&*pending_)) {
             ask.update_copy = *copy;
+        } else if (const Line* line = std::get_if<Line>(&*pending_)) {
+            ask.send = line->text;
         } else {
             ask.picture = true;
         }
@@ -366,6 +370,11 @@ Runner::after_tick(const Ask& asked, Outcome outcome) {
     }
     if (asked.update_copy) {
         pending_why_.clear();
+        pending_.reset();
+        return;
+    }
+    if (asked.send) {
+        pending_why_ = outcome.sent ? "" : "no live board took the line";
         pending_.reset();
         return;
     }
@@ -429,6 +438,10 @@ Runner::step(ImGuiTestContext* ctx, const Item& item, std::string* why) {
         ran = wait(ctx, value, why);
     } else if (item.key == AUTANA) {
         ran = autana(ctx, value, why);
+    } else if (item.key == SEND) {
+        ran = send(ctx, value, why);
+    } else if (item.key == KEEP) {
+        ran = keep(value, why);
     } else if (const auto* found = std::ranges::find(INPUT_STEPS, item.key, &InputStep::key);
                found != INPUT_STEPS.end()) {
         ran = found->run(ctx, value, why);
@@ -590,8 +603,38 @@ Runner::update_copy(ImGuiTestContext* ctx, const nlohmann::json& value, std::str
     return why->empty();
 }
 
+bool
+Runner::send(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    if (!value.is_string() || value.get<std::string>().empty()) {
+        *why = "loupe.send takes the console line to send";
+        return false;
+    }
+    *why = request(ctx, Line{.text = value.get<std::string>()});
+    return why->empty();
+}
+
+bool
+Runner::keep(const nlohmann::json& value, std::string* why) {
+    if (!value.is_object() || value.empty()) {
+        *why = "loupe.keep takes {NAME: FIELD, ...}";
+        return false;
+    }
+    const nlohmann::json fields = observed_fields(observed_);
+    for (const auto& [name, field] : value.items()) {
+        const std::string wanted = field.is_string() ? field.get<std::string>() : "";
+        if (!fields.contains(wanted)) {
+            *why = std::format("nothing observed is called loupe.{}", wanted);
+            return false;
+        }
+        const nlohmann::json& seen = fields[wanted];
+        names_[name] = seen.is_string() ? seen.get<std::string>() : seen.dump();
+        std::printf("loupe-storyboard: %s = %s (loupe.%s)\n", name.c_str(), names_[name].c_str(), wanted.c_str());
+    }
+    return true;
+}
+
 std::string
-Runner::request(ImGuiTestContext* ctx, std::variant<Options, Shot, update::Copy> request) {
+Runner::request(ImGuiTestContext* ctx, Request request) {
     pending_ = std::move(request);
     pending_why_.clear();
     while (pending_ && !ctx->IsError()) {

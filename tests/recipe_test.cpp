@@ -90,9 +90,15 @@ compares() {
                 "a list matches as its items joined");
     ok &= check(holds(R"([{"loupe.recording": null, "match": "\\.framerec$"}])"_json), "match finds a pattern");
     ok &= check(!holds(R"([{"loupe.phase": null, "gt": "1"}])"_json), "text is no number to order");
+    ok &= check(!holds(R"([{"loupe.shown_s": null, "lt": "1000"}])"_json), "a time not known yet fails every check");
+    loupe::Observed timed = SEEN;
+    timed.shown_s = 2.5;
+    std::string timed_why;
+    ok &= check(checks_hold(timed, R"([{"loupe.shown_s": null, "lt": "3"}])"_json, &timed_why),
+                "a time known compares as a number");
     std::string why;
-    ok &= check(!checks_hold(SEEN, R"([{"loupe.fps": null, "gt": "1"}])"_json, &why)
-                    && (why.find("loupe.fps") != std::string::npos),
+    ok &= check(!checks_hold(SEEN, R"([{"loupe.speed": null, "gt": "1"}])"_json, &why)
+                    && (why.find("loupe.speed") != std::string::npos),
                 "a field nothing observes fails, naming it");
     ok &=
         check(!checks_hold(

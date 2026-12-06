@@ -81,6 +81,7 @@ add_library(loupe_core OBJECT
     src/project/import_read.cpp
     src/project/project.cpp
     src/project/watcher.cpp
+    src/record/live_meter.cpp
     src/record/stream_saver.cpp
     src/scratch.cpp
     src/tools.cpp

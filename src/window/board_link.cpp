@@ -99,6 +99,9 @@ BoardLink::read_pipes(const std::stop_token& stop) {
         } else if (count > 0) {
             received_ += count;
             const std::scoped_lock lock(mutex_);
+            if (pending_.empty()) {
+                pending_since_ = std::chrono::steady_clock::now();
+            }
             pending_.insert(pending_.end(), buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(count));
         }
         const bool wrote = count > 0;
@@ -155,9 +158,12 @@ BoardLink::~BoardLink() {
 }
 
 size_t
-BoardLink::take(std::vector<uint8_t>& out) {
+BoardLink::take(std::vector<uint8_t>& out, std::chrono::steady_clock::time_point* arrived) {
     const std::scoped_lock lock(mutex_);
     const size_t count = pending_.size();
+    if (arrived != nullptr && count > 0) {
+        *arrived = pending_since_;
+    }
     out.insert(out.end(), pending_.begin(), pending_.end());
     pending_.clear();
     return count;

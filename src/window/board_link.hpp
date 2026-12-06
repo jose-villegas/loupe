@@ -53,7 +53,8 @@ class BoardLink {
     BoardLink& operator=(BoardLink&&) = delete;
 
     // Appends the stream bytes read since the last take to `out`; how many.
-    size_t take(std::vector<uint8_t>& out);
+    // `arrived`, when given and bytes came, gets when the first of them was read.
+    size_t take(std::vector<uint8_t>& out, std::chrono::steady_clock::time_point* arrived = nullptr);
     // One console line to the board; false once stdin is closed or the child is gone.
     bool send(std::string_view line);
     // Closes stdin: autana sends FRAMEREC STOP, drains the board and exits.
@@ -87,8 +88,9 @@ class BoardLink {
     SDL_Process* process_ = nullptr;
     std::filesystem::path log_;
     std::chrono::milliseconds end_within_{END_WITHIN};
-    std::mutex mutex_; // guards pending_, latest_ and began_
+    std::mutex mutex_; // guards pending_, pending_since_, latest_ and began_
     std::vector<uint8_t> pending_;
+    std::chrono::steady_clock::time_point pending_since_;
     std::string latest_;
     bool began_ = false;
     std::atomic<uint64_t> received_{0};

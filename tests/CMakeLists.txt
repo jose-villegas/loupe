@@ -145,6 +145,9 @@ target_link_libraries(observer_test PRIVATE loupe_core loupe_window)
 add_test(NAME observer_steer COMMAND observer_test)
 
 # The panels drawn headless at several widths fit them, and are kept as BMPs to look at.
+add_executable(live_meter_test live_meter_test.cpp)
+target_link_libraries(live_meter_test PRIVATE loupe_core)
+add_test(NAME live_meter COMMAND live_meter_test)
 add_executable(spinner_test spinner_test.cpp)
 target_link_libraries(spinner_test PRIVATE loupe_core loupe_window)
 add_test(NAME spinner COMMAND spinner_test)

@@ -50,6 +50,8 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock |
 | `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold |
 | `loupe.autana: ARGS` or `{args: ARGS, until: REGEX, timeout_s: S}` | runs `autana ARGS`, the pinned autana (`third_party/autana`) that the board list and Record also run, never one on PATH, inside `--lock-token`'s lock when given; with `until`, again each second until what it printed matches, for S s (60 when left out). ARGS split at spaces, or a list of words. Its output goes to `autana-N.log` under `-o`, and a run that does not exit 0 fails the step |
+| `loupe.send: LINE` | sends LINE to the live board's console, as Freeze board sends `FREEZE`; fails without a live board |
+| `loupe.keep: {NAME: FIELD}` | prints what the window shows for each `loupe.FIELD`, and makes it `${NAME}` in the steps after |
 | `loupe.clipboard: TEXT` | fails unless the clipboard contains TEXT, as the Console's Copy leaves it |
 | `loupe.screenshot: OUT.png` or `{out: OUT.png, crop: PANEL}` | moves the mouse off the window, lets 4 ticks settle, and writes the window, or the panel PANEL names, under `-o` |
 
@@ -75,15 +77,24 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `boards` | the boards listed, their serials joined by a space |
 | `busy` | each listed board a command holds: its serial, who holds it and when the pool expects it free |
 | `phase` | where a live view's wait stands: `Starting`, `Autana`, `Linked`, `Reading`, `Shown`, `Ended` or `Refused` |
-| `frames` | the live stream's frames so far |
+| `frames` | the live stream's frames so far; a saved recording's, for one opened |
 | `frame_age_s` | seconds since the live stream's last new frame |
 | `saving` | Record's state: `off`, `waiting` or `saving` |
 | `saved_frames` | the frames Record has written |
 | `recording` | the file Record writes, under `-o/config/recordings` |
 | `recording_bytes` | its size |
+| `listed_s` | the last board listing's wall time, in seconds |
+| `ready_s` | View pressed to the board's reservation readied |
+| `autana_s`, `linked_s`, `reading_s`, `shown_s` | from `autana record`'s start: its first line, the board's `FRAMEREC_BEGIN`, the first stream byte, the first frame |
+| `view_to_frame_s` | View pressed to the first frame: `ready_s` and `shown_s` |
+| `fps` | the live frames drawn in the last 2 s, per second |
+| `latency_ms` | the 95th percentile of the last 120 live frames' waits from their first byte's arrival to their draw |
+| `since_press` | the live frames since a board control was pressed or `loupe.send` sent a line |
+| `index` | a saved recording's frames drawn |
+| `checks_same`, `checks_differ` | of those, how many drew the same as the CHECK the stream holds, and how many differ |
 
 A number compares as a number; text by `eq`, `ne` and `match`, a regular
-expression found anywhere in it.
+expression found anywhere in it. A time not known yet fails every check.
 
 ## A board's live view
 

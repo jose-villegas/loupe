@@ -24,18 +24,21 @@ bool run_window(const Options& options);
 class Script {
   public:
     // Before a tick: a scene to open first, a copy whose update About shows
-    // (never checked or applied), whether to read the tick's picture back, or the end of the run.
+    // (never checked or applied), a line to the live board's console, whether
+    // to read the tick's picture back, or the end of the run.
     struct Ask {
         std::optional<Options> open;
         std::optional<update::Copy> update_copy;
+        std::optional<std::string> send;
         bool picture = false;
         bool done = false;
     };
 
-    // The tick asked for: whether its scene opened, and the picture when one
-    // was asked for and read; and what the tick left on screen.
+    // The tick asked for: whether its scene opened, whether its line reached
+    // the board, and the picture when one was asked for and read; and what
+    // the tick left on screen.
     struct Outcome {
-        bool opened = true;
+        bool opened = true, sent = false;
         std::optional<window::Picture> picture;
         Observed observed;
     };

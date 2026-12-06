@@ -1,0 +1,51 @@
+# One recording across a scene switch: the board viewed live on ${SCENE},
+# recorded, switched to ${NEXT} through the live view's console, recorded on
+# until the switch is well past, then stopped once its stream has drained,
+# the board seen on ${NEXT}, and the recording reopened and drawn frame by
+# frame. Run as live.yaml is, with --set NEXT=<id> beside SCENE.
+- name: The board in render_lab
+  loupe.autana: [open, Render Lab]
+- name: ${SCENE} asked for
+  loupe.autana: render scene ${SCENE}
+- name: ${SCENE} showing
+  loupe.autana:
+    args: render scenes
+    until: "scene=${SCENE} name=[^\n]* current=1"
+    timeout_s: 60
+
+- name: The boards listed
+  loupe.click: "//loupe/List boards"
+- loupe.wait: {until: [{loupe.boards: ~, match: "${BOARD}"}], timeout_s: 60}
+- name: View pressed
+  loupe.click: "//loupe/${BOARD}/View"
+- name: The live view's first frame
+  loupe.wait: {until: [{loupe.phase: ~, eq: Shown}], timeout_s: 60}
+
+- name: Record pressed
+  loupe.click: "//Frame debugger/board/Record"
+- loupe.wait: {until: [{loupe.saving: ~, eq: saving}, {loupe.saved_frames: ~, gt: 30}], timeout_s: 30}
+- name: ${NEXT} asked for, live
+  loupe.send: render scene ${NEXT}
+- name: Frames on past the switch
+  loupe.wait: {until: [{loupe.since_press: ~, gt: 90}, {loupe.frame_age_s: ~, lt: 1}], timeout_s: 30}
+- name: Recording stopped
+  loupe.click: "//Frame debugger/board/Stop recording"
+- loupe.wait: {until: [{loupe.saving: ~, eq: "off"}], timeout_s: 10}
+- loupe.keep: {SAVED: saved_frames, FILE: recording}
+- name: Back to the scenes, the board's stream drained
+  loupe.click: "//Frame debugger/Scenes"
+- loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}
+- name: The board on ${NEXT}
+  loupe.autana:
+    args: render scenes
+    until: "scene=${NEXT} name=[^\n]* current=1"
+    timeout_s: 10
+
+- name: The recording reopened, every frame in it
+  loupe.open: ${FILE}
+  check: [{loupe.screen: ~, eq: scene}, {loupe.frames: ~, eq: "${SAVED}"}]
+- name: Every frame drawn, none differing from its CHECK
+  loupe.click: "//Frame debugger/play"
+- loupe.wait: {until: [{loupe.index: ~, eq: "${SAVED}"}], timeout_s: 180}
+  check: [{loupe.checks_differ: ~, eq: 0}]
+- loupe.keep: {CHECKS_SAME: checks_same}

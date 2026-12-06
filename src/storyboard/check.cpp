@@ -119,6 +119,12 @@ holds(const nlohmann::json& observed, const Parts& check, std::string* why) {
     return ok;
 }
 
+// A time in seconds, or null before it is known: a check on it fails.
+nlohmann::json
+seconds(const std::optional<double>& value) {
+    return value ? nlohmann::json(*value) : nlohmann::json();
+}
+
 } // namespace
 
 std::optional<std::string>
@@ -155,7 +161,20 @@ observed_fields(const Observed& observed) {
             {"saving", observed.saving},
             {"saved_frames", observed.saved_frames},
             {"recording", utf8(observed.recording)},
-            {"recording_bytes", observed.recording_bytes}};
+            {"recording_bytes", observed.recording_bytes},
+            {"listed_s", seconds(observed.listed_s)},
+            {"ready_s", seconds(observed.ready_s)},
+            {"autana_s", seconds(observed.autana_s)},
+            {"linked_s", seconds(observed.linked_s)},
+            {"reading_s", seconds(observed.reading_s)},
+            {"shown_s", seconds(observed.shown_s)},
+            {"view_to_frame_s", seconds(observed.view_to_frame_s)},
+            {"fps", observed.fps},
+            {"latency_ms", observed.latency_ms},
+            {"since_press", observed.since_press},
+            {"index", observed.index},
+            {"checks_same", observed.checks_same},
+            {"checks_differ", observed.checks_differ}};
 }
 
 bool

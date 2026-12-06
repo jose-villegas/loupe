@@ -54,6 +54,13 @@ class Runner final : public Script {
         std::string crop;
     };
 
+    // A line a step sends to the live board's console.
+    struct Line {
+        std::string text;
+    };
+
+    using Request = std::variant<Options, Shot, update::Copy, Line>;
+
     static void run_steps(ImGuiTestContext* ctx);
     // Runs `item`; false, with `why` set, when it failed.
     bool step(ImGuiTestContext* ctx, const Item& item, std::string* why);
@@ -66,15 +73,19 @@ class Runner final : public Script {
     // Runs Loupe's autana, again until its output matches when asked to.
     bool autana(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
     bool update_copy(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
+    // A line to the live board's console, as its controls send theirs.
+    bool send(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
+    // Each {NAME: FIELD} given: ${NAME} in later steps is FIELD's value as observed now, and is printed.
+    bool keep(const nlohmann::json& value, std::string* why);
     // Asks the window for `request` and yields ticks until it is done; why it
     // failed, or empty when it was done.
-    std::string request(ImGuiTestContext* ctx, std::variant<Options, Shot, update::Copy> request);
+    std::string request(ImGuiTestContext* ctx, Request request);
 
     Recipe recipe_;
     std::filesystem::path out_dir_;
     ImGuiTestEngine* engine_ = nullptr;
     // Asked by a step, done by the window between ticks, and why it failed.
-    std::optional<std::variant<Options, Shot, update::Copy>> pending_;
+    std::optional<Request> pending_;
     std::string pending_why_;
     std::map<std::string, std::string> names_;
     std::string lock_token_;

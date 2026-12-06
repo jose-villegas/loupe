@@ -25,6 +25,7 @@
 #include "paths.hpp"
 #include "process.hpp"
 #include "project/project.hpp"
+#include "record/live_meter.hpp"
 #include "scratch.hpp"
 #include "tools.hpp"
 #include "update/update.hpp"
@@ -160,6 +161,22 @@ recording_file(const std::filesystem::path& config, const std::string& id) {
     return file;
 }
 
+// Waiting's steps, Starting to Refused.
+constexpr size_t WAITING_STEPS = static_cast<size_t>(window::Waiting::Refused) + 1;
+
+// A saved recording's counts into `seen`: its frames, those drawn, and how
+// the drawn ones compared with their CHECKs.
+void
+observe_saved(const Frames& frames, Observed& seen) {
+    seen.frames = frames.count();
+    seen.index = frames.index();
+    for (int i = 0; i < seen.index; ++i) {
+        const Frames::Check check = frames.check(i);
+        seen.checks_same += check == Frames::Check::Same ? 1 : 0;
+        seen.checks_differ += check == Frames::Check::Differs || check == Frames::Check::OtherSize ? 1 : 0;
+    }
+}
+
 // The open scene's run and what the window keeps for it.
 struct Shown {
     std::unique_ptr<Frames> frames;
@@ -184,9 +201,11 @@ struct Shown {
     // The frame debugger's docked height as last fitted to its rows; none
     // once the person sized it, so it is theirs from then on.
     std::optional<float> debugger_fitted = 0.0F;
-    // A live stream's frames when they last grew, and when that was.
-    int seen_frames = 0;
-    std::chrono::steady_clock::time_point frame_came = std::chrono::steady_clock::now();
+    // A live stream's pace; when the bytes last taken began to arrive; when it opened.
+    LiveMeter meter;
+    std::chrono::steady_clock::time_point arrived, opened_at = std::chrono::steady_clock::now();
+    // Each wait step's time since autana record started, once reached.
+    std::array<std::optional<double>, WAITING_STEPS> reached;
 
     Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened)
         : frames(std::move(opened)), texture(gpu, frames->frame()),
@@ -331,6 +350,7 @@ drive_link(Shown& shown, const Folders& folders) {
     }
     if (shown.controls.send) {
         (void)shown.link->send(*shown.controls.send);
+        shown.meter.mark();
         shown.controls.send.reset();
     }
     if (shown.controls.record) {
@@ -339,7 +359,7 @@ drive_link(Shown& shown, const Folders& folders) {
     }
     const StreamSaver::State was = shown.saver.state();
     std::vector<uint8_t> bytes;
-    if (shown.link->take(bytes) > 0) {
+    if (shown.link->take(bytes, &shown.arrived) > 0) {
         (void)shown.frames->feed(bytes);
         shown.saver.feed(bytes);
     }
@@ -370,8 +390,10 @@ draw_wait(Shown& shown, const std::optional<window::BoardLink::Status>& status) 
     }
     const window::WaitLine line = window::waiting_for_frames(*status, *stream, shown.wait);
     if (line.phase != shown.waited) {
+        const double seconds = std::chrono::duration<double>(status->elapsed).count();
         log::info(std::format("recording {}: wait step {} at {:.3f} s", shown.wait.board, static_cast<int>(line.phase),
-                              std::chrono::duration<double>(status->elapsed).count()));
+                              seconds));
+        shown.reached.at(static_cast<size_t>(line.phase)) = seconds;
         shown.waited = line.phase;
     }
     if (line.phase != window::Waiting::Shown) {
@@ -536,6 +558,9 @@ class Window {
     bool finish();
     // What the last tick left on screen.
     Observed observe() const;
+    // `line` to the live board's console, as its controls send theirs; false
+    // without a live board or once its link is closed.
+    bool send_board(const std::string& line);
 
     // Whether Restart to update was pressed: the window closes now, and
     // finish() puts the staged build in and starts it.
@@ -605,6 +630,8 @@ class Window {
     bool restart_ = false;
     Library library_;
     window::Attach attach_;
+    // The last board listing's time and View's last reservation's, in seconds.
+    std::optional<double> listed_s_, ready_s_;
     std::string refusal_;
     std::optional<window::ProjectView> project_;
     std::optional<Shown> shown_;
@@ -686,10 +713,7 @@ Window::count_frames() {
     if (!shown_ || !shown_->link) {
         return;
     }
-    if (const int frames = shown_->frames->count(); frames > shown_->seen_frames) {
-        shown_->seen_frames = frames;
-        shown_->frame_came = std::chrono::steady_clock::now();
-    }
+    shown_->meter.saw(shown_->frames->count(), shown_->arrived, std::chrono::steady_clock::now());
 }
 
 void
@@ -857,8 +881,8 @@ Window::draw_selection_panels(const std::string& object_before) {
 }
 
 // Waiting's names, in its order, for a test to read.
-constexpr std::array<const char*, 7> WAITING_NAMES = {"Starting", "Autana", "Linked", "Reading",
-                                                      "Shown",    "Ended",  "Refused"};
+constexpr std::array<const char*, WAITING_STEPS> WAITING_NAMES = {"Starting", "Autana", "Linked", "Reading",
+                                                                  "Shown",    "Ended",  "Refused"};
 
 Observed
 Window::observe() const {
@@ -871,14 +895,32 @@ Window::observe() const {
             seen.busy.push_back(std::format("{} {}", board.id, board.busy));
         }
     }
+    seen.listed_s = listed_s_;
+    seen.ready_s = ready_s_;
+    if (shown_ && !shown_->link) {
+        observe_saved(*shown_->frames, seen);
+    }
     if (!shown_ || !shown_->link) {
         return seen;
     }
     if (shown_->waited) {
         seen.phase = WAITING_NAMES.at(static_cast<size_t>(*shown_->waited));
     }
-    seen.frames = shown_->seen_frames;
-    seen.frame_age_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - shown_->frame_came).count();
+    const auto at = [&](window::Waiting step) { return shown_->reached.at(static_cast<size_t>(step)); };
+    seen.autana_s = at(window::Waiting::Autana);
+    seen.linked_s = at(window::Waiting::Linked);
+    seen.reading_s = at(window::Waiting::Reading);
+    seen.shown_s = at(window::Waiting::Shown);
+    if (ready_s_ && seen.shown_s) {
+        seen.view_to_frame_s = *ready_s_ + *seen.shown_s;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    const LiveMeter& meter = shown_->meter;
+    seen.frames = meter.count();
+    seen.frame_age_s = std::chrono::duration<double>(now - meter.last().value_or(shown_->opened_at)).count();
+    seen.fps = meter.fps(now);
+    seen.latency_ms = meter.latency_ms();
+    seen.since_press = meter.since_mark();
     switch (shown_->saver.state()) {
         case StreamSaver::State::Off: seen.saving = "off"; break;
         case StreamSaver::State::Waiting: seen.saving = "waiting"; break;
@@ -890,6 +932,15 @@ Window::observe() const {
     const uintmax_t bytes = seen.recording.empty() ? 0 : std::filesystem::file_size(seen.recording, error);
     seen.recording_bytes = error ? 0 : bytes;
     return seen;
+}
+
+bool
+Window::send_board(const std::string& line) {
+    if (!shown_ || !shown_->link || !shown_->link->send(line)) {
+        return false;
+    }
+    shown_->meter.mark();
+    return true;
 }
 
 void
@@ -947,6 +998,7 @@ Window::list_boards() {
     if (attach_.listing.valid() && attach_.listing.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         attach_.list = attach_.listing.get();
         attach_.listed = true;
+        listed_s_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - attach_.listing_since).count();
         if (!copy_.config.empty() && !keep_boards(attach_.list, copy_.config / BOARDS_FILE)) {
             log::warn(std::format("cannot keep the boards in {}", utf8(copy_.config / BOARDS_FILE)));
         }
@@ -976,9 +1028,8 @@ Window::view_asked() {
     }
     if (attach_.reserving.valid() && attach_.reserving.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         const window::Reserved reserved = attach_.reserving.get();
-        log::info(std::format(
-            "readied {} in {:.3f} s", reserved.board,
-            std::chrono::duration<double>(std::chrono::steady_clock::now() - attach_.reserving_since).count()));
+        ready_s_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - attach_.reserving_since).count();
+        log::info(std::format("readied {} in {:.3f} s", reserved.board, *ready_s_));
         if (shown_) {
             // A scene opened while the live view was readied: it stays.
             return;
@@ -1207,6 +1258,9 @@ run_scripted(float content_scale, Script& script, const std::filesystem::path& c
         }
         if (ask.update_copy) {
             window.show_update(std::move(*ask.update_copy));
+        }
+        if (ask.send) {
+            outcome.sent = window.send_board(*ask.send);
         }
         if (!gpu->begin_frame()) {
             break;
