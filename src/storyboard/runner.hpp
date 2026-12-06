@@ -61,20 +61,23 @@ class Runner final : public Script {
 
     using Request = std::variant<Options, Shot, update::Copy, Line>;
 
+    // What a step's handler takes: the step's value; false, with `why` set, when it failed.
+    using Handler = bool(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
+
     static void run_steps(ImGuiTestContext* ctx);
     // Runs `item`; false, with `why` set, when it failed.
     bool step(ImGuiTestContext* ctx, const Item& item, std::string* why);
-    bool open(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
-    bool screenshot(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
+    Handler open;
+    Handler screenshot;
     // N ticks; or, by the wall clock, until checks hold or as long as they do.
-    bool wait(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
+    Handler wait;
     // Ticks until `checks` hold (`until`) or as long as they do, for `seconds`.
     bool watch(ImGuiTestContext* ctx, const nlohmann::json& checks, bool until, int seconds, std::string* why);
     // Runs Loupe's autana, again until its output matches when asked to.
-    bool autana(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
-    bool update_copy(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
+    Handler autana;
+    Handler update_copy;
     // A line to the live board's console, as its controls send theirs.
-    bool send(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
+    Handler send;
     // Each {NAME: FIELD} given: ${NAME} in later steps is FIELD's value as observed now, and is printed.
     bool keep(const nlohmann::json& value, std::string* why);
     // Asks the window for `request` and yields ticks until it is done; why it
