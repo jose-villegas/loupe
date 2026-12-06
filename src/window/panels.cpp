@@ -23,10 +23,6 @@ namespace loupe::window {
 
 namespace {
 
-// The console lines a live board's controls send (console_freeze).
-constexpr const char FREEZE[] = "FREEZE";
-constexpr const char RESUME[] = "RESUME";
-constexpr const char STEP[] = "STEP";
 // The scrubber's least width beside the step buttons; narrower, it takes a line of its own.
 constexpr float SCRUBBER_MIN_FONTS = 8.0F;
 // The view picker's label.

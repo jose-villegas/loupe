@@ -340,6 +340,16 @@ toggle_record(Shown& shown, const Folders& folders) {
     }
 }
 
+// A board the live view froze, let go before its link stops: it would stay
+// frozen after, and the next live view on it would wait for frames forever.
+void
+unfreeze_board(Shown& shown) {
+    if (shown.link && shown.controls.paused) {
+        (void)shown.link->send(window::RESUME);
+        shown.controls.paused = false;
+    }
+}
+
 // What a live board's controls asked, sent to the board, then the bytes it
 // sent since the last tick fed to the stream and to the save. A save that
 // ends joins the recent list.
@@ -980,6 +990,7 @@ Window::finish() {
 void
 Window::leave() {
     if (shown_ && shown_->link && shown_->link->status().running) {
+        unfreeze_board(*shown_);
         shown_->link->stop();
         leaving_ = true;
         return;
@@ -1046,6 +1057,7 @@ Window::view_asked() {
 void
 Window::close() {
     if (shown_) {
+        unfreeze_board(*shown_);
         // A save under way ends with the frames that came; one that saved none leaves no file.
         if (shown_->saver.state() != StreamSaver::State::Off) {
             shown_->saver.stop();

@@ -1,8 +1,9 @@
 # One recording across a scene switch: the board viewed live on ${SCENE},
 # recorded, switched to ${NEXT} through the live view's console, recorded on
-# until the switch is well past, then stopped once its stream has drained,
-# the board seen on ${NEXT}, and the recording reopened and drawn frame by
-# frame. Run as live.yaml is, with --set NEXT=<id> beside SCENE.
+# until the switch is well past, frozen, then left once its stream has
+# drained; the board seen on ${NEXT} and live again, as leaving let it go;
+# and the recording reopened and drawn frame by frame. Run as live.yaml is,
+# with --set NEXT=<id> beside SCENE.
 - name: The board in render_lab
   loupe.autana: [open, Render Lab]
 - name: ${SCENE} asked for
@@ -32,7 +33,10 @@
   loupe.click: "//Frame debugger/board/Stop recording"
 - loupe.wait: {until: [{loupe.saving: ~, eq: "off"}], timeout_s: 10}
 - loupe.keep: {SAVED: saved_frames, FILE: recording}
-- name: Back to the scenes, the board's stream drained
+- name: Freeze board
+  loupe.click: "//Frame debugger/board/Freeze board"
+- loupe.wait: {until: [{loupe.frame_age_s: ~, gt: 2}], timeout_s: 10}
+- name: Back to the scenes while frozen, the board's stream drained
   loupe.click: "//Frame debugger/Scenes"
 - loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}
 - name: The board on ${NEXT}
@@ -40,6 +44,14 @@
     args: render scenes
     until: "scene=${NEXT} name=[^\n]* current=1"
     timeout_s: 10
+- name: View again
+  loupe.click: "//loupe/${BOARD}/View"
+- name: Frames again, the board let go
+  loupe.wait: {until: [{loupe.phase: ~, eq: Shown}], timeout_s: 30}
+- loupe.wait: {while: [{loupe.frame_age_s: ~, lt: 1}], for_s: 3}
+- name: Back to the scenes again
+  loupe.click: "//Frame debugger/Scenes"
+- loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}
 
 - name: The recording reopened, every frame in it
   loupe.open: ${FILE}

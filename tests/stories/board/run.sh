@@ -35,7 +35,7 @@ mkdir -p "$OUT"
 if [ $# -gt 0 ]; then
     SCENES=("$@")
 else
-    mapfile -t SCENES < <(sed -n 's/^scene=\([^ ]*\) .*/\1/p' "$OUT/scenes.log")
+    mapfile -t SCENES < <(sed -n 's/^RENDER scene=\([^ ]*\) .*/\1/p' "$OUT/scenes.log")
 fi
 if [ ${#SCENES[@]} -lt 2 ]; then
     echo "run.sh: fewer than two scenes; see $OUT/scenes.log" >&2

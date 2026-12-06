@@ -98,15 +98,30 @@ expression found anywhere in it. A time not known yet fails every check.
 
 ## A board's live view
 
-`tests/stories/attach.yaml` drives a board end to end, so it runs inside a
-command's hold on the board, such as a board job's, given with `--lock-token`,
-and with the board's development firmware built from the autana Loupe pins. Its `loupe.autana` steps put the board on a scene, then it
-lists the boards, presses View, sees frames keep coming, records a stretch and
-stops:
+`tests/stories/board/` drives a board as a hand test would, so it runs
+inside a command's hold on the board, such as a board job's, given with
+`--lock-token`, and with the board's development firmware built from the
+autana Loupe pins. `run.sh` runs `live.yaml` on every scene the board's
+render_lab lists, then `switch.yaml` from the first scene to the second:
 
 ```bash
-build/default/loupe-storyboard --recipe tests/stories/attach.yaml --set BOARD=<serial> --lock-token TOKEN -o attach --console none
+tests/stories/board/run.sh build/default/loupe-storyboard <serial> TOKEN board
 ```
+
+| Recipe | Steps |
+|---|---|
+| `live.yaml` | lists the boards, views one live, records, freezes it (the frames stop), steps it (one frame), resumes it, stops the recording, goes back to the scenes once the stream has drained, then reopens the recording, draws every frame and seeks back |
+| `switch.yaml` | records across a scene switch sent through the live view's console, leaves the board frozen and sees it live again, then reopens the recording and draws every frame |
+
+Each speed has a ceiling, a variable at the top of `run.sh` that the
+environment can override:
+
+| Ceiling | Holds |
+|---|---|
+| `LIST_S` | `listed_s`, the board listing's wall time |
+| `FIRST_FRAME_S` | `view_to_frame_s`, View pressed to the first frame |
+| `MIN_FPS` | the least `fps` the live view may draw |
+| `LATENCY_MS` | `latency_ms`, a frame's wait from its bytes to its draw |
 
 `--console none` gives up the storyboard's console first, as Loupe, a GUI
 program, has none. On Windows the board's `autana record` would then open a

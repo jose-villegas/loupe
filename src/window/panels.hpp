@@ -72,6 +72,11 @@ struct Attach {
     std::string lock_token;
 };
 
+// The console lines a live board's controls send (console_freeze).
+constexpr const char FREEZE[] = "FREEZE";
+constexpr const char RESUME[] = "RESUME";
+constexpr const char STEP[] = "STEP";
+
 // A live board's controls: what was asked this tick. `paused` is the
 // panel's own state between ticks: FREEZE sent, RESUME not yet. `record`
 // turns saving on or off.
