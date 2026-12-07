@@ -12,6 +12,7 @@
 
 #include "paths.hpp"
 #include "process.hpp"
+#include "scratch.hpp"
 
 namespace fs = std::filesystem;
 
@@ -73,13 +74,15 @@ python_min(const fs::path& tools) {
     return lines.empty() ? std::string() : lines.front();
 }
 
-// The first Python on PATH at `min` or newer, each asked its version; empty for none.
+// The first Python on PATH at `min` or newer, each asked its version into a
+// scratch folder of this call's own; empty for none.
 fs::path
 find_python(const std::string& min) {
-    std::error_code error;
-    const fs::path folder = pack_cache();
-    fs::create_directories(folder, error);
-    const fs::path log = folder / "python_version.log";
+    const Scratch scratch("loupe-python-");
+    if (scratch.path().empty()) {
+        return {};
+    }
+    const fs::path log = scratch.path() / "python_version.log";
     for (const char* name : PYTHON_NAMES) {
         for (const fs::path& python : path_programs(name)) {
             if (run(python, {"-c", "import sys; print('.'.join(map(str, sys.version_info[:3])))"}, log)
