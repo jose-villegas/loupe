@@ -18,6 +18,8 @@ std::filesystem::path exe_path();
 // The system's own `name` (curl, tar): System32's on Windows, the first on
 // PATH elsewhere; empty when there is none.
 std::filesystem::path system_program(const std::string& name);
+// Every `name` (name.exe on Windows) on PATH, in PATH's order.
+std::vector<std::filesystem::path> path_programs(const std::string& name);
 // Starts `program` with `args` and returns without waiting; on Windows through
 // the shell, so a program that asks for elevation gets its UAC prompt. False
 // when it did not start.

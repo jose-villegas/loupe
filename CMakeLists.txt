@@ -7,9 +7,12 @@ set(AUTANA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/autana" CACHE PATH
 if(NOT EXISTS "${AUTANA_DIR}/launcher/tools/render/CMakeLists.txt")
     message(FATAL_ERROR "No autana at ${AUTANA_DIR}: run `git submodule update --init` or pass -DAUTANA_DIR=<path>")
 endif()
-# The pack tool builds a .scene.toml's pack with autana's build_pack.py, so
-# only a build with it needs Python; without it, loupe opens .apak files alone.
-option(LOUPE_PACK_TOOL "Open a .scene.toml by building its pack with autana's build_pack.py" ON)
+# The pack tool builds a .scene.toml's pack with autana's build_pack.py. ON, a
+# source build runs the pinned checkout's on the Python and git found here,
+# keeping packs in the build folder; OFF, as the downloads are, loupe finds the
+# checkout around the scene, and Python and git on PATH, when it runs
+# (src/tools.cpp).
+option(LOUPE_PACK_TOOL "Run the pinned checkout's pack tool on this build's Python and git; OFF finds them at run time" ON)
 # The release's samples: every autana demo scene's pack, installed (cmake/package.cmake).
 option(LOUPE_SAMPLES "Install every autana demo scene's pack as a sample" OFF)
 # loupe-storyboard, which runs a recipe through the real window: Dear ImGui's
@@ -119,10 +122,10 @@ endforeach()
 target_link_libraries(loupe_core PUBLIC math kinematics)
 target_link_libraries(loupe_core PUBLIC nlohmann_json::nlohmann_json mbedtls_sha256)
 target_link_libraries(loupe_core PRIVATE tomlplusplus)
-# The pack tool's own programs, and where it keeps packs; --compare also
-# checks out revisions with git and lays the sides out with autana's
+# The pinned pack tool's own programs, and where it keeps packs; --compare
+# also checks out revisions with git and lays the sides out with autana's
 # render_compare.py, and the editor saves through autana's scene_edit.py.
-# Only src/tools.cpp runs them.
+# Only src/tools.cpp runs them, and finds them itself when they are not set here.
 if(LOUPE_PACK_TOOL)
     find_package(Git REQUIRED)
     set_property(SOURCE src/tools.cpp APPEND PROPERTY COMPILE_DEFINITIONS LOUPE_PACK_TOOL=1

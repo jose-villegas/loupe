@@ -13,7 +13,6 @@
 #include "pack.hpp"
 #include "paths.hpp"
 #include "process.hpp"
-#include "tools.hpp"
 
 namespace loupe::window {
 
@@ -23,14 +22,13 @@ namespace {
 constexpr const char CONFIG_ORG[] = "autana";
 constexpr const char CONFIG_APP[] = "loupe";
 
-// The scene files this build opens, as one dialog filter: extensions without
+// The scene files loupe opens, as one dialog filter: extensions without
 // the dot, ";" between them. SDL reads it until the callback, so it lives as
 // long as the program.
 const SDL_DialogFileFilter&
 scene_filter() {
     const std::string_view scene_extension = SCENE_SUFFIX.substr(SCENE_SUFFIX.rfind('.') + 1);
-    static const std::string pattern =
-        std::string(PACK_SUFFIX.substr(1)) + (pinned_tools() ? ";" + std::string(scene_extension) : "");
+    static const std::string pattern = std::string(PACK_SUFFIX.substr(1)) + ";" + std::string(scene_extension);
     static const SDL_DialogFileFilter filter = {.name = "Scenes", .pattern = pattern.c_str()};
     return filter;
 }

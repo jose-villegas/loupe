@@ -1,6 +1,10 @@
-// The programs a build with the pack tool runs: autana's tools (build_pack.py,
-// render_compare.py, scene_edit.py, import_edit.py, bake.py) and git. A build without it
-// refuses each call, saying so.
+// The programs the pack tool runs: autana's tools (build_pack.py,
+// render_compare.py, scene_edit.py, import_edit.py, bake.py) on Python, and
+// git. A source build (LOUPE_PACK_TOOL) runs the pinned checkout's on the
+// Python and git it was configured with. The downloads find them at run time:
+// the autana checkout around the scene, and Python of that checkout's
+// scripts/lib/python-min-version and git on PATH. A call that misses one
+// refuses, saying what is missing and how to get it.
 #pragma once
 
 #include <filesystem>
@@ -20,22 +24,32 @@ struct PackBuild {
     std::filesystem::path folder;
 };
 
-// True in builds with the pack tool; every call below refuses elsewhere.
+// True in a source build: the tools are the pinned checkout's, on the Python
+// and git it was configured with; false in the downloads, which find them.
 bool pinned_tools();
-// The autana checkout holding `file`; empty for none.
+// The autana checkout holding `file`: the nearest folder above it with
+// launcher/tools/r3d/build_pack.py; empty for none.
 std::filesystem::path checkout_of(const std::filesystem::path& file);
-// True when `version` is `min` or newer.
+// True when the dotted `version` (3.12.4) is `min` (3.12) or newer; any is, for no `min`.
 bool version_at_least(std::string_view version, std::string_view min);
-// What building `scene`'s pack lacks.
+// What the pack tool misses to build `scene`'s pack, and git too with `git`:
+// a line for each, saying how to get it; empty when nothing is missing, and
+// always in a source build.
 std::string missing_tools(const std::filesystem::path& scene, bool git);
-// The autana checkout loupe is built against.
+// The autana checkout loupe is built against; empty in the downloads.
 std::filesystem::path autana_dir();
 // The checkout whose tools autana_tool() and the pack build run: the open
-// project's (set_tool_checkout), or autana_dir() when it names none.
+// project's (set_tool_checkout), or autana_dir() when it names none. In the
+// downloads, opening a .scene.toml sets it to the scene's when none is set.
 std::filesystem::path tool_checkout();
 // Runs the tools from `checkout` from now on; empty for autana_dir().
 void set_tool_checkout(const std::filesystem::path& checkout);
-// Where packs built from a .scene.toml are kept, one folder per scene file.
+// The checkout that builds `scene`'s pack: tool_checkout(), or
+// checkout_of(scene) when that is empty.
+std::filesystem::path checkout_for(const std::filesystem::path& scene);
+// Where packs built from a .scene.toml are kept, one folder per scene file:
+// the build folder's packs/ in a source build, a per-user one in the
+// downloads (%LOCALAPPDATA%\loupe\packs, $XDG_CACHE_HOME/loupe/packs).
 std::filesystem::path pack_cache();
 // Runs `build`; false with `why` set when it failed.
 bool build_pack(const PackBuild& build, std::string* why);

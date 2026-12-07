@@ -15,7 +15,7 @@
     },
     {
       "name": "sanitize",
-      "displayName": "UBSan, and ASan on Linux; no pack tool, as an install",
+      "displayName": "UBSan, and ASan on Linux; the pack tool found at run time, as an install",
       "inherits": "default",
       "cacheVariables": { "AUTANA_CPP_SANITIZE": "ON", "LOUPE_PACK_TOOL": "OFF" }
     },
@@ -27,7 +27,7 @@
     },
     {
       "name": "release",
-      "displayName": "The downloads: optimized, no pack tool, every demo scene as a sample",
+      "displayName": "The downloads: optimized, the pack tool found at run time, every demo scene as a sample",
       "inherits": "default",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "LOUPE_PACK_TOOL": "OFF", "LOUPE_SAMPLES": "ON", "LOUPE_STORYBOARD": "OFF" }
     }

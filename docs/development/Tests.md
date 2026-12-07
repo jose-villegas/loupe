@@ -4,8 +4,10 @@ The preset's test step (`ctest --preset default`) builds the packs it opens with
 
 | Test | Checks |
 |---|---|
-| `parity_*` | `loupe` on the scene's `.apak` (and, with the pack tool, its `.scene.toml`) writes the same bytes as autana's scene viewer for the same arguments |
-| `scene_toml_refused`, `compare_refused` | without the pack tool, a `.scene.toml` exits 1 and `--compare` exits 2, saying why |
+| `parity_*` | `loupe` on the scene's `.apak` and its `.scene.toml` writes the same bytes as autana's scene viewer for the same arguments; the `.scene.toml` on the pinned tools in a source build, on those found at run time with `-DLOUPE_PACK_TOOL=OFF` |
+| `tools` | the checkout around a scene is the nearest folder above it with `launcher/tools/r3d/build_pack.py`; a Python version meets autana's minimum; with `-DLOUPE_PACK_TOOL=OFF`, sponza's checkout, Python and git are found on `PATH`, a scene in no checkout is told how to get one, packs are kept in a per-user folder, and the Python found runs a checkout's tool |
+| `scene_toml_missing`, `compare_missing` | with `-DLOUPE_PACK_TOOL=OFF`, on a `PATH` that holds nothing, a `.scene.toml` exits 1 and `--compare` exits 2, naming the Python (and git) missing and how to get them |
+| `scene_toml_sample` | the same, with sponza's sample installed beside a copy of `loupe`: the sample renders instead, and loupe says what is missing |
 | `wrong_version_refused` | a pack of another format version exits 1 with autana's reason |
 | `reopen_*` | a scene opened again after another closed, in one process, draws what it drew opened first; a pack of the same name from another folder is read afresh, so the window switches scenes in one process |
 | `path_flags` | `--frame`, `--compare` and `--b-args` parse only with what they need, and B takes `--b-args`' flags in place of A's |

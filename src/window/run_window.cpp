@@ -93,7 +93,7 @@ struct Shown {
     window::Timeline timeline;
     window::Observer observer;
     std::vector<DebugView> views;
-    // The editor over the scene file; none for a pack, or without the pack tool, `editor_why` saying why.
+    // The editor over the scene file; none for a pack, or where the pack tool misses a program, `editor_why` saying why.
     std::optional<window::Editor> editor;
     std::string editor_why;
 

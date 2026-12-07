@@ -1,5 +1,5 @@
 // A scene's asset pack: a .apak as it is, or one autana's build_pack.py builds
-// from a .scene.toml into the build's cache, in builds with the pack tool.
+// from a .scene.toml into the pack cache (tools.hpp).
 #pragma once
 
 #include <filesystem>
@@ -25,9 +25,11 @@ std::filesystem::path pack_file(const ScenePack& pack);
 // suffix; empty for any other file.
 std::string scene_id(const std::filesystem::path& file);
 
-// A .apak opens as it is. A .scene.toml is built first, and brought up to date
-// on every call, where builds_packs() (tools.hpp); elsewhere it is refused. None, with
-// `why` set, for a scene that cannot open.
+// A .apak opens as it is. A .scene.toml is built first, and brought up to
+// date on every call. Where the pack tool misses a program (missing_tools),
+// the sample of the same name opens instead, with a warning saying what is
+// missing, when one is installed. None, with `why` set, for a scene that
+// cannot open.
 std::optional<ScenePack> resolve_scene(const std::filesystem::path& path, std::string* why);
 
 } // namespace loupe

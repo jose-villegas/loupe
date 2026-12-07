@@ -3,9 +3,13 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <utility>
 
 #include "engine/autana.hpp"
+#include "library.hpp"
+#include "log/log.hpp"
 #include "paths.hpp"
+#include "process.hpp"
 #include "tools.hpp"
 
 namespace fs = std::filesystem;
@@ -32,7 +36,7 @@ built_pack(const fs::path& scene_toml, const std::string& id, std::string* why) 
         return std::nullopt;
     }
     // One cache folder per scene file and checkout building it, wherever two scenes share a name.
-    const fs::path checkout = tool_checkout();
+    const fs::path checkout = checkout_for(scene);
     const fs::path folder = pack_cache() / (id + "-" + path_tag(utf8(scene) + '\n' + utf8(checkout)));
     if (!build_pack({.checkout = checkout, .scene = scene, .folder = folder}, why)) {
         return std::nullopt;
@@ -69,9 +73,20 @@ resolve_scene(const fs::path& path, std::string* why) {
         *why = "expected a .apak or .scene.toml file: " + utf8(path);
         return std::nullopt;
     }
-    if (!pinned_tools()) {
-        *why =
-            "this loupe opens a scene's .apak; it was built without the pack tool a .scene.toml needs: " + utf8(path);
+    // A download runs the tools of the checkout holding the scene, when its project names none.
+    if (tool_checkout().empty()) {
+        set_tool_checkout(checkout_of(path));
+    }
+    if (std::string missing = missing_tools(path, false); !missing.empty()) {
+        // The sample of the same name, when this loupe installed one.
+        std::error_code error;
+        const fs::path sample =
+            samples_dir({.exe_dir = exe_path().parent_path(), .config = {}}) / (id + std::string(PACK_SUFFIX));
+        if (fs::is_regular_file(sample, error)) {
+            log::warn(missing + "\nopened the sample " + utf8(sample) + " instead");
+            return ScenePack{.folder = sample.parent_path(), .id = id};
+        }
+        *why = std::move(missing);
         return std::nullopt;
     }
     return built_pack(path, id, why);

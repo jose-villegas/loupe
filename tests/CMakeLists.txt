@@ -1,11 +1,11 @@
 set(demo "${AUTANA_DIR}/launcher/demo")
 set(sponza_toml "${demo}/sponza/sponza.scene.toml")
 find_program(SH NAMES sh REQUIRED)
-# The tests build their packs with autana's build_pack.py, even where loupe itself has no pack tool.
+# The tests build their packs with autana's build_pack.py, on the Python found here.
 find_package(Python3 ${python_min} REQUIRED COMPONENTS Interpreter)
 
-# The packs the tests open, built once: every test but parity_scene_toml opens
-# a .apak, so the suite runs in builds without the pack tool too.
+# The packs the tests open, built once: most open a .apak; those on the scene
+# file itself (parity_scene_toml, scene_toml_*, compare_*) have loupe build it.
 set(packs "${CMAKE_CURRENT_BINARY_DIR}/packs")
 set(sponza "${packs}/sponza.apak")
 # Sponza's flight: the scene's first camera stands still, so tests that fly
