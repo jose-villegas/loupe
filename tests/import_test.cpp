@@ -270,8 +270,8 @@ read_as_shown(const ImportRead& read, const fs::path& file) {
 // invalid that still shows its rows.
 bool
 tool(const fs::path& out) {
-    if (!loupe::builds_packs()) {
-        return check(true, "no pack tool: import_edit.py is not run");
+    if (!loupe::pinned_tools()) {
+        return check(true, "no pinned checkout: import_edit.py is not run");
     }
     const fs::path mesh = out / "mesh" / "mesh.import.toml";
     fs::create_directories(mesh.parent_path());

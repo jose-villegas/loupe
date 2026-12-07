@@ -7,6 +7,7 @@
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace loupe {
@@ -20,7 +21,13 @@ struct PackBuild {
 };
 
 // True in builds with the pack tool; every call below refuses elsewhere.
-bool builds_packs();
+bool pinned_tools();
+// The autana checkout holding `file`; empty for none.
+std::filesystem::path checkout_of(const std::filesystem::path& file);
+// True when `version` is `min` or newer.
+bool version_at_least(std::string_view version, std::string_view min);
+// What building `scene`'s pack lacks.
+std::string missing_tools(const std::filesystem::path& scene, bool git);
 // The autana checkout loupe is built against.
 std::filesystem::path autana_dir();
 // The checkout whose tools autana_tool() and the pack build run: the open

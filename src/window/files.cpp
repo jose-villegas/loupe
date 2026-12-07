@@ -30,7 +30,7 @@ const SDL_DialogFileFilter&
 scene_filter() {
     const std::string_view scene_extension = SCENE_SUFFIX.substr(SCENE_SUFFIX.rfind('.') + 1);
     static const std::string pattern =
-        std::string(PACK_SUFFIX.substr(1)) + (builds_packs() ? ";" + std::string(scene_extension) : "");
+        std::string(PACK_SUFFIX.substr(1)) + (pinned_tools() ? ";" + std::string(scene_extension) : "");
     static const SDL_DialogFileFilter filter = {.name = "Scenes", .pattern = pattern.c_str()};
     return filter;
 }

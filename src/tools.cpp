@@ -60,8 +60,23 @@ read_trimmed(const fs::path& log) {
 } // namespace
 
 bool
-builds_packs() {
+pinned_tools() {
     return LOUPE_PACK_TOOL != 0;
+}
+
+fs::path
+checkout_of(const fs::path&) {
+    return {};
+}
+
+bool
+version_at_least(std::string_view, std::string_view) {
+    return false;
+}
+
+std::string
+missing_tools(const fs::path&, bool) {
+    return "this loupe was built without the pack tool";
 }
 
 fs::path

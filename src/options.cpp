@@ -107,7 +107,7 @@ path_flags_fit(const Options& options, std::string* why) {
     if (options.compare.empty()) {
         return true;
     }
-    if (!builds_packs()) {
+    if (!pinned_tools()) {
         *why = "this loupe was built without the pack tool --compare needs to build B's pack";
         return false;
     }

@@ -69,7 +69,7 @@ resolve_scene(const fs::path& path, std::string* why) {
         *why = "expected a .apak or .scene.toml file: " + utf8(path);
         return std::nullopt;
     }
-    if (!builds_packs()) {
+    if (!pinned_tools()) {
         *why =
             "this loupe opens a scene's .apak; it was built without the pack tool a .scene.toml needs: " + utf8(path);
         return std::nullopt;

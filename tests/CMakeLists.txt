@@ -42,17 +42,31 @@ parity(defaults "${sponza}" "")
 parity(every_flag "${sponza}"
        "--object|atrium_fitted_full|--camera|tour|--view|meshlets|--set|render.batched=0|--frames|4|--dt|50|--video")
 
-# loupe on ARGS (|-separated, run in the test's own folder) exits EXIT, saying REASON (a regex) on stderr.
+# loupe on ARGS (|-separated, run in the test's own folder) exits EXIT, saying
+# REASON (a regex) on stderr; with EMPTY_PATH after them, on a PATH that holds nothing.
 function(refused name args exit reason)
+    set(empty_path OFF)
+    if("EMPTY_PATH" IN_LIST ARGN)
+        set(empty_path ON)
+    endif()
     add_test(NAME ${name} COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DARGS=${args}" "-DEXIT=${exit}"
-             "-DREASON=${reason}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/${name}"
+             "-DREASON=${reason}" "-DEMPTY_PATH=${empty_path}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/${name}"
              -P "${CMAKE_CURRENT_SOURCE_DIR}/refused.cmake")
     on_packs(${name})
 endfunction()
-if(LOUPE_PACK_TOOL)
-    parity(scene_toml "${sponza_toml}" "")
-else()
-    refused(scene_toml_refused "${sponza_toml}|-o|out.bmp" 1 "built without the pack tool")
+# The scene file renders as the viewer renders it: on the pinned checkout's
+# tools in a source build, on the ones found at run time in the downloads.
+parity(scene_toml "${sponza_toml}" "")
+if(NOT LOUPE_PACK_TOOL)
+    string(REPLACE "." "\." python_min_regex "${python_min}")
+    # With no Python on PATH: refused, saying what is missing and how to get it.
+    refused(scene_toml_missing "${sponza_toml}|-o|out.bmp" 1 "Python ${python_min_regex} or newer on PATH" EMPTY_PATH)
+    # The same, with sponza's sample installed beside loupe: the sample opens instead.
+    add_test(NAME scene_toml_sample COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DSCENE=${sponza_toml}"
+             "-DSAMPLE=${sponza}" "-DSAMPLES_FROM_EXE=${samples_from_exe}"
+             "-DREASON=Python ${python_min_regex} or newer on PATH" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/scene_toml_sample"
+             -P "${CMAKE_CURRENT_SOURCE_DIR}/scene_toml_sample.cmake")
+    on_packs(scene_toml_sample)
 endif()
 
 # A pack of the next format version, refused with autana's own reason, read from its source.
@@ -112,7 +126,7 @@ if(LOUPE_PACK_TOOL)
     # A folder that is no checkout of the scene: this test's own.
     refused(compare_no_scene "${sponza_toml}|--camera|${sponza_camera}|--compare|.|--frame|1|-o|f.png" 2 ". has no launcher/demo/sponza/sponza.scene.toml")
 else()
-    refused(compare_refused "${sponza_toml}|--compare|HEAD|--video|v.mp4" 2 "built without the pack tool --compare needs")
+    refused(compare_missing "${sponza_toml}|--compare|HEAD|--video|v.mp4" 2 "git on PATH" EMPTY_PATH)
 endif()
 
 add_executable(seek_test seek_test.cpp)
@@ -177,6 +191,10 @@ add_test(NAME path_flags COMMAND options_test)
 add_executable(process_test process_test.cpp)
 target_link_libraries(process_test PRIVATE loupe_core)
 add_test(NAME run_logged COMMAND process_test "${CMAKE_CURRENT_BINARY_DIR}/run_logged")
+# The pack tool's programs: the pinned ones, or found at run time by a download.
+add_executable(tools_test tools_test.cpp)
+target_link_libraries(tools_test PRIVATE loupe_core)
+add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AUTANA_DIR}")
 
 # The editor: its documents, undo and matrices; Frames::place on the sponza
 # pack; and a save through autana's scene_edit.py on a copy of the capybara
