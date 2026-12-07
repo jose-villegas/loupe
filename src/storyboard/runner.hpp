@@ -56,6 +56,7 @@ class Runner final : public Script {
     bool open(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
     bool screenshot(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
     bool update_copy(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
+    bool clipboard(const nlohmann::json& value, std::string* why) const;
     // Asks the window for `request` and yields ticks until it is done; why it
     // failed, or empty when it was done.
     std::string request(ImGuiTestContext* ctx, std::variant<Options, Shot, update::Copy> request);

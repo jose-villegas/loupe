@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "project/project.hpp"
@@ -44,6 +45,11 @@ std::optional<ImportRead> parse_import_read(const std::string& json, std::string
 // when the tool refused or failed. An invalid file reads, not valid.
 std::optional<ImportRead> read_import(const std::filesystem::path& import, const std::filesystem::path& folder,
                                       std::string* why);
+
+// The value at `key` (`variants[0].triangles`) of the TOML file `file`, as
+// TOML writes it, the text a click on its row copies; none, with `why` set,
+// when the file does not parse or holds no such key.
+std::optional<std::string> toml_value_text(const std::filesystem::path& file, std::string_view key, std::string* why);
 
 // The import whose settings `asset` shows: an import its own; a source the one
 // of its imports `picked` names, or its first; none for a source no import

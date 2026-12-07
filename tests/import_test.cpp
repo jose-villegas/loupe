@@ -1,8 +1,9 @@
 // An import's settings for the Inspector: import_edit.py read's JSON as tables
 // of rows in the file's order, each value as TOML writes it; an invalid file
 // keeps its rows and its refusal; JSON of another shape is refused; the import
-// an asset shows, for a source no import names and one several name; and the
-// real tool on an import of the test's own and on an invalid copy.
+// an asset shows, for a source no import names and one several name; a TOML
+// file's value read as its row copies it; and the real tool on an import of
+// the test's own, agreeing with that read, and on an invalid copy.
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -78,6 +79,25 @@ cards = {}
 
 [[variants]]
 name = "mesh"
+)";
+
+// Every kind of value a recipe checks a copied row against: a string with
+// escapes, an integer, a float that keeps its point, a boolean, a list, an
+// inline table, and a key in an array of tables' item.
+constexpr const char VALUES_TOML[] = R"(note = "a \"quoted\" name"
+
+[geometry.simplify]
+dense_edge = 300.0
+seal_seams = false
+props = ["a", "b"]
+alpha = { keep = 0.5 }
+
+[[variants]]
+name = "full"
+triangles = 33178
+
+[[variants]]
+name = "half"
 )";
 
 bool
@@ -171,6 +191,42 @@ invalid() {
     return ok;
 }
 
+// toml_value_text: each value as a click on its row copies it, and a key the
+// file lacks or a file that does not parse refused.
+bool
+values(const fs::path& out) {
+    const fs::path file = out / "values" / "values.toml";
+    fs::create_directories(file.parent_path());
+    loupe::test::write_file(file, VALUES_TOML);
+    bool ok = true;
+    const std::array<std::array<const char*, 2>, 7> wanted = {{
+        {"note", R"("a \"quoted\" name")"},
+        {"geometry.simplify.dense_edge", "300.0"},
+        {"geometry.simplify.seal_seams", "false"},
+        {"geometry.simplify.props", R"(["a", "b"])"},
+        {"geometry.simplify.alpha", "{keep = 0.5}"},
+        {"variants[0].triangles", "33178"},
+        {"variants[1].name", R"("half")"},
+    }};
+    for (const auto& [key, text] : wanted) {
+        std::string why;
+        const std::optional<std::string> value = loupe::project::toml_value_text(file, key, &why);
+        ok &= check(value == text, std::string(key) + " reads as " + text + ": " + value.value_or(why));
+    }
+    for (const char* missing : {"geometry.simplify.none", "variants[2].name", "note.deeper"}) {
+        std::string why;
+        const bool refused =
+            !loupe::project::toml_value_text(file, missing, &why) && why.find(missing) != std::string::npos;
+        ok &= check(refused, std::string("a key the file lacks is refused, named: ") + why);
+    }
+    const fs::path garbled = out / "values" / "garbled.toml";
+    loupe::test::write_file(garbled, "[source\n");
+    std::string why;
+    ok &= check(!loupe::project::toml_value_text(garbled, "source", &why) && !why.empty(),
+                "a file that does not parse is refused: " + why);
+    return ok;
+}
+
 bool
 shown() {
     using loupe::project::shown_import;
@@ -210,6 +266,15 @@ tool(const fs::path& out) {
         const std::vector<std::string> order = {
             "source@1", "output@5", "geometry@8", "geometry.alpha_mask@9", "geometry.cards@10", "variants[0]@12"};
         ok &= check(names(*read) == order, "its tables in its order");
+        // What a recipe expects of a copied row is what the Inspector copies.
+        for (const ImportTable& table : read->tables) {
+            for (const ImportRow& row : table.rows) {
+                const std::string key = table.name.empty() ? row.key : table.name + "." + row.key;
+                const std::optional<std::string> value = loupe::project::toml_value_text(mesh, key, &why);
+                ok &= check(value == row.value, key + " reads from the file as the tool gives it: " + row.value + " vs "
+                                                    + value.value_or(why));
+            }
+        }
     }
     // An unknown key: import_settings refuses it, the read keeps it.
     const fs::path broken = out / "broken" / "mesh.import.toml";
@@ -245,7 +310,7 @@ run(int argc, char** argv) {
         return 2;
     }
     // Every part runs, whatever an earlier one says.
-    const std::array passed = {parsing(), invalid(), shown(), tool(*dir)};
+    const std::array passed = {parsing(), invalid(), values(*dir), shown(), tool(*dir)};
     return std::ranges::all_of(passed, std::identity{}) ? 0 : 1;
 }
 

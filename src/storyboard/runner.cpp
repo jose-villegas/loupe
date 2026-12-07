@@ -26,6 +26,7 @@
 #include "imgui_te_coroutine.h"
 #include "imgui_te_engine.h"
 #include "paths.hpp"
+#include "project/import_read.hpp"
 #include "update/update.hpp"
 #include "version.hpp"
 
@@ -35,6 +36,7 @@ namespace {
 
 constexpr const char OPEN[] = "loupe.open";
 constexpr const char SCREENSHOT[] = "loupe.screenshot";
+constexpr const char CLIPBOARD[] = "loupe.clipboard";
 // About on the copy whose settings folder it names, as a main build would show it.
 constexpr const char UPDATE_COPY[] = "loupe.update_copy";
 // That copy's build: the same in every picture, whatever this build is.
@@ -247,13 +249,9 @@ hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     return true;
 }
 
+// Whether the clipboard holds `wanted`; false, with `why` set, when it does not.
 bool
-clipboard(ImGuiTestContext* /*ctx*/, const nlohmann::json& value, std::string* why) {
-    const std::string wanted = value.is_string() ? value.get<std::string>() : "";
-    if (wanted.empty()) {
-        *why = "loupe.clipboard needs the text the clipboard should hold";
-        return false;
-    }
+clipboard_holds(const std::string& wanted, std::string* why) {
     const char* held = ImGui::GetClipboardText();
     if (held == nullptr || std::string_view(held).find(wanted) == std::string_view::npos) {
         *why = std::format("the clipboard holds no \"{}\": \"{}\"", wanted, held == nullptr ? "" : held);
@@ -263,15 +261,10 @@ clipboard(ImGuiTestContext* /*ctx*/, const nlohmann::json& value, std::string* w
 }
 
 constexpr std::array INPUT_STEPS = {
-    InputStep{.key = "loupe.wait", .run = wait},
-    InputStep{.key = "loupe.click", .run = click},
-    InputStep{.key = "loupe.check", .run = check},
-    InputStep{.key = "loupe.uncheck", .run = uncheck},
-    InputStep{.key = "loupe.input", .run = input},
-    InputStep{.key = "loupe.key", .run = key},
-    InputStep{.key = "loupe.hold", .run = hold},
-    InputStep{.key = "loupe.clipboard", .run = clipboard},
-    InputStep{.key = "loupe.double_click", .run = double_click},
+    InputStep{.key = "loupe.wait", .run = wait},   InputStep{.key = "loupe.click", .run = click},
+    InputStep{.key = "loupe.check", .run = check}, InputStep{.key = "loupe.uncheck", .run = uncheck},
+    InputStep{.key = "loupe.input", .run = input}, InputStep{.key = "loupe.key", .run = key},
+    InputStep{.key = "loupe.hold", .run = hold},   InputStep{.key = "loupe.double_click", .run = double_click},
 };
 
 } // namespace
@@ -395,12 +388,38 @@ Runner::step(ImGuiTestContext* ctx, const Item& item, std::string* why) {
     if (item.key == UPDATE_COPY) {
         return update_copy(ctx, value, why);
     }
+    if (item.key == CLIPBOARD) {
+        return clipboard(value, why);
+    }
     const auto* found = std::ranges::find(INPUT_STEPS, item.key, &InputStep::key);
     if (found == INPUT_STEPS.end()) {
         *why = std::format("no step {}", item.key);
         return false;
     }
     return found->run(ctx, value, why);
+}
+
+// The text itself, or {toml: FILE, key: KEY}: the value at KEY of the TOML
+// file FILE, relative to the recipe, as a click on its row copies it.
+bool
+Runner::clipboard(const nlohmann::json& value, std::string* why) const {
+    if (value.is_object()) {
+        const std::string file = member(value, "toml");
+        const std::string key = member(value, "key");
+        if (file.empty() || key.empty()) {
+            *why = "loupe.clipboard needs {toml: FILE, key: KEY}";
+            return false;
+        }
+        const std::optional<std::string> wanted =
+            project::toml_value_text(recipe_.path.parent_path() / from_utf8(file), key, why);
+        return wanted && clipboard_holds(*wanted, why);
+    }
+    const std::string wanted = value.is_string() ? value.get<std::string>() : "";
+    if (wanted.empty()) {
+        *why = "loupe.clipboard needs the text the clipboard should hold, or {toml: FILE, key: KEY}";
+        return false;
+    }
+    return clipboard_holds(wanted, why);
 }
 
 bool

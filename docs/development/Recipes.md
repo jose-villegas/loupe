@@ -41,6 +41,7 @@ its line, and `loupe-storyboard` exits 1.
 | `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks |
 | `loupe.wait: N` | lets N ticks pass |
 | `loupe.clipboard: TEXT` | fails unless the clipboard contains TEXT, as the Console's Copy leaves it |
+| `loupe.clipboard: {toml: FILE, key: KEY}` | fails unless the clipboard holds the value at KEY (`variants[0].triangles`) of the TOML file FILE, relative to the recipe, as a click on its Inspector row copies it; a file that changes needs no edit to the recipe |
 | `loupe.screenshot: OUT.png` or `{out: OUT.png, crop: PANEL}` | moves the mouse off the window, lets 4 ticks settle, and writes the window, or the panel PANEL names, under `-o` |
 
 Every tick stands for 1/30 s, whatever the machine, so a held key moves as far

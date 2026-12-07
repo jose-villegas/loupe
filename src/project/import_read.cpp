@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <format>
+#include <sstream>
 #include <utility>
 
 #include <nlohmann/json.hpp>
 
 #include "paths.hpp"
+#include "project/toml_file.hpp"
 #include "tools.hpp"
 
 namespace fs = std::filesystem;
@@ -58,6 +60,40 @@ value_text(const nlohmann::ordered_json& value) {
     }
     // A number as JSON writes it: a float keeps its point (300.0), an integer has none.
     return value.dump();
+}
+
+// A TOML value as JSON, for value_text; a date or time as toml++ writes it.
+nlohmann::ordered_json
+json_of(const toml::node& node) {
+    if (const toml::array* list = node.as_array()) {
+        nlohmann::ordered_json out = nlohmann::ordered_json::array();
+        for (const toml::node& item : *list) {
+            out.push_back(json_of(item));
+        }
+        return out;
+    }
+    if (const toml::table* held = node.as_table()) {
+        nlohmann::ordered_json out = nlohmann::ordered_json::object();
+        for (const auto& [key, item] : *held) {
+            out[std::string(key.str())] = json_of(item);
+        }
+        return out;
+    }
+    if (const auto* text = node.as_string()) {
+        return text->get();
+    }
+    if (const auto* integer = node.as_integer()) {
+        return integer->get();
+    }
+    if (const auto* number = node.as_floating_point()) {
+        return number->get();
+    }
+    if (const auto* flag = node.as_boolean()) {
+        return flag->get();
+    }
+    std::ostringstream text;
+    node.visit([&text](const auto& value) { text << value; });
+    return text.str();
 }
 
 // A table's rows from its JSON "keys"; throws nlohmann's errors on another shape.
@@ -133,6 +169,20 @@ shown_import(const Asset& asset, const fs::path& picked) {
     }
     const auto found = std::ranges::find(asset.imports, picked);
     return found != asset.imports.end() ? *found : asset.imports.front();
+}
+
+std::optional<std::string>
+toml_value_text(const fs::path& file, std::string_view key, std::string* why) {
+    const std::optional<toml::table> table = parse_file(file, why);
+    if (!table) {
+        return std::nullopt;
+    }
+    const toml::node* node = table->at_path(key).node();
+    if (node == nullptr) {
+        *why = std::format("{} holds no {}", utf8(file), key);
+        return std::nullopt;
+    }
+    return value_text(json_of(*node));
 }
 
 } // namespace loupe::project
