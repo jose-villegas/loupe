@@ -249,6 +249,23 @@ shown() {
     return ok;
 }
 
+// Each row of `read` reads from `file` through toml_value_text as the tool
+// gives it: what a recipe expects of a copied row is what the Inspector copies.
+bool
+read_as_shown(const ImportRead& read, const fs::path& file) {
+    bool ok = true;
+    for (const ImportTable& table : read.tables) {
+        for (const ImportRow& row : table.rows) {
+            const std::string key = table.name.empty() ? row.key : table.name + "." + row.key;
+            std::string why;
+            const std::optional<std::string> value = loupe::project::toml_value_text(file, key, &why);
+            ok &= check(value == row.value,
+                        key + " reads from the file as the tool gives it: " + row.value + " vs " + value.value_or(why));
+        }
+    }
+    return ok;
+}
+
 // The real tool: MESH_IMPORT's tables in the file's order, and a copy made
 // invalid that still shows its rows.
 bool
@@ -267,15 +284,7 @@ tool(const fs::path& out) {
         const std::vector<std::string> order = {
             "source@1", "output@5", "geometry@8", "geometry.alpha_mask@9", "geometry.cards@10", "variants[0]@12"};
         ok &= check(names(*read) == order, "its tables in its order");
-        // What a recipe expects of a copied row is what the Inspector copies.
-        for (const ImportTable& table : read->tables) {
-            for (const ImportRow& row : table.rows) {
-                const std::string key = table.name.empty() ? row.key : table.name + "." + row.key;
-                const std::optional<std::string> value = loupe::project::toml_value_text(mesh, key, &why);
-                ok &= check(value == row.value, key + " reads from the file as the tool gives it: " + row.value + " vs "
-                                                    + value.value_or(why));
-            }
-        }
+        ok &= read_as_shown(*read, mesh);
     }
     // An unknown key: import_settings refuses it, the read keeps it.
     const fs::path broken = out / "broken" / "mesh.import.toml";
