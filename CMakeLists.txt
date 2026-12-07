@@ -79,6 +79,7 @@ add_library(loupe_core OBJECT
     src/process.cpp
     src/project/import_read.cpp
     src/project/project.cpp
+    src/project/toml_file.cpp
     src/project/watcher.cpp
     src/scratch.cpp
     src/tools.cpp
