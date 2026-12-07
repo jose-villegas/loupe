@@ -147,6 +147,7 @@ LoupeLoupe.C_src -> LoupeLoupe.C_path
 LoupeLoupe.C_tests -> LoupeLoupe.C_path
 LoupeLoupe.C_project -> LoupeLoupe.C_src
 LoupeLoupe.C_src -> LoupeLoupe.C_project
+LoupeLoupe.C_storyboard -> LoupeLoupe.C_project
 LoupeLoupe.C_tests -> LoupeLoupe.C_project
 LoupeLoupe.C_window -> LoupeLoupe.C_project
 LoupeLoupe.C_src -> LoupeLoupe.C_window
@@ -308,6 +309,9 @@ LoupeLoupeC_path.M_path -> LoupeLoupeC_src
 LoupeLoupeC_src: {
   label: "src"
 }
+LoupeLoupeC_storyboard: {
+  label: "storyboard"
+}
 LoupeLoupeC_window: {
   label: "window"
 }
@@ -323,16 +327,21 @@ LoupeLoupeC_project: {
   M_watcher: {
     label: "watcher"
   }
+  M_toml_file: {
+    label: "toml_file"
+  }
 }
 LoupeLoupeC_log: {
   label: "log"
 }
 
 LoupeLoupeC_src -> LoupeLoupeC_project.M_project
+LoupeLoupeC_storyboard -> LoupeLoupeC_project.M_import_read
 LoupeLoupeC_window -> LoupeLoupeC_project.M_import_read
 LoupeLoupeC_window -> LoupeLoupeC_project.M_watcher
+LoupeLoupeC_project.M_project -> LoupeLoupeC_project.M_toml_file
 LoupeLoupeC_project.M_import_read -> LoupeLoupeC_src
-LoupeLoupeC_project.M_project -> LoupeLoupeC_src
+LoupeLoupeC_project.M_toml_file -> LoupeLoupeC_src
 LoupeLoupeC_project.M_watcher -> LoupeLoupeC_log
 LoupeLoupeC_project.M_watcher -> LoupeLoupeC_src
 `;case`c_src`:return`direction: down
@@ -433,6 +442,9 @@ LoupeLoupeC_storyboard: {
     label: "storyboard/config"
   }
 }
+LoupeLoupeC_project: {
+  label: "project"
+}
 LoupeLoupeC_update: {
   label: "update"
 }
@@ -446,6 +458,7 @@ LoupeLoupeC_src: {
 LoupeLoupeC_storyboard.M_main -> LoupeLoupeC_storyboard.M_runner
 LoupeLoupeC_storyboard.M_runner -> LoupeLoupeC_storyboard.M_recipe
 LoupeLoupeC_storyboard.M_recipe -> LoupeLoupeC_src
+LoupeLoupeC_storyboard.M_runner -> LoupeLoupeC_project
 LoupeLoupeC_storyboard.M_runner -> LoupeLoupeC_update
 LoupeLoupeC_storyboard.M_runner -> LoupeLoupeC_window
 `;case`c_tests`:return`direction: down

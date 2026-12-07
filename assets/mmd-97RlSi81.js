@@ -89,6 +89,7 @@ graph TB
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_path
   LoupeLoupe.C_project -.-> LoupeLoupe.C_src
   LoupeLoupe.C_src -.-> LoupeLoupe.C_project
+  LoupeLoupe.C_storyboard -.-> LoupeLoupe.C_project
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_project
   LoupeLoupe.C_window -.-> LoupeLoupe.C_project
   LoupeLoupe.C_src -.-> LoupeLoupe.C_window
@@ -190,18 +191,22 @@ title: "project"
 ---
 graph TB
   LoupeLoupeC_src@{ shape: rectangle, label: "src" }
+  LoupeLoupeC_storyboard@{ shape: rectangle, label: "storyboard" }
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   subgraph LoupeLoupeC_project["\`project\`"]
     LoupeLoupeC_project.M_project@{ shape: rectangle, label: "project" }
     LoupeLoupeC_project.M_import_read@{ shape: rectangle, label: "import_read" }
     LoupeLoupeC_project.M_watcher@{ shape: rectangle, label: "watcher" }
+    LoupeLoupeC_project.M_toml_file@{ shape: rectangle, label: "toml_file" }
   end
   LoupeLoupeC_log@{ shape: rectangle, label: "log" }
   LoupeLoupeC_src -.-> LoupeLoupeC_project.M_project
+  LoupeLoupeC_storyboard -.-> LoupeLoupeC_project.M_import_read
   LoupeLoupeC_window -.-> LoupeLoupeC_project.M_import_read
   LoupeLoupeC_window -.-> LoupeLoupeC_project.M_watcher
+  LoupeLoupeC_project.M_project -.-> LoupeLoupeC_project.M_toml_file
   LoupeLoupeC_project.M_import_read -.-> LoupeLoupeC_src
-  LoupeLoupeC_project.M_project -.-> LoupeLoupeC_src
+  LoupeLoupeC_project.M_toml_file -.-> LoupeLoupeC_src
   LoupeLoupeC_project.M_watcher -.-> LoupeLoupeC_log
   LoupeLoupeC_project.M_watcher -.-> LoupeLoupeC_src
 `;case`c_src`:return`---
@@ -259,12 +264,14 @@ graph TB
     LoupeLoupeC_storyboard.M_recipe@{ shape: rectangle, label: "recipe" }
     LoupeLoupeC_storyboard.C_config@{ shape: rectangle, label: "storyboard/config" }
   end
+  LoupeLoupeC_project@{ shape: rectangle, label: "project" }
   LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   LoupeLoupeC_src@{ shape: rectangle, label: "src" }
   LoupeLoupeC_storyboard.M_main -.-> LoupeLoupeC_storyboard.M_runner
   LoupeLoupeC_storyboard.M_runner -.-> LoupeLoupeC_storyboard.M_recipe
   LoupeLoupeC_storyboard.M_recipe -.-> LoupeLoupeC_src
+  LoupeLoupeC_storyboard.M_runner -.-> LoupeLoupeC_project
   LoupeLoupeC_storyboard.M_runner -.-> LoupeLoupeC_update
   LoupeLoupeC_storyboard.M_runner -.-> LoupeLoupeC_window
 `;case`c_tests`:return`---
