@@ -249,12 +249,14 @@ hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     return true;
 }
 
-// Whether the clipboard holds `wanted`; false, with `why` set, when it does not.
+// Whether the clipboard holds `wanted`, `exact`ly or anywhere in it; false,
+// with `why` set, when it does not.
 bool
-clipboard_holds(const std::string& wanted, std::string* why) {
+clipboard_holds(const std::string& wanted, bool exact, std::string* why) {
     const char* held = ImGui::GetClipboardText();
-    if (held == nullptr || std::string_view(held).find(wanted) == std::string_view::npos) {
-        *why = std::format("the clipboard holds no \"{}\": \"{}\"", wanted, held == nullptr ? "" : held);
+    const std::string_view text = held == nullptr ? "" : held;
+    if (exact ? text != wanted : text.find(wanted) == std::string_view::npos) {
+        *why = std::format("the clipboard holds {}\"{}\": \"{}\"", exact ? "other than " : "no ", wanted, text);
         return false;
     }
     return true;
@@ -399,8 +401,9 @@ Runner::step(ImGuiTestContext* ctx, const Item& item, std::string* why) {
     return found->run(ctx, value, why);
 }
 
-// The text itself, or {toml: FILE, key: KEY}: the value at KEY of the TOML
-// file FILE, relative to the recipe, as a click on its row copies it.
+// The text itself, anywhere in what the clipboard holds, or {toml: FILE, key: KEY}:
+// exactly the value at KEY of the TOML file FILE, relative to the recipe, as a
+// click on its row copies it.
 bool
 Runner::clipboard(const nlohmann::json& value, std::string* why) const {
     if (value.is_object()) {
@@ -412,14 +415,14 @@ Runner::clipboard(const nlohmann::json& value, std::string* why) const {
         }
         const std::optional<std::string> wanted =
             project::toml_value_text(recipe_.path.parent_path() / from_utf8(file), key, why);
-        return wanted && clipboard_holds(*wanted, why);
+        return wanted && clipboard_holds(*wanted, true, why);
     }
     const std::string wanted = value.is_string() ? value.get<std::string>() : "";
     if (wanted.empty()) {
         *why = "loupe.clipboard needs the text the clipboard should hold, or {toml: FILE, key: KEY}";
         return false;
     }
-    return clipboard_holds(wanted, why);
+    return clipboard_holds(wanted, false, why);
 }
 
 bool

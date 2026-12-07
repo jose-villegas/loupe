@@ -4,6 +4,7 @@
 #include <format>
 #include <sstream>
 #include <utility>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -73,9 +74,19 @@ json_of(const toml::node& node) {
         return out;
     }
     if (const toml::table* held = node.as_table()) {
-        nlohmann::ordered_json out = nlohmann::ordered_json::object();
+        // toml++ keeps a table's keys sorted; import_edit.py keeps the file's order.
+        std::vector<std::pair<const toml::key*, const toml::node*>> entries;
         for (const auto& [key, item] : *held) {
-            out[std::string(key.str())] = json_of(item);
+            entries.emplace_back(&key, &item);
+        }
+        std::ranges::sort(entries, [](const auto& a, const auto& b) {
+            const toml::source_position& at = a.first->source().begin;
+            const toml::source_position& bt = b.first->source().begin;
+            return at.line != bt.line ? at.line < bt.line : at.column < bt.column;
+        });
+        nlohmann::ordered_json out = nlohmann::ordered_json::object();
+        for (const auto& [key, item] : entries) {
+            out[std::string(key->str())] = json_of(*item);
         }
         return out;
     }

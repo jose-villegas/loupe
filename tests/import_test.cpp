@@ -83,14 +83,15 @@ name = "mesh"
 
 // Every kind of value a recipe checks a copied row against: a string with
 // escapes, an integer, a float that keeps its point, a boolean, a list, an
-// inline table, and a key in an array of tables' item.
+// inline table whose keys keep the file's order, and a key in an array of
+// tables' item.
 constexpr const char VALUES_TOML[] = R"(note = "a \"quoted\" name"
 
 [geometry.simplify]
 dense_edge = 300.0
 seal_seams = false
 props = ["a", "b"]
-alpha = { keep = 0.5 }
+alpha = { keep = 0.5, drop = 1 }
 
 [[variants]]
 name = "full"
@@ -204,7 +205,7 @@ values(const fs::path& out) {
         {"geometry.simplify.dense_edge", "300.0"},
         {"geometry.simplify.seal_seams", "false"},
         {"geometry.simplify.props", R"(["a", "b"])"},
-        {"geometry.simplify.alpha", "{keep = 0.5}"},
+        {"geometry.simplify.alpha", "{keep = 0.5, drop = 1}"},
         {"variants[0].triangles", "33178"},
         {"variants[1].name", R"("half")"},
     }};
