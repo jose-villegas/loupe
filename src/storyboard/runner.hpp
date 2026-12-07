@@ -80,6 +80,8 @@ class Runner final : public Script {
     Handler send;
     // Each {NAME: FIELD} given: ${NAME} in later steps is FIELD's value as observed now, and is printed.
     bool keep(const nlohmann::json& value, std::string* why);
+    // The text anywhere in what the clipboard holds, or {toml: FILE, key: KEY}'s value exactly.
+    Handler clipboard;
     // Asks the window for `request` and yields ticks until it is done; why it
     // failed, or empty when it was done.
     std::string request(ImGuiTestContext* ctx, Request request);

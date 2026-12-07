@@ -31,6 +31,7 @@
 #include "imgui_te_engine.h"
 #include "paths.hpp"
 #include "process.hpp"
+#include "project/import_read.hpp"
 #include "storyboard/check.hpp"
 #include "update/update.hpp"
 #include "version.hpp"
@@ -47,6 +48,7 @@ constexpr const char AUTANA[] = "loupe.autana";
 constexpr int AUTANA_UNTIL_S = 60;
 // How long loupe.autana waits between tries.
 constexpr auto AUTANA_AGAIN = std::chrono::seconds(1);
+constexpr const char CLIPBOARD[] = "loupe.clipboard";
 // About on the copy whose settings folder it names, as a main build would show it.
 constexpr const char UPDATE_COPY[] = "loupe.update_copy";
 constexpr const char SEND[] = "loupe.send";
@@ -251,16 +253,14 @@ hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     return true;
 }
 
+// Whether the clipboard holds `wanted`, `exact`ly or anywhere in it; false,
+// with `why` set, when it does not.
 bool
-clipboard(ImGuiTestContext* /*ctx*/, const nlohmann::json& value, std::string* why) {
-    const std::string wanted = value.is_string() ? value.get<std::string>() : "";
-    if (wanted.empty()) {
-        *why = "loupe.clipboard needs the text the clipboard should hold";
-        return false;
-    }
+clipboard_holds(const std::string& wanted, bool exact, std::string* why) {
     const char* held = ImGui::GetClipboardText();
-    if (held == nullptr || std::string_view(held).find(wanted) == std::string_view::npos) {
-        *why = std::format("the clipboard holds no \"{}\": \"{}\"", wanted, held == nullptr ? "" : held);
+    const std::string_view text = held == nullptr ? "" : held;
+    if (exact ? text != wanted : text.find(wanted) == std::string_view::npos) {
+        *why = std::format("the clipboard holds {}\"{}\": \"{}\"", exact ? "other than " : "no ", wanted, text);
         return false;
     }
     return true;
@@ -273,7 +273,6 @@ constexpr std::array INPUT_STEPS = {
     InputStep{.key = "loupe.input", .run = input},
     InputStep{.key = "loupe.key", .run = key},
     InputStep{.key = "loupe.hold", .run = hold},
-    InputStep{.key = "loupe.clipboard", .run = clipboard},
     InputStep{.key = "loupe.double_click", .run = double_click},
 };
 
@@ -442,6 +441,8 @@ Runner::step(ImGuiTestContext* ctx, const Item& item, std::string* why) {
         ran = send(ctx, value, why);
     } else if (item.key == KEEP) {
         ran = keep(value, why);
+    } else if (item.key == CLIPBOARD) {
+        ran = clipboard(ctx, value, why);
     } else if (const auto* found = std::ranges::find(INPUT_STEPS, item.key, &InputStep::key);
                found != INPUT_STEPS.end()) {
         ran = found->run(ctx, value, why);
@@ -551,6 +552,30 @@ Runner::autana(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* 
         }
         ticking_for(ctx, AUTANA_AGAIN);
     }
+}
+
+// The text itself, anywhere in what the clipboard holds, or {toml: FILE, key: KEY}:
+// exactly the value at KEY of the TOML file FILE, relative to the recipe, as a
+// click on its row copies it.
+bool
+Runner::clipboard(ImGuiTestContext* /*ctx*/, const nlohmann::json& value, std::string* why) {
+    if (value.is_object()) {
+        const std::string file = member(value, "toml");
+        const std::string key = member(value, "key");
+        if (file.empty() || key.empty()) {
+            *why = "loupe.clipboard needs {toml: FILE, key: KEY}";
+            return false;
+        }
+        const std::optional<std::string> wanted =
+            project::toml_value_text(recipe_.path.parent_path() / from_utf8(file), key, why);
+        return wanted && clipboard_holds(*wanted, true, why);
+    }
+    const std::string wanted = value.is_string() ? value.get<std::string>() : "";
+    if (wanted.empty()) {
+        *why = "loupe.clipboard needs the text the clipboard should hold, or {toml: FILE, key: KEY}";
+        return false;
+    }
+    return clipboard_holds(wanted, false, why);
 }
 
 bool
