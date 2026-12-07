@@ -118,7 +118,8 @@ endif()
 # A frame record stream: a host run's --record opened as a .framerec and fed live.
 add_executable(stream_test stream_test.cpp)
 target_link_libraries(stream_test PRIVATE loupe_core)
-add_test(NAME stream COMMAND stream_test "${sponza}" "${CMAKE_CURRENT_BINARY_DIR}/stream")
+add_test(NAME stream COMMAND stream_test "${sponza}" "${CMAKE_CURRENT_BINARY_DIR}/stream"
+                            "${CMAKE_CURRENT_SOURCE_DIR}/recordings")
 if(TARGET firmware_packs)
     add_dependencies(stream_test firmware_packs)
 endif()

@@ -4,6 +4,8 @@
 // count grows as frames arrive and draws them alike; bytes that are no stream
 // are refused, and so is a stream naming a pack its folder lacks, by name. Where
 // loupe has the pack tool, its build made the pin's firmware packs, and they draw the stream.
+// A save cut at a keyframe of a scene whose built mesh carries curves, or
+// texturing, keeps them, replays, and seeks to its later keyframe.
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -39,10 +41,20 @@ constexpr const char STREAM[] = "host.framerec";
 constexpr const char SCENE_PACK[] = "sponza";
 constexpr const char FIRMWARE_ONLY_PACK[] = "bistro";
 
-// Where the scene's packs are and where the test writes.
+// Where the scene's packs are, where the test writes, and the saved recordings it reads.
 struct Folders {
-    fs::path packs, out;
+    fs::path packs, out, recordings;
 };
+
+// Saved recordings whose built mesh sends its curves, or its texturing, once a
+// keyframe interval, named by id: a frame naming one its stream lacks is refused.
+const char* const CUTS[] = {"curves.framerec", "textured.framerec"};
+// The recorder's keyframe interval in the saved recordings.
+constexpr int KEYFRAME_EVERY = 30;
+// Frames a cut keeps: from a keyframe, past the next one.
+constexpr int CUT_FRAMES = KEYFRAME_EVERY + 5;
+// In a cut: its later keyframe, past it, back to its first, and the frame before the later one.
+const int CUT_SEEKS[] = {KEYFRAME_EVERY, KEYFRAME_EVERY + 3, 0, KEYFRAME_EVERY - 1};
 
 bool
 expect(bool ok, const char* what) {
@@ -154,7 +166,8 @@ refused(const Folders& at) {
 // The live stream fed whole into a stream over `packs`: its state after.
 std::optional<loupe::Frames::StreamState>
 fed_over(const std::vector<uint8_t>& bytes, const Folders& at, const fs::path& packs, const std::string& id) {
-    const std::unique_ptr<loupe::Frames> frames = open({.packs = packs, .out = at.out}, id);
+    const std::unique_ptr<loupe::Frames> frames =
+        open({.packs = packs, .out = at.out, .recordings = at.recordings}, id);
     if (frames == nullptr) {
         return std::nullopt;
     }
@@ -195,6 +208,46 @@ saved_part(const std::vector<uint8_t>& bytes, const Folders& at) {
     ok &= expect(frames->count() == saved, "the file opens with the frames saved");
     ok &= expect(forward(*frames, &drawn), "they draw from its keyframe with every CHECK the same");
     return frames->close() && ok;
+}
+
+// Recording `name` saved from a keyframe past its first, for CUT_FRAMES
+// frames: the file replays, naming nothing it lacks, with every CHECK the
+// same, and seeks to its later keyframe from a fresh open.
+bool
+cut_at_keyframe(const char* name, const Folders& at) {
+    const std::vector<uint8_t> bytes = loupe::test::read_bytes(at.recordings / name);
+    const std::string id = std::string("cut_") + name;
+    const fs::path file = at.out / id;
+    loupe::StreamSaver saver;
+    std::string why;
+    bool ok = true;
+    for (size_t from = 0; from < bytes.size(); from += PIECE) {
+        if (from >= PIECE && saver.state() == loupe::StreamSaver::State::Off && saver.frames() == 0) {
+            ok &= expect(saver.start(file, &why), "a save starts past the first keyframe");
+        }
+        if (saver.frames() >= CUT_FRAMES) {
+            saver.stop();
+        }
+        saver.feed(std::span(bytes).subspan(from, std::min(PIECE, bytes.size() - from)));
+    }
+    ok &= expect(saver.state() == loupe::StreamSaver::State::Off, "the cut ends");
+    std::fprintf(stderr, "%s: %s cut: %d frames\n", TEST, name, saver.frames());
+    ok &= expect(saver.frames() > KEYFRAME_EVERY && saver.frames() < FRAMES, "it holds two keyframes, not all");
+    const std::unique_ptr<loupe::Frames> frames = open(at, id, file);
+    if (frames == nullptr) {
+        return false;
+    }
+    loupe::test::Straight drawn;
+    ok &= expect(frames->count() == saver.frames(), "the cut opens with the frames saved");
+    ok &= expect(forward(*frames, &drawn), "it replays from its keyframe with every CHECK the same");
+    ok &= frames->close();
+    const std::unique_ptr<loupe::Frames> fresh = open(at, id + "_seek", file);
+    if (fresh == nullptr) {
+        return false;
+    }
+    ok &= expect(loupe::test::same_each(TEST, *fresh, CUT_SEEKS, drawn, "cut"),
+                 "a fresh open seeks to its later keyframe and draws the forward bytes");
+    return fresh->close() && ok;
 }
 
 bool
@@ -240,12 +293,12 @@ firmware_packs_draw(const std::vector<uint8_t>& bytes, const Folders& at) {
 
 int
 main(int argc, char** argv) {
-    if (argc != 3) {
-        std::fprintf(stderr, "usage: %s SCENE.apak FOLDER\n", TEST);
+    if (argc != 4) {
+        std::fprintf(stderr, "usage: %s SCENE.apak FOLDER RECORDINGS\n", TEST);
         return 2;
     }
     const fs::path scene = argv[1];
-    const Folders at{.packs = scene.parent_path(), .out = argv[2]};
+    const Folders at{.packs = scene.parent_path(), .out = argv[2], .recordings = argv[3]};
     fs::create_directories(at.out);
     if (!record(scene, at)) {
         return 1;
@@ -258,5 +311,8 @@ main(int argc, char** argv) {
     ok &= saved_part(bytes, at);
     ok &= missing_pack(bytes, at);
     ok &= firmware_packs_draw(bytes, at);
+    for (const char* name : CUTS) {
+        ok &= cut_at_keyframe(name, at);
+    }
     return ok ? 0 : 1;
 }
