@@ -51,8 +51,15 @@ struct Project {
     std::filesystem::path file; // the loupe.project.toml; empty for one never written
     std::string name;
     std::vector<std::filesystem::path> roots;
-    std::filesystem::path autana; // the checkout its tool calls use; empty for Loupe's pinned one
+    std::filesystem::path autana; // the checkout its file names; empty for none
+    // In a download (tools.hpp's pinned_tools() false), the checkout around its
+    // file or folder (checkout_of): used when `autana` is empty, never written.
+    std::filesystem::path found;
 };
+
+// The checkout `project`'s tool calls use: the one it names, else the one
+// found around it; empty for Loupe's pinned one.
+std::filesystem::path checkout(const Project& project);
 
 // The project `file` names, its keys `name` and `roots`, and `autana` when
 // given, paths relative to the file. None, with `why` set, for a file that does

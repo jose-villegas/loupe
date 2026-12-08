@@ -247,7 +247,7 @@ read_project(const fs::path& file, std::string* why) {
             return std::nullopt;
         }
     }
-    Project project{.file = absolute, .name = {}, .roots = {}, .autana = {}};
+    Project project{.file = absolute, .name = {}, .roots = {}, .autana = {}, .found = {}};
     const std::optional<std::string> name = (*table)[NAME_KEY].value<std::string>();
     if (!name || name->empty()) {
         *why = std::format("{}: {} must be a string, the project's name", utf8(absolute), NAME_KEY);
@@ -306,7 +306,7 @@ untitled(const fs::path& config, const fs::path& opened) {
     const fs::path folder = fs::absolute(opened).lexically_normal().parent_path();
     // A download runs the tools of the checkout around the file; a source build its pinned one.
     const fs::path checkout = pinned_tools() ? fs::path() : checkout_of(opened);
-    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = checkout};
+    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = checkout, .found = {}};
     if (config.empty()) {
         return project;
     }
@@ -326,6 +326,11 @@ untitled(const fs::path& config, const fs::path& opened) {
         project.file = fs::absolute(file).lexically_normal();
     }
     return project;
+}
+
+fs::path
+checkout(const Project& project) {
+    return project.autana;
 }
 
 bool

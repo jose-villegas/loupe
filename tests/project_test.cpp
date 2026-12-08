@@ -145,8 +145,11 @@ scanning(const fs::path& out) {
     put(outside / "run.framerec", "");
     put(assets / ".git" / "HEAD", "");
     put(assets / "b" / ".hidden.apak", "");
-    const loupe::project::Project project = {
-        .file = out / "scan" / "loupe.project.toml", .name = "scan", .roots = {assets, outside}, .autana = {}};
+    const loupe::project::Project project = {.file = out / "scan" / "loupe.project.toml",
+                                             .name = "scan",
+                                             .roots = {assets, outside},
+                                             .autana = {},
+                                             .found = {}};
 
     const std::vector<loupe::project::Asset> assets_found = loupe::project::scan(project);
     std::vector<fs::path> paths;

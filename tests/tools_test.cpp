@@ -66,19 +66,42 @@ versions() {
     return ok;
 }
 
+// Whether the project file `file` has an autana key.
+bool
+names_checkout(const fs::path& file) {
+    return contains("\n" + loupe::test::read_file(file), "\nautana");
+}
+
 // A download's tools: found for sponza, a scene outside a checkout told how to get one.
 bool
 found(const fs::path& out, const fs::path& autana) {
     const fs::path sponza = autana / "launcher" / "demo" / "sponza" / "sponza.scene.toml";
-    // The window's untitled project names the checkout its tools run from.
-    const loupe::project::Project untitled = loupe::project::untitled({}, sponza);
+    // The window's untitled project runs the tools of the checkout found
+    // around its file, and never writes it into a project file.
+    const fs::path config = out / "config";
+    const loupe::project::Project untitled = loupe::project::untitled(config, sponza);
+    const fs::path saved = out / "saved" / "loupe.project.toml";
+    std::string why;
+    bool ok = check(untitled.autana.empty() && !names_checkout(untitled.file)
+                        && loupe::project::write_project(untitled, saved, &why) && !names_checkout(saved),
+                    "an untitled project names no checkout, kept or saved: " + why);
     if (loupe::pinned_tools()) {
-        bool ok = check(loupe::missing_tools(out / "x.scene.toml", true).empty(), "a source build misses nothing");
+        ok &= check(loupe::missing_tools(out / "x.scene.toml", true).empty(), "a source build misses nothing");
         ok &= check(same(loupe::tool_checkout(), loupe::autana_dir()), "and runs the pinned checkout's tools");
-        ok &= check(untitled.autana.empty(), "an untitled project names none: the pinned one");
+        ok &= check(loupe::project::checkout(untitled).empty(), "an untitled project runs the pinned one");
         return ok;
     }
-    bool ok = check(same(untitled.autana, autana), "a download's untitled project names the scene's checkout");
+    ok &= check(same(loupe::project::checkout(untitled), autana),
+                "a download's untitled project runs the scene's checkout");
+    const fs::path around = out / "around";
+    fs::create_directories(around / "launcher" / "tools" / "r3d");
+    fs::create_directories(around / "demo");
+    loupe::test::write_file(around / "launcher" / "tools" / "r3d" / "build_pack.py", "");
+    const fs::path inside = around / "demo" / "loupe.project.toml";
+    loupe::test::write_file(inside, "name = 'demo'\nroots = ['.']\n");
+    const std::optional<loupe::project::Project> read = loupe::project::read_project(inside, &why);
+    ok &= check(read && read->autana.empty() && same(loupe::project::checkout(*read), around),
+                "a project file naming none runs the checkout it is in: " + why);
     const std::string sponza_missing = loupe::missing_tools(sponza, true);
     ok &= check(sponza_missing.empty(), "sponza's checkout, Python and git found on PATH: " + sponza_missing);
     const std::string outside = loupe::missing_tools(out / "x.scene.toml", false);
@@ -98,7 +121,6 @@ found(const fs::path& out, const fs::path& autana) {
     fs::create_directories(fake / "launcher" / "tools");
     loupe::test::write_file(fake / "launcher" / "tools" / "hello.py", "print('from the checkout')\n");
     loupe::set_tool_checkout(fake);
-    std::string why;
     const std::optional<std::string> said = loupe::autana_tool("hello.py", {}, out / "hello.log", &why);
     ok &= check(said == "from the checkout", "the found Python runs a checkout's tool: " + why);
     loupe::set_tool_checkout({});
