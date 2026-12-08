@@ -755,7 +755,7 @@ settle(const Copy& copy) {
     const bool through_shared = swapped_through_shared(copy, shared);
     std::optional<std::string> said = settle_in(copy, files_of(copy));
     if (through_shared) {
-        std::optional<std::string> before = settle_in(copy, shared);
+        const std::optional<std::string> before = settle_in(copy, shared);
         said = said ? said : before;
         // What else the build before kept there (an offer, a download, a build
         // no copy applied), the copies' own folders kept.
