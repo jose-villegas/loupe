@@ -26,10 +26,9 @@ std::filesystem::path pack_file(const ScenePack& pack);
 std::string scene_id(const std::filesystem::path& file);
 
 // A .apak opens as it is. A .scene.toml is built first, and brought up to
-// date on every call. Where the pack tool misses a program (missing_tools),
-// the sample of the same name opens instead, with a warning saying what is
-// missing, when one is installed. None, with `why` set, for a scene that
-// cannot open.
+// date on every call; where the pack tool misses a program, it is refused
+// with missing_tools()' lines. None, with `why` set, for a scene that cannot
+// open.
 std::optional<ScenePack> resolve_scene(const std::filesystem::path& path, std::string* why);
 
 } // namespace loupe

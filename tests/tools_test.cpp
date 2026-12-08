@@ -5,12 +5,14 @@
 //
 // usage: tools_test OUT_DIR AUTANA_DIR
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <optional>
 #include <string>
 
 #include "checks.hpp"
 #include "paths.hpp"
+#include "project/project.hpp"
 #include "tools.hpp"
 
 namespace fs = std::filesystem;
@@ -59,6 +61,7 @@ versions() {
     ok &= check(!loupe::version_at_least("3.11.9", "3.12"), "3.11.9 does not");
     ok &= check(!loupe::version_at_least("2.7.18", "3.12"), "2.7.18 does not");
     ok &= check(!loupe::version_at_least("", "3.12"), "no version does not");
+    ok &= check(loupe::version_at_least("3.12.4\r\n", "3.12"), "a line end after it is dropped");
     ok &= check(loupe::version_at_least("3.9.1\n", ""), "no minimum: any");
     return ok;
 }
@@ -67,19 +70,29 @@ versions() {
 bool
 found(const fs::path& out, const fs::path& autana) {
     const fs::path sponza = autana / "launcher" / "demo" / "sponza" / "sponza.scene.toml";
+    // The window's untitled project names the checkout its tools run from.
+    const loupe::project::Project untitled = loupe::project::untitled({}, sponza);
     if (loupe::pinned_tools()) {
         bool ok = check(loupe::missing_tools(out / "x.scene.toml", true).empty(), "a source build misses nothing");
         ok &= check(same(loupe::tool_checkout(), loupe::autana_dir()), "and runs the pinned checkout's tools");
+        ok &= check(untitled.autana.empty(), "an untitled project names none: the pinned one");
         return ok;
     }
+    bool ok = check(same(untitled.autana, autana), "a download's untitled project names the scene's checkout");
     const std::string sponza_missing = loupe::missing_tools(sponza, true);
-    bool ok = check(sponza_missing.empty(), "sponza's checkout, Python and git found on PATH: " + sponza_missing);
+    ok &= check(sponza_missing.empty(), "sponza's checkout, Python and git found on PATH: " + sponza_missing);
     const std::string outside = loupe::missing_tools(out / "x.scene.toml", false);
     ok &= check(contains(outside, "launcher/tools/r3d/build_pack.py") && contains(outside, "autana.git"),
                 "outside a checkout, how to get one: " + outside);
+    // tests/CMakeLists.txt points LOCALAPPDATA and XDG_CACHE_HOME at the build tree.
+#if defined(_WIN32)
+    const char* user = std::getenv("LOCALAPPDATA");
+#else
+    const char* user = std::getenv("XDG_CACHE_HOME");
+#endif
     const fs::path cache = loupe::pack_cache();
-    ok &= check(cache.is_absolute() && cache.filename() == "packs" && !contains(loupe::utf8(cache), "build"),
-                "packs kept in a per-user folder: " + loupe::utf8(cache));
+    ok &= check(user != nullptr && cache == fs::path(user) / "autana" / "loupe" / "packs",
+                "packs kept in the per-user cache folder: " + loupe::utf8(cache));
     // A project's checkout outside autana, with no minimum version: its tools run on the Python found.
     const fs::path fake = out / "fake_autana";
     fs::create_directories(fake / "launcher" / "tools");

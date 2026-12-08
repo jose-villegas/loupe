@@ -1,6 +1,11 @@
 #include "version.hpp"
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+
 #include "commits.inc"
+#include "options.hpp"
 
 namespace loupe {
 
@@ -43,6 +48,22 @@ std::string
 version_line(const BuildId& id) {
     return "loupe " + id.version + " (" + id.commit + ", " + channel_name(id.built_for) + ", "
            + (id.installed ? "installed" : "portable") + "), autana " + id.autana_commit;
+}
+
+std::optional<std::vector<long long>>
+version_parts(const std::string& version) {
+    std::vector<long long> parts;
+    size_t start = 0;
+    while (start <= version.size()) {
+        const size_t dot = std::min(version.find('.', start), version.size());
+        long long part = 0;
+        if (!parse_count(version.substr(start, dot - start), 0, INT32_MAX, &part)) {
+            return std::nullopt;
+        }
+        parts.push_back(part);
+        start = dot + 1;
+    }
+    return parts;
 }
 
 } // namespace loupe

@@ -284,11 +284,11 @@ b_side(const Options& options, Work& work, Side* b, Stop* failed) {
 
 // Both sides' whole path, one after the other, then autana's render_compare.py
 // lays them out as A | B | difference x8 at `out`, every frame's numbers in
-// OUT's stem .csv beside it. A failed frame watch fails a run after every
+// OUT's stem .csv beside it, by `tools`' render_compare.py. A failed frame watch fails a run after every
 // frame is written, so a side whose video was written still stands.
 bool
 compare_video(const std::vector<Side>& sides, const PathTiming& timing, const fs::path& out, const Work& work,
-              Stop* failed) {
+              const fs::path& tools, Stop* failed) {
     std::vector<std::string> videos;
     for (const auto& [name, side] : {std::pair{"a", &sides[0]}, std::pair{"b", &sides[1]}}) {
         Options run = side_run(*side, timing, work.dir() / std::format("{}.bmp", name));
@@ -305,7 +305,8 @@ compare_video(const std::vector<Side>& sides, const PathTiming& timing, const fs
     const fs::path csv = fs::path(out).replace_extension(".csv");
     const fs::path log = work.dir() / "render_compare.log";
     std::string why;
-    const bool ok = render_compare({"--out", utf8(out), "--csv", utf8(csv), "--video", videos[0], videos[1],
+    const bool ok = render_compare(tools,
+                                   {"--out", utf8(out), "--csv", utf8(csv), "--video", videos[0], videos[1],
                                     "--label-a", sides[0].label, "--label-b", sides[1].label},
                                    log, &why);
     std::fputs(read_text(log).c_str(), stderr);
@@ -350,7 +351,7 @@ run_path(const Options& options) {
         return said();
     }
     if (!options.frame) {
-        return compare_video(sides, timing, options.out_video, work, &failed) ? 0 : said();
+        return compare_video(sides, timing, options.out_video, work, checkout_for(options.scene), &failed) ? 0 : said();
     }
     for (size_t i = 0; i < sides.size(); i++) {
         const Options run = side_run(sides[i], timing, work.dir() / std::format("frame-{}.bmp", i));

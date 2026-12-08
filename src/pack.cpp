@@ -6,10 +6,7 @@
 #include <utility>
 
 #include "engine/autana.hpp"
-#include "library.hpp"
-#include "log/log.hpp"
 #include "paths.hpp"
-#include "process.hpp"
 #include "tools.hpp"
 
 namespace fs = std::filesystem;
@@ -73,19 +70,7 @@ resolve_scene(const fs::path& path, std::string* why) {
         *why = "expected a .apak or .scene.toml file: " + utf8(path);
         return std::nullopt;
     }
-    // A download runs the tools of the checkout holding the scene, when its project names none.
-    if (tool_checkout().empty()) {
-        set_tool_checkout(checkout_of(path));
-    }
     if (std::string missing = missing_tools(path, false); !missing.empty()) {
-        // The sample of the same name, when this loupe installed one.
-        std::error_code error;
-        const fs::path sample =
-            samples_dir({.exe_dir = exe_path().parent_path(), .config = {}}) / (id + std::string(PACK_SUFFIX));
-        if (fs::is_regular_file(sample, error)) {
-            log::warn(missing + "\nopened the sample " + utf8(sample) + " instead");
-            return ScenePack{.folder = sample.parent_path(), .id = id};
-        }
         *why = std::move(missing);
         return std::nullopt;
     }

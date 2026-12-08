@@ -69,6 +69,8 @@ bool write_project(const Project& project, const std::filesystem::path& file, st
 // is written beside `opened`. Without a config folder, or when it cannot be
 // written, the project is kept in memory alone (its file empty). A kept file is
 // read as it is, its own edits too, and written only when missing or unreadable.
+// In a download (tools.hpp's pinned_tools() false), its checkout is the one
+// around `opened` (checkout_of), a kept file naming none given it too.
 Project untitled(const std::filesystem::path& config, const std::filesystem::path& opened);
 // Whether `path` is hidden: a name starting with a dot, such as .git or
 // .venv. A hidden file or folder is neither scanned nor watched, with all under it.

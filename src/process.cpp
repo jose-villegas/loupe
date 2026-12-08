@@ -221,7 +221,8 @@ path_programs(const std::string& name) {
         const size_t end = rest.find(SEPARATOR);
         const fs::path dir(rest.substr(0, end));
         const fs::path candidate = dir / file;
-        if (!dir.empty() && fs::is_regular_file(candidate, error)) {
+        // A relative entry (`.`) would run a program from whatever folder loupe was started in.
+        if (dir.is_absolute() && fs::is_regular_file(candidate, error)) {
             found.push_back(candidate);
         }
         rest = end == decltype(rest)::npos ? decltype(rest)() : rest.substr(end + 1);

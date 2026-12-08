@@ -6,7 +6,8 @@ a pack of every autana demo scene as a sample, listed on the start panel. They
 need no Python and no compiler; the window needs a Vulkan driver. A
 `.scene.toml` opens from an autana checkout (`git clone
 https://github.com/jose-villegas/autana.git`) with Python and git on `PATH`
-([Render a scene](../render/Render-a-Scene.md)); without them, its sample opens.
+([Render a scene](../render/Render-a-Scene.md)); without them, the window opens
+its sample.
 
 | Download | Holds | To run it |
 |---|---|---|

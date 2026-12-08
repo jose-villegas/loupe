@@ -1,18 +1,20 @@
 #include "tools.hpp"
 
 #include <array>
-#include <charconv>
 #include <cstdlib>
 #include <filesystem>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "paths.hpp"
 #include "process.hpp"
 #include "scratch.hpp"
+#include "version.hpp"
 
 namespace fs = std::filesystem;
 
@@ -20,7 +22,7 @@ namespace loupe {
 
 namespace {
 
-#if LOUPE_PACK_TOOL
+#if LOUPE_PINNED_TOOLS
 constexpr const char* AUTANA_DIR = LOUPE_AUTANA_DIR;
 constexpr const char* PACK_CACHE = LOUPE_PACK_CACHE;
 constexpr const char* PYTHON = LOUPE_PYTHON;
@@ -46,9 +48,10 @@ constexpr const char GET_GIT[] = "install your system's git package";
 std::mutex checkout_lock;
 fs::path checkout;
 
-// The Python found for each checkout's minimum version; a miss is looked for again.
+// The Python found for each minimum version; a miss is looked for again. Its
+// lock is held while one is looked for, so two threads never probe at once.
 std::mutex found_lock;
-std::map<fs::path, fs::path> pythons;
+std::map<std::string, fs::path> pythons;
 
 // `program` with `args` after it, its output into `log`.
 bool
@@ -97,23 +100,24 @@ find_python(const std::string& min) {
 // The Python that runs `tools`' scripts: the pinned one, or the one found for its minimum version.
 fs::path
 python_for(const fs::path& tools) {
-    if (LOUPE_PACK_TOOL) {
+    if (LOUPE_PINNED_TOOLS) {
         return PYTHON;
     }
+    const std::string min = python_min(tools);
     const std::scoped_lock hold(found_lock);
-    if (const auto known = pythons.find(tools); known != pythons.end()) {
+    if (const auto known = pythons.find(min); known != pythons.end()) {
         return known->second;
     }
-    fs::path python = find_python(python_min(tools));
+    fs::path python = find_python(min);
     if (!python.empty()) {
-        pythons.emplace(tools, python);
+        pythons.emplace(min, python);
     }
     return python;
 }
 
 fs::path
 git_program() {
-    if (LOUPE_PACK_TOOL) {
+    if (LOUPE_PINNED_TOOLS) {
         return GIT;
     }
     const std::vector<fs::path> found = path_programs("git");
@@ -146,9 +150,12 @@ missing_checkout(const fs::path& scene) {
            + get;
 }
 
-// The refusal naming each of `missing`.
+// The refusal naming each of `missing`; empty when nothing is.
 std::string
 refusal(const std::vector<std::string>& missing) {
+    if (missing.empty()) {
+        return {};
+    }
     std::string text = "the pack tool, which builds a .scene.toml's pack with autana's build_pack.py, needs:";
     for (const std::string& line : missing) {
         text += "\n  - " + line;
@@ -156,25 +163,47 @@ refusal(const std::vector<std::string>& missing) {
     return text;
 }
 
-// The Python running `tools`' scripts, the checkout found for `scene`; empty with `why` set when there is none.
-fs::path
-python_or_why(const fs::path& tools, const fs::path& scene, std::string* why) {
+// What running `tools`' scripts misses, `tools` found for `scene` (none: no
+// scene was given), and git too with `git`: a line for each.
+std::vector<std::string>
+missing_lines(const fs::path& tools, const fs::path& scene, bool git) {
+    std::vector<std::string> missing;
     if (tools.empty()) {
-        *why = refusal({missing_checkout(scene)});
-        return {};
+        missing.push_back(missing_checkout(scene));
+    } else if (python_for(tools).empty()) {
+        missing.push_back(missing_python(tools));
     }
-    fs::path python = python_for(tools);
-    if (python.empty()) {
-        *why = refusal({missing_python(tools)});
+    if (git && git_program().empty()) {
+        missing.push_back(std::string("git on PATH: ") + GET_GIT);
     }
-    return python;
+    return missing;
+}
+
+// `script` (a path under launcher/tools) of `tools` on its Python with
+// `args`, as autana_tool() runs it.
+std::optional<std::string>
+run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::string>& args, const fs::path& log,
+         std::string* why, const std::stop_token& stop = {}) {
+    if (std::string missing = refusal(missing_lines(tools, {}, false)); !missing.empty()) {
+        *why = std::move(missing);
+        return std::nullopt;
+    }
+    std::vector<std::string> line = {utf8(tools / "launcher" / "tools" / script)};
+    line.insert(line.end(), args.begin(), args.end());
+    const bool ok = run(python_for(tools), line, log, stop);
+    std::string out = read_trimmed(log);
+    if (!ok) {
+        *why = utf8(script.filename()) + " failed:\n" + out;
+        return std::nullopt;
+    }
+    return out;
 }
 
 } // namespace
 
 bool
 pinned_tools() {
-    return LOUPE_PACK_TOOL != 0;
+    return LOUPE_PINNED_TOOLS != 0;
 }
 
 fs::path
@@ -192,46 +221,19 @@ checkout_of(const fs::path& file) {
 }
 
 bool
-version_at_least(std::string_view version, std::string_view min) {
-    // Each dotted number in turn; a part `version` lacks is 0, and the first that differs decides.
-    const auto next = [](std::string_view& rest, bool* read) {
-        unsigned value = 0;
-        const auto [end, failed] = std::from_chars(rest.data(), rest.data() + rest.size(), value);
-        *read = failed == std::errc();
-        rest.remove_prefix(static_cast<size_t>(end - rest.data()));
-        if (rest.starts_with('.')) {
-            rest.remove_prefix(1);
-        }
-        return value;
-    };
-    bool read = false;
-    for (std::string_view have = version, want = min; !want.empty();) {
-        bool wanted = false;
-        const unsigned w = next(want, &wanted);
-        const unsigned h = next(have, &read);
-        if (!wanted || h != w) {
-            return wanted && h > w;
-        }
+version_at_least(std::string version, const std::string& min) {
+    version.erase(version.find_last_not_of(" \t\r\n") + 1);
+    if (min.empty()) {
+        return true;
     }
-    return read || min.empty();
+    const std::optional<std::vector<long long>> have = version_parts(version);
+    const std::optional<std::vector<long long>> want = version_parts(min);
+    return have && want && *have >= *want;
 }
 
 std::string
 missing_tools(const fs::path& scene, bool git) {
-    if (LOUPE_PACK_TOOL) {
-        return {};
-    }
-    std::vector<std::string> missing;
-    const fs::path tools = checkout_for(scene);
-    if (tools.empty()) {
-        missing.push_back(missing_checkout(scene));
-    } else if (python_for(tools).empty()) {
-        missing.push_back(missing_python(tools));
-    }
-    if (git && git_program().empty()) {
-        missing.push_back(std::string("git on PATH: ") + GET_GIT);
-    }
-    return missing.empty() ? std::string() : refusal(missing);
+    return LOUPE_PINNED_TOOLS ? std::string() : refusal(missing_lines(checkout_for(scene), scene, git));
 }
 
 fs::path
@@ -259,7 +261,7 @@ checkout_for(const fs::path& scene) {
 
 fs::path
 pack_cache() {
-    if (LOUPE_PACK_TOOL) {
+    if (LOUPE_PINNED_TOOLS) {
         return PACK_CACHE;
     }
     fs::path base;
@@ -278,13 +280,13 @@ pack_cache() {
     if (base.empty()) {
         base = fs::temp_directory_path(error);
     }
-    return base / "loupe" / "packs";
+    return base / "autana" / "loupe" / "packs";
 }
 
 bool
 build_pack(const PackBuild& build, std::string* why) {
-    const fs::path python = python_or_why(build.checkout, build.scene, why);
-    if (python.empty()) {
+    if (std::string missing = refusal(missing_lines(build.checkout, build.scene, false)); !missing.empty()) {
+        *why = std::move(missing);
         return false;
     }
     std::error_code error;
@@ -294,7 +296,7 @@ build_pack(const PackBuild& build, std::string* why) {
     }
     const fs::path script = build.checkout / "launcher" / "tools" / "r3d" / "build_pack.py";
     const fs::path log = build.folder / "build_pack.log";
-    if (!run(python, {utf8(script), "-o", utf8(build.folder), utf8(build.scene)}, log)) {
+    if (!run(python_for(build.checkout), {utf8(script), "-o", utf8(build.folder), utf8(build.scene)}, log)) {
         *why = "build_pack.py failed:\n" + read_text(log);
         return false;
     }
@@ -320,20 +322,7 @@ git(const std::vector<std::string>& args, const fs::path& log, std::string* why)
 std::optional<std::string>
 autana_tool(const fs::path& script, const std::vector<std::string>& args, const fs::path& log, std::string* why,
             const std::stop_token& stop) {
-    const fs::path tools = tool_checkout();
-    const fs::path python = python_or_why(tools, {}, why);
-    if (python.empty()) {
-        return std::nullopt;
-    }
-    std::vector<std::string> line = {utf8(tools / "launcher" / "tools" / script)};
-    line.insert(line.end(), args.begin(), args.end());
-    const bool ok = run(python, line, log, stop);
-    std::string out = read_trimmed(log);
-    if (!ok) {
-        *why = utf8(script.filename()) + " failed:\n" + out;
-        return std::nullopt;
-    }
-    return out;
+    return run_tool(tool_checkout(), script, args, log, why, stop);
 }
 
 std::optional<std::string>
@@ -350,8 +339,8 @@ autana_read(const AutanaRead& read, std::string* why) {
 }
 
 bool
-render_compare(const std::vector<std::string>& args, const fs::path& log, std::string* why) {
-    return autana_tool(fs::path("render") / "render_compare.py", args, log, why).has_value();
+render_compare(const fs::path& tools, const std::vector<std::string>& args, const fs::path& log, std::string* why) {
+    return run_tool(tools, fs::path("render") / "render_compare.py", args, log, why).has_value();
 }
 
 } // namespace loupe
