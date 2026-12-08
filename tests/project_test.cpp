@@ -246,6 +246,24 @@ untitled(const fs::path& out) {
     return ok;
 }
 
+// An untitled project kept before its id was folder_tag()'s, by its folder's
+// path as spelled: it opens with its own edits and is moved, once, to the id.
+bool
+untitled_kept_before(const fs::path& out) {
+    const fs::path config = out / "before" / "config";
+    const fs::path folder = fs::absolute(out / "before" / "Lone").lexically_normal();
+    const fs::path scene = folder / "lone.scene.toml";
+    put(scene, "");
+    const fs::path before = config / "projects" / loupe::path_tag(loupe::utf8(folder));
+    put(before / loupe::project::PROJECT_FILE, "name = 'kept'\nroots = ['" + loupe::utf8(folder) + "']\n");
+    const loupe::project::Project opened = loupe::project::untitled(config, scene);
+    const fs::path id = config / "projects" / loupe::folder_tag(folder);
+    return check(opened.name == "kept" && same(opened.file, id / loupe::project::PROJECT_FILE)
+                     && (same(before, id) || !fs::exists(before)),
+                 "kept before by its path as spelled: opened with its edits, moved to its folder's id: "
+                     + loupe::utf8(opened.file));
+}
+
 // A project's checkout runs autana's tools: a stand-in tool there answers.
 bool
 checkout(const fs::path& out) {
@@ -277,6 +295,7 @@ main(int argc, char** argv) {
     ok &= parsing(out);
     ok &= scanning(out);
     ok &= untitled(out);
+    ok &= untitled_kept_before(out);
     ok &= checkout(out);
     return ok ? 0 : 1;
 }
