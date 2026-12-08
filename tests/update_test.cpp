@@ -478,6 +478,48 @@ check_staged_by(const fs::path& out, const std::string& name, const fs::path& ar
     return ok;
 }
 
+// Two copies, installed in two folders, sharing one settings folder: one's
+// check, up to date, leaves the other's staged build, which still applies.
+bool
+check_two_copies(const fs::path& out, const std::string& name, const fs::path& archive) {
+    const fs::path config = out / "two_copies" / "config";
+    const loupe::update::Copy older = copy_of(loupe::Channel::Releases, out / "two_copies" / "a" / "loupe", config);
+    loupe::update::Copy current = copy_of(loupe::Channel::Releases, out / "two_copies" / "b" / "loupe", config);
+    current.id.version = "9.9.9";
+    bool ok = check(staged_offer(older, name, archive), "the older copy stages the release");
+    FakeGitHub github;
+    github.answers = {{"/" + name, archive}, {"/releases/latest", config / "offer.json"}};
+    const std::string said = loupe::update::check(current, Follow::Releases, github.fetch());
+    ok &= check(said.starts_with("up to date"), "the other copy, at that release, is up to date: " + said);
+    ok &= check(loupe::update::staged(older, Follow::Releases).has_value(),
+                "the older copy's staged build is still there, ready");
+    std::string why;
+    ok &= check(!loupe::update::apply_staged(current, Follow::Releases, &why) && why.empty()
+                    && loupe::update::staged(older, Follow::Releases).has_value(),
+                "the other copy has nothing staged, and clears nothing: " + why);
+    return ok;
+}
+
+// A build from before the staging folders were one per copy kept a swap's
+// applied.txt in <config>/update/ itself: the copy it swapped in (its own
+// executable set aside beside it) says it was updated; another copy leaves it.
+bool
+check_shared_folder_settled(const fs::path& out) {
+    const fs::path dir = out / "shared_folder";
+    const fs::path config = dir / "config";
+    write(config / "update" / "applied.txt", std::string(NEW_COMMIT) + "\n");
+    const loupe::update::Copy other = copy_of(loupe::Channel::Releases, dir / "b" / "loupe", config);
+    bool ok = check(!loupe::update::settle(other).has_value() && fs::exists(config / "update" / "applied.txt"),
+                    "a copy that was not swapped in leaves it");
+    const loupe::update::Copy swapped = copy_of(loupe::Channel::Releases, dir / "a" / "loupe", config);
+    write(fs::path(swapped.exe) += ".old", "the build before");
+    const std::optional<std::string> said = loupe::update::settle(swapped);
+    ok &= check(said && said->starts_with("Updated to") && !fs::exists(config / "update" / "applied.txt")
+                    && !fs::exists(fs::path(swapped.exe) += ".old"),
+                "the copy it swapped in says so, and settles it: " + said.value_or("nothing"));
+    return ok;
+}
+
 // A swap killed part way: the next start puts every file back. The archive's
 // last file is big, so the swap is still copying it when it is killed.
 bool
@@ -892,6 +934,8 @@ run(int argc, char** argv) {
     ok &= check_rollback(out, name);
     ok &= check_held(out);
     ok &= check_staged_by(out, name, archive);
+    ok &= check_two_copies(out, name, archive);
+    ok &= check_shared_folder_settled(out);
     ok &= check_crash(out, name);
     ok &= check_updater_off(out);
     ok &= check_updater_states(out, name, archive);
