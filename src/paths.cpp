@@ -20,6 +20,12 @@ path_tag(std::string_view text) {
     return std::format("{:016x}", name_hash64_n(NAME_HASH64_OFFSET_BASIS, text.data(), text.size()));
 }
 
+bool
+is_path_tag(std::string_view name) {
+    return name.size() == path_tag({}).size()
+           && std::ranges::all_of(name, [](char c) { return std::isxdigit(static_cast<unsigned char>(c)) != 0; });
+}
+
 std::string
 lowered(std::string_view text) {
     std::string lower(text);

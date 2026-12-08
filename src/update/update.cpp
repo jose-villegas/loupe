@@ -1,7 +1,6 @@
 #include "update/update.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -31,8 +30,6 @@ constexpr const char FOLLOW_KEY[] = "updates=";
 // Where its lines come from in Loupe's log.
 constexpr const char LOG_SOURCE[] = "update";
 constexpr const char UPDATE_DIR[] = "update";
-// A copy's folder's name in it: folder_tag()'s hex digits.
-constexpr size_t TAG_DIGITS = 16;
 constexpr const char API[] = "https://api.github.com/repos/" LOUPE_REPO;
 constexpr const char JSON_TYPE[] = "application/vnd.github+json";
 constexpr const char SHA_TYPE[] = "application/vnd.github.sha";
@@ -753,10 +750,7 @@ settle(const Copy& copy) {
         // What else the build before kept there (an offer, a download, a build
         // no copy applied), the copies' own folders kept.
         for (const fs::directory_entry& entry : fs::directory_iterator(shared.dir, error)) {
-            const std::string name = utf8(entry.path().filename());
-            if (name.size() != TAG_DIGITS || !std::ranges::all_of(name, [](char c) {
-                    return std::isxdigit(static_cast<unsigned char>(c)) != 0;
-                })) {
+            if (!is_path_tag(utf8(entry.path().filename()))) {
                 fs::remove_all(entry.path(), error);
             }
         }
