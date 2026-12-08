@@ -29,6 +29,16 @@ lowered(std::string_view text) {
 }
 
 std::string
+folder_tag(const fs::path& folder) {
+    std::error_code error;
+    std::string text = utf8(fs::absolute(folder, error).lexically_normal());
+#if defined(_WIN32)
+    text = lowered(text);
+#endif
+    return path_tag(text);
+}
+
+std::string
 utf8(const fs::path& path) {
     const std::u8string text = path.u8string();
     return {text.begin(), text.end()};
