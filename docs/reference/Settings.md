@@ -17,7 +17,7 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 | `projects.txt` | the last 10 projects opened, most recent first |
 | `loupe.log` | every line the [Console](windows/Console.md) shows; the last run's is kept as `loupe-prev.log` |
 | `projects/` | each untitled project's `loupe.project.toml`, in `projects/<id>/` ([Projects](../editor/Projects.md#untitled-projects)) |
-| `update/` | the update on its way, the build staged and the record of its swap ([Download](../start/Download.md#updates)) |
+| `update/` | for each folder a copy is installed in, `update/<id>/`: the update on its way, the build staged and the record of its swap, so two copies sharing this folder keep their updates apart ([Download](../start/Download.md#updates)) |
 
 ## settings.txt
 

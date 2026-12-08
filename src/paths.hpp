@@ -1,5 +1,5 @@
 // A path as UTF-8 text and back: the spelling of recent.txt, ImGui and SDL;
-// a path's tag for a folder named after it; text lowered; and a file read
+// a path's tag for a folder named after it, and a folder's; text lowered; and a file read
 // whole, read by line or written by line.
 #pragma once
 
@@ -14,8 +14,13 @@ namespace loupe {
 std::string utf8(const std::filesystem::path& path);
 // `text`'s 64-bit FNV-1a (autana's name_hash64) as 16 hex digits: one folder per path, wherever two share a name.
 std::string path_tag(std::string_view text);
+// Whether `name` is a path_tag: 16 hex digits.
+bool is_path_tag(std::string_view name);
 // `text` with its ASCII letters lowered.
 std::string lowered(std::string_view text);
+// `folder`'s path_tag: absolute, lexically normal and, on Windows, lowered, so
+// one folder has one tag however it was spelled.
+std::string folder_tag(const std::filesystem::path& folder);
 std::filesystem::path from_utf8(std::string_view text);
 // The whole of `file` as bytes; empty when it cannot be read.
 std::string read_text(const std::filesystem::path& file);
