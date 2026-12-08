@@ -61,6 +61,12 @@ main(int argc, char** argv) {
     ok &= check(found.samples.size() == 2 && fs::equivalent(found.samples[0], first)
                     && fs::equivalent(found.samples[1], second),
                 "samples, by name, packs only");
+    // The sample a scene file falls back on in the window: its id's pack, when installed.
+    ok &= check(fs::equivalent(loupe::sample_for(folders, out / "elsewhere" / "a.scene.toml"), first),
+                "a scene file's sample: the pack of its id");
+    ok &= check(fs::equivalent(loupe::sample_for(folders, out / "b.apak"), second), "a pack's sample too");
+    ok &= check(loupe::sample_for(folders, out / "c.scene.toml").empty(), "none when no sample has its id");
+    ok &= check(loupe::sample_for(folders, out / "notes.txt").empty(), "none for a file that is no scene");
     // s2, s1, then s10 down to s4: s0 fell off the end, s3 is gone, and s1 and s2 moved up.
     std::vector<fs::path> expected = {scenes[2], scenes[1]};
     for (size_t i = loupe::RECENT_KEPT; i >= 4; i--) {

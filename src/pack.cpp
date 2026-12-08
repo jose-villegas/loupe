@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <utility>
 
 #include "engine/autana.hpp"
 #include "paths.hpp"
@@ -32,7 +33,7 @@ built_pack(const fs::path& scene_toml, const std::string& id, std::string* why) 
         return std::nullopt;
     }
     // One cache folder per scene file and checkout building it, wherever two scenes share a name.
-    const fs::path checkout = tool_checkout();
+    const fs::path checkout = checkout_for(scene);
     const fs::path folder = pack_cache() / (id + "-" + path_tag(utf8(scene) + '\n' + utf8(checkout)));
     if (!build_pack({.checkout = checkout, .scene = scene, .folder = folder}, why)) {
         return std::nullopt;
@@ -69,9 +70,8 @@ resolve_scene(const fs::path& path, std::string* why) {
         *why = "expected a .apak or .scene.toml file: " + utf8(path);
         return std::nullopt;
     }
-    if (!builds_packs()) {
-        *why =
-            "this loupe opens a scene's .apak; it was built without the pack tool a .scene.toml needs: " + utf8(path);
+    if (std::string missing = missing_tools(path, false); !missing.empty()) {
+        *why = std::move(missing);
         return std::nullopt;
     }
     return built_pack(path, id, why);

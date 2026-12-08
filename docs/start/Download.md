@@ -3,7 +3,11 @@
 Each [release](https://github.com/jose-villegas/loupe/releases) has three
 downloads, unsigned, so Windows SmartScreen warns on their first run. Each holds
 a pack of every autana demo scene as a sample, listed on the start panel. They
-need no Python and no compiler; the window needs a Vulkan driver.
+need no Python and no compiler; the window needs a Vulkan driver. A
+`.scene.toml` opens from an autana checkout (`git clone
+https://github.com/jose-villegas/autana.git`) with Python and git on `PATH`
+([Render a scene](../render/Render-a-Scene.md)); without them, the window opens
+its sample.
 
 | Download | Holds | To run it |
 |---|---|---|

@@ -77,8 +77,8 @@ jobs:
           path: docs/shots
           if-no-files-found: error
       # Also run before a push that changes C++ or CMake (docs/development/Standards.md).
-      # Built without the pack tool, so it proves loupe opens .apak files alone.
-      - name: Build and test under the sanitizers, without the pack tool
+      # Its pack tool is found at run time, as the downloads' is.
+      - name: Build and test under the sanitizers, the pack tool found at run time
         env:
           PUSH_TEST_GATE: "true"
         run: cmake --workflow --preset sanitize
@@ -93,8 +93,9 @@ jobs:
           unzip -q "$RUNNER_TEMP/nsis.zip" -d "$RUNNER_TEMP"
           cygpath -w "$RUNNER_TEMP/nsis-3.13" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/nsis-3.13/makensis.exe" -VERSION
-      # The downloads: optimized, without the pack tool, every autana demo scene
-      # as a sample; then each is unpacked and every sample rendered from it.
+      # The downloads: optimized, the pack tool found at run time, every autana
+      # demo scene as a sample; then each is unpacked, every sample rendered
+      # from it, and a .scene.toml (tools/ci/package_smoke.sh).
       # The release preset keeps the channel set here (src/version.hpp).
       - name: Build, test and pack the downloads
         env:
@@ -105,7 +106,7 @@ jobs:
         run: |
           cmake --preset release -DLOUPE_CHANNEL="$CHANNEL"
           cmake --workflow --preset release
-      - name: Every sample renders from the unpacked download, with nothing on PATH
+      - name: Every sample renders from the unpacked download with nothing on PATH, and a scene file with Python
         run: |
           for archive in build/release/loupe-*.zip build/release/loupe-*.tar.gz; do
               [ ! -f "$archive" ] || tools/ci/package_smoke.sh "$archive" "$RUNNER_TEMP/smoke"
