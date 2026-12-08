@@ -163,10 +163,10 @@ refusal(const std::vector<std::string>& missing) {
     return text;
 }
 
-// What running `tools`' scripts misses, `tools` found for `scene` (none: no
-// scene was given), and git too with `git`: a line for each.
+// What running `tools`' scripts misses, and git too with `git`: a line for
+// each. `scene` is the file `tools` was looked for around (none: no scene).
 std::vector<std::string>
-missing_lines(const fs::path& tools, const fs::path& scene, bool git) {
+missing_lines(const fs::path& tools, bool git, const fs::path& scene = {}) {
     std::vector<std::string> missing;
     if (tools.empty()) {
         missing.push_back(missing_checkout(scene));
@@ -184,7 +184,7 @@ missing_lines(const fs::path& tools, const fs::path& scene, bool git) {
 std::optional<std::string>
 run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::string>& args, const fs::path& log,
          std::string* why, const std::stop_token& stop = {}) {
-    if (std::string missing = refusal(missing_lines(tools, {}, false)); !missing.empty()) {
+    if (std::string missing = refusal(missing_lines(tools, false)); !missing.empty()) {
         *why = std::move(missing);
         return std::nullopt;
     }
@@ -233,7 +233,7 @@ version_at_least(std::string version, const std::string& min) {
 
 std::string
 missing_tools(const fs::path& scene, bool git) {
-    return LOUPE_PINNED_TOOLS ? std::string() : refusal(missing_lines(checkout_for(scene), scene, git));
+    return LOUPE_PINNED_TOOLS ? std::string() : refusal(missing_lines(checkout_for(scene), git, scene));
 }
 
 fs::path
@@ -285,7 +285,7 @@ pack_cache() {
 
 bool
 build_pack(const PackBuild& build, std::string* why) {
-    if (std::string missing = refusal(missing_lines(build.checkout, build.scene, false)); !missing.empty()) {
+    if (std::string missing = refusal(missing_lines(build.checkout, false, build.scene)); !missing.empty()) {
         *why = std::move(missing);
         return false;
     }
