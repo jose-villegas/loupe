@@ -221,34 +221,31 @@ graph TB
   LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   subgraph LoupeLoupeC_src["\`src\`"]
     LoupeLoupeC_src.M_main@{ shape: rectangle, label: "main" }
-    LoupeLoupeC_src.M_options@{ shape: rectangle, label: "options" }
     LoupeLoupeC_src.M_paths@{ shape: rectangle, label: "paths" }
-    LoupeLoupeC_src.M_scratch@{ shape: rectangle, label: "scratch" }
     LoupeLoupeC_src.M_version@{ shape: rectangle, label: "version" }
     LoupeLoupeC_src.M_library@{ shape: rectangle, label: "library" }
+    LoupeLoupeC_src.M_options@{ shape: rectangle, label: "options" }
     LoupeLoupeC_src.M_pack@{ shape: rectangle, label: "pack" }
     LoupeLoupeC_src.M_tools@{ shape: rectangle, label: "tools" }
     LoupeLoupeC_src.M_process@{ shape: rectangle, label: "process" }
+    LoupeLoupeC_src.M_scratch@{ shape: rectangle, label: "scratch" }
   end
   LoupeLoupeC_path@{ shape: rectangle, label: "path" }
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   LoupeLoupeC_editor -.-> LoupeLoupeC_src.M_tools
-  LoupeLoupeC_engine -.-> LoupeLoupeC_src.M_options
+  LoupeLoupeC_engine -.-> LoupeLoupeC_src.M_pack
   LoupeLoupeC_log -.-> LoupeLoupeC_src.M_paths
-  LoupeLoupeC_path -.-> LoupeLoupeC_src.M_pack
-  LoupeLoupeC_path -.-> LoupeLoupeC_src.M_scratch
-  LoupeLoupeC_project -.-> LoupeLoupeC_src.M_pack
-  LoupeLoupeC_storyboard -.-> LoupeLoupeC_src.M_options
+  LoupeLoupeC_path -.-> LoupeLoupeC_src.M_tools
+  LoupeLoupeC_project -.-> LoupeLoupeC_src.M_tools
   LoupeLoupeC_storyboard -.-> LoupeLoupeC_src.M_version
-  LoupeLoupeC_update -.-> LoupeLoupeC_src.M_options
-  LoupeLoupeC_update -.-> LoupeLoupeC_src.M_scratch
   LoupeLoupeC_update -.-> LoupeLoupeC_src.M_version
   LoupeLoupeC_window -.-> LoupeLoupeC_src.M_library
-  LoupeLoupeC_window -.-> LoupeLoupeC_src.M_scratch
-  LoupeLoupeC_window -.-> LoupeLoupeC_src.M_version
   LoupeLoupeC_src.M_options -.-> LoupeLoupeC_src.M_pack
+  LoupeLoupeC_src.M_version -.-> LoupeLoupeC_src.M_options
   LoupeLoupeC_src.M_pack -.-> LoupeLoupeC_src.M_tools
   LoupeLoupeC_src.M_tools -.-> LoupeLoupeC_src.M_process
+  LoupeLoupeC_src.M_tools -.-> LoupeLoupeC_src.M_scratch
+  LoupeLoupeC_src.M_tools -.-> LoupeLoupeC_src.M_version
   LoupeLoupeC_src.M_library -.-> LoupeLoupeC_project
   LoupeLoupeC_src.M_main -.-> LoupeLoupeC_path
   LoupeLoupeC_src.M_main -.-> LoupeLoupeC_window

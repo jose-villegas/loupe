@@ -370,20 +370,17 @@ LoupeLoupeC_src: {
   M_main: {
     label: "main"
   }
-  M_options: {
-    label: "options"
-  }
   M_paths: {
     label: "paths"
-  }
-  M_scratch: {
-    label: "scratch"
   }
   M_version: {
     label: "version"
   }
   M_library: {
     label: "library"
+  }
+  M_options: {
+    label: "options"
   }
   M_pack: {
     label: "pack"
@@ -394,6 +391,9 @@ LoupeLoupeC_src: {
   M_process: {
     label: "process"
   }
+  M_scratch: {
+    label: "scratch"
+  }
 }
 LoupeLoupeC_path: {
   label: "path"
@@ -403,22 +403,19 @@ LoupeLoupeC_window: {
 }
 
 LoupeLoupeC_editor -> LoupeLoupeC_src.M_tools
-LoupeLoupeC_engine -> LoupeLoupeC_src.M_options
+LoupeLoupeC_engine -> LoupeLoupeC_src.M_pack
 LoupeLoupeC_log -> LoupeLoupeC_src.M_paths
-LoupeLoupeC_path -> LoupeLoupeC_src.M_pack
-LoupeLoupeC_path -> LoupeLoupeC_src.M_scratch
-LoupeLoupeC_project -> LoupeLoupeC_src.M_pack
-LoupeLoupeC_storyboard -> LoupeLoupeC_src.M_options
+LoupeLoupeC_path -> LoupeLoupeC_src.M_tools
+LoupeLoupeC_project -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_storyboard -> LoupeLoupeC_src.M_version
-LoupeLoupeC_update -> LoupeLoupeC_src.M_options
-LoupeLoupeC_update -> LoupeLoupeC_src.M_scratch
 LoupeLoupeC_update -> LoupeLoupeC_src.M_version
 LoupeLoupeC_window -> LoupeLoupeC_src.M_library
-LoupeLoupeC_window -> LoupeLoupeC_src.M_scratch
-LoupeLoupeC_window -> LoupeLoupeC_src.M_version
 LoupeLoupeC_src.M_options -> LoupeLoupeC_src.M_pack
+LoupeLoupeC_src.M_version -> LoupeLoupeC_src.M_options
 LoupeLoupeC_src.M_pack -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_src.M_tools -> LoupeLoupeC_src.M_process
+LoupeLoupeC_src.M_tools -> LoupeLoupeC_src.M_scratch
+LoupeLoupeC_src.M_tools -> LoupeLoupeC_src.M_version
 LoupeLoupeC_src.M_library -> LoupeLoupeC_project
 LoupeLoupeC_src.M_main -> LoupeLoupeC_path
 LoupeLoupeC_src.M_main -> LoupeLoupeC_window
