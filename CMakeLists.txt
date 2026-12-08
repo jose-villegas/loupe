@@ -7,9 +7,12 @@ set(AUTANA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/autana" CACHE PATH
 if(NOT EXISTS "${AUTANA_DIR}/launcher/tools/render/CMakeLists.txt")
     message(FATAL_ERROR "No autana at ${AUTANA_DIR}: run `git submodule update --init` or pass -DAUTANA_DIR=<path>")
 endif()
-# The pack tool builds a .scene.toml's pack with autana's build_pack.py, so
-# only a build with it needs Python; without it, loupe opens .apak files alone.
-option(LOUPE_PACK_TOOL "Open a .scene.toml by building its pack with autana's build_pack.py" ON)
+# The pack tool builds a .scene.toml's pack with autana's build_pack.py. Pinned
+# (ON), a source build runs the pinned checkout's on the Python and git found
+# here, keeping packs in the build folder; OFF, as the downloads are, loupe
+# finds the checkout around the scene, and Python and git on PATH, when it
+# runs (src/tools.cpp).
+option(LOUPE_PINNED_TOOLS "Run the pinned checkout's pack tool on this build's Python and git; OFF finds them at run time" ON)
 # The release's samples: every autana demo scene's pack, installed (cmake/package.cmake).
 option(LOUPE_SAMPLES "Install every autana demo scene's pack as a sample" OFF)
 # loupe-storyboard, which runs a recipe through the real window: Dear ImGui's
@@ -28,7 +31,7 @@ if(NOT LOUPE_CHANNEL IN_LIST channels)
     message(FATAL_ERROR "LOUPE_CHANNEL is ${LOUPE_CHANNEL}, not one of ${channels}")
 endif()
 file(STRINGS "${AUTANA_DIR}/scripts/lib/python-min-version" python_min LIMIT_COUNT 1)
-if(LOUPE_PACK_TOOL OR LOUPE_SAMPLES)
+if(LOUPE_PINNED_TOOLS OR LOUPE_SAMPLES)
     find_package(Python3 ${python_min} REQUIRED COMPONENTS Interpreter)
 endif()
 
@@ -119,17 +122,17 @@ endforeach()
 target_link_libraries(loupe_core PUBLIC math kinematics)
 target_link_libraries(loupe_core PUBLIC nlohmann_json::nlohmann_json mbedtls_sha256)
 target_link_libraries(loupe_core PRIVATE tomlplusplus)
-# The pack tool's own programs, and where it keeps packs; --compare also
-# checks out revisions with git and lays the sides out with autana's
+# The pinned pack tool's own programs, and where it keeps packs; --compare
+# also checks out revisions with git and lays the sides out with autana's
 # render_compare.py, and the editor saves through autana's scene_edit.py.
-# Only src/tools.cpp runs them.
-if(LOUPE_PACK_TOOL)
+# Only src/tools.cpp runs them, and finds them itself when they are not set here.
+if(LOUPE_PINNED_TOOLS)
     find_package(Git REQUIRED)
-    set_property(SOURCE src/tools.cpp APPEND PROPERTY COMPILE_DEFINITIONS LOUPE_PACK_TOOL=1
+    set_property(SOURCE src/tools.cpp APPEND PROPERTY COMPILE_DEFINITIONS LOUPE_PINNED_TOOLS=1
                  "LOUPE_AUTANA_DIR=\"${AUTANA_DIR}\"" "LOUPE_PYTHON=\"${Python3_EXECUTABLE}\""
                  "LOUPE_GIT=\"${GIT_EXECUTABLE}\"" "LOUPE_PACK_CACHE=\"${CMAKE_BINARY_DIR}/packs\"")
 else()
-    set_property(SOURCE src/tools.cpp APPEND PROPERTY COMPILE_DEFINITIONS LOUPE_PACK_TOOL=0)
+    set_property(SOURCE src/tools.cpp APPEND PROPERTY COMPILE_DEFINITIONS LOUPE_PINNED_TOOLS=0)
 endif()
 
 # The window: SDL3, Vulkan through volk, Dear ImGui (third_party/CMakeLists.txt).
@@ -192,7 +195,7 @@ endif()
 # docs/shots, the docs' pictures of the window, drawn again by the recipes in
 # tests/stories/doc_shots offscreen (tests/doc_shots.cmake); the
 # doc_shots_current test checks them. The recipes open .scene.toml files.
-if(LOUPE_STORYBOARD AND LOUPE_PACK_TOOL)
+if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     add_custom_target(doc_shots
                       COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
                               "-DRECIPES=${PROJECT_SOURCE_DIR}/tests/stories/doc_shots"

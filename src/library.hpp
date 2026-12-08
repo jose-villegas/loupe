@@ -31,6 +31,8 @@ struct Folders {
 // Where the samples are installed beside loupe: <exe_dir>/scenes on Windows,
 // <exe_dir>/../share/loupe/scenes elsewhere (cmake/package.cmake).
 std::filesystem::path samples_dir(const Folders& folders);
+// The sample of `scene`'s id (a .scene.toml's or .apak's) in samples_dir(); empty when none is installed.
+std::filesystem::path sample_for(const Folders& folders, const std::filesystem::path& scene);
 // The .apak files in samples_dir(), and the recent lists in <config>/recent.txt
 // and <config>/projects.txt without the files gone since.
 Library library(const Folders& folders);

@@ -102,23 +102,6 @@ own_channel(Channel channel) {
     return Follow::Off;
 }
 
-// "1.2.3" as its numbers; none when any part is not a number.
-std::optional<std::vector<long long>>
-version_parts(const std::string& version) {
-    std::vector<long long> parts;
-    size_t start = 0;
-    while (start <= version.size()) {
-        const size_t dot = std::min(version.find('.', start), version.size());
-        long long part = 0;
-        if (!parse_count(version.substr(start, dot - start), 0, INT32_MAX, &part)) {
-            return std::nullopt;
-        }
-        parts.push_back(part);
-        start = dot + 1;
-    }
-    return parts;
-}
-
 // The commit, short, or the version an offer names.
 std::string
 describe(const Offer& offer) {

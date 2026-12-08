@@ -60,5 +60,6 @@ which keeps the file's comments and layout and changes only those values. Then
 the saved scene re-keys, in the Inspector; moving a skinned or
 unbaked object re-keys none. A save the tool refuses leaves the file as it was
 and the change unsaved, and the Inspector says why. A pack (`.apak`) has no
-scene file, so it opens without the editor, and so does a build without the
-pack tool.
+scene file, so it opens without the editor, and so does a scene whose pack tool
+misses a program ([Render a scene](../render/Render-a-Scene.md)); the Inspector
+names it.

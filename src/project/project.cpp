@@ -12,6 +12,7 @@
 #include "pack.hpp"
 #include "paths.hpp"
 #include "project/toml_file.hpp"
+#include "tools.hpp"
 
 namespace fs = std::filesystem;
 
@@ -303,7 +304,9 @@ Project
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the settings folder, then the file opened.
 untitled(const fs::path& config, const fs::path& opened) {
     const fs::path folder = fs::absolute(opened).lexically_normal().parent_path();
-    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = {}};
+    // A download runs the tools of the checkout around the file; a source build its pinned one.
+    const fs::path checkout = pinned_tools() ? fs::path() : checkout_of(opened);
+    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = checkout};
     if (config.empty()) {
         return project;
     }
@@ -313,6 +316,9 @@ untitled(const fs::path& config, const fs::path& opened) {
     if (fs::exists(file, error)) {
         // Kept as last written, its own edits too; a file that no longer reads is written afresh.
         if (std::optional<Project> kept = read_project(file, &why)) {
+            if (kept->autana.empty()) {
+                kept->autana = checkout;
+            }
             return std::move(*kept);
         }
     }

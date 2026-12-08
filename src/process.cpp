@@ -195,20 +195,39 @@ system_program(const std::string& name) {
     dir.resize(length);
     const fs::path program = fs::path(dir) / (name + ".exe");
 #else
-    const char* path = std::getenv("PATH");
-    fs::path program;
-    std::error_code error;
-    for (std::string_view rest = path != nullptr ? path : ""; program.empty() && !rest.empty();) {
-        const size_t colon = rest.find(':');
-        const fs::path candidate = fs::path(rest.substr(0, colon)) / name;
-        if (!candidate.parent_path().empty() && fs::is_regular_file(candidate, error)) {
-            program = candidate;
-        }
-        rest = colon == std::string_view::npos ? std::string_view() : rest.substr(colon + 1);
-    }
+    const std::vector<fs::path> found = path_programs(name);
+    const fs::path program = found.empty() ? fs::path() : found.front();
 #endif
     std::error_code missing;
     return fs::is_regular_file(program, missing) ? program : fs::path();
+}
+
+std::vector<fs::path>
+path_programs(const std::string& name) {
+#if defined(_WIN32)
+    const wchar_t* path = _wgetenv(L"PATH");
+    const std::wstring_view all = path != nullptr ? path : L"";
+    constexpr wchar_t SEPARATOR = L';';
+    const std::string file = name + ".exe";
+#else
+    const char* path = std::getenv("PATH");
+    const std::string_view all = path != nullptr ? path : "";
+    constexpr char SEPARATOR = ':';
+    const std::string& file = name;
+#endif
+    std::vector<fs::path> found;
+    std::error_code error;
+    for (auto rest = all; !rest.empty();) {
+        const size_t end = rest.find(SEPARATOR);
+        const fs::path dir(rest.substr(0, end));
+        const fs::path candidate = dir / file;
+        // A relative entry (`.`) would run a program from whatever folder loupe was started in.
+        if (dir.is_absolute() && fs::is_regular_file(candidate, error)) {
+            found.push_back(candidate);
+        }
+        rest = end == decltype(rest)::npos ? decltype(rest)() : rest.substr(end + 1);
+    }
+    return found;
 }
 
 bool

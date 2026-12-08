@@ -1,8 +1,8 @@
 // The editor's calls into autana's tools (tools.hpp's autana_tool):
 // scene_edit.py reads a scene's objects and saves changed placements
 // (comments and layout kept), and bake.py names the bakes a saved scene
-// re-keys. Each writes its log, and the read its JSON, into `folder`. A build
-// without the pack tool refuses each call.
+// re-keys. Each writes its log, and the read its JSON, into `folder`. Where
+// the pack tool misses a program, each call refuses, saying which.
 #pragma once
 
 #include <filesystem>

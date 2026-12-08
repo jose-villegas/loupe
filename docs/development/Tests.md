@@ -4,8 +4,9 @@ The preset's test step (`ctest --preset default`) builds the packs it opens with
 
 | Test | Checks |
 |---|---|
-| `parity_*` | `loupe` on the scene's `.apak` (and, with the pack tool, its `.scene.toml`) writes the same bytes as autana's scene viewer for the same arguments |
-| `scene_toml_refused`, `compare_refused` | without the pack tool, a `.scene.toml` exits 1 and `--compare` exits 2, saying why |
+| `parity_*` | `loupe` on the scene's `.apak` and its `.scene.toml` writes the same bytes as autana's scene viewer for the same arguments; the `.scene.toml` on the pinned tools in a source build, on those found at run time with `-DLOUPE_PINNED_TOOLS=OFF` |
+| `tools` | the checkout around a scene is the nearest folder above it with `launcher/tools/r3d/build_pack.py`; a Python version meets autana's minimum; with `-DLOUPE_PINNED_TOOLS=OFF`, sponza's checkout, Python and git are found on `PATH`, a scene in no checkout is told how to get one, an untitled project names the scene's checkout, packs are kept in the per-user cache folder (`LOCALAPPDATA` and `XDG_CACHE_HOME` point into the build tree for the tests), and the Python found runs a checkout's tool |
+| `scene_toml_missing`, `compare_missing` | with `-DLOUPE_PINNED_TOOLS=OFF`, on a `PATH` that holds nothing, a `.scene.toml` exits 1 and `--compare` exits 2, naming the Python (and git) missing and how to get them |
 | `wrong_version_refused` | a pack of another format version exits 1 with autana's reason |
 | `reopen_*` | a scene opened again after another closed, in one process, draws what it drew opened first; a pack of the same name from another folder is read afresh, so the window switches scenes in one process |
 | `path_flags` | `--frame`, `--compare` and `--b-args` parse only with what they need, and B takes `--b-args`' flags in place of A's |
@@ -15,7 +16,7 @@ The preset's test step (`ctest --preset default`) builds the packs it opens with
 | `frame_past_end`, `compare_bad_rev`, `compare_no_scene` | exit 2 with the reason |
 | `run_logged` | a tool loupe runs, from a folder named outside any one Windows code page, gets its arguments and paths intact and its output lands in the log and Loupe's (on Windows, through the UTF-8 code page manifest, `src/windows/utf8.manifest`) |
 | `log` | the log keeps its latest lines in order and hands the Console only those after the last it took; only Loupe's own lines and stderr's echo to stderr; its file holds the lines from before it opened, the last run's set aside; a level is read from a program's words; a growing file is read by whole lines; what stderr gets while captured reaches the log |
-| `library` | the start panel's samples, and the recent scenes and projects, each list kept most recent first, each once, at most 10 |
+| `library` | the start panel's samples, and the recent scenes and projects, each list kept most recent first, each once, at most 10; the sample a scene file falls back on in the window, of its id |
 | `project` | a `loupe.project.toml` reads its roots relative to it, one outside its folder, and its checkout; an unknown key, a missing root or checkout, a wrong type, a file that does not parse are refused, naming what; every kind from its file name; a scan lists every file root by root, by folder then name, a source the imports that name it, and an import the scenes whose mesh or skinned renderers name it; an untitled project is kept in the settings folder by its folder, writing nothing beside the file; Save Project As rewrites its roots; a project's checkout runs autana's tools |
 | `import_settings` | `import_edit.py read`'s JSON as tables of rows in the file's order, an inline table and each item of an array of tables one of its own, each value as TOML writes it; an invalid file keeps its rows and its refusal; JSON of another shape is refused; the import a source shows, of none, one or several; the real tool on bistro's import, and on a copy made invalid |
 | `project_watch` | the watch on a project's roots hears a file added in a subfolder, renamed (both names), deleted, added in a folder made after the watch began and under a second root; a burst comes once the roots are quiet |

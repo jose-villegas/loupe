@@ -4,7 +4,9 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace loupe {
 
@@ -25,5 +27,7 @@ struct BuildId {
 BuildId build_id(const std::filesystem::path& exe_dir);
 // "loupe 0.1.0 (1a2b3c4d5, main build, portable), autana 262e7d0ab", for --version and About.
 std::string version_line(const BuildId& id);
+// "1.2.3" as its numbers; none when any part is not a number.
+std::optional<std::vector<long long>> version_parts(const std::string& version);
 
 } // namespace loupe
