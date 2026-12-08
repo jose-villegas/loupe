@@ -21,7 +21,7 @@ finds them when it runs:
 
 | What | Where |
 |---|---|
-| the checkout | the project's `autana`; else the nearest folder above the `.scene.toml` (or the project file) holding `launcher/tools/r3d/build_pack.py`, found each time it opens and never written into the project, and on the command line that folder builds it. It must be a git clone: `build_pack.py` lists the files git tracks |
+| the checkout | the project's `autana`; else the nearest folder above the `.scene.toml` (or the project file, else its first root that has one) holding `launcher/tools/r3d/build_pack.py`, found each time it opens and never written into the project, and on the command line that folder builds it. It must be a git clone: `build_pack.py` lists the files git tracks |
 | Python | the first `python` or `python3` on `PATH` (`python3` first on Linux) at the checkout's `scripts/lib/python-min-version` or newer |
 | git, for `--compare` | the first `git` on `PATH` |
 | the packs | `%LOCALAPPDATA%\autana\loupe\packs` on Windows, `$XDG_CACHE_HOME/autana/loupe/packs` (`~/.cache/autana/loupe/packs`) elsewhere: a folder per scene file and checkout, kept until you delete it |

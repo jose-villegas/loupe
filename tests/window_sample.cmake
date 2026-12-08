@@ -3,8 +3,8 @@
 # it, relative): the pack tool is missing, so the window says so and opens the
 # sample instead, drawing TICKS ticks offscreen (offscreen.cmake).
 include("${CMAKE_CURRENT_LIST_DIR}/offscreen.cmake")
-draw_offscreen("${OUT}/data" TRUE)
 file(REMOVE_RECURSE "${OUT}")
+draw_offscreen("${OUT}/data" TRUE)
 get_filename_component(name "${LOUPE}" NAME)
 get_filename_component(sample "${SAMPLE}" NAME)
 file(COPY "${LOUPE}" DESTINATION "${OUT}/bin")

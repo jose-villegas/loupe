@@ -205,11 +205,15 @@ files_under(const fs::path& root, size_t index) {
     return found;
 }
 
-// The checkout `file` runs the tools of when its project names none: in a
-// download, the one around it; in a source build, none (the pinned one).
+// The checkout a project whose file is `file` runs the tools of when it names
+// none: found_checkout() of its file, else of its first root that has one.
 fs::path
-found_around(const fs::path& file) {
-    return pinned_tools() ? fs::path() : checkout_of(file);
+found_around(const fs::path& file, const std::vector<fs::path>& roots) {
+    fs::path found = found_checkout(file);
+    for (size_t i = 0; found.empty() && i < roots.size(); i++) {
+        found = found_checkout(roots[i]);
+    }
+    return found;
 }
 
 } // namespace
@@ -278,7 +282,7 @@ read_project(const fs::path& file, std::string* why) {
         }
         project.autana = std::move(*autana);
     }
-    project.found = found_around(absolute);
+    project.found = found_around(absolute, project.roots);
     return project;
 }
 
@@ -312,7 +316,7 @@ Project
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the settings folder, then the file opened.
 untitled(const fs::path& config, const fs::path& opened) {
     const fs::path folder = fs::absolute(opened).lexically_normal().parent_path();
-    const fs::path found = found_around(opened);
+    const fs::path found = found_checkout(opened);
     Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = {}, .found = found};
     if (config.empty()) {
         return project;

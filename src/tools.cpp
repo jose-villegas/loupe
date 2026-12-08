@@ -256,7 +256,12 @@ set_tool_checkout(const fs::path& path) {
 fs::path
 checkout_for(const fs::path& scene) {
     const fs::path tools = tool_checkout();
-    return tools.empty() ? checkout_of(scene) : tools;
+    return tools.empty() ? found_checkout(scene) : tools;
+}
+
+fs::path
+found_checkout(const fs::path& file) {
+    return pinned_tools() ? fs::path() : checkout_of(file);
 }
 
 fs::path
