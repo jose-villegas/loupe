@@ -52,8 +52,8 @@ struct Project {
     std::string name;
     std::vector<std::filesystem::path> roots;
     std::filesystem::path autana; // the checkout its file names; empty for none
-    // In a download (tools.hpp's pinned_tools() false), the checkout around its
-    // file or folder (checkout_of): used when `autana` is empty, never written.
+    // tools.hpp's found_checkout() of its file, else of its first root that has
+    // one (none in a source build): used when `autana` is empty, never written.
     std::filesystem::path found;
 };
 
@@ -64,7 +64,8 @@ std::filesystem::path checkout(const Project& project);
 // The project `file` names, its keys `name` and `roots`, and `autana` when
 // given, paths relative to the file. None, with `why` set, for a file that does
 // not read or parse, a key it does not know, a value of the wrong type, or a
-// root or checkout that is no folder. Its `found` is the checkout around it.
+// root or checkout that is no folder. Its `found` is found_checkout() of it,
+// else of its first root that has one.
 std::optional<Project> read_project(const std::filesystem::path& file, std::string* why);
 // `project` as the project file `file`, its paths relative to it (absolute on
 // another drive), its folder made; false, with `why` set, when it cannot be
@@ -75,7 +76,7 @@ bool write_project(const Project& project, const std::filesystem::path& file, st
 // folder's id, so the folder always opens the same one (nothing beside
 // `opened`); read as it is, written only when missing or unreadable.
 // Without a config folder, or when it cannot be written, it is kept in memory
-// alone (its file empty). Its `found` is the checkout around `opened`.
+// alone (its file empty). Its `found` is found_checkout() of `opened`.
 Project untitled(const std::filesystem::path& config, const std::filesystem::path& opened);
 // Whether `path` is hidden: a name starting with a dot, such as .git or
 // .venv. A hidden file or folder is neither scanned nor watched, with all under it.
