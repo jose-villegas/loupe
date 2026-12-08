@@ -64,7 +64,7 @@ std::filesystem::path checkout(const Project& project);
 // The project `file` names, its keys `name` and `roots`, and `autana` when
 // given, paths relative to the file. None, with `why` set, for a file that does
 // not read or parse, a key it does not know, a value of the wrong type, or a
-// root or checkout that is no folder.
+// root or checkout that is no folder. Its `found` is the checkout around it.
 std::optional<Project> read_project(const std::filesystem::path& file, std::string* why);
 // `project` as the project file `file`, its paths relative to it (absolute on
 // another drive), its folder made; false, with `why` set, when it cannot be
@@ -75,8 +75,7 @@ bool write_project(const Project& project, const std::filesystem::path& file, st
 // folder's id, so the folder always opens the same one (nothing beside
 // `opened`); read as it is, written only when missing or unreadable.
 // Without a config folder, or when it cannot be written, it is kept in memory
-// alone (its file empty). In a download (pinned_tools() false), its checkout
-// is the one around `opened`, given a kept file naming none too.
+// alone (its file empty). Its `found` is the checkout around `opened`.
 Project untitled(const std::filesystem::path& config, const std::filesystem::path& opened);
 // Whether `path` is hidden: a name starting with a dot, such as .git or
 // .venv. A hidden file or folder is neither scanned nor watched, with all under it.

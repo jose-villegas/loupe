@@ -205,6 +205,13 @@ files_under(const fs::path& root, size_t index) {
     return found;
 }
 
+// The checkout `file` runs the tools of when its project names none: in a
+// download, the one around it; in a source build, none (the pinned one).
+fs::path
+found_around(const fs::path& file) {
+    return pinned_tools() ? fs::path() : checkout_of(file);
+}
+
 } // namespace
 
 const char*
@@ -271,6 +278,7 @@ read_project(const fs::path& file, std::string* why) {
         }
         project.autana = std::move(*autana);
     }
+    project.found = found_around(absolute);
     return project;
 }
 
@@ -304,9 +312,8 @@ Project
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the settings folder, then the file opened.
 untitled(const fs::path& config, const fs::path& opened) {
     const fs::path folder = fs::absolute(opened).lexically_normal().parent_path();
-    // A download runs the tools of the checkout around the file; a source build its pinned one.
-    const fs::path checkout = pinned_tools() ? fs::path() : checkout_of(opened);
-    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = checkout, .found = {}};
+    const fs::path found = found_around(opened);
+    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = {}, .found = found};
     if (config.empty()) {
         return project;
     }
@@ -316,9 +323,7 @@ untitled(const fs::path& config, const fs::path& opened) {
     if (fs::exists(file, error)) {
         // Kept as last written, its own edits too; a file that no longer reads is written afresh.
         if (std::optional<Project> kept = read_project(file, &why)) {
-            if (kept->autana.empty()) {
-                kept->autana = checkout;
-            }
+            kept->found = found;
             return std::move(*kept);
         }
     }
@@ -330,7 +335,7 @@ untitled(const fs::path& config, const fs::path& opened) {
 
 fs::path
 checkout(const Project& project) {
-    return project.autana;
+    return project.autana.empty() ? project.found : project.autana;
 }
 
 bool
