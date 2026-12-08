@@ -48,7 +48,8 @@ A file opened alone, from the start panel, Open... or the command line, opens
 in an untitled project: its folder is the one root, and the project is named
 after it. Its `loupe.project.toml` is kept in the
 [settings folder](../reference/Settings.md), under `projects/<id>/`, the id the
-folder's own, so a file from the same folder opens the same project. Nothing is
+folder's own however its path is spelled (on Windows, in any case), so a file
+from the same folder opens the same project. Nothing is
 written beside the file. A file under the open project's roots opens in that
 project.
 
