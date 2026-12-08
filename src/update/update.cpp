@@ -1,6 +1,7 @@
 #include "update/update.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -30,6 +31,8 @@ constexpr const char FOLLOW_KEY[] = "updates=";
 // Where its lines come from in Loupe's log.
 constexpr const char LOG_SOURCE[] = "update";
 constexpr const char UPDATE_DIR[] = "update";
+// A copy's folder's name in it: folder_tag()'s hex digits.
+constexpr size_t TAG_DIGITS = 16;
 constexpr const char API[] = "https://api.github.com/repos/" LOUPE_REPO;
 constexpr const char JSON_TYPE[] = "application/vnd.github+json";
 constexpr const char SHA_TYPE[] = "application/vnd.github.sha";
@@ -85,12 +88,7 @@ files_of(const Copy& copy) {
         return files_in(shared);
     }
     std::error_code error;
-    std::string folder = utf8(fs::absolute(copy.exe, error).lexically_normal().parent_path());
-#if defined(_WIN32)
-    // One folder, however Windows was asked to spell it.
-    folder = lowered(folder);
-#endif
-    return files_in(shared / path_tag(folder));
+    return files_in(shared / folder_tag(fs::absolute(copy.exe, error).parent_path()));
 }
 
 // `file` parsed; discarded when it is missing or not JSON.
@@ -715,16 +713,17 @@ settle_in(const Copy& copy, const Files& files) {
     return updated;
 }
 
-// Whether the swap recorded in <config>/update/ itself, by a build from before
-// the folders were one per copy, was this copy's: its executable set aside
-// beside it, or named in the journal.
+// Whether the update recorded in <config>/update/ itself, by a build from
+// before the folders were one per copy, was this copy's: the installed copy
+// (a setup replaces the one copy it installed), or a portable copy whose
+// executable is set aside beside it or named in the journal.
 bool
 swapped_through_shared(const Copy& copy, const Files& shared) {
     std::error_code error;
     if (copy.exe.empty()) {
         return false;
     }
-    if (fs::exists(aside(copy.exe), error)) {
+    if (copy.id.installed || fs::exists(aside(copy.exe), error)) {
         return true;
     }
     const std::optional<std::pair<std::vector<Swapped>, bool>> journal = read_journal(shared);
@@ -751,6 +750,16 @@ settle(const Copy& copy) {
     if (through_shared) {
         std::optional<std::string> before = settle_in(copy, shared);
         said = said ? said : before;
+        // What else the build before kept there (an offer, a download, a build
+        // no copy applied), the copies' own folders kept.
+        for (const fs::directory_entry& entry : fs::directory_iterator(shared.dir, error)) {
+            const std::string name = utf8(entry.path().filename());
+            if (name.size() != TAG_DIGITS || !std::ranges::all_of(name, [](char c) {
+                    return std::isxdigit(static_cast<unsigned char>(c)) != 0;
+                })) {
+                fs::remove_all(entry.path(), error);
+            }
+        }
     }
     if (!copy.exe.empty()) {
         fs::remove(aside(copy.exe), error);
