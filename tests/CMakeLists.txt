@@ -1,11 +1,11 @@
 set(demo "${AUTANA_DIR}/launcher/demo")
 set(sponza_toml "${demo}/sponza/sponza.scene.toml")
 find_program(SH NAMES sh REQUIRED)
-# The tests build their packs with autana's build_pack.py, even where loupe itself has no pack tool.
+# The tests build their packs with autana's build_pack.py, on the Python found here.
 find_package(Python3 ${python_min} REQUIRED COMPONENTS Interpreter)
 
-# The packs the tests open, built once: every test but parity_scene_toml opens
-# a .apak, so the suite runs in builds without the pack tool too.
+# The packs the tests open, built once: most open a .apak; those on the scene
+# file itself (parity_scene_toml, scene_toml_*, compare_*) have loupe build it.
 set(packs "${CMAKE_CURRENT_BINARY_DIR}/packs")
 set(sponza "${packs}/sponza.apak")
 # Sponza's flight: the scene's first camera stands still, so tests that fly
@@ -42,17 +42,26 @@ parity(defaults "${sponza}" "")
 parity(every_flag "${sponza}"
        "--object|atrium_fitted_full|--camera|tour|--view|meshlets|--set|render.batched=0|--frames|4|--dt|50|--video")
 
-# loupe on ARGS (|-separated, run in the test's own folder) exits EXIT, saying REASON (a regex) on stderr.
+# loupe on ARGS (|-separated, run in the test's own folder) exits EXIT, saying
+# REASON (a regex) on stderr; with EMPTY_PATH after them, on a PATH that holds nothing.
 function(refused name args exit reason)
+    set(empty_path OFF)
+    if("EMPTY_PATH" IN_LIST ARGN)
+        set(empty_path ON)
+    endif()
     add_test(NAME ${name} COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DARGS=${args}" "-DEXIT=${exit}"
-             "-DREASON=${reason}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/${name}"
+             "-DREASON=${reason}" "-DEMPTY_PATH=${empty_path}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/${name}"
              -P "${CMAKE_CURRENT_SOURCE_DIR}/refused.cmake")
     on_packs(${name})
 endfunction()
-if(LOUPE_PACK_TOOL)
-    parity(scene_toml "${sponza_toml}" "")
-else()
-    refused(scene_toml_refused "${sponza_toml}|-o|out.bmp" 1 "built without the pack tool")
+# The scene file renders as the viewer renders it: on the pinned checkout's
+# tools in a source build, on the ones found at run time in the downloads.
+parity(scene_toml "${sponza_toml}" "")
+if(NOT LOUPE_PINNED_TOOLS)
+    string(REPLACE "." "\." python_min_regex "${python_min}")
+    # With no Python on PATH: refused, saying what is missing and how to get it,
+    # and no sample in its place (only the window opens one, run_window.cpp).
+    refused(scene_toml_missing "${sponza_toml}|-o|out.bmp" 1 "Python ${python_min_regex} or newer on PATH" EMPTY_PATH)
 endif()
 
 # A pack of the next format version, refused with autana's own reason, read from its source.
@@ -86,7 +95,7 @@ function(path_frame name scene args compare b_args)
 endfunction()
 path_frame(frame "${sponza}" "--camera|${sponza_camera}|--view|meshlets" "" "")
 refused(frame_past_end "${sponza}|--frames|3|--dt|50|--frame|3|-o|f.png" 2 "the path has frames 0 to 2 at --dt 50, not 3")
-if(LOUPE_PACK_TOOL)
+if(LOUPE_PINNED_TOOLS)
     # The scene's own checkout: a folder, and its HEAD checked out as a worktree.
     get_filename_component(autana_dir "${AUTANA_DIR}" ABSOLUTE)
     path_frame(frame_compare "${sponza_toml}" "--camera|${sponza_camera}" "${autana_dir}"
@@ -112,7 +121,7 @@ if(LOUPE_PACK_TOOL)
     # A folder that is no checkout of the scene: this test's own.
     refused(compare_no_scene "${sponza_toml}|--camera|${sponza_camera}|--compare|.|--frame|1|-o|f.png" 2 ". has no launcher/demo/sponza/sponza.scene.toml")
 else()
-    refused(compare_refused "${sponza_toml}|--compare|HEAD|--video|v.mp4" 2 "built without the pack tool --compare needs")
+    refused(compare_missing "${sponza_toml}|--compare|HEAD|--video|v.mp4" 2 "git on PATH" EMPTY_PATH)
 endif()
 
 # A frame record stream: a host run's --record opened as a .framerec and fed live.
@@ -207,6 +216,10 @@ add_test(NAME path_flags COMMAND options_test)
 add_executable(process_test process_test.cpp)
 target_link_libraries(process_test PRIVATE loupe_core)
 add_test(NAME run_logged COMMAND process_test "${CMAKE_CURRENT_BINARY_DIR}/run_logged")
+# The pack tool's programs: the pinned ones, or found at run time by a download.
+add_executable(tools_test tools_test.cpp)
+target_link_libraries(tools_test PRIVATE loupe_core)
+add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AUTANA_DIR}")
 
 # The editor: its documents, undo and matrices; Frames::place on the sponza
 # pack; and a save through autana's scene_edit.py on a copy of the capybara
@@ -230,7 +243,7 @@ add_executable(place_test place_test.cpp)
 target_link_libraries(place_test PRIVATE loupe_core)
 add_test(NAME place COMMAND place_test "${sponza}" "${CMAKE_CURRENT_BINARY_DIR}/place.bmp" ${sponza_camera})
 on_packs(place)
-if(LOUPE_PACK_TOOL)
+if(LOUPE_PINNED_TOOLS)
     set(capybara_copy "${CMAKE_CURRENT_BINARY_DIR}/scene_save/capybara")
     add_test(NAME scene_save_copy COMMAND "${CMAKE_COMMAND}" -E copy_directory "${demo}/capybara" "${capybara_copy}")
     set_tests_properties(scene_save_copy PROPERTIES FIXTURES_SETUP scene_save_copy)
@@ -288,7 +301,7 @@ window_smoke(window_start "")
 # The docs' pictures of the window, docs/shots: each recipe in
 # stories/doc_shots run offscreen, each picture must hold the pixels committed
 # (doc_shots.cmake). The recipes open .scene.toml files.
-if(LOUPE_STORYBOARD AND LOUPE_PACK_TOOL)
+if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     add_test(NAME doc_shots_current
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
                      "-DSAME_IMAGE=$<TARGET_FILE:same_image>" "-DRECIPES=${CMAKE_CURRENT_SOURCE_DIR}/stories/doc_shots"
@@ -335,7 +348,7 @@ if(published EQUAL -1)
     message(FATAL_ERROR "build.yml does not publish the main build as ${LOUPE_MAIN_TAG} (LOUPE_MAIN_TAG)")
 endif()
 
-if(LOUPE_PACK_TOOL)
+if(LOUPE_PINNED_TOOLS)
     add_executable(path_test path_test.cpp)
     target_link_libraries(path_test PRIVATE loupe_core)
     foreach(camera IN ITEMS tour lion)
@@ -343,4 +356,13 @@ if(LOUPE_PACK_TOOL)
                                              "${demo}/sponza/${camera}.keys.toml" ${camera})
         on_packs(path_${camera})
     endforeach()
+endif()
+
+# A download keeps packs in a per-user folder (pack_cache()); its tests keep
+# theirs in the build tree, as LOCALAPPDATA and XDG_CACHE_HOME point there.
+if(NOT LOUPE_PINNED_TOOLS)
+    set(user_cache "${CMAKE_CURRENT_BINARY_DIR}/user_cache")
+    get_property(all_tests DIRECTORY PROPERTY TESTS)
+    set_property(TEST ${all_tests} APPEND PROPERTY ENVIRONMENT "LOCALAPPDATA=${user_cache}"
+                 "XDG_CACHE_HOME=${user_cache}")
 endif()

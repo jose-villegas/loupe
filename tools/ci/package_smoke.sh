@@ -3,6 +3,9 @@
 # folder it was installed into, and renders every sample in it with -o, on a
 # PATH that holds nothing: no compiler runtime, no Python, only what the
 # download and the system carry. An unpacked archive's loupe says it is portable.
+# Then its pack tool: sponza's .scene.toml from this checkout's autana renders
+# on the runner's Python and git; on the empty PATH, -o refuses it, naming the
+# missing Python (only the window opens the sample in its place).
 #
 # usage: tools/ci/package_smoke.sh ARCHIVE|FOLDER OUT_DIR
 set -eu
@@ -46,3 +49,23 @@ for sample in $samples; do
     [ "$(head -c 2 "$image")" = BM ] || { echo "package_smoke: $image is not a BMP" >&2; exit 1; }
     echo "package_smoke: $(basename "$sample") rendered"
 done
+
+scene=$(cd "$(dirname "$0")/../../third_party/autana/launcher/demo/sponza" && pwd)/sponza.scene.toml
+if command -v cygpath >/dev/null 2>&1; then
+    scene=$(cygpath -m "$scene")
+fi
+image="$out/renders/sponza.scene.bmp"
+"$loupe" "$scene" -o "$image"
+[ "$(head -c 2 "$image")" = BM ] || { echo "package_smoke: $image is not a BMP" >&2; exit 1; }
+echo "package_smoke: sponza.scene.toml rendered"
+image="$out/renders/sponza.scene-missing.bmp"
+if env PATH="$out/empty-path" "$loupe" "$scene" -o "$image" 2>"$out/missing.txt"; then
+    echo "package_smoke: with no Python, loupe rendered $scene" >&2
+    exit 1
+fi
+if ! grep -q "Python [0-9.]* or newer on PATH" "$out/missing.txt" || [ -e "$image" ]; then
+    cat "$out/missing.txt" >&2
+    echo "package_smoke: with no Python, loupe did not say so, or wrote an image" >&2
+    exit 1
+fi
+echo "package_smoke: with no Python, sponza.scene.toml refused, naming it"

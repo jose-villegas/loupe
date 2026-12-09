@@ -119,9 +119,9 @@ one_call_a_listing(const fs::path& folder) {
         return true;
     };
     const loupe::BoardList list = loupe::list_boards(folder / "devices.log", fake);
-    if (!loupe::builds_packs()) {
+    if (!loupe::pinned_tools()) {
         return expect(calls == 0 && list.boards.empty() && !list.why.empty(),
-                      "without the pack tool there is no autana to ask, and the list says so");
+                      "a download pins no autana to ask, and the list says so");
     }
     bool ok = expect(calls == 1 && list.boards.size() == BOARDS, "four boards come from one autana call");
     ok &= expect(ran.size() >= 3 && ran[ran.size() - 2] == "devices" && ran.back() == "--json",

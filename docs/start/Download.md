@@ -3,7 +3,11 @@
 Each [release](https://github.com/jose-villegas/loupe/releases) has three
 downloads, unsigned, so Windows SmartScreen warns on their first run. Each holds
 a pack of every autana demo scene as a sample, listed on the start panel. They
-need no Python and no compiler; the window needs a Vulkan driver.
+need no Python and no compiler; the window needs a Vulkan driver. A
+`.scene.toml` opens from an autana checkout (`git clone
+https://github.com/jose-villegas/autana.git`) with Python and git on `PATH`
+([Render a scene](../render/Render-a-Scene.md)); without them, the window opens
+its sample.
 
 | Download | Holds | To run it |
 |---|---|---|
@@ -48,7 +52,9 @@ follows; each copy starts on its own channel, and a local build never updates.
 Each time the window opens, and when About's **Check now** is pressed, Loupe
 asks GitHub in the background. A newer build is downloaded, checked against
 GitHub's SHA-256 digest of the file and kept in Loupe's settings folder
-(`%APPDATA%\autana\loupe` or `~/.local/share/autana/loupe`).
+(`%APPDATA%\autana\loupe` or `~/.local/share/autana/loupe`), each copy's apart
+by the folder it is installed in, so a portable copy and an installed one never
+clear each other's.
 
 About shows where it stands: checking, up to date, downloading, ready or failed
 with its reason. While a build is ready, the menu bar's item reads

@@ -252,9 +252,6 @@ untitled(const fs::path& out) {
 // A project's checkout runs autana's tools: a stand-in tool there answers.
 bool
 checkout(const fs::path& out) {
-    if (!loupe::builds_packs()) {
-        return check(true, "no pack tool: the checkout is not run");
-    }
     const fs::path fake = out / "fake_autana";
     put(fake / "launcher" / "tools" / "hello.py", "print('from the project checkout')\n");
     std::string why;
@@ -262,7 +259,7 @@ checkout(const fs::path& out) {
     const std::optional<std::string> said = loupe::autana_tool("hello.py", {}, out / "hello.log", &why);
     bool ok = check(said == "from the project checkout", "a project's checkout runs the tools: " + why);
     loupe::set_tool_checkout({});
-    ok &= check(same(loupe::tool_checkout(), loupe::autana_dir()), "no checkout given: the pinned one");
+    ok &= check(loupe::tool_checkout() == loupe::autana_dir(), "no checkout given: the pinned one, none in a download");
     return ok;
 }
 

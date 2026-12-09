@@ -99,6 +99,14 @@ firmware_dir(const Folders& folders) {
     return folders.exe_dir / LOUPE_FIRMWARE_DIR;
 }
 
+fs::path
+sample_for(const Folders& folders, const fs::path& scene) {
+    const std::string id = scene_id(scene);
+    std::error_code error;
+    const fs::path sample = samples_dir(folders) / (id + std::string(PACK_SUFFIX));
+    return !id.empty() && fs::is_regular_file(sample, error) ? sample : fs::path();
+}
+
 Library
 library(const Folders& folders) {
     Library found;

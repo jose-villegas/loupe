@@ -192,7 +192,7 @@ struct Shown {
     window::Timeline timeline;
     window::Observer observer;
     std::vector<DebugView> views;
-    // The editor over the scene file; none for a pack, or without the pack tool, `editor_why` saying why.
+    // The editor over the scene file; none for a pack, or where the pack tool misses a program, `editor_why` saying why.
     std::optional<window::Editor> editor;
     std::string editor_why;
     // The frame debugger's docked height as last fitted to its rows; none
@@ -1171,6 +1171,12 @@ Window::open_scene(const Options& options) {
     std::unique_ptr<Frames> frames;
     if (!scratch_.path().empty() && !recording) {
         frames = open_run(run, options.scene, &why);
+        // A scene file whose pack tool misses a program: the sample of its name, when this copy holds one.
+        if (const std::filesystem::path sample = sample_for(folders_, options.scene);
+            frames == nullptr && !sample.empty() && !missing_tools(options.scene, false).empty()) {
+            log::warn(std::format("{}\nopened the sample {} instead", why, utf8(sample)));
+            frames = open_run(run, sample, &why);
+        }
     } else if (!scratch_.path().empty()) {
         // Built with Loupe for its pin, so a replay waits for none.
         if (const auto packs = firmware_packs(copy_.id.autana_commit, firmware_dir(folders_), &why)) {

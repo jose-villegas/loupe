@@ -39,7 +39,7 @@ std::unique_ptr<BoardLink>
 BoardLink::start(const std::vector<std::string>& command, const fs::path& log, std::string* why,
                  std::chrono::milliseconds end_within) {
     if (command.empty()) {
-        *why = "this loupe was built without the pack tool, so has no autana to record with";
+        *why = "this loupe is a download, so pins no autana to record with";
         return nullptr;
     }
     std::error_code error;

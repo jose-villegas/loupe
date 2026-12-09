@@ -22,8 +22,8 @@ constexpr std::string_view FREE_STATE = "unlocked";
 constexpr std::string_view PERSON_STATE = "human";
 // How the JSON line of `autana devices --json` opens.
 constexpr std::string_view JSON_OPENS = R"({"boards")";
-// Why a build without the pack tool lists no boards: it has no autana of its own.
-constexpr std::string_view NO_AUTANA = "this loupe was built without the pack tool, so has no autana of its own";
+// Why a download lists no boards: it pins no autana of its own.
+constexpr std::string_view NO_AUTANA = "this loupe is a download, so pins no autana of its own";
 // A lock token: a UUID's hex digits, lower case (autana's device_lock.py).
 constexpr size_t TOKEN_DIGITS = 32;
 // The note `lock hand` renews a reservation with when it had none.

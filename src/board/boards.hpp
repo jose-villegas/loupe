@@ -38,7 +38,7 @@ using Run = std::function<bool(const std::vector<std::string>&, const std::files
 // Windows file name cannot hold.
 std::string board_file_stem(std::string id);
 // The command line that runs autana with `args`: the pinned autana's, as
-// autana_cli() (tools.hpp) gives it; empty without the pack tool.
+// autana_cli() (tools.hpp) gives it; empty in the downloads.
 std::vector<std::string> autana_command(const std::vector<std::string>& args);
 // The boards in `autana devices --json`'s output, which may hold its stderr
 // notes too: the JSON is the line that opens with {"boards".

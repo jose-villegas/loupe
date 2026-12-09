@@ -53,15 +53,15 @@ constexpr const char SETUP_FOLDER_PREFIX[] = "loupe-setup-";
 // The words settings.txt spells each Follow with.
 constexpr const char* FOLLOW_WORDS[] = {"off", "releases", "main"};
 
-// <config>/update/'s files: the answers and the download on their way, the
-// staged build with its record (write_stage_record()), and a swap's journal.
+// A copy's update folder's files: the answers and the download on their way,
+// the staged build with its record (write_stage_record()), and a swap's journal.
 struct Files {
     fs::path dir, release, commit, part, staged, record, applied, failed, unpacked, journal, tool_log;
 };
 
+// The files in `dir`.
 Files
-files_of(const Copy& copy) {
-    const fs::path dir = copy.config / UPDATE_DIR;
+files_in(const fs::path& dir) {
     return {.dir = dir,
             .release = dir / "release.json",
             .commit = dir / "commit.txt",
@@ -73,6 +73,19 @@ files_of(const Copy& copy) {
             .unpacked = dir / "unpacked",
             .journal = dir / "swap.json",
             .tool_log = dir / "tool.log"};
+}
+
+// <config>/update/<tag>/, the tag the folder `copy` is installed in (its
+// executable's): two copies sharing a settings folder never clear or apply
+// each other's staged build. <config>/update/ itself without an executable.
+Files
+files_of(const Copy& copy) {
+    const fs::path shared = copy.config / UPDATE_DIR;
+    if (copy.exe.empty()) {
+        return files_in(shared);
+    }
+    std::error_code error;
+    return files_in(shared / folder_tag(fs::absolute(copy.exe, error).parent_path()));
 }
 
 // `file` parsed; discarded when it is missing or not JSON.
@@ -100,23 +113,6 @@ own_channel(Channel channel) {
         case Channel::None: break;
     }
     return Follow::Off;
-}
-
-// "1.2.3" as its numbers; none when any part is not a number.
-std::optional<std::vector<long long>>
-version_parts(const std::string& version) {
-    std::vector<long long> parts;
-    size_t start = 0;
-    while (start <= version.size()) {
-        const size_t dot = std::min(version.find('.', start), version.size());
-        long long part = 0;
-        if (!parse_count(version.substr(start, dot - start), 0, INT32_MAX, &part)) {
-            return std::nullopt;
-        }
-        parts.push_back(part);
-        start = dot + 1;
-    }
-    return parts;
 }
 
 // The commit, short, or the version an offer names.
@@ -664,18 +660,11 @@ apply_staged(const Copy& copy, Follow follow, std::string* why, const Launch& la
     return true;
 }
 
+// What a start finds of the swap that `files` record: a journal finished or
+// undone, and "Updated to" or the failure it ended in.
 std::optional<std::string>
-settle(const Copy& copy) {
+settle_in(const Copy& copy, const Files& files) {
     std::error_code error;
-    for (const fs::directory_entry& entry : fs::directory_iterator(fs::temp_directory_path(error), error)) {
-        if (entry.path().filename().string().starts_with(SETUP_FOLDER_PREFIX)) {
-            fs::remove_all(entry.path(), error);
-        }
-    }
-    if (copy.config.empty()) {
-        return std::nullopt;
-    }
-    const Files files = files_of(copy);
     // A swap cut short: done, its files set aside are removed; else every file is put back.
     const std::optional<std::pair<std::vector<Swapped>, bool>> journal = read_journal(files);
     if (journal && journal->second) {
@@ -686,10 +675,6 @@ settle(const Copy& copy) {
         log("a swap that did not finish was undone");
     }
     fs::remove(files.journal, error);
-    if (!copy.exe.empty()) {
-        fs::remove(aside(copy.exe), error);
-        fs::remove(fs::path(copy.exe) += DISCARD_SUFFIX, error);
-    }
     const std::vector<std::string> failed = read_lines(files.failed);
     fs::remove(files.failed, error);
     const std::vector<std::string> applied = read_lines(files.applied);
@@ -706,6 +691,58 @@ settle(const Copy& copy) {
     std::string updated = std::format("Updated to {} ({})", copy.id.version, copy.id.commit);
     log(updated);
     return updated;
+}
+
+// Whether the update recorded in <config>/update/ itself, by a build from
+// before the folders were one per copy, was this copy's: the installed copy
+// (a setup replaces the one copy it installed), or a portable copy whose
+// executable is set aside beside it or named in the journal.
+bool
+swapped_through_shared(const Copy& copy, const Files& shared) {
+    std::error_code error;
+    if (copy.exe.empty()) {
+        return false;
+    }
+    if (copy.id.installed || fs::exists(aside(copy.exe), error)) {
+        return true;
+    }
+    const std::optional<std::pair<std::vector<Swapped>, bool>> journal = read_journal(shared);
+    return journal && std::ranges::any_of(journal->first, [&copy](const Swapped& swapped) {
+               std::error_code same_error;
+               return fs::equivalent(swapped.target, copy.exe, same_error) || swapped.target == copy.exe;
+           });
+}
+
+std::optional<std::string>
+settle(const Copy& copy) {
+    std::error_code error;
+    for (const fs::directory_entry& entry : fs::directory_iterator(fs::temp_directory_path(error), error)) {
+        if (entry.path().filename().string().starts_with(SETUP_FOLDER_PREFIX)) {
+            fs::remove_all(entry.path(), error);
+        }
+    }
+    if (copy.config.empty()) {
+        return std::nullopt;
+    }
+    const Files shared = files_in(copy.config / UPDATE_DIR);
+    const bool through_shared = swapped_through_shared(copy, shared);
+    std::optional<std::string> said = settle_in(copy, files_of(copy));
+    if (through_shared) {
+        const std::optional<std::string> before = settle_in(copy, shared);
+        said = said ? said : before;
+        // What else the build before kept there (an offer, a download, a build
+        // no copy applied), the copies' own folders kept.
+        for (const fs::directory_entry& entry : fs::directory_iterator(shared.dir, error)) {
+            if (!is_path_tag(utf8(entry.path().filename()))) {
+                fs::remove_all(entry.path(), error);
+            }
+        }
+    }
+    if (!copy.exe.empty()) {
+        fs::remove(aside(copy.exe), error);
+        fs::remove(fs::path(copy.exe) += DISCARD_SUFFIX, error);
+    }
+    return said;
 }
 
 MakeFetch

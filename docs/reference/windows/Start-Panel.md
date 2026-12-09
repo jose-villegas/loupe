@@ -7,7 +7,7 @@ What the window shows with no project open: at start without a file, and after
 
 | Control | Does |
 |---|---|
-| Open... | picks a `.scene.toml` or `.apak` (`.apak` only in a build without the pack tool) to open, in a project around its folder ([Projects](../../editor/Projects.md#untitled-projects)) |
+| Open... | picks a `.scene.toml` or `.apak` to open, in a project around its folder ([Projects](../../editor/Projects.md#untitled-projects)) |
 | Open Project... | picks a `loupe.project.toml` to open |
 | List boards, List again | asks the board pool which boards are here and who holds each ([View a board](../../board/View-a-Board.md)) |
 | View | shows that board live, in place of a scene; greyed while a command holds it |

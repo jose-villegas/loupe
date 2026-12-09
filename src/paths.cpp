@@ -32,12 +32,29 @@ path_tag(std::string_view text) {
     return std::format("{:016x}", name_hash64_n(NAME_HASH64_OFFSET_BASIS, text.data(), text.size()));
 }
 
+bool
+is_path_tag(std::string_view name) {
+    return name.size() == path_tag({}).size()
+           && std::ranges::all_of(name, [](char c) { return std::isxdigit(static_cast<unsigned char>(c)) != 0; });
+}
+
 std::string
 lowered(std::string_view text) {
     std::string lower(text);
     std::ranges::transform(lower, lower.begin(),
                            [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
     return lower;
+}
+
+std::string
+folder_tag(const fs::path& folder) {
+    std::error_code error;
+    const std::string text = utf8(fs::absolute(folder, error).lexically_normal());
+#if defined(_WIN32)
+    return path_tag(lowered(text));
+#else
+    return path_tag(text);
+#endif
 }
 
 std::string

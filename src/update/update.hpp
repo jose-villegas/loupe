@@ -1,10 +1,12 @@
 // Loupe keeps itself current from its GitHub releases. At each window start,
 // and when About's Check now asks, it asks on its own thread what the followed
 // channel offers; a newer build is downloaded, checked against GitHub's
-// SHA-256 digest and staged in <config>/update/. About shows each step, and
-// its Restart to update closes the window, puts the staged build in this
-// copy's place and starts it (Updater). A local build (Channel::None) never asks. Every step is logged
-// to the Console and <config>/loupe.log; nothing pops up.
+// SHA-256 digest and staged in <config>/update/<id>/, a folder for each folder
+// a copy is installed in, so copies sharing a settings folder stay apart. About
+// shows each step, and its Restart to update closes the window, puts the
+// staged build in this copy's place and starts it (Updater). A local build
+// (Channel::None) never asks. Every step is logged to the Console and
+// <config>/loupe.log; nothing pops up.
 #pragma once
 
 #include <cstdint>

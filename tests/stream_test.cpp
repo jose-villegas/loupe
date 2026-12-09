@@ -291,7 +291,7 @@ missing_pack(const std::vector<uint8_t>& bytes, const Folders& at) {
 
 bool
 firmware_packs_draw(const std::vector<uint8_t>& bytes, const Folders& at) {
-    if (!loupe::builds_packs()) {
+    if (!loupe::pinned_tools()) {
         std::fprintf(stderr, "%s: no pack tool in this build: no firmware packs built with it\n", TEST);
         return true;
     }

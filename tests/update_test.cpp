@@ -478,6 +478,79 @@ check_staged_by(const fs::path& out, const std::string& name, const fs::path& ar
     return ok;
 }
 
+// Two copies, installed in two folders, sharing one settings folder: one's
+// check, up to date, leaves the other's staged build, which still applies.
+bool
+check_two_copies(const fs::path& out, const std::string& name, const fs::path& archive) {
+    const fs::path config = out / "two_copies" / "config";
+    const loupe::update::Copy older = copy_of(loupe::Channel::Releases, out / "two_copies" / "a" / "loupe", config);
+    loupe::update::Copy current = copy_of(loupe::Channel::Releases, out / "two_copies" / "b" / "loupe", config);
+    current.id.version = "9.9.9";
+    bool ok = check(staged_offer(older, name, archive), "the older copy stages the release");
+    FakeGitHub github;
+    github.answers = {{"/" + name, archive}, {"/releases/latest", config / "offer.json"}};
+    const std::string said = loupe::update::check(current, Follow::Releases, github.fetch());
+    ok &= check(said.starts_with("up to date"), "the other copy, at that release, is up to date: " + said);
+    ok &= check(loupe::update::staged(older, Follow::Releases).has_value(),
+                "the older copy's staged build is still there, ready");
+    std::string why;
+    ok &= check(!loupe::update::apply_staged(current, Follow::Releases, &why) && why.empty()
+                    && loupe::update::staged(older, Follow::Releases).has_value(),
+                "the other copy has nothing staged, and clears nothing: " + why);
+#if defined(_WIN32)
+    const loupe::update::Copy spelled = copy_of(loupe::Channel::Releases, out / "two_copies" / "A" / "LOUPE", config);
+    ok &= check(loupe::update::staged(spelled, Follow::Releases).has_value(),
+                "the older copy's folder spelled in capitals is the same copy, its build staged");
+#endif
+    return ok;
+}
+
+// A build from before the staging folders were one per copy kept an update's
+// applied.txt in <config>/update/ itself: the copy it updated says so (a
+// portable one set aside beside it or named in the journal, or the installed
+// one) and clears what that build left there; another copy leaves it.
+bool
+check_shared_folder_settled(const fs::path& out) {
+    const fs::path dir = out / "shared_folder";
+    const fs::path config = dir / "config";
+    const fs::path shared = config / "update";
+    const auto leave = [&](const std::string& commit) {
+        write(shared / "applied.txt", commit + "\n");
+        write(shared / "release.json", "{}");
+        write(shared / "staged" / "loupe.zip", "a build no copy applied");
+    };
+    const auto settled = [&](const loupe::update::Copy& copy, const std::string& how) {
+        const std::optional<std::string> said = loupe::update::settle(copy);
+        return check(said && said->starts_with("Updated to") && !fs::exists(shared / "applied.txt")
+                         && !fs::exists(shared / "release.json") && !fs::exists(shared / "staged"),
+                     how + ", and clears what that build left: " + said.value_or("nothing"));
+    };
+    leave(NEW_COMMIT);
+    const loupe::update::Copy other = copy_of(loupe::Channel::Releases, dir / "b" / "loupe", config);
+    bool ok = check(!loupe::update::settle(other).has_value() && fs::exists(shared / "applied.txt"),
+                    "a copy that was not updated leaves it");
+    const fs::path others_folder = shared / loupe::folder_tag(other.exe.parent_path());
+    write(others_folder / "release.json", "{}");
+
+    const loupe::update::Copy portable = copy_of(loupe::Channel::Releases, dir / "a" / "loupe", config);
+    write(fs::path(portable.exe) += ".old", "the build before");
+    ok &= settled(portable, "the portable copy set aside says so");
+    ok &= check(!fs::exists(fs::path(portable.exe) += ".old") && fs::exists(others_folder / "release.json"),
+                "its own aside goes, another copy's folder stays");
+
+    leave(NEW_COMMIT);
+    write(
+        shared / "swap.json",
+        nlohmann::json{{"files", {{{"target", loupe::utf8(portable.exe)}, {"had_one", true}}}}, {"done", true}}.dump());
+    ok &= settled(portable, "the portable copy the journal names says so");
+
+    leave(NEW_COMMIT);
+    loupe::update::Copy installed = copy_of(loupe::Channel::Releases, dir / "c" / "loupe", config);
+    installed.id.installed = true;
+    ok &= settled(installed, "the installed copy, its setup leaving nothing beside it, says so");
+    return ok;
+}
+
 // A swap killed part way: the next start puts every file back. The archive's
 // last file is big, so the swap is still copying it when it is killed.
 bool
@@ -892,6 +965,8 @@ run(int argc, char** argv) {
     ok &= check_rollback(out, name);
     ok &= check_held(out);
     ok &= check_staged_by(out, name, archive);
+    ok &= check_two_copies(out, name, archive);
+    ok &= check_shared_folder_settled(out);
     ok &= check_crash(out, name);
     ok &= check_updater_off(out);
     ok &= check_updater_states(out, name, archive);

@@ -118,8 +118,8 @@ path_flags_fit(const Options& options, std::string* why) {
     if (options.compare.empty()) {
         return true;
     }
-    if (!builds_packs()) {
-        *why = "this loupe was built without the pack tool --compare needs to build B's pack";
+    if (const std::string missing = missing_tools(options.scene, true); !missing.empty()) {
+        *why = "--compare builds B's pack, and " + missing;
         return false;
     }
     if (!options.frame && (options.out_video.empty() || !options.out_bmp.empty())) {
