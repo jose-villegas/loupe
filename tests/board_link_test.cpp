@@ -62,7 +62,7 @@ constexpr const char DEVICES[] =
     R"({"board": "90:70:69:FE:A3:08", "port": "COM5", "state": "unlocked", "holder": null}, )"
     R"({"board": "44:BD:8D:78:20:E8", "port": null, "state": "unlocked", "holder": null}, )"
     R"({"board": "AA:BB:CC:DD:EE:FF", "port": "COM7", "state": "held", )"
-    R"("holder": {"owner": "sam@bench:board-job:8552", "purpose": "autana lock run"}, "estimated_free": 0}, )"
+    R"("holder": {"owner": "sam@bench:recorder:8552", "purpose": "autana lock run"}, "estimated_free": 0}, )"
     R"({"board": "90:70:69:FE:A3:09", "port": "COM9", "state": "human", )"
     R"("holder": {"owner": "sam@bench:39780", "purpose": "checking the panel"}}]})"
     "\n";
@@ -93,7 +93,7 @@ boards_parse() {
     ok &= expect(boards[1].port.empty() && !loupe::recordable(boards[1]), "a board on another host has no port");
     ok &= expect(boards[2].holder == Holder::Command && !loupe::recordable(boards[2]),
                  "a board a command holds does not record");
-    ok &= expect(boards[2].busy.starts_with("held by board-job: autana lock run, free ~"),
+    ok &= expect(boards[2].busy.starts_with("held by recorder: autana lock run, free ~"),
                  "it says which program holds it, for what, and when it should be free");
     ok &= expect(boards[0].busy.empty() && boards[3].busy.empty(), "a free or reserved board is not busy");
     ok &= expect(loupe::recordable(boards[2], true) && !loupe::recordable(boards[1], true),

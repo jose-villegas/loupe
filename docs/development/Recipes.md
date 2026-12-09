@@ -18,7 +18,7 @@ build/default/loupe-storyboard --recipe tests/stories/doc_shots/sponza.yaml -o s
 | `-o DIR` | `.` | where its pictures go |
 | `--scale S` | 1 | the panels' scale |
 | `--set NAME=VALUE` | | `${NAME}` in the recipe's steps; repeatable |
-| `--lock-token TOKEN` | | the board hold a live view records inside, as a board job gives it |
+| `--lock-token TOKEN` | | the board hold a live view records inside, as the command holding the board gives it |
 | `--console none\|keep` | `keep` | `none` gives up the storyboard's console first, as Loupe has none |
 
 A recipe is a YAML list of steps. Each step is a map of one `loupe.` key,
@@ -103,7 +103,7 @@ expression found anywhere in it. A time not known yet fails every check.
 ## A board's live view
 
 `tests/stories/board/` drives a board as a hand test would, so it runs
-inside a command's hold on the board, such as a board job's, given with
+inside a command's hold on the board, such as a script's, given with
 `--lock-token`, and with the board's development firmware built from the
 autana Loupe pins. `run.sh` runs `live.yaml` on every scene the board's
 render_lab lists, then `switch.yaml` from the first scene to the second:

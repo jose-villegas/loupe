@@ -16,7 +16,7 @@ enum class Holder : uint8_t { Nobody, Person, Command };
 
 // One board the board pool knows: its serial, its port when plugged in here,
 // who has it, a person's reservation's note, and for a command's hold who
-// holds it and when the pool expects it free, such as "held by board-job:
+// holds it and when the pool expects it free, such as "held by recorder:
 // autana lock run, free ~23:37".
 struct Board {
     std::string id, port;

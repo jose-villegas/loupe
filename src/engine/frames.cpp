@@ -369,6 +369,18 @@ Frames::fly_cameras(uint32_t dt_ms) {
     }
 }
 
+// How many of a live stream's frames may wait before a tick seeks to the
+// newest rather than stepping. A step draws one frame on from the last; a
+// seek decodes from the keyframe before it, about six steps' time, so it
+// pays only past a backlog that stepping, one a tick, is slow to drain. A
+// board's frames arrive in chunks of up to 8, which stepping keeps up with.
+constexpr int LIVE_SEEK_BEHIND = 16;
+
+bool
+Frames::play_live_tick() {
+    return count() - index() > LIVE_SEEK_BEHIND ? seek(count() - 1) : step(dt_ms());
+}
+
 bool
 Frames::seek(int index) {
     if (state_->stream) {

@@ -5,7 +5,7 @@
 # ${NAME} that run.sh gives.
 #
 # It needs the board, so it runs inside a command's hold on it, such as a
-# board job's, with the board's development firmware built from the autana
+# script's, with the board's development firmware built from the autana
 # Loupe pins:
 #   loupe-storyboard --recipe tests/stories/board/live.yaml --set BOARD=<serial> --set SCENE=<id> \
 #       --set LIST_S=S --set FIRST_FRAME_S=S --set MIN_FPS=N --set LATENCY_MS=MS --lock-token TOKEN -o DIR

@@ -163,6 +163,9 @@ class Frames {
     bool live() const;
     // A live stream's bytes as they arrive, in any pieces; false once it is refused.
     bool feed(std::span<const uint8_t> bytes);
+    // A live stream's play for one tick: the next frame stepped, or the newest
+    // sought once a backlog waits; false as step() and seek() are.
+    bool play_live_tick();
     // The stream's state; none for a scene.
     std::optional<StreamState> stream_state() const;
     // Frame `index`'s CHECK verdict, as of its last draw; None for a scene.

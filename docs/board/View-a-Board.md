@@ -88,8 +88,14 @@ The stream names its packs by name and crc. Loupe draws it with every pack a
 development firmware of its pinned autana (`third_party/autana`) carries. Its
 build makes them with `build_pack.py` (`cmake/firmware_packs.cmake`) whenever
 the pin moves, and an install carries them beside the samples, so a recording
-or a replay waits for none. A loupe without them builds them with its pack tool
-into the pack cache, once per pin. A pack missing from them, or
+or a replay waits for none. A source build without them builds them with its
+pack tool into the pack cache, once per pin.
+
+A download pins no autana checkout, so viewing and recording a board take a
+source build: a download lists no boards. It replays a recording with the
+packs it carries, those of its own pin, and refuses one whose packs differ.
+
+A pack missing from the firmware packs, or
 whose crc differs from the board's, refuses the stream, saying which: the board
 runs another build. So the board runs a build of the pinned commit: from that
 checkout, `autana flash dev`.

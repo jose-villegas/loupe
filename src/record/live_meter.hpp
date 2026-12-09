@@ -38,10 +38,13 @@ class LiveMeter {
     double fps(Clock::time_point now) const;
     // The 95th percentile of the latest LATENCY_FRAMES waits, in ms; 0 before a frame.
     double latency_ms() const;
-    // The bytes per second that arrived in the RATE_SPAN up to the newest
-    // frame, so never across the wait for the next; none before a frame.
+    // The stream's rate: the bytes per second that arrived in the RATE_SPAN
+    // up to the newest frame, idle time between frames included, so never
+    // above the link's and never across the wait for the next; none before a frame.
     std::optional<double> bytes_per_s() const;
-    // The largest frame seen, in bytes.
+    // The largest frame seen, in bytes: a read's bytes shared evenly over the
+    // frames it completed, so a keyframe read together with smaller frames
+    // counts below its own size.
     size_t largest_frame_bytes() const;
     // STALL_BASE_S plus the largest frame's bytes at bytes_per_s(): the base
     // alone before a rate is known.

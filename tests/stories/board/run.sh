@@ -8,7 +8,7 @@
 #
 #   tests/stories/board/run.sh STORYBOARD BOARD TOKEN OUT [SCENE...]
 #
-# It runs inside a command's hold on the board, such as a board job's, whose
+# It runs inside a command's hold on the board, such as a script's, whose
 # lock token is TOKEN, with the board's development firmware built from the
 # autana Loupe pins.
 set -u

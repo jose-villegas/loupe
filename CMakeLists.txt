@@ -143,7 +143,7 @@ endif()
 # (cmake/firmware_packs.cmake) and installed beside the samples
 # (cmake/package.cmake). Built wherever Python is, so a release carries them.
 set(firmware_packs "")
-if((LOUPE_PACK_TOOL OR LOUPE_SAMPLES) AND GIT_EXECUTABLE)
+if((LOUPE_PINNED_TOOLS OR LOUPE_SAMPLES) AND GIT_EXECUTABLE)
     set(firmware_packs "${CMAKE_BINARY_DIR}/firmware")
     add_custom_target(firmware_packs ALL
         COMMAND "${CMAKE_COMMAND}" "-DGIT=${GIT_EXECUTABLE}" "-DAUTANA_DIR=${AUTANA_DIR}"

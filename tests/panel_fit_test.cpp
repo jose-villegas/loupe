@@ -420,7 +420,7 @@ main(int argc, char** argv) {
          .port = "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit-if00",
          .holder = loupe::Holder::Command,
          .note = "",
-         .busy = "held by board-job: autana lock run, free ~23:37"},
+         .busy = "held by recorder: autana lock run, free ~23:37"},
         {.id = "0123456789AB", .port = "", .holder = loupe::Holder::Nobody, .note = "", .busy = ""},
         {.id = "907069FEA309",
          .port = "COM9",
