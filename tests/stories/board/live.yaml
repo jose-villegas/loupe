@@ -11,7 +11,7 @@
 #       --set LIST_S=S --set FIRST_FRAME_S=S --set MIN_FPS=N --set LATENCY_MS=MS --lock-token TOKEN -o DIR
 - loupe.include: view.yaml
 - name: Frames keep coming
-  loupe.wait: {while: [{loupe.phase: ~, eq: Shown}, {loupe.frame_age_s: ~, lt: 1}], for_s: 5}
+  loupe.wait: {while: [{loupe.phase: ~, eq: Shown}, {loupe.stalled: ~, eq: false}], for_s: 5}
 - name: At least MIN_FPS frames a second
   loupe.keep: {FPS: fps}
   check: [{loupe.fps: ~, ge: "${MIN_FPS}"}]

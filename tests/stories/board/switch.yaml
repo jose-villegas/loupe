@@ -32,7 +32,7 @@
   loupe.click: "//loupe/${BOARD}/View"
 - name: Frames again, the board let go
   loupe.wait: {until: [{loupe.phase: ~, eq: Shown}], timeout_s: 30}
-- loupe.wait: {while: [{loupe.frame_age_s: ~, lt: 1}], for_s: 3}
+- loupe.wait: {while: [{loupe.stalled: ~, eq: false}], for_s: 3}
 - name: Back to the scenes again
   loupe.click: "//Frame debugger/Scenes"
 - loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}

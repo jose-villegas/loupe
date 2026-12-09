@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "record/live_meter.hpp"
+
 namespace loupe {
 
 // Which screen (start, scene or live), the start panel's refusal, listed
@@ -32,6 +34,10 @@ struct Observed {
     // was last sent to the board.
     double fps = 0.0, latency_ms = 0.0;
     int since_press = 0;
+    // How long its newest frame may age before it counts as stalled
+    // (LiveMeter::stall_limit_s()), and whether it has.
+    double stall_limit_s = LiveMeter::STALL_BASE_S;
+    bool stalled = false;
     // A saved recording's frames drawn (Frames::index()), and how many of
     // them drew the same as the CHECK the stream holds, and how many differ.
     int drawn = 0, checks_same = 0, checks_differ = 0;

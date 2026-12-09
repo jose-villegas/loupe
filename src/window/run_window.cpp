@@ -382,6 +382,7 @@ drive_link(Shown& shown, const Folders& folders) {
     const StreamSaver::State was = shown.saver.state();
     std::vector<uint8_t> bytes;
     if (shown.link->take(bytes, &shown.arrived) > 0) {
+        shown.meter.took(bytes.size(), shown.arrived);
         (void)shown.frames->feed(bytes);
         shown.saver.feed(bytes);
     }
@@ -941,6 +942,8 @@ Window::observe() const {
     seen.frame_age_s = std::chrono::duration<double>(now - meter.last().value_or(shown_->opened_at)).count();
     seen.fps = meter.fps(now);
     seen.latency_ms = meter.latency_ms();
+    seen.stall_limit_s = meter.stall_limit_s();
+    seen.stalled = meter.stalled(now);
     seen.since_press = meter.since_mark();
     switch (shown_->saver.state()) {
         case StreamSaver::State::Off: seen.saving = "off"; break;

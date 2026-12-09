@@ -91,6 +91,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `view_to_frame_s` | View pressed to the first frame |
 | `fps` | the live frames drawn per second, over `LiveMeter::RATE_SPAN` |
 | `latency_ms` | the live frames' waits to their draw, each from the arrival of the first byte of the read that completed it: a percentile of the latest ones, as `LiveMeter` sets |
+| `stall_limit_s` | how long the newest live frame may age: 1 s plus the largest frame's bytes at the rate they arrived in `LiveMeter::RATE_SPAN` up to the newest frame |
+| `stalled` | `true` once the newest live frame is older than `stall_limit_s` |
 | `since_press` | the live frames since a line was last sent to the board, by its controls or `loupe.send` |
 | `drawn` | a saved recording's frames drawn |
 | `checks_same`, `checks_differ` | of those, how many drew the same as the CHECK the stream holds, and how many differ |

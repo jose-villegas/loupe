@@ -19,6 +19,11 @@ LiveMeter::saw(int count, Clock::time_point arrived, Clock::time_point drawn) {
         return;
     }
     const double wait_ms = std::chrono::duration<double, std::milli>(drawn - arrived).count();
+    largest_ = std::max(largest_, unframed_ / static_cast<size_t>(count - count_));
+    unframed_ = 0;
+    if (!took_.empty()) {
+        newest_arrived_ = took_.back().arrived;
+    }
     for (int i = count_; i < count; ++i) {
         drawn_.push_back(drawn);
         waits_ms_.push_back(wait_ms);
@@ -70,6 +75,51 @@ LiveMeter::latency_ms() const {
     std::ranges::sort(sorted);
     const auto at = static_cast<size_t>(std::ceil(LATENCY_PERCENTILE * static_cast<double>(sorted.size()))) - 1;
     return sorted[std::min(at, sorted.size() - 1)];
+}
+
+void
+LiveMeter::took(size_t bytes, Clock::time_point arrived) {
+    took_.push_back({.arrived = arrived, .bytes = bytes});
+    first_took_ = first_took_.value_or(arrived);
+    unframed_ += bytes;
+    // Two spans: the rate's span ends at the newest frame, which may be a span behind.
+    while (took_.front().arrived < arrived - (2 * RATE_SPAN)) {
+        took_.pop_front();
+    }
+}
+
+std::optional<double>
+LiveMeter::bytes_per_s() const {
+    if (!newest_arrived_ || !first_took_) {
+        return std::nullopt;
+    }
+    const Clock::time_point end = *newest_arrived_;
+    const Clock::duration span = std::min(RATE_SPAN, end - *first_took_);
+    if (span <= Clock::duration::zero()) {
+        return std::nullopt;
+    }
+    size_t bytes = 0;
+    for (const Took& read : took_) {
+        bytes += read.arrived > end - span && read.arrived <= end ? read.bytes : 0;
+    }
+    return static_cast<double>(bytes) / std::chrono::duration<double>(span).count();
+}
+
+size_t
+LiveMeter::largest_frame_bytes() const {
+    return largest_;
+}
+
+double
+LiveMeter::stall_limit_s() const {
+    const std::optional<double> rate = bytes_per_s();
+    return STALL_BASE_S + (rate && *rate > 0.0 ? static_cast<double>(largest_) / *rate : 0.0);
+}
+
+bool
+LiveMeter::stalled(Clock::time_point now) const {
+    const std::optional<Clock::time_point> newest = last();
+    return newest && std::chrono::duration<double>(now - *newest).count() > stall_limit_s();
 }
 
 } // namespace loupe

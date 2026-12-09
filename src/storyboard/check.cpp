@@ -171,6 +171,8 @@ observed_fields(const Observed& observed) {
             {"view_to_frame_s", seconds(observed.view_to_frame_s)},
             {"fps", observed.fps},
             {"latency_ms", observed.latency_ms},
+            {"stall_limit_s", observed.stall_limit_s},
+            {"stalled", observed.stalled},
             {"since_press", observed.since_press},
             {"drawn", observed.drawn},
             {"checks_same", observed.checks_same},
