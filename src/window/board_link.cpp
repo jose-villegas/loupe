@@ -11,6 +11,7 @@
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "process.hpp"
+#include "window/wide_pipe.hpp"
 
 namespace fs = std::filesystem;
 
@@ -51,7 +52,14 @@ BoardLink::start(const std::vector<std::string>& command, const fs::path& log, s
     const SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, static_cast<void*>(argv.data()));
     SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_APP);
-    SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
+    // The stream through a wide pipe where SDL's own is narrow (wide_pipe.hpp).
+    const std::optional<WidePipe> wide = wide_pipe();
+    if (wide) {
+        SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_REDIRECT);
+        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_POINTER, wide->write);
+    } else {
+        SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
+    }
     // Read here, not redirected to the log: a file SDL opens to write is
     // not readable by anyone else on Windows, so its lines could not be
     // followed while the child runs.
@@ -63,13 +71,22 @@ BoardLink::start(const std::vector<std::string>& command, const fs::path& log, s
 #endif
     SDL_Process* process = SDL_CreateProcessWithProperties(props);
     SDL_DestroyProperties(props);
+    if (wide) {
+        // The child holds its own copy: the pipe ends once the child's does.
+        SDL_CloseIO(wide->write);
+    }
     if (process == nullptr) {
+        if (wide) {
+            SDL_CloseIO(wide->read);
+        }
         *why = std::string("cannot start autana record: ") + SDL_GetError();
         return nullptr;
     }
     // Made only once its child runs: the destructor waits for a child to end.
     std::unique_ptr<BoardLink> link(new BoardLink());
     link->process_ = process;
+    link->out_ = wide ? wide->read : SDL_GetProcessOutput(process);
+    link->own_out_ = wide.has_value();
     link->log_ = log;
     link->end_within_ = end_within;
     link->exit_code_ = std::make_unique<ExitCode>(
@@ -87,7 +104,7 @@ BoardLink::start(const std::vector<std::string>& command, const fs::path& log, s
 
 void
 BoardLink::read_pipes(const std::stop_token& stop) {
-    SDL_IOStream* out = SDL_GetProcessOutput(process_);
+    SDL_IOStream* out = out_;
     SDL_IOStream* err = static_cast<SDL_IOStream*>(
         SDL_GetPointerProperty(SDL_GetProcessProperties(process_), SDL_PROP_PROCESS_STDERR_POINTER, nullptr));
     std::ofstream log(log_, std::ios::binary);
@@ -162,6 +179,9 @@ BoardLink::~BoardLink() {
     }
     reader_.request_stop();
     reader_ = {};
+    if (own_out_) {
+        SDL_CloseIO(out_);
+    }
     SDL_DestroyProcess(process_);
     const bool failed = !ended || (exit_ ? *exit_ : exit_code_->of(code)) != 0;
     if (failed && !after_failure_.empty()) {

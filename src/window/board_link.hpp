@@ -1,5 +1,5 @@
 // A board's live stream: one `autana -b BOARD record` child, its stream read
-// off stdout, console lines (FREEZE, STEP, RESUME) written to its
+// off stdout through a wide pipe (wide_pipe.hpp), console lines (FREEZE, STEP, RESUME) written to its
 // stdin. Through SDL3's processes, so it lives in the window layer.
 #pragma once
 
@@ -18,6 +18,7 @@
 #include <thread>
 #include <vector>
 
+struct SDL_IOStream;
 struct SDL_Process;
 
 namespace loupe {
@@ -97,6 +98,9 @@ class BoardLink {
     void take_lines(std::string_view bytes);
 
     SDL_Process* process_ = nullptr;
+    // The child's stdout, read by the reader: a wide pipe the link owns, or SDL's own.
+    SDL_IOStream* out_ = nullptr;
+    bool own_out_ = false;
     std::filesystem::path log_;
     std::chrono::milliseconds end_within_{END_WITHIN};
     std::mutex mutex_; // guards pending_, pending_since_, latest_ and began_

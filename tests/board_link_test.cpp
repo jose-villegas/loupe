@@ -40,6 +40,10 @@ constexpr auto POLL = std::chrono::milliseconds(10);
 // The bound a hung child is given, and how long letting it go may take in all.
 constexpr auto HUNG_BOUND = std::chrono::milliseconds(500);
 constexpr auto HUNG_LET_GO = std::chrono::seconds(10);
+// A stream far longer than a pipe holds, and the pace the link must take it
+// at: four times a board's USB serial at its fastest, about 1 MB/s.
+constexpr size_t PACE_BYTES = size_t{8} * 1024 * 1024;
+constexpr double PACE_BYTES_PER_S = 4.0 * 1024 * 1024;
 // How long a link that cannot start may take to say so.
 constexpr auto REFUSED_WITHIN = std::chrono::seconds(1);
 // A board's serial as autana lists it, and its file stem.
@@ -152,6 +156,39 @@ token_found() {
                  "an autana that prints no token gives none");
     ok &= expect(loupe::token_in(std::string(TOKEN) + "0\n").empty(), "a longer hex line is not a token");
     return ok;
+}
+
+// A link takes a long stream at PACE_BYTES_PER_S or faster, so a board's
+// bytes never wait in the child's pipe for the link to read them.
+bool
+keeps_pace(const fs::path& fake, const fs::path& folder) {
+    std::vector<uint8_t> payload(PACE_BYTES);
+    for (size_t i = 0; i < payload.size(); i++) {
+        payload[i] = static_cast<uint8_t>(i * 7U);
+    }
+    const fs::path file = folder / "pace.bin";
+    std::ofstream(file, std::ios::binary)
+        .write(reinterpret_cast<const char*>(payload.data()), static_cast<std::streamsize>(payload.size()));
+    std::string why;
+    const auto started = std::chrono::steady_clock::now();
+    const std::unique_ptr<loupe::window::BoardLink> link =
+        loupe::window::BoardLink::start({loupe::utf8(fake), loupe::utf8(file)}, folder / "pace.log", &why);
+    if (link == nullptr) {
+        std::fprintf(stderr, "%s: %s\n", TEST, why.c_str());
+        return false;
+    }
+    std::vector<uint8_t> taken;
+    const auto deadline = started + END_WITHIN;
+    while (taken.size() < payload.size() && std::chrono::steady_clock::now() < deadline) {
+        if (link->take(taken) == 0) {
+            std::this_thread::sleep_for(POLL);
+        }
+    }
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    const double pace = static_cast<double>(taken.size()) / seconds;
+    std::fprintf(stderr, "%s: %zu bytes in %.2f s, %.0f bytes/s\n", TEST, taken.size(), seconds, pace);
+    link->stop();
+    return expect(taken == payload && pace >= PACE_BYTES_PER_S, "a long stream is taken at a board's pace or faster");
 }
 
 // A link whose child ends on stop: every byte, the lines sent, its last line.
@@ -336,6 +373,7 @@ main(int argc, char** argv) {
     ok &= token_found();
     ok &= one_call_a_listing(folder);
     ok &= ends_on_stop(fake, folder, payload);
+    ok &= keeps_pace(fake, folder);
     ok &= hung_is_let_go(fake, folder);
     ok &= unwritable_log_refused_at_once(fake, folder);
     ok &= serial_names_a_log(fake, folder);
