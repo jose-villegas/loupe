@@ -8,9 +8,14 @@ once a keyframe interval.
 |---|---|---|
 | `curves.framerec` | `stress-curve-cables` | a built mesh and its `CURVES`, each keyframe |
 | `textured.framerec` | `stress-textured` | a built mesh and its `TEXTURING`, each keyframe |
+| `board-foliage-near.framerec` | `stress-foliage-near` | a board's own stream, as a live view reads it: built meshes and their `TEXTURING` |
 
 Each was made at autana 79a3aa263 with render_lab's host render, the binary
 `launcher/main/apps/render_lab/tools/render_host_build.py` builds, run as
 `--no-hud --frames 70 --record FILE -o FILE.bmp --scene SCENE`: 70 frames,
 a keyframe every 30. A pin that changes the frame record format makes them
 again the same way; `stream_test` takes the keyframe interval as 30.
+
+`board-foliage-near.framerec` came from a board running a development build
+of autana f7731d5d2, as `autana record --seconds 10 -o FILE` with render_lab
+on the scene: 340 frames, a keyframe every 30. `stream_test` plays it live.

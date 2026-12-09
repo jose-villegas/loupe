@@ -56,6 +56,10 @@ constexpr int KEYFRAME_EVERY = 30;
 constexpr int CUT_FRAMES = KEYFRAME_EVERY + 5;
 // In a cut: its later keyframe, past it, back to its first, and the frame before the later one.
 const int CUT_SEEKS[] = {KEYFRAME_EVERY, KEYFRAME_EVERY + 3, 0, KEYFRAME_EVERY - 1};
+// A board's own live stream (the README says which scene and pin), and the
+// frames waiting past which the window seeks to the newest instead of stepping.
+constexpr const char BOARD_STREAM[] = "board-foliage-near.framerec";
+constexpr int LIVE_BEHIND = 16;
 
 bool
 expect(bool ok, const char* what) {
@@ -313,6 +317,36 @@ firmware_packs_draw(const std::vector<uint8_t>& bytes, const Folders& at) {
     return ok;
 }
 
+// A board's own stream `name`, of a scene whose meshes and texturing it
+// builds itself, fed live and played as the window plays one: each piece
+// fed, then a step, or a seek to the newest frame once more than LIVE_BEHIND
+// wait. Each piece may move the stream's bytes; it plays to its last frame
+// without reading where they were (the sanitizers see it on Linux).
+bool
+board_stream_played_live(const char* name, const Folders& at) {
+    const std::unique_ptr<loupe::Frames> frames = open(at, "board_live");
+    if (frames == nullptr) {
+        return false;
+    }
+    const std::vector<uint8_t> bytes = loupe::test::read_bytes(at.recordings / name);
+    bool played = true;
+    for (size_t from = 0; from < bytes.size(); from += PIECE) {
+        (void)frames->feed(std::span(bytes).subspan(from, std::min(PIECE, bytes.size() - from)));
+        if (frames->index() < frames->count()) {
+            const bool behind = frames->count() - frames->index() > LIVE_BEHIND;
+            played &= behind ? frames->seek(frames->count() - 1) : frames->step(frames->dt_ms());
+        }
+    }
+    while (played && frames->index() < frames->count()) {
+        played = frames->step(frames->dt_ms());
+    }
+    const std::optional<loupe::Frames::StreamState> state = frames->stream_state();
+    std::fprintf(stderr, "%s: %s played live: %d frames, at %d\n", TEST, name, frames->count(), frames->index());
+    const bool ok = expect(played && state && !state->refused && frames->count() > 0,
+                           "a board's stream plays live to its last frame");
+    return frames->close() && ok;
+}
+
 } // namespace
 
 int
@@ -338,5 +372,6 @@ main(int argc, char** argv) {
     for (const char* name : CUT_SOURCES) {
         ok &= cut_at_keyframe(name, at);
     }
+    ok &= board_stream_played_live(BOARD_STREAM, at);
     return ok ? 0 : 1;
 }
