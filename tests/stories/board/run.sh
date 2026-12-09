@@ -56,7 +56,7 @@ run() {
         -o "$OUT/$name" --console none > "$OUT/$name.out" 2> "$OUT/$name.err"; then
         echo "run.sh: $name passed"
     else
-        echo "run.sh: $name FAILED: $(grep -m1 'loupe-storyboard: .*: .*: [^0-9]' "$OUT/$name.err")"
+        echo "run.sh: $name FAILED (exit $?): $(grep -m1 'loupe-storyboard: .*: .*: [^0-9]' "$OUT/$name.err")"
         failed=1
     fi
     grep -h "loupe-storyboard: [A-Z_0-9]* = " "$OUT/$name.out" | sed "s/^loupe-storyboard: /run.sh: $name /"
