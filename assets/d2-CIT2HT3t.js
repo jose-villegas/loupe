@@ -54,6 +54,9 @@ LoupeLoupe: {
   C_window: {
     label: "window"
   }
+  C_board: {
+    label: "board"
+  }
   C_editor: {
     label: "editor"
   }
@@ -66,6 +69,9 @@ LoupeLoupe: {
   C_project: {
     label: "project"
   }
+  C_record: {
+    label: "record"
+  }
   C_update: {
     label: "update"
   }
@@ -74,6 +80,8 @@ LoupeLoupe: {
   }
 }
 
+LoupeLoupe.C_board -> LoupeLoupe.C_src
+LoupeLoupe.C_window -> LoupeLoupe.C_board
 LoupeLoupe.C_editor -> LoupeLoupe.C_src
 LoupeLoupe.C_window -> LoupeLoupe.C_editor
 LoupeLoupe.C_engine -> LoupeLoupe.C_src
@@ -84,6 +92,8 @@ LoupeLoupe.C_path -> LoupeLoupe.C_src
 LoupeLoupe.C_src -> LoupeLoupe.C_path
 LoupeLoupe.C_project -> LoupeLoupe.C_src
 LoupeLoupe.C_window -> LoupeLoupe.C_project
+LoupeLoupe.C_record -> LoupeLoupe.C_src
+LoupeLoupe.C_window -> LoupeLoupe.C_record
 LoupeLoupe.C_src -> LoupeLoupe.C_window
 LoupeLoupe.C_update -> LoupeLoupe.C_src
 LoupeLoupe.C_storyboard -> LoupeLoupe.C_window
@@ -105,11 +115,17 @@ LoupeLoupe: {
   C_window: {
     label: "window"
   }
+  C_board: {
+    label: "board"
+  }
   C_editor: {
     label: "editor"
   }
   C_project: {
     label: "project"
+  }
+  C_record: {
+    label: "record"
   }
   C_update: {
     label: "update"
@@ -125,6 +141,10 @@ LoupeLoupe: {
   }
 }
 
+LoupeLoupe.C_board -> LoupeLoupe.C_src
+LoupeLoupe.C_storyboard -> LoupeLoupe.C_board
+LoupeLoupe.C_tests -> LoupeLoupe.C_board
+LoupeLoupe.C_window -> LoupeLoupe.C_board
 LoupeLoupe.C_editor -> LoupeLoupe.C_engine
 LoupeLoupe.C_editor -> LoupeLoupe.C_src
 LoupeLoupe.C_tests -> LoupeLoupe.C_editor
@@ -132,6 +152,7 @@ LoupeLoupe.C_window -> LoupeLoupe.C_editor
 LoupeLoupe.C_engine -> LoupeLoupe.C_log
 LoupeLoupe.C_engine -> LoupeLoupe.C_src
 LoupeLoupe.C_path -> LoupeLoupe.C_engine
+LoupeLoupe.C_record -> LoupeLoupe.C_engine
 LoupeLoupe.C_src -> LoupeLoupe.C_engine
 LoupeLoupe.C_tests -> LoupeLoupe.C_engine
 LoupeLoupe.C_window -> LoupeLoupe.C_engine
@@ -150,6 +171,9 @@ LoupeLoupe.C_src -> LoupeLoupe.C_project
 LoupeLoupe.C_storyboard -> LoupeLoupe.C_project
 LoupeLoupe.C_tests -> LoupeLoupe.C_project
 LoupeLoupe.C_window -> LoupeLoupe.C_project
+LoupeLoupe.C_record -> LoupeLoupe.C_src
+LoupeLoupe.C_tests -> LoupeLoupe.C_record
+LoupeLoupe.C_window -> LoupeLoupe.C_record
 LoupeLoupe.C_src -> LoupeLoupe.C_window
 LoupeLoupe.C_storyboard -> LoupeLoupe.C_src
 LoupeLoupe.C_tests -> LoupeLoupe.C_src
@@ -161,6 +185,28 @@ LoupeLoupe.C_tests -> LoupeLoupe.C_storyboard
 LoupeLoupe.C_tests -> LoupeLoupe.C_update
 LoupeLoupe.C_tests -> LoupeLoupe.C_window
 LoupeLoupe.C_window -> LoupeLoupe.C_update
+`;case`c_board`:return`direction: down
+
+LoupeLoupeC_storyboard: {
+  label: "storyboard"
+}
+LoupeLoupeC_window: {
+  label: "window"
+}
+LoupeLoupeC_board: {
+  label: "board"
+
+  M_boards: {
+    label: "boards"
+  }
+}
+LoupeLoupeC_src: {
+  label: "src"
+}
+
+LoupeLoupeC_storyboard -> LoupeLoupeC_board.M_boards
+LoupeLoupeC_window -> LoupeLoupeC_board.M_boards
+LoupeLoupeC_board.M_boards -> LoupeLoupeC_src
 `;case`c_editor`:return`direction: down
 
 LoupeLoupeC_window: {
@@ -204,6 +250,9 @@ LoupeLoupeC_editor: {
 LoupeLoupeC_path: {
   label: "path"
 }
+LoupeLoupeC_record: {
+  label: "record"
+}
 LoupeLoupeC_src: {
   label: "src"
 }
@@ -236,6 +285,7 @@ LoupeLoupeC_log: {
 LoupeLoupeC_editor -> LoupeLoupeC_engine.M_frames
 LoupeLoupeC_editor -> LoupeLoupeC_engine.M_path_curve
 LoupeLoupeC_path -> LoupeLoupeC_engine.M_frames
+LoupeLoupeC_record -> LoupeLoupeC_engine.M_autana
 LoupeLoupeC_src -> LoupeLoupeC_engine.M_autana
 LoupeLoupeC_src -> LoupeLoupeC_engine.M_frames
 LoupeLoupeC_window -> LoupeLoupeC_engine.M_engine_frame
@@ -344,8 +394,37 @@ LoupeLoupeC_project.M_import_read -> LoupeLoupeC_src
 LoupeLoupeC_project.M_toml_file -> LoupeLoupeC_src
 LoupeLoupeC_project.M_watcher -> LoupeLoupeC_log
 LoupeLoupeC_project.M_watcher -> LoupeLoupeC_src
+`;case`c_record`:return`direction: down
+
+LoupeLoupeC_window: {
+  label: "window"
+}
+LoupeLoupeC_record: {
+  label: "record"
+
+  M_live_meter: {
+    label: "live_meter"
+  }
+  M_stream_saver: {
+    label: "stream_saver"
+  }
+}
+LoupeLoupeC_engine: {
+  label: "engine"
+}
+LoupeLoupeC_src: {
+  label: "src"
+}
+
+LoupeLoupeC_window -> LoupeLoupeC_record.M_live_meter
+LoupeLoupeC_window -> LoupeLoupeC_record.M_stream_saver
+LoupeLoupeC_record.M_stream_saver -> LoupeLoupeC_engine
+LoupeLoupeC_record.M_stream_saver -> LoupeLoupeC_src
 `;case`c_src`:return`direction: down
 
+LoupeLoupeC_board: {
+  label: "board"
+}
 LoupeLoupeC_editor: {
   label: "editor"
 }
@@ -357,6 +436,9 @@ LoupeLoupeC_log: {
 }
 LoupeLoupeC_project: {
   label: "project"
+}
+LoupeLoupeC_record: {
+  label: "record"
 }
 LoupeLoupeC_storyboard: {
   label: "storyboard"
@@ -402,11 +484,13 @@ LoupeLoupeC_window: {
   label: "window"
 }
 
+LoupeLoupeC_board -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_editor -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_engine -> LoupeLoupeC_src.M_pack
 LoupeLoupeC_log -> LoupeLoupeC_src.M_paths
 LoupeLoupeC_path -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_project -> LoupeLoupeC_src.M_tools
+LoupeLoupeC_record -> LoupeLoupeC_src.M_paths
 LoupeLoupeC_storyboard -> LoupeLoupeC_src.M_version
 LoupeLoupeC_update -> LoupeLoupeC_src.M_version
 LoupeLoupeC_window -> LoupeLoupeC_src.M_library
@@ -426,8 +510,14 @@ LoupeLoupeC_src.M_process -> LoupeLoupeC_log
 LoupeLoupeC_storyboard: {
   label: "storyboard"
 
+  M_check: {
+    label: "check"
+  }
   M_main: {
     label: "main"
+  }
+  C_config: {
+    label: "storyboard/config"
   }
   M_runner: {
     label: "runner"
@@ -435,9 +525,12 @@ LoupeLoupeC_storyboard: {
   M_recipe: {
     label: "recipe"
   }
-  C_config: {
-    label: "storyboard/config"
-  }
+}
+LoupeLoupeC_window: {
+  label: "window"
+}
+LoupeLoupeC_board: {
+  label: "board"
 }
 LoupeLoupeC_project: {
   label: "project"
@@ -445,19 +538,19 @@ LoupeLoupeC_project: {
 LoupeLoupeC_update: {
   label: "update"
 }
-LoupeLoupeC_window: {
-  label: "window"
-}
 LoupeLoupeC_src: {
   label: "src"
 }
 
+LoupeLoupeC_storyboard.M_check -> LoupeLoupeC_storyboard.M_recipe
+LoupeLoupeC_storyboard.M_recipe -> LoupeLoupeC_storyboard.M_check
 LoupeLoupeC_storyboard.M_main -> LoupeLoupeC_storyboard.M_runner
 LoupeLoupeC_storyboard.M_runner -> LoupeLoupeC_storyboard.M_recipe
+LoupeLoupeC_storyboard.M_check -> LoupeLoupeC_window
 LoupeLoupeC_storyboard.M_recipe -> LoupeLoupeC_src
+LoupeLoupeC_storyboard.M_runner -> LoupeLoupeC_board
 LoupeLoupeC_storyboard.M_runner -> LoupeLoupeC_project
 LoupeLoupeC_storyboard.M_runner -> LoupeLoupeC_update
-LoupeLoupeC_storyboard.M_runner -> LoupeLoupeC_window
 `;case`c_tests`:return`direction: down
 
 `;case`c_update`:return`direction: down
@@ -522,6 +615,9 @@ LoupeLoupeC_window: {
   M_icons: {
     label: "icons"
   }
+  M_observed: {
+    label: "observed"
+  }
   M_observer: {
     label: "observer"
   }
@@ -534,18 +630,36 @@ LoupeLoupeC_window: {
   M_gpu: {
     label: "gpu"
   }
+  M_flow: {
+    label: "flow"
+  }
   M_panels: {
     label: "panels"
   }
   M_fonts: {
     label: "fonts"
   }
+  M_board_link: {
+    label: "board_link"
+  }
+  M_spinner: {
+    label: "spinner"
+  }
+  M_wide_pipe: {
+    label: "wide_pipe"
+  }
+}
+LoupeLoupeC_board: {
+  label: "board"
 }
 LoupeLoupeC_update: {
   label: "update"
 }
 LoupeLoupeC_project: {
   label: "project"
+}
+LoupeLoupeC_record: {
+  label: "record"
 }
 LoupeLoupeC_engine: {
   label: "engine"
@@ -561,25 +675,32 @@ LoupeLoupeC_src -> LoupeLoupeC_window.M_run_window
 LoupeLoupeC_storyboard -> LoupeLoupeC_window.M_run_window
 LoupeLoupeC_window.M_asset_inspector -> LoupeLoupeC_window.M_project_panel
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_asset_inspector
+LoupeLoupeC_window.M_board_link -> LoupeLoupeC_window.M_wide_pipe
+LoupeLoupeC_window.M_panels -> LoupeLoupeC_window.M_board_link
 LoupeLoupeC_window.M_console -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_console
 LoupeLoupeC_window.M_editor -> LoupeLoupeC_window.M_path_editor
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_editor
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_files
+LoupeLoupeC_window.M_observer -> LoupeLoupeC_window.M_flow
 LoupeLoupeC_window.M_gpu -> LoupeLoupeC_window.M_fonts
 LoupeLoupeC_window.M_frame_texture -> LoupeLoupeC_window.M_gpu
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_frame_texture
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_icons
+LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_observed
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_observer
+LoupeLoupeC_window.M_panels -> LoupeLoupeC_window.M_spinner
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_panels
+LoupeLoupeC_window.M_board_link -> LoupeLoupeC_src
 LoupeLoupeC_window.M_files -> LoupeLoupeC_src
 LoupeLoupeC_window.M_frame_texture -> LoupeLoupeC_engine
 LoupeLoupeC_window.M_gpu -> LoupeLoupeC_log
 LoupeLoupeC_window.M_icons -> LoupeLoupeC_project
+LoupeLoupeC_window.M_observed -> LoupeLoupeC_record
 LoupeLoupeC_window.M_observer -> LoupeLoupeC_engine
-LoupeLoupeC_window.M_panels -> LoupeLoupeC_src
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_editor
+LoupeLoupeC_window.M_run_window -> LoupeLoupeC_board
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_update
 `;case`c_storyboard_config`:return`direction: down
 
