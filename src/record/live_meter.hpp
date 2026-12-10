@@ -56,7 +56,7 @@ class LiveMeter {
     // Bytes a read took, and when its first arrived.
     struct Took {
         Clock::time_point arrived;
-        size_t bytes;
+        size_t bytes = 0;
     };
 
     int count_ = 0, marked_ = 0;
