@@ -23,4 +23,4 @@ A click on a row opens it; hovering shows its file. A file that does not open
 says why above the lists. The lists are kept in the settings folder
 ([Settings](../Settings.md)).
 
-See also: [Open a scene](../../editor/Open-a-Scene.md), [Projects](../../editor/Projects.md), [View a board](../../board/View-a-Board.md).
+See also: [Open a scene](../../editor/Open-a-Scene.md), [Projects](../../editor/Projects.md), [View a board](../../board/View-a-Board.md), [Boards](../Boards.md).

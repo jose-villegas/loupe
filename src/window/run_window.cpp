@@ -59,6 +59,10 @@ constexpr const char IMPORT_READS[] = "imports";
 constexpr const char LOG_FILE[] = "loupe.log";
 // The last board listing, kept in the settings folder to show at once next time.
 constexpr const char BOARDS_FILE[] = "boards.json";
+// Where a board's recordings are kept, in the settings folder.
+constexpr const char RECORDINGS_DIR[] = "recordings";
+// Where each board's autana record keeps its output, in the settings folder.
+constexpr const char LOGS_DIR[] = "logs";
 // The Console's size when it first opens over the start panel, undocked.
 constexpr ImVec2 CONSOLE_SIZE(720, 280);
 // Each side panel's share of the window: outliner, inspector, frame debugger;
@@ -148,9 +152,9 @@ recording_file(const std::filesystem::path& config, const std::string& id) {
     const auto now = std::chrono::zoned_time(
         std::chrono::current_zone(), std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
     const std::string stem = std::format("{}-{:%Y%m%d-%H%M%S}", board, now);
-    std::filesystem::path file = config / "recordings" / std::format("{}{}", stem, RECORDING_SUFFIX);
+    std::filesystem::path file = config / RECORDINGS_DIR / std::format("{}{}", stem, RECORDING_SUFFIX);
     for (int n = 2; std::filesystem::exists(file); n++) {
-        file = config / "recordings" / std::format("{}-{}{}", stem, n, RECORDING_SUFFIX);
+        file = config / RECORDINGS_DIR / std::format("{}-{}{}", stem, n, RECORDING_SUFFIX);
     }
     return file;
 }
@@ -1205,7 +1209,7 @@ Window::attach(const window::Reserved& reserved) {
     std::unique_ptr<Frames> frames;
     std::unique_ptr<window::BoardLink> link;
     if (!folders_.config.empty() && !scratch_.path().empty()) {
-        const std::filesystem::path log = folders_.config / "logs" / std::format("{}.log", board_file_stem(board));
+        const std::filesystem::path log = folders_.config / LOGS_DIR / std::format("{}.log", board_file_stem(board));
         Options live;
         live.out_bmp = utf8(scratch_.path() / "frame.bmp");
         frames = open_recording(live, reserved.packs, board, &why);
