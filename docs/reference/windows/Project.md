@@ -12,7 +12,7 @@ icon. It docks under the Outliner.
 | On a row | Does |
 |---|---|
 | click | selects the file; the Inspector shows it |
-| double-click | opens a scene or a pack, the project staying open |
+| double-click | opens a scene, a pack or a recording, the project staying open |
 | hover the project's name | shows its `loupe.project.toml` |
 
 Files of no kind show dimmed ([Asset kinds](../Asset-Kinds.md)); names starting

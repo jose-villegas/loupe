@@ -241,6 +241,24 @@ autana_dir() {
     return AUTANA_DIR;
 }
 
+std::vector<std::string>
+autana_cli(const std::vector<std::string>& args) {
+    if (!pinned_tools()) {
+        return {};
+    }
+    // autana's own launcher picks its Python: one with pyserial answers a
+    // board query in its own process, any other starts a second Python.
+#if defined(_WIN32)
+    // A .cmd runs under cmd.exe, which takes the line as written.
+    std::vector<std::string> line = {utf8(system_program("cmd")), "/d", "/c",
+                                     utf8(autana_dir() / "tools" / "autana.cmd")};
+#else
+    std::vector<std::string> line = {utf8(autana_dir() / "tools" / "autana")};
+#endif
+    line.insert(line.end(), args.begin(), args.end());
+    return line;
+}
+
 fs::path
 tool_checkout() {
     const std::scoped_lock hold(checkout_lock);
@@ -296,7 +314,11 @@ build_pack(const PackBuild& build, std::string* why) {
     }
     const fs::path script = build.checkout / "launcher" / "tools" / "r3d" / "build_pack.py";
     const fs::path log = build.folder / "build_pack.log";
-    if (!run(python_for(build.checkout), {utf8(script), "-o", utf8(build.folder), utf8(build.scene)}, log)) {
+    std::vector<std::string> line = {utf8(script), "-o", utf8(build.folder)};
+    if (!build.scene.empty()) {
+        line.push_back(utf8(build.scene));
+    }
+    if (!run(python_for(build.checkout), line, log)) {
         *why = "build_pack.py failed:\n" + read_text(log);
         return false;
     }

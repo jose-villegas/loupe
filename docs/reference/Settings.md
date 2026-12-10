@@ -13,7 +13,8 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 | File | Holds |
 |---|---|
 | `settings.txt` | the settings below, one `key=value` per line |
-| `recent.txt` | the last 10 scenes opened, most recent first |
+| `recent.txt` | the last 10 scenes and recordings opened, most recent first |
+| `boards.json` | the last board listing, shown at once on the next start ([View a board](../board/View-a-Board.md)) |
 | `projects.txt` | the last 10 projects opened, most recent first |
 | `loupe.log` | every line the [Console](windows/Console.md) shows; the last run's is kept as `loupe-prev.log` |
 | `projects/` | each untitled project's `loupe.project.toml`, in `projects/<id>/` ([Projects](../editor/Projects.md#untitled-projects)) |

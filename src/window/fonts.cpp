@@ -29,11 +29,20 @@ struct Merged {
     float min_advance;
 };
 
+// DejaVu Sans's braille patterns, for the wait spinner: no face has them. One
+// advance for all, so text after one stays put.
+constexpr unsigned char BRAILLE_TTF[] = {
+#include "window/dejavusans_braille.inc"
+};
+
 // Lucide's private-use block only: the font maps ASCII too, which stays the face's.
 constexpr ImWchar ICON_RANGES[] = {ICON_MIN_LC, ICON_MAX_16_LC, 0};
-// Each icon an em wide, so a column of them lines up.
+constexpr ImWchar BRAILLE_RANGES[] = {0x2800, 0x28FF, 0};
+// Each icon an em wide, so a column of them lines up; the braille patterns at
+// their own advance.
 constexpr Merged MERGED[] = {
     {.bytes = ICONS_TTF, .size = sizeof ICONS_TTF, .ranges = ICON_RANGES, .min_advance = 1.0F},
+    {.bytes = BRAILLE_TTF, .size = sizeof BRAILLE_TTF, .ranges = BRAILLE_RANGES, .min_advance = 0.0F},
 };
 
 // The letter a face's capitals are measured on, flat on the baseline and at
