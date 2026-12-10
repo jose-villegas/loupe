@@ -210,14 +210,21 @@ fs::path
 checkout_of(const fs::path& file) {
     std::error_code error;
     fs::path folder = fs::absolute(file, error).lexically_normal();
-    while (!error && folder.has_relative_path()) {
+    if (error) {
+        return {};
+    }
+    if (!fs::is_directory(folder, error)) {
         folder = folder.parent_path();
+    }
+    for (;;) {
         if (fs::is_regular_file(folder / "launcher" / "tools" / "r3d" / "build_pack.py", error)) {
             return folder;
         }
-        error.clear();
+        if (!folder.has_relative_path()) {
+            return {};
+        }
+        folder = folder.parent_path();
     }
-    return {};
 }
 
 bool

@@ -108,6 +108,12 @@ found(const fs::path& out, const fs::path& autana) {
     const std::optional<loupe::project::Project> saved_away = loupe::project::read_project(outside_file, &why);
     ok &= check(saved_away && same(loupe::project::checkout(*saved_away), around),
                 "saved outside any checkout, it runs the one its root is in: " + why);
+    const fs::path at_root = out / "elsewhere_root" / "loupe.project.toml";
+    fs::create_directories(at_root.parent_path());
+    loupe::test::write_file(at_root, "name = 'whole'\nroots = ['" + loupe::utf8(around) + "']\n");
+    const std::optional<loupe::project::Project> whole = loupe::project::read_project(at_root, &why);
+    ok &= check(whole && same(loupe::project::checkout(*whole), around),
+                "saved outside any checkout, it runs the checkout that is its root: " + why);
     const std::string sponza_missing = loupe::missing_tools(sponza, true);
     ok &= check(sponza_missing.empty(), "sponza's checkout, Python and git found on PATH: " + sponza_missing);
     const std::string outside = loupe::missing_tools(out / "x.scene.toml", false);

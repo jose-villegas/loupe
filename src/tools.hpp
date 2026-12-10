@@ -27,8 +27,8 @@ struct PackBuild {
 // True in a source build: the tools are the pinned checkout's, on the Python
 // and git it was configured with; false in the downloads, which find them.
 bool pinned_tools();
-// The autana checkout holding `file`: the nearest folder above it with
-// launcher/tools/r3d/build_pack.py; empty for none.
+// The autana checkout holding `file`: the nearest folder with
+// launcher/tools/r3d/build_pack.py at or above it (above, for a file); empty for none.
 std::filesystem::path checkout_of(const std::filesystem::path& file);
 // The checkout found for `file` when nothing names one: in a download,
 // checkout_of(file); in a source build, none (the pinned one runs).

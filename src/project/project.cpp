@@ -205,11 +205,12 @@ files_under(const fs::path& root, size_t index) {
     return found;
 }
 
-// The checkout a project whose file is `file` runs the tools of when it names
-// none: found_checkout() of its file, else of its first root that has one.
+// The checkout a project whose file is `file` (empty for none) runs the tools
+// of when it names none: found_checkout() of its file, else of its first root
+// that has one.
 fs::path
 found_around(const fs::path& file, const std::vector<fs::path>& roots) {
-    fs::path found = found_checkout(file);
+    fs::path found = file.empty() ? fs::path() : found_checkout(file);
     for (size_t i = 0; found.empty() && i < roots.size(); i++) {
         found = found_checkout(roots[i]);
     }
@@ -263,7 +264,7 @@ read_project(const fs::path& file, std::string* why) {
             return std::nullopt;
         }
     }
-    Project project{.file = absolute, .name = {}, .roots = {}, .autana = {}, .found = {}};
+    Project project{.file = absolute, .name = {}, .roots = {}, .autana = {}};
     const std::optional<std::string> name = (*table)[NAME_KEY].value<std::string>();
     if (!name || name->empty()) {
         *why = std::format("{}: {} must be a string, the project's name", utf8(absolute), NAME_KEY);
@@ -287,7 +288,6 @@ read_project(const fs::path& file, std::string* why) {
         }
         project.autana = std::move(*autana);
     }
-    project.found = found_around(absolute, project.roots);
     return project;
 }
 
@@ -321,8 +321,7 @@ Project
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the settings folder, then the file opened.
 untitled(const fs::path& config, const fs::path& opened) {
     const fs::path folder = fs::absolute(opened).lexically_normal().parent_path();
-    const fs::path found = found_checkout(opened);
-    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = {}, .found = found};
+    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = {}};
     if (config.empty()) {
         return project;
     }
@@ -332,7 +331,6 @@ untitled(const fs::path& config, const fs::path& opened) {
     if (fs::exists(file, error)) {
         // Kept as last written, its own edits too; a file that no longer reads is written afresh.
         if (std::optional<Project> kept = read_project(file, &why)) {
-            kept->found = found;
             return std::move(*kept);
         }
     }
@@ -344,7 +342,7 @@ untitled(const fs::path& config, const fs::path& opened) {
 
 fs::path
 checkout(const Project& project) {
-    return project.autana.empty() ? project.found : project.autana;
+    return project.autana.empty() ? found_around(project.file, project.roots) : project.autana;
 }
 
 bool
