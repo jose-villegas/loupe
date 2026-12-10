@@ -18,7 +18,8 @@ flowchart LR
 
 ## From the window
 
-Every line and control below is listed in [Boards](../reference/Boards.md).
+Every line the window shows here is in [Boards](../reference/Boards.md), and each
+control in [Frame debugger](../reference/windows/Frame-Debugger.md).
 
 On the start panel, List boards runs `autana devices --json` and lists the
 boards plugged in here; the others the board pool knows, seen here before or
@@ -28,8 +29,6 @@ seconds. View, on a free board plugged in here, starts `autana -b BOARD
 record` and shows its stream live in this window: each tick draws the next
 frame that has arrived, and past 16 waiting it jumps to the newest, so the
 view never falls far behind the board.
-One line says what the screen is: "Live: BOARD", and "· recording NAME" while
-Record saves the frames.
 
 | Control | Sends to the board |
 |---|---|
@@ -39,9 +38,7 @@ Record saves the frames.
 
 Record, beside them, saves the frames from the board's next keyframe on into a
 new file, and Stop recording ends that file before the next frame; the view
-stays live either way. The panel counts the frames received and how many of
-them came right after a drop on the board, and shows autana's reason when the
-stream is refused.
+stays live either way.
 
 Scenes while a board is live ends its link first, and the window shows the
 board draining until autana ends; autana gives the board 30 s. Quitting waits

@@ -23,8 +23,8 @@ next start, from `boards.json` ([Settings](Settings.md)).
 | After the port | The board is |
 |---|---|
 | nothing | free |
-| (reserved), (reserved: NOTE) | reserved by a person with `autana lock hand`, and its note; View still works inside it |
-| (held), or who holds it | held by a command until it ends, such as `held by recorder: autana lock run, free ~23:37`; View is greyed, its hover says the same |
+| (reserved), (reserved: NOTE) | reserved by a person with `autana lock hand`, and their note; View takes it over if it is yours, and fails with autana's reason if it is another's |
+| (held), or who holds it | held by a command until it ends, such as `held by recorder: autana lock run, free ~HH:MM`; View is greyed, its hover says the same |
 
 ## Starting the live view
 
@@ -52,8 +52,13 @@ place of the timeline.
 | BOARD: the link ended | autana's link to the board has ended |
 | N frames, M dropped | the frames received, and how many of them came right after a frame the board dropped |
 | Recording starts at the board's next keyframe | Record pressed: the file starts at a keyframe |
-| Refused: WHY | the stream stopped being drawn, and why |
+| Refused: WHY | the board's stream was refused, and why |
 | The link ended (exit N): LINE | autana's exit code and last line |
+
+Record, Freeze board, Unfreeze board and Step board are on the
+[Frame debugger](windows/Frame-Debugger.md) page; all of them grey once the
+link has ended. Scenes ends the link first, and the window waits while the
+board drains ([View a board](../board/View-a-Board.md#from-the-window)).
 
 Loupe also measures the live view's pace: its frames a second, each frame's
 wait from its bytes to its draw, and the newest frame's age. The window does
@@ -64,9 +69,7 @@ not show them; recipes read them ([Recipes](../development/Recipes.md)).
 A `.framerec` opens like a scene, from Open..., the recent list, the Project
 panel or the command line ([Command line](Command-Line.md)). Its frames step
 and seek on the Frame debugger's timeline, under the counts line, and take the
-debug views and the observer as a scene's do.
-
-![The Frame debugger replaying a board's recording](../shots/board-replay-debugger.png)
+debug views and the observer as a scene's do, as in the picture above.
 
 Which recordings a download replays, and which a source build does, is in
 [View a board](../board/View-a-Board.md#replay-a-recording).

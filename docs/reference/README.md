@@ -2,8 +2,8 @@
 
 Every part of Loupe a person meets: one page per window, and one table per kind
 of thing. The task pages ([editor](../editor/README.md),
-[render](../render/README.md), [board](../board/README.md)) say how to get something done and link here for
-the details.
+[render](../render/README.md), [board](../board/README.md)) say how to get
+something done and link here for the details.
 
 ## Windows
 

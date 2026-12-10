@@ -1,8 +1,7 @@
 # A board's recording replayed: a board's own stream, sought to a frame past
-# its first keyframes, with the Frame debugger's counts and timeline.
+# its first keyframes, the Frame debugger's counts and timeline under it.
 - name: The board's recording
   loupe.open: ../../recordings/board-foliage-near.framerec
 - name: Frame 100
   loupe.input: {ref: "//Frame debugger/##frame", value: "100"}
 - loupe.screenshot: board-replay.png
-- loupe.screenshot: {out: board-replay-debugger.png, crop: Frame debugger}
