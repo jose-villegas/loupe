@@ -41,9 +41,10 @@ constexpr auto POLL = std::chrono::milliseconds(10);
 constexpr auto HUNG_BOUND = std::chrono::milliseconds(500);
 constexpr auto HUNG_LET_GO = std::chrono::seconds(10);
 // A stream far longer than a pipe holds, and the pace the link must take it
-// at: four times a board's USB serial at its fastest, about 1 MB/s.
+// at: twice a board's USB serial at its fastest, about 1 MB/s, which the
+// link before its wide pipe only matched, and in reach under the sanitizers.
 constexpr size_t PACE_BYTES = size_t{8} * 1024 * 1024;
-constexpr double PACE_BYTES_PER_S = 4.0 * 1024 * 1024;
+constexpr double PACE_BYTES_PER_S = 2.0 * 1024 * 1024;
 // How long a link that cannot start may take to say so.
 constexpr auto REFUSED_WITHIN = std::chrono::seconds(1);
 // A board's serial as autana lists it, and its file stem.
