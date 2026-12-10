@@ -18,6 +18,8 @@ flowchart LR
 
 ## From the window
 
+Every line and control below is listed in [Boards](../reference/Boards.md).
+
 On the start panel, List boards runs `autana devices --json` and lists the
 boards plugged in here; the others the board pool knows, seen here before or
 named by a lapsed lock, wait under a collapsed "not here". The last list stays

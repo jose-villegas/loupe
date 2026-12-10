@@ -50,7 +50,7 @@ build/default/loupe third_party/autana/launcher/demo/sponza/sponza.scene.toml
 | [The editor](docs/editor/README.md) | opening a scene, moving its objects, editing camera paths |
 | [A board](docs/board/README.md) | the live view of a board, recording its frames, replaying a recording |
 | [Rendering from the command line](docs/render/README.md) | frames, videos, A \| B compares |
-| [Reference](docs/reference/README.md) | every window, menu, shortcut, asset kind, setting and flag |
+| [Reference](docs/reference/README.md) | every window, menu, shortcut, asset kind, setting and flag, and a board's live view |
 | [Developing Loupe](docs/development/README.md) | the architecture, the tests, recipes, the standards, releases |
 
 ## License

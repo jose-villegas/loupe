@@ -23,4 +23,4 @@ A frame sought is the frame stepping straight there drew: the timeline seeks
 through checkpoints the run keeps (`--checkpoint-mb`, [Command line](../Command-Line.md)).
 The timeline is greyed while the observer is on.
 
-See also: [Open a scene](../../editor/Open-a-Scene.md).
+See also: [Open a scene](../../editor/Open-a-Scene.md), [Boards](../Boards.md).

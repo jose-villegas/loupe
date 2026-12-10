@@ -17,6 +17,8 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 | `boards.json` | the last board listing, shown at once on the next start ([View a board](../board/View-a-Board.md)) |
 | `projects.txt` | the last 10 projects opened, most recent first |
 | `loupe.log` | every line the [Console](windows/Console.md) shows; the last run's is kept as `loupe-prev.log` |
+| `recordings/` | each board recording, `<board>-<yyyymmdd>-<hhmmss>.framerec` ([Boards](Boards.md)) |
+| `logs/` | `<board>.log`: `autana record`'s output for that board's last live view |
 | `projects/` | each untitled project's `loupe.project.toml`, in `projects/<id>/` ([Projects](../editor/Projects.md#untitled-projects)) |
 | `update/` | for each folder a copy is installed in, `update/<id>/`: the update on its way, the build staged and the record of its swap, so two copies sharing this folder keep their updates apart ([Download](../start/Download.md#updates)) |
 

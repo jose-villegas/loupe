@@ -5,4 +5,4 @@ frames recorded and replayed.
 
 | | |
 |---|---|
-| [View-a-Board.md](View-a-Board.md) | Listing the boards, the live view and its controls, Record, where recordings are kept, `autana record` and replaying a `.framerec`. |
+| [View-a-Board.md](View-a-Board.md) | Listing the boards, the live view and its controls, Record, where recordings are kept, `autana record` and replaying a `.framerec`; every line and control is in [Boards](../reference/Boards.md). |
