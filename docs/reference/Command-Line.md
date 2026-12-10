@@ -25,6 +25,7 @@ takes one value.
 | `--frame N` | | frame N of the camera path, to `-o out.png` | a scene |
 | `--compare REV\|DIR` | | A \| B against the scene's pack built at git revision REV or in checkout DIR | a `.scene.toml` |
 | `--b-args "FLAGS"` | A's | side B's own `--object`, `--camera`, `--view` and `--set` | `--compare` |
+| `--record out.framerec` | | also writes the stream of the frames drawn ([View a board](../board/View-a-Board.md)) | a scene |
 | `--checkpoint-mb MB` | 1024 | the window's checkpoint memory; past it, every other checkpoint goes | the window |
 | `--ticks N` | | closes the window after N ticks, for scripted runs | the window |
 | `--version` | | prints the build's version, commit, channel, whether it is installed or portable, and autana commit, and exits | alone |

@@ -6,9 +6,10 @@ build/default/loupe third_party/autana/launcher/demo/sponza/sponza.scene.toml
 
 Run without a scene, the window opens on the
 [Start panel](../reference/windows/Start-Panel.md): the sample packs, the last
-scenes and projects opened, and Open... for any other. A scene picked there
-opens in a [project](Projects.md) around its folder, with the scene's own
-defaults. The Frame debugger's **Scenes** goes back to the panel.
+scenes, recordings and projects opened, and Open... for any other. A scene
+picked there opens in a [project](Projects.md) around its folder, with the
+scene's own defaults. The Frame debugger's **Scenes** goes back to the panel,
+ending a live board first ([View a board](../board/View-a-Board.md)).
 
 ## Step through the frames
 

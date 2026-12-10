@@ -16,7 +16,8 @@
 namespace loupe {
 
 // One build_pack.py run: the checkout whose script builds, the .scene.toml it
-// builds, and the folder the pack and its build_pack.log go to.
+// builds (none: every pack that checkout's firmware carries), and the folder
+// the packs and build_pack.log go to.
 struct PackBuild {
     std::filesystem::path checkout;
     std::filesystem::path scene;
@@ -41,8 +42,14 @@ bool version_at_least(std::string version, const std::string& min);
 std::string missing_tools(const std::filesystem::path& scene, bool git);
 // The autana checkout loupe is built against; empty in the downloads.
 std::filesystem::path autana_dir();
-// The checkout whose tools autana_tool() runs: the open project's
-// project::checkout() (set_tool_checkout), or autana_dir() when that is empty.
+// The command line that runs that autana's CLI with `args`: its own
+// launcher, tools/autana (autana.cmd on Windows), never an autana on PATH,
+// so the boards, their packs and Record share one version. Empty in the
+// downloads, which pin no checkout.
+std::vector<std::string> autana_cli(const std::vector<std::string>& args);
+// The checkout whose tools autana_tool() and the pack build run: the open
+// project's project::checkout() (set_tool_checkout), or autana_dir() when that
+// is empty.
 std::filesystem::path tool_checkout();
 // Runs the tools from `checkout` from now on; empty for autana_dir().
 void set_tool_checkout(const std::filesystem::path& checkout);

@@ -33,6 +33,8 @@ enum class AssetKind : uint8_t {
 
 // `kind`'s name as the Project panel labels it: "scene", "import", ...
 const char* kind_name(AssetKind kind);
+// The kinds a double-click opens in the window: scenes, packs and recordings; the rest only select.
+bool opens(AssetKind kind);
 // The kind `file`'s name says, its case ignored; no file is opened.
 AssetKind kind_of(const std::filesystem::path& file);
 

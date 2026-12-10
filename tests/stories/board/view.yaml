@@ -1,0 +1,28 @@
+# The board on ${SCENE}, listed within LIST_S and viewed live, its first
+# frame within FIRST_FRAME_S of View: the opening of every board recipe here.
+- name: The board in render_lab
+  loupe.autana: [open, Render Lab]
+- name: ${SCENE} asked for
+  loupe.autana: render scene ${SCENE}
+- name: ${SCENE} showing
+  loupe.autana:
+    args: render scenes
+    until: "scene=${SCENE} name=[^\n]* current=1"
+    timeout_s: 60
+
+- name: The boards listed
+  loupe.click: "//loupe/List boards"
+- loupe.wait: {until: [{loupe.boards: ~, match: "${BOARD}"}, {loupe.listed_s: ~, ge: 0}], timeout_s: 60}
+- name: The listing within LIST_S
+  loupe.keep: {LISTED_S: listed_s}
+  check: [{loupe.listed_s: ~, le: "${LIST_S}"}]
+
+- name: View pressed
+  loupe.click: "//loupe/${BOARD}/View"
+- name: The live view's first frame
+  loupe.wait: {until: [{loupe.phase: ~, eq: Shown}], timeout_s: 60}
+  check: [{loupe.screen: ~, eq: live}, {loupe.refusal: ~, eq: ""}]
+- name: View to the first frame within FIRST_FRAME_S
+  loupe.keep: {READY_S: ready_s, AUTANA_S: autana_s, LINKED_S: linked_s, READING_S: reading_s, SHOWN_S: shown_s,
+               FIRST_FRAME: view_to_frame_s}
+  check: [{loupe.view_to_frame_s: ~, le: "${FIRST_FRAME_S}"}]

@@ -1,0 +1,53 @@
+# A board's live view on one scene, as far as a hand test of it goes: the
+# board listed, viewed live, its pace, recorded while it is frozen, stepped
+# and resumed, the recording stopped once the board's stream has drained,
+# then reopened and drawn frame by frame. Each speed has its ceiling, a
+# ${NAME} that run.sh gives.
+#
+# It needs the board, so it runs inside a command's hold on it, such as a
+# script's, with the board's development firmware built from the autana
+# Loupe pins:
+#   loupe-storyboard --recipe tests/stories/board/live.yaml --set BOARD=<serial> --set SCENE=<id> \
+#       --set LIST_S=S --set FIRST_FRAME_S=S --set MIN_FPS=N --set LATENCY_MS=MS --lock-token TOKEN -o DIR
+- loupe.include: view.yaml
+- name: Frames keep coming
+  loupe.wait: {while: [{loupe.phase: ~, eq: Shown}, {loupe.stalled: ~, eq: false}], for_s: 5}
+- name: At least MIN_FPS frames a second
+  loupe.keep: {FPS: fps}
+  check: [{loupe.fps: ~, ge: "${MIN_FPS}"}]
+- name: Each frame drawn within LATENCY_MS of its bytes
+  loupe.keep: {LATENCY_MS_P95: latency_ms}
+  check: [{loupe.latency_ms: ~, le: "${LATENCY_MS}"}]
+
+- name: Record pressed
+  loupe.click: "//Frame debugger/board/Record"
+- loupe.wait: {until: [{loupe.saving: ~, eq: saving}, {loupe.saved_frames: ~, gt: 30}], timeout_s: 30}
+- name: Freeze board
+  loupe.click: "//Frame debugger/board/Freeze board"
+- name: The frames stop
+  loupe.wait: {until: [{loupe.frame_age_s: ~, gt: 2}], timeout_s: 10}
+- loupe.keep: {FROZEN: frames}
+- loupe.wait: {while: [{loupe.frames: ~, eq: "${FROZEN}"}], for_s: 2}
+- name: Step board
+  loupe.click: "//Frame debugger/board/Step board"
+- name: Exactly one frame
+  loupe.wait: {while: [{loupe.since_press: ~, le: 1}], for_s: 3}
+  check: [{loupe.since_press: ~, eq: 1}]
+- name: Unfreeze board
+  loupe.click: "//Frame debugger/board/Unfreeze board"
+- name: The frames flow again
+  loupe.wait: {until: [{loupe.since_press: ~, gt: 30}, {loupe.frame_age_s: ~, lt: 1}], timeout_s: 10}
+
+- name: Recording stopped
+  loupe.click: "//Frame debugger/board/Stop recording"
+- loupe.wait: {until: [{loupe.saving: ~, eq: "off"}], timeout_s: 10}
+  check: [{loupe.recording: ~, match: "\\.framerec$"}, {loupe.recording_bytes: ~, gt: 0}]
+- loupe.keep: {SAVED: saved_frames, FILE: recording}
+- name: Back to the scenes, the board's stream drained
+  loupe.click: "//Frame debugger/Scenes"
+- loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}
+
+- loupe.include: replay.yaml
+- name: A seek back to frame 10
+  loupe.input: {ref: "//Frame debugger/##frame", value: "10"}
+  check: [{loupe.drawn: ~, eq: 11}]
