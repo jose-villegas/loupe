@@ -1,7 +1,7 @@
 // The Project panel: the open project's roots as a folder tree, each file with
 // its kind, a filter in the Console's syntax, and a watch that keeps the tree
 // as the files on disk are. A click selects an asset; a double-click opens a
-// scene or a pack.
+// scene, a pack or a recording (project::opens).
 #pragma once
 
 #include <filesystem>
@@ -72,8 +72,6 @@ void open_view(ProjectView& view, project::Project opened);
 // Scans again when the watch heard changes, dropping a selection that went;
 // true when it did.
 bool refresh(ProjectView& view);
-// The scenes and packs a double-click opens; the rest only select.
-bool opens(project::AssetKind kind);
 // The panel's contents, inside its window.
 ProjectAsk draw_project(ProjectView& view);
 

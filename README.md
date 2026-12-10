@@ -5,7 +5,8 @@ Loupe is a frame debugger and scene editor for the
 drawing code on a desktop, so the frame it shows is the frame the device draws.
 It opens a scene in a window with a timeline and a debug-view picker, moves the
 scene's objects and saves them back, or renders it to an image or a video from
-the command line. A scene is an asset pack (`.apak`), or a `.scene.toml` Loupe
+the command line. It also shows a board's frames live, drawn again from the
+render input the board streams, and records them for later. A scene is an asset pack (`.apak`), or a `.scene.toml` Loupe
 builds the pack of first.
 
 ![Loupe editing the capybara scene: the Outliner, the Viewport with the
@@ -47,8 +48,9 @@ build/default/loupe third_party/autana/launcher/demo/sponza/sponza.scene.toml
 |---|---|
 | [Getting started](docs/start/README.md) | the downloads, updates, and building from source |
 | [The editor](docs/editor/README.md) | opening a scene, moving its objects, editing camera paths |
+| [A board](docs/board/README.md) | the live view of a board, recording its frames, replaying a recording |
 | [Rendering from the command line](docs/render/README.md) | frames, videos, A \| B compares |
-| [Reference](docs/reference/README.md) | every window, menu, shortcut, asset kind, setting and flag |
+| [Reference](docs/reference/README.md) | every window, menu, shortcut, asset kind, setting and flag, and a board's live view |
 | [Developing Loupe](docs/development/README.md) | the architecture, the tests, recipes, the standards, releases |
 
 ## License
@@ -63,3 +65,5 @@ The icons are [Lucide](https://lucide.dev)'s, under the
 [ISC License](assets/fonts/LUCIDE-LICENSE.txt), named through
 [IconFontCppHeaders](https://github.com/juliettef/IconFontCppHeaders)
 (zlib, [its licence](third_party/IconFontCppHeaders/licence.txt)).
+The braille patterns the wait spinner draws are DejaVu Sans's, cut down to
+U+2800-28FF, under [DejaVu's licence](assets/fonts/DEJAVU-LICENSE.txt).

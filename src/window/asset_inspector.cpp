@@ -7,6 +7,7 @@
 
 #include "imgui.h"
 #include "paths.hpp"
+#include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"

@@ -1,3 +1,5 @@
 # Every text file is stored and checked out with LF, on every platform: the
 # gates compare generated files and formatting byte for byte.
 * text=auto eol=lf
+# Saved frame record streams, byte for byte.
+*.framerec binary

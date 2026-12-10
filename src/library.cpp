@@ -95,6 +95,11 @@ samples_dir(const Folders& folders) {
 }
 
 fs::path
+firmware_dir(const Folders& folders) {
+    return folders.exe_dir / LOUPE_FIRMWARE_DIR;
+}
+
+fs::path
 sample_for(const Folders& folders, const fs::path& scene) {
     const std::string id = scene_id(scene);
     std::error_code error;

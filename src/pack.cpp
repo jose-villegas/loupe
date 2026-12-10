@@ -1,6 +1,7 @@
 #include "pack.hpp"
 
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -14,6 +15,19 @@ namespace fs = std::filesystem;
 namespace loupe {
 
 namespace {
+
+// The file in a firmware_packs() folder naming the commit it was built for.
+constexpr const char FIRMWARE_STAMP[] = "built-for";
+// Where Loupe's build put its pin's firmware packs; empty when it built none.
+constexpr const char FIRMWARE_BUILT[] = LOUPE_FIRMWARE_BUILT;
+
+// True when `folder` holds the firmware packs of `commit`.
+bool
+built_for(const fs::path& folder, const std::string& commit) {
+    std::error_code error;
+    return !folder.empty() && fs::is_regular_file(folder / FIRMWARE_STAMP, error)
+           && read_text(folder / FIRMWARE_STAMP) == commit;
+}
 
 // `path`'s file name without `suffix`, or empty when it does not end in it.
 std::string
@@ -75,6 +89,29 @@ resolve_scene(const fs::path& path, std::string* why) {
         return std::nullopt;
     }
     return built_pack(path, id, why);
+}
+
+std::optional<fs::path>
+firmware_packs(const std::string& commit, const fs::path& shipped, std::string* why) {
+    for (const fs::path& made : {shipped, fs::path(FIRMWARE_BUILT)}) {
+        if (built_for(made, commit)) {
+            return made;
+        }
+    }
+    if (!pinned_tools()) {
+        *why = "this loupe carries no packs for autana " + commit + " and pins no autana checkout to build them";
+        return std::nullopt;
+    }
+    fs::path folder = pack_cache() / ("firmware-" + commit);
+    if (built_for(folder, commit)) {
+        return folder;
+    }
+    // The pin's own checkout, whatever project is open: these are the packs of `commit`.
+    if (!build_pack({.checkout = autana_dir(), .scene = {}, .folder = folder}, why)) {
+        return std::nullopt;
+    }
+    std::ofstream(folder / FIRMWARE_STAMP, std::ios::binary) << commit;
+    return folder;
 }
 
 } // namespace loupe

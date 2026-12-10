@@ -5,6 +5,8 @@ gives each step to the panels as a person's clicks, keys and typing, so what
 it shows is what that input does. It is built with `-DLOUPE_STORYBOARD=ON`, as
 the `default` preset is, and never for the downloads (the README's License).
 The pictures of the window in these docs are drawn this way ([Tests](Tests.md)).
+The window stays hidden, so a run never shows on the desktop or takes the
+focus, and it keeps its settings and recordings under `-o/config`, not yours.
 
 ```bash
 build/default/loupe-storyboard --recipe tests/stories/doc_shots/sponza.yaml -o shots --scale 1.5
@@ -15,11 +17,16 @@ build/default/loupe-storyboard --recipe tests/stories/doc_shots/sponza.yaml -o s
 | `--recipe RECIPE.yaml` | | the recipe to run; required |
 | `-o DIR` | `.` | where its pictures go |
 | `--scale S` | 1 | the panels' scale |
+| `--set NAME=VALUE` | | `${NAME}` in the recipe's steps; repeatable |
+| `--lock-token TOKEN` | | the board hold a live view records inside, as the command holding the board gives it |
+| `--console none\|keep` | `keep` | `none` gives up the storyboard's console first, as Loupe has none |
 
 A recipe is a YAML list of steps. Each step is a map of one `loupe.` key,
-its value the step's arguments, and an optional `name`; any other map is
-refused at its line before the run starts. A step that fails stops the run at
-its line, and `loupe-storyboard` exits 1.
+its value the step's arguments, an optional `name` and an optional `check`;
+any other map is refused at its line before the run starts. A step that fails
+stops the run at its line, saying what the window showed, and
+`loupe-storyboard` exits 1. A step that passes prints its line, its name and
+how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 
 ```yaml
 - name: The Sponza scene
@@ -40,9 +47,86 @@ its line, and `loupe-storyboard` exits 1.
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |
 | `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks |
 | `loupe.wait: N` | lets N ticks pass |
+| `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock |
+| `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold |
+| `loupe.autana: ARGS` or `{args: ARGS, until: REGEX, timeout_s: S}` | runs `autana ARGS`, the pinned autana (`third_party/autana`) that the board list and Record also run, never one on PATH, inside `--lock-token`'s lock when given; with `until`, again each second until what it printed matches, for S s (60 when left out). ARGS split at spaces, or a list of words. Its output goes to `autana-N.log` under `-o`, and a run that does not exit 0 fails the step |
+| `loupe.send: LINE` | sends LINE to the live board's console, as Freeze board sends `FREEZE`; fails without a live board |
+| `loupe.include: FILE` | the steps of the recipe FILE, relative to this one, in its place |
+| `loupe.keep: {NAME: FIELD}` | prints what the window shows for each `loupe.FIELD`, and makes it `${NAME}` in the steps after |
 | `loupe.clipboard: TEXT` | fails unless the clipboard contains TEXT, as the Console's Copy leaves it |
 | `loupe.clipboard: {toml: FILE, key: KEY}` | fails unless the clipboard holds exactly the value at KEY (`variants[0].triangles`) of the TOML file FILE, relative to the recipe, as a click on its Inspector row copies it; a file that changes needs no edit to the recipe |
 | `loupe.screenshot: OUT.png` or `{out: OUT.png, crop: PANEL}` | moves the mouse off the window, lets 4 ticks settle, and writes the window, or the panel PANEL names, under `-o` |
 
 Every tick stands for 1/30 s, whatever the machine, so a held key moves as far
 anywhere.
+
+## Checks
+
+A `check` is a list of comparisons over what the window shows, checked once
+the step has drawn; `loupe.wait` takes the same list. Each is one
+`loupe.FIELD` (its value unused, `~`) and one of `eq ne lt le gt ge match`:
+
+```yaml
+- name: The live view's first frame
+  loupe.wait: {until: [{loupe.phase: ~, eq: Shown}], timeout_s: 60}
+  check: [{loupe.screen: ~, eq: live}, {loupe.refusal: ~, eq: ""}]
+```
+
+| Field | Is |
+|---|---|
+| `screen` | `start`, `scene` or `live` |
+| `refusal` | what the start panel says did not open, empty when nothing |
+| `boards` | the boards listed, their serials joined by a space |
+| `busy` | each listed board a command holds: its serial, who holds it and when the pool expects it free |
+| `phase` | where a live view's wait stands: `Starting`, `Autana`, `Linked`, `Reading`, `Shown`, `Ended` or `Refused` |
+| `frames` | the live stream's frames so far; a saved recording's, for one opened |
+| `frame_age_s` | seconds since the live stream's last new frame |
+| `saving` | Record's state: `off`, `waiting` or `saving` |
+| `saved_frames` | the frames Record has written |
+| `recording` | the file Record writes, under `-o/config/recordings` |
+| `recording_bytes` | its size |
+| `listed_s` | the last board listing's wall time, in seconds |
+| `ready_s` | View pressed to the board's reservation readied |
+| `autana_s`, `linked_s`, `reading_s`, `shown_s` | from `autana record`'s start: its first line, the board's `FRAMEREC_BEGIN`, the first stream byte, the first frame |
+| `view_to_frame_s` | View pressed to the first frame |
+| `fps` | the live frames drawn per second, over `LiveMeter::RATE_SPAN` |
+| `latency_ms` | the live frames' waits to their draw, each from the arrival of the first byte of the read that completed it: a percentile of the latest ones, as `LiveMeter` sets |
+| `stall_limit_s` | how long the newest live frame may age: 1 s plus the largest frame's bytes at the rate they arrived in `LiveMeter::RATE_SPAN` up to the newest frame |
+| `stalled` | `true` once the newest live frame is older than `stall_limit_s` |
+| `since_press` | the live frames since a line was last sent to the board, by its controls or `loupe.send` |
+| `drawn` | a saved recording's frames drawn |
+| `checks_same`, `checks_differ` | of those, how many drew the same as the CHECK the stream holds, and how many differ |
+
+A number compares as a number; text by `eq`, `ne` and `match`, a regular
+expression found anywhere in it. A time not known yet fails every check.
+
+## A board's live view
+
+`tests/stories/board/` drives a board as a hand test would, so it runs
+inside a command's hold on the board, such as a script's, given with
+`--lock-token`, and with the board's development firmware built from the
+autana Loupe pins. `run.sh` runs `live.yaml` on every scene the board's
+render_lab lists, then `switch.yaml` from the first scene to the second:
+
+```bash
+tests/stories/board/run.sh build/default/loupe-storyboard <serial> TOKEN board
+```
+
+| Recipe | Steps |
+|---|---|
+| `live.yaml` | lists the boards, views one live, records, freezes it (the frames stop), steps it (one frame), resumes it, stops the recording, goes back to the scenes once the stream has drained, then reopens the recording, draws every frame and seeks back |
+| `switch.yaml` | records across a scene switch sent through the live view's console, leaves the board frozen and sees it live again, then reopens the recording and draws every frame |
+
+Each speed has a ceiling, a variable at the top of `run.sh` that the
+environment can override:
+
+| Ceiling | Holds |
+|---|---|
+| `LIST_S` | `listed_s`, the board listing's wall time |
+| `FIRST_FRAME_S` | `view_to_frame_s`, View pressed to the first frame |
+| `MIN_FPS` | the least `fps` the live view may draw |
+| `LATENCY_MS` | `latency_ms`, a frame's wait from its bytes to its draw |
+
+`--console none` gives up the storyboard's console first, as Loupe, a GUI
+program, has none. On Windows the board's `autana record` would then open a
+console window of its own unless Loupe starts it without one.

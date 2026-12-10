@@ -2,8 +2,8 @@
 
 Every part of Loupe a person meets: one page per window, and one table per kind
 of thing. The task pages ([editor](../editor/README.md),
-[render](../render/README.md)) say how to get something done and link here for
-the details.
+[render](../render/README.md), [board](../board/README.md)) say how to get
+something done and link here for the details.
 
 ## Windows
 
@@ -25,6 +25,7 @@ the details.
 | [Menus](Menus.md) | every menu bar item |
 | [Shortcuts](Shortcuts.md) | every key and mouse gesture |
 | [Asset kinds](Asset-Kinds.md) | every kind of file the Project panel names |
+| [Boards](Boards.md) | the board list, a live view's lines, and a recording replayed |
 | [Import settings](Import-Settings.md) | what the Inspector shows for a mesh import or its source |
 | [Settings](Settings.md) | the settings folder's files, `settings.txt`, `loupe.project.toml` |
 | [Command line](Command-Line.md) | every `loupe` flag |

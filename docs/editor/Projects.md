@@ -37,8 +37,8 @@ The Project panel shows each root as a folder tree, each file with its
 
 A click selects a file and the [Inspector](../reference/windows/Inspector.md)
 shows it; for a mesh import or its source, that is its
-[import settings](../reference/Import-Settings.md). A double-click on a scene or a
-pack opens it, the project staying open.
+[import settings](../reference/Import-Settings.md). A double-click on a scene, a
+pack or a recording opens it, the project staying open.
 
 The panel follows the disk; a root holding a whole drive is slow to follow.
 

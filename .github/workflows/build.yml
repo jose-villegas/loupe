@@ -90,7 +90,8 @@ jobs:
           # NSIS 3.13
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/nsis.zip" https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip
           echo "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8  $RUNNER_TEMP/nsis.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/nsis.zip" -d "$RUNNER_TEMP"
+          # 7-Zip ships on every windows-latest image; unzip is missing from some.
+          7z x -y -bd -o"$RUNNER_TEMP" "$RUNNER_TEMP/nsis.zip" > /dev/null
           cygpath -w "$RUNNER_TEMP/nsis-3.13" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/nsis-3.13/makensis.exe" -VERSION
       # The downloads: optimized, the pack tool found at run time, every autana

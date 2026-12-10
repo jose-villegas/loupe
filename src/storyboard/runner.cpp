@@ -9,24 +9,30 @@
 #include <array>
 #include <cctype>
 #include <cfloat>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <format>
+#include <future>
 #include <memory>
+#include <regex>
 #include <string_view>
 #include <system_error>
 #include <utility>
 #include <variant>
 
+#include "board/boards.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "imgui_te_context.h"
 #include "imgui_te_coroutine.h"
 #include "imgui_te_engine.h"
 #include "paths.hpp"
+#include "process.hpp"
 #include "project/import_read.hpp"
+#include "storyboard/check.hpp"
 #include "update/update.hpp"
 #include "version.hpp"
 
@@ -36,9 +42,17 @@ namespace {
 
 constexpr const char OPEN[] = "loupe.open";
 constexpr const char SCREENSHOT[] = "loupe.screenshot";
+constexpr const char WAIT[] = "loupe.wait";
+constexpr const char AUTANA[] = "loupe.autana";
+// How long loupe.autana tries again for its `until` when the step gives no timeout_s.
+constexpr int AUTANA_UNTIL_S = 60;
+// How long loupe.autana waits between tries.
+constexpr auto AUTANA_AGAIN = std::chrono::seconds(1);
 constexpr const char CLIPBOARD[] = "loupe.clipboard";
 // About on the copy whose settings folder it names, as a main build would show it.
 constexpr const char UPDATE_COPY[] = "loupe.update_copy";
+constexpr const char SEND[] = "loupe.send";
+constexpr const char KEEP[] = "loupe.keep";
 // That copy's build: the same in every picture, whatever this build is.
 const BuildId STORY_BUILD = {.version = "0.1.0",
                              .commit = "1a2b3c4d5",
@@ -147,61 +161,51 @@ struct InputStep {
     bool (*run)(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
 };
 
-bool
-wait(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    const std::optional<int> ticks = count(value, 1);
-    if (!ticks) {
-        *why = "loupe.wait needs a number of ticks";
-        return false;
-    }
-    ctx->Yield(*ticks);
-    return true;
-}
-
-// The item a click, check or uncheck names; empty, with `why` set, for none.
+// The item a click, check or uncheck names; empty, with `why` set, for none
+// or a disabled one: a person's click there does nothing either.
 std::string
-item_ref(const nlohmann::json& value, std::string* why) {
+item_ref(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     if (!value.is_string() || value.get<std::string>().empty()) {
         *why = "the step needs an item, such as //Outliner/tour";
         return "";
     }
-    return value.get<std::string>();
+    std::string ref = value.get<std::string>();
+    if ((ctx->ItemInfo(ref.c_str()).ItemFlags & ImGuiItemFlags_Disabled) != 0) {
+        *why = std::format("{} is disabled", ref);
+        return "";
+    }
+    return ref;
+}
+
+// Does `act` to the item `value` names; false, with `why` set, for none or a disabled one.
+template <typename Act>
+bool
+on_item(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why, Act act) {
+    const std::string ref = item_ref(ctx, value, why);
+    if (!ref.empty()) {
+        act(ref.c_str());
+    }
+    return !ref.empty();
 }
 
 bool
 click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    const std::string ref = item_ref(value, why);
-    if (!ref.empty()) {
-        ctx->ItemClick(ref.c_str());
-    }
-    return !ref.empty();
+    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemClick(ref); });
 }
 
 bool
 double_click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    const std::string ref = item_ref(value, why);
-    if (!ref.empty()) {
-        ctx->ItemDoubleClick(ref.c_str());
-    }
-    return !ref.empty();
+    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemDoubleClick(ref); });
 }
 
 bool
 check(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    const std::string ref = item_ref(value, why);
-    if (!ref.empty()) {
-        ctx->ItemCheck(ref.c_str());
-    }
-    return !ref.empty();
+    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemCheck(ref); });
 }
 
 bool
 uncheck(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    const std::string ref = item_ref(value, why);
-    if (!ref.empty()) {
-        ctx->ItemUncheck(ref.c_str());
-    }
-    return !ref.empty();
+    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemUncheck(ref); });
 }
 
 bool
@@ -263,16 +267,41 @@ clipboard_holds(const std::string& wanted, bool exact, std::string* why) {
 }
 
 constexpr std::array INPUT_STEPS = {
-    InputStep{.key = "loupe.wait", .run = wait},   InputStep{.key = "loupe.click", .run = click},
-    InputStep{.key = "loupe.check", .run = check}, InputStep{.key = "loupe.uncheck", .run = uncheck},
-    InputStep{.key = "loupe.input", .run = input}, InputStep{.key = "loupe.key", .run = key},
-    InputStep{.key = "loupe.hold", .run = hold},   InputStep{.key = "loupe.double_click", .run = double_click},
+    InputStep{.key = "loupe.click", .run = click},
+    InputStep{.key = "loupe.check", .run = check},
+    InputStep{.key = "loupe.uncheck", .run = uncheck},
+    InputStep{.key = "loupe.input", .run = input},
+    InputStep{.key = "loupe.key", .run = key},
+    InputStep{.key = "loupe.hold", .run = hold},
+    InputStep{.key = "loupe.double_click", .run = double_click},
 };
+
+// Ticks for `span` by the wall clock.
+void
+ticking_for(ImGuiTestContext* ctx, std::chrono::steady_clock::duration span) {
+    const auto end = std::chrono::steady_clock::now() + span;
+    while (std::chrono::steady_clock::now() < end) {
+        ctx->Yield();
+    }
+}
+
+// Runs `command` with its output in `log` while the window ticks on; whether
+// it exited 0.
+bool
+ticking_through(ImGuiTestContext* ctx, const std::vector<std::string>& command, const std::filesystem::path& log) {
+    std::future<bool> run = std::async(std::launch::async, [&command, &log] { return run_logged(command, log); });
+    while (run.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+        ctx->Yield();
+    }
+    return run.get();
+}
 
 } // namespace
 
-Runner::Runner(Recipe recipe, std::filesystem::path out_dir)
-    : recipe_(std::move(recipe)), out_dir_(std::move(out_dir)) {}
+Runner::Runner(Recipe recipe, std::filesystem::path out_dir, std::map<std::string, std::string> names,
+               std::string lock_token)
+    : recipe_(std::move(recipe)), out_dir_(std::move(out_dir)), names_(std::move(names)),
+      lock_token_(std::move(lock_token)) {}
 
 // After ImGui's own context is gone (run_scripted's window), as the engine asks.
 Runner::~Runner() {
@@ -318,6 +347,8 @@ Runner::before_tick() {
             ask.open = *open;
         } else if (const update::Copy* copy = std::get_if<update::Copy>(&*pending_)) {
             ask.update_copy = *copy;
+        } else if (const Line* line = std::get_if<Line>(&*pending_)) {
+            ask.send = line->text;
         } else {
             ask.picture = true;
         }
@@ -330,6 +361,7 @@ Runner::before_tick() {
 void
 Runner::after_tick(const Ask& asked, Outcome outcome) {
     ImGuiTestEngine_PostSwap(engine_);
+    observed_ = std::move(outcome.observed);
     if (asked.open) {
         pending_why_ = outcome.opened ? "" : "the scene did not open, as said above";
         pending_.reset();
@@ -337,6 +369,11 @@ Runner::after_tick(const Ask& asked, Outcome outcome) {
     }
     if (asked.update_copy) {
         pending_why_.clear();
+        pending_.reset();
+        return;
+    }
+    if (asked.send) {
+        pending_why_ = outcome.sent ? "" : "no live board took the line";
         pending_.reset();
         return;
     }
@@ -366,46 +403,162 @@ Runner::stop() {
 void
 Runner::run_steps(ImGuiTestContext* ctx) {
     Runner& self = *static_cast<Runner*>(ctx->Test->UserData);
-    const std::string recipe = utf8(self.recipe_.path);
     for (const Item& item : self.recipe_.steps) {
+        const std::string recipe = utf8(item.file);
         std::string why;
+        const auto began = std::chrono::steady_clock::now();
         if (!self.step(ctx, item, &why) || ctx->IsError()) {
             std::fprintf(stderr, "loupe-storyboard: %s:%d: %s: %s\n", recipe.c_str(), item.line, item.label().c_str(),
                          why.empty() ? "failed, as the test engine says above" : why.c_str());
             self.ok_ = false;
             return;
         }
+        const std::chrono::duration<double> took = std::chrono::steady_clock::now() - began;
+        std::printf("loupe-storyboard: %s:%d: %s: %.3f s\n", recipe.c_str(), item.line, item.label().c_str(),
+                    took.count());
     }
 }
 
 bool
 Runner::step(ImGuiTestContext* ctx, const Item& item, std::string* why) {
-    const nlohmann::json& value = item.raw[item.key];
-    if (item.key == OPEN) {
-        return open(ctx, value, why);
-    }
-    if (item.key == SCREENSHOT) {
-        return screenshot(ctx, value, why);
-    }
-    if (item.key == UPDATE_COPY) {
-        return update_copy(ctx, value, why);
-    }
-    if (item.key == CLIPBOARD) {
-        return clipboard(value, why);
-    }
-    const auto* found = std::ranges::find(INPUT_STEPS, item.key, &InputStep::key);
-    if (found == INPUT_STEPS.end()) {
-        *why = std::format("no step {}", item.key);
+    const std::optional<nlohmann::json> raw = substituted(item.raw, names_, why);
+    if (!raw) {
         return false;
     }
-    return found->run(ctx, value, why);
+    const nlohmann::json& value = (*raw)[item.key];
+    bool ran = false;
+    if (item.key == OPEN) {
+        ran = open(ctx, value, why);
+    } else if (item.key == SCREENSHOT) {
+        ran = screenshot(ctx, value, why);
+    } else if (item.key == UPDATE_COPY) {
+        ran = update_copy(ctx, value, why);
+    } else if (item.key == WAIT) {
+        ran = wait(ctx, value, why);
+    } else if (item.key == AUTANA) {
+        ran = autana(ctx, value, why);
+    } else if (item.key == SEND) {
+        ran = send(ctx, value, why);
+    } else if (item.key == KEEP) {
+        ran = keep(value, why);
+    } else if (item.key == CLIPBOARD) {
+        ran = clipboard(ctx, value, why);
+    } else if (const auto* found = std::ranges::find(INPUT_STEPS, item.key, &InputStep::key);
+               found != INPUT_STEPS.end()) {
+        ran = found->run(ctx, value, why);
+    } else {
+        *why = std::format("no step {}", item.key);
+    }
+    if (ran && raw->contains(CHECK_KEY)) {
+        // The window has drawn what the step did.
+        ctx->Yield();
+        ran = checks_hold(observed_, (*raw)[CHECK_KEY], why);
+        if (!ran) {
+            *why += "; seen " + observed_fields(observed_).dump();
+        }
+    }
+    return ran;
+}
+
+// N ticks; {until: CHECKS, timeout_s: S}, the checks holding within S s; or
+// {while: CHECKS, for_s: S}, the checks holding on every tick for S s.
+bool
+Runner::wait(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    if (!value.is_object()) {
+        const std::optional<int> ticks = count(value, 1);
+        if (!ticks) {
+            *why = "loupe.wait needs a number of ticks, {until: CHECKS, timeout_s: S} or {while: CHECKS, for_s: S}";
+            return false;
+        }
+        ctx->Yield(*ticks);
+        return true;
+    }
+    const bool until = value.contains("until");
+    const char* checks_key = until ? "until" : "while";
+    const char* seconds_key = until ? "timeout_s" : "for_s";
+    const std::optional<int> seconds = count(value.value(seconds_key, nlohmann::json()), 1);
+    if (!value.contains(checks_key) || !seconds) {
+        *why = std::format("loupe.wait {{{}: CHECKS}} needs {}: S, whole seconds", checks_key, seconds_key);
+        return false;
+    }
+    return watch(ctx, value[checks_key], until, *seconds, why);
+}
+
+bool
+Runner::watch(ImGuiTestContext* ctx, const nlohmann::json& checks, bool until, int seconds, std::string* why) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    for (;;) {
+        ctx->Yield();
+        std::string failed;
+        const bool hold = checks_hold(observed_, checks, &failed);
+        if (hold == until) {
+            if (!until) {
+                *why = std::format("stopped holding before {} s: {}; seen {}", seconds, failed,
+                                   observed_fields(observed_).dump());
+            }
+            return until;
+        }
+        if (std::chrono::steady_clock::now() >= end) {
+            if (until) {
+                *why = std::format("not within {} s: {}; seen {}", seconds, failed, observed_fields(observed_).dump());
+            }
+            return !until;
+        }
+        if (ctx->IsError()) {
+            *why = "the run stopped first";
+            return false;
+        }
+    }
+}
+
+// ARGS, split at white space, or a list of words; or {args: ARGS, until:
+// REGEX, timeout_s: S}, run again each AUTANA_AGAIN until what it printed
+// matches. Each run's output goes to autana-N.log under -o; a run that does
+// not exit 0 fails the step.
+bool
+Runner::autana(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const nlohmann::json args = value.is_object() ? value.value("args", nlohmann::json()) : value;
+    std::vector<std::string> words = open_words(args);
+    if (words.empty()) {
+        *why = "loupe.autana needs autana's arguments, or {args: ARGS, until: REGEX, timeout_s: S}";
+        return false;
+    }
+    if (!lock_token_.empty()) {
+        words.insert(words.begin(), {"--lock-token", lock_token_});
+    }
+    const std::vector<std::string> command = autana_command(words);
+    const std::string until = member(value, "until");
+    const std::optional<int> timeout =
+        value.is_object() && value.contains("timeout_s") ? count(value["timeout_s"], 1) : AUTANA_UNTIL_S;
+    if (!timeout) {
+        *why = "loupe.autana's timeout_s is whole seconds";
+        return false;
+    }
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(*timeout);
+    std::error_code error;
+    std::filesystem::create_directories(out_dir_, error);
+    for (;;) {
+        const std::filesystem::path log = out_dir_ / std::format("autana-{:02}.log", ++autana_runs_);
+        if (!ticking_through(ctx, command, log)) {
+            *why = std::format("autana {} did not exit 0; its output is in {}", args.dump(), utf8(log));
+            return false;
+        }
+        if (until.empty() || std::regex_search(read_text(log), std::regex(until))) {
+            return true;
+        }
+        if (std::chrono::steady_clock::now() >= end) {
+            *why = std::format("autana {} never printed {}; its last output is in {}", args.dump(), until, utf8(log));
+            return false;
+        }
+        ticking_for(ctx, AUTANA_AGAIN);
+    }
 }
 
 // The text itself, anywhere in what the clipboard holds, or {toml: FILE, key: KEY}:
 // exactly the value at KEY of the TOML file FILE, relative to the recipe, as a
 // click on its row copies it.
 bool
-Runner::clipboard(const nlohmann::json& value, std::string* why) const {
+Runner::clipboard(ImGuiTestContext* /*ctx*/, const nlohmann::json& value, std::string* why) {
     if (value.is_object()) {
         const std::string file = member(value, "toml");
         const std::string key = member(value, "key");
@@ -475,8 +628,38 @@ Runner::update_copy(ImGuiTestContext* ctx, const nlohmann::json& value, std::str
     return why->empty();
 }
 
+bool
+Runner::send(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    if (!value.is_string() || value.get<std::string>().empty()) {
+        *why = "loupe.send takes the console line to send";
+        return false;
+    }
+    *why = request(ctx, Line{.text = value.get<std::string>()});
+    return why->empty();
+}
+
+bool
+Runner::keep(const nlohmann::json& value, std::string* why) {
+    if (!value.is_object() || value.empty()) {
+        *why = "loupe.keep takes {NAME: FIELD, ...}";
+        return false;
+    }
+    const nlohmann::json fields = observed_fields(observed_);
+    for (const auto& [name, field] : value.items()) {
+        const std::string wanted = field.is_string() ? field.get<std::string>() : "";
+        if (!fields.contains(wanted)) {
+            *why = std::format("nothing observed is called loupe.{}", wanted);
+            return false;
+        }
+        const nlohmann::json& seen = fields[wanted];
+        names_[name] = seen.is_string() ? seen.get<std::string>() : seen.dump();
+        std::printf("loupe-storyboard: %s = %s (loupe.%s)\n", name.c_str(), names_[name].c_str(), wanted.c_str());
+    }
+    return true;
+}
+
 std::string
-Runner::request(ImGuiTestContext* ctx, std::variant<Options, Shot, update::Copy> request) {
+Runner::request(ImGuiTestContext* ctx, Request request) {
     pending_ = std::move(request);
     pending_why_.clear();
     while (pending_ && !ctx->IsError()) {
