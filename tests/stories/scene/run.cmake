@@ -33,7 +33,8 @@ set(DRAG_PX 100)
 # least. Pegged from 5 CI runs on Linux with lavapipe, the one place it runs:
 # the worst first_frame_s times 1.5 (from 6 earlier runs), and the most
 # draw_ms ratio times 1.05, the most that still fails a scene drawn 20% slower
-# in every one of the 5. Building the pack is autana's build_pack.py, measured
+# in every one of the 5. Every scene slowing alike leaves the ratios as they
+# were: only MIN_FPS would see that. Building the pack is autana's build_pack.py, measured
 # (pack_s) but not held. A scene with no row is run and measured, then fails:
 # add its row from the measured.txt CI prints.
 set(CEILINGS
@@ -60,24 +61,24 @@ endif()
 list(JOIN scenes " " listed)
 message("scenes: ${listed}")
 
+# Each CEILINGS row as first_frame_s_<scene> and ceiling_<scene>.
+foreach(row IN LISTS CEILINGS)
+    separate_arguments(row)
+    list(GET row 0 name)
+    list(GET row 1 first_frame_s_${name})
+    list(GET row 2 ceiling_${name})
+endforeach()
+
 set(failed "")
 file(WRITE "${OUT}/measured.txt" "recipe scene PACK_S FIRST_FRAME FPS DRAW_MS MOVED_DIAG TURNED_RAD\n")
 # Runs RECIPE on SCENE (its path under launcher/demo), given as the recipe takes it.
 function(run recipe scene given)
     get_filename_component(name "${scene}" NAME_WE)
-    # Ungated until its row is found, so a scene with none is still measured.
+    # Ungated with no row, so a scene with none is still measured.
     set(first_frame_s 1e9)
-    set(pegged FALSE)
-    foreach(row IN LISTS CEILINGS)
-        separate_arguments(row)
-        list(GET row 0 named)
-        if(named STREQUAL name)
-            list(GET row 1 first_frame_s)
-            list(GET row 2 ratio)
-            set(ratio_${name} "${ratio}" PARENT_SCOPE)
-            set(pegged TRUE)
-        endif()
-    endforeach()
+    if(DEFINED first_frame_s_${name})
+        set(first_frame_s "${first_frame_s_${name}}")
+    endif()
     set(log "${OUT}/${recipe}-${name}.log")
     execute_process(
         COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${recipe}.yaml" -o "${OUT}/${recipe}-${name}"
@@ -99,16 +100,17 @@ function(run recipe scene given)
         endif()
     endforeach()
     file(APPEND "${OUT}/measured.txt" "${row}\n")
-    if(NOT pegged)
+    if(NOT DEFINED ceiling_${name})
         message("${row}: FAILED: no row in CEILINGS; add one from measured.txt")
-        set(failed "${failed};${recipe} ${scene}" PARENT_SCOPE)
+        list(APPEND failed "${recipe} ${scene}")
     elseif(status EQUAL 0 AND NOT out MATCHES "Validation Error")
         message("${row}: passed")
     else()
         string(REGEX MATCH "loupe-storyboard: [^\n]*: [^\n]*: [^0-9][^\n]*" why "${out}")
         message("${row}: FAILED (exit ${status}) ${why}; see ${log}")
-        set(failed "${failed};${recipe} ${scene}" PARENT_SCOPE)
+        list(APPEND failed "${recipe} ${scene}")
     endif()
+    set(failed "${failed}" PARENT_SCOPE)
 endfunction()
 
 foreach(scene IN LISTS scenes)
@@ -133,7 +135,7 @@ foreach(scene IN LISTS scenes)
     if(name STREQUAL REFERENCE)
         set(reference "${REFERENCE_OF_REFERENCE}")
     endif()
-    if(NOT DEFINED draw_${name} OR NOT DEFINED ratio_${name})
+    if(NOT DEFINED draw_${name} OR NOT DEFINED ceiling_${name})
         continue() # its flight failed or it has no row, already said
     endif()
     if(NOT DEFINED draw_${reference})
@@ -143,7 +145,7 @@ foreach(scene IN LISTS scenes)
     endif()
     milli("${draw_${name}}" drawn)
     milli("${draw_${reference}}" against)
-    milli("${ratio_${name}}" ceiling)
+    milli("${ceiling_${name}}" ceiling)
     math(EXPR ratio "${drawn} * 1000 / ${against}")
     file(APPEND "${OUT}/measured.txt" "${name} ${reference} ${ratio} ${ceiling}\n")
     if(ratio GREATER ceiling)

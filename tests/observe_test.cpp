@@ -57,8 +57,10 @@ main(int argc, char** argv) {
     bool ok = check(!frames->can_observe(), "shaded cannot observe");
     ok &= check(frames->set_view(view_named(VIEW)) && frames->can_observe(), "the cull view can observe");
 
+    ok &= check((frames->drawn() == 0) == (frames->draw_ms() == 0.0), "a draw time once a frame is drawn, none before");
     loupe::test::Straight straight;
     ok &= loupe::test::step_straight(*frames, STRAIGHT_TO, {}, &straight);
+    ok &= check(frames->draw_ms() > 0.0, "frames drawn take time to draw");
     ok &= frames->seek(OBSERVED);
     const std::optional<transformf_t> start = frames->observer_pose();
     ok &= check(start.has_value(), "the observer has a pose to start from");

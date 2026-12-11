@@ -4,7 +4,6 @@
 #include <chrono>
 #include <climits>
 #include <cstdlib>
-#include <deque>
 #include <filesystem>
 #include <format>
 #include <iterator>
@@ -15,6 +14,7 @@
 #include <vector>
 
 #include "engine/autana.hpp"
+#include "engine/latest_mean.hpp"
 #include "log/log.hpp"
 #include "pack.hpp"
 #include "paths.hpp"
@@ -40,8 +40,8 @@ struct Frames::State {
     // While observing or placing: the state before drawing the shown frame,
     // apart from the kept checkpoints, which thinning may drop.
     render_host_checkpoint_t* held = nullptr;
-    int64_t drawn = 0;           // engine frames, replays included
-    std::deque<double> draws_ms; // the latest DRAW_SPAN engine frames' draw times
+    int64_t drawn = 0;                      // engine frames, replays included
+    LatestMean draws_ms{Frames::DRAW_SPAN}; // the latest engine frames' draw times
 
     // Draws one engine frame `step_ms` on, counted and timed.
     void
@@ -49,10 +49,7 @@ struct Frames::State {
         const input_t input = {};
         const auto began = std::chrono::steady_clock::now();
         render_host_step(step_ms, &input);
-        draws_ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
-        if (draws_ms.size() > Frames::DRAW_SPAN) {
-            draws_ms.pop_front();
-        }
+        draws_ms.add(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         drawn++;
     }
 
@@ -680,12 +677,7 @@ Frames::drawn() const {
 
 double
 Frames::draw_ms() const {
-    const std::deque<double>& draws = state_->draws_ms;
-    double sum = 0.0;
-    for (const double ms : draws) {
-        sum += ms;
-    }
-    return draws.empty() ? 0.0 : sum / static_cast<double>(draws.size());
+    return state_->draws_ms.mean();
 }
 
 void

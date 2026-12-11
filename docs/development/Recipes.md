@@ -137,7 +137,7 @@ at the wrong speed fails:
 | `TURN_RAD_PER_PX` | a drag turns the camera this many radians a pixel: `turn_rad_per_px` |
 | `TOLERANCE` | the share of each a flight may be off by |
 | `CEILINGS` | a row per scene: its name, the most `first_frame_s`, and the most its `draw_ms` may be over its reference's in the same run, pegged on Linux CI; a scene with no row fails |
-| `REFERENCE`, `REFERENCE_OF_REFERENCE` | the scene every other scene's `draw_ms` is held against, and the one it is: the runner's speed cancels out in the ratio, while `fps` is capped by the present's pace |
+| `REFERENCE`, `REFERENCE_OF_REFERENCE` | the scene every other scene's `draw_ms` is held against, and the one it is: the runner's speed cancels out in the ratio, while `fps` is capped by the present's pace. Every scene slowing alike leaves the ratios as they were, so this is no absolute guard |
 | `MIN_FPS` | a floor below which a scene has stalled |
 
 ## A board's live view
