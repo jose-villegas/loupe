@@ -26,10 +26,11 @@ set(DRAG_PX 100)
 
 # Each scene's ceilings: the seconds from its pack built to its first frame
 # (first_frame_s), and the fewest engine frames a second while it flies (fps).
-# Pegged from 5 CI runs (Linux, lavapipe): the worst first_frame_s times 1.25
-# and the worst fps times 0.75, as one runner was a third slower than another.
-# Building the pack is autana's build_pack.py, measured (pack_s) but not held.
-# A scene with no row is held to the loosest row, and said so.
+# Pegged from 5 CI runs on Linux with lavapipe, the one place it runs: the
+# worst first_frame_s times 1.25 and the worst fps times 0.75, as one runner
+# was a third slower than another. Building the pack is autana's
+# build_pack.py, measured (pack_s) but not held. A scene with no row is run
+# and measured, then fails: add its row from the measured.txt CI prints.
 set(CEILINGS
     "bistro 1.30 23"
     "butterfly 0.65 24"
@@ -50,28 +51,14 @@ endif()
 list(JOIN scenes " " listed)
 message("scenes: ${listed}")
 
-# The loosest row, for a scene with none.
-set(loosest_frame 0)
-set(loosest_fps 0)
-foreach(row IN LISTS CEILINGS)
-    separate_arguments(row)
-    list(GET row 1 frame)
-    list(GET row 2 fps)
-    if(frame GREATER loosest_frame)
-        set(loosest_frame ${frame})
-    endif()
-    if(loosest_fps EQUAL 0 OR fps LESS loosest_fps)
-        set(loosest_fps ${fps})
-    endif()
-endforeach()
-
 set(failed "")
 file(WRITE "${OUT}/measured.txt" "recipe scene PACK_S FIRST_FRAME FPS MOVED_DIAG TURNED_RAD\n")
 # Runs RECIPE on SCENE (its path under launcher/demo), given as the recipe takes it.
 function(run recipe scene given)
     get_filename_component(name "${scene}" NAME_WE)
-    set(first_frame_s ${loosest_frame})
-    set(min_fps ${loosest_fps})
+    # Ungated until its row is found, so a scene with none is still measured.
+    set(first_frame_s 1e9)
+    set(min_fps 0)
     set(pegged FALSE)
     foreach(row IN LISTS CEILINGS)
         separate_arguments(row)
@@ -82,9 +69,6 @@ function(run recipe scene given)
             set(pegged TRUE)
         endif()
     endforeach()
-    if(NOT pegged)
-        message("${recipe} ${scene}: no row in CEILINGS, held to the loosest: ${first_frame_s} s, ${min_fps} fps")
-    endif()
     set(log "${OUT}/${recipe}-${name}.log")
     execute_process(
         COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${recipe}.yaml" -o "${OUT}/${recipe}-${name}"
@@ -103,7 +87,10 @@ function(run recipe scene given)
         endif()
     endforeach()
     file(APPEND "${OUT}/measured.txt" "${row}\n")
-    if(status EQUAL 0 AND NOT out MATCHES "Validation Error")
+    if(NOT pegged)
+        message("${row}: FAILED: no row in CEILINGS; add one from measured.txt")
+        set(failed "${failed};${recipe} ${scene}" PARENT_SCOPE)
+    elseif(status EQUAL 0 AND NOT out MATCHES "Validation Error")
         message("${row}: passed")
     else()
         string(REGEX MATCH "loupe-storyboard: [^\n]*: [^\n]*: [^0-9][^\n]*" why "${out}")

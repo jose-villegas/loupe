@@ -135,7 +135,7 @@ at the wrong speed fails:
 | `CROSSING_S` | a flight starts at the speed that crosses the scene's box in this many seconds: `crossing_s` |
 | `TURN_RAD_PER_PX` | a drag turns the camera this many radians a pixel: `turn_rad_per_px` |
 | `TOLERANCE` | the share of each a flight may be off by |
-| `CEILINGS` | a row per scene: its name, the most `first_frame_s` and the fewest `fps` while it flies; a scene with no row is held to the loosest |
+| `CEILINGS` | a row per scene: its name, the most `first_frame_s` and the fewest `fps` while it flies, pegged on Linux CI; a scene with no row fails |
 
 ## A board's live view
 

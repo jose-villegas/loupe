@@ -207,8 +207,7 @@ struct Shown {
     std::chrono::steady_clock::time_point asked_at;
     std::optional<double> open_s;
 
-    Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened,
-          std::chrono::steady_clock::time_point asked = std::chrono::steady_clock::now())
+    Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened, std::chrono::steady_clock::time_point asked)
         : frames(std::move(opened)), texture(gpu, frames->frame()),
           views(frames->has_views() ? debug_views() : std::vector<DebugView>{}), asked_at(asked) {}
 };
@@ -1268,7 +1267,8 @@ Window::attach(const window::Reserved& reserved) {
     }
     refusal_.clear();
     gpu_.set_title(std::format("{}: {} (live)", TITLE, board));
-    shown_.emplace(gpu_, std::move(frames));
+    // A live view has no open_s: its waits are timed from autana record.
+    shown_.emplace(gpu_, std::move(frames), std::chrono::steady_clock::now());
     shown_->link = std::move(link);
     shown_->board = board;
     const auto listed = std::ranges::find(attach_.list.boards, board, &Board::id);
