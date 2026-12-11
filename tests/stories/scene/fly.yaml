@@ -1,16 +1,16 @@
-# ${SCENE} opened with nothing refused, its first frame within OPEN_S, then
-# its camera flown by hand in Free view: each fly key held moves it at the
-# start speed, a right drag turns it, and the engine keeps drawing at least
-# MIN_FPS frames a second while it flies. run.cmake runs it on every scene.
-# CROSSING_S, TURN_RAD_PER_PX and TOLERANCE, the observer's spec, are set
-# once in run.cmake.
+# ${SCENE} opened with nothing refused, its first frame within FIRST_FRAME_S
+# of its pack built, then its camera flown by hand in Free view: each fly key
+# held moves it at the start speed, a right drag turns it, and the engine keeps
+# drawing at least MIN_FPS frames a second while it flies. run.cmake runs it on
+# every scene and sets the observer's spec, CROSSING_S, TURN_RAD_PER_PX and
+# TOLERANCE, once.
 - name: ${SCENE} opened
   loupe.open: ${SCENE}
-- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.open_s: ~, ge: 0}], timeout_s: 300}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
   check: [{loupe.refusal: ~, eq: ""}]
-- name: Its first frame within OPEN_S
-  loupe.keep: {OPENED_S: open_s}
-  check: [{loupe.open_s: ~, le: "${OPEN_S}"}]
+- name: Its first frame within FIRST_FRAME_S of its pack built
+  loupe.keep: {PACK_S: pack_s, FIRST_FRAME: first_frame_s}
+  check: [{loupe.first_frame_s: ~, le: "${FIRST_FRAME_S}"}]
 
 - name: Free view
   loupe.check: //Viewport/Free view

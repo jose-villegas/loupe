@@ -66,6 +66,9 @@ jobs:
         run: tools/ci/install-linux-packages.sh
       - name: Build and test
         run: cmake --workflow --preset default
+      - name: What the scene recipe measured
+        if: ${{ always() && runner.os == 'Linux' }}
+        run: cat build/default/tests/scene_fly/measured.txt || true
       - name: Redraw the doc pictures
         if: ${{ runner.os == 'Linux' && inputs.autana-ref != '' }}
         run: cmake --build build/default --target doc_shots

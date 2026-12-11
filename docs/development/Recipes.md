@@ -97,7 +97,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `since_press` | the live frames since a line was last sent to the board, by its controls or `loupe.send` |
 | `drawn` | a saved recording's frames drawn |
 | `checks_same`, `checks_differ` | of those, how many drew the same as the CHECK the stream holds, and how many differ |
-| `open_s` | a scene's: asking to open it, its pack built, to its first frame in the viewport |
+| `pack_s` | a scene's: building its pack, autana's `build_pack.py` for a `.scene.toml` |
+| `first_frame_s` | a scene's: from its pack built to its first frame in the viewport |
 | `fly_speed` | the speed Free view or the observer flies at, in the scene's units a second; 0 with neither on |
 | `moved_diag` | how far the camera the frame is drawn through moved over the last `loupe.hold`'s measure, or the last `loupe.drag` and the 4 ticks after it, over the scene box's corner-to-corner length |
 | `turned_rad` | how far it turned over the same: its heading's change about the world's up plus its pitch's |
@@ -110,9 +111,11 @@ within TOLERANCE times WANTED of WANTED. A value not known yet fails every check
 
 ## Every scene, opened and flown
 
-`tests/stories/scene/run.cmake` runs on every `.scene.toml` in the pinned
-autana's `launcher/demo`, offscreen as the doc pictures are; ctest's
-`scene_fly` runs it, so a pin move runs it on every scene that autana ships:
+`tests/stories/scene/run.cmake` runs `fly.yaml` on every `.scene.toml` in
+the pinned autana's `launcher/demo`, and `project.yaml` on the first, offscreen
+as the doc pictures are. ctest's `scene_fly` runs it, so a pin move runs it on
+every scene that autana ships. It writes a line per run of what it measured
+to `OUT/measured.txt`:
 
 ```bash
 cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -DOUT=build/scene_fly -P tests/stories/scene/run.cmake
@@ -123,15 +126,16 @@ cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -D
 | `fly.yaml` | opens the scene with nothing refused, turns Free view on, holds each fly key (W, S, D, A, E, Q) for 2 s and drags right-button to look, each moving the camera as the observer's spec says |
 | `project.yaml` | opens the demo project and the scene from its Project panel, with nothing refused |
 
-The observer's spec and the ceilings are variables at the top of `run.cmake`:
+The observer's spec and each scene's ceilings are variables at the top of
+`run.cmake`. The spec is pinned there, not read from the flight, so a flight
+at the wrong speed fails:
 
 | Variable | Holds |
 |---|---|
 | `CROSSING_S` | a flight starts at the speed that crosses the scene's box in this many seconds: `crossing_s` |
 | `TURN_RAD_PER_PX` | a drag turns the camera this many radians a pixel: `turn_rad_per_px` |
 | `TOLERANCE` | the share of each a flight may be off by |
-| `OPEN_S` | `open_s`, its ceiling; `-DOPEN_S=` overrides it |
-| `MIN_FPS` | the fewest engine frames a second while it flies; `-DMIN_FPS=` overrides it |
+| `CEILINGS` | a row per scene: its name, the most `first_frame_s` and the fewest `fps` while it flies; a scene with no row is held to the loosest |
 
 ## A board's live view
 

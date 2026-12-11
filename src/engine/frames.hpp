@@ -15,6 +15,7 @@
 
 #include "engine/pose.hpp"
 #include "options.hpp"
+#include "pack.hpp"
 
 namespace loupe {
 
@@ -51,8 +52,18 @@ class Frames {
     // autana restores no state from before frame 1.
     static constexpr int FIRST_SEEKABLE = 1;
 
+    // A scene's pack as resolve_scene() gave it, and the seconds that took: its build, for a .scene.toml.
+    struct BuiltPack {
+        ScenePack pack;
+        double seconds = 0.0;
+    };
+
     // The scene provider on `options`' scene, through resolve_scene.
     static std::unique_ptr<Frames> open(const Options& options, std::string* why);
+    // The same on `built`, a pack already built for `options`' scene.
+    static std::unique_ptr<Frames> open(const Options& options, const BuiltPack& built, std::string* why);
+    // The pack open() ran on; an empty one for a stream.
+    const BuiltPack& built() const;
     // autana's stream provider on a frame record stream: `options.scene`'s
     // .framerec, or with no scene a live stream fed through feed(). Its packs
     // load by name from `packs`, and one whose crc differs refuses the stream.

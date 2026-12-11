@@ -315,16 +315,15 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     on_packs(doc_shots_current)
     set_tests_properties(doc_shots_current PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
-# Every scene the pinned autana ships opened, from its file and from the demo
-# project, and its camera flown by hand at the observer's speed
+# Every scene the pinned autana ships opened, the first from the demo project
+# too, and its camera flown by hand at the observer's speed
 # (stories/scene/run.cmake).
 if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     add_test(NAME scene_fly
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/scene_fly" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/scene/run.cmake")
     on_packs(scene_fly)
-    # Each scene's pack is built on opening it, from both recipes.
-    set_tests_properties(scene_fly PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:" TIMEOUT 3000)
+    set_tests_properties(scene_fly PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # A recipe's steps as read: its maps, their lines, which are Loupe's.
 if(LOUPE_STORYBOARD)

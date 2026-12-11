@@ -43,11 +43,11 @@ struct Observed {
     // A saved recording's frames drawn (Frames::index()), and how many of
     // them drew the same as the CHECK the stream holds, and how many differ.
     int drawn = 0, checks_same = 0, checks_differ = 0;
-    // A scene's: from asking to open it to its first frame in the viewport,
-    // in seconds, none before; where the camera the shown frame drew through
+    // A scene's, in seconds, none before its first frame in the viewport:
+    // building its pack, and from the pack built to that first frame; where the camera the shown frame drew through
     // stands and looks, none without one; its box's corner-to-corner length;
     // and the speed a hand flight (Free view or the observer) flies at, 0 with none.
-    std::optional<double> open_s;
+    std::optional<double> pack_s, first_frame_s;
     std::optional<vec3f_t> eye, forward;
     double scene_diagonal = 0.0, fly_speed = 0.0;
 };
