@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <format>
+#include <numbers>
 #include <regex>
 #include <string_view>
 #include <system_error>
@@ -15,7 +17,9 @@ namespace loupe::storyboard {
 
 namespace {
 
-constexpr std::array<std::string_view, 7> OPS = {"eq", "ne", "lt", "le", "gt", "ge", "match"};
+constexpr std::array<std::string_view, 8> OPS = {"eq", "ne", "lt", "le", "gt", "ge", "match", "near"};
+// near's value: the number wanted and the share of it the seen may be off by.
+constexpr const char NEAR_FORM[] = "near: [WANTED, TOLERANCE], such as [20, 0.01]";
 
 // One check's field (without loupe.) and comparison; empty when it has not
 // exactly one of each, or the field is not loupe.'s.
@@ -57,20 +61,6 @@ text_of(const nlohmann::json& value) {
     return value.dump();
 }
 
-std::optional<double>
-number_of(const nlohmann::json& value) {
-    if (value.is_number()) {
-        return value.get<double>();
-    }
-    if (!value.is_string()) {
-        return std::nullopt;
-    }
-    const std::string& text = value.get_ref<const std::string&>();
-    double parsed = 0.0;
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), parsed);
-    return error == std::errc() && end == text.data() + text.size() ? std::optional(parsed) : std::nullopt;
-}
-
 template <typename T>
 bool
 compare(const std::string& op, const T& seen, const T& wanted) {
@@ -102,7 +92,19 @@ holds(const nlohmann::json& observed, const Parts& check, std::string* why) {
     const std::string seen_text = text_of(seen);
     const std::string wanted_text = text_of(check.value);
     bool ok = false;
-    if (check.op == "match") {
+    if (check.op == "near") {
+        const std::optional<double> a = seen.is_number() ? number_of(seen) : std::nullopt;
+        const std::optional<double> wanted =
+            check.value.is_array() && check.value.size() == 2 ? number_of(check.value[0]) : std::nullopt;
+        const std::optional<double> tolerance =
+            check.value.is_array() && check.value.size() == 2 ? number_of(check.value[1]) : std::nullopt;
+        if (!a || !wanted || !tolerance) {
+            *why = std::format("loupe.{} is \"{}\", not a number near [{}]: {}", check.field, seen_text, wanted_text,
+                               NEAR_FORM);
+            return false;
+        }
+        ok = std::abs(*a - *wanted) <= *tolerance * std::abs(*wanted);
+    } else if (check.op == "match") {
         ok = std::regex_search(seen_text, std::regex(wanted_text));
     } else if (const auto a = number_of(seen), b = number_of(check.value); seen.is_number() && a && b) {
         ok = compare(check.op, *a, *b);
@@ -125,7 +127,66 @@ seconds(const std::optional<double>& value) {
     return value ? nlohmann::json(*value) : nlohmann::json();
 }
 
+// A length or angle, or null when it cannot be known: a check on it fails.
+nlohmann::json
+known(const std::optional<double>& value) {
+    return value && std::isfinite(*value) ? nlohmann::json(*value) : nlohmann::json();
+}
+
+double
+distance(const std::array<double, 3>& a, const std::array<double, 3>& b) {
+    return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+// The turn from `before` to `after`, both unit forwards: the heading's change
+// about the world's up, the shorter way round, plus the pitch's.
+double
+turn(const std::array<double, 3>& before, const std::array<double, 3>& after) {
+    const double yaw =
+        std::remainder(std::atan2(after[0], after[2]) - std::atan2(before[0], before[2]), 2.0 * std::numbers::pi);
+    const auto pitch = [](const std::array<double, 3>& forward) {
+        return std::asin(std::clamp(forward[1], -1.0, 1.0));
+    };
+    return std::abs(yaw) + std::abs(pitch(after) - pitch(before));
+}
+
+// The camera's move over `motion`: how far it went as a share
+// of the scene's diagonal and how far it turned, and from those, the seconds
+// that pace would take to cross the scene and the turn per pixel of drag.
+void
+add_motion(const Observed& observed, const StepMotion& motion, nlohmann::json& fields) {
+    const auto& eye = motion.end_eye ? motion.end_eye : observed.eye;
+    const auto& forward = motion.end_forward ? motion.end_forward : observed.forward;
+    std::optional<double> moved, turned;
+    if (motion.eye && eye && observed.scene_diagonal > 0.0) {
+        moved = distance(*motion.eye, *eye) / observed.scene_diagonal;
+    }
+    if (motion.forward && forward) {
+        turned = turn(*motion.forward, *forward);
+    }
+    fields["moved_diag"] = known(moved);
+    fields["turned_rad"] = known(turned);
+    fields["crossing_s"] =
+        known(moved && *moved > 0.0 && motion.held_s > 0.0 ? std::optional(motion.held_s / *moved) : std::nullopt);
+    fields["turn_rad_per_px"] =
+        known(turned && motion.dragged_px > 0.0 ? std::optional(*turned / motion.dragged_px) : std::nullopt);
+}
+
 } // namespace
+
+std::optional<double>
+number_of(const nlohmann::json& value) {
+    if (value.is_number()) {
+        return value.get<double>();
+    }
+    if (!value.is_string()) {
+        return std::nullopt;
+    }
+    const std::string& text = value.get_ref<const std::string&>();
+    double parsed = 0.0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), parsed);
+    return error == std::errc() && end == text.data() + text.size() ? std::optional(parsed) : std::nullopt;
+}
 
 std::optional<std::string>
 check_refused(const nlohmann::json& checks) {
@@ -135,7 +196,10 @@ check_refused(const nlohmann::json& checks) {
     for (const nlohmann::json& check : checks) {
         const Parts found = parts(check);
         if (found.field.empty()) {
-            return std::format("a check is one loupe.FIELD and one of eq ne lt le gt ge match: {}", check.dump());
+            return std::format("a check is one loupe.FIELD and one of eq ne lt le gt ge match near: {}", check.dump());
+        }
+        if (found.op == "near" && (!found.value.is_array() || found.value.size() != 2)) {
+            return std::format("{}: {}", NEAR_FORM, check.dump());
         }
         // A pattern with a ${NAME} compiles once the run has put its value in.
         if (found.op == "match" && text_of(found.value).find("${") == std::string::npos) {
@@ -150,42 +214,46 @@ check_refused(const nlohmann::json& checks) {
 }
 
 nlohmann::json
-observed_fields(const Observed& observed) {
-    return {{"screen", observed.screen},
-            {"refusal", observed.refusal},
-            {"boards", observed.boards},
-            {"busy", observed.busy},
-            {"phase", observed.phase},
-            {"frames", observed.frames},
-            {"frame_age_s", observed.frame_age_s},
-            {"saving", observed.saving},
-            {"saved_frames", observed.saved_frames},
-            {"recording", utf8(observed.recording)},
-            {"recording_bytes", observed.recording_bytes},
-            {"listed_s", seconds(observed.listed_s)},
-            {"ready_s", seconds(observed.ready_s)},
-            {"autana_s", seconds(observed.autana_s)},
-            {"linked_s", seconds(observed.linked_s)},
-            {"reading_s", seconds(observed.reading_s)},
-            {"shown_s", seconds(observed.shown_s)},
-            {"view_to_frame_s", seconds(observed.view_to_frame_s)},
-            {"fps", observed.fps},
-            {"latency_ms", observed.latency_ms},
-            {"stall_limit_s", observed.stall_limit_s},
-            {"stalled", observed.stalled},
-            {"since_press", observed.since_press},
-            {"drawn", observed.drawn},
-            {"checks_same", observed.checks_same},
-            {"checks_differ", observed.checks_differ}};
+observed_fields(const Observed& observed, const StepMotion& motion) {
+    nlohmann::json fields = {{"screen", observed.screen},
+                             {"refusal", observed.refusal},
+                             {"boards", observed.boards},
+                             {"busy", observed.busy},
+                             {"phase", observed.phase},
+                             {"frames", observed.frames},
+                             {"frame_age_s", observed.frame_age_s},
+                             {"saving", observed.saving},
+                             {"saved_frames", observed.saved_frames},
+                             {"recording", utf8(observed.recording)},
+                             {"recording_bytes", observed.recording_bytes},
+                             {"listed_s", seconds(observed.listed_s)},
+                             {"ready_s", seconds(observed.ready_s)},
+                             {"autana_s", seconds(observed.autana_s)},
+                             {"linked_s", seconds(observed.linked_s)},
+                             {"reading_s", seconds(observed.reading_s)},
+                             {"shown_s", seconds(observed.shown_s)},
+                             {"view_to_frame_s", seconds(observed.view_to_frame_s)},
+                             {"fps", observed.fps},
+                             {"latency_ms", observed.latency_ms},
+                             {"stall_limit_s", observed.stall_limit_s},
+                             {"stalled", observed.stalled},
+                             {"since_press", observed.since_press},
+                             {"drawn", observed.drawn},
+                             {"checks_same", observed.checks_same},
+                             {"checks_differ", observed.checks_differ},
+                             {"open_s", seconds(observed.open_s)},
+                             {"fly_speed", observed.fly_speed}};
+    add_motion(observed, motion, fields);
+    return fields;
 }
 
 bool
-checks_hold(const Observed& observed, const nlohmann::json& checks, std::string* why) {
+checks_hold(const Observed& observed, const nlohmann::json& checks, std::string* why, const StepMotion& motion) {
     if (const std::optional<std::string> refused = check_refused(checks)) {
         *why = *refused;
         return false;
     }
-    const nlohmann::json fields = observed_fields(observed);
+    const nlohmann::json fields = observed_fields(observed, motion);
     return std::ranges::all_of(checks, [&](const nlohmann::json& check) { return holds(fields, parts(check), why); });
 }
 

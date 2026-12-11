@@ -267,7 +267,11 @@ pack_at(const fs::path& scene, const std::string& rev_or_dir, Work& work, Stop* 
         (void)stop(failed, FAILED, "B's " + why);
         return std::nullopt;
     }
-    return ScenePack{.folder = build.folder, .id = scene_id(b_scene)};
+    std::optional<ScenePack> pack = built_into(build.folder, scene_id(b_scene), &why);
+    if (!pack) {
+        (void)stop(failed, FAILED, "B's " + why);
+    }
+    return pack;
 }
 
 // Side B: the scene's pack at --compare's REV or DIR, under --b-args' flags or A's.

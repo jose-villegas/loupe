@@ -1,0 +1,13 @@
+# ${SCENE}, a scene file under autana's demo folder, opened from the demo
+# project's Project panel by a double-click, with nothing refused and its first
+# frame within OPEN_S. run.cmake runs it on every scene.
+- name: The demo project
+  loupe.open: ../demo_project/loupe.project.toml
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE} opened from the panel
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.open_s: ~, ge: 0}], timeout_s: 300}
+  check: [{loupe.refusal: ~, eq: ""}]
+- name: Its first frame within OPEN_S
+  loupe.keep: {OPENED_S: open_s}
+  check: [{loupe.open_s: ~, le: "${OPEN_S}"}]

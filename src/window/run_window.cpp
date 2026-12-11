@@ -203,6 +203,9 @@ struct Shown {
     // when the first frame showed.
     std::array<std::optional<double>, window::WAITING_NAMES.size()> reached;
     std::optional<std::chrono::steady_clock::time_point> shown_at;
+    // A scene's: when it was asked to open, and the seconds from then to its first frame in the viewport.
+    std::chrono::steady_clock::time_point asked_at = std::chrono::steady_clock::now();
+    std::optional<double> open_s;
 
     Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened)
         : frames(std::move(opened)), texture(gpu, frames->frame()),
@@ -215,6 +218,23 @@ struct Asked {
     std::optional<int> view;
     bool observe = false;
 };
+
+// A scene's open time, frames per second, camera, box and hand flight's speed.
+void
+observe_scene(const Shown& shown, Observed& seen) {
+    seen.open_s = shown.open_s;
+    seen.fps = shown.meter.fps(std::chrono::steady_clock::now());
+    if (const std::optional<ViewCamera> camera = shown.frames->view_camera()) {
+        seen.eye = {camera->eye.x, camera->eye.y, camera->eye.z};
+        seen.forward = {camera->forward.x, camera->forward.y, camera->forward.z};
+    }
+    const box3f_t box = shown.frames->scene_box();
+    seen.scene_diagonal = box3f_is_empty(box) ? 0.0 : static_cast<double>(vec3f_length(vec3f_sub(box.hi, box.lo)));
+    const window::Observer* flight = shown.observer.on                            ? &shown.observer
+                                     : shown.editor && shown.editor->path.free.on ? &shown.editor->path.free
+                                                                                  : nullptr;
+    seen.fly_speed = flight != nullptr ? static_cast<double>(flight->fly.speed) : 0.0;
+}
 
 // Applies one of what the panels asked for this tick, a picked view first, then
 // the observer, which pauses the timeline while on; true when the frame on screen
@@ -439,6 +459,14 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         window::draw_path_scrub(*shown.editor, *shown.frames, &shown.timeline.seek_to);
     }
     const window::FrameRect rect = window::draw_frame(shown.texture);
+    if (!shown.link) {
+        const auto now = std::chrono::steady_clock::now();
+        if (!shown.open_s) {
+            shown.open_s = std::chrono::duration<double>(now - shown.asked_at).count();
+        }
+        // A scene's engine frames counted as a live stream's are, for its fps.
+        shown.meter.saw(static_cast<int>(shown.frames->drawn()), now, now);
+    }
     const float dt = ImGui::GetIO().DeltaTime;
     const bool moved = shown.observer.on && window::drive_observer(shown.observer, dt);
     if (editing) {
@@ -917,6 +945,7 @@ Window::observe() const {
     seen.ready_s = ready_s_;
     if (shown_ && !shown_->link) {
         observe_saved(*shown_->frames, seen);
+        observe_scene(*shown_, seen);
     }
     if (!shown_ || !shown_->link) {
         return seen;
@@ -1159,6 +1188,7 @@ Window::open(const Options& options) {
 
 bool
 Window::open_scene(const Options& options) {
+    const auto asked_at = std::chrono::steady_clock::now();
     close();
     Options run = options;
     run.out_bmp = utf8(scratch_.path() / FRAME_BMP);
@@ -1193,6 +1223,7 @@ Window::open_scene(const Options& options) {
     }
     gpu_.set_title(std::format("{}: {}", TITLE, frames->scene_id()));
     shown_.emplace(gpu_, std::move(frames));
+    shown_->asked_at = asked_at;
     if (recording) {
         shown_->editor_why = RECORDING_NO_EDITOR;
     } else {

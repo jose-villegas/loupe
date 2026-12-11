@@ -1,10 +1,12 @@
 #include "pack.hpp"
 
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "engine/autana.hpp"
 #include "paths.hpp"
@@ -52,14 +54,35 @@ built_pack(const fs::path& scene_toml, const std::string& id, std::string* why) 
     if (!build_pack({.checkout = checkout, .scene = scene, .folder = folder}, why)) {
         return std::nullopt;
     }
-    return ScenePack{.folder = folder, .id = id};
+    return built_into(folder, id, why);
 }
 
 } // namespace
 
 std::filesystem::path
 pack_file(const ScenePack& pack) {
-    return pack.folder / (pack.id + std::string(PACK_SUFFIX));
+    return pack.folder / (pack.name + std::string(PACK_SUFFIX));
+}
+
+std::optional<ScenePack>
+built_into(const fs::path& folder, const std::string& id, std::string* why) {
+    std::error_code error;
+    if (fs::is_regular_file(folder / (id + std::string(PACK_SUFFIX)), error)) {
+        return ScenePack{.folder = folder, .name = id, .id = id};
+    }
+    // A folder's NAME.pack.toml makes the scene an entry of pack NAME, which
+    // build_pack.py wrote alone, removing any other pack in the folder.
+    std::vector<std::string> written;
+    for (const fs::directory_entry& entry : fs::directory_iterator(folder, error)) {
+        if (const std::string name = stem_before(entry.path(), PACK_SUFFIX); !name.empty()) {
+            written.push_back(name);
+        }
+    }
+    if (written.size() != 1) {
+        *why = std::format("build_pack.py wrote no one pack holding {} into {}", id, utf8(folder));
+        return std::nullopt;
+    }
+    return ScenePack{.folder = folder, .name = written.front(), .id = written.front() + "/" + id};
 }
 
 std::string
@@ -77,7 +100,7 @@ resolve_scene(const fs::path& path, std::string* why) {
             *why = "no scene pack: " + utf8(path);
             return std::nullopt;
         }
-        return ScenePack{.folder = pack.parent_path(), .id = id};
+        return ScenePack{.folder = pack.parent_path(), .name = id, .id = id};
     }
     const std::string id = stem_before(path, SCENE_SUFFIX);
     if (id.empty()) {

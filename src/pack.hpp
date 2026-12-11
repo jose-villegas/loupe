@@ -15,14 +15,20 @@ inline constexpr std::string_view SCENE_SUFFIX = ".scene.toml";
 // A frame record stream: a board's recording, or a host run's --record.
 inline constexpr std::string_view RECORDING_SUFFIX = ".framerec";
 
-// What a run opens: <folder>/<id>.apak, the asset dir and scene id autana loads.
+// What a run opens: <folder>/<name>.apak, the asset dir, and the scene id
+// autana loads: the pack's name for a scene that is its own pack, or
+// <name>/<scene> for one a folder's NAME.pack.toml puts in that folder's pack.
 struct ScenePack {
     std::filesystem::path folder;
-    std::string id;
+    std::string name, id;
 };
 
-// The pack's file: <folder>/<id>.apak.
+// The pack's file: <folder>/<name>.apak.
 std::filesystem::path pack_file(const ScenePack& pack);
+// The pack build_pack.py just built into `folder` for the scene `id`: its own
+// <id>.apak, or the one pack written there when a folder pack holds it; none,
+// with `why` set, when neither.
+std::optional<ScenePack> built_into(const std::filesystem::path& folder, const std::string& id, std::string* why);
 // The scene id a .apak or .scene.toml file names: its file name without the
 // suffix; empty for any other file.
 std::string scene_id(const std::filesystem::path& file);

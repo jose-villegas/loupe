@@ -11,6 +11,7 @@
 #include <variant>
 
 #include "options.hpp"
+#include "storyboard/check.hpp"
 #include "storyboard/recipe.hpp"
 #include "window/run_window.hpp"
 
@@ -82,6 +83,11 @@ class Runner final : public Script {
     bool keep(const nlohmann::json& value, std::string* why);
     // The text anywhere in what the clipboard holds, or {toml: FILE, key: KEY}'s value exactly.
     Handler clipboard;
+    // {key: KEY, ticks: N}: holds the key N ticks, the camera's move from here on read as its.
+    Handler hold;
+    // {panel: PANEL, button: left|right|middle, by: [DX, DY]}: drags from
+    // PANEL's middle by DX, DY pixels, the camera's turn from here on read as its.
+    Handler drag;
     // Asks the window for `request` and yields ticks until it is done; why it
     // failed, or empty when it was done.
     std::string request(ImGuiTestContext* ctx, Request request);
@@ -96,6 +102,8 @@ class Runner final : public Script {
     std::string lock_token_;
     // What the last tick left on screen.
     Observed observed_;
+    // The last hold's or drag's: the camera as it began, and how long or far.
+    StepMotion motion_;
     int autana_runs_ = 0;
     bool ok_ = true;
 };
