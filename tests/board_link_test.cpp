@@ -195,7 +195,8 @@ keeps_pace(const fs::path& fake, const fs::path& folder) {
         link->stop();
         return false;
     }
-    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - *first).count();
+    const std::chrono::steady_clock::time_point start = first.value_or(std::chrono::steady_clock::now());
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     const double pace = static_cast<double>(taken.size()) / seconds;
     std::fprintf(stderr, "%s: %zu bytes in %.2f s, %.0f bytes/s\n", TEST, taken.size(), seconds, pace);
     link->stop();
