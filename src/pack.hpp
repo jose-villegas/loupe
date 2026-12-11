@@ -7,6 +7,8 @@
 #include <string>
 #include <string_view>
 
+#include "tools.hpp"
+
 namespace loupe {
 
 // The two scene files loupe opens: autana's asset pack, and the scene it is built from.
@@ -25,10 +27,10 @@ struct ScenePack {
 
 // The pack's file: <folder>/<name>.apak.
 std::filesystem::path pack_file(const ScenePack& pack);
-// The pack build_pack.py just built into `folder` for the scene `id`: its own
-// <id>.apak, or the one pack written there when a folder pack holds it; none,
-// with `why` set, when neither.
-std::optional<ScenePack> built_into(const std::filesystem::path& folder, const std::string& id, std::string* why);
+// Builds `build`, the .scene.toml whose scene is `id`, and names the pack it
+// went in: <id>.apak, or the folder pack build_pack.py --pack-of names; none,
+// with `why` set, when the build failed or no pack holds it.
+std::optional<ScenePack> build_scene_pack(const PackBuild& build, const std::string& id, std::string* why);
 // The scene id a .apak or .scene.toml file names: its file name without the
 // suffix; empty for any other file.
 std::string scene_id(const std::filesystem::path& file);

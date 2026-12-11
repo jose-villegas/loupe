@@ -208,10 +208,10 @@ add_test(NAME reopen_same_name COMMAND reopen_test "${CMAKE_CURRENT_BINARY_DIR}/
                                        --refused "${next_pack}" "${sponza}")
 set_tests_properties(reopen_same_name PROPERTIES FIXTURES_REQUIRED "packs;next_version" RESOURCE_LOCK sponza)
 
-# The pack build_pack.py wrote for a scene, its own or its folder's.
+# The pack a scene goes in, its own or its folder's, as build_pack.py --pack-of says.
 add_executable(pack_test pack_test.cpp)
 target_link_libraries(pack_test PRIVATE loupe_core)
-add_test(NAME built_pack COMMAND pack_test)
+add_test(NAME pack_of COMMAND pack_test "${AUTANA_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/pack_of")
 # --frame, --compare and --b-args parse only with what they need.
 add_executable(options_test options_test.cpp)
 target_link_libraries(options_test PRIVATE loupe_core)

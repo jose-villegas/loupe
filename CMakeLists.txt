@@ -215,7 +215,7 @@ set_target_properties(loupe PROPERTIES WIN32_EXECUTABLE ON)
 # the test engine (src/storyboard/).
 if(LOUPE_STORYBOARD)
     add_library(loupe_recipe OBJECT src/storyboard/recipe.cpp src/storyboard/check.cpp)
-    target_link_libraries(loupe_recipe PUBLIC nlohmann_json::nlohmann_json PRIVATE yaml-cpp::yaml-cpp)
+    target_link_libraries(loupe_recipe PUBLIC nlohmann_json::nlohmann_json math kinematics PRIVATE yaml-cpp::yaml-cpp)
     target_include_directories(loupe_recipe PUBLIC src)
     add_executable(loupe-storyboard src/storyboard/main.cpp src/storyboard/runner.cpp)
     target_link_libraries(loupe-storyboard PRIVATE loupe_core loupe_window loupe_recipe yaml-cpp::yaml-cpp)

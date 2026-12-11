@@ -1,50 +1,45 @@
-// The pack build_pack.py wrote for a scene: the scene's own <id>.apak, or,
-// when a folder's NAME.pack.toml puts the scene in that folder's pack, the one
-// pack written, the scene loaded from it as NAME/<id>; a folder holding
-// neither, or more than one other pack, is refused, naming the scene.
+// The pack a scene file's scene goes in, as the checkout's build_pack.py
+// --pack-of says: sponza is its own pack; herd, in a folder whose
+// capybara.pack.toml makes it one pack, goes in capybara; a scene id no pack
+// holds is refused, naming it.
+//
+//   pack_test AUTANA_CHECKOUT SCRATCH
+#include <cstdio>
 #include <filesystem>
 #include <optional>
 #include <string>
 
 #include "checks.hpp"
-#include "pack.hpp"
+#include "tools.hpp"
 
 namespace {
 
 constexpr const char TEST[] = "pack_test";
 constexpr loupe::test::Checks check{TEST};
 
-// A folder under `root` holding a pack file for each of `names`.
-std::filesystem::path
-folder_of(const std::filesystem::path& root, const std::string& folder, std::initializer_list<const char*> names) {
-    const std::filesystem::path made = root / folder;
-    std::filesystem::remove_all(made);
-    std::filesystem::create_directories(made);
-    for (const char* name : names) {
-        loupe::test::write_file(made / (std::string(name) + std::string(loupe::PACK_SUFFIX)), "pack");
-    }
-    return made;
-}
-
 } // namespace
 
 int
-main() {
-    const std::filesystem::path root = std::filesystem::temp_directory_path() / "loupe_pack_test";
+main(int argc, char** argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: %s AUTANA_CHECKOUT SCRATCH\n", TEST);
+        return 2;
+    }
+    const std::filesystem::path checkout = argv[1];
+    const std::filesystem::path scratch = argv[2];
+    std::filesystem::create_directories(scratch);
+    const std::filesystem::path demo = checkout / "launcher" / "demo";
+    const auto build = [&](const std::filesystem::path& scene) {
+        return loupe::PackBuild{.checkout = checkout, .scene = scene, .folder = scratch};
+    };
     std::string why;
-    const std::optional<loupe::ScenePack> own = loupe::built_into(folder_of(root, "own", {"sponza"}), "sponza", &why);
-    bool ok = check(own && own->name == "sponza" && own->id == "sponza"
-                        && loupe::pack_file(*own) == root / "own" / "sponza.apak",
-                    "a scene that is its own pack loads by its id");
-    const std::optional<loupe::ScenePack> shared =
-        loupe::built_into(folder_of(root, "shared", {"capybara"}), "herd", &why);
-    ok &= check(shared && shared->name == "capybara" && shared->id == "capybara/herd"
-                    && loupe::pack_file(*shared) == root / "shared" / "capybara.apak",
-                "a scene in a folder pack loads from it as NAME/<id>");
-    ok &= check(!loupe::built_into(folder_of(root, "two", {"a", "b"}), "herd", &why)
-                    && why.find("herd") != std::string::npos,
-                "two other packs are refused, naming the scene");
-    ok &= check(!loupe::built_into(folder_of(root, "none", {}), "herd", &why), "no pack is refused");
-    std::filesystem::remove_all(root);
+    const std::optional<std::string> sponza =
+        loupe::pack_of(build(demo / "sponza" / "sponza.scene.toml"), "sponza", &why);
+    bool ok = check(sponza == "sponza", "a scene that is its own pack");
+    const std::optional<std::string> herd = loupe::pack_of(build(demo / "capybara" / "herd.scene.toml"), "herd", &why);
+    ok &= check(herd == "capybara", "a scene in its folder's pack");
+    ok &= check(!loupe::pack_of(build(demo / "capybara" / "herd.scene.toml"), "no_such_scene", &why)
+                    && why.find("no_such_scene") != std::string::npos,
+                "an id no pack holds is refused, naming it");
     return ok ? 0 : 1;
 }

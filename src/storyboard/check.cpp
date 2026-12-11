@@ -133,20 +133,13 @@ known(const std::optional<double>& value) {
     return value && std::isfinite(*value) ? nlohmann::json(*value) : nlohmann::json();
 }
 
-double
-distance(const std::array<double, 3>& a, const std::array<double, 3>& b) {
-    return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-}
-
 // The turn from `before` to `after`, both unit forwards: the heading's change
 // about the world's up, the shorter way round, plus the pitch's.
 double
-turn(const std::array<double, 3>& before, const std::array<double, 3>& after) {
+turn(vec3f_t before, vec3f_t after) {
     const double yaw =
-        std::remainder(std::atan2(after[0], after[2]) - std::atan2(before[0], before[2]), 2.0 * std::numbers::pi);
-    const auto pitch = [](const std::array<double, 3>& forward) {
-        return std::asin(std::clamp(forward[1], -1.0, 1.0));
-    };
+        std::remainder(std::atan2(after.x, after.z) - std::atan2(before.x, before.z), 2.0 * std::numbers::pi);
+    const auto pitch = [](vec3f_t forward) { return std::asin(std::clamp(static_cast<double>(forward.y), -1.0, 1.0)); };
     return std::abs(yaw) + std::abs(pitch(after) - pitch(before));
 }
 
@@ -155,14 +148,12 @@ turn(const std::array<double, 3>& before, const std::array<double, 3>& after) {
 // that pace would take to cross the scene and the turn per pixel of drag.
 void
 add_motion(const Observed& observed, const StepMotion& motion, nlohmann::json& fields) {
-    const auto& eye = motion.end_eye ? motion.end_eye : observed.eye;
-    const auto& forward = motion.end_forward ? motion.end_forward : observed.forward;
     std::optional<double> moved, turned;
-    if (motion.eye && eye && observed.scene_diagonal > 0.0) {
-        moved = distance(*motion.eye, *eye) / observed.scene_diagonal;
+    if (motion.eye && motion.end_eye && observed.scene_diagonal > 0.0) {
+        moved = static_cast<double>(vec3f_length(vec3f_sub(*motion.end_eye, *motion.eye))) / observed.scene_diagonal;
     }
-    if (motion.forward && forward) {
-        turned = turn(*motion.forward, *forward);
+    if (motion.forward && motion.end_forward) {
+        turned = turn(*motion.forward, *motion.end_forward);
     }
     fields["moved_diag"] = known(moved);
     fields["turned_rad"] = known(turned);

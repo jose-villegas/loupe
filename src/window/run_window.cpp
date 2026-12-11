@@ -203,13 +203,14 @@ struct Shown {
     // when the first frame showed.
     std::array<std::optional<double>, window::WAITING_NAMES.size()> reached;
     std::optional<std::chrono::steady_clock::time_point> shown_at;
-    // A scene's: when it was asked to open, and the seconds from then to its first frame in the viewport.
-    std::chrono::steady_clock::time_point asked_at = std::chrono::steady_clock::now();
+    // When it was asked to open, and the seconds from then to its first frame in the viewport.
+    std::chrono::steady_clock::time_point asked_at;
     std::optional<double> open_s;
 
-    Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened)
+    Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened,
+          std::chrono::steady_clock::time_point asked = std::chrono::steady_clock::now())
         : frames(std::move(opened)), texture(gpu, frames->frame()),
-          views(frames->has_views() ? debug_views() : std::vector<DebugView>{}) {}
+          views(frames->has_views() ? debug_views() : std::vector<DebugView>{}), asked_at(asked) {}
 };
 
 // What the panels asked of the shown frame this tick: another view, or the
@@ -225,8 +226,8 @@ observe_scene(const Shown& shown, Observed& seen) {
     seen.open_s = shown.open_s;
     seen.fps = shown.meter.fps(std::chrono::steady_clock::now());
     if (const std::optional<ViewCamera> camera = shown.frames->view_camera()) {
-        seen.eye = {camera->eye.x, camera->eye.y, camera->eye.z};
-        seen.forward = {camera->forward.x, camera->forward.y, camera->forward.z};
+        seen.eye = camera->eye;
+        seen.forward = camera->forward;
     }
     const box3f_t box = shown.frames->scene_box();
     seen.scene_diagonal = box3f_is_empty(box) ? 0.0 : static_cast<double>(vec3f_length(vec3f_sub(box.hi, box.lo)));
@@ -1222,8 +1223,7 @@ Window::open_scene(const Options& options) {
         (void)remember(folders_, options.scene);
     }
     gpu_.set_title(std::format("{}: {}", TITLE, frames->scene_id()));
-    shown_.emplace(gpu_, std::move(frames));
-    shown_->asked_at = asked_at;
+    shown_.emplace(gpu_, std::move(frames), asked_at);
     if (recording) {
         shown_->editor_why = RECORDING_NO_EDITOR;
     } else {

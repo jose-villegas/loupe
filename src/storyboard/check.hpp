@@ -3,7 +3,6 @@
 // {loupe.frames: ~, gt: "30"}; and a recipe's ${NAME}s, given on the command line.
 #pragma once
 
-#include <array>
 #include <map>
 #include <optional>
 #include <string>
@@ -17,12 +16,11 @@ namespace loupe::storyboard {
 // The key a step's checks are under.
 constexpr const char CHECK_KEY[] = "check";
 
-// What a hold or drag did to the camera: where the shown frame's camera
-// stood and looked as its measure began, and as it ended (none: as the window
-// shows it now), and over how long a key was held or how far it dragged,
-// each 0 when it did not.
+// What the last hold or drag did to the camera: where the shown frame's
+// camera stood and looked as its measure began and as it ended, and over how
+// long a key was held or how far it dragged, each 0 when it did not.
 struct StepMotion {
-    std::optional<std::array<double, 3>> eye{}, forward{}, end_eye{}, end_forward{};
+    std::optional<vec3f_t> eye{}, forward{}, end_eye{}, end_forward{};
     double held_s = 0.0, dragged_px = 0.0;
 };
 

@@ -117,29 +117,33 @@ compares() {
 // turned a quarter of a radian to its right over a 50 px drag.
 bool
 reads_the_camera_move() {
-    loupe::Observed moved = SEEN;
-    moved.scene_diagonal = 100.0;
-    moved.eye = {{5.0, 0.0, 0.0}};
-    moved.forward = {{std::sin(0.25), 0.0, std::cos(0.25)}};
-    const StepMotion held = {.eye = {{0.0, 0.0, 0.0}}, .forward = {{0.0, 0.0, 1.0}}, .held_s = 2.0};
+    loupe::Observed scene = SEEN;
+    scene.scene_diagonal = 100.0;
+    const StepMotion held = {.eye = vec3f_t{0.0F, 0.0F, 0.0F},
+                             .forward = vec3f_t{0.0F, 0.0F, 1.0F},
+                             .end_eye = vec3f_t{5.0F, 0.0F, 0.0F},
+                             .end_forward = vec3f_t{std::sin(0.25F), 0.0F, std::cos(0.25F)},
+                             .held_s = 2.0};
     StepMotion dragged = held;
     dragged.held_s = 0.0;
     dragged.dragged_px = 50.0;
+    StepMotion unended = held;
+    unended.end_eye.reset();
     std::string why;
-    bool ok = check(checks_hold(moved, R"([{"loupe.moved_diag": null, "near": ["0.05", "0.0001"]}])"_json, &why, held),
+    bool ok = check(checks_hold(scene, R"([{"loupe.moved_diag": null, "near": ["0.05", "0.0001"]}])"_json, &why, held),
                     "moved_diag is the distance over the scene's diagonal");
-    ok &= check(checks_hold(moved, R"([{"loupe.crossing_s": null, "near": ["40", "0.0001"]}])"_json, &why, held),
+    ok &= check(checks_hold(scene, R"([{"loupe.crossing_s": null, "near": ["40", "0.0001"]}])"_json, &why, held),
                 "crossing_s is the hold's seconds over moved_diag");
-    ok &= check(!checks_hold(moved, R"([{"loupe.crossing_s": null, "near": ["20", "0.01"]}])"_json, &why, held)
+    ok &= check(!checks_hold(scene, R"([{"loupe.crossing_s": null, "near": ["20", "0.01"]}])"_json, &why, held)
                     && why.find("not near") != std::string::npos,
                 "a pace twice the spec's is not near it");
     ok &= check(
-        checks_hold(moved, R"([{"loupe.turn_rad_per_px": null, "near": ["0.005", "0.0001"]}])"_json, &why, dragged),
+        checks_hold(scene, R"([{"loupe.turn_rad_per_px": null, "near": ["0.005", "0.0001"]}])"_json, &why, dragged),
         "turn_rad_per_px is the turn over the drag's pixels");
-    ok &= check(!checks_hold(moved, R"([{"loupe.crossing_s": null, "gt": "0"}])"_json, &why, dragged),
+    ok &= check(!checks_hold(scene, R"([{"loupe.crossing_s": null, "gt": "0"}])"_json, &why, dragged),
                 "a drag holds no key: crossing_s is not known");
-    ok &= check(!checks_hold(SEEN, R"([{"loupe.moved_diag": null, "ge": "0"}])"_json, &why, held),
-                "with no camera seen, moved_diag is not known");
+    ok &= check(!checks_hold(scene, R"([{"loupe.moved_diag": null, "ge": "0"}])"_json, &why, unended),
+                "a measure with no end is not known");
     return ok;
 }
 

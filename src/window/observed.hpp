@@ -1,13 +1,13 @@
 // What a tick of the window left on screen, as a test reads it.
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "engine/pose.hpp"
 #include "record/live_meter.hpp"
 
 namespace loupe {
@@ -48,7 +48,7 @@ struct Observed {
     // stands and looks, none without one; its box's corner-to-corner length;
     // and the speed a hand flight (Free view or the observer) flies at, 0 with none.
     std::optional<double> open_s;
-    std::optional<std::array<double, 3>> eye, forward;
+    std::optional<vec3f_t> eye, forward;
     double scene_diagonal = 0.0, fly_speed = 0.0;
 };
 

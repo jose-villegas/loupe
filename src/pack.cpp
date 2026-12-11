@@ -6,7 +6,6 @@
 #include <string>
 #include <system_error>
 #include <utility>
-#include <vector>
 
 #include "engine/autana.hpp"
 #include "paths.hpp"
@@ -51,10 +50,7 @@ built_pack(const fs::path& scene_toml, const std::string& id, std::string* why) 
     // One cache folder per scene file and checkout building it, wherever two scenes share a name.
     const fs::path checkout = checkout_for(scene);
     const fs::path folder = pack_cache() / (id + "-" + path_tag(utf8(scene) + '\n' + utf8(checkout)));
-    if (!build_pack({.checkout = checkout, .scene = scene, .folder = folder}, why)) {
-        return std::nullopt;
-    }
-    return built_into(folder, id, why);
+    return build_scene_pack({.checkout = checkout, .scene = scene, .folder = folder}, id, why);
 }
 
 } // namespace
@@ -65,24 +61,24 @@ pack_file(const ScenePack& pack) {
 }
 
 std::optional<ScenePack>
-built_into(const fs::path& folder, const std::string& id, std::string* why) {
-    std::error_code error;
-    if (fs::is_regular_file(folder / (id + std::string(PACK_SUFFIX)), error)) {
-        return ScenePack{.folder = folder, .name = id, .id = id};
-    }
-    // A folder's NAME.pack.toml makes the scene an entry of pack NAME, which
-    // build_pack.py wrote alone, removing any other pack in the folder.
-    std::vector<std::string> written;
-    for (const fs::directory_entry& entry : fs::directory_iterator(folder, error)) {
-        if (const std::string name = stem_before(entry.path(), PACK_SUFFIX); !name.empty()) {
-            written.push_back(name);
-        }
-    }
-    if (written.size() != 1) {
-        *why = std::format("build_pack.py wrote no one pack holding {} into {}", id, utf8(folder));
+build_scene_pack(const PackBuild& build, const std::string& id, std::string* why) {
+    if (!build_pack(build, why)) {
         return std::nullopt;
     }
-    return ScenePack{.folder = folder, .name = written.front(), .id = written.front() + "/" + id};
+    std::error_code error;
+    if (fs::is_regular_file(build.folder / (id + std::string(PACK_SUFFIX)), error)) {
+        return ScenePack{.folder = build.folder, .name = id, .id = id};
+    }
+    // A folder's NAME.pack.toml puts the scene in pack NAME, loaded as NAME/<id>.
+    std::optional<std::string> name = pack_of(build, id, why);
+    if (!name) {
+        return std::nullopt;
+    }
+    if (!fs::is_regular_file(build.folder / (*name + std::string(PACK_SUFFIX)), error)) {
+        *why = std::format("build_pack.py put {} in {}, which it did not write into {}", id, *name, utf8(build.folder));
+        return std::nullopt;
+    }
+    return ScenePack{.folder = build.folder, .name = *name, .id = *name + "/" + id};
 }
 
 std::string

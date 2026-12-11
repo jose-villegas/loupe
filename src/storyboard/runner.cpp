@@ -696,6 +696,8 @@ Runner::drag(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
     ctx->MouseUp(button->second);
     // The turn reaches the shown frame.
     ctx->Yield(SETTLE_TICKS);
+    motion_.end_eye = observed_.eye;
+    motion_.end_forward = observed_.forward;
     return true;
 }
 

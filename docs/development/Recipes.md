@@ -90,7 +90,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `ready_s` | View pressed to the board's reservation readied |
 | `autana_s`, `linked_s`, `reading_s`, `shown_s` | from `autana record`'s start: its first line, the board's `FRAMEREC_BEGIN`, the first stream byte, the first frame |
 | `view_to_frame_s` | View pressed to the first frame |
-| `fps` | the live frames drawn per second, over `LiveMeter::RATE_SPAN`; in a scene, the engine frames drawn |
+| `fps` | the live frames drawn per second, over `LiveMeter::RATE_SPAN`; for a scene or a saved recording, the engine frames drawn |
 | `latency_ms` | the live frames' waits to their draw, each from the arrival of the first byte of the read that completed it: a percentile of the latest ones, as `LiveMeter` sets |
 | `stall_limit_s` | how long the newest live frame may age: 1 s plus the largest frame's bytes at the rate they arrived in `LiveMeter::RATE_SPAN` up to the newest frame |
 | `stalled` | `true` once the newest live frame is older than `stall_limit_s` |
@@ -99,7 +99,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `checks_same`, `checks_differ` | of those, how many drew the same as the CHECK the stream holds, and how many differ |
 | `open_s` | a scene's: asking to open it, its pack built, to its first frame in the viewport |
 | `fly_speed` | the speed Free view or the observer flies at, in the scene's units a second; 0 with neither on |
-| `moved_diag` | how far the camera the frame is drawn through moved over the last `loupe.hold`'s measure, or since the last `loupe.drag` began, over the scene box's corner-to-corner length |
+| `moved_diag` | how far the camera the frame is drawn through moved over the last `loupe.hold`'s measure, or the last `loupe.drag` and the 4 ticks after it, over the scene box's corner-to-corner length |
 | `turned_rad` | how far it turned over the same: its heading's change about the world's up plus its pitch's |
 | `crossing_s` | the seconds the last hold's pace would take to cross the scene's box: its measured seconds over `moved_diag` |
 | `turn_rad_per_px` | the last drag's `turned_rad` over the pixels it moved |
