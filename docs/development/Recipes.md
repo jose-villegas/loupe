@@ -45,7 +45,8 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |
-| `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks |
+| `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks; the camera's move is measured from its 4th tick to its last, while the key is down, so the ticks a key takes to reach the frame are not counted |
+| `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; the camera's turn from here is the step's |
 | `loupe.wait: N` | lets N ticks pass |
 | `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock |
 | `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold |
@@ -64,7 +65,7 @@ anywhere.
 
 A `check` is a list of comparisons over what the window shows, checked once
 the step has drawn; `loupe.wait` takes the same list. Each is one
-`loupe.FIELD` (its value unused, `~`) and one of `eq ne lt le gt ge match`:
+`loupe.FIELD` (its value unused, `~`) and one of `eq ne lt le gt ge match near`:
 
 ```yaml
 - name: The live view's first frame
@@ -89,16 +90,52 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `ready_s` | View pressed to the board's reservation readied |
 | `autana_s`, `linked_s`, `reading_s`, `shown_s` | from `autana record`'s start: its first line, the board's `FRAMEREC_BEGIN`, the first stream byte, the first frame |
 | `view_to_frame_s` | View pressed to the first frame |
-| `fps` | the live frames drawn per second, over `LiveMeter::RATE_SPAN` |
+| `fps` | the live frames drawn per second, over `LiveMeter::RATE_SPAN`; for a scene or a saved recording, the engine frames drawn |
 | `latency_ms` | the live frames' waits to their draw, each from the arrival of the first byte of the read that completed it: a percentile of the latest ones, as `LiveMeter` sets |
 | `stall_limit_s` | how long the newest live frame may age: 1 s plus the largest frame's bytes at the rate they arrived in `LiveMeter::RATE_SPAN` up to the newest frame |
 | `stalled` | `true` once the newest live frame is older than `stall_limit_s` |
 | `since_press` | the live frames since a line was last sent to the board, by its controls or `loupe.send` |
 | `drawn` | a saved recording's frames drawn |
 | `checks_same`, `checks_differ` | of those, how many drew the same as the CHECK the stream holds, and how many differ |
+| `pack_s` | a scene's: building its pack, autana's `build_pack.py` for a `.scene.toml` |
+| `first_frame_s` | a scene's: from its pack built to its first frame in the viewport |
+| `fly_speed` | the speed Free view or the observer flies at, in the scene's units a second; 0 with neither on |
+| `moved_diag` | how far the camera the frame is drawn through moved over the last `loupe.hold`'s measure, or the last `loupe.drag` and the 4 ticks after it, over the scene box's corner-to-corner length |
+| `turned_rad` | how far it turned over the same: its heading's change about the world's up plus its pitch's |
+| `crossing_s` | the seconds the last hold's pace would take to cross the scene's box: its measured seconds over `moved_diag` |
+| `turn_rad_per_px` | the last drag's `turned_rad` over the pixels it moved |
 
 A number compares as a number; text by `eq`, `ne` and `match`, a regular
-expression found anywhere in it. A time not known yet fails every check.
+expression found anywhere in it. `near: [WANTED, TOLERANCE]` holds a number
+within TOLERANCE times WANTED of WANTED. A value not known yet fails every check.
+
+## Every scene, opened and flown
+
+`tests/stories/scene/run.cmake` runs `fly.yaml` on every `.scene.toml` in
+the pinned autana's `launcher/demo`, and `project.yaml` on the first, offscreen
+as the doc pictures are. ctest's `scene_fly` runs it, so a pin move runs it on
+every scene that autana ships. It writes a line per run of what it measured
+to `OUT/measured.txt`:
+
+```bash
+cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -DOUT=build/scene_fly -P tests/stories/scene/run.cmake
+```
+
+| Recipe | Steps |
+|---|---|
+| `fly.yaml` | opens the scene with nothing refused, turns Free view on, holds each fly key (W, S, D, A, E, Q) for 2 s and drags right-button to look, each moving the camera as the observer's spec says |
+| `project.yaml` | opens the demo project and the scene from its Project panel, with nothing refused |
+
+The observer's spec and each scene's ceilings are variables at the top of
+`run.cmake`. The spec is pinned there, not read from the flight, so a flight
+at the wrong speed fails:
+
+| Variable | Holds |
+|---|---|
+| `CROSSING_S` | a flight starts at the speed that crosses the scene's box in this many seconds: `crossing_s` |
+| `TURN_RAD_PER_PX` | a drag turns the camera this many radians a pixel: `turn_rad_per_px` |
+| `TOLERANCE` | the share of each a flight may be off by |
+| `CEILINGS` | a row per scene: its name, the most `first_frame_s` and the fewest `fps` while it flies, pegged on Linux CI; a scene with no row fails |
 
 ## A board's live view
 

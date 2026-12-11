@@ -1,0 +1,42 @@
+# ${SCENE} opened with nothing refused, its first frame within FIRST_FRAME_S
+# of its pack built, then its camera flown by hand in Free view: each fly key
+# held moves it at the start speed, a right drag turns it, and the engine keeps
+# drawing at least MIN_FPS frames a second while it flies. run.cmake runs it on
+# every scene and sets the observer's spec, CROSSING_S, TURN_RAD_PER_PX and
+# TOLERANCE, once.
+- name: ${SCENE} opened
+  loupe.open: ${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+  check: [{loupe.refusal: ~, eq: ""}]
+- name: Its first frame within FIRST_FRAME_S of its pack built
+  loupe.keep: {PACK_S: pack_s, FIRST_FRAME: first_frame_s}
+  check: [{loupe.first_frame_s: ~, le: "${FIRST_FRAME_S}"}]
+
+- name: Free view
+  loupe.check: //Viewport/Free view
+- loupe.keep: {FLY_SPEED: fly_speed}
+  check: [{loupe.fly_speed: ~, gt: 0}]
+- name: Forward
+  loupe.hold: {key: W, ticks: "${HOLD_TICKS}"}
+  check: [{loupe.crossing_s: ~, near: ["${CROSSING_S}", "${TOLERANCE}"]}]
+- loupe.keep: {MOVED_DIAG: moved_diag, FPS: fps}
+  check: [{loupe.fps: ~, ge: "${MIN_FPS}"}]
+- name: Back
+  loupe.hold: {key: S, ticks: "${HOLD_TICKS}"}
+  check: [{loupe.crossing_s: ~, near: ["${CROSSING_S}", "${TOLERANCE}"]}]
+- name: Right
+  loupe.hold: {key: D, ticks: "${HOLD_TICKS}"}
+  check: [{loupe.crossing_s: ~, near: ["${CROSSING_S}", "${TOLERANCE}"]}]
+- name: Left
+  loupe.hold: {key: A, ticks: "${HOLD_TICKS}"}
+  check: [{loupe.crossing_s: ~, near: ["${CROSSING_S}", "${TOLERANCE}"]}]
+- name: Up
+  loupe.hold: {key: E, ticks: "${HOLD_TICKS}"}
+  check: [{loupe.crossing_s: ~, near: ["${CROSSING_S}", "${TOLERANCE}"]}]
+- name: Down
+  loupe.hold: {key: Q, ticks: "${HOLD_TICKS}"}
+  check: [{loupe.crossing_s: ~, near: ["${CROSSING_S}", "${TOLERANCE}"]}]
+- name: Look
+  loupe.drag: {panel: Viewport, button: right, by: ["${DRAG_PX}", "0"]}
+  check: [{loupe.turn_rad_per_px: ~, near: ["${TURN_RAD_PER_PX}", "${TOLERANCE}"]}]
+- loupe.keep: {TURNED_RAD: turned_rad}

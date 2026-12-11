@@ -63,6 +63,10 @@ std::filesystem::path checkout_for(const std::filesystem::path& scene);
 std::filesystem::path pack_cache();
 // Runs `build`; false with `why` set when it failed.
 bool build_pack(const PackBuild& build, std::string* why);
+// The pack `build.scene`'s scene `entry` goes in, as `build_pack.py --pack-of`
+// says: the scene's own, or its folder's when a NAME.pack.toml makes the
+// folder one pack; none, with `why` set, when it cannot say.
+std::optional<std::string> pack_of(const PackBuild& build, const std::string& entry, std::string* why);
 // Git with `args`, its output into `log`; the output, trailing newlines
 // dropped, or none with `why` set.
 std::optional<std::string> git(const std::vector<std::string>& args, const std::filesystem::path& log,

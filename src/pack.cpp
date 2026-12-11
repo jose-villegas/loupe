@@ -1,6 +1,7 @@
 #include "pack.hpp"
 
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <string>
 #include <system_error>
@@ -49,17 +50,35 @@ built_pack(const fs::path& scene_toml, const std::string& id, std::string* why) 
     // One cache folder per scene file and checkout building it, wherever two scenes share a name.
     const fs::path checkout = checkout_for(scene);
     const fs::path folder = pack_cache() / (id + "-" + path_tag(utf8(scene) + '\n' + utf8(checkout)));
-    if (!build_pack({.checkout = checkout, .scene = scene, .folder = folder}, why)) {
-        return std::nullopt;
-    }
-    return ScenePack{.folder = folder, .id = id};
+    return build_scene_pack({.checkout = checkout, .scene = scene, .folder = folder}, id, why);
 }
 
 } // namespace
 
 std::filesystem::path
 pack_file(const ScenePack& pack) {
-    return pack.folder / (pack.id + std::string(PACK_SUFFIX));
+    return pack.folder / (pack.name + std::string(PACK_SUFFIX));
+}
+
+std::optional<ScenePack>
+build_scene_pack(const PackBuild& build, const std::string& id, std::string* why) {
+    if (!build_pack(build, why)) {
+        return std::nullopt;
+    }
+    std::error_code error;
+    if (fs::is_regular_file(build.folder / (id + std::string(PACK_SUFFIX)), error)) {
+        return ScenePack{.folder = build.folder, .name = id, .id = id};
+    }
+    // A folder's NAME.pack.toml puts the scene in pack NAME, loaded as NAME/<id>.
+    std::optional<std::string> name = pack_of(build, id, why);
+    if (!name) {
+        return std::nullopt;
+    }
+    if (!fs::is_regular_file(build.folder / (*name + std::string(PACK_SUFFIX)), error)) {
+        *why = std::format("build_pack.py put {} in {}, which it did not write into {}", id, *name, utf8(build.folder));
+        return std::nullopt;
+    }
+    return ScenePack{.folder = build.folder, .name = *name, .id = *name + "/" + id};
 }
 
 std::string
@@ -77,7 +96,7 @@ resolve_scene(const fs::path& path, std::string* why) {
             *why = "no scene pack: " + utf8(path);
             return std::nullopt;
         }
-        return ScenePack{.folder = pack.parent_path(), .id = id};
+        return ScenePack{.folder = pack.parent_path(), .name = id, .id = id};
     }
     const std::string id = stem_before(path, SCENE_SUFFIX);
     if (id.empty()) {

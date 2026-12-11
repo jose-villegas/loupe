@@ -2,7 +2,9 @@
 // and check, with the line it starts on; a recipe that is not a list of such
 // maps, or whose check cannot be checked, is refused at its line, so a
 // misspelt step never passes unrun. A check compares what the window shows,
-// and a recipe's ${NAME}s take the values given.
+// the camera's move over a hold or drag among it, and a recipe's ${NAME}s
+// take the values given.
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -23,6 +25,7 @@ using loupe::storyboard::checks_hold;
 using loupe::storyboard::Item;
 using loupe::storyboard::load_recipe;
 using loupe::storyboard::parse_recipe;
+using loupe::storyboard::StepMotion;
 using loupe::storyboard::substituted;
 
 bool
@@ -110,6 +113,40 @@ compares() {
     return ok;
 }
 
+// A camera that moved 5 along x in a scene 100 across, over a 2 s hold, and
+// turned a quarter of a radian to its right over a 50 px drag.
+bool
+reads_the_camera_move() {
+    loupe::Observed scene = SEEN;
+    scene.scene_diagonal = 100.0;
+    const StepMotion held = {.eye = vec3f_t{0.0F, 0.0F, 0.0F},
+                             .forward = vec3f_t{0.0F, 0.0F, 1.0F},
+                             .end_eye = vec3f_t{5.0F, 0.0F, 0.0F},
+                             .end_forward = vec3f_t{std::sin(0.25F), 0.0F, std::cos(0.25F)},
+                             .held_s = 2.0};
+    StepMotion dragged = held;
+    dragged.held_s = 0.0;
+    dragged.dragged_px = 50.0;
+    StepMotion unended = held;
+    unended.end_eye.reset();
+    std::string why;
+    bool ok = check(checks_hold(scene, R"([{"loupe.moved_diag": null, "near": ["0.05", "0.0001"]}])"_json, &why, held),
+                    "moved_diag is the distance over the scene's diagonal");
+    ok &= check(checks_hold(scene, R"([{"loupe.crossing_s": null, "near": ["40", "0.0001"]}])"_json, &why, held),
+                "crossing_s is the hold's seconds over moved_diag");
+    ok &= check(!checks_hold(scene, R"([{"loupe.crossing_s": null, "near": ["20", "0.01"]}])"_json, &why, held)
+                    && why.find("not near") != std::string::npos,
+                "a pace twice the spec's is not near it");
+    ok &= check(
+        checks_hold(scene, R"([{"loupe.turn_rad_per_px": null, "near": ["0.005", "0.0001"]}])"_json, &why, dragged),
+        "turn_rad_per_px is the turn over the drag's pixels");
+    ok &= check(!checks_hold(scene, R"([{"loupe.crossing_s": null, "gt": "0"}])"_json, &why, dragged),
+                "a drag holds no key: crossing_s is not known");
+    ok &= check(!checks_hold(scene, R"([{"loupe.moved_diag": null, "ge": "0"}])"_json, &why, unended),
+                "a measure with no end is not known");
+    return ok;
+}
+
 bool
 substitutes() {
     const std::map<std::string, std::string> names = {{"BOARD", "90:70"}};
@@ -181,10 +218,13 @@ main() {
          "a field not Loupe's refused"},
         {"- loupe.wait: 4\n  check: [{loupe.phase: ~, match: \"[\"}]\n", "r.yaml:1: match [",
          "a pattern that does not compile refused"},
+        {"- loupe.wait: 4\n  check: [{loupe.fps: ~, near: 3}]\n", "r.yaml:1: near: [WANTED, TOLERANCE]",
+         "a near with no tolerance refused"},
     };
     bool ok = reads_steps();
     ok &= reads_a_check();
     ok &= compares();
+    ok &= reads_the_camera_move();
     ok &= substitutes();
     ok &= includes(std::filesystem::temp_directory_path() / "loupe_recipe_test");
     for (const Refusal& refusal : refusals) {

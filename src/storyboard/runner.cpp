@@ -53,6 +53,8 @@ constexpr const char CLIPBOARD[] = "loupe.clipboard";
 constexpr const char UPDATE_COPY[] = "loupe.update_copy";
 constexpr const char SEND[] = "loupe.send";
 constexpr const char KEEP[] = "loupe.keep";
+constexpr const char HOLD[] = "loupe.hold";
+constexpr const char DRAG[] = "loupe.drag";
 // That copy's build: the same in every picture, whatever this build is.
 const BuildId STORY_BUILD = {.version = "0.1.0",
                              .commit = "1a2b3c4d5",
@@ -239,20 +241,6 @@ key(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     return keys.has_value();
 }
 
-bool
-hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    const std::optional<ImGuiKeyChord> keys = named_chord(member(value, "key"), why);
-    const std::optional<int> ticks = count(value.is_object() ? value.value("ticks", nlohmann::json()) : value, 1);
-    if (!keys || !ticks) {
-        *why = "loupe.hold needs {key: KEY, ticks: N}: " + *why;
-        return false;
-    }
-    ctx->KeyDown(*keys);
-    ctx->Yield(*ticks);
-    ctx->KeyUp(*keys);
-    return true;
-}
-
 // Whether the clipboard holds `wanted`, `exact`ly or anywhere in it; false,
 // with `why` set, when it does not.
 bool
@@ -267,13 +255,9 @@ clipboard_holds(const std::string& wanted, bool exact, std::string* why) {
 }
 
 constexpr std::array INPUT_STEPS = {
-    InputStep{.key = "loupe.click", .run = click},
-    InputStep{.key = "loupe.check", .run = check},
-    InputStep{.key = "loupe.uncheck", .run = uncheck},
-    InputStep{.key = "loupe.input", .run = input},
-    InputStep{.key = "loupe.key", .run = key},
-    InputStep{.key = "loupe.hold", .run = hold},
-    InputStep{.key = "loupe.double_click", .run = double_click},
+    InputStep{.key = "loupe.click", .run = click},     InputStep{.key = "loupe.check", .run = check},
+    InputStep{.key = "loupe.uncheck", .run = uncheck}, InputStep{.key = "loupe.input", .run = input},
+    InputStep{.key = "loupe.key", .run = key},         InputStep{.key = "loupe.double_click", .run = double_click},
 };
 
 // Ticks for `span` by the wall clock.
@@ -420,41 +404,49 @@ Runner::run_steps(ImGuiTestContext* ctx) {
 }
 
 bool
+Runner::run_step(ImGuiTestContext* ctx, const std::string& key, const nlohmann::json& value, std::string* why) {
+    struct Step {
+        std::string_view key;
+        Handler Runner::* run;
+    };
+
+    static constexpr std::array STEPS = {
+        Step{.key = OPEN, .run = &Runner::open},
+        Step{.key = SCREENSHOT, .run = &Runner::screenshot},
+        Step{.key = UPDATE_COPY, .run = &Runner::update_copy},
+        Step{.key = WAIT, .run = &Runner::wait},
+        Step{.key = AUTANA, .run = &Runner::autana},
+        Step{.key = SEND, .run = &Runner::send},
+        Step{.key = CLIPBOARD, .run = &Runner::clipboard},
+        Step{.key = HOLD, .run = &Runner::hold},
+        Step{.key = DRAG, .run = &Runner::drag},
+    };
+    if (key == KEEP) {
+        return keep(value, why);
+    }
+    if (const auto found = std::ranges::find(STEPS, key, &Step::key); found != STEPS.end()) {
+        return (this->*found->run)(ctx, value, why);
+    }
+    if (const auto found = std::ranges::find(INPUT_STEPS, key, &InputStep::key); found != INPUT_STEPS.end()) {
+        return found->run(ctx, value, why);
+    }
+    *why = std::format("no step {}", key);
+    return false;
+}
+
+bool
 Runner::step(ImGuiTestContext* ctx, const Item& item, std::string* why) {
     const std::optional<nlohmann::json> raw = substituted(item.raw, names_, why);
     if (!raw) {
         return false;
     }
-    const nlohmann::json& value = (*raw)[item.key];
-    bool ran = false;
-    if (item.key == OPEN) {
-        ran = open(ctx, value, why);
-    } else if (item.key == SCREENSHOT) {
-        ran = screenshot(ctx, value, why);
-    } else if (item.key == UPDATE_COPY) {
-        ran = update_copy(ctx, value, why);
-    } else if (item.key == WAIT) {
-        ran = wait(ctx, value, why);
-    } else if (item.key == AUTANA) {
-        ran = autana(ctx, value, why);
-    } else if (item.key == SEND) {
-        ran = send(ctx, value, why);
-    } else if (item.key == KEEP) {
-        ran = keep(value, why);
-    } else if (item.key == CLIPBOARD) {
-        ran = clipboard(ctx, value, why);
-    } else if (const auto* found = std::ranges::find(INPUT_STEPS, item.key, &InputStep::key);
-               found != INPUT_STEPS.end()) {
-        ran = found->run(ctx, value, why);
-    } else {
-        *why = std::format("no step {}", item.key);
-    }
+    bool ran = run_step(ctx, item.key, (*raw)[item.key], why);
     if (ran && raw->contains(CHECK_KEY)) {
         // The window has drawn what the step did.
         ctx->Yield();
-        ran = checks_hold(observed_, (*raw)[CHECK_KEY], why);
+        ran = checks_hold(observed_, (*raw)[CHECK_KEY], why, motion_);
         if (!ran) {
-            *why += "; seen " + observed_fields(observed_).dump();
+            *why += "; seen " + observed_fields(observed_, motion_).dump();
         }
     }
     return ran;
@@ -490,17 +482,18 @@ Runner::watch(ImGuiTestContext* ctx, const nlohmann::json& checks, bool until, i
     for (;;) {
         ctx->Yield();
         std::string failed;
-        const bool hold = checks_hold(observed_, checks, &failed);
+        const bool hold = checks_hold(observed_, checks, &failed, motion_);
         if (hold == until) {
             if (!until) {
                 *why = std::format("stopped holding before {} s: {}; seen {}", seconds, failed,
-                                   observed_fields(observed_).dump());
+                                   observed_fields(observed_, motion_).dump());
             }
             return until;
         }
         if (std::chrono::steady_clock::now() >= end) {
             if (until) {
-                *why = std::format("not within {} s: {}; seen {}", seconds, failed, observed_fields(observed_).dump());
+                *why = std::format("not within {} s: {}; seen {}", seconds, failed,
+                                   observed_fields(observed_, motion_).dump());
             }
             return !until;
         }
@@ -644,7 +637,7 @@ Runner::keep(const nlohmann::json& value, std::string* why) {
         *why = "loupe.keep takes {NAME: FIELD, ...}";
         return false;
     }
-    const nlohmann::json fields = observed_fields(observed_);
+    const nlohmann::json fields = observed_fields(observed_, motion_);
     for (const auto& [name, field] : value.items()) {
         const std::string wanted = field.is_string() ? field.get<std::string>() : "";
         if (!fields.contains(wanted)) {
@@ -655,6 +648,60 @@ Runner::keep(const nlohmann::json& value, std::string* why) {
         names_[name] = seen.is_string() ? seen.get<std::string>() : seen.dump();
         std::printf("loupe-storyboard: %s = %s (loupe.%s)\n", name.c_str(), names_[name].c_str(), wanted.c_str());
     }
+    return true;
+}
+
+bool
+Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const std::optional<ImGuiKeyChord> keys = named_chord(member(value, "key"), why);
+    const std::optional<int> ticks = count(value.is_object() ? value.value("ticks", nlohmann::json()) : value, 1);
+    if (!keys || !ticks) {
+        *why = "loupe.hold needs {key: KEY, ticks: N}: " + *why;
+        return false;
+    }
+    // Measured while the key is down, from SETTLE_TICKS in, so the ticks a
+    // key takes to reach the frame and to leave it are not counted.
+    ctx->KeyDown(*keys);
+    const int settle = std::min(SETTLE_TICKS, *ticks - 1);
+    ctx->Yield(settle);
+    motion_ = {
+        .eye = observed_.eye, .forward = observed_.forward, .held_s = (*ticks - settle) * static_cast<double>(TICK_S)};
+    ctx->Yield(*ticks - settle);
+    motion_.end_eye = observed_.eye;
+    motion_.end_forward = observed_.forward;
+    ctx->KeyUp(*keys);
+    return true;
+}
+
+bool
+Runner::drag(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    constexpr std::array<std::pair<std::string_view, ImGuiMouseButton>, 3> BUTTONS = {
+        {{"left", ImGuiMouseButton_Left}, {"right", ImGuiMouseButton_Right}, {"middle", ImGuiMouseButton_Middle}}};
+    const std::string panel_name = member(value, "panel");
+    const std::string button_name = member(value, "button");
+    const auto button = std::ranges::find(BUTTONS, button_name, &std::pair<std::string_view, ImGuiMouseButton>::first);
+    const nlohmann::json by = value.is_object() ? value.value("by", nlohmann::json()) : nlohmann::json();
+    const auto pixels = [&by](size_t at) {
+        return by.is_array() && by.size() == 2 ? number_of(by[at]) : std::optional<double>();
+    };
+    const std::optional<double> dx = pixels(0), dy = pixels(1);
+    const ImGuiWindow* panel = panel_name.empty() ? nullptr : ImGui::FindWindowByName(panel_name.c_str());
+    if (panel == nullptr || button == BUTTONS.end() || !dx || !dy) {
+        *why =
+            std::format("loupe.drag needs {{panel: PANEL, button: left|right|middle, by: [DX, DY]}}, a panel shown: {}",
+                        value.dump());
+        return false;
+    }
+    motion_ = {.eye = observed_.eye, .forward = observed_.forward, .dragged_px = std::hypot(*dx, *dy)};
+    const ImVec2 from = panel->InnerRect.GetCenter();
+    ctx->MouseMoveToPos(from);
+    ctx->MouseDown(button->second);
+    ctx->MouseMoveToPos(from + ImVec2(static_cast<float>(*dx), static_cast<float>(*dy)));
+    ctx->MouseUp(button->second);
+    // The turn reaches the shown frame.
+    ctx->Yield(SETTLE_TICKS);
+    motion_.end_eye = observed_.eye;
+    motion_.end_forward = observed_.forward;
     return true;
 }
 

@@ -338,6 +338,27 @@ build_pack(const PackBuild& build, std::string* why) {
 }
 
 std::optional<std::string>
+pack_of(const PackBuild& build, const std::string& entry, std::string* why) {
+    const fs::path script = build.checkout / "launcher" / "tools" / "r3d" / "build_pack.py";
+    const fs::path log = build.folder / "pack_of.log";
+    if (!run(python_for(build.checkout), {utf8(script), "--pack-of", entry, utf8(build.scene)}, log)) {
+        *why = "build_pack.py --pack-of failed:\n" + read_text(log);
+        return std::nullopt;
+    }
+    // It prints the pack's name alone, on its last line.
+    std::string text = read_text(log);
+    while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) {
+        text.pop_back();
+    }
+    std::string name = text.substr(text.find_last_of('\n') + 1);
+    if (name.empty()) {
+        *why = "build_pack.py --pack-of " + entry + " named no pack";
+        return std::nullopt;
+    }
+    return name;
+}
+
+std::optional<std::string>
 git(const std::vector<std::string>& args, const fs::path& log, std::string* why) {
     const fs::path program = git_program();
     if (program.empty()) {

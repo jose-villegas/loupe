@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/pose.hpp"
 #include "record/live_meter.hpp"
 
 namespace loupe {
@@ -29,7 +30,8 @@ struct Observed {
     // its reservation readied; from autana record's start, each wait step
     // reached; and View to the first frame.
     std::optional<double> listed_s, ready_s, autana_s, linked_s, reading_s, shown_s, view_to_frame_s;
-    // A live stream's frames per second (LiveMeter::fps()), its frames' waits
+    // A live stream's frames per second (LiveMeter::fps()), or a scene's
+    // engine frames drawn per second over the same span; a live stream's frames' waits
     // to their draw (LiveMeter::latency_ms()), and its frames since a line
     // was last sent to the board.
     double fps = 0.0, latency_ms = 0.0;
@@ -41,6 +43,13 @@ struct Observed {
     // A saved recording's frames drawn (Frames::index()), and how many of
     // them drew the same as the CHECK the stream holds, and how many differ.
     int drawn = 0, checks_same = 0, checks_differ = 0;
+    // A scene's, in seconds, none before its first frame in the viewport:
+    // building its pack, and from the pack built to that first frame; where the camera the shown frame drew through
+    // stands and looks, none without one; its box's corner-to-corner length;
+    // and the speed a hand flight (Free view or the observer) flies at, 0 with none.
+    std::optional<double> pack_s, first_frame_s;
+    std::optional<vec3f_t> eye, forward;
+    double scene_diagonal = 0.0, fly_speed = 0.0;
 };
 
 } // namespace loupe

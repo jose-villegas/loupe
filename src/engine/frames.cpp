@@ -1,6 +1,7 @@
 #include "engine/frames.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <climits>
 #include <cstdlib>
 #include <filesystem>
@@ -22,6 +23,7 @@ namespace loupe {
 
 struct Frames::State {
     std::string id; // the scene's
+    BuiltPack built;
     std::vector<std::string> args;
     std::vector<char*> argv;
     bool open = false;
@@ -181,16 +183,27 @@ Frames::Frames(std::unique_ptr<State> state) : state_(std::move(state)) {}
 
 std::unique_ptr<Frames>
 Frames::open(const Options& options, std::string* why) {
-    const std::optional<ScenePack> pack = resolve_scene(options.scene, why);
-    if (!pack) {
+    const auto began = std::chrono::steady_clock::now();
+    std::optional<ScenePack> scene = resolve_scene(options.scene, why);
+    if (!scene) {
         return nullptr;
     }
+    return open(options,
+                {.pack = std::move(*scene),
+                 .seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count()},
+                why);
+}
+
+std::unique_ptr<Frames>
+Frames::open(const Options& options, const BuiltPack& built, std::string* why) {
+    const ScenePack* pack = &built.pack;
     if (!set_asset_dir(pack->folder)) {
         *why = "cannot set " ASSET_STORE_DIR_ENV;
         return nullptr;
     }
     auto state = std::make_unique<State>();
     state->id = pack->id;
+    state->built = built;
     state->args = provider_args(pack->id, options);
     state->argv = argv_of(state->args);
     int exit_code = 0;
@@ -244,6 +257,11 @@ Frames::~Frames() { (void)close(); }
 const std::string&
 Frames::scene_id() const {
     return state_->id;
+}
+
+const Frames::BuiltPack&
+Frames::built() const {
+    return state_->built;
 }
 
 int
@@ -754,10 +772,12 @@ open_whole_path(const Options& options, std::string* why) {
     if (whole <= frames->count()) {
         return frames;
     }
+    // The same pack, built once.
+    const Frames::BuiltPack built = frames->built();
     frames.reset();
     Options run = options;
     run.frames = whole;
-    return Frames::open(run, why);
+    return Frames::open(run, built, why);
 }
 
 int64_t

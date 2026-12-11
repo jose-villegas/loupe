@@ -208,6 +208,10 @@ add_test(NAME reopen_same_name COMMAND reopen_test "${CMAKE_CURRENT_BINARY_DIR}/
                                        --refused "${next_pack}" "${sponza}")
 set_tests_properties(reopen_same_name PROPERTIES FIXTURES_REQUIRED "packs;next_version" RESOURCE_LOCK sponza)
 
+# The pack a scene goes in, its own or its folder's, as build_pack.py --pack-of says.
+add_executable(pack_test pack_test.cpp)
+target_link_libraries(pack_test PRIVATE loupe_core)
+add_test(NAME pack_of COMMAND pack_test "${AUTANA_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/pack_of")
 # --frame, --compare and --b-args parse only with what they need.
 add_executable(options_test options_test.cpp)
 target_link_libraries(options_test PRIVATE loupe_core)
@@ -320,6 +324,16 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/doc_shots.cmake")
     on_packs(doc_shots_current)
     set_tests_properties(doc_shots_current PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
+# Every scene the pinned autana ships opened, the first from the demo project
+# too, and its camera flown by hand at the observer's speed
+# (stories/scene/run.cmake).
+if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
+    add_test(NAME scene_fly
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/scene_fly" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/scene/run.cmake")
+    on_packs(scene_fly)
+    set_tests_properties(scene_fly PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # A recipe's steps as read: its maps, their lines, which are Loupe's.
 if(LOUPE_STORYBOARD)
