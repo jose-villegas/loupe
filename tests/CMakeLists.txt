@@ -297,6 +297,16 @@ function(window_smoke name scene)
 endfunction()
 window_smoke(window_smoke "${sponza}")
 window_smoke(window_start "")
+if(NOT LOUPE_PINNED_TOOLS)
+    # A .scene.toml on an empty PATH: the window opens the sample installed
+    # beside loupe in its place (run_window.cpp), where the command line refuses.
+    add_test(NAME window_sample
+             COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DSCENE=${sponza_toml}" "-DSAMPLE=${sponza}"
+                     "-DSAMPLES=${samples_from_exe}" "-DTICKS=${window_ticks}"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/window_sample" -P "${CMAKE_CURRENT_SOURCE_DIR}/window_sample.cmake")
+    on_packs(window_sample)
+    set_tests_properties(window_sample PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
 
 # The docs' pictures of the window, docs/shots: each recipe in
 # stories/doc_shots run offscreen, each picture must hold the pixels committed

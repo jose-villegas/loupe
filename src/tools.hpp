@@ -27,9 +27,12 @@ struct PackBuild {
 // True in a source build: the tools are the pinned checkout's, on the Python
 // and git it was configured with; false in the downloads, which find them.
 bool pinned_tools();
-// The autana checkout holding `file`: the nearest folder above it with
-// launcher/tools/r3d/build_pack.py; empty for none.
+// The autana checkout holding `file`: the nearest folder with
+// launcher/tools/r3d/build_pack.py at or above it (above, for a file); empty for none.
 std::filesystem::path checkout_of(const std::filesystem::path& file);
+// The checkout found for `file` when nothing names one: in a download,
+// checkout_of(file); in a source build, none (the pinned one runs).
+std::filesystem::path found_checkout(const std::filesystem::path& file);
 // True when the dotted `version` (3.12.4, trailing whitespace dropped) is
 // `min` (3.12) or newer, as version_parts() reads both; any is, for no `min`.
 bool version_at_least(std::string version, const std::string& min);
@@ -45,13 +48,13 @@ std::filesystem::path autana_dir();
 // downloads, which pin no checkout.
 std::vector<std::string> autana_cli(const std::vector<std::string>& args);
 // The checkout whose tools autana_tool() and the pack build run: the open
-// project's (set_tool_checkout), or autana_dir() when it names none. In the
-// downloads, an untitled project names the checkout around the scene it opened.
+// project's project::checkout() (set_tool_checkout), or autana_dir() when that
+// is empty.
 std::filesystem::path tool_checkout();
 // Runs the tools from `checkout` from now on; empty for autana_dir().
 void set_tool_checkout(const std::filesystem::path& checkout);
 // The checkout that builds `scene`'s pack: tool_checkout(), or
-// checkout_of(scene) when that is empty.
+// found_checkout(scene) when that is empty.
 std::filesystem::path checkout_for(const std::filesystem::path& scene);
 // Where packs built from a .scene.toml are kept, one folder per scene file:
 // the build folder's packs/ in a source build, a per-user one in the

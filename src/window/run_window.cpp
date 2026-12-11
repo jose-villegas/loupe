@@ -1103,7 +1103,7 @@ Window::use_project(project::Project opened) {
     if (!scripted_ && !opened.file.empty()) {
         (void)remember_project(folders_, opened.file);
     }
-    set_tool_checkout(opened.autana);
+    set_tool_checkout(project::checkout(opened));
     window::open_view(project_.emplace(), std::move(opened));
 }
 

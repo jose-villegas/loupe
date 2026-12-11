@@ -210,14 +210,21 @@ fs::path
 checkout_of(const fs::path& file) {
     std::error_code error;
     fs::path folder = fs::absolute(file, error).lexically_normal();
-    while (!error && folder.has_relative_path()) {
+    if (error) {
+        return {};
+    }
+    if (!fs::is_directory(folder, error)) {
         folder = folder.parent_path();
+    }
+    for (;;) {
         if (fs::is_regular_file(folder / "launcher" / "tools" / "r3d" / "build_pack.py", error)) {
             return folder;
         }
-        error.clear();
+        if (!folder.has_relative_path()) {
+            return {};
+        }
+        folder = folder.parent_path();
     }
-    return {};
 }
 
 bool
@@ -274,7 +281,12 @@ set_tool_checkout(const fs::path& path) {
 fs::path
 checkout_for(const fs::path& scene) {
     const fs::path tools = tool_checkout();
-    return tools.empty() ? checkout_of(scene) : tools;
+    return tools.empty() ? found_checkout(scene) : tools;
+}
+
+fs::path
+found_checkout(const fs::path& file) {
+    return pinned_tools() ? fs::path() : checkout_of(file);
 }
 
 fs::path
