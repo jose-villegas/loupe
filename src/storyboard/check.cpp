@@ -82,6 +82,21 @@ compare(const std::string& op, const T& seen, const T& wanted) {
     return seen >= wanted;
 }
 
+// Whether `seen` is within the tolerance of the number `check` wants; none
+// when either is not a number, or its value not [WANTED, TOLERANCE].
+std::optional<bool>
+is_near(const nlohmann::json& seen, const Parts& check) {
+    const nlohmann::json& near = check.value;
+    const bool pair = near.is_array() && near.size() == 2;
+    const std::optional<double> a = seen.is_number() ? number_of(seen) : std::nullopt;
+    const std::optional<double> wanted = pair ? number_of(near[0]) : std::nullopt;
+    const std::optional<double> tolerance = pair ? number_of(near[1]) : std::nullopt;
+    if (!a || !wanted || !tolerance) {
+        return std::nullopt;
+    }
+    return std::abs(*a - *wanted) <= *tolerance * std::abs(*wanted);
+}
+
 bool
 holds(const nlohmann::json& observed, const Parts& check, std::string* why) {
     if (!observed.contains(check.field)) {
@@ -93,17 +108,13 @@ holds(const nlohmann::json& observed, const Parts& check, std::string* why) {
     const std::string wanted_text = text_of(check.value);
     bool ok = false;
     if (check.op == "near") {
-        const std::optional<double> a = seen.is_number() ? number_of(seen) : std::nullopt;
-        const std::optional<double> wanted =
-            check.value.is_array() && check.value.size() == 2 ? number_of(check.value[0]) : std::nullopt;
-        const std::optional<double> tolerance =
-            check.value.is_array() && check.value.size() == 2 ? number_of(check.value[1]) : std::nullopt;
-        if (!a || !wanted || !tolerance) {
+        const std::optional<bool> near = is_near(seen, check);
+        if (!near) {
             *why = std::format("loupe.{} is \"{}\", not a number near [{}]: {}", check.field, seen_text, wanted_text,
                                NEAR_FORM);
             return false;
         }
-        ok = std::abs(*a - *wanted) <= *tolerance * std::abs(*wanted);
+        ok = *near;
     } else if (check.op == "match") {
         ok = std::regex_search(seen_text, std::regex(wanted_text));
     } else if (const auto a = number_of(seen), b = number_of(check.value); seen.is_number() && a && b) {

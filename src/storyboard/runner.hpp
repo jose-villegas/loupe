@@ -66,8 +66,10 @@ class Runner final : public Script {
     using Handler = bool(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
 
     static void run_steps(ImGuiTestContext* ctx);
-    // Runs `item`; false, with `why` set, when it failed.
+    // Runs `item`, then its checks; false, with `why` set, when it failed.
     bool step(ImGuiTestContext* ctx, const Item& item, std::string* why);
+    // The step `key` on its `value`; false, with `why` set, when it failed or there is none.
+    bool run_step(ImGuiTestContext* ctx, const std::string& key, const nlohmann::json& value, std::string* why);
     Handler open;
     Handler screenshot;
     // N ticks; or, by the wall clock, until checks hold or as long as they do.

@@ -404,39 +404,43 @@ Runner::run_steps(ImGuiTestContext* ctx) {
 }
 
 bool
+Runner::run_step(ImGuiTestContext* ctx, const std::string& key, const nlohmann::json& value, std::string* why) {
+    struct Step {
+        std::string_view key;
+        Handler Runner::* run;
+    };
+
+    static constexpr std::array STEPS = {
+        Step{.key = OPEN, .run = &Runner::open},
+        Step{.key = SCREENSHOT, .run = &Runner::screenshot},
+        Step{.key = UPDATE_COPY, .run = &Runner::update_copy},
+        Step{.key = WAIT, .run = &Runner::wait},
+        Step{.key = AUTANA, .run = &Runner::autana},
+        Step{.key = SEND, .run = &Runner::send},
+        Step{.key = CLIPBOARD, .run = &Runner::clipboard},
+        Step{.key = HOLD, .run = &Runner::hold},
+        Step{.key = DRAG, .run = &Runner::drag},
+    };
+    if (key == KEEP) {
+        return keep(value, why);
+    }
+    if (const auto found = std::ranges::find(STEPS, key, &Step::key); found != STEPS.end()) {
+        return (this->*found->run)(ctx, value, why);
+    }
+    if (const auto found = std::ranges::find(INPUT_STEPS, key, &InputStep::key); found != INPUT_STEPS.end()) {
+        return found->run(ctx, value, why);
+    }
+    *why = std::format("no step {}", key);
+    return false;
+}
+
+bool
 Runner::step(ImGuiTestContext* ctx, const Item& item, std::string* why) {
     const std::optional<nlohmann::json> raw = substituted(item.raw, names_, why);
     if (!raw) {
         return false;
     }
-    const nlohmann::json& value = (*raw)[item.key];
-    bool ran = false;
-    if (item.key == OPEN) {
-        ran = open(ctx, value, why);
-    } else if (item.key == SCREENSHOT) {
-        ran = screenshot(ctx, value, why);
-    } else if (item.key == UPDATE_COPY) {
-        ran = update_copy(ctx, value, why);
-    } else if (item.key == WAIT) {
-        ran = wait(ctx, value, why);
-    } else if (item.key == AUTANA) {
-        ran = autana(ctx, value, why);
-    } else if (item.key == SEND) {
-        ran = send(ctx, value, why);
-    } else if (item.key == KEEP) {
-        ran = keep(value, why);
-    } else if (item.key == CLIPBOARD) {
-        ran = clipboard(ctx, value, why);
-    } else if (item.key == HOLD) {
-        ran = hold(ctx, value, why);
-    } else if (item.key == DRAG) {
-        ran = drag(ctx, value, why);
-    } else if (const auto* found = std::ranges::find(INPUT_STEPS, item.key, &InputStep::key);
-               found != INPUT_STEPS.end()) {
-        ran = found->run(ctx, value, why);
-    } else {
-        *why = std::format("no step {}", item.key);
-    }
+    bool ran = run_step(ctx, item.key, (*raw)[item.key], why);
     if (ran && raw->contains(CHECK_KEY)) {
         // The window has drawn what the step did.
         ctx->Yield();
