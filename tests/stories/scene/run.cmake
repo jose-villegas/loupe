@@ -26,17 +26,19 @@ set(DRAG_PX 100)
 
 # Each scene's ceilings: the seconds from its pack built to its first frame
 # (first_frame_s), and the fewest engine frames a second while it flies (fps).
+# Pegged from 5 CI runs (Linux, lavapipe): the worst first_frame_s times 1.25
+# and the worst fps times 0.75, as one runner was a third slower than another.
 # Building the pack is autana's build_pack.py, measured (pack_s) but not held.
 # A scene with no row is held to the loosest row, and said so.
 set(CEILINGS
-    "bistro 600 1"
-    "butterfly 600 1"
-    "capybara 600 1"
-    "herd 600 1"
-    "sponza 600 1"
-    "stress 600 1"
-    "stress_ring 600 1"
-    "water 600 1")
+    "bistro 1.30 23"
+    "butterfly 0.65 24"
+    "capybara 0.30 24"
+    "herd 0.35 24"
+    "sponza 1.25 23"
+    "stress 2.10 16"
+    "stress_ring 0.65 24"
+    "water 0.30 24")
 
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
