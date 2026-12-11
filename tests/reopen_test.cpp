@@ -45,8 +45,8 @@ run(const std::filesystem::path& pack, const std::string& out_bmp) {
     while (frames->index() < frames->count()) {
         ok &= frames->step(frames->dt_ms());
         drawn.frames.push_back(loupe::test::pixels(*frames));
-        drawn.stride = frames->frame().stride;
     }
+    drawn.stride = frames->frame().stride;
     ok &= frames->close();
     return ok ? drawn : Drawn{};
 }
@@ -66,25 +66,15 @@ same_as_first(std::map<std::string, Drawn>& first, const std::string& pack, Draw
     }
     std::fprintf(stderr, "%s: %s opened again DIFFERS, %zu frames then %zu\n", TEST, pack.c_str(), was.frames.size(),
                  drawn.frames.size());
+    if (was.stride != drawn.stride) {
+        std::fprintf(stderr, "%s:   rows %zu bytes then %zu\n", TEST, was.stride, drawn.stride);
+        return false;
+    }
     for (size_t f = 0; f < std::min(was.frames.size(), drawn.frames.size()); f++) {
-        const std::vector<uint8_t>& a = was.frames[f];
-        const std::vector<uint8_t>& b = drawn.frames[f];
-        if (a == b || a.size() != b.size() || was.stride == 0) {
-            continue;
+        if (was.frames[f] != drawn.frames[f]) {
+            std::fprintf(stderr, "%s:   frame %zu\n", TEST, f);
+            loupe::test::say_differs(TEST, was.frames[f], drawn.frames[f], was.stride);
         }
-        size_t bytes = 0;
-        size_t low = SIZE_MAX, high = 0, left = SIZE_MAX, right = 0; // rows bottom-up, columns in bytes
-        for (size_t at = 0; at < a.size(); at++) {
-            if (a[at] != b[at]) {
-                bytes++;
-                low = std::min(low, at / was.stride);
-                high = std::max(high, at / was.stride);
-                left = std::min(left, at % was.stride);
-                right = std::max(right, at % was.stride);
-            }
-        }
-        std::fprintf(stderr, "%s:   frame %zu: %zu bytes differ, rows %zu-%zu from the bottom, x %zu-%zu\n", TEST, f,
-                     bytes, low, high, left / 3, right / 3);
     }
     return false;
 }
