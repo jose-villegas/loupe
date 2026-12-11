@@ -219,7 +219,7 @@ struct Asked {
     bool observe = false;
 };
 
-// A scene's pack and first frame times, frames per second, camera, box and hand flight's speed.
+// A scene's pack and first frame times, frames per second and draw time, camera, box and hand flight's speed.
 void
 observe_scene(const Shown& shown, Observed& seen) {
     if (shown.open_s) {
@@ -227,6 +227,7 @@ observe_scene(const Shown& shown, Observed& seen) {
         seen.first_frame_s = *shown.open_s - *seen.pack_s;
     }
     seen.fps = shown.meter.fps(std::chrono::steady_clock::now());
+    seen.draw_ms = shown.frames->draw_ms();
     if (const std::optional<ViewCamera> camera = shown.frames->view_camera()) {
         seen.eye = camera->eye;
         seen.forward = camera->forward;

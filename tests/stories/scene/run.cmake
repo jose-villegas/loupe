@@ -52,7 +52,7 @@ list(JOIN scenes " " listed)
 message("scenes: ${listed}")
 
 set(failed "")
-file(WRITE "${OUT}/measured.txt" "recipe scene PACK_S FIRST_FRAME FPS MOVED_DIAG TURNED_RAD\n")
+file(WRITE "${OUT}/measured.txt" "recipe scene PACK_S FIRST_FRAME FPS DRAW_MS MOVED_DIAG TURNED_RAD\n")
 # Runs RECIPE on SCENE (its path under launcher/demo), given as the recipe takes it.
 function(run recipe scene given)
     get_filename_component(name "${scene}" NAME_WE)
@@ -79,7 +79,7 @@ function(run recipe scene given)
     file(WRITE "${log}" "${out}")
     # What it measured, from the values its steps kept: - for one not reached.
     set(row "${recipe} ${name}")
-    foreach(kept IN ITEMS PACK_S FIRST_FRAME FPS MOVED_DIAG TURNED_RAD)
+    foreach(kept IN ITEMS PACK_S FIRST_FRAME FPS DRAW_MS MOVED_DIAG TURNED_RAD)
         if(out MATCHES "loupe-storyboard: ${kept} = ([^ \n]+)")
             string(APPEND row " ${CMAKE_MATCH_1}")
         else()

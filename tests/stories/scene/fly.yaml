@@ -19,7 +19,7 @@
 - name: Forward
   loupe.hold: {key: W, ticks: "${HOLD_TICKS}"}
   check: [{loupe.crossing_s: ~, near: ["${CROSSING_S}", "${TOLERANCE}"]}]
-- loupe.keep: {MOVED_DIAG: moved_diag, FPS: fps}
+- loupe.keep: {MOVED_DIAG: moved_diag, FPS: fps, DRAW_MS: draw_ms}
   check: [{loupe.fps: ~, ge: "${MIN_FPS}"}]
 - name: Back
   loupe.hold: {key: S, ticks: "${HOLD_TICKS}"}

@@ -4,6 +4,7 @@
 #include <chrono>
 #include <climits>
 #include <cstdlib>
+#include <deque>
 #include <filesystem>
 #include <format>
 #include <iterator>
@@ -39,7 +40,22 @@ struct Frames::State {
     // While observing or placing: the state before drawing the shown frame,
     // apart from the kept checkpoints, which thinning may drop.
     render_host_checkpoint_t* held = nullptr;
-    int64_t drawn = 0; // engine frames, replays included
+    int64_t drawn = 0;           // engine frames, replays included
+    std::deque<double> draws_ms; // the latest DRAW_SPAN engine frames' draw times
+
+    // Draws one engine frame `step_ms` on, counted and timed.
+    void
+    step_engine(uint32_t step_ms) {
+        const input_t input = {};
+        const auto began = std::chrono::steady_clock::now();
+        render_host_step(step_ms, &input);
+        draws_ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+        if (draws_ms.size() > Frames::DRAW_SPAN) {
+            draws_ms.pop_front();
+        }
+        drawn++;
+    }
+
     // Objects the editor placed, by name: set on the scene before every frame is drawn.
     std::map<std::string, transformf_t> placed;
     // A stream (open_stream): every frame is drawn from its keyframe, so held
@@ -327,9 +343,7 @@ Frames::advance_stream() {
     if (s.index >= count() || (stream_next() != s.index && !stream_seek(s.index))) {
         return false;
     }
-    const input_t input = {};
-    render_host_step(stream_frame_info(s.index).dt_ms, &input);
-    s.drawn++;
+    s.step_engine(stream_frame_info(s.index).dt_ms);
     s.index++;
     return true;
 }
@@ -363,9 +377,7 @@ Frames::advance(uint32_t dt_ms) {
         }
     }
     fly_cameras(dt_ms);
-    const input_t input = {};
-    render_host_step(dt_ms, &input);
-    s.drawn++;
+    s.step_engine(dt_ms);
     if (s.index == std::ssize(s.times)) {
         s.times.push_back((s.times.empty() ? 0 : s.times.back()) + dt_ms);
     }
@@ -664,6 +676,16 @@ Frames::view_camera() const {
 int64_t
 Frames::drawn() const {
     return state_->drawn;
+}
+
+double
+Frames::draw_ms() const {
+    const std::deque<double>& draws = state_->draws_ms;
+    double sum = 0.0;
+    for (const double ms : draws) {
+        sum += ms;
+    }
+    return draws.empty() ? 0.0 : sum / static_cast<double>(draws.size());
 }
 
 void
