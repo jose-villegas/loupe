@@ -174,9 +174,9 @@ rectangle "Loupe" <<LoupeLoupe>> as LoupeLoupe {
   rectangle "==editor\\n<size:10>[8 files · 1051 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
   rectangle "==engine\\n<size:10>[8 files · 1168 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
   rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
-  rectangle "==project\\n<size:10>[8 files · 1165 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+  rectangle "==project\\n<size:10>[8 files · 1176 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
   rectangle "==record\\n<size:10>[4 files · 398 lines]</size>" <<LoupeLoupeC_record>> as LoupeLoupeC_record
-  rectangle "==update\\n<size:10>[4 files · 1147 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
+  rectangle "==update\\n<size:10>[4 files · 1157 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
   rectangle "==src\\n<size:10>[17 files · 1891 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
 }
 
@@ -285,9 +285,9 @@ rectangle "Loupe" <<LoupeLoupe>> as LoupeLoupe {
   rectangle "==window\\n<size:10>[34 files · 6199 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
   rectangle "==board\\n<size:10>[2 files · 280 lines]</size>" <<LoupeLoupeC_board>> as LoupeLoupeC_board
   rectangle "==editor\\n<size:10>[8 files · 1051 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
-  rectangle "==project\\n<size:10>[8 files · 1165 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+  rectangle "==project\\n<size:10>[8 files · 1176 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
   rectangle "==record\\n<size:10>[4 files · 398 lines]</size>" <<LoupeLoupeC_record>> as LoupeLoupeC_record
-  rectangle "==update\\n<size:10>[4 files · 1147 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
+  rectangle "==update\\n<size:10>[4 files · 1157 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
   rectangle "==engine\\n<size:10>[8 files · 1168 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
   rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
   rectangle "==src\\n<size:10>[17 files · 1891 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
@@ -615,9 +615,9 @@ skinparam rectangle<<LoupeLoupeC_logM_log>>{
 }
 rectangle "==engine\\n<size:10>[8 files · 1168 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==path\\n<size:10>[2 files · 405 lines]</size>\\n\\nA scene's camera path from the command line: one frame of it, or the whole path drawn by two sides, A and B, laid out as an A | B | difference video." <<LoupeLoupeC_path>> as LoupeLoupeC_path
-rectangle "==project\\n<size:10>[8 files · 1165 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==project\\n<size:10>[8 files · 1176 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
 rectangle "==src\\n<size:10>[17 files · 1891 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
-rectangle "==update\\n<size:10>[4 files · 1147 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
+rectangle "==update\\n<size:10>[4 files · 1157 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
 rectangle "==window\\n<size:10>[34 files · 6199 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "log" <<LoupeLoupeC_log>> as LoupeLoupeC_log {
   skinparam RectangleBorderColor<<LoupeLoupeC_log>> #3b82f6
@@ -762,8 +762,8 @@ LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_projectM_import_read
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_projectM_watcher
 LoupeLoupeC_projectM_project .[#64748b,thickness=2].> LoupeLoupeC_projectM_toml_file
 LoupeLoupeC_projectM_import_read .[#64748b,thickness=2].> LoupeLoupeC_src
+LoupeLoupeC_projectM_project .[#64748b,thickness=2].> LoupeLoupeC_log
 LoupeLoupeC_projectM_toml_file .[#64748b,thickness=2].> LoupeLoupeC_src
-LoupeLoupeC_projectM_watcher .[#64748b,thickness=2].> LoupeLoupeC_log
 LoupeLoupeC_projectM_watcher .[#64748b,thickness=2].> LoupeLoupeC_src
 @enduml
 `;case`c_record`:return`@startuml
@@ -937,10 +937,10 @@ rectangle "==board\\n<size:10>[2 files · 280 lines]</size>" <<LoupeLoupeC_board
 rectangle "==editor\\n<size:10>[8 files · 1051 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
 rectangle "==engine\\n<size:10>[8 files · 1168 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
-rectangle "==project\\n<size:10>[8 files · 1165 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==project\\n<size:10>[8 files · 1176 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
 rectangle "==record\\n<size:10>[4 files · 398 lines]</size>" <<LoupeLoupeC_record>> as LoupeLoupeC_record
 rectangle "==storyboard\\n<size:10>[8 files · 1391 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
-rectangle "==update\\n<size:10>[4 files · 1147 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
+rectangle "==update\\n<size:10>[4 files · 1157 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
 rectangle "src" <<LoupeLoupeC_src>> as LoupeLoupeC_src {
   skinparam RectangleBorderColor<<LoupeLoupeC_src>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_src>> #3b82f6
@@ -1059,8 +1059,8 @@ rectangle "storyboard" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard {
 }
 rectangle "==window\\n<size:10>[34 files · 6199 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "==board\\n<size:10>[2 files · 280 lines]</size>" <<LoupeLoupeC_board>> as LoupeLoupeC_board
-rectangle "==project\\n<size:10>[8 files · 1165 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
-rectangle "==update\\n<size:10>[4 files · 1147 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
+rectangle "==project\\n<size:10>[8 files · 1176 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==update\\n<size:10>[4 files · 1157 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
 rectangle "==src\\n<size:10>[17 files · 1891 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
 
 LoupeLoupeC_storyboardM_check .[#64748b,thickness=2].> LoupeLoupeC_storyboardM_recipe
@@ -1330,8 +1330,8 @@ rectangle "window" <<LoupeLoupeC_window>> as LoupeLoupeC_window {
   rectangle "==wide_pipe\\n<size:10>[wide_pipe.cpp, wide_pipe.hpp]</size>\\n\\nA child's stdout through a pipe wider than SDL3's own." <<LoupeLoupeC_windowM_wide_pipe>> as LoupeLoupeC_windowM_wide_pipe
 }
 rectangle "==board\\n<size:10>[2 files · 280 lines]</size>" <<LoupeLoupeC_board>> as LoupeLoupeC_board
-rectangle "==update\\n<size:10>[4 files · 1147 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
-rectangle "==project\\n<size:10>[8 files · 1165 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==update\\n<size:10>[4 files · 1157 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
+rectangle "==project\\n<size:10>[8 files · 1176 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
 rectangle "==record\\n<size:10>[4 files · 398 lines]</size>" <<LoupeLoupeC_record>> as LoupeLoupeC_record
 rectangle "==engine\\n<size:10>[8 files · 1168 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==editor\\n<size:10>[8 files · 1051 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor

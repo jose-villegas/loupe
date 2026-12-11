@@ -237,8 +237,8 @@ graph TB
   LoupeLoupeC_window -.-> LoupeLoupeC_project.M_watcher
   LoupeLoupeC_project.M_project -.-> LoupeLoupeC_project.M_toml_file
   LoupeLoupeC_project.M_import_read -.-> LoupeLoupeC_src
+  LoupeLoupeC_project.M_project -.-> LoupeLoupeC_log
   LoupeLoupeC_project.M_toml_file -.-> LoupeLoupeC_src
-  LoupeLoupeC_project.M_watcher -.-> LoupeLoupeC_log
   LoupeLoupeC_project.M_watcher -.-> LoupeLoupeC_src
 `;case`c_record`:return`---
 title: "record"
