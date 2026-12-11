@@ -697,6 +697,7 @@ LoupeLoupeC_window.M_files -> LoupeLoupeC_src
 LoupeLoupeC_window.M_frame_texture -> LoupeLoupeC_engine
 LoupeLoupeC_window.M_gpu -> LoupeLoupeC_log
 LoupeLoupeC_window.M_icons -> LoupeLoupeC_project
+LoupeLoupeC_window.M_observed -> LoupeLoupeC_engine
 LoupeLoupeC_window.M_observed -> LoupeLoupeC_record
 LoupeLoupeC_window.M_observer -> LoupeLoupeC_engine
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_editor
