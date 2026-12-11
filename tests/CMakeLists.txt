@@ -323,7 +323,8 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/scene_fly" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/scene/run.cmake")
     on_packs(scene_fly)
-    set_tests_properties(scene_fly PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+    # Each scene's pack is built on opening it, from both recipes.
+    set_tests_properties(scene_fly PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:" TIMEOUT 3000)
 endif()
 # A recipe's steps as read: its maps, their lines, which are Loupe's.
 if(LOUPE_STORYBOARD)
