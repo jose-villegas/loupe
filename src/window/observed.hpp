@@ -46,10 +46,11 @@ struct Observed {
     // A scene's, in seconds, none before its first frame in the viewport:
     // building its pack, and from the pack built to that first frame; where the camera the shown frame drew through
     // stands and looks, none without one; its box's corner-to-corner length;
-    // and the speed a hand flight (Free view or the observer) flies at, 0 with none.
+    // the speed a hand flight (Free view or the observer) flies at, 0 with none;
+    // and its engine frames' draw time (Frames::draw_ms()).
     std::optional<double> pack_s, first_frame_s;
     std::optional<vec3f_t> eye, forward;
-    double scene_diagonal = 0.0, fly_speed = 0.0;
+    double scene_diagonal = 0.0, fly_speed = 0.0, draw_ms = 0.0;
 };
 
 } // namespace loupe

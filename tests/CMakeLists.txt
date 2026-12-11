@@ -145,6 +145,11 @@ target_link_libraries(seek_test PRIVATE loupe_core)
 add_test(NAME seek COMMAND seek_test "${sponza}" "${CMAKE_CURRENT_BINARY_DIR}/seek.bmp" ${sponza_camera})
 on_packs(seek)
 
+# The mean of the latest values, Frames::draw_ms()'s window.
+add_executable(latest_mean_test latest_mean_test.cpp)
+target_link_libraries(latest_mean_test PRIVATE loupe_core)
+add_test(NAME latest_mean COMMAND latest_mean_test)
+
 # The observer: Frames::observe on the cull view, and its start speed and ImGui steering.
 add_executable(observe_test observe_test.cpp)
 target_link_libraries(observe_test PRIVATE loupe_core)

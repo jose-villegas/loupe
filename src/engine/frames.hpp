@@ -51,6 +51,8 @@ class Frames {
     // The first frame a seek reaches: the first checkpoint is saved before it, and
     // autana restores no state from before frame 1.
     static constexpr int FIRST_SEEKABLE = 1;
+    // How many of the latest engine frames draw_ms() averages.
+    static constexpr size_t DRAW_SPAN = 30;
 
     // A scene's pack as resolve_scene() gave it, and the seconds that took: its build, for a .scene.toml.
     struct BuiltPack {
@@ -140,6 +142,9 @@ class Frames {
     std::optional<ViewCamera> view_camera() const;
     // Engine frames drawn since open, replays included: what seeks and observes cost.
     int64_t drawn() const;
+    // The wall ms autana took to draw each of the latest DRAW_SPAN engine
+    // frames, averaged; 0 before one. Unlike fps, the present's pace does not cap it.
+    double draw_ms() const;
     // Draws frame index(), `dt_ms` after the one before it; false when a checkpoint
     // could not be saved. Stops observing first: the next frame does not depend on it.
     bool step(uint32_t dt_ms);

@@ -245,7 +245,8 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
                              {"checks_differ", observed.checks_differ},
                              {"pack_s", seconds(observed.pack_s)},
                              {"first_frame_s", seconds(observed.first_frame_s)},
-                             {"fly_speed", observed.fly_speed}};
+                             {"fly_speed", observed.fly_speed},
+                             {"draw_ms", observed.draw_ms}};
     add_motion(observed, motion, fields);
     return fields;
 }

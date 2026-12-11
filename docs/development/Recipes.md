@@ -100,6 +100,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `pack_s` | a scene's: building its pack, autana's `build_pack.py` for a `.scene.toml` |
 | `first_frame_s` | a scene's: from its pack built to its first frame in the viewport |
 | `fly_speed` | the speed Free view or the observer flies at, in the scene's units a second; 0 with neither on |
+| `draw_ms` | a scene's: the wall ms autana took to draw each of its latest 30 engine frames, averaged. The present's pace caps `fps`, not this |
 | `moved_diag` | how far the camera the frame is drawn through moved over the last `loupe.hold`'s measure, or the last `loupe.drag` and the 4 ticks after it, over the scene box's corner-to-corner length |
 | `turned_rad` | how far it turned over the same: its heading's change about the world's up plus its pitch's |
 | `crossing_s` | the seconds the last hold's pace would take to cross the scene's box: its measured seconds over `moved_diag` |
@@ -135,7 +136,9 @@ at the wrong speed fails:
 | `CROSSING_S` | a flight starts at the speed that crosses the scene's box in this many seconds: `crossing_s` |
 | `TURN_RAD_PER_PX` | a drag turns the camera this many radians a pixel: `turn_rad_per_px` |
 | `TOLERANCE` | the share of each a flight may be off by |
-| `CEILINGS` | a row per scene: its name, the most `first_frame_s` and the fewest `fps` while it flies, pegged on Linux CI; a scene with no row fails |
+| `CEILINGS` | a row per scene: its name, the most `first_frame_s`, and the most its `draw_ms` may be over its reference's in the same run, pegged on Linux CI; a scene with no row fails |
+| `REFERENCE`, `REFERENCE_OF_REFERENCE` | the scene every other scene's `draw_ms` is held against, and the one it is: the runner's speed cancels out in the ratio, while `fps` is capped by the present's pace. Every scene slowing alike leaves the ratios as they were, so this is no absolute guard |
+| `MIN_FPS` | a floor below which a scene has stalled |
 
 ## A board's live view
 

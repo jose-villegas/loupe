@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "engine/autana.hpp"
+#include "engine/latest_mean.hpp"
 #include "log/log.hpp"
 #include "pack.hpp"
 #include "paths.hpp"
@@ -39,7 +40,19 @@ struct Frames::State {
     // While observing or placing: the state before drawing the shown frame,
     // apart from the kept checkpoints, which thinning may drop.
     render_host_checkpoint_t* held = nullptr;
-    int64_t drawn = 0; // engine frames, replays included
+    int64_t drawn = 0;                      // engine frames, replays included
+    LatestMean draws_ms{Frames::DRAW_SPAN}; // the latest engine frames' draw times
+
+    // Draws one engine frame `step_ms` on, counted and timed.
+    void
+    step_engine(uint32_t step_ms) {
+        const input_t input = {};
+        const auto began = std::chrono::steady_clock::now();
+        render_host_step(step_ms, &input);
+        draws_ms.add(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+        drawn++;
+    }
+
     // Objects the editor placed, by name: set on the scene before every frame is drawn.
     std::map<std::string, transformf_t> placed;
     // A stream (open_stream): every frame is drawn from its keyframe, so held
@@ -327,9 +340,7 @@ Frames::advance_stream() {
     if (s.index >= count() || (stream_next() != s.index && !stream_seek(s.index))) {
         return false;
     }
-    const input_t input = {};
-    render_host_step(stream_frame_info(s.index).dt_ms, &input);
-    s.drawn++;
+    s.step_engine(stream_frame_info(s.index).dt_ms);
     s.index++;
     return true;
 }
@@ -363,9 +374,7 @@ Frames::advance(uint32_t dt_ms) {
         }
     }
     fly_cameras(dt_ms);
-    const input_t input = {};
-    render_host_step(dt_ms, &input);
-    s.drawn++;
+    s.step_engine(dt_ms);
     if (s.index == std::ssize(s.times)) {
         s.times.push_back((s.times.empty() ? 0 : s.times.back()) + dt_ms);
     }
@@ -664,6 +673,11 @@ Frames::view_camera() const {
 int64_t
 Frames::drawn() const {
     return state_->drawn;
+}
+
+double
+Frames::draw_ms() const {
+    return state_->draws_ms.mean();
 }
 
 void
