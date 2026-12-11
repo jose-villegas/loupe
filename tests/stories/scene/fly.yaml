@@ -1,9 +1,10 @@
 # ${SCENE} opened with nothing refused, its first frame within FIRST_FRAME_S
 # of its pack built, then its camera flown by hand in Free view: each fly key
 # held moves it at the start speed, a right drag turns it, and the engine keeps
-# drawing at least MIN_FPS frames a second while it flies. run.cmake runs it on
-# every scene and sets the observer's spec, CROSSING_S, TURN_RAD_PER_PX and
-# TOLERANCE, once.
+# drawing at least MIN_FPS frames a second while it flies. It keeps the draw
+# time (DRAW_MS), which run.cmake holds against a reference scene's. run.cmake
+# runs it on every scene and sets the observer's spec, CROSSING_S,
+# TURN_RAD_PER_PX and TOLERANCE, once.
 - name: ${SCENE} opened
   loupe.open: ${SCENE}
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}

@@ -3,7 +3,8 @@
 # (offscreen.cmake): fly.yaml on each file, and project.yaml on the first from
 # the demo project's Project panel. Each run's output goes in
 # OUT/<recipe>-<scene>.log, and a line per scene of what it measured in
-# OUT/measured.txt; it fails when any run failed, after running them all.
+# OUT/measured.txt with each scene's draw_ms ratio; it fails when any run
+# failed or a ratio is over its ceiling, after running them all.
 #
 #   cmake -DSTORYBOARD=... -DAUTANA=third_party/autana -DOUT=... -P tests/stories/scene/run.cmake
 cmake_minimum_required(VERSION 3.25)
@@ -25,21 +26,29 @@ set(HOLD_TICKS 60)
 set(DRAG_PX 100)
 
 # Each scene's ceilings: the seconds from its pack built to its first frame
-# (first_frame_s), and the fewest engine frames a second while it flies (fps).
-# Pegged from 6 CI runs on Linux with lavapipe, the one place it runs: the
-# worst first_frame_s times 1.5 and the worst fps times 0.6, as the slowest
-# runner was 0.7 times the fastest's fps. Building the pack is autana's
-# build_pack.py, measured (pack_s) but not held. A scene with no row is run
-# and measured, then fails: add its row from the measured.txt CI prints.
+# (first_frame_s), and its draw_ms over its reference's in the same run: the
+# runner's speed cancels out there, while fps is capped by the present's pace
+# and swings with the runner. Every scene's reference is REFERENCE, whose own
+# is REFERENCE_OF_REFERENCE, the pair of heavy scenes whose ratios spread
+# least. Pegged from 5 CI runs on Linux with lavapipe, the one place it runs:
+# the worst first_frame_s times 1.5 (from 6 earlier runs), and the most
+# draw_ms ratio times 1.05, the most that still fails a scene drawn 20% slower
+# in every one of the 5. Building the pack is autana's build_pack.py, measured
+# (pack_s) but not held. A scene with no row is run and measured, then fails:
+# add its row from the measured.txt CI prints.
 set(CEILINGS
-    "bistro 1.85 15"
-    "butterfly 0.79 18"
-    "capybara 0.37 18"
-    "herd 0.39 18"
-    "sponza 1.68 15"
-    "stress 3.12 9"
-    "stress_ring 0.78 18"
-    "water 0.37 19")
+    "bistro 1.85 0.906"
+    "butterfly 0.79 0.726"
+    "capybara 0.37 0.726"
+    "herd 0.39 0.790"
+    "sponza 1.68 1.235"
+    "stress 3.12 2.037"
+    "stress_ring 0.78 0.748"
+    "water 0.37 0.700")
+set(REFERENCE sponza)
+set(REFERENCE_OF_REFERENCE bistro)
+# Only a sanity floor: a scene drawing fewer frames a second than this has stalled.
+set(MIN_FPS 5)
 
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
@@ -58,21 +67,21 @@ function(run recipe scene given)
     get_filename_component(name "${scene}" NAME_WE)
     # Ungated until its row is found, so a scene with none is still measured.
     set(first_frame_s 1e9)
-    set(min_fps 0)
     set(pegged FALSE)
     foreach(row IN LISTS CEILINGS)
         separate_arguments(row)
         list(GET row 0 named)
         if(named STREQUAL name)
             list(GET row 1 first_frame_s)
-            list(GET row 2 min_fps)
+            list(GET row 2 ratio)
+            set(ratio_${name} "${ratio}" PARENT_SCOPE)
             set(pegged TRUE)
         endif()
     endforeach()
     set(log "${OUT}/${recipe}-${name}.log")
     execute_process(
         COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${recipe}.yaml" -o "${OUT}/${recipe}-${name}"
-                --set "SCENE=${given}" --set "FIRST_FRAME_S=${first_frame_s}" --set "MIN_FPS=${min_fps}"
+                --set "SCENE=${given}" --set "FIRST_FRAME_S=${first_frame_s}" --set "MIN_FPS=${MIN_FPS}"
                 --set "CROSSING_S=${CROSSING_S}" --set "TURN_RAD_PER_PX=${TURN_RAD_PER_PX}"
                 --set "TOLERANCE=${TOLERANCE}" --set "HOLD_TICKS=${HOLD_TICKS}" --set "DRAG_PX=${DRAG_PX}"
         RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
@@ -82,6 +91,9 @@ function(run recipe scene given)
     foreach(kept IN ITEMS PACK_S FIRST_FRAME FPS DRAW_MS MOVED_DIAG TURNED_RAD)
         if(out MATCHES "loupe-storyboard: ${kept} = ([^ \n]+)")
             string(APPEND row " ${CMAKE_MATCH_1}")
+            if(kept STREQUAL "DRAW_MS")
+                set(draw_${name} "${CMAKE_MATCH_1}" PARENT_SCOPE)
+            endif()
         else()
             string(APPEND row " -")
         endif()
@@ -102,6 +114,46 @@ endfunction()
 foreach(scene IN LISTS scenes)
     run(fly "${scene}" "${AUTANA}/launcher/demo/${scene}")
 endforeach()
+# A decimal VALUE in thousandths, as an integer: CMake's math is integer only.
+function(milli value out)
+    if(NOT value MATCHES "^([0-9]+)(\\.([0-9]*))?$")
+        message(FATAL_ERROR "not a decimal: ${value}")
+    endif()
+    set(whole "${CMAKE_MATCH_1}")
+    string(SUBSTRING "${CMAKE_MATCH_3}000" 0 3 thousandths)
+    math(EXPR value "${whole} * 1000 + 1${thousandths} - 1000")
+    set(${out} ${value} PARENT_SCOPE)
+endfunction()
+
+# Each flown scene's draw_ms over its reference's, in thousandths, against its ceiling.
+file(APPEND "${OUT}/measured.txt" "scene REFERENCE DRAW_RATIO CEILING\n")
+foreach(scene IN LISTS scenes)
+    get_filename_component(name "${scene}" NAME_WE)
+    set(reference "${REFERENCE}")
+    if(name STREQUAL REFERENCE)
+        set(reference "${REFERENCE_OF_REFERENCE}")
+    endif()
+    if(NOT DEFINED draw_${name} OR NOT DEFINED ratio_${name})
+        continue() # its flight failed or it has no row, already said
+    endif()
+    if(NOT DEFINED draw_${reference})
+        message("${name}: FAILED: its reference ${reference} drew no frames to measure against")
+        list(APPEND failed "ratio ${scene}")
+        continue()
+    endif()
+    milli("${draw_${name}}" drawn)
+    milli("${draw_${reference}}" against)
+    milli("${ratio_${name}}" ceiling)
+    math(EXPR ratio "${drawn} * 1000 / ${against}")
+    file(APPEND "${OUT}/measured.txt" "${name} ${reference} ${ratio} ${ceiling}\n")
+    if(ratio GREATER ceiling)
+        message("${name}: FAILED: draw_ms ${draw_${name}} is ${ratio}/1000 of ${reference}'s ${draw_${reference}}, over ${ceiling}/1000")
+        list(APPEND failed "ratio ${scene}")
+    else()
+        message("${name}: draw_ms ${ratio}/1000 of ${reference}'s, within ${ceiling}/1000")
+    endif()
+endforeach()
+
 list(GET scenes 0 first)
 run(project "${first}" "${first}")
 if(failed)
