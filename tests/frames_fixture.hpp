@@ -97,12 +97,40 @@ open_stepped(const char* test, std::span<char*> args, int to, Straight* straight
     return frames;
 }
 
+// Where two frames' bytes, bottom-up rows `stride` bytes long, differ, said on stderr.
+inline void
+say_differs(const char* test, std::span<const uint8_t> was, std::span<const uint8_t> now, size_t stride) {
+    if (was.size() != now.size() || stride == 0) {
+        std::fprintf(stderr, "%s:   %zu bytes then %zu, %zu a row\n", test, was.size(), now.size(), stride);
+        return;
+    }
+    size_t bytes = 0;
+    size_t low = SIZE_MAX, high = 0, left = SIZE_MAX, right = 0; // rows from the bottom, columns in bytes
+    for (size_t at = 0; at < was.size(); at++) {
+        if (was[at] != now[at]) {
+            bytes++;
+            low = std::min(low, at / stride);
+            high = std::max(high, at / stride);
+            left = std::min(left, at % stride);
+            right = std::max(right, at % stride);
+        }
+    }
+    if (bytes > 0) {
+        std::fprintf(stderr, "%s:   %zu bytes differ, rows %zu-%zu from the bottom, x %zu-%zu\n", test, bytes, low,
+                     high, left / 3, right / 3);
+    }
+}
+
 // Seeks to frame `index` and compares its bytes with `expected`, said on stderr.
 inline bool
 same(const char* test, Frames& frames, int index, const std::vector<uint8_t>& expected, const char* what) {
     const bool sought = frames.seek(index);
-    const bool ok = sought && pixels(frames) == expected;
+    const std::vector<uint8_t> now = sought ? pixels(frames) : std::vector<uint8_t>{};
+    const bool ok = sought && now == expected;
     std::fprintf(stderr, "%s: %s frame %d %s\n", test, what, index, ok ? "same" : sought ? "DIFFERS" : "NOT SOUGHT");
+    if (sought && !ok) {
+        say_differs(test, expected, now, frames.frame().stride);
+    }
     return ok;
 }
 

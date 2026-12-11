@@ -2,6 +2,7 @@
 // fresh. Each pack named is opened in turn and stepped through its run; a
 // pack named again must draw every frame as it did the first time. One after
 // REFUSED must fail to open, and leave the next opening unharmed.
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -21,7 +22,12 @@ constexpr const char REFUSED[] = "--refused";
 // Fewer than either scene's own count, so each run is cut short at the same frame every time.
 constexpr int FRAMES = 40;
 
-using Drawn = std::vector<std::vector<uint8_t>>;
+// A run's frames, each its bytes bottom-up, `stride` bytes a row.
+struct Drawn {
+    std::vector<std::vector<uint8_t>> frames;
+    size_t stride = 0;
+    bool operator==(const Drawn&) const = default;
+};
 
 // Every frame of `pack`'s run, its last BMP written to `out_bmp`; empty when the run failed.
 Drawn
@@ -38,8 +44,9 @@ run(const std::filesystem::path& pack, const std::string& out_bmp) {
     bool ok = true;
     while (frames->index() < frames->count()) {
         ok &= frames->step(frames->dt_ms());
-        drawn.push_back(loupe::test::pixels(*frames));
+        drawn.frames.push_back(loupe::test::pixels(*frames));
     }
+    drawn.stride = frames->frame().stride;
     ok &= frames->close();
     return ok ? drawn : Drawn{};
 }
@@ -52,9 +59,24 @@ same_as_first(std::map<std::string, Drawn>& first, const std::string& pack, Draw
         first.emplace(pack, std::move(drawn));
         return true;
     }
-    const bool same = seen->second == drawn;
-    std::fprintf(stderr, "%s: %s opened again %s\n", TEST, pack.c_str(), same ? "same" : "DIFFERS");
-    return same;
+    const Drawn& was = seen->second;
+    if (was == drawn) {
+        std::fprintf(stderr, "%s: %s opened again same\n", TEST, pack.c_str());
+        return true;
+    }
+    std::fprintf(stderr, "%s: %s opened again DIFFERS, %zu frames then %zu\n", TEST, pack.c_str(), was.frames.size(),
+                 drawn.frames.size());
+    if (was.stride != drawn.stride) {
+        std::fprintf(stderr, "%s:   rows %zu bytes then %zu\n", TEST, was.stride, drawn.stride);
+        return false;
+    }
+    for (size_t f = 0; f < std::min(was.frames.size(), drawn.frames.size()); f++) {
+        if (was.frames[f] != drawn.frames[f]) {
+            std::fprintf(stderr, "%s:   frame %zu\n", TEST, f);
+            loupe::test::say_differs(TEST, was.frames[f], drawn.frames[f], was.stride);
+        }
+    }
+    return false;
 }
 
 } // namespace
@@ -78,11 +100,11 @@ main(int argc, char** argv) {
             continue;
         }
         Drawn drawn = run(pack, std::format("{}/{}.bmp", out, i - 2));
-        if (drawn.empty() != refused) {
+        if (drawn.frames.empty() != refused) {
             std::fprintf(stderr, "%s: %s %s\n", TEST, pack.c_str(), refused ? "opened, not refused" : "failed");
             ok = false;
         }
-        if (!std::exchange(refused, false) && !drawn.empty()) {
+        if (!std::exchange(refused, false) && !drawn.frames.empty()) {
             ok &= same_as_first(first, pack, std::move(drawn));
         }
     }
