@@ -9,6 +9,7 @@
 #include <toml++/toml.hpp>
 #include <utility>
 
+#include "log/log.hpp"
 #include "pack.hpp"
 #include "paths.hpp"
 #include "project/toml_file.hpp"
@@ -315,9 +316,19 @@ untitled(const fs::path& config, const fs::path& opened) {
     if (config.empty()) {
         return project;
     }
-    const fs::path file = config / UNTITLED_DIR / path_tag(utf8(folder)) / PROJECT_FILE;
+    fs::path file = config / UNTITLED_DIR / folder_tag(folder) / PROJECT_FILE;
     std::string why;
     std::error_code error;
+    // Kept before by the folder's path as spelled, before folder_tag(): moved
+    // once; opened where it is while it cannot be, the move tried again later.
+    if (const fs::path before = config / UNTITLED_DIR / path_tag(utf8(folder));
+        before != file.parent_path() && !fs::exists(file, error) && fs::exists(before / PROJECT_FILE, error)) {
+        fs::rename(before, file.parent_path(), error);
+        if (error) {
+            log::warn(std::format("cannot move {} to {}: {}", utf8(before), utf8(file.parent_path()), error.message()));
+            file = before / PROJECT_FILE;
+        }
+    }
     if (fs::exists(file, error)) {
         // Kept as last written, its own edits too; a file that no longer reads is written afresh.
         if (std::optional<Project> kept = read_project(file, &why)) {

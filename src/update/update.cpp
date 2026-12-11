@@ -694,16 +694,26 @@ settle_in(const Copy& copy, const Files& files) {
 }
 
 // Whether the update recorded in <config>/update/ itself, by a build from
-// before the folders were one per copy, was this copy's: the installed copy
-// (a setup replaces the one copy it installed), or a portable copy whose
-// executable is set aside beside it or named in the journal.
+// before the folders were one per copy, was this copy's. That build's
+// applied.txt names only the commit it left, so what it left beside it says:
+// for the installed copy, its setup still staged (a portable swap clears
+// staged/); for a portable one, its own executable set aside beside it or
+// named in the journal of a swap cut short.
 bool
 swapped_through_shared(const Copy& copy, const Files& shared) {
     std::error_code error;
     if (copy.exe.empty()) {
         return false;
     }
-    if (copy.id.installed || fs::exists(aside(copy.exe), error)) {
+    if (copy.id.installed) {
+        for (const fs::directory_entry& entry : fs::directory_iterator(shared.staged, error)) {
+            if (utf8(entry.path().filename()).ends_with(asset_suffix(copy))) {
+                return true;
+            }
+        }
+        return false;
+    }
+    if (fs::exists(aside(copy.exe), error)) {
         return true;
     }
     const std::optional<std::pair<std::vector<Swapped>, bool>> journal = read_journal(shared);
