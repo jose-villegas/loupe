@@ -10,7 +10,7 @@ once a keyframe interval.
 | `textured.framerec` | `stress-textured` | a built mesh and its `TEXTURING`, each keyframe |
 | `board-foliage-near.framerec` | `stress-foliage-near` | a board's own stream, as a live view reads it: built meshes and their `TEXTURING` |
 
-Each was made at autana 5b0270746 with render_lab's host render, the binary
+`curves` and `textured` were made at autana 5b0270746 with render_lab's host render, the binary
 `launcher/main/apps/render_lab/tools/render_host_build.py` builds, run as
 `--no-hud --frames 70 --record FILE -o FILE.bmp --scene SCENE`: 70 frames,
 a keyframe every 30. A pin that changes the frame record format makes them
