@@ -165,6 +165,7 @@ graph TB
     LoupeLoupeC_engine.M_frames@{ shape: rectangle, label: "frames" }
     LoupeLoupeC_engine.M_path_curve@{ shape: rectangle, label: "path_curve" }
     LoupeLoupeC_engine.M_engine_frame@{ shape: rectangle, label: "engine_frame" }
+    LoupeLoupeC_engine.M_latest_mean@{ shape: rectangle, label: "latest_mean" }
     LoupeLoupeC_engine.M_autana@{ shape: rectangle, label: "autana" }
     LoupeLoupeC_engine.M_pose@{ shape: rectangle, label: "pose" }
   end
@@ -179,6 +180,7 @@ graph TB
   LoupeLoupeC_window -.-> LoupeLoupeC_engine.M_frames
   LoupeLoupeC_engine.M_path_curve -.-> LoupeLoupeC_engine.M_autana
   LoupeLoupeC_engine.M_engine_frame -.-> LoupeLoupeC_engine.M_pose
+  LoupeLoupeC_engine.M_frames -.-> LoupeLoupeC_engine.M_latest_mean
   LoupeLoupeC_engine.M_frames -.-> LoupeLoupeC_engine.M_pose
   LoupeLoupeC_engine.M_path_curve -.-> LoupeLoupeC_engine.M_pose
   LoupeLoupeC_engine.M_frames -.-> LoupeLoupeC_log

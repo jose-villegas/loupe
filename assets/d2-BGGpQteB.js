@@ -271,6 +271,9 @@ LoupeLoupeC_engine: {
   M_engine_frame: {
     label: "engine_frame"
   }
+  M_latest_mean: {
+    label: "latest_mean"
+  }
   M_autana: {
     label: "autana"
   }
@@ -292,6 +295,7 @@ LoupeLoupeC_window -> LoupeLoupeC_engine.M_engine_frame
 LoupeLoupeC_window -> LoupeLoupeC_engine.M_frames
 LoupeLoupeC_engine.M_path_curve -> LoupeLoupeC_engine.M_autana
 LoupeLoupeC_engine.M_engine_frame -> LoupeLoupeC_engine.M_pose
+LoupeLoupeC_engine.M_frames -> LoupeLoupeC_engine.M_latest_mean
 LoupeLoupeC_engine.M_frames -> LoupeLoupeC_engine.M_pose
 LoupeLoupeC_engine.M_path_curve -> LoupeLoupeC_engine.M_pose
 LoupeLoupeC_engine.M_frames -> LoupeLoupeC_log
