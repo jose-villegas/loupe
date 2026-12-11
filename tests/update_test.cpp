@@ -508,7 +508,8 @@ check_two_copies(const fs::path& out, const std::string& name, const fs::path& a
 // A build from before the staging folders were one per copy kept an update's
 // applied.txt in <config>/update/ itself: the copy it updated says so (a
 // portable one set aside beside it or named in the journal, or the installed
-// one) and clears what that build left there; another copy leaves it.
+// one, its setup still staged) and clears what that build left there; another
+// copy leaves it.
 bool
 check_shared_folder_settled(const fs::path& out) {
     const fs::path dir = out / "shared_folder";
@@ -544,10 +545,20 @@ check_shared_folder_settled(const fs::path& out) {
         nlohmann::json{{"files", {{{"target", loupe::utf8(portable.exe)}, {"had_one", true}}}}, {"done", true}}.dump());
     ok &= settled(portable, "the portable copy the journal names says so");
 
-    leave(NEW_COMMIT);
+    // A portable copy's record, a portable download beside it: the installed
+    // copy, which has a setup of its own where there is one, leaves it.
     loupe::update::Copy installed = copy_of(loupe::Channel::Releases, dir / "c" / "loupe", config);
     installed.id.installed = true;
-    ok &= settled(installed, "the installed copy, its setup leaving nothing beside it, says so");
+    leave(NEW_COMMIT);
+    if (loupe::update::asset_suffix(installed) != loupe::update::asset_suffix(portable)) {
+        write(shared / "staged" / ("loupe-9.9.9" + std::string(loupe::update::asset_suffix(portable))), "its zip");
+    }
+    ok &= check(!loupe::update::settle(installed).has_value() && fs::exists(shared / "applied.txt"),
+                "the installed copy leaves a portable copy's record");
+
+    leave(NEW_COMMIT);
+    write(shared / "staged" / ("loupe-9.9.9" + std::string(loupe::update::asset_suffix(installed))), "its setup");
+    ok &= settled(installed, "the installed copy, its setup still staged, says so");
     return ok;
 }
 

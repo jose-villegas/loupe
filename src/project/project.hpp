@@ -53,8 +53,13 @@ struct Project {
     std::filesystem::path file; // the loupe.project.toml; empty for one never written
     std::string name;
     std::vector<std::filesystem::path> roots;
-    std::filesystem::path autana; // the checkout its tool calls use; empty for Loupe's pinned one
+    std::filesystem::path autana; // the checkout its file names; empty for none
 };
+
+// The checkout `project`'s tool calls use: the one it names, else tools.hpp's
+// found_checkout() of its file, else of its first root that has one (never
+// written); empty for Loupe's pinned one.
+std::filesystem::path checkout(const Project& project);
 
 // The project `file` names, its keys `name` and `roots`, and `autana` when
 // given, paths relative to the file. None, with `why` set, for a file that does
@@ -70,8 +75,7 @@ bool write_project(const Project& project, const std::filesystem::path& file, st
 // folder's id, so the folder always opens the same one (nothing beside
 // `opened`); read as it is, written only when missing or unreadable.
 // Without a config folder, or when it cannot be written, it is kept in memory
-// alone (its file empty). In a download (pinned_tools() false), its checkout
-// is the one around `opened`, given a kept file naming none too.
+// alone (its file empty).
 Project untitled(const std::filesystem::path& config, const std::filesystem::path& opened);
 // Whether `path` is hidden: a name starting with a dot, such as .git or
 // .venv. A hidden file or folder is neither scanned nor watched, with all under it.
