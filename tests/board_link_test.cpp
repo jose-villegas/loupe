@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -178,19 +179,23 @@ keeps_pace(const fs::path& fake, const fs::path& folder) {
         std::fprintf(stderr, "%s: %s\n", TEST, why.c_str());
         return false;
     }
-    // Timed from the first byte taken: the child's start and its reading of
+    // Timed from the first byte read: the child's start and its reading of
     // the payload are the machine's pace, not the link's.
     std::vector<uint8_t> taken;
-    std::chrono::steady_clock::time_point first{};
+    std::optional<std::chrono::steady_clock::time_point> first;
     while (taken.size() < payload.size() && std::chrono::steady_clock::now() < deadline) {
         std::chrono::steady_clock::time_point arrived{};
         if (link->take(taken, &arrived) == 0) {
             std::this_thread::sleep_for(POLL);
-        } else if (first == std::chrono::steady_clock::time_point{}) {
-            first = arrived;
+        } else {
+            first = first.value_or(arrived);
         }
     }
-    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - first).count();
+    if (!expect(first.has_value(), "a long stream's first bytes arrive")) {
+        link->stop();
+        return false;
+    }
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - *first).count();
     const double pace = static_cast<double>(taken.size()) / seconds;
     std::fprintf(stderr, "%s: %zu bytes in %.2f s, %.0f bytes/s\n", TEST, taken.size(), seconds, pace);
     link->stop();

@@ -6,9 +6,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -61,14 +61,10 @@ main(int argc, char** argv) {
 #if defined(_WIN32)
     (void)_setmode(_fileno(stdout), _O_BINARY);
 #endif
-    // Read whole before the first byte goes out, so the stream's pace is the pipe's, not the file's.
-    std::ifstream file(argv[1], std::ios::binary);
-    std::vector<char> payload(static_cast<size_t>(std::filesystem::file_size(argv[1])));
-    if (!file.read(payload.data(), static_cast<std::streamsize>(payload.size()))) {
-        return 1;
-    }
     std::fprintf(stderr, "%s\n", BEGAN);
     std::fflush(stderr);
+    std::ifstream file(argv[1], std::ios::binary);
+    const std::vector<char> payload((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     for (size_t at = 0; at < payload.size(); at += PIECE) {
         const size_t count = std::min(PIECE, payload.size() - at);
         if (std::fwrite(payload.data() + at, 1, count, stdout) != count) {
