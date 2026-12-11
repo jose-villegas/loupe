@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -171,21 +172,31 @@ keeps_pace(const fs::path& fake, const fs::path& folder) {
     std::ofstream(file, std::ios::binary)
         .write(reinterpret_cast<const char*>(payload.data()), static_cast<std::streamsize>(payload.size()));
     std::string why;
-    const auto started = std::chrono::steady_clock::now();
+    const auto deadline = std::chrono::steady_clock::now() + END_WITHIN;
     const std::unique_ptr<loupe::window::BoardLink> link =
         loupe::window::BoardLink::start({loupe::utf8(fake), loupe::utf8(file)}, folder / "pace.log", &why);
     if (link == nullptr) {
         std::fprintf(stderr, "%s: %s\n", TEST, why.c_str());
         return false;
     }
+    // Timed from the first byte read: the child's start and its reading of
+    // the payload are the machine's pace, not the link's.
     std::vector<uint8_t> taken;
-    const auto deadline = started + END_WITHIN;
+    std::optional<std::chrono::steady_clock::time_point> first;
     while (taken.size() < payload.size() && std::chrono::steady_clock::now() < deadline) {
-        if (link->take(taken) == 0) {
+        std::chrono::steady_clock::time_point arrived{};
+        if (link->take(taken, &arrived) == 0) {
             std::this_thread::sleep_for(POLL);
+        } else {
+            first = first.value_or(arrived);
         }
     }
-    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    if (!expect(first.has_value(), "a long stream's first bytes arrive")) {
+        link->stop();
+        return false;
+    }
+    const std::chrono::steady_clock::time_point start = first.value_or(std::chrono::steady_clock::now());
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     const double pace = static_cast<double>(taken.size()) / seconds;
     std::fprintf(stderr, "%s: %zu bytes in %.2f s, %.0f bytes/s\n", TEST, taken.size(), seconds, pace);
     link->stop();
