@@ -177,14 +177,14 @@ observe_packages(const window::Packages& panel, Observed& seen) {
     }
 }
 
-// The checkout the open project's tools run from into `seen`: bundled, or its
-// folder's name; nothing with no project open.
+// The checkout the open project's tools run from (`project_open`) into
+// `seen`: bundled, or its folder's name; nothing with no project open.
 void
-observe_checkout(const std::optional<window::ProjectView>& project, Observed& seen) {
-    if (!project) {
+observe_checkout(bool project_open, Observed& seen) {
+    if (!project_open) {
         return;
     }
-    const std::filesystem::path checkout = project::checkout(project->docs.project);
+    const std::filesystem::path checkout = tool_checkout();
     seen.project_checkout = same_folder(checkout, autana_dir()) ? "bundled" : utf8(checkout.filename());
 }
 
@@ -1017,7 +1017,7 @@ Window::observe() const {
     seen.screen = !shown_ ? "start" : shown_->link ? "live" : "scene";
     seen.refusal = refusal_;
     observe_packages(packages_, seen);
-    observe_checkout(project_, seen);
+    observe_checkout(project_.has_value(), seen);
     for (const Board& board : attach_.list.boards) {
         seen.boards.push_back(board.id);
         if (!board.busy.empty()) {
@@ -1161,8 +1161,7 @@ Window::draw_packages() {
     }
     ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(window::PACKAGES.title.data(), &packages_.open)) {
-        window::draw_packages(packages_,
-                              project_ ? std::optional(project::checkout(project_->docs.project)) : std::nullopt);
+        window::draw_packages(packages_, project_ ? std::optional(tool_checkout()) : std::nullopt);
     }
     ImGui::End();
     if (packages_.refresh && packages_.selected) {

@@ -10,6 +10,7 @@
 - loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
   check:
   - {loupe.packages_selected: ~, match: "^autana ${CHECKOUT} "}
+  - {loupe.project_checkout: ~, eq: "${CHECKOUT}"}
 - name: The bundled row, selected
   loupe.click: "//Packages/##packages/$$0/autana"
   check:
