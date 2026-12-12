@@ -11,6 +11,27 @@ picked there opens in a [project](Projects.md) around its folder, with the
 scene's own defaults. The Frame debugger's **Scenes** goes back to the panel,
 ending a live board first ([View a board](../board/View-a-Board.md)).
 
+## A checkout of another autana
+
+A `.scene.toml` opens through the pack its project's autana checkout builds
+([Settings](../reference/Settings.md)), which this Loupe must read. Before
+that checkout's `build_pack.py` runs, each `#define NAME_VERSION N` in its
+`launcher/main` headers is held against this Loupe's autana's. A difference
+refuses the scene, naming the checkout, its commit and date, and each format:
+
+```text
+~/autana (autana 5fb257517 of 2026-11-02) writes packs in formats this Loupe does not read:
+  - ANIM_TRACKS_VERSION 3, where this Loupe reads 4
+  - LCOL_VERSION 1, where this Loupe reads 2
+  - SCENE_ASSET_VERSION 5, where this Loupe reads 8
+update that checkout (git pull in it), or open the scene from a current one
+```
+
+A checkout newer on every format says instead to update Loupe from
+[About](../reference/windows/About.md), or, in a source build, to move its
+`third_party/autana` up. A format only one side defines is not compared, nor
+is an entry that carries no version.
+
 ## Step through the frames
 
 The [Frame debugger](../reference/windows/Frame-Debugger.md) drives the

@@ -139,6 +139,18 @@ found(const fs::path& out, const fs::path& autana) {
     return ok;
 }
 
+// The pin's headers, read as a checkout's are before its pack is built, give
+// the format versions the build read from them (cmake/formats.cmake): the two
+// reads of one rule agree.
+bool
+formats(const fs::path& autana) {
+    const loupe::FormatVersions read = loupe::read_formats();
+    bool ok = check(read.contains("SCENE_ASSET_VERSION"), "the build read the scene format's version");
+    ok &= check(!read.contains("ANIM_TRACKS_AT_VERSION"), "where an entry keeps its version is not one");
+    ok &= check(loupe::format_versions(autana) == read, "the pin's headers give the versions the build read");
+    return ok;
+}
+
 } // namespace
 
 int
@@ -156,5 +168,6 @@ main(int argc, char** argv) {
     bool ok = checkouts(*out, autana);
     ok &= versions();
     ok &= found(*out, autana);
+    ok &= formats(autana);
     return ok ? 0 : 1;
 }

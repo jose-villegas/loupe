@@ -143,10 +143,10 @@ at the wrong speed fails:
 ## A checkout of an older autana
 
 `tests/stories/checkout/run.cmake` makes a project on the pinned autana's
-`launcher/demo` whose checkout defines `SCENE_ASSET_VERSION` one lower, and
-has `stale.yaml` open a scene from its Project panel. ctest's `stale_checkout`
-runs it: the scene is refused, naming the checkout and both versions, before
-that checkout's `build_pack.py` runs.
+`launcher/demo` whose checkout defines `SCENE_ASSET_VERSION` one lower, then
+one higher, and has `stale.yaml` open a scene from its Project panel. ctest's
+`stale_checkout` runs it: each time the scene is refused, naming the checkout,
+both versions and what to do, before that checkout's `build_pack.py` runs.
 
 ```bash
 cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -DGIT=git -DOUT=build/stale_checkout -P tests/stories/checkout/run.cmake

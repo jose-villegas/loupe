@@ -3,10 +3,14 @@
 #include <array>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
+#include <regex>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -33,6 +37,13 @@ constexpr const char* PACK_CACHE = "";
 constexpr const char* PYTHON = "";
 constexpr const char* GIT = "";
 #endif
+
+#include "commits.inc"
+
+// The format versions this Loupe reads: its pin's (cmake/formats.cmake).
+constexpr std::pair<const char*, long long> READ_FORMATS[] = {
+#include "formats.inc"
+};
 
 constexpr const char AUTANA_CLONE[] = "git clone https://github.com/jose-villegas/autana.git";
 #if defined(_WIN32)
@@ -199,7 +210,78 @@ run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::s
     return out;
 }
 
+// `tools`'s path, with its commit and date when it is a git checkout (the
+// log in `folder`).
+std::string
+checkout_named(const fs::path& tools, const fs::path& folder) {
+    std::string named = utf8(tools);
+    std::error_code error;
+    std::string why;
+    if (fs::exists(tools / ".git", error)) {
+        if (const std::optional<std::string> commit =
+                git({"-C", utf8(tools), "log", "-1", "--format=%h of %cs"}, folder / "checkout.log", &why)) {
+            named += " (autana " + *commit + ")";
+        }
+    }
+    return named;
+}
+
+// The refusal of `tools` when its build_pack.py would write a format at a
+// version this Loupe does not read; empty when every format both define
+// agrees. A format only one side defines is not held: the reader says so
+// itself if the pack carries it.
+std::string
+stale_formats(const fs::path& tools, const fs::path& folder) {
+    const FormatVersions writes = format_versions(tools);
+    std::string rows;
+    bool older = false;
+    for (const auto& [name, reads] : READ_FORMATS) {
+        const auto written = writes.find(name);
+        if (written == writes.end() || written->second == reads) {
+            continue;
+        }
+        older = older || written->second < reads;
+        rows += std::format("\n  - {} {}, where this Loupe reads {}", name, written->second, reads);
+    }
+    if (rows.empty()) {
+        return {};
+    }
+    // Older on any format: the checkout moves; newer on all: Loupe does.
+    const std::string at = std::string(", or open the scene from a checkout at autana ") + LOUPE_AUTANA_COMMIT;
+    const std::string get = older ? "update that checkout (git pull in it), or open the scene from a current one"
+                            : pinned_tools() ? "move the autana this Loupe is built against (" + utf8(autana_dir())
+                                                   + ") up to that checkout" + at
+                                             : "update Loupe (About)" + at;
+    return checkout_named(tools, folder) + " writes packs in formats this Loupe does not read:" + rows + "\n" + get;
+}
+
 } // namespace
+
+FormatVersions
+format_versions(const fs::path& checkout) {
+    static const std::regex DEFINE(R"(^#define[ \t]+([A-Z0-9_]+_VERSION)[ \t]+([0-9]+)U?([ \t]|$))");
+    FormatVersions found;
+    std::error_code error;
+    for (fs::recursive_directory_iterator it(checkout / "launcher" / "main", error), end; !error && it != end;
+         it.increment(error)) {
+        if (it->path().extension() != ".h") {
+            continue;
+        }
+        for (const std::string& line : read_lines(it->path())) {
+            std::smatch match;
+            if (line.starts_with("#define") && std::regex_search(line, match, DEFINE)
+                && !match[1].str().ends_with("_AT_VERSION")) {
+                found[match[1].str()] = std::stoll(match[2].str());
+            }
+        }
+    }
+    return found;
+}
+
+FormatVersions
+read_formats() {
+    return {std::begin(READ_FORMATS), std::end(READ_FORMATS)};
+}
 
 bool
 pinned_tools() {
@@ -322,6 +404,10 @@ build_pack(const PackBuild& build, std::string* why) {
     std::error_code error;
     if (fs::create_directories(build.folder, error), error) {
         *why = "cannot make " + utf8(build.folder) + ": " + error.message();
+        return false;
+    }
+    if (std::string stale = stale_formats(build.checkout, build.folder); !stale.empty()) {
+        *why = std::move(stale);
         return false;
     }
     const fs::path script = build.checkout / "launcher" / "tools" / "r3d" / "build_pack.py";
