@@ -13,6 +13,9 @@
 #                 with no superproject, refreshed and opened
 #   reopen.yaml   a checkout at the pin's version: its scene stays open
 #                 through a Refresh that is refused
+#   ../project/undo.yaml  the same checkout swapped by Use for this project
+#                 for plain, which a recent project uses, undone, redone and
+#                 undone; the project file then names current again
 #
 # Each run's output goes in OUT/<run>.log.
 #
@@ -170,3 +173,24 @@ checkout_files("${OUT}/current" ${reads} pin)
 git("${OUT}/current" "init -q" "add ." "commit -q -m current")
 project(reopen current)
 story(reopen.yaml reopen "PROJECT=${project}" "CHECKOUT=current" "SCENE=${SCENE}")
+
+# ../project/undo.yaml on current, with plain listed by a recent project in
+# the run's settings; Loupe rewrites the file, which names current once the
+# last undo has written it.
+project(undo_plain plain)
+file(WRITE "${OUT}/undo-run/config/projects.txt" "${project}\n")
+project(undo current)
+file(APPEND "${project}" "# as run.cmake wrote it\n")
+story(../project/undo.yaml undo "PROJECT=${project}" "CHECKOUT=current" "OTHER=plain")
+file(READ "${project}" written)
+if(written MATCHES "as run.cmake wrote it")
+    message(FATAL_ERROR "undo: Loupe never wrote ${project}")
+endif()
+if(NOT written MATCHES "autana = [\"']([^\"']*)[\"']")
+    message(FATAL_ERROR "undo: ${project} names no autana:\n${written}")
+endif()
+file(REAL_PATH "${CMAKE_MATCH_1}" named BASE_DIRECTORY "${OUT}/undo-project")
+file(REAL_PATH "${OUT}/current" current)
+if(NOT named STREQUAL current)
+    message(FATAL_ERROR "undo: ${project} names ${named}, not ${current}")
+endif()

@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "editor/doc.hpp"
 #include "imgui.h"
 #include "project/import_read.hpp"
 #include "project/project.hpp"
@@ -41,7 +42,7 @@ struct ImportShown {
 // picked for a source several name. Made in place, never moved:
 // ImGuiTextFilter keeps pointers into its own text.
 struct ProjectView {
-    loupe::project::Project project;
+    editor::Work work; // the project, the open scene's documents and their undo history
     std::vector<loupe::project::Asset> assets;
     std::vector<std::string> texts;
     std::vector<Folder> roots;

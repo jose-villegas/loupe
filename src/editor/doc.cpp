@@ -66,6 +66,27 @@ SetKeys::undo(Docs& docs) {
     set(docs, before_);
 }
 
+SetCheckout::SetCheckout(std::filesystem::path before, std::filesystem::path after)
+    : before_(std::move(before)), after_(std::move(after)) {}
+
+void
+SetCheckout::apply(Docs& docs) {
+    docs.project.autana = after_;
+}
+
+void
+SetCheckout::undo(Docs& docs) {
+    docs.project.autana = before_;
+}
+
+void
+EditStack::drop_scene() {
+    const auto done = std::ranges::count_if(edits_.begin(), edits_.begin() + static_cast<std::ptrdiff_t>(done_),
+                                            [](const std::unique_ptr<Edit>& edit) { return !edit->on_scene(); });
+    std::erase_if(edits_, [](const std::unique_ptr<Edit>& edit) { return edit->on_scene(); });
+    done_ = static_cast<size_t>(done);
+}
+
 void
 EditStack::push(std::unique_ptr<Edit> edit, Docs& docs) {
     edits_.resize(done_);

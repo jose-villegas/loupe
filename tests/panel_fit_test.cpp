@@ -24,6 +24,7 @@
 #include "paths.hpp"
 #include "window/editor.hpp"
 #include "window/panels.hpp"
+#include "window/project_panel.hpp"
 
 namespace fs = std::filesystem;
 
@@ -444,7 +445,8 @@ main(int argc, char** argv) {
                            .baked = false,
                            .locked = "",
                            .path_source = std::nullopt});
-    loupe::window::Editor editor = loupe::window::editor_over(doc);
+    loupe::editor::Work project;
+    loupe::window::Editor editor = loupe::window::editor_over(project, doc);
     editor.selected = doc.objects[0].path;
 
     for (const float width : WIDTHS) {

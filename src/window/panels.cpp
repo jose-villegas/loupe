@@ -42,6 +42,10 @@ constexpr float ABOUT_WRAP_LINES = 32.0F;
 constexpr ImGuiKeyChord CONSOLE_KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_C;
 // Shows or hides Packages, as Unity's Package Manager.
 constexpr ImGuiKeyChord PACKAGES_KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P;
+// Edit's Undo, and Redo by either of its two chords.
+constexpr ImGuiKeyChord UNDO_KEYS = ImGuiMod_Ctrl | ImGuiKey_Z;
+constexpr ImGuiKeyChord REDO_KEYS = ImGuiMod_Ctrl | ImGuiKey_Y;
+constexpr ImGuiKeyChord REDO_SHIFT_KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z;
 
 // The field rows' frames: this share of the style's padding, so they sit
 // tighter than buttons and a short panel still fits each value.
@@ -202,20 +206,48 @@ board_rows(const BoardList& list) {
     return rows;
 }
 
-bool
-draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
-    if (!ImGui::GetIO().WantTextInput && ImGui::Shortcut(CONSOLE_KEYS, ImGuiInputFlags_RouteGlobal)) {
+namespace {
+
+// Undo and Redo's chords this tick.
+struct EditKeys {
+    bool undo = false, redo = false;
+};
+
+// The menus' chords this tick, none while a text field has the keys, whose
+// Ctrl+Z is its own: the Console and Packages toggle at once; Undo and Redo,
+// with the Edit menu shown, are returned.
+EditKeys
+read_shortcuts(const EditMenu& edit, WindowMenu& windows) {
+    if (ImGui::GetIO().WantTextInput) {
+        return {};
+    }
+    if (ImGui::Shortcut(CONSOLE_KEYS, ImGuiInputFlags_RouteGlobal)) {
         windows.console = !windows.console;
     }
-    if (!ImGui::GetIO().WantTextInput && ImGui::Shortcut(PACKAGES_KEYS, ImGuiInputFlags_RouteGlobal)) {
+    if (ImGui::Shortcut(PACKAGES_KEYS, ImGuiInputFlags_RouteGlobal)) {
         windows.packages = !windows.packages;
     }
+    if (!edit.shown) {
+        return {};
+    }
+    return {.undo = ImGui::Shortcut(UNDO_KEYS, ImGuiInputFlags_RouteGlobal),
+            .redo = ImGui::Shortcut(REDO_KEYS, ImGuiInputFlags_RouteGlobal)
+                    || ImGui::Shortcut(REDO_SHIFT_KEYS, ImGuiInputFlags_RouteGlobal)};
+}
+
+} // namespace
+
+bool
+draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
+    const EditKeys keys = read_shortcuts(edit, windows);
     // Opened outside the menu bar, whose ID scope the modal is not in.
     about.check_now = false;
     about.restart = false;
     if (draw_menu_bar(file, edit, windows, about.status.state == update::State::Ready)) {
         ImGui::OpenPopup(ABOUT.title.data());
     }
+    edit.undo |= keys.undo && edit.can_undo;
+    edit.redo |= keys.redo && edit.can_redo;
     bool changed = false;
     if (ImGui::BeginPopupModal(ABOUT.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         {

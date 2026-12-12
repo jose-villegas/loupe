@@ -22,6 +22,9 @@ struct Observed {
     // is open, and what its last Refresh did.
     std::vector<std::string> packages;
     std::string packages_selected, refreshed;
+    // The checkout the open project's tools run from: its folder's name, or bundled; empty with no project.
+    std::string project_checkout;
+    std::string packages_use; // what the selected row offers the project: "use", "in use" or nothing
     std::vector<std::string> boards, busy;
     std::string phase;
     int frames = 0;

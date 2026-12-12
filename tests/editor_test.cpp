@@ -14,6 +14,7 @@
 #include "editor/scene_tool.hpp"
 #include "engine/engine_frame.hpp"
 #include "window/editor.hpp"
+#include "window/project_panel.hpp"
 
 namespace {
 
@@ -229,7 +230,8 @@ outliner_tree_is_built_once() {
     loupe::editor::SceneDoc doc;
     doc.objects = {object("box", "", ""), object("lid", "box", ""), object("sun", "", "light"),
                    object("knob", "lid", ""), object("stray", "gone", "")};
-    const loupe::window::Editor editor = loupe::window::editor_over(std::move(doc));
+    loupe::editor::Work project;
+    const loupe::window::Editor editor = loupe::window::editor_over(project, std::move(doc));
     return check(editor.roots == std::vector<size_t>{0, 2, 4} && editor.children[0] == std::vector<size_t>{1}
                      && editor.children[1] == std::vector<size_t>{3} && editor.children[2].empty()
                      && editor.sent.size() == 5,
@@ -239,7 +241,8 @@ outliner_tree_is_built_once() {
 // sync() tells the engine only what moved, and tries a failed place again.
 bool
 sync_retries_a_failed_place() {
-    loupe::window::Editor editor = loupe::window::editor_over(two_objects().scene);
+    loupe::editor::Work project;
+    loupe::window::Editor editor = loupe::window::editor_over(project, two_objects().scene);
     std::vector<std::string> placed;
     bool fail = false;
     const loupe::window::PlaceFn place_fn = [&](const std::string& name, const transformf_t&) {
@@ -265,9 +268,30 @@ sync_retries_a_failed_place() {
 
 } // namespace
 
+// A scene's close drops its edits from the project's history; the project's
+// own stay where they were, done or undone.
+bool
+closing_a_scene_keeps_the_projects_edits() {
+    loupe::editor::Docs docs = two_objects();
+    loupe::editor::EditStack edits;
+    edits.push(place("capybara", at(0), at(1)), docs);
+    edits.push(std::make_unique<loupe::editor::SetCheckout>("older", "newer"), docs);
+    edits.push(place("capybara", at(1), at(2)), docs);
+    edits.push(std::make_unique<loupe::editor::SetCheckout>("newer", "newest"), docs);
+    (void)edits.undo(docs);
+    edits.drop_scene();
+    bool ok = check(docs.project.autana == "newer" && edits.can_redo() && edits.redo(docs)
+                        && docs.project.autana == "newest" && !edits.can_redo(),
+                    "the undone checkout edit is still the one to redo");
+    ok &= check(edits.undo(docs) && edits.undo(docs) && docs.project.autana == "older" && !edits.can_undo(),
+                "the scene's places are gone: two undos reach the first checkout");
+    return ok;
+}
+
 int
 main() {
     bool ok = undo_is_one_stack();
+    ok &= closing_a_scene_keeps_the_projects_edits();
     ok &= what_autana_locks_stays();
     ok &= placement_round_trips();
     ok &= matrices();

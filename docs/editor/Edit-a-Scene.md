@@ -21,14 +21,20 @@ capybara's move handles, the Inspector and the Frame debugger](../shots/editor.p
 
 Every key is in [Shortcuts](../reference/Shortcuts.md).
 
+The undo stack is the project's: it also holds the project's own edits, such
+as Packages' Use for this project, and works with no scene open. Closing a
+scene drops its edits and keeps the project's.
+
 The frame shows the object where it is now on every frame sought or played;
 each move of a drag draws one engine frame, from a checkpoint held just before
 the shown frame.
 
 ```mermaid
 flowchart LR
-  H["Viewport handles"] --> U["one undo stack"]
+  H["Viewport handles"] --> U["the project's undo stack"]
   I["Inspector fields"] --> U
+  P["Packages: Use for this project"] --> U
+  U --> PF["loupe.project.toml: its autana"]
   U --> D["the scene and its paths as read,<br/>with the edits"]
   D -- "every frame" --> F["the shown frame:<br/>the object where it is now,<br/>an edited path's camera on it"]
   D -- "Ctrl+S" --> S["scene_edit.py set:<br/>the changed values only"]

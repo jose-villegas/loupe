@@ -12,6 +12,7 @@
 #include "engine/engine_frame.hpp"
 #include "window/editor.hpp"
 #include "window/path_editor.hpp"
+#include "window/project_panel.hpp"
 
 namespace {
 
@@ -54,12 +55,13 @@ walk() {
     return keys;
 }
 
+// Over `project`'s documents and history, which outlive the editor.
 loupe::window::Editor
-two_cameras() {
+two_cameras(loupe::editor::Work& project) {
     loupe::editor::SceneDoc doc;
     doc.toml = "walk.scene.toml";
     doc.objects = {camera(CAMERA), camera(STREET)};
-    loupe::window::Editor editor = loupe::window::editor_over(std::move(doc));
+    loupe::window::Editor editor = loupe::window::editor_over(project, std::move(doc));
     for (const char* name : {CAMERA, STREET}) {
         loupe::window::open_path(editor, name,
                                  {.keys_toml = std::string(name) + ".keys.toml",
@@ -78,7 +80,8 @@ keys_of(const loupe::window::Editor& editor, const char* name) {
 
 bool
 a_drag_is_one_edit() {
-    loupe::window::Editor editor = two_cameras();
+    loupe::editor::Work project;
+    loupe::window::Editor editor = two_cameras(project);
     std::vector<CameraKey> moved = walk();
     moved[1].eye[1] = 3.0F;
     loupe::window::drag_keys(editor, CAMERA, moved);
@@ -102,25 +105,27 @@ a_drag_is_one_edit() {
 
 bool
 a_key_drag_holds_undo_and_save() {
-    loupe::window::Editor editor = two_cameras();
+    loupe::editor::Work project;
+    loupe::window::Editor editor = two_cameras(project);
     std::vector<CameraKey> moved = walk();
     moved[1].eye[1] = 3.0F;
     loupe::window::drag_keys(editor, CAMERA, moved);
     loupe::window::end_key_drag(editor);
     moved[1].eye[1] = 4.0F;
     loupe::window::drag_keys(editor, CAMERA, moved);
-    loupe::window::apply(editor, {.undo = true, .redo = false, .save = false});
+    loupe::window::undo_redo(project, &editor, true, false);
     bool ok = check(loupe::window::dragging(editor) && editor.edits.can_undo() && !editor.edits.can_redo(),
                     "while a key is dragged, undo waits");
     loupe::window::end_key_drag(editor);
-    loupe::window::apply(editor, {.undo = true, .redo = false, .save = false});
+    loupe::window::undo_redo(project, &editor, true, false);
     ok &= check(!loupe::window::dragging(editor) && editor.edits.can_redo(), "once let go, undo undoes");
     return ok;
 }
 
 bool
 keys_are_added_and_deleted() {
-    loupe::window::Editor editor = two_cameras();
+    loupe::editor::Work project;
+    loupe::window::Editor editor = two_cameras(project);
     bool ok = check(loupe::window::add_key(editor, 2.5F) && keys_of(editor, CAMERA).size() == 4 && editor.path.key
                         && editor.path.key->index == 1 && std::fabs(keys_of(editor, CAMERA)[1].t - 2.5F) <= CLOSE
                         && keys_of(editor, CAMERA)[1].id < FIXED_ID,
@@ -165,7 +170,8 @@ sync(loupe::window::Editor& editor, Engine& engine) {
 
 bool
 the_engine_flies_only_an_edited_path() {
-    loupe::window::Editor editor = two_cameras();
+    loupe::editor::Work project;
+    loupe::window::Editor editor = two_cameras(project);
     Engine engine;
     bool ok = check(sync(editor, engine) && engine.flown.empty() && engine.landed.empty(),
                     "the pack's own paths: every camera stays on its clip");
@@ -216,7 +222,8 @@ the_engine_flies_only_an_edited_path() {
 
 bool
 cameras_sync_apart() {
-    loupe::window::Editor editor = two_cameras();
+    loupe::editor::Work project;
+    loupe::window::Editor editor = two_cameras(project);
     Engine engine;
     std::vector<CameraKey> moved = walk();
     moved[1].eye[1] = 6.0F;

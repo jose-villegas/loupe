@@ -479,6 +479,10 @@ Runner::wait(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
 bool
 Runner::watch(ImGuiTestContext* ctx, const nlohmann::json& checks, bool until, int seconds, std::string* why) {
     const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    // A step resumes inside a tick, before the tick's own observation: one
+    // that ran past `end`, such as one opening a scene, is judged once more,
+    // on what it ended with, before the wait gives up.
+    bool past_end = false;
     for (;;) {
         ctx->Yield();
         std::string failed;
@@ -490,13 +494,14 @@ Runner::watch(ImGuiTestContext* ctx, const nlohmann::json& checks, bool until, i
             }
             return until;
         }
-        if (std::chrono::steady_clock::now() >= end) {
+        if (past_end) {
             if (until) {
                 *why = std::format("not within {} s: {}; seen {}", seconds, failed,
                                    observed_fields(observed_, motion_).dump());
             }
             return !until;
         }
+        past_end = std::chrono::steady_clock::now() >= end;
         if (ctx->IsError()) {
             *why = "the run stopped first";
             return false;

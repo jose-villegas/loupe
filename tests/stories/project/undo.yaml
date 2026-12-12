@@ -1,0 +1,41 @@
+# The project's checkout as one undo step: Packages' "Use for this project"
+# on ${OTHER}'s row, a checkout another recent project uses, moves the
+# project on ${CHECKOUT} to it; Ctrl+Z puts ${CHECKOUT} back, Ctrl+Y ${OTHER}
+# again and Ctrl+Z ${CHECKOUT} once more, with no scene open. The bundled row
+# offers no Use. stories/packages/run.cmake makes both checkouts, lists the
+# other project and checks the project file the last undo leaves.
+- name: The project on ${CHECKOUT}
+  loupe.open: ${PROJECT}
+- name: Packages, from its shortcut
+  loupe.key: ctrl+shift+p
+- loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
+  check:
+  - {loupe.packages_selected: ~, match: "^autana ${CHECKOUT} "}
+  - {loupe.project_checkout: ~, eq: "${CHECKOUT}"}
+- name: The bundled row, which offers no Use
+  loupe.click: "//Packages/##packages/$$0/autana"
+  check:
+  - {loupe.packages_selected: ~, match: "^autana bundled "}
+  - {loupe.packages_use: ~, eq: ""}
+- name: ${OTHER}'s row, selected
+  loupe.click: "//Packages/##packages/$$2/autana"
+  check:
+  - {loupe.packages_selected: ~, match: "^autana ${OTHER} "}
+  - {loupe.packages_use: ~, eq: use}
+- name: Use for this project
+  loupe.click: "//Packages/###Use for this project"
+  check:
+  - {loupe.project_checkout: ~, eq: "${OTHER}"}
+  - {loupe.packages_use: ~, eq: in use}
+- name: Undone
+  loupe.key: ctrl+z
+  check:
+  - {loupe.project_checkout: ~, eq: "${CHECKOUT}"}
+- name: Redone
+  loupe.key: ctrl+y
+  check:
+  - {loupe.project_checkout: ~, eq: "${OTHER}"}
+- name: Undone again, the file's last word
+  loupe.key: ctrl+z
+  check:
+  - {loupe.project_checkout: ~, eq: "${CHECKOUT}"}

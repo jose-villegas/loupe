@@ -1,6 +1,7 @@
-// What the editor holds and saves: the scene file's objects, each placed as
-// the file authors it, and its cameras' paths. Engine state is never saved.
-// Every change is an Edit on one EditStack, so undo and redo cross every panel.
+// What the editor holds and saves: the project, the scene file's objects, each
+// placed as the file authors it, and its cameras' paths. Engine state is never
+// saved. Every change is an Edit on the project's one EditStack, so undo and
+// redo cross every panel, with a scene open or none.
 #pragma once
 
 #include <array>
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "editor/camera_path.hpp"
+#include "project/project.hpp"
 
 namespace loupe::editor {
 
@@ -74,9 +76,10 @@ struct SceneDoc {
     bool unsaved() const;
 };
 
-// Every document the editor has open: the scene, and each camera path it can
-// write, by camera name.
+// Every document the editor has open: the project, the scene (none when no
+// scene is open), and each camera path it can write, by camera name.
 struct Docs {
+    project::Project project;
     SceneDoc scene;
     std::map<std::string, CameraPath> paths;
 };
@@ -90,6 +93,8 @@ struct Edit {
     virtual ~Edit() = default;
     virtual void apply(Docs& docs) = 0;
     virtual void undo(Docs& docs) = 0;
+    // Whether it changes the open scene's documents, which close with it.
+    virtual bool on_scene() const = 0;
 };
 
 // Where a Place takes an object from and to.
@@ -103,6 +108,11 @@ class Place final : public Edit {
     Place(std::string object, const Move& move);
     void apply(Docs& docs) override;
     void undo(Docs& docs) override;
+
+    bool
+    on_scene() const override {
+        return true;
+    }
 
   private:
     void set(Docs& docs, const Placement& placement) const;
@@ -118,10 +128,32 @@ class SetKeys final : public Edit {
     void apply(Docs& docs) override;
     void undo(Docs& docs) override;
 
+    bool
+    on_scene() const override {
+        return true;
+    }
+
   private:
     void set(Docs& docs, const std::vector<CameraKey>& keys) const;
     std::string camera_;
     std::vector<CameraKey> before_, after_;
+};
+
+// Sets the autana checkout the project's tools run from, its `autana`, from
+// `before` to `after`.
+class SetCheckout final : public Edit {
+  public:
+    SetCheckout(std::filesystem::path before, std::filesystem::path after);
+    void apply(Docs& docs) override;
+    void undo(Docs& docs) override;
+
+    bool
+    on_scene() const override {
+        return false;
+    }
+
+  private:
+    std::filesystem::path before_, after_;
 };
 
 // The one undo history. A push applies the edit and drops whatever was
@@ -129,6 +161,9 @@ class SetKeys final : public Edit {
 class EditStack {
   public:
     void push(std::unique_ptr<Edit> edit, Docs& docs);
+    // Forgets every edit on the scene, which is closing; the others keep
+    // their order, done or undone.
+    void drop_scene();
     // False when there is nothing to undo or redo.
     bool undo(Docs& docs);
     bool redo(Docs& docs);
@@ -138,6 +173,12 @@ class EditStack {
   private:
     std::vector<std::unique_ptr<Edit>> edits_;
     size_t done_ = 0; // edits_[0, done_) are applied
+};
+
+// A project's documents and the one undo history their edits share.
+struct Work {
+    Docs docs;
+    EditStack edits;
 };
 
 } // namespace loupe::editor

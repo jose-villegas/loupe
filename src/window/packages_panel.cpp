@@ -4,6 +4,7 @@
 
 #include "imgui.h"
 #include "paths.hpp"
+#include "tools.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"
@@ -14,6 +15,9 @@ namespace {
 
 // The table's columns.
 constexpr int COLUMNS = 5;
+// use_offer()'s answers.
+constexpr std::string_view IN_USE = "in use";
+constexpr std::string_view USE = "use";
 
 std::string
 formats_text(const packages::Copy& copy) {
@@ -48,7 +52,7 @@ draw_row(Packages& panel, size_t row) {
         panel.selected = row;
     }
     ImGui::TableNextColumn();
-    ImGui::TextUnformatted(copy.folder.empty() ? "bundled" : utf8(copy.folder.filename()).c_str());
+    ImGui::TextUnformatted(packages::checkout_label(copy.folder).c_str());
     ImGui::TableNextColumn();
     ImGui::TextUnformatted(
         std::format("{} {} {}", copy.commit, copy.date, copy.folder.empty() ? "" : packages::name(copy.tree)).c_str());
@@ -90,11 +94,38 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
     }
 }
 
+// Use for this project on `copy`, as use_offer() says; disabled while a job
+// runs (`running`).
+void
+draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::filesystem::path>& project,
+         bool running) {
+    const std::string_view offer = use_offer(copy, project);
+    if (offer == IN_USE) {
+        ImGui::TextDisabled("This project's tools run from it");
+    } else if (offer == USE) {
+        ImGui::BeginDisabled(running);
+        panel.use = ImGui::Button("Use for this project");
+        ImGui::EndDisabled();
+    }
+}
+
 } // namespace
 
+std::string_view
+use_offer(const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
+    if (!project) {
+        return {};
+    }
+    if (same_folder(packages::checkout(copy), *project)) {
+        return IN_USE;
+    }
+    return copy.folder.empty() ? std::string_view() : USE;
+}
+
 void
-draw_packages(Packages& panel) {
+draw_packages(Packages& panel, const std::optional<std::filesystem::path>& project) {
     panel.refresh = false;
+    panel.use = false;
     const bool running = panel.job.valid();
     if (running && !panel.refreshing && panel.copies.empty()) {
         ImGui::TextUnformatted("Listing...");
@@ -113,6 +144,7 @@ draw_packages(Packages& panel) {
     }
     if (panel.selected && *panel.selected < panel.copies.size()) {
         draw_selected(panel, panel.copies[*panel.selected], running);
+        draw_use(panel, panel.copies[*panel.selected], project, running);
     }
     if (running && panel.refreshing) {
         ImGui::TextUnformatted("Refreshing...");

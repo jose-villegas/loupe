@@ -1,13 +1,13 @@
 # Shortcuts
 
 Every key Loupe binds; the bindings are fixed. While a text field, such as a
-filter or a typed value, has the keys, Escape, Ctrl+Shift+C and the letters do
-nothing; Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z and Ctrl+S are read whatever has them.
+filter or a typed value, has the keys, Escape, Ctrl+Shift+C, Ctrl+Z, Ctrl+Y,
+Ctrl+Shift+Z and the letters do nothing; Ctrl+S is read whatever has it.
 
 | Keys | Where | Does |
 |---|---|---|
-| Ctrl+Z | a `.scene.toml` open | undo |
-| Ctrl+Y, Ctrl+Shift+Z | a `.scene.toml` open | redo |
+| Ctrl+Z | a project open | undo |
+| Ctrl+Y, Ctrl+Shift+Z | a project open | redo |
 | Ctrl+S | a `.scene.toml` open | save |
 | Ctrl+Shift+C | anywhere | shows or hides the [Console](windows/Console.md) |
 | Ctrl+Shift+P | anywhere | shows or hides [Packages](windows/Packages.md) |
