@@ -129,14 +129,14 @@ LoupeLoupe: {
   C_packages: {
     label: "packages"
   }
-  C_project: {
-    label: "project"
-  }
   C_record: {
     label: "record"
   }
   C_update: {
     label: "update"
+  }
+  C_project: {
+    label: "project"
   }
   C_engine: {
     label: "engine"
@@ -154,6 +154,7 @@ LoupeLoupe.C_storyboard -> LoupeLoupe.C_board
 LoupeLoupe.C_tests -> LoupeLoupe.C_board
 LoupeLoupe.C_window -> LoupeLoupe.C_board
 LoupeLoupe.C_editor -> LoupeLoupe.C_engine
+LoupeLoupe.C_editor -> LoupeLoupe.C_project
 LoupeLoupe.C_editor -> LoupeLoupe.C_src
 LoupeLoupe.C_tests -> LoupeLoupe.C_editor
 LoupeLoupe.C_window -> LoupeLoupe.C_editor
@@ -241,6 +242,9 @@ LoupeLoupeC_editor: {
 LoupeLoupeC_src: {
   label: "src"
 }
+LoupeLoupeC_project: {
+  label: "project"
+}
 LoupeLoupeC_engine: {
   label: "engine"
 }
@@ -250,6 +254,7 @@ LoupeLoupeC_editor.M_camera_path -> LoupeLoupeC_editor.M_placement
 LoupeLoupeC_editor.M_doc -> LoupeLoupeC_editor.M_camera_path
 LoupeLoupeC_editor.M_placement -> LoupeLoupeC_editor.M_doc
 LoupeLoupeC_editor.M_scene_tool -> LoupeLoupeC_editor.M_doc
+LoupeLoupeC_editor.M_doc -> LoupeLoupeC_project
 LoupeLoupeC_editor.M_placement -> LoupeLoupeC_engine
 LoupeLoupeC_editor.M_scene_tool -> LoupeLoupeC_src
 `;case`c_engine`:return`direction: down
@@ -388,6 +393,9 @@ LoupeLoupeC_path.M_path -> LoupeLoupeC_log
 LoupeLoupeC_path.M_path -> LoupeLoupeC_src
 `;case`c_project`:return`direction: down
 
+LoupeLoupeC_editor: {
+  label: "editor"
+}
 LoupeLoupeC_src: {
   label: "src"
 }
@@ -417,6 +425,7 @@ LoupeLoupeC_log: {
   label: "log"
 }
 
+LoupeLoupeC_editor -> LoupeLoupeC_project.M_project
 LoupeLoupeC_src -> LoupeLoupeC_project.M_project
 LoupeLoupeC_storyboard -> LoupeLoupeC_project.M_import_read
 LoupeLoupeC_window -> LoupeLoupeC_project.M_import_read
@@ -744,7 +753,7 @@ LoupeLoupeC_window.M_icons -> LoupeLoupeC_project
 LoupeLoupeC_window.M_observed -> LoupeLoupeC_engine
 LoupeLoupeC_window.M_observed -> LoupeLoupeC_record
 LoupeLoupeC_window.M_observer -> LoupeLoupeC_engine
-LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_editor
+LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_editor
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_board
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_packages
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_update
