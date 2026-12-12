@@ -297,11 +297,11 @@ lay_out(ImGuiID dock, ImVec2 size) {
     const ImGuiID files = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, PROJECT_SHARE, nullptr, &left);
     const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, INSPECTOR_SHARE, nullptr, &middle);
     const ImGuiID below = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, DEBUGGER_SHARE, nullptr, &middle);
-    ImGui::DockBuilderDockWindow(window::title::OUTLINER.data(), left);
-    ImGui::DockBuilderDockWindow(window::title::PROJECT.data(), files);
-    ImGui::DockBuilderDockWindow(window::title::INSPECTOR.data(), right);
-    ImGui::DockBuilderDockWindow(window::title::DEBUGGER.data(), below);
-    ImGui::DockBuilderDockWindow(window::title::VIEWPORT.data(), middle);
+    ImGui::DockBuilderDockWindow(window::OUTLINER.title.data(), left);
+    ImGui::DockBuilderDockWindow(window::PROJECT.title.data(), files);
+    ImGui::DockBuilderDockWindow(window::INSPECTOR.title.data(), right);
+    ImGui::DockBuilderDockWindow(window::DEBUGGER.title.data(), below);
+    ImGui::DockBuilderDockWindow(window::VIEWPORT.title.data(), middle);
     ImGui::DockBuilderFinish(dock);
     return middle;
 }
@@ -318,7 +318,7 @@ place_console(ImGuiID viewport_node) {
 
     ImGuiID viewport = viewport_node;
     const ImGuiID console = ImGui::DockBuilderSplitNode(viewport, ImGuiDir_Down, CONSOLE_SHARE, nullptr, &viewport);
-    ImGui::DockBuilderDockWindow(window::title::CONSOLE.data(), console);
+    ImGui::DockBuilderDockWindow(window::CONSOLE.title.data(), console);
     ImGui::DockBuilderFinish(viewport_node);
 }
 
@@ -550,7 +550,7 @@ end_frame(window::Gpu& gpu, std::optional<window::Picture>* picture) {
 std::optional<std::filesystem::path>
 draw_project_panel(window::ProjectView& view, window::Editor* editor) {
     window::ProjectAsk ask;
-    if (ImGui::Begin(window::title::PROJECT.data())) {
+    if (ImGui::Begin(window::PROJECT.title.data())) {
         ask = window::draw_project(view);
         if (ask.selected && editor != nullptr) {
             editor->selected.clear();
@@ -564,7 +564,7 @@ draw_project_panel(window::ProjectView& view, window::Editor* editor) {
 void
 draw_outliner_panel(const Shown* shown, window::Editor* editor) {
     // A tree row cannot wrap: an object named wider than the panel scrolls sideways.
-    if (ImGui::Begin(window::title::OUTLINER.data(), nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
+    if (ImGui::Begin(window::OUTLINER.title.data(), nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
         if (editor != nullptr) {
             window::draw_outliner(*editor);
         } else if (shown != nullptr) {
@@ -580,7 +580,7 @@ draw_outliner_panel(const Shown* shown, window::Editor* editor) {
 std::optional<std::filesystem::path>
 draw_inspector_panel(window::ProjectView* view, window::Editor* editor, const std::filesystem::path& folder) {
     std::optional<std::filesystem::path> open;
-    if (ImGui::Begin(window::title::INSPECTOR.data())) {
+    if (ImGui::Begin(window::INSPECTOR.title.data())) {
         if (view != nullptr && !view->selected.empty()) {
             open = window::draw_asset_inspector(*view, folder);
         } else if (editor != nullptr) {
@@ -908,7 +908,7 @@ Window::draw_docked(const window::EditMenu& menu) {
 bool
 Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& status, Asked& asked) {
     bool back = false;
-    if (ImGui::Begin(window::title::DEBUGGER.data())) {
+    if (ImGui::Begin(window::DEBUGGER.title.data())) {
         if (shown_) {
             back = window::draw_debugger({.frames = *shown_->frames,
                                           .views = shown_->views,
@@ -929,12 +929,12 @@ Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& stat
 bool
 Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& status) {
     bool moved = false;
-    if (ImGui::Begin(window::title::VIEWPORT.data())) {
+    if (ImGui::Begin(window::VIEWPORT.title.data())) {
         if (shown_) {
             moved = draw_viewport(*shown_, status);
         } else {
             window::hint(refusal_.empty() ? "Double-click a scene or a pack in the Project panel" : refusal_.c_str());
-            if (reopen_ && ImGui::Button(window::titled(window::icon::PACKAGES, "Open Packages").data())) {
+            if (reopen_ && ImGui::Button(window::titled(window::PACKAGES.icon, "Open Packages").data())) {
                 packages_.open = true;
             }
         }
@@ -1068,7 +1068,7 @@ Window::draw_packages() {
         });
     }
     ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(window::title::PACKAGES.data(), &packages_.open)) {
+    if (ImGui::Begin(window::PACKAGES.title.data(), &packages_.open)) {
         window::draw_packages(packages_);
     }
     ImGui::End();
@@ -1134,7 +1134,7 @@ Window::draw_console() {
     }
 
     ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(window::title::CONSOLE.data(), &console_.open)) {
+    if (ImGui::Begin(window::CONSOLE.title.data(), &console_.open)) {
         window::draw_console(console_);
     }
     ImGui::End();
