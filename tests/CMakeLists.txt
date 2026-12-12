@@ -340,6 +340,15 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     on_packs(scene_fly)
     set_tests_properties(scene_fly PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
+# A scene of a project whose autana checkout writes an older scene format,
+# refused before that checkout's build_pack.py runs (stories/checkout/run.cmake).
+if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
+    add_test(NAME stale_checkout
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"
+                     "-DGIT=${GIT_EXECUTABLE}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/stale_checkout"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/checkout/run.cmake")
+    set_tests_properties(stale_checkout PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
 # A recipe's steps as read: its maps, their lines, which are Loupe's.
 if(LOUPE_STORYBOARD)
     add_executable(recipe_test recipe_test.cpp)

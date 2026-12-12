@@ -1,0 +1,17 @@
+# ${SCENE} of a project whose autana checkout ${CHECKOUT} writes the scene
+# format at ${WRITES} where this Loupe reads ${READS}: the double-click is
+# refused before that checkout's build_pack.py runs, naming the checkout with
+# its commit and date, both versions, and what to do (ADVICE, a regular
+# expression). run.cmake makes the project and the checkout, once older and
+# once newer.
+- name: The project on ${CHECKOUT}
+  loupe.open: ${PROJECT}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE} refused
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.refusal: ~, ne: ""}], timeout_s: 60}
+  check:
+  - {loupe.screen: ~, eq: start}
+  - {loupe.refusal: ~, match: "${CHECKOUT} \\(autana [0-9a-f]+ of [0-9]{4}-[0-9]{2}-[0-9]{2}\\) writes packs in formats this Loupe does not read:"}
+  - {loupe.refusal: ~, match: "  - SCENE_ASSET_VERSION ${WRITES}, where this Loupe reads ${READS}\n"}
+  - {loupe.refusal: ~, match: "${ADVICE}"}

@@ -8,6 +8,8 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <optional>
 #include <stop_token>
 #include <string>
@@ -61,7 +63,17 @@ std::filesystem::path checkout_for(const std::filesystem::path& scene);
 // downloads (%LOCALAPPDATA%\autana\loupe\packs, $XDG_CACHE_HOME/autana/loupe/packs),
 // kept until removed by hand.
 std::filesystem::path pack_cache();
-// Runs `build`; false with `why` set when it failed.
+// A format version per name: SCENE_ASSET_VERSION to 8.
+using FormatVersions = std::map<std::string, long long, std::less<>>;
+// The format versions the firmware of the checkout `tools` reads, and so its pack tool writes:
+// every `#define NAME_VERSION N` in a header under its launcher/main, as
+// cmake/formats.cmake reads them from the pin. NAME_AT_VERSION, where an
+// entry keeps its version, is not one.
+FormatVersions format_versions(const std::filesystem::path& tools);
+// The format versions this Loupe reads: its pin's, read when it was built.
+FormatVersions read_formats();
+// Runs `build`; false with `why` set when it failed, or, before it runs, when
+// its checkout writes a pack format at a version this Loupe does not read.
 bool build_pack(const PackBuild& build, std::string* why);
 // The pack `build.scene`'s scene `entry` goes in, as `build_pack.py --pack-of`
 // says: the scene's own, or its folder's when a NAME.pack.toml makes the
