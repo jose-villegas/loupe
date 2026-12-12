@@ -1,0 +1,23 @@
+# A project whose autana checkout ${CHECKOUT} is a submodule of ${SUPER}, at a
+# commit that writes packs this Loupe does not read; ${SUPER}'s upstream has
+# moved it on to one that does. Refresh, which says it moves ${SUPER}, brings
+# both up and opens the refused scene: REFRESHED, SCREEN, FORMATS and TREE say how
+# it ended, so run.cmake also runs it on a superproject Refresh refuses.
+- name: The project on ${CHECKOUT}
+  loupe.open: ${PROJECT}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE} refused
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.refusal: ~, ne: ""}], timeout_s: 60}
+- loupe.click: "//Viewport/###Open Packages"
+- loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
+  check:
+  - {loupe.packages_selected: ~, match: "^autana ${CHECKOUT} [0-9a-f]+ older ${TREE}$"}
+- name: Refresh, which moves ${SUPER}
+  loupe.click: "//Packages/###Refresh"
+- loupe.wait: {until: [{loupe.refreshed: ~, ne: ""}], timeout_s: 120}
+  check:
+  - {loupe.refreshed: ~, match: "${REFRESHED}"}
+- loupe.wait: {until: [{loupe.screen: ~, eq: "${SCREEN}"}], timeout_s: 600}
+  check:
+  - {loupe.packages_selected: ~, match: "^autana ${CHECKOUT} [0-9a-f]+ ${FORMATS} ${TREE}$"}

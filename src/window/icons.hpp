@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstddef>
+#include <utility>
 
 #include "IconsLucide.h"
 #include "project/project.hpp"
@@ -14,14 +15,6 @@ namespace loupe::window {
 
 namespace icon {
 
-// The dock windows'.
-constexpr const char VIEWPORT[] = ICON_LC_VIEW;
-constexpr const char OUTLINER[] = ICON_LC_LIST_TREE;
-constexpr const char INSPECTOR[] = ICON_LC_SLIDERS_HORIZONTAL;
-constexpr const char DEBUGGER[] = ICON_LC_BUG;
-constexpr const char CONSOLE[] = ICON_LC_SQUARE_TERMINAL;
-constexpr const char PROJECT[] = ICON_LC_FOLDER_TREE;
-constexpr const char ABOUT[] = ICON_LC_INFO;
 // The Project panel's folders, closed and open.
 constexpr const char FOLDER[] = ICON_LC_FOLDER;
 constexpr const char FOLDER_OPEN[] = ICON_LC_FOLDER_OPEN;
@@ -67,21 +60,9 @@ of(project::AssetKind kind) {
 
 } // namespace icon
 
-// The windows' names, which are their IDs.
-namespace name {
-
-constexpr const char VIEWPORT[] = "Viewport";
-constexpr const char OUTLINER[] = "Outliner";
-constexpr const char INSPECTOR[] = "Inspector";
-constexpr const char DEBUGGER[] = "Frame debugger";
-constexpr const char CONSOLE[] = "Console";
-constexpr const char PROJECT[] = "Project";
-constexpr const char ABOUT[] = "About";
 // The panel the window shows without a project: no dock window, so no title,
 // but the ID its buttons and lists sit under.
-constexpr const char START[] = "Start panel";
-
-} // namespace name
+constexpr const char START_PANEL[] = "Start panel";
 
 // The strings `parts`, one after another, as one string.
 template <size_t... N>
@@ -114,17 +95,26 @@ titled(const char (&icon)[I], const char (&name)[N]) {
     return joined(icon, " ", name, "###", name);
 }
 
-// The windows' titles.
-namespace title {
+// A window: its icon, its name, which is its ID, and its title, built from both.
+template <size_t I, size_t N> struct WindowId {
+    const char (&icon)[I];
+    const char (&name)[N];
+    decltype(titled(std::declval<const char (&)[I]>(), std::declval<const char (&)[N]>())) title;
+};
 
-constexpr auto VIEWPORT = titled(icon::VIEWPORT, name::VIEWPORT);
-constexpr auto OUTLINER = titled(icon::OUTLINER, name::OUTLINER);
-constexpr auto INSPECTOR = titled(icon::INSPECTOR, name::INSPECTOR);
-constexpr auto DEBUGGER = titled(icon::DEBUGGER, name::DEBUGGER);
-constexpr auto CONSOLE = titled(icon::CONSOLE, name::CONSOLE);
-constexpr auto PROJECT = titled(icon::PROJECT, name::PROJECT);
-constexpr auto ABOUT = titled(icon::ABOUT, name::ABOUT);
+template <size_t I, size_t N>
+consteval WindowId<I, N>
+window_id(const char (&icon)[I], const char (&name)[N]) {
+    return {icon, name, titled(icon, name)};
+}
 
-} // namespace title
+constexpr auto VIEWPORT = window_id(ICON_LC_VIEW, "Viewport");
+constexpr auto OUTLINER = window_id(ICON_LC_LIST_TREE, "Outliner");
+constexpr auto INSPECTOR = window_id(ICON_LC_SLIDERS_HORIZONTAL, "Inspector");
+constexpr auto DEBUGGER = window_id(ICON_LC_BUG, "Frame debugger");
+constexpr auto CONSOLE = window_id(ICON_LC_SQUARE_TERMINAL, "Console");
+constexpr auto PACKAGES = window_id(ICON_LC_PACKAGE, "Packages");
+constexpr auto PROJECT = window_id(ICON_LC_FOLDER_TREE, "Project");
+constexpr auto ABOUT = window_id(ICON_LC_INFO, "About");
 
 } // namespace loupe::window

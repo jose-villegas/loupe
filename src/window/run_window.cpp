@@ -22,6 +22,7 @@
 #include "library.hpp"
 #include "log/log.hpp"
 #include "pack.hpp"
+#include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
 #include "project/project.hpp"
@@ -40,6 +41,7 @@
 #include "window/gpu.hpp"
 #include "window/icons.hpp"
 #include "window/observer.hpp"
+#include "window/packages_panel.hpp"
 #include "window/panels.hpp"
 #include "window/project_panel.hpp"
 
@@ -159,6 +161,22 @@ recording_file(const std::filesystem::path& config, const std::string& id) {
     return file;
 }
 
+// Packages into `seen`: its rows and the selected one while it is open, and
+// what the last Refresh said.
+void
+observe_packages(const window::Packages& panel, Observed& seen) {
+    seen.refreshed = panel.refreshed;
+    if (!panel.open) {
+        return;
+    }
+    for (const packages::Copy& copy : panel.copies) {
+        seen.packages.push_back(packages::row_line(copy));
+    }
+    if (panel.selected && *panel.selected < panel.copies.size()) {
+        seen.packages_selected = packages::row_line(panel.copies[*panel.selected]);
+    }
+}
+
 // A saved recording's counts into `seen`: its frames, those drawn, and how
 // the drawn ones compared with their CHECKs.
 void
@@ -193,6 +211,8 @@ struct Shown {
     // The editor over the scene file; none for a pack, or where the pack tool misses a program, `editor_why` saying why.
     std::optional<window::Editor> editor;
     std::string editor_why;
+    // What opened a scene or a recording, which Refresh opens again after moving its checkout; none for a board.
+    std::optional<Options> source;
     // The frame debugger's docked height as last fitted to its rows; none
     // once the person sized it, so it is theirs from then on.
     std::optional<float> debugger_fitted = 0.0F;
@@ -293,11 +313,11 @@ lay_out(ImGuiID dock, ImVec2 size) {
     const ImGuiID files = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, PROJECT_SHARE, nullptr, &left);
     const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, INSPECTOR_SHARE, nullptr, &middle);
     const ImGuiID below = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, DEBUGGER_SHARE, nullptr, &middle);
-    ImGui::DockBuilderDockWindow(window::title::OUTLINER.data(), left);
-    ImGui::DockBuilderDockWindow(window::title::PROJECT.data(), files);
-    ImGui::DockBuilderDockWindow(window::title::INSPECTOR.data(), right);
-    ImGui::DockBuilderDockWindow(window::title::DEBUGGER.data(), below);
-    ImGui::DockBuilderDockWindow(window::title::VIEWPORT.data(), middle);
+    ImGui::DockBuilderDockWindow(window::OUTLINER.title.data(), left);
+    ImGui::DockBuilderDockWindow(window::PROJECT.title.data(), files);
+    ImGui::DockBuilderDockWindow(window::INSPECTOR.title.data(), right);
+    ImGui::DockBuilderDockWindow(window::DEBUGGER.title.data(), below);
+    ImGui::DockBuilderDockWindow(window::VIEWPORT.title.data(), middle);
     ImGui::DockBuilderFinish(dock);
     return middle;
 }
@@ -314,7 +334,7 @@ place_console(ImGuiID viewport_node) {
 
     ImGuiID viewport = viewport_node;
     const ImGuiID console = ImGui::DockBuilderSplitNode(viewport, ImGuiDir_Down, CONSOLE_SHARE, nullptr, &viewport);
-    ImGui::DockBuilderDockWindow(window::title::CONSOLE.data(), console);
+    ImGui::DockBuilderDockWindow(window::CONSOLE.title.data(), console);
     ImGui::DockBuilderFinish(viewport_node);
 }
 
@@ -546,7 +566,7 @@ end_frame(window::Gpu& gpu, std::optional<window::Picture>* picture) {
 std::optional<std::filesystem::path>
 draw_project_panel(window::ProjectView& view, window::Editor* editor) {
     window::ProjectAsk ask;
-    if (ImGui::Begin(window::title::PROJECT.data())) {
+    if (ImGui::Begin(window::PROJECT.title.data())) {
         ask = window::draw_project(view);
         if (ask.selected && editor != nullptr) {
             editor->selected.clear();
@@ -560,7 +580,7 @@ draw_project_panel(window::ProjectView& view, window::Editor* editor) {
 void
 draw_outliner_panel(const Shown* shown, window::Editor* editor) {
     // A tree row cannot wrap: an object named wider than the panel scrolls sideways.
-    if (ImGui::Begin(window::title::OUTLINER.data(), nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
+    if (ImGui::Begin(window::OUTLINER.title.data(), nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
         if (editor != nullptr) {
             window::draw_outliner(*editor);
         } else if (shown != nullptr) {
@@ -576,7 +596,7 @@ draw_outliner_panel(const Shown* shown, window::Editor* editor) {
 std::optional<std::filesystem::path>
 draw_inspector_panel(window::ProjectView* view, window::Editor* editor, const std::filesystem::path& folder) {
     std::optional<std::filesystem::path> open;
-    if (ImGui::Begin(window::title::INSPECTOR.data())) {
+    if (ImGui::Begin(window::INSPECTOR.title.data())) {
         if (view != nullptr && !view->selected.empty()) {
             open = window::draw_asset_inspector(*view, folder);
         } else if (editor != nullptr) {
@@ -664,6 +684,22 @@ class Window {
     void close_project();
     // The Console, when open: under the viewport when it opens over a project, over the start panel otherwise.
     void draw_console();
+    // Packages, when open: listed as it opens and after each Refresh.
+    void draw_packages();
+    // Takes Packages' job once it is done: its rows, and after a Refresh what
+    // it said and the scene it closed, opened again; then selects a row.
+    void take_packages();
+    // Selects the row of the checkout a refusal or Refresh is about, else the
+    // open project's, else the bundled one.
+    void select_package();
+    // `options`' scene refused for `why`; kept for Packages to open again when
+    // its checkout writes formats this Loupe does not read.
+    void refuse(const Options& options, const std::string& why);
+    // The open and recent projects, each with the checkout its tools run from.
+    std::vector<packages::Use> package_uses() const;
+    // Starts Refresh on `copy` off this thread, closing the open scene first
+    // when its tools run from that checkout.
+    void refresh_package(const packages::Copy& copy);
     // What About asked of the update this tick: another channel followed
     // (`follow_changed`); Check now; Restart to update, done by finish().
     void act_on_update(update::Updater& updater, bool follow_changed);
@@ -698,6 +734,16 @@ class Window {
     // The open scene's engine output, read into the log each tick.
     std::optional<log::Tail> engine_out_;
     window::Console console_;
+    window::Packages packages_;
+
+    // A scene to open again once Refresh has moved `checkout`, the checkout
+    // its pack builds from: one its formats refused, or one Refresh closed.
+    struct Reopen {
+        Options options;
+        std::filesystem::path checkout;
+    };
+
+    std::optional<Reopen> reopen_;
     bool ok_ = true;
 };
 
@@ -792,7 +838,10 @@ Window::tick(std::optional<window::Picture>* picture) {
         about_.follow = updater_->follow();
     }
     window::FileMenu file{.project = project_.has_value()};
-    const bool follow_changed = window::draw_menu(about_, file, menu, &console_.open);
+    window::WindowMenu windows{.console = console_.open, .packages = packages_.open};
+    const bool follow_changed = window::draw_menu(about_, file, menu, windows);
+    console_.open = windows.console;
+    packages_.open = windows.packages;
     // A story's About is only shown (show_update()).
     if (updater_ && !scripted_) {
         act_on_update(*updater_, follow_changed);
@@ -805,11 +854,12 @@ Window::tick(std::optional<window::Picture>* picture) {
         }
         back = draw_docked(menu);
     } else {
-        window::draw_start(library_, refusal_, start);
+        window::draw_start(library_, refusal_, reopen_.has_value(), start);
         window::draw_attach(attach_);
     }
     ImGui::End();
     draw_console();
+    draw_packages();
     end_frame(gpu_, picture);
     if (back) {
         leave();
@@ -828,6 +878,9 @@ void
 Window::follow(const window::FileMenu& file, const window::Start& start) {
     if (file.close_project) {
         close_project();
+    }
+    if (start.packages) {
+        packages_.open = true;
     }
     if (start.browse || file.open) {
         window::browse(gpu_.sdl_window(), window::Dialog::Scene);
@@ -882,7 +935,7 @@ Window::draw_docked(const window::EditMenu& menu) {
 bool
 Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& status, Asked& asked) {
     bool back = false;
-    if (ImGui::Begin(window::title::DEBUGGER.data())) {
+    if (ImGui::Begin(window::DEBUGGER.title.data())) {
         if (shown_) {
             back = window::draw_debugger({.frames = *shown_->frames,
                                           .views = shown_->views,
@@ -903,11 +956,14 @@ Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& stat
 bool
 Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& status) {
     bool moved = false;
-    if (ImGui::Begin(window::title::VIEWPORT.data())) {
+    if (ImGui::Begin(window::VIEWPORT.title.data())) {
         if (shown_) {
             moved = draw_viewport(*shown_, status);
         } else {
             window::hint(refusal_.empty() ? "Double-click a scene or a pack in the Project panel" : refusal_.c_str());
+            if (reopen_ && ImGui::Button(window::titled(window::PACKAGES.icon, "Open Packages").data())) {
+                packages_.open = true;
+            }
         }
     }
     ImGui::End();
@@ -939,6 +995,7 @@ Window::observe() const {
     Observed seen;
     seen.screen = !shown_ ? "start" : shown_->link ? "live" : "scene";
     seen.refusal = refusal_;
+    observe_packages(packages_, seen);
     for (const Board& board : attach_.list.boards) {
         seen.boards.push_back(board.id);
         if (!board.busy.empty()) {
@@ -993,6 +1050,107 @@ Window::send_board(const std::string& line) {
 }
 
 void
+Window::take_packages() {
+    if (!packages_.job.valid() || packages_.job.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+        return;
+    }
+    window::Listed got = packages_.job.get();
+    packages_.copies = std::move(got.copies);
+    packages_.listed = true;
+    if (packages_.refreshing) {
+        packages_.refreshing = false;
+        packages_.refreshed = got.refreshed;
+        (got.moved ? log::info : log::error)(got.refreshed);
+        // Moved or not, the scene Refresh closed opens again; one its formats refused is refused again.
+        if (reopen_ && same_folder(reopen_->checkout, got.folder)) {
+            const Options again = reopen_->options;
+            reopen_.reset();
+            (void)open(again);
+        }
+    }
+    select_package();
+}
+
+void
+Window::select_package() {
+    const std::filesystem::path ours = reopen_    ? reopen_->checkout
+                                       : project_ ? tool_checkout()
+                                                  : std::filesystem::path();
+    const auto row = std::ranges::find_if(packages_.copies, [&](const packages::Copy& copy) {
+        return ours.empty() || ours == autana_dir() ? copy.folder.empty() : same_folder(copy.folder, ours);
+    });
+    if (row != packages_.copies.end() && (!packages_.selected || reopen_)) {
+        packages_.selected = static_cast<size_t>(row - packages_.copies.begin());
+    }
+}
+
+void
+Window::draw_packages() {
+    take_packages();
+    if (!packages_.open) {
+        packages_.listed = false;
+        return;
+    }
+    if (!packages_.listed && !packages_.job.valid()) {
+        packages_.job = std::async(std::launch::async, [uses = package_uses(), scratch = scratch_.path() / "packages",
+                                                        stop = packages_.stop.get_token()] {
+            window::Listed got;
+            got.copies = packages::list(uses, scratch, stop);
+            return got;
+        });
+    }
+    ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
+    if (ImGui::Begin(window::PACKAGES.title.data(), &packages_.open)) {
+        window::draw_packages(packages_);
+    }
+    ImGui::End();
+    if (packages_.refresh && packages_.selected) {
+        refresh_package(packages_.copies[*packages_.selected]);
+    }
+}
+
+std::vector<packages::Use>
+Window::package_uses() const {
+    std::vector<packages::Use> uses;
+    const auto use = [&](const project::Project& project) {
+        const std::filesystem::path checkout = project::checkout(project);
+        uses.push_back(
+            {.project = project.name, .checkout = checkout == autana_dir() ? std::filesystem::path() : checkout});
+    };
+    if (project_) {
+        use(project_->project);
+    }
+    for (const RecentProject& recent : library_.projects) {
+        std::string why;
+        if (const std::optional<project::Project> read = project::read_project(recent.file, &why);
+            read && !(project_ && project_->project.file == recent.file)) {
+            use(*read);
+        }
+    }
+    return uses;
+}
+
+void
+Window::refresh_package(const packages::Copy& copy) {
+    log::info(std::format("refreshing {}", utf8(copy.folder)));
+    // The open scene's tools run from the checkout git is about to move: closed now, opened again after.
+    if (const Options* source = shown_ && shown_->source ? &*shown_->source : nullptr;
+        source != nullptr && same_folder(checkout_for(source->scene), copy.folder)) {
+        reopen_ = Reopen{.options = *source, .checkout = copy.folder};
+        close();
+    }
+    packages_.refreshing = true;
+    packages_.job = std::async(std::launch::async, [copy, uses = package_uses(), scratch = scratch_.path() / "packages",
+                                                    stop = packages_.stop.get_token()] {
+        window::Listed got;
+        got.folder = copy.folder;
+        got.moved = packages::refresh(copy, scratch, &got.refreshed, stop);
+        got.copies = packages::list(uses, scratch, stop);
+        return got;
+    });
+}
+
+void
 Window::draw_console() {
     if (engine_out_) {
         engine_out_->poll();
@@ -1009,7 +1167,7 @@ Window::draw_console() {
     }
 
     ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(window::title::CONSOLE.data(), &console_.open)) {
+    if (ImGui::Begin(window::CONSOLE.title.data(), &console_.open)) {
         window::draw_console(console_);
     }
     ImGui::End();
@@ -1017,6 +1175,11 @@ Window::draw_console() {
 
 bool
 Window::finish() {
+    // A Refresh or listing ends its git rather than hold Loupe open.
+    packages_.stop.request_stop();
+    if (packages_.job.valid()) {
+        packages_.job.wait();
+    }
     close_project();
     std::string why;
     if (restart_ && updater_ && !updater_->restart(&why)) {
@@ -1118,6 +1281,7 @@ Window::close() {
 void
 Window::close_project() {
     close();
+    reopen_.reset();
     if (project_) {
         log::info(std::format("closed the project {}", project_->project.name));
         project_.reset();
@@ -1190,8 +1354,26 @@ Window::open(const Options& options) {
     return open_scene(options);
 }
 
+void
+Window::refuse(const Options& options, const std::string& why) {
+    refusal_ = std::format("{}: {}", utf8(options.scene), why);
+    log::error(refusal_);
+    // Packages can move a checkout whose formats this Loupe does not read, then open the scene again.
+    const std::filesystem::path checkout = checkout_for(options.scene);
+    reopen_.reset();
+    if (!checkout.empty() && !format_diffs(checkout).empty()) {
+        reopen_ = Reopen{.options = options, .checkout = checkout};
+    }
+}
+
 bool
 Window::open_scene(const Options& options) {
+    // Git is moving a checkout: its tools wait, and Refresh opens the scene it closed when done.
+    if (packages_.refreshing) {
+        refusal_ = std::format("{}: Packages is refreshing; open it once that is done", utf8(options.scene));
+        log::error(refusal_);
+        return false;
+    }
     const auto asked_at = std::chrono::steady_clock::now();
     close();
     Options run = options;
@@ -1214,11 +1396,11 @@ Window::open_scene(const Options& options) {
         }
     }
     if (frames == nullptr) {
-        refusal_ = std::format("{}: {}", utf8(options.scene), why);
-        log::error(refusal_);
+        refuse(options, why);
         return false;
     }
     refusal_.clear();
+    reopen_.reset();
     log::info(std::format("opened {} from {}", frames->scene_id(), utf8(options.scene.filename())));
     engine_out_.emplace(from_utf8(run.out_bmp + ENGINE_OUT_SUFFIX), ENGINE);
 
@@ -1227,6 +1409,7 @@ Window::open_scene(const Options& options) {
     }
     gpu_.set_title(std::format("{}: {}", TITLE, frames->scene_id()));
     shown_.emplace(gpu_, std::move(frames), asked_at);
+    shown_->source = options;
     if (recording) {
         shown_->editor_why = RECORDING_NO_EDITOR;
     } else {

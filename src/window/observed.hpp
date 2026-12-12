@@ -18,6 +18,10 @@ namespace loupe {
 // last one came, and Record's state, frames and file.
 struct Observed {
     std::string screen, refusal;
+    // Packages' rows (packages::row_line()) and its selected one, while it
+    // is open, and what its last Refresh did.
+    std::vector<std::string> packages;
+    std::string packages_selected, refreshed;
     std::vector<std::string> boards, busy;
     std::string phase;
     int frames = 0;

@@ -37,7 +37,7 @@ namespace stb {
 
 namespace {
 
-using loupe::window::title::VIEWPORT;
+using loupe::window::VIEWPORT;
 
 constexpr int HEX = 16;
 constexpr const char DEFINE[] = "#define ICON_LC_";
@@ -122,10 +122,10 @@ kind_icons() {
 // A window's title starts with its icon and has its name's ID: a window's ID is its name's hash.
 bool
 titles() {
-    const std::string_view title(VIEWPORT.data());
-    bool ok = check(title.starts_with(loupe::window::icon::VIEWPORT), "a title starts with its icon");
+    const std::string_view title(VIEWPORT.title.data());
+    bool ok = check(title.starts_with(VIEWPORT.icon), "a title starts with its icon");
     ok &= check(title.ends_with(" Viewport###Viewport"), "a title ends in ###name");
-    ok &= check(ImHashStr(VIEWPORT.data()) == ImHashStr("Viewport"), "a title's ID is its name's");
+    ok &= check(ImHashStr(VIEWPORT.title.data()) == ImHashStr(VIEWPORT.name), "a title's ID is its name's");
     return ok;
 }
 

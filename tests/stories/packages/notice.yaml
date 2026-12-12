@@ -1,0 +1,23 @@
+# The refusal of a project whose autana checkout ${CHECKOUT} writes packs this
+# Loupe does not read offers Open Packages, which opens on that checkout's
+# row, older; the bundled autana is listed too. The checkout's branch follows
+# no upstream, so its Refresh is refused. run.cmake makes the project.
+- name: The project on ${CHECKOUT}
+  loupe.open: ${PROJECT}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE} refused
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.refusal: ~, ne: ""}], timeout_s: 60}
+- name: Packages, from the refusal
+  loupe.click: "//Viewport/###Open Packages"
+- name: Listed, off the window's thread
+  loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
+  check:
+  - {loupe.packages_selected: ~, match: "^autana ${CHECKOUT} [0-9a-f]+ older clean$"}
+  - {loupe.packages: ~, match: "^autana bundled [0-9a-f]+ match - autana "}
+- name: Refresh, refused for a branch with no upstream
+  loupe.click: "//Packages/###Refresh"
+- loupe.wait: {until: [{loupe.refreshed: ~, ne: ""}], timeout_s: 60}
+  check:
+  - {loupe.refreshed: ~, match: "older_autana's branch follows no upstream branch$"}
+  - {loupe.packages_selected: ~, match: "^autana older_autana [0-9a-f]+ older clean$"}

@@ -12,6 +12,8 @@
 namespace loupe {
 
 std::string utf8(const std::filesystem::path& path);
+// Whether `a` and `b` name one folder however spelled; false when either is empty.
+bool same_folder(const std::filesystem::path& a, const std::filesystem::path& b);
 // `text`'s 64-bit FNV-1a (autana's name_hash64) as 16 hex digits: one folder per path, wherever two share a name.
 std::string path_tag(std::string_view text);
 // Whether `name` is a path_tag: 16 hex digits.

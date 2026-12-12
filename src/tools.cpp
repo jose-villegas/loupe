@@ -216,11 +216,9 @@ std::string
 checkout_named(const fs::path& tools, const fs::path& folder) {
     std::string named = utf8(tools);
     std::error_code error;
-    std::string why;
     if (fs::exists(tools / ".git", error)) {
-        if (const std::optional<std::string> commit =
-                git({"-C", utf8(tools), "log", "-1", "--format=%h of %cs"}, folder / "checkout.log", &why)) {
-            named += " (autana " + *commit + ")";
+        if (const std::optional<Head> head = head_of(tools, folder / "checkout.log")) {
+            named += std::format(" (autana {} of {})", head->commit, head->date);
         }
     }
     return named;
@@ -232,16 +230,11 @@ checkout_named(const fs::path& tools, const fs::path& folder) {
 // itself if the pack carries it.
 std::string
 stale_formats(const fs::path& tools, const fs::path& folder) {
-    const FormatVersions writes = format_versions(tools);
     std::string rows;
     bool older = false;
-    for (const auto& [name, reads] : READ_FORMATS) {
-        const auto written = writes.find(name);
-        if (written == writes.end() || written->second == reads) {
-            continue;
-        }
-        older = older || written->second < reads;
-        rows += std::format("\n  - {} {}, where this Loupe reads {}", name, written->second, reads);
+    for (const FormatDiff& diff : format_diffs(tools)) {
+        older = older || diff.writes < diff.reads;
+        rows += std::format("\n  - {} {}, where this Loupe reads {}", diff.name, diff.writes, diff.reads);
     }
     if (rows.empty()) {
         return {};
@@ -276,6 +269,18 @@ format_versions(const fs::path& tools) {
         }
     }
     return found;
+}
+
+std::vector<FormatDiff>
+format_diffs(const fs::path& tools) {
+    const FormatVersions writes = format_versions(tools);
+    std::vector<FormatDiff> diffs;
+    for (const auto& [name, reads] : READ_FORMATS) {
+        if (const auto written = writes.find(name); written != writes.end() && written->second != reads) {
+            diffs.push_back({.name = name, .writes = written->second, .reads = reads});
+        }
+    }
+    return diffs;
 }
 
 FormatVersions
@@ -445,19 +450,38 @@ pack_of(const PackBuild& build, const std::string& entry, std::string* why) {
 }
 
 std::optional<std::string>
-git(const std::vector<std::string>& args, const fs::path& log, std::string* why) {
+git(const std::vector<std::string>& args, const fs::path& log, std::string* why, const std::stop_token& stop) {
     const fs::path program = git_program();
     if (program.empty()) {
         *why = refusal({std::string("git on PATH: ") + GET_GIT});
         return std::nullopt;
     }
-    const bool ok = run(program, args, log);
+    const bool ok = run(program, args, log, stop);
     std::string out = read_trimmed(log);
     if (!ok) {
         *why = "git failed:\n" + out;
         return std::nullopt;
     }
     return out;
+}
+
+std::optional<std::string>
+git_in(const fs::path& repo, std::vector<std::string> args, const fs::path& log, std::string* why,
+       const std::stop_token& stop) {
+    args.insert(args.begin(), {"-C", utf8(repo)});
+    return git(args, log, why, stop);
+}
+
+std::optional<Head>
+head_of(const fs::path& repo, const fs::path& log) {
+    std::string why;
+    const std::optional<std::string> out = git_in(repo, {"log", "-1", "--format=%h %cs"}, log, &why);
+    if (!out) {
+        return std::nullopt;
+    }
+    const size_t space = out->find(' ');
+    return Head{.commit = out->substr(0, space),
+                .date = space == std::string::npos ? std::string() : out->substr(space + 1)};
 }
 
 std::optional<std::string>

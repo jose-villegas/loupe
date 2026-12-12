@@ -32,6 +32,10 @@ A checkout newer on every format says instead to update Loupe from
 `third_party/autana` up. A format only one side defines is not compared, nor
 is an entry that carries no version.
 
+Under the refusal, **Open Packages** opens [Packages](../reference/windows/Packages.md)
+on that checkout, where Refresh brings it up to its upstream and opens the
+scene again.
+
 ## Step through the frames
 
 The [Frame debugger](../reference/windows/Frame-Debugger.md) drives the

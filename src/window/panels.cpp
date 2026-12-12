@@ -35,11 +35,13 @@ counts_line(const Frames::StreamState& stream) {
 }
 
 // The menu bar's About item while an update waits; ###About keeps its ID the plain item's.
-constexpr auto ABOUT_READY_ITEM = joined(name::ABOUT, " (update ready)###", name::ABOUT);
+constexpr auto ABOUT_READY_ITEM = joined(ABOUT.name, " (update ready)###", ABOUT.name);
 // How wide About's lines may run, in lines' heights, before a failure's reason wraps.
 constexpr float ABOUT_WRAP_LINES = 32.0F;
 // Shows or hides the Console, as in Unity.
 constexpr ImGuiKeyChord CONSOLE_KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_C;
+// Shows or hides Packages, as Unity's Package Manager.
+constexpr ImGuiKeyChord PACKAGES_KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P;
 
 // The field rows' frames: this share of the style's padding, so they sit
 // tighter than buttons and a short panel still fits each value.
@@ -123,13 +125,13 @@ seconds_since(std::chrono::steady_clock::time_point since) {
 
 // The menu bar's menus; whether About was clicked.
 bool
-draw_menu_bar(FileMenu& file, EditMenu& edit, bool* console, bool update_ready) {
+draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_ready) {
     if (!ImGui::BeginMenuBar()) {
         return false;
     }
     if (ImGui::BeginMenu("File")) {
         file.open = ImGui::MenuItemEx("Open...", icon::OPEN);
-        file.open_project = ImGui::MenuItemEx("Open Project...", icon::PROJECT);
+        file.open_project = ImGui::MenuItemEx("Open Project...", PROJECT.icon);
         ImGui::Separator();
         file.save_project_as = ImGui::MenuItem("Save Project As...", nullptr, false, file.project);
         file.close_project = ImGui::MenuItem("Close Project", nullptr, false, file.project);
@@ -143,12 +145,15 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, bool* console, bool update_ready) 
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {
-        if (ImGui::MenuItemEx(name::CONSOLE, icon::CONSOLE, "Ctrl+Shift+C", *console)) {
-            *console = !*console;
+        if (ImGui::MenuItemEx(CONSOLE.name, CONSOLE.icon, "Ctrl+Shift+C", windows.console)) {
+            windows.console = !windows.console;
+        }
+        if (ImGui::MenuItemEx(PACKAGES.name, PACKAGES.icon, "Ctrl+Shift+P", windows.packages)) {
+            windows.packages = !windows.packages;
         }
         ImGui::EndMenu();
     }
-    const bool about = ImGui::MenuItemEx(update_ready ? ABOUT_READY_ITEM.data() : name::ABOUT, icon::ABOUT);
+    const bool about = ImGui::MenuItemEx(update_ready ? ABOUT_READY_ITEM.data() : ABOUT.name, ABOUT.icon);
     ImGui::EndMenuBar();
     return about;
 }
@@ -198,18 +203,21 @@ board_rows(const BoardList& list) {
 }
 
 bool
-draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console) {
+draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
     if (!ImGui::GetIO().WantTextInput && ImGui::Shortcut(CONSOLE_KEYS, ImGuiInputFlags_RouteGlobal)) {
-        *console = !*console;
+        windows.console = !windows.console;
+    }
+    if (!ImGui::GetIO().WantTextInput && ImGui::Shortcut(PACKAGES_KEYS, ImGuiInputFlags_RouteGlobal)) {
+        windows.packages = !windows.packages;
     }
     // Opened outside the menu bar, whose ID scope the modal is not in.
     about.check_now = false;
     about.restart = false;
-    if (draw_menu_bar(file, edit, console, about.status.state == update::State::Ready)) {
-        ImGui::OpenPopup(title::ABOUT.data());
+    if (draw_menu_bar(file, edit, windows, about.status.state == update::State::Ready)) {
+        ImGui::OpenPopup(ABOUT.title.data());
     }
     bool changed = false;
-    if (ImGui::BeginPopupModal(title::ABOUT.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (ImGui::BeginPopupModal(ABOUT.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         {
             // Both lines carry a commit's hash.
             const FontScope mono(FontRole::Mono);
@@ -241,13 +249,14 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console) {
 }
 
 void
-draw_start(const Library& library, const std::string& refusal, Start& start) {
-    ImGui::PushID(name::START);
+draw_start(const Library& library, const std::string& refusal, bool packages, Start& start) {
+    ImGui::PushID(START_PANEL);
     start.browse = ImGui::Button(labeled(icon::OPEN, "Open...").data());
     ImGui::SameLine();
-    start.browse_project = ImGui::Button(labeled(icon::PROJECT, "Open Project...").data());
+    start.browse_project = ImGui::Button(labeled(PROJECT.icon, "Open Project...").data());
     if (!refusal.empty()) {
         ImGui::TextWrapped("%s", refusal.c_str());
+        start.packages = packages && ImGui::Button(titled(PACKAGES.icon, "Open Packages").data());
     }
     using Labelled = std::pair<std::string, std::filesystem::path>;
     scene_list(

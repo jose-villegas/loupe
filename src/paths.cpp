@@ -57,6 +57,12 @@ folder_tag(const fs::path& folder) {
 #endif
 }
 
+bool
+same_folder(const fs::path& a, const fs::path& b) {
+    std::error_code error;
+    return !a.empty() && !b.empty() && fs::weakly_canonical(a, error) == fs::weakly_canonical(b, error);
+}
+
 std::string
 utf8(const fs::path& path) {
     const std::u8string text = path.u8string();

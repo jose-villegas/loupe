@@ -1,0 +1,22 @@
+# The scene of a project whose checkout ${CHECKOUT} writes this Loupe's
+# formats, open while Refresh runs on that checkout: Refresh closes it, so
+# git does not move the tools under it, is refused (its branch follows no
+# upstream), and opens it again. run.cmake makes the checkout.
+- name: The project on ${CHECKOUT}
+  loupe.open: ${PROJECT}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE}, opened
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 600}
+- name: Packages, from its shortcut
+  loupe.key: ctrl+shift+p
+- loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
+  check:
+  - {loupe.packages_selected: ~, match: "^autana ${CHECKOUT} [0-9a-f]+ match clean$"}
+- name: Refresh, refused
+  loupe.click: "//Packages/###Refresh"
+- loupe.wait: {until: [{loupe.refreshed: ~, ne: ""}], timeout_s: 60}
+  check:
+  - {loupe.refreshed: ~, match: "${CHECKOUT}'s branch follows no upstream branch$"}
+- name: The scene, open again
+  loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 600}
