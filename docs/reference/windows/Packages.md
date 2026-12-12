@@ -5,6 +5,8 @@ date. **Window > Packages** or Ctrl+Shift+P shows and hides it. A scene
 refused for its checkout's pack formats offers **Open Packages**, which opens
 it on that checkout.
 
+![Packages over the water sample: the bundled autana, its formats this Loupe's](../../shots/packages.png)
+
 | Column | Is |
 |---|---|
 | Package | `autana` |
@@ -13,7 +15,12 @@ it on that checkout.
 | Formats | `match`, or each pack format it writes at another version than this Loupe reads |
 | Used by | the open and recent projects whose tools run from it |
 
-Under the list, the selected copy's folder, its changed files, and Refresh:
+Under the list, the selected copy's folder and its changed files:
+
+| Control | Does |
+|---|---|
+| a row | selects that copy; Packages opens on the open project's |
+| Refresh | brings the selected checkout up to its upstream, as below; the bundled autana has none |
 
 ```mermaid
 flowchart LR

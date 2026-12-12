@@ -12,6 +12,7 @@ selected camera's path. It docks in the middle of a project's window.
 | Local axes | the handles along the object's own axes; off, the world's |
 | Free view | flies the active camera by hand, so a path can be seen from outside |
 | path | the scrub bar over a selected camera's path: the frame at the time picked |
+| Open Packages | under a refusal for a checkout's pack formats: opens [Packages](Packages.md) on that checkout |
 
 The handles and Free view show only for a `.scene.toml`, and not while the
 Frame debugger's observer is on. A drag of a handle is one undo step.
