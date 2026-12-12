@@ -177,6 +177,17 @@ observe_packages(const window::Packages& panel, Observed& seen) {
     }
 }
 
+// The checkout the open project's tools run from into `seen`: bundled, or its
+// folder's name; nothing with no project open.
+void
+observe_checkout(const std::optional<window::ProjectView>& project, Observed& seen) {
+    if (!project) {
+        return;
+    }
+    const std::filesystem::path checkout = project::checkout(project->docs.project);
+    seen.project_checkout = same_folder(checkout, autana_dir()) ? "bundled" : utf8(checkout.filename());
+}
+
 // A saved recording's counts into `seen`: its frames, those drawn, and how
 // the drawn ones compared with their CHECKs.
 void
@@ -1006,10 +1017,7 @@ Window::observe() const {
     seen.screen = !shown_ ? "start" : shown_->link ? "live" : "scene";
     seen.refusal = refusal_;
     observe_packages(packages_, seen);
-    if (project_) {
-        const std::filesystem::path checkout = project::checkout(project_->docs.project);
-        seen.project_checkout = same_folder(checkout, autana_dir()) ? "bundled" : utf8(checkout.filename());
-    }
+    observe_checkout(project_, seen);
     for (const Board& board : attach_.list.boards) {
         seen.boards.push_back(board.id);
         if (!board.busy.empty()) {
@@ -1476,7 +1484,7 @@ Window::open_scene(const Options& options) {
     shown_->source = options;
     if (recording) {
         shown_->editor_why = RECORDING_NO_EDITOR;
-    } else {
+    } else if (project_) {
         if (std::optional<window::Editor> made =
                 window::open_editor(options.scene, project_->docs, project_->edits, &shown_->editor_why)) {
             shown_->editor.emplace(std::move(*made));
