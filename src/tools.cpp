@@ -248,7 +248,7 @@ stale_formats(const fs::path& tools, const fs::path& folder) {
     }
     // Older on any format: the checkout moves; newer on all: Loupe does.
     const std::string at = std::string(", or open the scene from a checkout at autana ") + LOUPE_AUTANA_COMMIT;
-    const std::string get = older ? "update that checkout (git pull in it), or open the scene from a current one"
+    const std::string get = older            ? "update that checkout" + at
                             : pinned_tools() ? "move the autana this Loupe is built against (" + utf8(autana_dir())
                                                    + ") up to that checkout" + at
                                              : "update Loupe (About)" + at;

@@ -57,7 +57,7 @@ endfunction()
 
 math(EXPR older "${reads} - 1")
 math(EXPR newer "${reads} + 1")
-run(older_autana ${older} "update that checkout \\(git pull in it\\), or open the scene from a current one$")
+run(older_autana ${older} "update that checkout, or open the scene from a checkout at autana [0-9a-f]+$")
 # A source build, the one that runs recipes, moves its pin; a download updates.
 run(newer_autana ${newer}
     "move the autana this Loupe is built against \\(.+\\) up to that checkout, or open the scene from a checkout at autana [0-9a-f]+$")

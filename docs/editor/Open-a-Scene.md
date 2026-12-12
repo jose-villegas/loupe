@@ -24,7 +24,7 @@ refuses the scene, naming the checkout, its commit and date, and each format:
   - ANIM_TRACKS_VERSION 3, where this Loupe reads 4
   - LCOL_VERSION 1, where this Loupe reads 2
   - SCENE_ASSET_VERSION 5, where this Loupe reads 8
-update that checkout (git pull in it), or open the scene from a current one
+update that checkout, or open the scene from a checkout at autana 532d425d5
 ```
 
 A checkout newer on every format says instead to update Loupe from
