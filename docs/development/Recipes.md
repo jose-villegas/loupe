@@ -140,6 +140,18 @@ at the wrong speed fails:
 | `REFERENCE`, `REFERENCE_OF_REFERENCE` | the scene every other scene's `draw_ms` is held against, and the one it is: the runner's speed cancels out in the ratio, while `fps` is capped by the present's pace. Every scene slowing alike leaves the ratios as they were, so this is no absolute guard |
 | `MIN_FPS` | a floor below which a scene has stalled |
 
+## A checkout of an older autana
+
+`tests/stories/checkout/run.cmake` makes a project on the pinned autana's
+`launcher/demo` whose checkout defines `SCENE_ASSET_VERSION` one lower, and
+has `stale.yaml` open a scene from its Project panel. ctest's `stale_checkout`
+runs it: the scene is refused, naming the checkout and both versions, before
+that checkout's `build_pack.py` runs.
+
+```bash
+cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -DGIT=git -DOUT=build/stale_checkout -P tests/stories/checkout/run.cmake
+```
+
 ## A board's live view
 
 `tests/stories/board/` drives a board as a hand test would, so it runs
