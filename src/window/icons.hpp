@@ -20,6 +20,7 @@ constexpr const char OUTLINER[] = ICON_LC_LIST_TREE;
 constexpr const char INSPECTOR[] = ICON_LC_SLIDERS_HORIZONTAL;
 constexpr const char DEBUGGER[] = ICON_LC_BUG;
 constexpr const char CONSOLE[] = ICON_LC_SQUARE_TERMINAL;
+constexpr const char PACKAGES[] = ICON_LC_PACKAGE;
 constexpr const char PROJECT[] = ICON_LC_FOLDER_TREE;
 constexpr const char ABOUT[] = ICON_LC_INFO;
 // The Project panel's folders, closed and open.
@@ -75,6 +76,7 @@ constexpr const char OUTLINER[] = "Outliner";
 constexpr const char INSPECTOR[] = "Inspector";
 constexpr const char DEBUGGER[] = "Frame debugger";
 constexpr const char CONSOLE[] = "Console";
+constexpr const char PACKAGES[] = "Packages";
 constexpr const char PROJECT[] = "Project";
 constexpr const char ABOUT[] = "About";
 // The panel the window shows without a project: no dock window, so no title,
@@ -122,6 +124,7 @@ constexpr auto OUTLINER = titled(icon::OUTLINER, name::OUTLINER);
 constexpr auto INSPECTOR = titled(icon::INSPECTOR, name::INSPECTOR);
 constexpr auto DEBUGGER = titled(icon::DEBUGGER, name::DEBUGGER);
 constexpr auto CONSOLE = titled(icon::CONSOLE, name::CONSOLE);
+constexpr auto PACKAGES = titled(icon::PACKAGES, name::PACKAGES);
 constexpr auto PROJECT = titled(icon::PROJECT, name::PROJECT);
 constexpr auto ABOUT = titled(icon::ABOUT, name::ABOUT);
 

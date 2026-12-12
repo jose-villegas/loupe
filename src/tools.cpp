@@ -210,6 +210,9 @@ run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::s
     return out;
 }
 
+// What build_pack()'s refusal of a checkout's formats says after its name.
+constexpr std::string_view STALE_FORMATS = " writes packs in formats this Loupe does not read:";
+
 // `tools`'s path, with its commit and date when it is a git checkout (the
 // log in `folder`).
 std::string
@@ -232,16 +235,11 @@ checkout_named(const fs::path& tools, const fs::path& folder) {
 // itself if the pack carries it.
 std::string
 stale_formats(const fs::path& tools, const fs::path& folder) {
-    const FormatVersions writes = format_versions(tools);
     std::string rows;
     bool older = false;
-    for (const auto& [name, reads] : READ_FORMATS) {
-        const auto written = writes.find(name);
-        if (written == writes.end() || written->second == reads) {
-            continue;
-        }
-        older = older || written->second < reads;
-        rows += std::format("\n  - {} {}, where this Loupe reads {}", name, written->second, reads);
+    for (const FormatDiff& diff : format_diffs(tools)) {
+        older = older || diff.writes < diff.reads;
+        rows += std::format("\n  - {} {}, where this Loupe reads {}", diff.name, diff.writes, diff.reads);
     }
     if (rows.empty()) {
         return {};
@@ -252,17 +250,17 @@ stale_formats(const fs::path& tools, const fs::path& folder) {
                             : pinned_tools() ? "move the autana this Loupe is built against (" + utf8(autana_dir())
                                                    + ") up to that checkout" + at
                                              : "update Loupe (About)" + at;
-    return checkout_named(tools, folder) + " writes packs in formats this Loupe does not read:" + rows + "\n" + get;
+    return checkout_named(tools, folder) + std::string(STALE_FORMATS) + rows + "\n" + get;
 }
 
 } // namespace
 
 FormatVersions
-format_versions(const fs::path& checkout) {
+format_versions(const fs::path& tools) {
     static const std::regex DEFINE(R"(^#define[ \t]+([A-Z0-9_]+_VERSION)[ \t]+([0-9]+)U?([ \t]|$))");
     FormatVersions found;
     std::error_code error;
-    for (fs::recursive_directory_iterator it(checkout / "launcher" / "main", error), end; !error && it != end;
+    for (fs::recursive_directory_iterator it(tools / "launcher" / "main", error), end; !error && it != end;
          it.increment(error)) {
         if (it->path().extension() != ".h") {
             continue;
@@ -278,9 +276,26 @@ format_versions(const fs::path& checkout) {
     return found;
 }
 
+std::vector<FormatDiff>
+format_diffs(const fs::path& tools) {
+    const FormatVersions writes = format_versions(tools);
+    std::vector<FormatDiff> diffs;
+    for (const auto& [name, reads] : READ_FORMATS) {
+        if (const auto written = writes.find(name); written != writes.end() && written->second != reads) {
+            diffs.push_back({.name = name, .writes = written->second, .reads = reads});
+        }
+    }
+    return diffs;
+}
+
 FormatVersions
 read_formats() {
     return {std::begin(READ_FORMATS), std::end(READ_FORMATS)};
+}
+
+bool
+stale_refusal(std::string_view why) {
+    return why.find(STALE_FORMATS) != std::string_view::npos;
 }
 
 bool

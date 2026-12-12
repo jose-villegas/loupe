@@ -79,6 +79,7 @@ add_library(loupe_core OBJECT
     src/log/log.cpp
     src/options.cpp
     src/pack.cpp
+    src/packages/packages.cpp
     src/paths.cpp
     src/process.cpp
     src/project/import_read.cpp
@@ -169,6 +170,7 @@ add_library(loupe_window OBJECT
     src/window/frame_texture.cpp
     src/window/gpu.cpp
     src/window/observer.cpp
+    src/window/packages_panel.cpp
     src/window/panels.cpp
     src/window/path_editor.cpp
     src/window/spinner.cpp

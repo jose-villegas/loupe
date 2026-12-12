@@ -13,6 +13,7 @@
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace loupe {
@@ -65,13 +66,26 @@ std::filesystem::path checkout_for(const std::filesystem::path& scene);
 std::filesystem::path pack_cache();
 // A format version per name: SCENE_ASSET_VERSION to 8.
 using FormatVersions = std::map<std::string, long long, std::less<>>;
-// The format versions `checkout`'s firmware reads, and so its tools write:
+// The format versions the firmware of the checkout `tools` reads, and so its pack tool writes:
 // every `#define NAME_VERSION N` in a header under its launcher/main, as
 // cmake/formats.cmake reads them from the pin. NAME_AT_VERSION, where an
 // entry keeps its version, is not one.
-FormatVersions format_versions(const std::filesystem::path& checkout);
+FormatVersions format_versions(const std::filesystem::path& tools);
 // The format versions this Loupe reads: its pin's, read when it was built.
 FormatVersions read_formats();
+
+// A format the checkout `tools` writes at another version than this Loupe reads.
+struct FormatDiff {
+    std::string name;
+    long long writes = 0, reads = 0;
+};
+
+// Each format both `tools` and this Loupe define at different versions, by
+// name; empty when they agree. A format only one side defines is not held.
+std::vector<FormatDiff> format_diffs(const std::filesystem::path& tools);
+// Whether `why` is build_pack()'s refusal of a checkout's pack formats, which
+// Window > Packages can refresh.
+bool stale_refusal(std::string_view why);
 // Runs `build`; false with `why` set when it failed, or, before it runs, when
 // its checkout writes a pack format at a version this Loupe does not read.
 bool build_pack(const PackBuild& build, std::string* why);

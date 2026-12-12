@@ -77,6 +77,9 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 |---|---|
 | `screen` | `start`, `scene` or `live` |
 | `refusal` | what the start panel says did not open, empty when nothing |
+| `packages` | while [Packages](../reference/windows/Packages.md) is open, each row as `autana COPY COMMIT FORMATS TREE`, joined by a space |
+| `packages_selected` | its selected row, the same way |
+| `refreshed` | what Packages' last Refresh did: `Refreshed`, or why not |
 | `boards` | the boards listed, their serials joined by a space |
 | `busy` | each listed board a command holds: its serial, who holds it and when the pool expects it free |
 | `phase` | where a live view's wait stands: `Starting`, `Autana`, `Linked`, `Reading`, `Shown`, `Ended` or `Refused` |
@@ -150,6 +153,18 @@ both versions and what to do, before that checkout's `build_pack.py` runs.
 
 ```bash
 cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -DGIT=git -DOUT=build/stale_checkout -P tests/stories/checkout/run.cmake
+```
+
+## Packages
+
+`tests/stories/packages/run.cmake` makes the checkouts and ctest's `packages`
+runs it. `notice.yaml` opens Packages from a stale checkout's refusal.
+`refresh.yaml` refreshes a submodule checkout whose superproject's upstream has
+moved it on: refused while the superproject has a change, then refreshed, and
+the scene opens.
+
+```bash
+cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -DGIT=git -DOUT=build/packages -P tests/stories/packages/run.cmake
 ```
 
 ## A board's live view

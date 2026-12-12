@@ -15,6 +15,7 @@ something done and link here for the details.
 | [Inspector](windows/Inspector.md) | the selected object's placement and path, or the selected file |
 | [Frame debugger](windows/Frame-Debugger.md) | Scenes, the debug view, the observer and the timeline |
 | [Console](windows/Console.md) | what Loupe and the programs it runs said |
+| [Packages](windows/Packages.md) | the autana copies whose tools Loupe runs, and Refresh |
 | [Project](windows/Project.md) | the project's files, by folder |
 | [About](windows/About.md) | the build, and its updates |
 

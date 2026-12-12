@@ -39,6 +39,8 @@ struct Start {
     std::optional<std::filesystem::path> picked;
     // Open... or Open Project... was pressed: show the open-file dialog for one.
     bool browse = false, browse_project = false;
+    // Open Packages, under a refusal for a checkout's pack formats.
+    bool packages = false;
 };
 
 // The listing's boards as the panel shows them: those plugged in here, which
@@ -116,7 +118,7 @@ struct FileMenu {
 // The menu bar: File, Edit, Window, whose Console item (Ctrl+Shift+C) shows or hides
 // the Console as `console` says, then About, which says when an update is
 // ready. True when the viewer picked another `about.follow`.
-bool draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console);
+bool draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console, bool* packages);
 
 // The window without a project: Open..., Open Project..., the samples, the
 // recent scenes and the recent projects; `refusal` says why the last file
