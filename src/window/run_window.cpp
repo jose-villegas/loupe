@@ -847,11 +847,10 @@ Window::tick(std::optional<window::Picture>* picture) {
     ImGuizmo::BeginFrame();
     window::EditMenu menu;
     if (project_) {
-        const bool editing = shown_ && shown_->editor;
         menu = {.shown = true,
                 .can_undo = project_->edits.can_undo(),
                 .can_redo = project_->edits.can_redo(),
-                .can_save = editing && !window::dragging(*shown_->editor)};
+                .can_save = shown_ && shown_->editor && !window::dragging(*shown_->editor)};
     }
     if (updater_) {
         about_.status = updater_->status();
