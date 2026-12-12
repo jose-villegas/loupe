@@ -48,7 +48,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks; the camera's move is measured from its 4th tick to its last, while the key is down, so the ticks a key takes to reach the frame are not counted |
 | `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; the camera's turn from here is the step's |
 | `loupe.wait: N` | lets N ticks pass |
-| `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock |
+| `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock; a tick that runs past S s, such as one that builds a scene's pack, is judged by what it ended with first |
 | `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold |
 | `loupe.autana: ARGS` or `{args: ARGS, until: REGEX, timeout_s: S}` | runs `autana ARGS`, the pinned autana (`third_party/autana`) that the board list and Record also run, never one on PATH, inside `--lock-token`'s lock when given; with `until`, again each second until what it printed matches, for S s (60 when left out). ARGS split at spaces, or a list of words. Its output goes to `autana-N.log` under `-o`, and a run that does not exit 0 fails the step |
 | `loupe.send: LINE` | sends LINE to the live board's console, as Freeze board sends `FREEZE`; fails without a live board |
