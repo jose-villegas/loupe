@@ -66,6 +66,7 @@ draw_packages(Packages& panel) {
             ImGui::PushID(static_cast<int>(row));
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
+            // manual: data, the package's name, which selects its row
             if (ImGui::Selectable(copy.package.c_str(), panel.selected == row, ImGuiSelectableFlags_SpanAllColumns)) {
                 panel.selected = row;
             }
