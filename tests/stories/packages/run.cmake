@@ -8,7 +8,8 @@
 #                 upstream has moved it to the pin's version and a
 #                 build_pack.py that runs the pin's: refused with a change
 #                 in super, with one in super/autana, with super on no
-#                 branch and with super diverged, then refreshed and opened
+#                 branch and with super diverged, then refreshed and opened,
+#                 each run on a fixture of its own
 #
 # Each run's output goes in OUT/<run>.log.
 #
@@ -91,42 +92,57 @@ git("${OUT}/older_autana" "init -q" "add ." "commit -q -m older")
 project(notice older_autana)
 story(notice.yaml notice "PROJECT=${project}" "CHECKOUT=older_autana" "SCENE=${SCENE}")
 
-# refresh.yaml: autana-origin's first commit is older, its second the pin's;
-# super-origin holds it as autana at the first, then moves it on.
-set(autana_origin "${OUT}/autana-origin")
-checkout_files("${autana_origin}" ${older} fail)
-git("${autana_origin}" "init -q -b main" "add ." "commit -q -m older")
-set(super_origin "${OUT}/super-origin")
-file(MAKE_DIRECTORY "${super_origin}")
-file(WRITE "${super_origin}/README" "holds autana\n")
-git("${super_origin}" "init -q -b main" "submodule -q add ${autana_origin} autana" "add ." "commit -q -m older")
-execute_process(COMMAND "${GIT}" -c protocol.file.allow=always clone -q --recurse-submodules "${super_origin}"
-                        "${OUT}/super" RESULT_VARIABLE status)
-if(NOT status EQUAL 0)
-    message(FATAL_ERROR "cloning ${super_origin} failed")
-endif()
-# Refresh's submodule update fetches from a local path, which git allows only when told.
-git("${OUT}/super" "config protocol.file.allow always")
-checkout_files("${autana_origin}" ${reads} pin)
-git("${autana_origin}" "add ." "commit -q -m current")
-git("${super_origin}/autana" "pull -q origin main")
-git("${super_origin}" "add autana" "commit -q -m current")
-project(refresh super/autana)
-set(refresh_sets "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}" "TREE=clean")
-set(refused "SCREEN=start" "FORMATS=older")
-file(APPEND "${OUT}/super/README" "a change\n")
-story(refresh.yaml refresh_dirty ${refresh_sets} ${refused} "REFRESHED=super has changes Refresh would not keep: README$")
-git("${OUT}/super" "checkout -q -- README")
-file(APPEND "${OUT}/super/autana/${scene_header}" "// a change\n")
-story(refresh.yaml refresh_dirty_checkout ${refresh_sets} ${refused} "TREE=changes"
-      "REFRESHED=autana has changes Refresh would not keep: ${scene_header}$")
-git("${OUT}/super/autana" "checkout -q -- ${scene_header}")
-git("${OUT}/super" "checkout -q --detach")
-story(refresh.yaml refresh_detached ${refresh_sets} ${refused} "REFRESHED=super is on no branch \\(a detached HEAD\\)$")
-git("${OUT}/super" "checkout -q main")
-git("${OUT}/super" "commit -q --allow-empty -m local")
-story(refresh.yaml refresh_diverged ${refresh_sets} ${refused}
+# refresh.yaml, each run on a fixture of its own in OUT/NAME, so one run's
+# Refresh never changes another's: autana-origin's first commit is older,
+# its second the pin's; super-origin holds it as autana at the first, then
+# moves it on; super is its clone, at the first, and project a project on
+# super/autana. Sets `project` and `super`.
+function(superproject name)
+    set(dir "${OUT}/${name}")
+    checkout_files("${dir}/autana-origin" ${older} fail)
+    git("${dir}/autana-origin" "init -q -b main" "add ." "commit -q -m older")
+    file(WRITE "${dir}/super-origin/README" "holds autana\n")
+    git("${dir}/super-origin" "init -q -b main" "submodule -q add ${dir}/autana-origin autana" "add ."
+        "commit -q -m older")
+    execute_process(COMMAND "${GIT}" -c protocol.file.allow=always clone -q --recurse-submodules
+                            "${dir}/super-origin" "${dir}/super" RESULT_VARIABLE status)
+    if(NOT status EQUAL 0)
+        message(FATAL_ERROR "cloning ${dir}/super-origin failed")
+    endif()
+    # Refresh's submodule update fetches from a local path, which git allows only when told.
+    git("${dir}/super" "config protocol.file.allow always")
+    checkout_files("${dir}/autana-origin" ${reads} pin)
+    git("${dir}/autana-origin" "add ." "commit -q -m current")
+    git("${dir}/super-origin/autana" "pull -q origin main")
+    git("${dir}/super-origin" "add autana" "commit -q -m current")
+    file(WRITE "${dir}/project/loupe.project.toml"
+         "name = '${name}'\nroots = ['${AUTANA}/launcher/demo']\nautana = '../super/autana'\n")
+    set(project "${dir}/project/loupe.project.toml" PARENT_SCOPE)
+    set(super "${dir}/super" PARENT_SCOPE)
+endfunction()
+
+set(refused "SCREEN=start" "FORMATS=older" "TREE=clean")
+
+superproject(refresh_dirty)
+file(APPEND "${super}/README" "a change\n")
+story(refresh.yaml refresh_dirty "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}" ${refused}
+      "REFRESHED=super has changes Refresh would not keep: README$")
+
+superproject(refresh_dirty_checkout)
+file(APPEND "${super}/autana/${scene_header}" "// a change\n")
+story(refresh.yaml refresh_dirty_checkout "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}"
+      ${refused} "TREE=changes" "REFRESHED=autana has changes Refresh would not keep: ${scene_header}$")
+
+superproject(refresh_detached)
+git("${super}" "checkout -q --detach")
+story(refresh.yaml refresh_detached "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}" ${refused}
+      "REFRESHED=super is on no branch \\(a detached HEAD\\)$")
+
+superproject(refresh_diverged)
+git("${super}" "commit -q --allow-empty -m local")
+story(refresh.yaml refresh_diverged "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}" ${refused}
       "REFRESHED=super has commits its upstream does not: it has diverged from it$")
-git("${OUT}/super" "reset -q --hard HEAD~1")
-story(refresh.yaml refresh ${refresh_sets} "REFRESHED=^Refreshed autana: [0-9a-f]+ to [0-9a-f]+$" "SCREEN=scene"
-      "FORMATS=match")
+
+superproject(refresh)
+story(refresh.yaml refresh "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}" "TREE=clean"
+      "REFRESHED=^Refreshed autana: [0-9a-f]+ to [0-9a-f]+$" "SCREEN=scene" "FORMATS=match")
