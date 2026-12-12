@@ -1134,8 +1134,9 @@ void
 Window::refresh_package(const packages::Copy& copy) {
     log::info(std::format("refreshing {}", utf8(copy.folder)));
     // The open scene's tools run from the checkout git is about to move: closed now, opened again after.
-    if (shown_ && shown_->source && same_folder(checkout_for(shown_->source->scene), copy.folder)) {
-        reopen_ = Reopen{.options = *shown_->source, .checkout = copy.folder};
+    if (const Options* source = shown_ && shown_->source ? &*shown_->source : nullptr;
+        source != nullptr && same_folder(checkout_for(source->scene), copy.folder)) {
+        reopen_ = Reopen{.options = *source, .checkout = copy.folder};
         close();
     }
     packages_.refreshing = true;
