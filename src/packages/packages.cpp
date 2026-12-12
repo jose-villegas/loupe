@@ -71,7 +71,8 @@ checkout_copy(const fs::path& folder, const fs::path& scratch, const std::stop_t
     std::string why;
     if (const std::optional<std::vector<std::string>> files = changed_files(folder, log, &why, stop)) {
         copy.tree = files->empty() ? Tree::Clean : Tree::Dirty;
-        copy.dirty.assign(files->begin(), files->begin() + std::min(files->size(), DIRTY_NAMED));
+        copy.dirty = *files;
+        copy.dirty.resize(std::min(copy.dirty.size(), DIRTY_NAMED));
     }
     if (const std::optional<std::string> super =
             git_in(folder, {"rev-parse", "--show-superproject-working-tree"}, log, &why, stop);
@@ -79,6 +80,19 @@ checkout_copy(const fs::path& folder, const fs::path& scratch, const std::stop_t
         copy.superproject = fs::path(*super);
     }
     return copy;
+}
+
+// Whether `tree` has no changes to tracked files; false with `said` naming the
+// first of them, or saying why git could not tell.
+bool
+unchanged(const fs::path& tree, const fs::path& log, std::string* said, const std::stop_token& stop) {
+    const std::optional<std::vector<std::string>> files = changed_files(tree, log, said, stop);
+    if (!files || files->empty()) {
+        return files.has_value();
+    }
+    *said = utf8(tree) + " has changes Refresh would not keep: " + files->front()
+            + (files->size() > 1 ? std::format(" and {} more", files->size() - 1) : std::string());
+    return false;
 }
 
 } // namespace
@@ -152,16 +166,8 @@ refresh(const Copy& copy, const fs::path& scratch, std::string* said, const std:
     const std::string named = utf8(repo);
     // Refusals first, nothing moved: changes in the checkout, then in the
     // repository holding it, where the checkout's own show as the submodule.
-    for (const fs::path& tree : {copy.folder, repo}) {
-        const std::optional<std::vector<std::string>> files = changed_files(tree, log, said, stop);
-        if (!files) {
-            return false;
-        }
-        if (!files->empty()) {
-            *said = utf8(tree) + " has changes Refresh would not keep: " + files->front()
-                    + (files->size() > 1 ? std::format(" and {} more", files->size() - 1) : std::string());
-            return false;
-        }
+    if (!unchanged(copy.folder, log, said, stop) || !unchanged(repo, log, said, stop)) {
+        return false;
     }
     std::string ignored;
     if (!git_in(repo, {"symbolic-ref", "-q", "--short", "HEAD"}, log, &ignored, stop)) {
