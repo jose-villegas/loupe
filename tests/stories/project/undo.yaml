@@ -1,0 +1,28 @@
+# The project's checkout as one undo step: Packages' "Use for this project"
+# on the bundled row moves the project on ${CHECKOUT} to Loupe's own autana
+# and writes its file; Ctrl+Z puts ${CHECKOUT} back and Ctrl+Y the bundled
+# one again, with no scene open. stories/packages/run.cmake makes the
+# checkout and checks the file the last step leaves.
+- name: The project on ${CHECKOUT}
+  loupe.open: ${PROJECT}
+- name: Packages, from its shortcut
+  loupe.key: ctrl+shift+p
+- loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
+  check:
+  - {loupe.packages_selected: ~, match: "^autana ${CHECKOUT} "}
+- name: The bundled row, selected
+  loupe.click: "//Packages/##packages/$$0/autana"
+  check:
+  - {loupe.packages_selected: ~, match: "^autana bundled "}
+- name: Use for this project
+  loupe.click: "//Packages/###Use for this project"
+  check:
+  - {loupe.project_checkout: ~, eq: bundled}
+- name: Undone
+  loupe.key: ctrl+z
+  check:
+  - {loupe.project_checkout: ~, eq: "${CHECKOUT}"}
+- name: Redone
+  loupe.key: ctrl+y
+  check:
+  - {loupe.project_checkout: ~, eq: bundled}

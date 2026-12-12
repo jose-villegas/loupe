@@ -13,6 +13,9 @@
 #                 with no superproject, refreshed and opened
 #   reopen.yaml   a checkout at the pin's version: its scene stays open
 #                 through a Refresh that is refused
+#   ../project/undo.yaml  the same checkout swapped for the bundled one by
+#                 Use for this project, undone and redone; the project file
+#                 then names the bundled one
 #
 # Each run's output goes in OUT/<run>.log.
 #
@@ -170,3 +173,16 @@ checkout_files("${OUT}/current" ${reads} pin)
 git("${OUT}/current" "init -q" "add ." "commit -q -m current")
 project(reopen current)
 story(reopen.yaml reopen "PROJECT=${project}" "CHECKOUT=current" "SCENE=${SCENE}")
+
+# ../project/undo.yaml on current, whose project names the bundled autana once it ends.
+project(undo current)
+story(../project/undo.yaml undo "PROJECT=${project}" "CHECKOUT=current")
+file(REAL_PATH "${AUTANA}" bundled)
+file(READ "${project}" written)
+if(NOT written MATCHES "autana = [\"']([^\"']*)[\"']")
+    message(FATAL_ERROR "undo: ${project} names no autana:\n${written}")
+endif()
+file(REAL_PATH "${CMAKE_MATCH_1}" named BASE_DIRECTORY "${OUT}/undo-project")
+if(NOT named STREQUAL bundled)
+    message(FATAL_ERROR "undo: ${project} names ${named}, not the bundled ${bundled}")
+endif()
