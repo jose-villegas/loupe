@@ -1,0 +1,14 @@
+# The refusal of a project whose autana checkout ${CHECKOUT} writes packs this
+# Loupe does not read offers Open Packages, which opens on that checkout's
+# row, older; the bundled autana is listed too. run.cmake makes the project.
+- name: The project on ${CHECKOUT}
+  loupe.open: ${PROJECT}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE} refused
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.refusal: ~, ne: ""}], timeout_s: 60}
+- name: Packages, from the refusal
+  loupe.click: "//Viewport/###Open Packages"
+  check:
+  - {loupe.packages_selected: ~, match: "^autana ${CHECKOUT} [0-9a-f]+ older clean$"}
+  - {loupe.packages: ~, match: "^autana bundled [0-9a-f]+ match - autana "}
