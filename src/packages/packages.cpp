@@ -180,8 +180,13 @@ refresh(const Copy& copy, const fs::path& scratch, std::string* said, const std:
         return false;
     }
     const std::optional<Head> before = head_of(copy.folder, log);
-    if (!git_in(repo, {"merge", "--ff-only", "@{u}"}, log, said, stop)
-        || !git_in(repo, {"submodule", "update", "--init", "--recursive"}, log, said, stop)) {
+    // Once the tree moves, git finishes: one stopped there could leave a lock and a half-moved tree.
+    if (stop.stop_requested()) {
+        *said = "Refresh stopped before " + named + " moved";
+        return false;
+    }
+    if (!git_in(repo, {"merge", "--ff-only", "@{u}"}, log, said)
+        || !git_in(repo, {"submodule", "update", "--init", "--recursive"}, log, said)) {
         return false;
     }
     const std::optional<Head> after = head_of(copy.folder, log);

@@ -9,7 +9,10 @@
 #                 build_pack.py that runs the pin's: refused with a change
 #                 in super, with one in super/autana, with super on no
 #                 branch and with super diverged, then refreshed and opened,
-#                 each run on a fixture of its own
+#                 each run on a fixture of its own; and on plain, a clone
+#                 with no superproject, refreshed and opened
+#   reopen.yaml   a checkout at the pin's version: its scene stays open
+#                 through a Refresh that is refused
 #
 # Each run's output goes in OUT/<run>.log.
 #
@@ -121,12 +124,12 @@ function(superproject name)
     set(super "${dir}/super" PARENT_SCOPE)
 endfunction()
 
-set(refused "SCREEN=start" "FORMATS=older" "TREE=clean")
+set(refused "SCREEN=start" "FORMATS=older")
 
 superproject(refresh_dirty)
 file(APPEND "${super}/README" "a change\n")
 story(refresh.yaml refresh_dirty "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}" ${refused}
-      "REFRESHED=super has changes Refresh would not keep: README$")
+      "TREE=clean" "REFRESHED=super has changes Refresh would not keep: README$")
 
 superproject(refresh_dirty_checkout)
 file(APPEND "${super}/autana/${scene_header}" "// a change\n")
@@ -136,13 +139,34 @@ story(refresh.yaml refresh_dirty_checkout "PROJECT=${project}" "CHECKOUT=autana"
 superproject(refresh_detached)
 git("${super}" "checkout -q --detach")
 story(refresh.yaml refresh_detached "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}" ${refused}
-      "REFRESHED=super is on no branch \\(a detached HEAD\\)$")
+      "TREE=clean" "REFRESHED=super is on no branch \\(a detached HEAD\\)$")
 
 superproject(refresh_diverged)
 git("${super}" "commit -q --allow-empty -m local")
 story(refresh.yaml refresh_diverged "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}" ${refused}
-      "REFRESHED=super has commits its upstream does not: it has diverged from it$")
+      "TREE=clean" "REFRESHED=super has commits its upstream does not: it has diverged from it$")
 
 superproject(refresh)
 story(refresh.yaml refresh "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}" "TREE=clean"
       "REFRESHED=^Refreshed autana: [0-9a-f]+ to [0-9a-f]+$" "SCREEN=scene" "FORMATS=match")
+
+# refresh.yaml on plain, a clone of plain-origin (no superproject) at its
+# older commit, whose origin has moved on to the pin's version.
+checkout_files("${OUT}/plain-origin" ${older} fail)
+git("${OUT}/plain-origin" "init -q -b main" "add ." "commit -q -m older")
+execute_process(COMMAND "${GIT}" clone -q "${OUT}/plain-origin" "${OUT}/plain" RESULT_VARIABLE status)
+if(NOT status EQUAL 0)
+    message(FATAL_ERROR "cloning ${OUT}/plain-origin failed")
+endif()
+checkout_files("${OUT}/plain-origin" ${reads} pin)
+git("${OUT}/plain-origin" "add ." "commit -q -m current")
+project(refresh_plain plain)
+story(refresh.yaml refresh_plain "PROJECT=${project}" "CHECKOUT=plain" "SUPER=plain" "SCENE=${SCENE}" "TREE=clean"
+      "REFRESHED=^Refreshed plain: [0-9a-f]+ to [0-9a-f]+$" "SCREEN=scene" "FORMATS=match")
+
+# reopen.yaml on current, a checkout at the pin's version whose branch follows
+# no upstream: its scene opens, Refresh closes it, is refused, and opens it again.
+checkout_files("${OUT}/current" ${reads} pin)
+git("${OUT}/current" "init -q" "add ." "commit -q -m current")
+project(reopen current)
+story(reopen.yaml reopen "PROJECT=${project}" "CHECKOUT=current" "SCENE=${SCENE}")

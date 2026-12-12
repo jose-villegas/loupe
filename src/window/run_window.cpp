@@ -1046,7 +1046,8 @@ Window::draw_packages() {
             packages_.refreshing = false;
             packages_.refreshed = got.refreshed;
             (got.moved ? log::info : log::error)(got.refreshed);
-            if (got.moved && reopen_ && same_folder(reopen_->checkout, got.folder)) {
+            // Moved or not, the scene Refresh closed opens again; one its formats refused is refused again.
+            if (reopen_ && same_folder(reopen_->checkout, got.folder)) {
                 const Options again = std::exchange(reopen_, std::nullopt)->options;
                 (void)open(again);
             }

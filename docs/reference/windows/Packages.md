@@ -27,7 +27,7 @@ changed files:
 flowchart LR
     R[Refresh] --> X[the open scene closes,<br/>if it builds from it]
     X --> C{changes, no branch,<br/>no upstream?}
-    C -- yes --> N[refused: says which]
+    C -- yes --> N[refused: says which] --> O
     C -- no --> F[fetch] --> D{diverged?}
     D -- yes --> N
     D -- no --> M[fast-forward] --> S[submodules updated] --> O[the scene opens again]

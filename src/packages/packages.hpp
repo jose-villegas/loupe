@@ -64,8 +64,9 @@ std::string refresh_label(const Copy& copy);
 // A submodule moves the repository holding it. Refused, with `said` saying
 // why and nothing moved, for changes in either tree, a detached HEAD, a branch
 // with no upstream, or one that has diverged from it once fetched; false with
-// `said` set when a git step fails or `stop` is requested. On success `said`
-// names the commits it moved between. Git's logs go in `scratch`.
+// `said` set when a git step fails, or when `stop` is requested before the
+// tree moves; once it moves, git finishes. On success `said` names the
+// commits it moved between. Git's logs go in `scratch`.
 bool refresh(const Copy& copy, const std::filesystem::path& scratch, std::string* said,
              const std::stop_token& stop = {});
 
