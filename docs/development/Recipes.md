@@ -80,6 +80,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `packages` | while [Packages](../reference/windows/Packages.md) is open, each row as `autana COPY COMMIT FORMATS TREE`, joined by a space |
 | `packages_selected` | its selected row, the same way |
 | `refreshed` | what Packages' last Refresh did: `Refreshed`, or why not |
+| `project_checkout` | the checkout the open project's tools run from: `bundled`, or its folder's name; empty with no project |
 | `boards` | the boards listed, their serials joined by a space |
 | `busy` | each listed board a command holds: its serial, who holds it and when the pool expects it free |
 | `phase` | where a live view's wait stands: `Starting`, `Autana`, `Linked`, `Reading`, `Shown`, `Ended` or `Refused` |
@@ -161,7 +162,8 @@ cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -D
 runs it. `notice.yaml` opens Packages from a stale checkout's refusal.
 `refresh.yaml` refreshes a submodule checkout whose superproject's upstream has
 moved it on: refused while the superproject has a change, then refreshed, and
-the scene opens.
+the scene opens. `../project/undo.yaml` sets a project's checkout with Use for
+this project, then undoes and redoes it with no scene open.
 
 ```bash
 cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -DGIT=git -DOUT=build/packages -P tests/stories/packages/run.cmake

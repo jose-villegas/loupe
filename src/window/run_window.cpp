@@ -506,8 +506,6 @@ bool
 edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bool* ok) {
     // WASD flies the observer or the free view; W, E and R pick the handle otherwise.
     window::EditAsk ask = window::edit_keys(editor, !shown.observer.on && !editor.path.free.on);
-    ask.undo |= menu.undo;
-    ask.redo |= menu.redo;
     ask.save |= menu.save;
     window::apply(editor, ask);
     if (!shown.observer.on) {
@@ -684,8 +682,19 @@ class Window {
     void close_project();
     // The Console, when open: under the viewport when it opens over a project, over the start panel otherwise.
     void draw_console();
-    // Packages, when open: listed as it opens and after each Refresh.
+    // Packages, when open: listed as it opens and after each Refresh; its Use
+    // for this project an edit setting the project's checkout.
     void draw_packages();
+    // The project's undo and redo, from the Edit menu or Ctrl+Z, Ctrl+Y and
+    // Ctrl+Shift+Z, with a scene open or none; not while a drag is under way.
+    void undo_redo(const window::EditMenu& menu);
+    // Pushes `edit` on the project's history; then, as for an undo or redo,
+    // follows a checkout it changed.
+    void push_edit(std::unique_ptr<editor::Edit> edit);
+    // After an edit, undo or redo that moved the project's checkout from
+    // `before`: its tools run from the new one, the project file names it
+    // (an untitled project keeps it in memory), and Packages lists again.
+    void follow_checkout(const std::filesystem::path& before);
     // Takes Packages' job once it is done: its rows, and after a Refresh what
     // it said and the scene it closed, opened again; then selects a row.
     void take_packages();
@@ -826,12 +835,12 @@ Window::tick(std::optional<window::Picture>* picture) {
                      | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus);
     ImGuizmo::BeginFrame();
     window::EditMenu menu;
-    if (shown_ && shown_->editor) {
-        const window::Editor& editor = *shown_->editor;
+    if (project_) {
+        const bool editing = shown_ && shown_->editor;
         menu = {.shown = true,
-                .can_undo = editor.edits.can_undo(),
-                .can_redo = editor.edits.can_redo(),
-                .can_save = !window::dragging(editor)};
+                .can_undo = project_->edits.can_undo(),
+                .can_redo = project_->edits.can_redo(),
+                .can_save = editing && !window::dragging(*shown_->editor)};
     }
     if (updater_) {
         about_.status = updater_->status();
@@ -842,6 +851,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     const bool follow_changed = window::draw_menu(about_, file, menu, windows);
     console_.open = windows.console;
     packages_.open = windows.packages;
+    undo_redo(menu);
     // A story's About is only shown (show_update()).
     if (updater_ && !scripted_) {
         act_on_update(*updater_, follow_changed);
@@ -890,7 +900,7 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
     }
     if (file.save_project_as && project_) {
         window::browse(gpu_.sdl_window(), window::Dialog::SaveProject,
-                       project_->project.roots.front() / project::PROJECT_FILE);
+                       project_->docs.project.roots.front() / project::PROJECT_FILE);
     }
     // A file picked on the start panel, the Project panel or a dialog opens with the provider's defaults.
     std::optional<std::filesystem::path> picked =
@@ -996,6 +1006,10 @@ Window::observe() const {
     seen.screen = !shown_ ? "start" : shown_->link ? "live" : "scene";
     seen.refusal = refusal_;
     observe_packages(packages_, seen);
+    if (project_) {
+        const std::filesystem::path checkout = project::checkout(project_->docs.project);
+        seen.project_checkout = same_folder(checkout, autana_dir()) ? "bundled" : utf8(checkout.filename());
+    }
     for (const Board& board : attach_.list.boards) {
         seen.boards.push_back(board.id);
         if (!board.busy.empty()) {
@@ -1050,6 +1064,44 @@ Window::send_board(const std::string& line) {
 }
 
 void
+Window::undo_redo(const window::EditMenu& menu) {
+    if (!project_) {
+        return;
+    }
+    const std::filesystem::path before = project_->docs.project.autana;
+    window::undo_redo(project_->edits, project_->docs, shown_ && shown_->editor ? &*shown_->editor : nullptr,
+                      menu.undo || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z),
+                      menu.redo || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y)
+                          || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z));
+    follow_checkout(before);
+}
+
+void
+Window::push_edit(std::unique_ptr<editor::Edit> edit) {
+    if (!project_) {
+        return;
+    }
+    const std::filesystem::path before = project_->docs.project.autana;
+    project_->edits.push(std::move(edit), project_->docs);
+    follow_checkout(before);
+}
+
+void
+Window::follow_checkout(const std::filesystem::path& before) {
+    if (!project_ || project_->docs.project.autana == before) {
+        return;
+    }
+    const project::Project& project = project_->docs.project;
+    set_tool_checkout(project::checkout(project));
+    log::info(std::format("the project {} runs its tools from {}", project.name, utf8(project::checkout(project))));
+    std::string why;
+    if (!project.file.empty() && !project::write_project(project, project.file, &why)) {
+        log::error(why);
+    }
+    packages_.listed = false;
+}
+
+void
 Window::take_packages() {
     if (!packages_.job.valid() || packages_.job.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
         return;
@@ -1101,11 +1153,17 @@ Window::draw_packages() {
     }
     ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(window::PACKAGES.title.data(), &packages_.open)) {
-        window::draw_packages(packages_);
+        window::draw_packages(packages_,
+                              project_ ? std::optional(project::checkout(project_->docs.project)) : std::nullopt);
     }
     ImGui::End();
     if (packages_.refresh && packages_.selected) {
         refresh_package(packages_.copies[*packages_.selected]);
+    }
+    if (packages_.use && packages_.selected && project_) {
+        const packages::Copy& copy = packages_.copies[*packages_.selected];
+        push_edit(std::make_unique<editor::SetCheckout>(project_->docs.project.autana,
+                                                        copy.folder.empty() ? autana_dir() : copy.folder));
     }
 }
 
@@ -1118,12 +1176,12 @@ Window::package_uses() const {
             {.project = project.name, .checkout = checkout == autana_dir() ? std::filesystem::path() : checkout});
     };
     if (project_) {
-        use(project_->project);
+        use(project_->docs.project);
     }
     for (const RecentProject& recent : library_.projects) {
         std::string why;
         if (const std::optional<project::Project> read = project::read_project(recent.file, &why);
-            read && !(project_ && project_->project.file == recent.file)) {
+            read && !(project_ && project_->docs.project.file == recent.file)) {
             use(*read);
         }
     }
@@ -1274,6 +1332,12 @@ Window::close() {
         }
         log::info(std::format("closed {}", shown_->frames->scene_id()));
         shown_.reset();
+        // The scene's documents and its edits close with it; the project's stay.
+        if (project_) {
+            project_->edits.drop_scene();
+            project_->docs.scene = {};
+            project_->docs.paths.clear();
+        }
         gpu_.set_title(TITLE);
     }
 }
@@ -1283,7 +1347,7 @@ Window::close_project() {
     close();
     reopen_.reset();
     if (project_) {
-        log::info(std::format("closed the project {}", project_->project.name));
+        log::info(std::format("closed the project {}", project_->docs.project.name));
         project_.reset();
         set_tool_checkout({});
         viewport_node_ = 0;
@@ -1326,19 +1390,19 @@ Window::save_project_as(const std::filesystem::path& picked) {
     const std::filesystem::path file = picked.parent_path() / project::PROJECT_FILE;
     // The dialog asked about the name typed, not this one: another project's file is not replaced.
     std::error_code same_error;
-    if (std::filesystem::exists(file) && !std::filesystem::equivalent(file, project_->project.file, same_error)) {
+    if (std::filesystem::exists(file) && !std::filesystem::equivalent(file, project_->docs.project.file, same_error)) {
         log::error(std::format("{} already holds a project; save it in another folder", utf8(file.parent_path())));
         return;
     }
     std::string why;
-    if (!project::write_project(project_->project, file, &why)) {
+    if (!project::write_project(project_->docs.project, file, &why)) {
         log::error(why);
         return;
     }
-    log::info(std::format("saved the project {} as {}", project_->project.name, utf8(file)));
-    project_->project.file = std::filesystem::absolute(file).lexically_normal();
+    log::info(std::format("saved the project {} as {}", project_->docs.project.name, utf8(file)));
+    project_->docs.project.file = std::filesystem::absolute(file).lexically_normal();
     if (!scripted_) {
-        (void)remember_project(folders_, project_->project.file);
+        (void)remember_project(folders_, project_->docs.project.file);
     }
 }
 
@@ -1347,7 +1411,7 @@ Window::open(const Options& options) {
     if (options.scene.filename() == project::PROJECT_FILE) {
         return open_project(options.scene);
     }
-    if (!project_ || !project::contains(project_->project, options.scene)) {
+    if (!project_ || !project::contains(project_->docs.project, options.scene)) {
         // A scripted window keeps its untitled project in memory: it writes nothing to the settings folder.
         use_project(project::untitled(scripted_ ? std::filesystem::path() : folders_.config, options.scene));
     }
@@ -1413,7 +1477,10 @@ Window::open_scene(const Options& options) {
     if (recording) {
         shown_->editor_why = RECORDING_NO_EDITOR;
     } else {
-        shown_->editor = window::open_editor(options.scene, &shown_->editor_why);
+        if (std::optional<window::Editor> made =
+                window::open_editor(options.scene, project_->docs, project_->edits, &shown_->editor_why)) {
+            shown_->editor.emplace(std::move(*made));
+        }
     }
     return true;
 }

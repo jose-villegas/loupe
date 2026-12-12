@@ -6,8 +6,8 @@ nothing; Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z and Ctrl+S are read whatever has them.
 
 | Keys | Where | Does |
 |---|---|---|
-| Ctrl+Z | a `.scene.toml` open | undo |
-| Ctrl+Y, Ctrl+Shift+Z | a `.scene.toml` open | redo |
+| Ctrl+Z | a project open | undo |
+| Ctrl+Y, Ctrl+Shift+Z | a project open | redo |
 | Ctrl+S | a `.scene.toml` open | save |
 | Ctrl+Shift+C | anywhere | shows or hides the [Console](windows/Console.md) |
 | Ctrl+Shift+P | anywhere | shows or hides [Packages](windows/Packages.md) |

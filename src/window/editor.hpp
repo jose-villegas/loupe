@@ -65,8 +65,10 @@ struct BakeCheck {
 // (a release ends their drag), and the last save's outcome with the bake check
 // it started. `scratch` holds the tools' logs.
 struct Editor {
-    editor::Docs docs;
-    editor::EditStack edits;
+    Editor(editor::Docs& project_docs, editor::EditStack& project_edits) : docs(project_docs), edits(project_edits) {}
+
+    editor::Docs& docs;       // the project's (ProjectView), which outlive the editor
+    editor::EditStack& edits; // the project's
     std::vector<std::vector<size_t>> children;
     std::vector<size_t> roots;
     std::string selected;
@@ -82,23 +84,29 @@ struct Editor {
     PathEdit path; // the camera paths' editing
 };
 
-// The editor over `scene`; none, with `why` set, for a pack (.apak), which
-// has no scene file to write, or when autana's tool cannot read it.
-std::optional<Editor> open_editor(const std::filesystem::path& scene, std::string* why);
-// The editor over `doc` as read: nothing moved, the outliner's tree built.
-Editor editor_over(editor::SceneDoc doc);
+// The editor over `scene`, its documents read into `docs` and its edits on
+// `edits`; none, with `why` set, for a pack (.apak), which has no scene file
+// to write, or when autana's tool cannot read it.
+std::optional<Editor> open_editor(const std::filesystem::path& scene, editor::Docs& docs, editor::EditStack& edits,
+                                  std::string* why);
+// The editor over `doc` as read, put in `docs`: nothing moved, the outliner's
+// tree built, its edits on `edits`.
+Editor editor_over(editor::Docs& docs, editor::EditStack& edits, editor::SceneDoc doc);
 
-// What the menu and the keys asked of the editor this tick.
+// What the menu and the keys asked of the editor this tick. Undo and redo
+// are the project's (run_window.cpp), with a scene open or none.
 struct EditAsk {
-    bool undo = false, redo = false, save = false;
+    bool save = false;
 };
 
-// Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z, Ctrl+S; Escape clears the selection, and
-// with `letters`, W, E and R pick the handle, when no text field has the
-// keyboard (the observer flies on WASD).
+// Ctrl+S; Escape clears the selection, and with `letters`, W, E and R pick
+// the handle, when no text field has the keyboard (the observer flies on WASD).
 EditAsk edit_keys(Editor& editor, bool letters);
-// Applies `ask`: undo, redo, or a save through autana's tool, which then
-// starts the bake check (bake.py list --missing) in the background.
+// The project's undo, then redo, as asked; neither while `editor`, the open
+// scene's, if any, has a drag under way, which ends first.
+void undo_redo(editor::EditStack& edits, editor::Docs& docs, const Editor* editor, bool undo, bool redo);
+// Applies `ask`: a save through autana's tool, which then starts the bake
+// check (bake.py list --missing) in the background.
 void apply(Editor& editor, const EditAsk& ask);
 
 // The scene's objects by parent; a click selects.

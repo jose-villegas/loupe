@@ -235,8 +235,8 @@ BakeCheck::start(const std::filesystem::path& toml, const std::filesystem::path&
 }
 
 Editor
-editor_over(editor::SceneDoc doc) {
-    Editor editor;
+editor_over(editor::Docs& docs, editor::EditStack& edits, editor::SceneDoc doc) {
+    Editor editor(docs, edits);
     editor.docs.scene = std::move(doc);
     const std::vector<editor::Object>& objects = editor.docs.scene.objects;
     editor.children.resize(objects.size());
@@ -253,7 +253,7 @@ editor_over(editor::SceneDoc doc) {
 }
 
 std::optional<Editor>
-open_editor(const std::filesystem::path& scene, std::string* why) {
+open_editor(const std::filesystem::path& scene, editor::Docs& docs, editor::EditStack& edits, std::string* why) {
     if (!is_scene_file(scene)) {
         *why = "a pack has no scene file to edit; open its .scene.toml to place objects";
         return std::nullopt;
@@ -267,7 +267,7 @@ open_editor(const std::filesystem::path& scene, std::string* why) {
     if (!doc) {
         return std::nullopt;
     }
-    Editor editor = editor_over(std::move(*doc));
+    Editor editor = editor_over(docs, edits, std::move(*doc));
     std::string unread;
     if (!load_paths(editor, scratch->path(), &unread)) {
         editor.status = "Paths not read: " + unread;
@@ -280,9 +280,6 @@ open_editor(const std::filesystem::path& scene, std::string* why) {
 EditAsk
 edit_keys(Editor& editor, bool letters) {
     EditAsk ask;
-    ask.undo = ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z);
-    ask.redo = ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y)
-               || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z);
     ask.save = ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S);
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::GetIO().WantTextInput && !dragging(editor)) {
         editor.selected.clear();
@@ -301,17 +298,22 @@ edit_keys(Editor& editor, bool letters) {
 }
 
 void
+undo_redo(editor::EditStack& edits, editor::Docs& docs, const Editor* editor, bool undo, bool redo) {
+    if (editor != nullptr && dragging(*editor)) {
+        return;
+    }
+    if (undo) {
+        (void)edits.undo(docs);
+    }
+    if (redo) {
+        (void)edits.redo(docs);
+    }
+}
+
+void
 apply(Editor& editor, const EditAsk& ask) {
-    if (dragging(editor)) {
-        return; // a drag in progress ends first
-    }
-    if (ask.undo) {
-        (void)editor.edits.undo(editor.docs);
-    }
-    if (ask.redo) {
-        (void)editor.edits.redo(editor.docs);
-    }
-    if (!ask.save || editor.scratch == nullptr) {
+    // A drag in progress ends first.
+    if (dragging(editor) || !ask.save || editor.scratch == nullptr) {
         return;
     }
     // A running check reads the file the save writes, and writes the log the next check opens.

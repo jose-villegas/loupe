@@ -4,6 +4,7 @@
 
 #include "imgui.h"
 #include "paths.hpp"
+#include "tools.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"
@@ -90,11 +91,25 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
     }
 }
 
+// Use for this project on `copy`, unless the open project's tools run from it
+// (`project`); disabled while a job runs (`running`).
+void
+draw_use(Packages& panel, const packages::Copy& copy, const std::filesystem::path& project, bool running) {
+    if (same_folder(copy.folder.empty() ? autana_dir() : copy.folder, project)) {
+        ImGui::TextDisabled("This project's tools run from it");
+        return;
+    }
+    ImGui::BeginDisabled(running);
+    panel.use = ImGui::Button("Use for this project");
+    ImGui::EndDisabled();
+}
+
 } // namespace
 
 void
-draw_packages(Packages& panel) {
+draw_packages(Packages& panel, const std::optional<std::filesystem::path>& project) {
     panel.refresh = false;
+    panel.use = false;
     const bool running = panel.job.valid();
     if (running && !panel.refreshing && panel.copies.empty()) {
         ImGui::TextUnformatted("Listing...");
@@ -113,6 +128,9 @@ draw_packages(Packages& panel) {
     }
     if (panel.selected && *panel.selected < panel.copies.size()) {
         draw_selected(panel, panel.copies[*panel.selected], running);
+        if (project) {
+            draw_use(panel, panel.copies[*panel.selected], *project, running);
+        }
     }
     if (running && panel.refreshing) {
         ImGui::TextUnformatted("Refreshing...");
