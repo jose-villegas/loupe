@@ -4,6 +4,7 @@
   loupe.open: ../../../third_party/autana/launcher/demo/water/water.scene.toml --dt 100
 - name: Packages, from its shortcut
   loupe.key: ctrl+shift+p
+- loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
   check:
   - {loupe.packages_selected: ~, match: "^autana bundled [0-9a-f]+ match -$"}
 - loupe.screenshot: {out: packages.png, crop: Packages}

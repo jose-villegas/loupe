@@ -10,6 +10,8 @@
 - loupe.wait: {until: [{loupe.refusal: ~, ne: ""}], timeout_s: 60}
 - name: Packages, from the refusal
   loupe.click: "//Viewport/###Open Packages"
+- name: Listed, off the window's thread
+  loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
   check:
   - {loupe.packages_selected: ~, match: "^autana ${CHECKOUT} [0-9a-f]+ older clean$"}
   - {loupe.packages: ~, match: "^autana bundled [0-9a-f]+ match - autana "}
