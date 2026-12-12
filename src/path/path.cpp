@@ -201,9 +201,8 @@ class Work {
     // Git in `repo` with `args`; its output, or none with `failed` set to say why.
     std::optional<std::string>
     git(const fs::path& repo, std::vector<std::string> args, Stop* failed) const {
-        args.insert(args.begin(), {"-C", utf8(repo)});
         std::string why;
-        std::optional<std::string> out = loupe::git(args, dir() / "git.log", &why);
+        std::optional<std::string> out = git_in(repo, std::move(args), dir() / "git.log", &why);
         if (!out) {
             (void)stop(failed, FAILED, why);
         }

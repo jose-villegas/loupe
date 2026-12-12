@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "tools.hpp"
@@ -20,6 +21,11 @@ namespace loupe::packages {
 enum class Formats : uint8_t { Match, Older, Newer, Mixed };
 // Whether a copy's tracked files differ from its commit; NotGit for a folder outside git.
 enum class Tree : uint8_t { Clean, Dirty, NotGit };
+
+// Each state's one name, as the panel shows it and row_line() writes it:
+// match, older, newer, mixed; clean, changes, not-git.
+std::string_view name(Formats formats);
+std::string_view name(Tree tree);
 
 // One row.
 struct Copy {
@@ -36,28 +42,31 @@ struct Copy {
     bool builds = false;              // its tools build packs: a checkout, or the bundled one in a source build
 };
 
-// A project and the checkout its tools run from (project::checkout()).
+// A project and the checkout its tools run from (project::checkout()), empty for the bundled one.
 struct Use {
     std::string project;
     std::filesystem::path checkout;
 };
 
 // Every package's copies: the bundled one first, then each checkout `uses`
-// name once, with every project that uses it. Git's logs go in `scratch`.
-std::vector<Copy> list(const std::vector<Use>& uses, const std::filesystem::path& scratch);
+// name once, with every project that uses it. Git's logs go in `scratch`; a
+// request on `stop` ends git, and the rows it had not read say nothing of it.
+std::vector<Copy> list(const std::vector<Use>& uses, const std::filesystem::path& scratch,
+                       const std::stop_token& stop = {});
 // `copy` as one line, for a test to read: "autana FOLDER COMMIT FORMATS TREE",
-// FOLDER the folder's name or "bundled", FORMATS match older newer or mixed,
-// TREE clean dirty or not-git, "-" for the bundled copy.
+// FOLDER the folder's name or "bundled", TREE "-" for the bundled copy.
 std::string row_line(const Copy& copy);
 // What Refresh on `copy` moves, as its button says it: "Refresh", or
 // "Refresh (moves FOLDER)" for a submodule; empty for the bundled copy, which
 // About updates with Loupe.
 std::string refresh_label(const Copy& copy);
-// Brings `copy` up to its upstream: fetch, a fast-forward and the submodules,
-// each git line logged. A submodule moves the repository holding it. Refused,
-// with `why` set and nothing run, for a tree with changes, a detached HEAD, a
-// branch with no upstream, or one that has diverged from it; false with `why`
-// set when a git step fails. Git's logs go in `scratch`.
-bool refresh(const Copy& copy, const std::filesystem::path& scratch, std::string* why);
+// Brings `copy` up to its upstream: fetch, a fast-forward and the submodules.
+// A submodule moves the repository holding it. Refused, with `said` saying
+// why and nothing moved, for changes in either tree, a detached HEAD, a branch
+// with no upstream, or one that has diverged from it once fetched; false with
+// `said` set when a git step fails or `stop` is requested. On success `said`
+// names the commits it moved between. Git's logs go in `scratch`.
+bool refresh(const Copy& copy, const std::filesystem::path& scratch, std::string* said,
+             const std::stop_token& stop = {});
 
 } // namespace loupe::packages

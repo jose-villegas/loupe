@@ -7,8 +7,10 @@
 #pragma once
 
 #include <cstddef>
+#include <filesystem>
 #include <future>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <vector>
 
@@ -16,14 +18,24 @@
 
 namespace loupe::window {
 
+// What a listing, or a Refresh and the listing after it, brought.
+struct Listed {
+    std::vector<packages::Copy> copies;
+    std::string refreshed;        // what Refresh did, or why it did not; empty for a listing alone
+    bool moved = false;           // Refresh moved `folder`
+    std::filesystem::path folder; // the checkout Refresh was pressed on
+};
+
 struct Packages {
     bool open = false;
     std::vector<packages::Copy> copies;
-    bool listed = false;                 // `copies` is current; false lists them again
-    std::future<std::string> refreshing; // valid while a Refresh runs: its refusal, empty when it moved
-    std::string refreshed;               // what the last Refresh did, or why it did not
-    std::optional<size_t> selected;      // the row the details show; none picks the open project's
-    bool refresh = false;                // Refresh was pressed on the selected row this tick
+    bool listed = false;            // `copies` is current; false lists them again
+    std::future<Listed> job;        // valid while a listing or a Refresh runs, off the window's thread
+    bool refreshing = false;        // `job` is a Refresh
+    std::stop_source stop;          // ends the job's git when Loupe closes
+    std::string refreshed;          // what the last Refresh did, or why it did not
+    std::optional<size_t> selected; // the row the details show
+    bool refresh = false;           // Refresh was pressed on the selected row this tick
 };
 
 // The panel's contents, inside its window.

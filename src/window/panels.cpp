@@ -249,14 +249,14 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console, bool* pac
 }
 
 void
-draw_start(const Library& library, const std::string& refusal, Start& start) {
+draw_start(const Library& library, const std::string& refusal, bool packages, Start& start) {
     ImGui::PushID(name::START);
     start.browse = ImGui::Button(labeled(icon::OPEN, "Open...").data());
     ImGui::SameLine();
     start.browse_project = ImGui::Button(labeled(icon::PROJECT, "Open Project...").data());
     if (!refusal.empty()) {
         ImGui::TextWrapped("%s", refusal.c_str());
-        start.packages = stale_refusal(refusal) && ImGui::Button(titled(icon::PACKAGES, "Open Packages").data());
+        start.packages = packages && ImGui::Button(titled(icon::PACKAGES, "Open Packages").data());
     }
     using Labelled = std::pair<std::string, std::filesystem::path>;
     scene_list(

@@ -1,8 +1,8 @@
 # A project whose autana checkout ${CHECKOUT} is a submodule of ${SUPER}, at a
 # commit that writes packs this Loupe does not read; ${SUPER}'s upstream has
 # moved it on to one that does. Refresh, which says it moves ${SUPER}, brings
-# both up and opens the refused scene. With ${DIRTY} changed first, Refresh
-# refuses and moves nothing. run.cmake makes the repositories.
+# both up and opens the refused scene: REFRESHED, SCREEN and FORMATS say how
+# it ended, so run.cmake also runs it on a superproject Refresh refuses.
 - name: The project on ${CHECKOUT}
   loupe.open: ${PROJECT}
 - loupe.input: {ref: "//Project/Filter", value: "scene.toml"}

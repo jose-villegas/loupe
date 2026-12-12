@@ -210,20 +210,15 @@ run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::s
     return out;
 }
 
-// What build_pack()'s refusal of a checkout's formats says after its name.
-constexpr std::string_view STALE_FORMATS = " writes packs in formats this Loupe does not read:";
-
 // `tools`'s path, with its commit and date when it is a git checkout (the
 // log in `folder`).
 std::string
 checkout_named(const fs::path& tools, const fs::path& folder) {
     std::string named = utf8(tools);
     std::error_code error;
-    std::string why;
     if (fs::exists(tools / ".git", error)) {
-        if (const std::optional<std::string> commit =
-                git({"-C", utf8(tools), "log", "-1", "--format=%h of %cs"}, folder / "checkout.log", &why)) {
-            named += " (autana " + *commit + ")";
+        if (const std::optional<Head> head = head_of(tools, folder / "checkout.log")) {
+            named += std::format(" (autana {} of {})", head->commit, head->date);
         }
     }
     return named;
@@ -250,7 +245,7 @@ stale_formats(const fs::path& tools, const fs::path& folder) {
                             : pinned_tools() ? "move the autana this Loupe is built against (" + utf8(autana_dir())
                                                    + ") up to that checkout" + at
                                              : "update Loupe (About)" + at;
-    return checkout_named(tools, folder) + std::string(STALE_FORMATS) + rows + "\n" + get;
+    return checkout_named(tools, folder) + " writes packs in formats this Loupe does not read:" + rows + "\n" + get;
 }
 
 } // namespace
@@ -291,11 +286,6 @@ format_diffs(const fs::path& tools) {
 FormatVersions
 read_formats() {
     return {std::begin(READ_FORMATS), std::end(READ_FORMATS)};
-}
-
-bool
-stale_refusal(std::string_view why) {
-    return why.find(STALE_FORMATS) != std::string_view::npos;
 }
 
 bool
@@ -460,19 +450,38 @@ pack_of(const PackBuild& build, const std::string& entry, std::string* why) {
 }
 
 std::optional<std::string>
-git(const std::vector<std::string>& args, const fs::path& log, std::string* why) {
+git(const std::vector<std::string>& args, const fs::path& log, std::string* why, const std::stop_token& stop) {
     const fs::path program = git_program();
     if (program.empty()) {
         *why = refusal({std::string("git on PATH: ") + GET_GIT});
         return std::nullopt;
     }
-    const bool ok = run(program, args, log);
+    const bool ok = run(program, args, log, stop);
     std::string out = read_trimmed(log);
     if (!ok) {
         *why = "git failed:\n" + out;
         return std::nullopt;
     }
     return out;
+}
+
+std::optional<std::string>
+git_in(const fs::path& repo, std::vector<std::string> args, const fs::path& log, std::string* why,
+       const std::stop_token& stop) {
+    args.insert(args.begin(), {"-C", utf8(repo)});
+    return git(args, log, why, stop);
+}
+
+std::optional<Head>
+head_of(const fs::path& repo, const fs::path& log) {
+    std::string why;
+    const std::optional<std::string> out = git_in(repo, {"log", "-1", "--format=%h %cs"}, log, &why);
+    if (!out) {
+        return std::nullopt;
+    }
+    const size_t space = out->find(' ');
+    return Head{.commit = out->substr(0, space),
+                .date = space == std::string::npos ? std::string() : out->substr(space + 1)};
 }
 
 std::optional<std::string>

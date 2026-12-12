@@ -1,6 +1,5 @@
 #include "window/packages_panel.hpp"
 
-#include <chrono>
 #include <format>
 
 #include "imgui.h"
@@ -19,23 +18,13 @@ constexpr int COLUMNS = 5;
 std::string
 formats_text(const packages::Copy& copy) {
     if (copy.formats == packages::Formats::Match) {
-        return "match";
+        return std::string(packages::name(copy.formats));
     }
     std::string text;
     for (const FormatDiff& diff : copy.diffs) {
         text += std::format("{}{} {} (reads {})", text.empty() ? "" : "\n", diff.name, diff.writes, diff.reads);
     }
     return text;
-}
-
-std::string
-tree_text(const packages::Copy& copy) {
-    switch (copy.tree) {
-        case packages::Tree::Clean: return "clean";
-        case packages::Tree::Dirty: return "changes";
-        case packages::Tree::NotGit: return copy.folder.empty() ? "" : "not git";
-    }
-    return "";
 }
 
 std::string
@@ -52,8 +41,10 @@ joined(const std::vector<std::string>& names) {
 void
 draw_packages(Packages& panel) {
     panel.refresh = false;
-    const bool running =
-        panel.refreshing.valid() && panel.refreshing.wait_for(std::chrono::seconds(0)) != std::future_status::ready;
+    const bool running = panel.job.valid();
+    if (running && !panel.refreshing && panel.copies.empty()) {
+        ImGui::TextUnformatted("Listing...");
+    }
     if (ImGui::BeginTable("##packages", COLUMNS, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
         ImGui::TableSetupColumn("Package");
         ImGui::TableSetupColumn("Copy");
@@ -73,10 +64,12 @@ draw_packages(Packages& panel) {
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(copy.folder.empty() ? "bundled" : utf8(copy.folder.filename()).c_str());
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(std::format("{} {} {}", copy.commit, copy.date, tree_text(copy)).c_str());
+            ImGui::TextUnformatted(
+                std::format("{} {} {}", copy.commit, copy.date, copy.folder.empty() ? "" : packages::name(copy.tree))
+                    .c_str());
             ImGui::TableNextColumn();
             if (copy.formats == packages::Formats::Match) {
-                ImGui::TextUnformatted("match");
+                ImGui::TextUnformatted(formats_text(copy).c_str());
             } else {
                 ImGui::TextColored(ERROR_COLOUR, "%s", formats_text(copy).c_str());
             }
@@ -111,7 +104,7 @@ draw_packages(Packages& panel) {
         panel.refresh = ImGui::Button((label + "###Refresh").c_str());
         ImGui::EndDisabled();
     }
-    if (running) {
+    if (running && panel.refreshing) {
         ImGui::TextUnformatted("Refreshing...");
     } else if (!panel.refreshed.empty()) {
         ImGui::TextWrapped("%s", panel.refreshed.c_str());

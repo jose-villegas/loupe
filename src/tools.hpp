@@ -13,7 +13,6 @@
 #include <optional>
 #include <stop_token>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace loupe {
@@ -83,9 +82,6 @@ struct FormatDiff {
 // Each format both `tools` and this Loupe define at different versions, by
 // name; empty when they agree. A format only one side defines is not held.
 std::vector<FormatDiff> format_diffs(const std::filesystem::path& tools);
-// Whether `why` is build_pack()'s refusal of a checkout's pack formats, which
-// Window > Packages can refresh.
-bool stale_refusal(std::string_view why);
 // Runs `build`; false with `why` set when it failed, or, before it runs, when
 // its checkout writes a pack format at a version this Loupe does not read.
 bool build_pack(const PackBuild& build, std::string* why);
@@ -94,9 +90,21 @@ bool build_pack(const PackBuild& build, std::string* why);
 // folder one pack; none, with `why` set, when it cannot say.
 std::optional<std::string> pack_of(const PackBuild& build, const std::string& entry, std::string* why);
 // Git with `args`, its output into `log`; the output, trailing newlines
-// dropped, or none with `why` set.
-std::optional<std::string> git(const std::vector<std::string>& args, const std::filesystem::path& log,
-                               std::string* why);
+// dropped, or none with `why` set. A request on `stop` ends it, and it counts
+// as failed.
+std::optional<std::string> git(const std::vector<std::string>& args, const std::filesystem::path& log, std::string* why,
+                               const std::stop_token& stop = {});
+// git() in the repository `repo`.
+std::optional<std::string> git_in(const std::filesystem::path& repo, std::vector<std::string> args,
+                                  const std::filesystem::path& log, std::string* why, const std::stop_token& stop = {});
+
+// A commit: its short hash and its committer date (YYYY-MM-DD).
+struct Head {
+    std::string commit, date;
+};
+
+// The commit `repo` has checked out; none when git cannot say.
+std::optional<Head> head_of(const std::filesystem::path& repo, const std::filesystem::path& log);
 // autana's tool `script` (a path under launcher/tools) on the pack tool's
 // Python with `args`, its output into `log`; the output, trailing newlines
 // dropped, or none with `why` set to the script and its output. A request on

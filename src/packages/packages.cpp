@@ -6,7 +6,6 @@
 #include <system_error>
 
 #include "commits.inc"
-#include "log/log.hpp"
 #include "paths.hpp"
 
 namespace fs = std::filesystem;
@@ -18,18 +17,6 @@ namespace {
 constexpr std::string_view AUTANA = "autana";
 // How many of a tree's changed files a row names.
 constexpr size_t DIRTY_NAMED = 5;
-
-// Git in `repo` with `args`, logged as it runs; its output or none, with `why` set.
-std::optional<std::string>
-git_in(const fs::path& repo, std::vector<std::string> args, const fs::path& log, std::string* why) {
-    std::string line = "git -C " + utf8(repo);
-    for (const std::string& arg : args) {
-        line += " " + arg;
-    }
-    log::info(line);
-    args.insert(args.begin(), {"-C", utf8(repo)});
-    return git(args, log, why);
-}
 
 Formats
 formats_of(const std::vector<FormatDiff>& diffs) {
@@ -45,8 +32,9 @@ formats_of(const std::vector<FormatDiff>& diffs) {
 
 // The tracked files `repo` changes, one per line of `git status --porcelain`.
 std::optional<std::vector<std::string>>
-changed_files(const fs::path& repo, const fs::path& log, std::string* why) {
-    const std::optional<std::string> status = git_in(repo, {"status", "--porcelain", "--untracked-files=no"}, log, why);
+changed_files(const fs::path& repo, const fs::path& log, std::string* why, const std::stop_token& stop) {
+    const std::optional<std::string> status =
+        git_in(repo, {"status", "--porcelain", "--untracked-files=no"}, log, why, stop);
     if (!status) {
         return std::nullopt;
     }
@@ -64,7 +52,7 @@ changed_files(const fs::path& repo, const fs::path& log, std::string* why) {
 }
 
 Copy
-checkout_copy(const fs::path& folder, const fs::path& scratch) {
+checkout_copy(const fs::path& folder, const fs::path& scratch, const std::stop_token& stop) {
     Copy copy;
     copy.package = AUTANA;
     copy.folder = folder;
@@ -76,18 +64,17 @@ checkout_copy(const fs::path& folder, const fs::path& scratch) {
         return copy;
     }
     const fs::path log = scratch / "packages.log";
-    std::string why;
-    if (const std::optional<std::string> head = git_in(folder, {"log", "-1", "--format=%h %cs"}, log, &why)) {
-        const size_t space = head->find(' ');
-        copy.commit = head->substr(0, space);
-        copy.date = space == std::string::npos ? std::string() : head->substr(space + 1);
+    if (const std::optional<Head> head = head_of(folder, log)) {
+        copy.commit = head->commit;
+        copy.date = head->date;
     }
-    if (const std::optional<std::vector<std::string>> files = changed_files(folder, log, &why)) {
+    std::string why;
+    if (const std::optional<std::vector<std::string>> files = changed_files(folder, log, &why, stop)) {
         copy.tree = files->empty() ? Tree::Clean : Tree::Dirty;
         copy.dirty.assign(files->begin(), files->begin() + std::min(files->size(), DIRTY_NAMED));
     }
     if (const std::optional<std::string> super =
-            git_in(folder, {"rev-parse", "--show-superproject-working-tree"}, log, &why);
+            git_in(folder, {"rev-parse", "--show-superproject-working-tree"}, log, &why, stop);
         super && !super->empty()) {
         copy.superproject = fs::path(*super);
     }
@@ -96,8 +83,20 @@ checkout_copy(const fs::path& folder, const fs::path& scratch) {
 
 } // namespace
 
+std::string_view
+name(Formats formats) {
+    static constexpr std::string_view NAMES[] = {"match", "older", "newer", "mixed"};
+    return NAMES[static_cast<size_t>(formats)];
+}
+
+std::string_view
+name(Tree tree) {
+    static constexpr std::string_view NAMES[] = {"clean", "changes", "not-git"};
+    return NAMES[static_cast<size_t>(tree)];
+}
+
 std::vector<Copy>
-list(const std::vector<Use>& uses, const fs::path& scratch) {
+list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_token& stop) {
     std::error_code error;
     fs::create_directories(scratch, error);
     std::vector<Copy> copies;
@@ -113,7 +112,7 @@ list(const std::vector<Use>& uses, const fs::path& scratch) {
         const fs::path folder = fs::weakly_canonical(use.checkout, error);
         auto same = std::ranges::find_if(copies, [&](const Copy& copy) { return copy.folder == folder; });
         if (same == copies.end()) {
-            copies.push_back(checkout_copy(folder, scratch));
+            copies.push_back(checkout_copy(folder, scratch, stop));
             same = copies.end() - 1;
         }
         same->used_by.push_back(use.project);
@@ -123,12 +122,9 @@ list(const std::vector<Use>& uses, const fs::path& scratch) {
 
 std::string
 row_line(const Copy& copy) {
-    static constexpr std::string_view FORMATS[] = {"match", "older", "newer", "mixed"};
-    static constexpr std::string_view TREES[] = {"clean", "dirty", "not-git"};
     const std::string folder = copy.folder.empty() ? "bundled" : utf8(copy.folder.filename());
     return std::format("{} {} {} {} {}", copy.package, folder, copy.commit.empty() ? "-" : copy.commit,
-                       FORMATS[static_cast<size_t>(copy.formats)],
-                       copy.folder.empty() ? "-" : TREES[static_cast<size_t>(copy.tree)]);
+                       name(copy.formats), copy.folder.empty() ? "-" : name(copy.tree));
 }
 
 std::string
@@ -140,50 +136,58 @@ refresh_label(const Copy& copy) {
 }
 
 bool
-refresh(const Copy& copy, const fs::path& scratch, std::string* why) {
+refresh(const Copy& copy, const fs::path& scratch, std::string* said, const std::stop_token& stop) {
     if (copy.folder.empty()) {
-        *why = "the bundled autana moves with Loupe: update Loupe (About)";
+        *said = "the bundled autana moves with Loupe: About updates it";
         return false;
     }
     if (copy.tree == Tree::NotGit) {
-        *why = utf8(copy.folder) + " is not a git checkout";
+        *said = utf8(copy.folder) + " is not a git checkout";
         return false;
     }
     std::error_code error;
     fs::create_directories(scratch, error);
     const fs::path log = scratch / "refresh.log";
     const fs::path repo = copy.superproject.empty() ? copy.folder : copy.superproject;
-    const std::string name = utf8(repo);
-    // Refusals first, nothing moved: changes in the repository or in the checkout it holds.
-    for (const fs::path& tree : {repo, copy.folder}) {
-        const std::optional<std::vector<std::string>> files = changed_files(tree, log, why);
+    const std::string named = utf8(repo);
+    // Refusals first, nothing moved: changes in the checkout, then in the
+    // repository holding it, where the checkout's own show as the submodule.
+    for (const fs::path& tree : {copy.folder, repo}) {
+        const std::optional<std::vector<std::string>> files = changed_files(tree, log, said, stop);
         if (!files) {
             return false;
         }
         if (!files->empty()) {
-            *why = utf8(tree) + " has changes Refresh would not keep: commit or drop them first (" + files->front()
-                   + (files->size() > 1 ? std::format(" and {} more)", files->size() - 1) : std::string(")"));
+            *said = utf8(tree) + " has changes Refresh would not keep: " + files->front()
+                    + (files->size() > 1 ? std::format(" and {} more", files->size() - 1) : std::string());
             return false;
         }
     }
     std::string ignored;
-    if (!git_in(repo, {"symbolic-ref", "-q", "--short", "HEAD"}, log, &ignored)) {
-        *why = name + " is on no branch (a detached HEAD): check out a branch first";
+    if (!git_in(repo, {"symbolic-ref", "-q", "--short", "HEAD"}, log, &ignored, stop)) {
+        *said = named + " is on no branch (a detached HEAD)";
         return false;
     }
-    if (!git_in(repo, {"rev-parse", "--abbrev-ref", "@{u}"}, log, &ignored)) {
-        *why = name + "'s branch follows no upstream branch";
+    if (!git_in(repo, {"rev-parse", "--abbrev-ref", "@{u}"}, log, &ignored, stop)) {
+        *said = named + "'s branch follows no upstream branch";
         return false;
     }
-    if (!git_in(repo, {"fetch", "--prune"}, log, why)) {
+    if (!git_in(repo, {"fetch"}, log, said, stop)) {
         return false;
     }
-    if (!git_in(repo, {"merge-base", "--is-ancestor", "HEAD", "@{u}"}, log, &ignored)) {
-        *why = name + " has commits its upstream does not: it has diverged from it";
+    if (!git_in(repo, {"merge-base", "--is-ancestor", "HEAD", "@{u}"}, log, &ignored, stop)) {
+        *said = named + " has commits its upstream does not: it has diverged from it";
         return false;
     }
-    return git_in(repo, {"merge", "--ff-only", "@{u}"}, log, why)
-           && git_in(repo, {"submodule", "update", "--init", "--recursive"}, log, why);
+    const std::optional<Head> before = head_of(copy.folder, log);
+    if (!git_in(repo, {"merge", "--ff-only", "@{u}"}, log, said, stop)
+        || !git_in(repo, {"submodule", "update", "--init", "--recursive"}, log, said, stop)) {
+        return false;
+    }
+    const std::optional<Head> after = head_of(copy.folder, log);
+    *said = std::format("Refreshed {}: {} to {}", utf8(copy.folder.filename()), before ? before->commit : "-",
+                        after ? after->commit : "-");
+    return true;
 }
 
 } // namespace loupe::packages

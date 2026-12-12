@@ -6,8 +6,9 @@
 #   notice.yaml   a checkout one version older, whose build_pack.py fails if run
 #   refresh.yaml  super/autana, a submodule at that older commit, whose
 #                 upstream has moved it to the pin's version and a
-#                 build_pack.py that runs the pin's: once with a change in
-#                 super, refused, then clean, refreshed and opened
+#                 build_pack.py that runs the pin's: refused with a change
+#                 in super, with one in super/autana, with super on no
+#                 branch and with super diverged, then refreshed and opened
 #
 # Each run's output goes in OUT/<run>.log.
 #
@@ -111,9 +112,21 @@ git("${autana_origin}" "add ." "commit -q -m current")
 git("${super_origin}/autana" "pull -q origin main")
 git("${super_origin}" "add autana" "commit -q -m current")
 project(refresh super/autana)
-set(refresh_sets "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}" "DIRTY=README")
+set(refresh_sets "PROJECT=${project}" "CHECKOUT=autana" "SUPER=super" "SCENE=${SCENE}")
+set(refused "SCREEN=start" "FORMATS=older")
 file(APPEND "${OUT}/super/README" "a change\n")
-story(refresh.yaml refresh_dirty ${refresh_sets} "REFRESHED=super has changes Refresh would not keep"
-      "SCREEN=start" "FORMATS=older")
+story(refresh.yaml refresh_dirty ${refresh_sets} ${refused} "REFRESHED=super has changes Refresh would not keep: README$")
 git("${OUT}/super" "checkout -q -- README")
-story(refresh.yaml refresh ${refresh_sets} "REFRESHED=^Refreshed$" "SCREEN=scene" "FORMATS=match")
+file(APPEND "${OUT}/super/autana/${scene_header}" "// a change\n")
+story(refresh.yaml refresh_dirty_checkout ${refresh_sets} ${refused}
+      "REFRESHED=autana has changes Refresh would not keep: ${scene_header}$")
+git("${OUT}/super/autana" "checkout -q -- ${scene_header}")
+git("${OUT}/super" "checkout -q --detach")
+story(refresh.yaml refresh_detached ${refresh_sets} ${refused} "REFRESHED=super is on no branch \\(a detached HEAD\\)$")
+git("${OUT}/super" "checkout -q main")
+git("${OUT}/super" "commit -q --allow-empty -m local")
+story(refresh.yaml refresh_diverged ${refresh_sets} ${refused}
+      "REFRESHED=super has commits its upstream does not: it has diverged from it$")
+git("${OUT}/super" "reset -q --hard HEAD~1")
+story(refresh.yaml refresh ${refresh_sets} "REFRESHED=^Refreshed autana: [0-9a-f]+ to [0-9a-f]+$" "SCREEN=scene"
+      "FORMATS=match")

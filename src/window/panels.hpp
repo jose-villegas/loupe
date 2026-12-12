@@ -122,8 +122,8 @@ bool draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console, bool
 
 // The window without a project: Open..., Open Project..., the samples, the
 // recent scenes and the recent projects; `refusal` says why the last file
-// picked did not open.
-void draw_start(const Library& library, const std::string& refusal, Start& start);
+// picked did not open, with Open Packages under it when `packages`.
+void draw_start(const Library& library, const std::string& refusal, bool packages, Start& start);
 // The boards to record from: List boards, then each with its port and Record when free.
 void draw_attach(Attach& attach);
 // Record or Stop recording, Freeze or Unfreeze, Step, and the stream's frame

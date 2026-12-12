@@ -49,6 +49,14 @@ namespace loupe {
 
 namespace {
 
+// Whether `a` and `b` name one folder, however spelled.
+bool
+same_folder(const std::filesystem::path& a, const std::filesystem::path& b) {
+    std::error_code error;
+    return !a.empty() && !b.empty()
+           && std::filesystem::weakly_canonical(a, error) == std::filesystem::weakly_canonical(b, error);
+}
+
 constexpr const char TITLE[] = "loupe";
 // The scratch frame autana's close writes (Window::scratch_), and the suffix
 // of the engine's stdout beside it, which the log reads as ENGINE's lines.
@@ -195,6 +203,8 @@ struct Shown {
     // The editor over the scene file; none for a pack, or where the pack tool misses a program, `editor_why` saying why.
     std::optional<window::Editor> editor;
     std::string editor_why;
+    // What opened a scene or a recording, which Refresh opens again after moving its checkout; none for a board.
+    std::optional<Options> source;
     // The frame debugger's docked height as last fitted to its rows; none
     // once the person sized it, so it is theirs from then on.
     std::optional<float> debugger_fitted = 0.0F;
@@ -669,6 +679,11 @@ class Window {
     // Packages, when open: listed as it opens and after each Refresh; a
     // Refresh that moved a checkout opens the scene its formats refused again.
     void draw_packages();
+    // The open and recent projects, each with the checkout its tools run from.
+    std::vector<packages::Use> package_uses() const;
+    // Starts Refresh on `copy` off this thread, closing the open scene first
+    // when its tools run from that checkout.
+    void refresh_package(const packages::Copy& copy);
     // What About asked of the update this tick: another channel followed
     // (`follow_changed`); Check now; Restart to update, done by finish().
     void act_on_update(update::Updater& updater, bool follow_changed);
@@ -704,8 +719,15 @@ class Window {
     std::optional<log::Tail> engine_out_;
     window::Console console_;
     window::Packages packages_;
-    // The scene the last refusal of a checkout's pack formats was for, opened again after a Refresh.
-    std::optional<Options> refused_;
+
+    // A scene to open again once Refresh has moved `checkout`, the checkout
+    // its pack builds from: one its formats refused, or one Refresh closed.
+    struct Reopen {
+        Options options;
+        std::filesystem::path checkout;
+    };
+
+    std::optional<Reopen> reopen_;
     bool ok_ = true;
 };
 
@@ -813,7 +835,7 @@ Window::tick(std::optional<window::Picture>* picture) {
         }
         back = draw_docked(menu);
     } else {
-        window::draw_start(library_, refusal_, start);
+        window::draw_start(library_, refusal_, reopen_.has_value(), start);
         window::draw_attach(attach_);
     }
     ImGui::End();
@@ -920,8 +942,7 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
             moved = draw_viewport(*shown_, status);
         } else {
             window::hint(refusal_.empty() ? "Double-click a scene or a pack in the Project panel" : refusal_.c_str());
-            if (stale_refusal(refusal_)
-                && ImGui::Button(window::titled(window::icon::PACKAGES, "Open Packages").data())) {
+            if (reopen_ && ImGui::Button(window::titled(window::icon::PACKAGES, "Open Packages").data())) {
                 packages_.open = true;
             }
         }
@@ -1017,64 +1038,90 @@ Window::send_board(const std::string& line) {
 
 void
 Window::draw_packages() {
-    if (packages_.refreshing.valid()
-        && packages_.refreshing.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        const std::string why = packages_.refreshing.get();
-        packages_.refreshed = why.empty() ? "Refreshed" : why;
-        (why.empty() ? log::info : log::error)(packages_.refreshed);
-        packages_.listed = false;
-        if (why.empty() && refused_) {
-            const Options again = *refused_;
-            (void)open(again);
+    if (packages_.job.valid() && packages_.job.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        window::Listed got = packages_.job.get();
+        packages_.copies = std::move(got.copies);
+        packages_.listed = true;
+        if (packages_.refreshing) {
+            packages_.refreshing = false;
+            packages_.refreshed = got.refreshed;
+            (got.moved ? log::info : log::error)(got.refreshed);
+            if (got.moved && reopen_ && same_folder(reopen_->checkout, got.folder)) {
+                const Options again = std::exchange(reopen_, std::nullopt)->options;
+                (void)open(again);
+            }
+        }
+        // Selected first: the checkout a refusal or Refresh is about, else the open project's.
+        const std::filesystem::path ours = reopen_    ? reopen_->checkout
+                                           : project_ ? tool_checkout()
+                                                      : std::filesystem::path();
+        const auto row = std::ranges::find_if(packages_.copies, [&](const packages::Copy& copy) {
+            return ours.empty() || ours == autana_dir() ? copy.folder.empty() : same_folder(copy.folder, ours);
+        });
+        if (row != packages_.copies.end() && (!packages_.selected || reopen_)) {
+            packages_.selected = static_cast<size_t>(row - packages_.copies.begin());
         }
     }
     if (!packages_.open) {
         packages_.listed = false;
         return;
     }
-    if (!packages_.listed) {
-        std::vector<packages::Use> uses;
-        const auto use = [&](const project::Project& project) {
-            std::filesystem::path checkout = project::checkout(project);
-            uses.push_back(
-                {.project = project.name, .checkout = checkout == autana_dir() ? std::filesystem::path() : checkout});
-        };
-        if (project_) {
-            use(project_->project);
-        }
-        for (const RecentProject& recent : library_.projects) {
-            const std::filesystem::path& file = recent.file;
-            std::string why;
-            if (const std::optional<project::Project> read = project::read_project(file, &why);
-                read && !(project_ && project_->project.file == file)) {
-                use(*read);
-            }
-        }
-        packages_.copies = packages::list(uses, scratch_.path() / "packages");
-        packages_.listed = true;
-        // Selected first: the open project's checkout, which a refusal's Open Packages is about.
-        if (!packages_.selected || *packages_.selected >= packages_.copies.size()) {
-            const auto ours = std::ranges::find_if(packages_.copies, [&](const packages::Copy& copy) {
-                std::error_code error;
-                return !uses.empty() && copy.folder == std::filesystem::weakly_canonical(uses.front().checkout, error);
-            });
-            packages_.selected =
-                ours == packages_.copies.end() ? 0 : static_cast<size_t>(ours - packages_.copies.begin());
-        }
+    if (!packages_.listed && !packages_.job.valid()) {
+        packages_.job = std::async(std::launch::async, [uses = package_uses(), scratch = scratch_.path() / "packages",
+                                                        stop = packages_.stop.get_token()] {
+            window::Listed got;
+            got.copies = packages::list(uses, scratch, stop);
+            return got;
+        });
     }
     ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(window::title::PACKAGES.data(), &packages_.open)) {
         window::draw_packages(packages_);
     }
     ImGui::End();
-    if (packages_.refresh) {
-        const packages::Copy copy = packages_.copies[*packages_.selected];
-        log::info(std::format("refreshing {}", utf8(copy.folder)));
-        packages_.refreshing = std::async(std::launch::async, [copy, scratch = scratch_.path() / "packages"] {
-            std::string why;
-            return packages::refresh(copy, scratch, &why) ? std::string() : why;
-        });
+    if (packages_.refresh && packages_.selected) {
+        refresh_package(packages_.copies[*packages_.selected]);
     }
+}
+
+std::vector<packages::Use>
+Window::package_uses() const {
+    std::vector<packages::Use> uses;
+    const auto use = [&](const project::Project& project) {
+        const std::filesystem::path checkout = project::checkout(project);
+        uses.push_back(
+            {.project = project.name, .checkout = checkout == autana_dir() ? std::filesystem::path() : checkout});
+    };
+    if (project_) {
+        use(project_->project);
+    }
+    for (const RecentProject& recent : library_.projects) {
+        std::string why;
+        if (const std::optional<project::Project> read = project::read_project(recent.file, &why);
+            read && !(project_ && project_->project.file == recent.file)) {
+            use(*read);
+        }
+    }
+    return uses;
+}
+
+void
+Window::refresh_package(const packages::Copy& copy) {
+    log::info(std::format("refreshing {}", utf8(copy.folder)));
+    // The open scene's tools run from the checkout git is about to move: closed now, opened again after.
+    if (shown_ && shown_->source && same_folder(checkout_for(shown_->source->scene), copy.folder)) {
+        reopen_ = Reopen{.options = *shown_->source, .checkout = copy.folder};
+        close();
+    }
+    packages_.refreshing = true;
+    packages_.job = std::async(std::launch::async, [copy, uses = package_uses(), scratch = scratch_.path() / "packages",
+                                                    stop = packages_.stop.get_token()] {
+        window::Listed got;
+        got.folder = copy.folder;
+        got.moved = packages::refresh(copy, scratch, &got.refreshed, stop);
+        got.copies = packages::list(uses, scratch, stop);
+        return got;
+    });
 }
 
 void
@@ -1102,6 +1149,11 @@ Window::draw_console() {
 
 bool
 Window::finish() {
+    // A Refresh or listing ends its git rather than hold Loupe open.
+    packages_.stop.request_stop();
+    if (packages_.job.valid()) {
+        packages_.job.wait();
+    }
     close_project();
     std::string why;
     if (restart_ && updater_ && !updater_->restart(&why)) {
@@ -1203,6 +1255,7 @@ Window::close() {
 void
 Window::close_project() {
     close();
+    reopen_.reset();
     if (project_) {
         log::info(std::format("closed the project {}", project_->project.name));
         project_.reset();
@@ -1277,6 +1330,12 @@ Window::open(const Options& options) {
 
 bool
 Window::open_scene(const Options& options) {
+    // Git is moving a checkout: its tools wait, and Refresh opens the scene it closed when done.
+    if (packages_.refreshing) {
+        refusal_ = std::format("{}: Packages is refreshing; open it once that is done", utf8(options.scene));
+        log::error(refusal_);
+        return false;
+    }
     const auto asked_at = std::chrono::steady_clock::now();
     close();
     Options run = options;
@@ -1301,11 +1360,16 @@ Window::open_scene(const Options& options) {
     if (frames == nullptr) {
         refusal_ = std::format("{}: {}", utf8(options.scene), why);
         log::error(refusal_);
-        refused_ = stale_refusal(why) ? std::optional<Options>(options) : std::nullopt;
+        // Packages can move a checkout whose formats this Loupe does not read, then open the scene again.
+        const std::filesystem::path checkout = checkout_for(options.scene);
+        reopen_.reset();
+        if (!checkout.empty() && !format_diffs(checkout).empty()) {
+            reopen_ = Reopen{.options = options, .checkout = checkout};
+        }
         return false;
     }
     refusal_.clear();
-    refused_.reset();
+    reopen_.reset();
     log::info(std::format("opened {} from {}", frames->scene_id(), utf8(options.scene.filename())));
     engine_out_.emplace(from_utf8(run.out_bmp + ENGINE_OUT_SUFFIX), ENGINE);
 
@@ -1314,6 +1378,7 @@ Window::open_scene(const Options& options) {
     }
     gpu_.set_title(std::format("{}: {}", TITLE, frames->scene_id()));
     shown_.emplace(gpu_, std::move(frames), asked_at);
+    shown_->source = options;
     if (recording) {
         shown_->editor_why = RECORDING_NO_EDITOR;
     } else {
