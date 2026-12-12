@@ -7,7 +7,7 @@ hand:
 
 | Kind | Read from |
 |---|---|
-| window | name:: in icons.hpp, and any ImGui::Begin("...") |
+| window | icons.hpp's window_id()s and named strings, and any ImGui::Begin("...") |
 | menu | MenuItem and BeginMenu inside the menu bar |
 | control | every call of a function that takes `const char* label`, as imgui.h and src/window's headers declare them |
 | key | every ImGuiKey chord under src/ |
@@ -128,13 +128,13 @@ def arguments(text: str, start: int, first_only: bool = True) -> str:
 
 
 def joined_value(definition: str, names: dict[str, str]) -> str:
-    """The text a built label spells: its literals and name::s in order, icon:: left out."""
-    parts = re.finditer(r'"((?:[^"\\]|\\.)*)"|name::(\w+)', definition)
+    """The text a built label spells: its literals and windows' .names in order, icons left out."""
+    parts = re.finditer(r'"((?:[^"\\]|\\.)*)"|\b([A-Z][A-Z0-9_]*)\.name\b', definition)
     return "".join(m.group(1) if m.group(1) is not None else names.get(m.group(2), "") for m in parts)
 
 
 def constants(text: str, names: dict[str, str]) -> dict[str, str]:
-    """A file's constexpr strings, plain or built by any function of literals and name::s, by name."""
+    """A file's constexpr strings, plain or built by any function of literals and .names, by name."""
     found = {}
     for m in re.finditer(r'constexpr\s+(?:const\s+)?char\s+(\w+)\[\]\s*=\s*"((?:[^"\\]|\\.)*)"', text):
         found[m.group(1)] = m.group(2)
@@ -165,9 +165,9 @@ def label(raw: str) -> str:
 
 
 def candidates(arg: str, consts: dict[str, str], names: dict[str, str]) -> list[str]:
-    """The texts a call's first argument may be: each literal, name:: and constant it names."""
+    """The texts a call's first argument may be: each literal, window .name and constant it names."""
     out = []
-    for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|name::(\w+)|\b([A-Z][A-Z0-9_]+)\b(?!\s*\[)', arg):
+    for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|\b([A-Z][A-Z0-9_]*)\.name\b|\b([A-Z][A-Z0-9_]+)\b(?!\s*\[|\.icon\b)', arg):
         if m.group(1) is not None:
             out.append(m.group(1))
         elif m.group(2):
@@ -178,8 +178,10 @@ def candidates(arg: str, consts: dict[str, str], names: dict[str, str]) -> list[
 
 
 def scan_names(icons: str) -> dict[str, str]:
-    block = re.search(r"namespace name \{(.*?)\}", icons, re.S)
-    return dict(re.findall(r'constexpr const char (\w+)\[\] = "([^"]+)";', block.group(1))) if block else {}
+    """The windows icons.hpp names: each window_id(icon, "name"), and each string it spells out."""
+    names = dict(re.findall(r'constexpr auto (\w+) = window_id\([^,]+, "([^"]+)"\);', icons))
+    names.update(re.findall(r'constexpr const char (\w+)\[\] = "([^"]+)";', icons))
+    return names
 
 
 def label_calls(imgui_h: str, window_headers: list[str]) -> re.Pattern[str]:
@@ -532,7 +534,7 @@ def self_test() -> int:
     ) + "\n    IMGUI_API bool      Draw(const char* label = \"Filter\", float width = 0.0f);"
     calls = label_calls(imgui_h, ["bool field_row(const char* label, float column);"])
     code = r'''
-constexpr auto READY = joined(name::ABOUT, " (update ready)###", name::ABOUT);
+constexpr auto READY = joined(ABOUT.name, " (update ready)###", ABOUT.name);
 constexpr auto RECORD = titled(icon::RECORD, "Record");
 constexpr const char FILTER[] = "Filter";
 constexpr ImGuiKeyChord KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_C;
@@ -543,10 +545,10 @@ void bar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {
-        ImGui::MenuItemEx(name::CONSOLE, icon::CONSOLE, "Ctrl+Shift+C", x);
+        ImGui::MenuItemEx(CONSOLE.name, CONSOLE.icon, "Ctrl+Shift+C", x);
         ImGui::EndMenu();
     }
-    ImGui::MenuItemEx(ready ? READY.data() : name::ABOUT, icon::ABOUT);
+    ImGui::MenuItemEx(ready ? READY.data() : ABOUT.name, ABOUT.icon);
     ImGui::EndMenuBar();
 }
 bool

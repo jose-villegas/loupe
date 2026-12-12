@@ -115,10 +115,16 @@ struct FileMenu {
     bool open = false, open_project = false, save_project_as = false, close_project = false;
 };
 
-// The menu bar: File, Edit, Window, whose Console item (Ctrl+Shift+C) shows or hides
-// the Console as `console` says, then About, which says when an update is
-// ready. True when the viewer picked another `about.follow`.
-bool draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console, bool* packages);
+// The menu bar's Window menu: which windows are shown, which its items and
+// their shortcuts toggle.
+struct WindowMenu {
+    bool console = false, packages = false;
+};
+
+// The menu bar: File, Edit, Window, whose Console (Ctrl+Shift+C) and Packages
+// (Ctrl+Shift+P) items show or hide those windows, then About, which says when
+// an update is ready. True when the viewer picked another `about.follow`.
+bool draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows);
 
 // The window without a project: Open..., Open Project..., the samples, the
 // recent scenes and the recent projects; `refusal` says why the last file

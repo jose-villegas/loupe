@@ -161,6 +161,22 @@ recording_file(const std::filesystem::path& config, const std::string& id) {
     return file;
 }
 
+// Packages into `seen`: its rows and the selected one while it is open, and
+// what the last Refresh said.
+void
+observe_packages(const window::Packages& panel, Observed& seen) {
+    seen.refreshed = panel.refreshed;
+    if (!panel.open) {
+        return;
+    }
+    for (const packages::Copy& copy : panel.copies) {
+        seen.packages.push_back(packages::row_line(copy));
+    }
+    if (panel.selected && *panel.selected < panel.copies.size()) {
+        seen.packages_selected = packages::row_line(panel.copies[*panel.selected]);
+    }
+}
+
 // A saved recording's counts into `seen`: its frames, those drawn, and how
 // the drawn ones compared with their CHECKs.
 void
@@ -668,9 +684,17 @@ class Window {
     void close_project();
     // The Console, when open: under the viewport when it opens over a project, over the start panel otherwise.
     void draw_console();
-    // Packages, when open: listed as it opens and after each Refresh; a
-    // Refresh that moved a checkout opens the scene its formats refused again.
+    // Packages, when open: listed as it opens and after each Refresh.
     void draw_packages();
+    // Takes Packages' job once it is done: its rows, and after a Refresh what
+    // it said and the scene it closed, opened again; then selects a row.
+    void take_packages();
+    // Selects the row of the checkout a refusal or Refresh is about, else the
+    // open project's, else the bundled one.
+    void select_package();
+    // `options`' scene refused for `why`; kept for Packages to open again when
+    // its checkout writes formats this Loupe does not read.
+    void refuse(const Options& options, const std::string& why);
     // The open and recent projects, each with the checkout its tools run from.
     std::vector<packages::Use> package_uses() const;
     // Starts Refresh on `copy` off this thread, closing the open scene first
@@ -814,7 +838,10 @@ Window::tick(std::optional<window::Picture>* picture) {
         about_.follow = updater_->follow();
     }
     window::FileMenu file{.project = project_.has_value()};
-    const bool follow_changed = window::draw_menu(about_, file, menu, &console_.open, &packages_.open);
+    window::WindowMenu windows{.console = console_.open, .packages = packages_.open};
+    const bool follow_changed = window::draw_menu(about_, file, menu, windows);
+    console_.open = windows.console;
+    packages_.open = windows.packages;
     // A story's About is only shown (show_update()).
     if (updater_ && !scripted_) {
         act_on_update(*updater_, follow_changed);
@@ -968,13 +995,7 @@ Window::observe() const {
     Observed seen;
     seen.screen = !shown_ ? "start" : shown_->link ? "live" : "scene";
     seen.refusal = refusal_;
-    for (const packages::Copy& copy : packages_.open ? packages_.copies : std::vector<packages::Copy>()) {
-        seen.packages.push_back(packages::row_line(copy));
-    }
-    seen.refreshed = packages_.refreshed;
-    if (packages_.open && packages_.selected && *packages_.selected < packages_.copies.size()) {
-        seen.packages_selected = packages::row_line(packages_.copies[*packages_.selected]);
-    }
+    observe_packages(packages_, seen);
     for (const Board& board : attach_.list.boards) {
         seen.boards.push_back(board.id);
         if (!board.busy.empty()) {
@@ -1029,32 +1050,43 @@ Window::send_board(const std::string& line) {
 }
 
 void
-Window::draw_packages() {
-    if (packages_.job.valid() && packages_.job.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        window::Listed got = packages_.job.get();
-        packages_.copies = std::move(got.copies);
-        packages_.listed = true;
-        if (packages_.refreshing) {
-            packages_.refreshing = false;
-            packages_.refreshed = got.refreshed;
-            (got.moved ? log::info : log::error)(got.refreshed);
-            // Moved or not, the scene Refresh closed opens again; one its formats refused is refused again.
-            if (reopen_ && same_folder(reopen_->checkout, got.folder)) {
-                const Options again = std::exchange(reopen_, std::nullopt)->options;
-                (void)open(again);
-            }
-        }
-        // Selected first: the checkout a refusal or Refresh is about, else the open project's.
-        const std::filesystem::path ours = reopen_    ? reopen_->checkout
-                                           : project_ ? tool_checkout()
-                                                      : std::filesystem::path();
-        const auto row = std::ranges::find_if(packages_.copies, [&](const packages::Copy& copy) {
-            return ours.empty() || ours == autana_dir() ? copy.folder.empty() : same_folder(copy.folder, ours);
-        });
-        if (row != packages_.copies.end() && (!packages_.selected || reopen_)) {
-            packages_.selected = static_cast<size_t>(row - packages_.copies.begin());
+Window::take_packages() {
+    if (!packages_.job.valid() || packages_.job.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+        return;
+    }
+    window::Listed got = packages_.job.get();
+    packages_.copies = std::move(got.copies);
+    packages_.listed = true;
+    if (packages_.refreshing) {
+        packages_.refreshing = false;
+        packages_.refreshed = got.refreshed;
+        (got.moved ? log::info : log::error)(got.refreshed);
+        // Moved or not, the scene Refresh closed opens again; one its formats refused is refused again.
+        if (reopen_ && same_folder(reopen_->checkout, got.folder)) {
+            const Options again = reopen_->options;
+            reopen_.reset();
+            (void)open(again);
         }
     }
+    select_package();
+}
+
+void
+Window::select_package() {
+    const std::filesystem::path ours = reopen_    ? reopen_->checkout
+                                       : project_ ? tool_checkout()
+                                                  : std::filesystem::path();
+    const auto row = std::ranges::find_if(packages_.copies, [&](const packages::Copy& copy) {
+        return ours.empty() || ours == autana_dir() ? copy.folder.empty() : same_folder(copy.folder, ours);
+    });
+    if (row != packages_.copies.end() && (!packages_.selected || reopen_)) {
+        packages_.selected = static_cast<size_t>(row - packages_.copies.begin());
+    }
+}
+
+void
+Window::draw_packages() {
+    take_packages();
     if (!packages_.open) {
         packages_.listed = false;
         return;
@@ -1321,6 +1353,18 @@ Window::open(const Options& options) {
     return open_scene(options);
 }
 
+void
+Window::refuse(const Options& options, const std::string& why) {
+    refusal_ = std::format("{}: {}", utf8(options.scene), why);
+    log::error(refusal_);
+    // Packages can move a checkout whose formats this Loupe does not read, then open the scene again.
+    const std::filesystem::path checkout = checkout_for(options.scene);
+    reopen_.reset();
+    if (!checkout.empty() && !format_diffs(checkout).empty()) {
+        reopen_ = Reopen{.options = options, .checkout = checkout};
+    }
+}
+
 bool
 Window::open_scene(const Options& options) {
     // Git is moving a checkout: its tools wait, and Refresh opens the scene it closed when done.
@@ -1351,14 +1395,7 @@ Window::open_scene(const Options& options) {
         }
     }
     if (frames == nullptr) {
-        refusal_ = std::format("{}: {}", utf8(options.scene), why);
-        log::error(refusal_);
-        // Packages can move a checkout whose formats this Loupe does not read, then open the scene again.
-        const std::filesystem::path checkout = checkout_for(options.scene);
-        reopen_.reset();
-        if (!checkout.empty() && !format_diffs(checkout).empty()) {
-            reopen_ = Reopen{.options = options, .checkout = checkout};
-        }
+        refuse(options, why);
         return false;
     }
     refusal_.clear();

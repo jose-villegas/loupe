@@ -36,53 +36,37 @@ joined(const std::vector<std::string>& names) {
     return text;
 }
 
-} // namespace
-
+// One row of the table: `copy`, selected when its name is clicked.
 void
-draw_packages(Packages& panel) {
-    panel.refresh = false;
-    const bool running = panel.job.valid();
-    if (running && !panel.refreshing && panel.copies.empty()) {
-        ImGui::TextUnformatted("Listing...");
+draw_row(Packages& panel, size_t row) {
+    const packages::Copy& copy = panel.copies[row];
+    ImGui::PushID(static_cast<int>(row));
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    // manual: data, the package's name, which selects its row
+    if (ImGui::Selectable(copy.package.c_str(), panel.selected == row, ImGuiSelectableFlags_SpanAllColumns)) {
+        panel.selected = row;
     }
-    if (ImGui::BeginTable("##packages", COLUMNS, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
-        ImGui::TableSetupColumn("Package");
-        ImGui::TableSetupColumn("Copy");
-        ImGui::TableSetupColumn("Commit");
-        ImGui::TableSetupColumn("Formats");
-        ImGui::TableSetupColumn("Used by");
-        ImGui::TableHeadersRow();
-        for (size_t row = 0; row < panel.copies.size(); ++row) {
-            const packages::Copy& copy = panel.copies[row];
-            ImGui::PushID(static_cast<int>(row));
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            // manual: data, the package's name, which selects its row
-            if (ImGui::Selectable(copy.package.c_str(), panel.selected == row, ImGuiSelectableFlags_SpanAllColumns)) {
-                panel.selected = row;
-            }
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(copy.folder.empty() ? "bundled" : utf8(copy.folder.filename()).c_str());
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(
-                std::format("{} {} {}", copy.commit, copy.date, copy.folder.empty() ? "" : packages::name(copy.tree))
-                    .c_str());
-            ImGui::TableNextColumn();
-            if (copy.formats == packages::Formats::Match) {
-                ImGui::TextUnformatted(formats_text(copy).c_str());
-            } else {
-                ImGui::TextColored(ERROR_COLOUR, "%s", formats_text(copy).c_str());
-            }
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(joined(copy.used_by).c_str());
-            ImGui::PopID();
-        }
-        ImGui::EndTable();
+    ImGui::TableNextColumn();
+    ImGui::TextUnformatted(copy.folder.empty() ? "bundled" : utf8(copy.folder.filename()).c_str());
+    ImGui::TableNextColumn();
+    ImGui::TextUnformatted(
+        std::format("{} {} {}", copy.commit, copy.date, copy.folder.empty() ? "" : packages::name(copy.tree)).c_str());
+    ImGui::TableNextColumn();
+    if (copy.formats == packages::Formats::Match) {
+        ImGui::TextUnformatted(formats_text(copy).c_str());
+    } else {
+        ImGui::TextColored(ERROR_COLOUR, "%s", formats_text(copy).c_str());
     }
-    if (!panel.selected || *panel.selected >= panel.copies.size()) {
-        return;
-    }
-    const packages::Copy& copy = panel.copies[*panel.selected];
+    ImGui::TableNextColumn();
+    ImGui::TextUnformatted(joined(copy.used_by).c_str());
+    ImGui::PopID();
+}
+
+// Under the table, the selected `copy`: where it is, its changes and formats,
+// and Refresh, disabled while a job runs (`running`).
+void
+draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
     ImGui::SeparatorText(copy.package.c_str());
     {
         const FontScope mono(FontRole::Mono);
@@ -103,6 +87,32 @@ draw_packages(Packages& panel) {
         ImGui::BeginDisabled(running);
         panel.refresh = ImGui::Button((label + "###Refresh").c_str());
         ImGui::EndDisabled();
+    }
+}
+
+} // namespace
+
+void
+draw_packages(Packages& panel) {
+    panel.refresh = false;
+    const bool running = panel.job.valid();
+    if (running && !panel.refreshing && panel.copies.empty()) {
+        ImGui::TextUnformatted("Listing...");
+    }
+    if (ImGui::BeginTable("##packages", COLUMNS, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
+        ImGui::TableSetupColumn("Package");
+        ImGui::TableSetupColumn("Copy");
+        ImGui::TableSetupColumn("Commit");
+        ImGui::TableSetupColumn("Formats");
+        ImGui::TableSetupColumn("Used by");
+        ImGui::TableHeadersRow();
+        for (size_t row = 0; row < panel.copies.size(); ++row) {
+            draw_row(panel, row);
+        }
+        ImGui::EndTable();
+    }
+    if (panel.selected && *panel.selected < panel.copies.size()) {
+        draw_selected(panel, panel.copies[*panel.selected], running);
     }
     if (running && panel.refreshing) {
         ImGui::TextUnformatted("Refreshing...");

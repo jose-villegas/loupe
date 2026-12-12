@@ -125,7 +125,7 @@ seconds_since(std::chrono::steady_clock::time_point since) {
 
 // The menu bar's menus; whether About was clicked.
 bool
-draw_menu_bar(FileMenu& file, EditMenu& edit, bool* console, bool* packages, bool update_ready) {
+draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_ready) {
     if (!ImGui::BeginMenuBar()) {
         return false;
     }
@@ -145,11 +145,11 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, bool* console, bool* packages, boo
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {
-        if (ImGui::MenuItemEx(CONSOLE.name, CONSOLE.icon, "Ctrl+Shift+C", *console)) {
-            *console = !*console;
+        if (ImGui::MenuItemEx(CONSOLE.name, CONSOLE.icon, "Ctrl+Shift+C", windows.console)) {
+            windows.console = !windows.console;
         }
-        if (ImGui::MenuItemEx(PACKAGES.name, PACKAGES.icon, "Ctrl+Shift+P", *packages)) {
-            *packages = !*packages;
+        if (ImGui::MenuItemEx(PACKAGES.name, PACKAGES.icon, "Ctrl+Shift+P", windows.packages)) {
+            windows.packages = !windows.packages;
         }
         ImGui::EndMenu();
     }
@@ -203,17 +203,17 @@ board_rows(const BoardList& list) {
 }
 
 bool
-draw_menu(About& about, FileMenu& file, EditMenu& edit, bool* console, bool* packages) {
+draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
     if (!ImGui::GetIO().WantTextInput && ImGui::Shortcut(CONSOLE_KEYS, ImGuiInputFlags_RouteGlobal)) {
-        *console = !*console;
+        windows.console = !windows.console;
     }
     if (!ImGui::GetIO().WantTextInput && ImGui::Shortcut(PACKAGES_KEYS, ImGuiInputFlags_RouteGlobal)) {
-        *packages = !*packages;
+        windows.packages = !windows.packages;
     }
     // Opened outside the menu bar, whose ID scope the modal is not in.
     about.check_now = false;
     about.restart = false;
-    if (draw_menu_bar(file, edit, console, packages, about.status.state == update::State::Ready)) {
+    if (draw_menu_bar(file, edit, windows, about.status.state == update::State::Ready)) {
         ImGui::OpenPopup(ABOUT.title.data());
     }
     bool changed = false;
