@@ -49,14 +49,6 @@ namespace loupe {
 
 namespace {
 
-// Whether `a` and `b` name one folder, however spelled.
-bool
-same_folder(const std::filesystem::path& a, const std::filesystem::path& b) {
-    std::error_code error;
-    return !a.empty() && !b.empty()
-           && std::filesystem::weakly_canonical(a, error) == std::filesystem::weakly_canonical(b, error);
-}
-
 constexpr const char TITLE[] = "loupe";
 // The scratch frame autana's close writes (Window::scratch_), and the suffix
 // of the engine's stdout beside it, which the log reads as ENGINE's lines.
