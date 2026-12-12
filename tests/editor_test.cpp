@@ -230,8 +230,8 @@ outliner_tree_is_built_once() {
     loupe::editor::SceneDoc doc;
     doc.objects = {object("box", "", ""), object("lid", "box", ""), object("sun", "", "light"),
                    object("knob", "lid", ""), object("stray", "gone", "")};
-    loupe::window::ProjectView project;
-    const loupe::window::Editor editor = loupe::window::editor_over(project.docs, project.edits, std::move(doc));
+    loupe::editor::Work project;
+    const loupe::window::Editor editor = loupe::window::editor_over(project, std::move(doc));
     return check(editor.roots == std::vector<size_t>{0, 2, 4} && editor.children[0] == std::vector<size_t>{1}
                      && editor.children[1] == std::vector<size_t>{3} && editor.children[2].empty()
                      && editor.sent.size() == 5,
@@ -241,8 +241,8 @@ outliner_tree_is_built_once() {
 // sync() tells the engine only what moved, and tries a failed place again.
 bool
 sync_retries_a_failed_place() {
-    loupe::window::ProjectView project;
-    loupe::window::Editor editor = loupe::window::editor_over(project.docs, project.edits, two_objects().scene);
+    loupe::editor::Work project;
+    loupe::window::Editor editor = loupe::window::editor_over(project, two_objects().scene);
     std::vector<std::string> placed;
     bool fail = false;
     const loupe::window::PlaceFn place_fn = [&](const std::string& name, const transformf_t&) {

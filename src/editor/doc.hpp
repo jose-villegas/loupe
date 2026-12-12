@@ -175,4 +175,10 @@ class EditStack {
     size_t done_ = 0; // edits_[0, done_) are applied
 };
 
+// A project's documents and the one undo history their edits share.
+struct Work {
+    Docs docs;
+    EditStack edits;
+};
+
 } // namespace loupe::editor

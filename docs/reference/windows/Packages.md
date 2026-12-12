@@ -22,7 +22,7 @@ changed files:
 | Control | Does |
 |---|---|
 | Refresh | brings the selected checkout up to its upstream, as below; the bundled autana has none |
-| Use for this project | runs the open project's tools from the selected copy and writes it to `loupe.project.toml`; one undo step (an untitled project keeps it in memory) |
+| Use for this project | on a checkout's row: runs the open project's tools from it and writes it to `loupe.project.toml`, one undo step (an untitled project keeps it in memory); the open scene opens again over it unless it has unsaved changes. The bundled row has none: a download's copy carries packs, not the tools that build them |
 
 ```mermaid
 flowchart LR

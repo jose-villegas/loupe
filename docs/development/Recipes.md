@@ -81,6 +81,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `packages_selected` | its selected row, the same way |
 | `refreshed` | what Packages' last Refresh did: `Refreshed`, or why not |
 | `project_checkout` | the checkout the open project's tools run from: `bundled`, or its folder's name; empty with no project |
+| `packages_use` | what Packages' selected row offers the open project: `use` (Use for this project), `in use`, or empty for the bundled copy or no project |
 | `boards` | the boards listed, their serials joined by a space |
 | `busy` | each listed board a command holds: its serial, who holds it and when the pool expects it free |
 | `phase` | where a live view's wait stands: `Starting`, `Autana`, `Linked`, `Reading`, `Shown`, `Ended` or `Refused` |

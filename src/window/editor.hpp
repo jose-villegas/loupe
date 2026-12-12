@@ -57,7 +57,7 @@ struct BakeCheck {
     void start(const std::filesystem::path& toml, const std::filesystem::path& folder);
 };
 
-// The open scene's documents and undo stack, the outliner's tree (each
+// The project's documents and undo stack, the outliner's tree (each
 // object's children and the roots, by index into the scene's objects), the
 // selection, the handle in use (along the object's own axes or the world's),
 // the drag in progress, what the engine was last told of each object (`sent`,
@@ -65,7 +65,7 @@ struct BakeCheck {
 // (a release ends their drag), and the last save's outcome with the bake check
 // it started. `scratch` holds the tools' logs.
 struct Editor {
-    Editor(editor::Docs& project_docs, editor::EditStack& project_edits) : docs(project_docs), edits(project_edits) {}
+    explicit Editor(editor::Work& project) : docs(project.docs), edits(project.edits) {}
 
     editor::Docs& docs;       // the project's (ProjectView), which outlive the editor
     editor::EditStack& edits; // the project's
@@ -87,11 +87,10 @@ struct Editor {
 // The editor over `scene`, its documents read into `docs` and its edits on
 // `edits`; none, with `why` set, for a pack (.apak), which has no scene file
 // to write, or when autana's tool cannot read it.
-std::optional<Editor> open_editor(const std::filesystem::path& scene, editor::Docs& docs, editor::EditStack& edits,
-                                  std::string* why);
-// The editor over `doc` as read, put in `docs`: nothing moved, the outliner's
-// tree built, its edits on `edits`.
-Editor editor_over(editor::Docs& docs, editor::EditStack& edits, editor::SceneDoc doc);
+std::optional<Editor> open_editor(const std::filesystem::path& scene, editor::Work& work, std::string* why);
+// The editor over `doc` as read, put in `work`: nothing moved, the outliner's
+// tree built, its edits on the project's stack.
+Editor editor_over(editor::Work& work, editor::SceneDoc doc);
 
 // What the menu and the keys asked of the editor this tick. Undo and redo
 // are the project's (run_window.cpp), with a scene open or none.
@@ -104,7 +103,7 @@ struct EditAsk {
 EditAsk edit_keys(Editor& editor, bool letters);
 // The project's undo, then redo, as asked; neither while `editor`, the open
 // scene's, if any, has a drag under way, which ends first.
-void undo_redo(editor::EditStack& edits, editor::Docs& docs, const Editor* editor, bool undo, bool redo);
+void undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo);
 // Applies `ask`: a save through autana's tool, which then starts the bake
 // check (bake.py list --missing) in the background.
 void apply(Editor& editor, const EditAsk& ask);

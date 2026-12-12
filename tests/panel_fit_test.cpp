@@ -445,8 +445,8 @@ main(int argc, char** argv) {
                            .baked = false,
                            .locked = "",
                            .path_source = std::nullopt});
-    loupe::window::ProjectView project;
-    loupe::window::Editor editor = loupe::window::editor_over(project.docs, project.edits, doc);
+    loupe::editor::Work project;
+    loupe::window::Editor editor = loupe::window::editor_over(project, doc);
     editor.selected = doc.objects[0].path;
 
     for (const float width : WIDTHS) {

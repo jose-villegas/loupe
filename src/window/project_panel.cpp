@@ -75,13 +75,13 @@ mark_shown(Folder& folder, const std::vector<bool>& kept) {
 // The view's assets, their texts and tree from a fresh scan.
 void
 scan_into(ProjectView& view) {
-    view.assets = project::scan(view.docs.project);
+    view.assets = project::scan(view.work.docs.project);
     view.texts.clear();
     view.texts.reserve(view.assets.size());
     for (const project::Asset& asset : view.assets) {
-        view.texts.push_back(filter_text(view.docs.project, asset));
+        view.texts.push_back(filter_text(view.work.docs.project, asset));
     }
-    view.roots = build_tree(view.docs.project, view.assets);
+    view.roots = build_tree(view.work.docs.project, view.assets);
     view.filtered_for.reset();
     view.imports.clear();
 }
@@ -171,7 +171,7 @@ draw_folder(ProjectView& view, const Folder& folder, ProjectAsk& ask) {
 void
 open_view(ProjectView& view, project::Project opened) {
     view.watcher = std::make_unique<project::Watcher>(opened.roots);
-    view.docs.project = std::move(opened);
+    view.work.docs.project = std::move(opened);
     scan_into(view);
 }
 
@@ -184,15 +184,15 @@ refresh(ProjectView& view) {
     if (std::ranges::find(view.assets, view.selected, &project::Asset::path) == view.assets.end()) {
         view.selected.clear();
     }
-    log::info(std::format("{}: {} files", view.docs.project.name, view.assets.size()));
+    log::info(std::format("{}: {} files", view.work.docs.project.name, view.assets.size()));
     return true;
 }
 
 ProjectAsk
 draw_project(ProjectView& view) {
-    ImGui::TextDisabled("%s", view.docs.project.name.c_str());
-    if (!view.docs.project.file.empty()) {
-        ImGui::SetItemTooltip("%s", utf8(view.docs.project.file).c_str());
+    ImGui::TextDisabled("%s", view.work.docs.project.name.c_str());
+    if (!view.work.docs.project.file.empty()) {
+        ImGui::SetItemTooltip("%s", utf8(view.work.docs.project.file).c_str());
     }
     filter_box(view.filter);
     apply_filter(view);

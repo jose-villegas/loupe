@@ -101,8 +101,8 @@ struct About {
     bool check_now = false, restart = false;
 };
 
-// The menu bar's Edit menu, shown when a scene file is open: what it may do
-// (`can_*`), and what was picked this tick.
+// The menu bar's Edit menu, shown with a project open: what it may do
+// (`can_*`), and what was picked this tick, from the menu or its keys.
 struct EditMenu {
     bool shown = false, can_undo = false, can_redo = false, can_save = false;
     bool undo = false, redo = false, save = false;

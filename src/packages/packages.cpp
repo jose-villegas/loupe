@@ -134,11 +134,21 @@ list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_toke
     return copies;
 }
 
+std::filesystem::path
+checkout(const Copy& copy) {
+    return copy.folder.empty() ? autana_dir() : copy.folder;
+}
+
+std::string
+checkout_label(const std::filesystem::path& folder) {
+    return folder.empty() || same_folder(folder, autana_dir()) ? "bundled" : utf8(folder.filename());
+}
+
 std::string
 row_line(const Copy& copy) {
-    const std::string folder = copy.folder.empty() ? "bundled" : utf8(copy.folder.filename());
-    return std::format("{} {} {} {} {}", copy.package, folder, copy.commit.empty() ? "-" : copy.commit,
-                       name(copy.formats), copy.folder.empty() ? "-" : name(copy.tree));
+    return std::format("{} {} {} {} {}", copy.package, checkout_label(copy.folder),
+                       copy.commit.empty() ? "-" : copy.commit, name(copy.formats),
+                       copy.folder.empty() ? "-" : name(copy.tree));
 }
 
 std::string

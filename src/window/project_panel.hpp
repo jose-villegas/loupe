@@ -42,8 +42,7 @@ struct ImportShown {
 // picked for a source several name. Made in place, never moved:
 // ImGuiTextFilter keeps pointers into its own text.
 struct ProjectView {
-    editor::Docs docs;       // the project, and the open scene's documents
-    editor::EditStack edits; // the one undo history their edits share
+    editor::Work work; // the project, the open scene's documents and their undo history
     std::vector<loupe::project::Asset> assets;
     std::vector<std::string> texts;
     std::vector<Folder> roots;

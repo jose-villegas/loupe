@@ -235,8 +235,8 @@ BakeCheck::start(const std::filesystem::path& toml, const std::filesystem::path&
 }
 
 Editor
-editor_over(editor::Docs& docs, editor::EditStack& edits, editor::SceneDoc doc) {
-    Editor editor(docs, edits);
+editor_over(editor::Work& work, editor::SceneDoc doc) {
+    Editor editor(work);
     editor.docs.scene = std::move(doc);
     const std::vector<editor::Object>& objects = editor.docs.scene.objects;
     editor.children.resize(objects.size());
@@ -253,7 +253,7 @@ editor_over(editor::Docs& docs, editor::EditStack& edits, editor::SceneDoc doc) 
 }
 
 std::optional<Editor>
-open_editor(const std::filesystem::path& scene, editor::Docs& docs, editor::EditStack& edits, std::string* why) {
+open_editor(const std::filesystem::path& scene, editor::Work& work, std::string* why) {
     if (!is_scene_file(scene)) {
         *why = "a pack has no scene file to edit; open its .scene.toml to place objects";
         return std::nullopt;
@@ -267,7 +267,7 @@ open_editor(const std::filesystem::path& scene, editor::Docs& docs, editor::Edit
     if (!doc) {
         return std::nullopt;
     }
-    Editor editor = editor_over(docs, edits, std::move(*doc));
+    Editor editor = editor_over(work, std::move(*doc));
     std::string unread;
     if (!load_paths(editor, scratch->path(), &unread)) {
         editor.status = "Paths not read: " + unread;
@@ -298,15 +298,15 @@ edit_keys(Editor& editor, bool letters) {
 }
 
 void
-undo_redo(editor::EditStack& edits, editor::Docs& docs, const Editor* editor, bool undo, bool redo) {
+undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo) {
     if (editor != nullptr && dragging(*editor)) {
         return;
     }
     if (undo) {
-        (void)edits.undo(docs);
+        (void)work.edits.undo(work.docs);
     }
     if (redo) {
-        (void)edits.redo(docs);
+        (void)work.edits.redo(work.docs);
     }
 }
 

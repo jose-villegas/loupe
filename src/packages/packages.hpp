@@ -53,6 +53,11 @@ struct Use {
 // request on `stop` ends git, and the rows it had not read say nothing of it.
 std::vector<Copy> list(const std::vector<Use>& uses, const std::filesystem::path& scratch,
                        const std::stop_token& stop = {});
+// The folder `copy`'s tools run from: its own, or autana_dir() for the bundled copy.
+std::filesystem::path checkout(const Copy& copy);
+// A checkout as the panel names it: "bundled" for an empty `folder` or
+// autana_dir(), else the folder's name.
+std::string checkout_label(const std::filesystem::path& folder);
 // `copy` as one line, for a test to read: "autana FOLDER COMMIT FORMATS TREE",
 // FOLDER the folder's name or "bundled", TREE "-" for the bundled copy.
 std::string row_line(const Copy& copy);

@@ -8,4 +8,5 @@
   check:
   - {loupe.packages_selected: ~, match: "^autana bundled [0-9a-f]+ match -$"}
   - {loupe.project_checkout: ~, eq: bundled}
+  - {loupe.packages_use: ~, eq: in use}
 - loupe.screenshot: {out: packages.png, crop: Packages}
