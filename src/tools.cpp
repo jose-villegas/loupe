@@ -258,11 +258,11 @@ stale_formats(const fs::path& tools, const fs::path& folder) {
 } // namespace
 
 FormatVersions
-format_versions(const fs::path& checkout) {
+format_versions(const fs::path& tools) {
     static const std::regex DEFINE(R"(^#define[ \t]+([A-Z0-9_]+_VERSION)[ \t]+([0-9]+)U?([ \t]|$))");
     FormatVersions found;
     std::error_code error;
-    for (fs::recursive_directory_iterator it(checkout / "launcher" / "main", error), end; !error && it != end;
+    for (fs::recursive_directory_iterator it(tools / "launcher" / "main", error), end; !error && it != end;
          it.increment(error)) {
         if (it->path().extension() != ".h") {
             continue;
