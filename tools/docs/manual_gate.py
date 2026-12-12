@@ -179,7 +179,7 @@ def candidates(arg: str, consts: dict[str, str], names: dict[str, str]) -> list[
 
 def scan_names(icons: str) -> dict[str, str]:
     """The windows icons.hpp names: each window_id(icon, "name"), and each string it spells out."""
-    names = dict(re.findall(r'constexpr auto (\w+) = window_id\([^,]+, "([^"]+)"\);', icons))
+    names = dict(re.findall(r'constexpr\s+auto\s+(\w+)\s*=\s*window_id\(\s*[^,]+,\s*"([^"]+)"\s*\);', icons))
     names.update(re.findall(r'constexpr const char (\w+)\[\] = "([^"]+)";', icons))
     return names
 
