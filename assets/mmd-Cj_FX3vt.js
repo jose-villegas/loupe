@@ -254,7 +254,7 @@ graph TB
     LoupeLoupeC_project.M_toml_file@{ shape: rectangle, label: "toml_file" }
   end
   LoupeLoupeC_log@{ shape: rectangle, label: "log" }
-  LoupeLoupeC_editor -.-> LoupeLoupeC_project.M_project
+  LoupeLoupeC_editor -.-> LoupeLoupeC_project.M_toml_file
   LoupeLoupeC_src -.-> LoupeLoupeC_project.M_project
   LoupeLoupeC_storyboard -.-> LoupeLoupeC_project.M_import_read
   LoupeLoupeC_window -.-> LoupeLoupeC_project.M_import_read
