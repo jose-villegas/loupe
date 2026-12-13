@@ -65,10 +65,10 @@ drag_to(Editor& editor, const editor::Object& object, const editor::Placement& n
 void
 end_drag(Editor& editor) {
     if (editor.drag && editor.drag->now != editor.drag->before) {
-        editor.edits.push(
+        editor.work.edits.push(
             std::make_unique<editor::Place>(editor.drag->object,
                                             editor::Move{.before = editor.drag->before, .after = editor.drag->now}),
-            editor.docs);
+            editor.work.docs);
     }
     editor.drag.reset();
 }
@@ -104,7 +104,7 @@ operation(Handle handle) {
 void
 pick(Editor& editor, const Frames& frames, const mat4f_t& clip_from_world, const FrameRect& frame, ImVec2 mouse) {
     float nearest = PICK_RADIUS_PX * PICK_RADIUS_PX;
-    for (const editor::Object& object : editor.docs.scene.objects) {
+    for (const editor::Object& object : editor.work.docs.scene.objects) {
         const std::optional<mat4f_t> parent = frames.parent_world(object.path);
         if (!parent) {
             continue;
@@ -138,7 +138,7 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
 
 void
 outliner_node(Editor& editor, size_t index) {
-    const editor::Object& object = editor.docs.scene.objects[index];
+    const editor::Object& object = editor.work.docs.scene.objects[index];
     const std::vector<size_t>& children = editor.children[index];
     ImGuiTreeNodeFlags flags =
         ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
@@ -237,8 +237,8 @@ BakeCheck::start(const std::filesystem::path& toml, const std::filesystem::path&
 Editor
 editor_over(editor::Work& work, editor::SceneDoc doc) {
     Editor editor(work);
-    editor.docs.scene = std::move(doc);
-    const std::vector<editor::Object>& objects = editor.docs.scene.objects;
+    editor.work.docs.scene = std::move(doc);
+    const std::vector<editor::Object>& objects = editor.work.docs.scene.objects;
     editor.children.resize(objects.size());
     for (size_t i = 0; i < objects.size(); i++) {
         const auto parent = std::ranges::find(objects, objects[i].parent, &editor::Object::path);
@@ -320,19 +320,19 @@ apply(Editor& editor, const EditAsk& ask) {
     editor.checking = {};
     std::string why;
     const std::filesystem::path folder = editor.scratch->path();
-    if (!editor::save_scene(editor.docs.scene, folder, &why)) {
+    if (!editor::save_scene(editor.work.docs.scene, folder, &why)) {
         editor.status = "Not saved: " + why;
         log::error(editor.status);
         return;
     }
-    editor.status = "Saved " + utf8(editor.docs.scene.toml.filename());
+    editor.status = "Saved " + utf8(editor.work.docs.scene.toml.filename());
     if (!save_paths(editor, folder, &why)) {
         // The scene is written: its bake check runs, and the paths left unsaved say why.
         editor.status += "; a camera path not saved: " + why;
         log::error(editor.status);
     }
     editor.checked.reset();
-    editor.checking.start(editor.docs.scene.toml, folder);
+    editor.checking.start(editor.work.docs.scene.toml, folder);
 }
 
 void
@@ -345,7 +345,7 @@ draw_outliner(Editor& editor) {
 void
 draw_inspector(Editor& editor) {
     collect_check(editor);
-    const editor::Object* object = editor.docs.scene.find(editor.selected);
+    const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     if (object == nullptr) {
         hint("Select an object in the outliner or the viewport");
     } else {
@@ -406,7 +406,7 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame) {
     ImGuizmo::SetRect(min.x, min.y, max.x - min.x, max.y - min.y);
     // A picked key's handle stands in for its camera's own.
     const PathHandles on_path = draw_path(editor, frames, frame, view, projection);
-    const editor::Object* object = editor.docs.scene.find(editor.selected);
+    const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     const std::optional<mat4f_t> parent = object != nullptr ? frames.parent_world(object->path) : std::nullopt;
     bool over_handles = on_path.took_click;
     if (!on_path.stands_in && object != nullptr && parent && editor::placeable(*object)) {
@@ -443,7 +443,7 @@ screen_origin(const mat4f_t& world, const mat4f_t& clip_from_world, const FrameR
 
 bool
 unsaved(const Editor& editor) {
-    return editor.docs.scene.unsaved() || paths_unsaved(editor);
+    return editor.work.docs.scene.unsaved() || paths_unsaved(editor);
 }
 
 bool
@@ -454,7 +454,7 @@ dragging(const Editor& editor) {
 bool
 sync(Editor& editor, const PlaceFn& place) {
     bool ok = true;
-    for (const editor::Object& object : editor.docs.scene.objects) {
+    for (const editor::Object& object : editor.work.docs.scene.objects) {
         const editor::Placement target = shown_placement(editor, object);
         editor::Placement& sent = editor.sent[object.path];
         if (sent == target) {

@@ -177,7 +177,7 @@ observe_packages(const window::Packages& panel, const std::optional<std::filesys
     }
     if (panel.selected && *panel.selected < panel.copies.size()) {
         seen.packages_selected = packages::row_line(panel.copies[*panel.selected]);
-        seen.packages_use = std::string(window::use_offer(panel.copies[*panel.selected], project));
+        seen.packages_use = std::string(window::name(window::use_offer(panel.copies[*panel.selected], project)));
     }
 }
 
@@ -701,6 +701,8 @@ class Window {
     void follow_checkout(const std::filesystem::path& before);
     // The checkout the open project's tools run from; none with no project open.
     std::optional<std::filesystem::path> project_tools() const;
+    // Whether the open scene's editor holds unsaved changes.
+    bool scene_unsaved() const;
     // The Edit menu as it stands: shown with a project open, its undo and redo
     // held while Packages refreshes, Save with a scene's editor not dragging.
     window::EditMenu edit_menu() const;
@@ -745,6 +747,7 @@ class Window {
     std::optional<window::ProjectView> project_;
     std::optional<Shown> shown_;
     bool leaving_ = false; // leave() waits for a recording to end
+    int scene_opens_ = 0;  // the scenes opened, for a recipe to see one opened again
     // The asset the Project panel asked to open, opened after the tick.
     std::optional<std::filesystem::path> open_asset_;
     // The viewport's dock node, which the Console splits when it opens; none before lay_out().
@@ -1007,6 +1010,8 @@ Observed
 Window::observe() const {
     Observed seen;
     seen.screen = !shown_ ? "start" : shown_->link ? "live" : "scene";
+    seen.scene_opens = scene_opens_;
+    seen.unsaved = scene_unsaved();
     seen.refusal = refusal_;
     observe_packages(packages_, project_tools(), seen);
     for (const Board& board : attach_.list.boards) {
@@ -1093,6 +1098,11 @@ Window::edit_menu() const {
             .can_save = shown_ && shown_->editor && !window::dragging(*shown_->editor)};
 }
 
+bool
+Window::scene_unsaved() const {
+    return shown_ && shown_->editor && window::unsaved(*shown_->editor);
+}
+
 std::optional<std::filesystem::path>
 Window::project_tools() const {
     return project_ ? std::optional(tool_checkout()) : std::nullopt;
@@ -1105,7 +1115,7 @@ Window::follow_checkout(const std::filesystem::path& before) {
     }
     const project::Project& project = project_->work.docs.project;
     set_tool_checkout(project::checkout(project));
-    log::info(std::format("the project {} runs its tools from {}", project.name, utf8(project::checkout(project))));
+    log::info(std::format("the project {} runs its tools from {}", project.name, utf8(tool_checkout())));
     std::string why;
     if (!project.file.empty() && !project::write_project(project, project.file, &why)) {
         log::error(why);
@@ -1113,7 +1123,7 @@ Window::follow_checkout(const std::filesystem::path& before) {
     packages_.listed = false;
     // The open scene's packs are the old checkout's: closed and opened again
     // over the new one, as Refresh does; one with unsaved changes stays.
-    if (shown_ && shown_->source && !(shown_->editor && window::unsaved(*shown_->editor))) {
+    if (shown_ && shown_->source && !scene_unsaved()) {
         const Options again = *shown_->source;
         close();
         (void)open(again);
@@ -1493,6 +1503,7 @@ Window::open_scene(const Options& options) {
     }
     gpu_.set_title(std::format("{}: {}", TITLE, frames->scene_id()));
     shown_.emplace(gpu_, std::move(frames), asked_at);
+    ++scene_opens_;
     shown_->source = options;
     if (recording) {
         shown_->editor_why = RECORDING_NO_EDITOR;

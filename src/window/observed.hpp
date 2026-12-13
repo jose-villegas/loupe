@@ -25,6 +25,9 @@ struct Observed {
     // The checkout the open project's tools run from: its folder's name, or bundled; empty with no project.
     std::string project_checkout;
     std::string packages_use; // what the selected row offers the project: "use", "in use" or nothing
+    // The scenes this window has opened, and whether the open one's editor holds unsaved changes.
+    int scene_opens = 0;
+    bool unsaved = false;
     std::vector<std::string> boards, busy;
     std::string phase;
     int frames = 0;

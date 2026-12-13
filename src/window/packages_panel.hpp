@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <future>
 #include <optional>
@@ -39,10 +40,15 @@ struct Packages {
     bool use = false;               // Use for this project was pressed on the selected row this tick
 };
 
+// What a row offers the open project: nothing (the bundled copy, or no
+// project), Use for this project (another checkout), or that its tools run
+// from it already.
+enum class UseOffer : uint8_t { None, Use, InUse };
+// Its name for a recipe: empty, "use" or "in use".
+std::string_view name(UseOffer offer);
 // What `copy`'s row offers the open project, whose tools run from `project`
-// (none with no project open): "in use" when they run from it, "use" for
-// another checkout, empty for the bundled copy or no project.
-std::string_view use_offer(const packages::Copy& copy, const std::optional<std::filesystem::path>& project);
+// (none with no project open).
+UseOffer use_offer(const packages::Copy& copy, const std::optional<std::filesystem::path>& project);
 // The panel's contents, inside its window; `project` the checkout the open
 // project's tools run from, none with no project open.
 void draw_packages(Packages& panel, const std::optional<std::filesystem::path>& project);

@@ -250,7 +250,7 @@ sync_retries_a_failed_place() {
         return !fail;
     };
     bool ok = check(loupe::window::sync(editor, place_fn) && placed.empty(), "nothing moved: nothing placed");
-    editor.edits.push(place("capybara", at(0), at(1)), editor.docs);
+    editor.work.edits.push(place("capybara", at(0), at(1)), editor.work.docs);
     fail = true;
     ok &= check(!loupe::window::sync(editor, place_fn) && placed == std::vector<std::string>{"capybara"},
                 "a failed place says so");
@@ -260,7 +260,7 @@ sync_retries_a_failed_place() {
                 "the next sync places it again");
     placed.clear();
     ok &= check(loupe::window::sync(editor, place_fn) && placed.empty(), "once placed, it is not placed again");
-    editor.edits.undo(editor.docs);
+    editor.work.edits.undo(editor.work.docs);
     ok &= check(loupe::window::sync(editor, place_fn) && placed == std::vector<std::string>{"capybara"},
                 "an undo places the object once");
     return ok;

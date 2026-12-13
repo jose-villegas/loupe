@@ -15,9 +15,6 @@ namespace {
 
 // The table's columns.
 constexpr int COLUMNS = 5;
-// use_offer()'s answers.
-constexpr std::string_view IN_USE = "in use";
-constexpr std::string_view USE = "use";
 
 std::string
 formats_text(const packages::Copy& copy) {
@@ -94,16 +91,15 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
     }
 }
 
-// Use for this project on `copy`, as use_offer() says; disabled while a job
-// runs (`running`).
+// Use for this project on `copy`, as use_offer() says; disabled while a
+// Refresh moves a checkout. A listing under way leaves it usable.
 void
-draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::filesystem::path>& project,
-         bool running) {
-    const std::string_view offer = use_offer(copy, project);
-    if (offer == IN_USE) {
+draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
+    const UseOffer offer = use_offer(copy, project);
+    if (offer == UseOffer::InUse) {
         ImGui::TextDisabled("This project's tools run from it");
-    } else if (offer == USE) {
-        ImGui::BeginDisabled(running);
+    } else if (offer == UseOffer::Use) {
+        ImGui::BeginDisabled(panel.refreshing);
         panel.use = ImGui::Button("Use for this project");
         ImGui::EndDisabled();
     }
@@ -112,14 +108,24 @@ draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::f
 } // namespace
 
 std::string_view
+name(UseOffer offer) {
+    switch (offer) {
+        case UseOffer::Use: return "use";
+        case UseOffer::InUse: return "in use";
+        case UseOffer::None: break;
+    }
+    return "";
+}
+
+UseOffer
 use_offer(const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
     if (!project) {
-        return {};
+        return UseOffer::None;
     }
     if (same_folder(packages::checkout(copy), *project)) {
-        return IN_USE;
+        return UseOffer::InUse;
     }
-    return copy.folder.empty() ? std::string_view() : USE;
+    return copy.folder.empty() ? UseOffer::None : UseOffer::Use;
 }
 
 void
@@ -144,7 +150,7 @@ draw_packages(Packages& panel, const std::optional<std::filesystem::path>& proje
     }
     if (panel.selected && *panel.selected < panel.copies.size()) {
         draw_selected(panel, panel.copies[*panel.selected], running);
-        draw_use(panel, panel.copies[*panel.selected], project, running);
+        draw_use(panel, panel.copies[*panel.selected], project);
     }
     if (running && panel.refreshing) {
         ImGui::TextUnformatted("Refreshing...");

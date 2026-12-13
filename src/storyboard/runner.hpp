@@ -74,6 +74,10 @@ class Runner final : public Script {
     Handler screenshot;
     // N ticks; or, by the wall clock, until checks hold or as long as they do.
     Handler wait;
+    // Ticks on until what the window shows is a whole tick drawn after this
+    // call. A step resumes inside a tick, after the window drew it and before
+    // it is observed, so what a step queued shows in the tick after.
+    void settle(ImGuiTestContext* ctx);
     // Ticks until `checks` hold (`until`) or as long as they do, for `seconds`.
     bool watch(ImGuiTestContext* ctx, const nlohmann::json& checks, bool until, int seconds, std::string* why);
     // Runs Loupe's autana, again until its output matches when asked to.
