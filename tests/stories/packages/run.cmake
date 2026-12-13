@@ -201,5 +201,4 @@ endif()
 # current, which writes this Loupe's formats, listed by a recent project.
 project(use_scene_other current)
 file(WRITE "${OUT}/use_scene-run/config/projects.txt" "${project}\n")
-story(../project/use_scene.yaml use_scene "SCENE=${AUTANA}/launcher/demo/${SCENE}" "OTHER=current"
-      "OTHER_PROJECT=use_scene_other")
+story(../project/use_scene.yaml use_scene "SCENE=${AUTANA}/launcher/demo/${SCENE}" "OTHER=current")

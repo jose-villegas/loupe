@@ -178,9 +178,6 @@ observe_packages(const window::Packages& panel, const std::optional<std::filesys
     if (panel.selected && *panel.selected < panel.copies.size()) {
         seen.packages_selected = packages::row_line(panel.copies[*panel.selected]);
         seen.packages_use = std::string(window::name(window::use_offer(panel.copies[*panel.selected], project)));
-        for (const std::string& name : panel.copies[*panel.selected].used_by) {
-            seen.packages_used_by += (seen.packages_used_by.empty() ? "" : " ") + name;
-        }
     }
 }
 

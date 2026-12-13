@@ -41,7 +41,8 @@ struct Packages {
 };
 
 // Runs `job` as the panel's listing, or as a Refresh with the listing after it
-// (`refreshing`).
+// (`refreshing`). A listing asked for while it runs (`listed` set false)
+// starts once it lands: the job read the uses before that change.
 void start_listing(Packages& panel, std::future<Listed> job, bool refreshing);
 // Whether a listing is asked for and no job runs.
 bool listing_due(const Packages& panel);

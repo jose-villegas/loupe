@@ -111,6 +111,7 @@ void
 start_listing(Packages& panel, std::future<Listed> job, bool refreshing) {
     panel.job = std::move(job);
     panel.refreshing = refreshing;
+    panel.listed = true;
 }
 
 bool
@@ -125,7 +126,6 @@ take_listing(Packages& panel) {
     }
     Listed got = panel.job.get();
     panel.copies = got.copies;
-    panel.listed = true;
     return got;
 }
 

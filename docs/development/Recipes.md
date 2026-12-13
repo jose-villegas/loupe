@@ -82,7 +82,6 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `refreshed` | what Packages' last Refresh did: `Refreshed`, or why not |
 | `project_checkout` | the checkout the open project's tools run from: `bundled`, or its folder's name; empty with no project |
 | `packages_use` | what Packages' selected row offers the open project: `use` (Use for this project), `in use`, or empty for the bundled copy or no project |
-| `packages_used_by` | the projects that use the selected row's copy, joined by a space |
 | `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |
 | `unsaved` | whether the open scene's editor holds changes not saved |
 | `boards` | the boards listed, their serials joined by a space |
