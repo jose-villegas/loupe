@@ -327,7 +327,12 @@ version_at_least(std::string version, const std::string& min) {
 
 std::string
 missing_tools(const fs::path& scene, bool git) {
-    return LOUPE_PINNED_TOOLS ? std::string() : refusal(missing_lines(checkout_for(scene), git, scene));
+    return missing_tools(scene, git, checkout_for(scene));
+}
+
+std::string
+missing_tools(const fs::path& scene, bool git, const fs::path& tools) {
+    return LOUPE_PINNED_TOOLS ? std::string() : refusal(missing_lines(tools, git, scene));
 }
 
 fs::path

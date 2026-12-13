@@ -19,6 +19,7 @@
 #include "pack.hpp"
 #include "paths.hpp"
 #include "process.hpp"
+#include "tools.hpp"
 
 namespace loupe {
 
@@ -195,9 +196,10 @@ entity_named(const std::string& name) {
 Frames::Frames(std::unique_ptr<State> state) : state_(std::move(state)) {}
 
 std::optional<Frames::BuiltPack>
-Frames::build(const std::filesystem::path& scene, std::string* why, const std::stop_token& stop) {
+Frames::build(const std::filesystem::path& scene, const std::filesystem::path& checkout, std::string* why,
+              const std::stop_token& stop) {
     const auto began = std::chrono::steady_clock::now();
-    std::optional<ScenePack> pack = resolve_scene(scene, why, stop);
+    std::optional<ScenePack> pack = resolve_scene(scene, checkout, why, stop);
     if (!pack) {
         return std::nullopt;
     }
@@ -207,7 +209,7 @@ Frames::build(const std::filesystem::path& scene, std::string* why, const std::s
 
 std::unique_ptr<Frames>
 Frames::open(const Options& options, std::string* why) {
-    const std::optional<BuiltPack> built = build(options.scene, why);
+    const std::optional<BuiltPack> built = build(options.scene, checkout_for(options.scene), why);
     return built ? open(options, *built, why) : nullptr;
 }
 
@@ -777,7 +779,7 @@ frames_on_path(uint32_t path_ms, uint32_t dt_ms) {
 
 std::unique_ptr<Frames>
 open_whole_path(const Options& options, std::string* why) {
-    const std::optional<Frames::BuiltPack> built = Frames::build(options.scene, why);
+    const std::optional<Frames::BuiltPack> built = Frames::build(options.scene, checkout_for(options.scene), why);
     return built ? open_whole_path(options, *built, why) : nullptr;
 }
 

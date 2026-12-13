@@ -21,6 +21,7 @@
 #include "engine/frames.hpp"
 #include "imgui.h"
 #include "scratch.hpp"
+#include "window/background_job.hpp"
 #include "window/panels.hpp"
 #include "window/path_editor.hpp"
 // After imgui.h, whose types its header uses without including it.
@@ -39,22 +40,6 @@ enum class Handle : uint8_t { Move, Rotate, Scale };
 struct Drag {
     std::string object;
     editor::Placement before, now;
-};
-
-// The bake check a save starts (bake.py list --missing), in the background.
-// Going away or starting another stops the one running.
-struct BakeCheck {
-    std::stop_source stop;
-    std::future<editor::Rebuild> result;
-
-    BakeCheck() = default;
-    BakeCheck(const BakeCheck&) = delete;
-    BakeCheck& operator=(const BakeCheck&) = delete;
-    BakeCheck(BakeCheck&&) = default;
-    BakeCheck& operator=(BakeCheck&& other) noexcept;
-    ~BakeCheck();
-    // Stops and waits for the check running, then starts one on `toml`, its log in `folder`.
-    void start(const std::filesystem::path& toml, const std::filesystem::path& folder);
 };
 
 // The project's documents and undo stack, the outliner's tree (each
@@ -78,7 +63,7 @@ struct Editor {
     std::map<std::string, editor::Placement> sent;
     std::string status;
     std::unique_ptr<Scratch> scratch;
-    BakeCheck checking;
+    BackgroundJob<editor::Rebuild> checking; // the bake check a save starts (bake.py list --missing)
     std::optional<editor::Rebuild> checked;
     PathEdit path; // the camera paths' editing
 };

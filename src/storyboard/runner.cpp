@@ -347,9 +347,9 @@ Runner::before_tick() {
 
 void
 Runner::follow_open(const Outcome& outcome) {
-    opening_ = outcome.opening;
-    if (!opening_) {
-        pending_why_ = outcome.opened && observed_.refusal.empty() ? "" : "the scene did not open, as said above";
+    opening_ = !outcome.opened;
+    if (outcome.opened) {
+        pending_why_ = *outcome.opened ? "" : "the scene did not open, as said above";
         pending_.reset();
     }
 }

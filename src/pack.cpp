@@ -38,9 +38,10 @@ stem_before(const fs::path& path, std::string_view suffix) {
                                                                  : std::string();
 }
 
-// Builds `scene_toml`'s pack `id`, one cache folder per scene file.
+// Builds `scene_toml`'s pack `id` with `checkout`'s tool, one cache folder per scene file.
 std::optional<ScenePack>
-built_pack(const fs::path& scene_toml, const std::string& id, std::string* why, const std::stop_token& stop) {
+built_pack(const fs::path& scene_toml, const std::string& id, const fs::path& checkout, std::string* why,
+           const std::stop_token& stop) {
     std::error_code error;
     const fs::path scene = fs::canonical(scene_toml, error);
     if (error) {
@@ -48,7 +49,6 @@ built_pack(const fs::path& scene_toml, const std::string& id, std::string* why, 
         return std::nullopt;
     }
     // One cache folder per scene file and checkout building it, wherever two scenes share a name.
-    const fs::path checkout = checkout_for(scene);
     const fs::path folder = pack_cache() / (id + "-" + path_tag(utf8(scene) + '\n' + utf8(checkout)));
     return build_scene_pack({.checkout = checkout, .scene = scene, .folder = folder}, id, why, stop);
 }
@@ -88,7 +88,7 @@ scene_id(const fs::path& file) {
 }
 
 std::optional<ScenePack>
-resolve_scene(const fs::path& path, std::string* why, const std::stop_token& stop) {
+resolve_scene(const fs::path& path, const fs::path& checkout, std::string* why, const std::stop_token& stop) {
     if (const std::string id = stem_before(path, PACK_SUFFIX); !id.empty()) {
         std::error_code error;
         const fs::path pack = fs::canonical(path, error);
@@ -103,11 +103,11 @@ resolve_scene(const fs::path& path, std::string* why, const std::stop_token& sto
         *why = "expected a .apak or .scene.toml file: " + utf8(path);
         return std::nullopt;
     }
-    if (std::string missing = missing_tools(path, false); !missing.empty()) {
+    if (std::string missing = missing_tools(path, false, checkout); !missing.empty()) {
         *why = std::move(missing);
         return std::nullopt;
     }
-    return built_pack(path, id, why, stop);
+    return built_pack(path, id, checkout, why, stop);
 }
 
 std::optional<fs::path>

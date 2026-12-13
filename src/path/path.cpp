@@ -155,7 +155,7 @@ frame_on_path(std::optional<int> frame, const PathTiming& timing, Stop* failed) 
 bool
 a_side(const Options& options, Side* a, Stop* failed) {
     std::string why;
-    const std::optional<ScenePack> pack = resolve_scene(options.scene, &why);
+    const std::optional<ScenePack> pack = resolve_scene(options.scene, checkout_for(options.scene), &why);
     if (!pack) {
         return stop(failed, FAILED, why);
     }

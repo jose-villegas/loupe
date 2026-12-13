@@ -84,6 +84,30 @@ constexpr const char RECORDING_NO_EDITOR[] = "a recording has no scene file to e
 // The Console's share of the viewport's height, when it opens under it.
 constexpr float CONSOLE_SHARE = 0.35F;
 
+// What a pack build brought: the scene built, and its pack or why there is none.
+struct Built {
+    std::filesystem::path scene;
+    std::optional<Frames::BuiltPack> pack;
+    std::string why;
+};
+
+// `scene`'s pack, built by `checkout`'s tool, off the window's thread; where
+// that tool misses a program, `sample`'s, by `sample_checkout`'s, when there
+// is one. A request on `stop` ends the build.
+Built
+build_scene(const std::filesystem::path& scene, const std::filesystem::path& checkout,
+            const std::filesystem::path& sample, const std::filesystem::path& sample_checkout,
+            const std::stop_token& stop) {
+    Built built{.scene = scene, .pack = std::nullopt, .why = ""};
+    built.pack = Frames::build(scene, checkout, &built.why, stop);
+    if (!built.pack && !sample.empty() && !missing_tools(scene, false, checkout).empty()) {
+        log::warn(std::format("{}\nopened the sample {} instead", built.why, utf8(sample)));
+        built.scene = sample;
+        built.pack = Frames::build(sample, sample_checkout, &built.why, stop);
+    }
+    return built;
+}
+
 // `options`' run on `scene`, whose pack is `built`, open on the first frame a
 // seek reaches so every control works from the start; null, with `why` set,
 // when it cannot be shown.
@@ -635,6 +659,13 @@ class Window {
         return opening_.has_value();
     }
 
+    // Whether the last open asked for opened, once known: at once, or when
+    // its build lands or is stopped. Each result is given once.
+    std::optional<bool>
+    take_landed() {
+        return std::exchange(landed_, std::nullopt);
+    }
+
     // Shows `reserved.board` live in place of the open scene, inside the
     // lock its token names when not empty; false, said on the start panel,
     // when it did not start.
@@ -783,23 +814,16 @@ class Window {
     window::Console console_;
     window::Packages packages_;
 
-    // A scene being opened, its pack building in open_job_: what was asked,
-    // the scene that builds (its sample, where the pack tool misses a
-    // program) and when.
+    // A scene being opened, its pack building in open_job_: what was asked, and when.
     struct Opening {
         Options options;
-        std::filesystem::path scene;
         std::chrono::steady_clock::time_point asked_at;
-    };
-
-    // What a pack build brought: the pack, or why there is none.
-    struct Built {
-        std::optional<Frames::BuiltPack> pack;
-        std::string why;
     };
 
     std::optional<Opening> opening_;
     window::BackgroundJob<Built> open_job_;
+    // Whether the last open asked for opened, once that is known (take_landed()).
+    std::optional<bool> landed_;
 
     // A scene to open again once Refresh has moved `checkout`, the checkout
     // its pack builds from: one its formats refused, or one Refresh closed.
@@ -885,7 +909,7 @@ void
 Window::tick(std::optional<window::Picture>* picture) {
     ++ticks_;
     take_open();
-    packages_.opening = opening_.has_value();
+    packages_.opening = open_job_.running();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
@@ -1022,9 +1046,9 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
         if (shown_) {
             moved = draw_viewport(*shown_, status);
         } else if (opening_) {
-            window::hint(
-                std::format("Building {}'s pack... {:.0f} s", utf8(opening_->scene.filename()), open_job_.elapsed_s())
-                    .c_str());
+            window::hint(std::format("Building {}'s pack... {:.0f} s", utf8(opening_->options.scene.filename()),
+                                     open_job_.elapsed_s())
+                             .c_str());
             if (ImGui::Button("Cancel")) {
                 stop_opening();
             }
@@ -1148,8 +1172,8 @@ Window::edit_menu() const {
         return {};
     }
     return {.shown = true,
-            .can_undo = !packages_.refreshing && !opening_ && project_->work.edits.can_undo(),
-            .can_redo = !packages_.refreshing && !opening_ && project_->work.edits.can_redo(),
+            .can_undo = !packages_.refreshing && !open_job_.running() && project_->work.edits.can_undo(),
+            .can_redo = !packages_.refreshing && !open_job_.running() && project_->work.edits.can_redo(),
             .can_save = shown_ && shown_->editor && !window::dragging(*shown_->editor)};
 }
 
@@ -1318,8 +1342,9 @@ Window::draw_console() {
 
 bool
 Window::finish() {
-    // A Refresh, listing or pack build ends its program rather than hold Loupe open.
-    packages_.job.cancel();
+    // A Refresh, listing or pack build ends its program, and is waited for, before an update restarts Loupe.
+    packages_.job.stop();
+    open_job_.stop();
     close_project();
     std::string why;
     if (restart_ && updater_ && !updater_->restart(&why)) {
@@ -1493,7 +1518,8 @@ Window::save_project_as(const std::filesystem::path& picked) {
 bool
 Window::open(const Options& options) {
     if (options.scene.filename() == project::PROJECT_FILE) {
-        return open_project(options.scene);
+        landed_ = open_project(options.scene);
+        return *landed_;
     }
     if (!project_ || !project::contains(project_->work.docs.project, options.scene)) {
         // A scripted window keeps its untitled project in memory: it writes nothing to the settings folder.
@@ -1520,6 +1546,7 @@ Window::open_scene(const Options& options) {
     if (packages_.refreshing) {
         refusal_ = std::format("{}: Packages is refreshing; open it once that is done", utf8(options.scene));
         log::error(refusal_);
+        landed_ = false;
         return false;
     }
     const auto asked_at = std::chrono::steady_clock::now();
@@ -1537,21 +1564,17 @@ Window::open_scene(const Options& options) {
         }
         return show_opened(options, std::move(frames), why, asked_at, true);
     }
-    // A scene file whose pack tool misses a program: the sample of its name, when this copy holds one.
-    std::filesystem::path scene = options.scene;
-    if (const std::filesystem::path sample = sample_for(folders_, scene);
-        !sample.empty() && utf8(scene.filename()).ends_with(SCENE_SUFFIX)) {
-        if (const std::string missing = missing_tools(scene, false); !missing.empty()) {
-            log::warn(std::format("{}\nopened the sample {} instead", missing, utf8(sample)));
-            scene = sample;
-        }
-    }
+    const std::filesystem::path& scene = options.scene;
+    // A scene file whose pack tool misses a program opens the sample of its name, when this copy holds one.
+    const std::filesystem::path sample =
+        utf8(scene.filename()).ends_with(SCENE_SUFFIX) ? sample_for(folders_, scene) : std::filesystem::path();
     log::info(std::format("building the pack of {}", utf8(scene.filename())));
-    opening_ = Opening{.options = options, .scene = scene, .asked_at = asked_at};
-    open_job_.start([scene](const std::stop_token& stop) {
-        Built built;
-        built.pack = Frames::build(scene, &built.why, stop);
-        return built;
+    opening_ = Opening{.options = options, .asked_at = asked_at};
+    landed_.reset();
+    // The checkouts are taken here, so the build reads nothing this thread sets.
+    open_job_.start([scene, checkout = checkout_for(std::filesystem::absolute(scene)), sample,
+                     sample_checkout = checkout_for(sample)](const std::stop_token& stop) {
+        return build_scene(scene, checkout, sample, sample_checkout, stop);
     });
     return true;
 }
@@ -1565,22 +1588,24 @@ Window::take_open() {
     const Opening opening = *std::exchange(opening_, std::nullopt);
     std::string why = built->why;
     std::unique_ptr<Frames> frames =
-        built->pack ? open_run(frame_options(opening.options), opening.scene, *built->pack, &why) : nullptr;
+        built->pack ? open_run(frame_options(opening.options), built->scene, *built->pack, &why) : nullptr;
     (void)show_opened(opening.options, std::move(frames), why, opening.asked_at, false);
 }
 
 void
 Window::stop_opening() {
     if (opening_) {
-        log::info(std::format("stopped opening {}", utf8(opening_->scene.filename())));
+        log::info(std::format("stopped opening {}", utf8(opening_->options.scene.filename())));
         open_job_.cancel();
         opening_.reset();
+        landed_ = false;
     }
 }
 
 bool
 Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, const std::string& why,
                     std::chrono::steady_clock::time_point asked_at, bool recording) {
+    landed_ = frames != nullptr;
     if (frames == nullptr) {
         refuse(options, why);
         return false;
@@ -1676,18 +1701,20 @@ run_window(const Options& options) {
         return false;
     }
     Window window(*gpu, options, options.ticks.has_value());
-    bool opened = options.scene.empty() || window.open(options);
-    bool landed = !window.opening();
+    std::optional<bool> opened = true;
+    if (!options.scene.empty()) {
+        (void)window.open(options);
+        opened = window.take_landed();
+    }
     for (int tick = 0; (!options.ticks || tick < *options.ticks) && !window.quit() && gpu->begin_frame();) {
         window.tick();
-        // The run's ticks are its scene's: none count while its pack builds, and the build says whether it opened.
-        if (!landed && !window.opening()) {
-            landed = true;
-            opened = opened && window.observe().refusal.empty();
+        // The run's ticks are its scene's: none count while its pack builds.
+        if (!opened) {
+            opened = window.take_landed();
         }
-        tick += landed ? 1 : 0;
+        tick += opened ? 1 : 0;
     }
-    return window.finish() && opened;
+    return window.finish() && opened.value_or(false);
 }
 
 bool
@@ -1708,7 +1735,7 @@ run_scripted(float content_scale, Script& script, const std::filesystem::path& c
         }
         Script::Outcome outcome;
         if (ask.open) {
-            outcome.opened = window.open(*ask.open);
+            (void)window.open(*ask.open);
         }
         if (ask.update_copy) {
             window.show_update(std::move(*ask.update_copy));
@@ -1720,7 +1747,7 @@ run_scripted(float content_scale, Script& script, const std::filesystem::path& c
             break;
         }
         window.tick(ask.picture ? &outcome.picture : nullptr);
-        outcome.opening = window.opening();
+        outcome.opened = window.take_landed();
         outcome.observed = window.observe();
         script.after_tick(ask, std::move(outcome));
     }

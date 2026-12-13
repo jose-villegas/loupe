@@ -165,16 +165,15 @@ outliner_node(Editor& editor, size_t index) {
 // The bake check's result, once it is in.
 void
 collect_check(Editor& editor) {
-    std::future<editor::Rebuild>& result = editor.checking.result;
-    if (result.valid() && result.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        editor.checked = result.get();
+    if (std::optional<editor::Rebuild> got = editor.checking.take()) {
+        editor.checked = std::move(got);
     }
 }
 
 // What the last save's bake check found, or that it is still asking.
 void
 draw_bake_check(const Editor& editor) {
-    if (editor.checking.result.valid()) {
+    if (editor.checking.running()) {
         hint("Asking the bakes what this re-keys...");
     } else if (editor.checked) {
         if (!editor.checked->ok) {
@@ -215,22 +214,6 @@ object_handles(Editor& editor, const editor::Object& object, const mat4f_t& pare
 }
 
 } // namespace
-
-BakeCheck&
-BakeCheck::operator=(BakeCheck&& other) noexcept {
-    stop.request_stop();
-    stop = std::move(other.stop);
-    result = std::move(other.result);
-    return *this;
-}
-
-BakeCheck::~BakeCheck() { stop.request_stop(); }
-
-void
-BakeCheck::start(const std::filesystem::path& toml, const std::filesystem::path& folder) {
-    *this = BakeCheck{};
-    result = std::async(std::launch::async, editor::rebuild, toml, folder, stop.get_token());
-}
 
 Editor
 editor_over(editor::Work& work, editor::SceneDoc doc) {
@@ -315,7 +298,7 @@ apply(Editor& editor, const EditAsk& ask) {
         return;
     }
     // A running check reads the file the save writes, and writes the log the next check opens.
-    editor.checking = {};
+    editor.checking.stop();
     std::string why;
     const std::filesystem::path folder = editor.scratch->path();
     if (!editor::save_scene(editor.work.docs.scene, folder, &why)) {
@@ -330,7 +313,9 @@ apply(Editor& editor, const EditAsk& ask) {
         log::error(editor.status);
     }
     editor.checked.reset();
-    editor.checking.start(editor.work.docs.scene.toml, folder);
+    editor.checking.start([toml = editor.work.docs.scene.toml, folder](const std::stop_token& stop) {
+        return editor::rebuild(toml, folder, stop);
+    });
 }
 
 void

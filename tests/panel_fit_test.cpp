@@ -470,7 +470,7 @@ main(int argc, char** argv) {
         debugger("debugger_saved", counts, std::nullopt);
         (void)fits("attach", width, out, [&] { loupe::window::draw_attach(attach); });
         editor.checked.reset();
-        editor.checking.result = asking.get_future();
+        editor.checking.start([asked = asking.get_future().share()](const std::stop_token&) { return asked.get(); });
         (void)fits("inspector_checking", width, out, [&] { loupe::window::draw_inspector(editor); });
         asking.set_value({.ok = true,
                           .rebake_rows = {"sponza/lightmap  scenes/sponza/sponza.toml changed: sun.direction",

@@ -40,8 +40,10 @@ std::filesystem::path found_checkout(const std::filesystem::path& file);
 bool version_at_least(std::string version, const std::string& min);
 // What the pack tool misses to build `scene`'s pack, and git too with `git`:
 // a line for each, saying how to get it; empty when nothing is missing, and
-// always in a source build.
+// always in a source build. The pack tool is the checkout `tools`',
+// checkout_for(scene) when not given.
 std::string missing_tools(const std::filesystem::path& scene, bool git);
+std::string missing_tools(const std::filesystem::path& scene, bool git, const std::filesystem::path& tools);
 // The autana checkout loupe is built against; empty in the downloads.
 std::filesystem::path autana_dir();
 // The command line that runs that autana's CLI with `args`: its own

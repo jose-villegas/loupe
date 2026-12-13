@@ -61,11 +61,11 @@ class Frames {
         double seconds = 0.0;
     };
 
-    // `scene`'s pack through resolve_scene, and the seconds that took; a
-    // request on `stop` ends the build. It runs no engine, so it may run off
-    // the thread that opens it.
-    static std::optional<BuiltPack> build(const std::filesystem::path& scene, std::string* why,
-                                          const std::stop_token& stop = {});
+    // `scene`'s pack through resolve_scene on `checkout`, and the seconds
+    // that took; a request on `stop` ends the build. It runs no engine and
+    // reads no tool checkout set since, so it may run off the thread that opens it.
+    static std::optional<BuiltPack> build(const std::filesystem::path& scene, const std::filesystem::path& checkout,
+                                          std::string* why, const std::stop_token& stop = {});
     // The scene provider on `options`' scene, built by build().
     static std::unique_ptr<Frames> open(const Options& options, std::string* why);
     // The same on `built`, a pack already built for `options`' scene.
