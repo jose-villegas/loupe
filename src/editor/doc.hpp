@@ -52,7 +52,7 @@ struct PathSource {
 // `locked` is why its transform may not be placed, as autana's scene_edit.py
 // says, empty when it may. `saved` is the placement the file holds, so a save
 // writes only the fields that moved. `path_source` is the path of the
-// timeline a director binds the object to, none for an object no director binds.
+// timeline a director binds the camera to, none for any other object.
 struct Object {
     std::string path, parent;
     std::string kind;

@@ -1,6 +1,6 @@
 # Camera paths
 
-A camera a director binds to a timeline on a `.keys.toml` shows that path when
+A camera whose director plays a `.keys.toml` timeline shows that path when
 selected: the curve the camera flies, each key's eye and look_at joined, and a
 handle on the picked point (a click near a point picks it). The Inspector
 lists the keys and edits the picked key's time, eye and look_at; Add key puts

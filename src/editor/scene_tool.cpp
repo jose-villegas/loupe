@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <cstddef>
 #include <format>
 #include <functional>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -35,6 +37,8 @@ constexpr const char* NEW_KEY = "new";
 constexpr const char* TRANSFORM = "transform";
 // The component that plays a timeline on the objects it binds.
 constexpr const char* DIRECTOR = "director";
+// The component a timeline's path is shown on.
+constexpr const char* CAMERA = "camera";
 // A timeline's file beside the scene, and the source a path is edited in.
 constexpr const char* ANIM_SUFFIX = ".anim.toml";
 constexpr const char* KEYS_SUFFIX = ".keys.toml";
@@ -78,7 +82,10 @@ timeline_source(const fs::path& toml, const std::string& timeline, std::string* 
         *why = std::format("{}: names no source", utf8(anim));
         return std::nullopt;
     }
-    if (!source->ends_with(KEYS_SUFFIX)) {
+    // autana matches the source's suffix in any case (tracks_asset.SOURCE).
+    std::string lower = *source;
+    std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (!lower.ends_with(KEYS_SUFFIX)) {
         return PathSource{.keys = {}};
     }
     return PathSource{.keys = anim.parent_path() / from_utf8(*source)};
@@ -167,9 +174,10 @@ each_item(const std::string& json, const char* list, const char* command,
 std::optional<SceneDoc>
 parse_scene(const std::string& json, const fs::path& toml, std::string* why) {
     SceneDoc doc{.toml = toml, .objects = {}};
-    // Each director's timeline and the objects it binds, which take its path.
+    // Each director's timeline and the objects it binds; the cameras among them take its path.
     std::vector<std::pair<std::string, std::vector<std::string>>> directors;
-    const auto add = [&doc, &directors](const nlohmann::json& item) {
+    std::set<std::string> cameras;
+    const auto add = [&doc, &directors, &cameras](const nlohmann::json& item) {
         const nlohmann::json& transform = item.at("transform");
         const nlohmann::json& components = item.at("components");
         const nlohmann::json& locked = item.at("locked");
@@ -186,6 +194,9 @@ parse_scene(const std::string& json, const fs::path& toml, std::string* why) {
         for (const auto& [name, fields] : components.items()) {
             object.kind += (object.kind.empty() ? "" : ", ") + name;
             object.baked |= fields.is_object() && fields.contains("bake") && fields.at("bake").get<bool>();
+            if (name == CAMERA) {
+                cameras.insert(object.path);
+            }
             if (name == DIRECTOR) {
                 std::vector<std::string> bound;
                 for (const auto& [track, target] : fields.at("bind").items()) {
@@ -206,7 +217,7 @@ parse_scene(const std::string& json, const fs::path& toml, std::string* why) {
             return std::nullopt;
         }
         for (const std::string& name : bound) {
-            if (Object* object = doc.find(name)) {
+            if (Object* object = doc.find(name); object != nullptr && cameras.contains(name)) {
                 object->path_source = source;
             }
         }
