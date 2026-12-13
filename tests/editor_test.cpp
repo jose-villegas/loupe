@@ -260,7 +260,7 @@ sync_retries_a_failed_place() {
                 "the next sync places it again");
     placed.clear();
     ok &= check(loupe::window::sync(editor, place_fn) && placed.empty(), "once placed, it is not placed again");
-    editor.work.edits.undo(editor.work.docs);
+    editor.work.undo();
     ok &= check(loupe::window::sync(editor, place_fn) && placed == std::vector<std::string>{"capybara"},
                 "an undo places the object once");
     return ok;

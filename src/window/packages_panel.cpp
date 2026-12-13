@@ -125,7 +125,7 @@ take_listing(Packages& panel) {
         return std::nullopt;
     }
     Listed got = panel.job.get();
-    panel.copies = got.copies;
+    panel.copies = std::move(got.copies);
     return got;
 }
 

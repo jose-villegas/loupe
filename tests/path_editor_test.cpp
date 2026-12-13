@@ -94,8 +94,8 @@ a_drag_is_one_edit() {
     ok &=
         check(keys_of(editor, CAMERA) == moved && editor.work.edits.can_undo() && loupe::window::paths_unsaved(editor),
               "letting go pushes one edit");
-    ok &= check(editor.work.edits.undo(editor.work.docs) && keys_of(editor, CAMERA) == walk()
-                    && !editor.work.edits.can_undo() && !loupe::window::paths_unsaved(editor),
+    ok &= check(editor.work.undo() && keys_of(editor, CAMERA) == walk() && !editor.work.edits.can_undo()
+                    && !loupe::window::paths_unsaved(editor),
                 "one undo takes the whole drag back");
     loupe::window::drag_keys(editor, CAMERA, moved);
     loupe::window::drag_keys(editor, CAMERA, walk());
@@ -133,7 +133,7 @@ keys_are_added_and_deleted() {
                     "a key is added on the curve and picked");
     ok &= check(!loupe::window::add_key(editor, 2.5F) && keys_of(editor, CAMERA).size() == 4,
                 "a second key at the same time is refused");
-    ok &= check(editor.work.edits.undo(editor.work.docs) && keys_of(editor, CAMERA) == walk(), "an add is one undo");
+    ok &= check(editor.work.undo() && keys_of(editor, CAMERA) == walk(), "an add is one undo");
     std::string why;
     editor.path.key = loupe::window::KeyPick{.index = 0, .point = loupe::editor::KeyPoint::Eye, .camera = CAMERA};
     ok &= check(!loupe::window::delete_key(editor, &why) && !why.empty() && keys_of(editor, CAMERA) == walk(),
@@ -142,8 +142,7 @@ keys_are_added_and_deleted() {
     editor.path.key = loupe::window::KeyPick{.index = 1, .point = loupe::editor::KeyPoint::Eye, .camera = CAMERA};
     ok &= check(loupe::window::delete_key(editor, &why) && keys_of(editor, CAMERA) == walk() && !editor.path.key,
                 "an added key is deleted, and the pick with it");
-    ok &=
-        check(editor.work.edits.undo(editor.work.docs) && keys_of(editor, CAMERA).size() == 4, "a delete is one undo");
+    ok &= check(editor.work.undo() && keys_of(editor, CAMERA).size() == 4, "a delete is one undo");
     return ok;
 }
 
@@ -193,7 +192,7 @@ the_engine_flies_only_an_edited_path() {
     ok &= check(sync(editor, engine) && engine.flown.empty(), "flown once per change");
     loupe::window::end_key_drag(editor);
     ok &= check(sync(editor, engine) && engine.flown.empty(), "the drag's end changes nothing the camera flies");
-    (void)editor.work.edits.undo(editor.work.docs);
+    (void)editor.work.undo();
     ok &= check(sync(editor, engine) && engine.landed == std::vector<std::string>{CAMERA},
                 "undone back to the pack's path, the camera lands on its clip");
     std::vector<CameraKey> faulty = walk();
