@@ -65,7 +65,7 @@ std::filesystem::path checkout_for(const std::filesystem::path& scene);
 // downloads (%LOCALAPPDATA%\autana\loupe\packs, $XDG_CACHE_HOME/autana/loupe/packs),
 // kept until removed by hand.
 std::filesystem::path pack_cache();
-// A format version per name: SCENE_ASSET_VERSION to 8.
+// A format version per name: SCENE_ASSET_VERSION to 9.
 using FormatVersions = std::map<std::string, long long, std::less<>>;
 // The format versions the firmware of the checkout `tools` reads, and so its pack tool writes:
 // every `#define NAME_VERSION N` in a header under its launcher/main, as

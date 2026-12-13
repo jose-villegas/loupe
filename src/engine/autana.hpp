@@ -12,6 +12,7 @@ extern "C" {
 #include "render_host.h"
 #include "scene/animator/animator.h"
 #include "scene/camera/camera.h"
+#include "scene/director/director.h"
 #include "scene/scene.h"
 #include "scene/transform/transform.h"
 #include "scene_viewer.h"

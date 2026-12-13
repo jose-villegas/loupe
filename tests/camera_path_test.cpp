@@ -4,6 +4,7 @@
 // scene_edit.py's path arguments and parses.
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,6 +14,7 @@
 #include "editor/camera_path.hpp"
 #include "editor/doc.hpp"
 #include "editor/scene_tool.hpp"
+#include "scratch.hpp"
 
 namespace {
 
@@ -241,26 +243,35 @@ tool_calls_are_scene_edits() {
     ok &= check(!loupe::editor::parse_path(R"({"keys": [{"t": 0}]})", "walk.keys.toml", &why) && !why.empty(),
                 "a key without its points is refused, saying why");
 
-    // A path with keys from current autana and a clip from the older pin.
-    const std::optional<loupe::editor::SceneDoc> scene = loupe::editor::parse_scene(
-        R"({"objects": [{"name": "tour", "parent": null, "kind": "camera", "baked": false, "locked": "a camera",)"
-        R"( "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1],)"
-        R"( "path": {"anim": "a/tour.anim.toml", "keys": "a/tour.keys.toml"}},)"
-        R"( {"name": "fly", "parent": null, "kind": "camera", "baked": false, "locked": "a camera",)"
-        R"( "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1],)"
-        R"( "path": {"anim": "a/fly.anim.toml", "keys": null, "feeds_bakes": false}},)"
-        R"( {"name": "still", "parent": null, "kind": "camera", "baked": false, "locked": "a camera",)"
-        R"( "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1], "path": null}]})",
-        "a/s.scene.toml", &why);
+    // A director's timeline beside the scene: one on a .keys.toml, one on a .glb clip.
+    const loupe::Scratch folder("camera_path_test-");
+    const auto write = [&folder](const char* name, const char* text) {
+        std::ofstream(folder.path() / name, std::ios::binary) << text;
+    };
+    write("tour.anim.toml", "source = \"tour.keys.toml\"\nanimation = \"tour\"\n");
+    write("fly.anim.toml", "source = \"fly.glb\"\nanimation = \"fly\"\n");
+    const auto object = [](const char* name, const std::string& components) {
+        return std::string(R"({"name": ")") + name
+               + R"(", "parent": null, "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0],)"
+               + R"( "scale": [1, 1, 1]}, "locked": {"transform": "a camera"}, "components": {"camera": {})"
+               + components + "}}";
+    };
+    const std::string tour_director = R"(, "director": {"timeline": "tour", "bind": {"camera": "tour"}})";
+    const std::string fly_director = R"(, "director": {"timeline": "fly", "bind": {"camera": "fly"}})";
+    const std::optional<loupe::editor::SceneDoc> scene =
+        loupe::editor::parse_scene(R"({"objects": [)" + object("tour", tour_director) + ", "
+                                       + object("fly", fly_director) + ", " + object("still", "") + "]}",
+                                   folder.path() / "s.scene.toml", &why);
     if (!scene || scene->objects.size() != 3) {
         return check(false, "the scene's JSON is read: " + why);
     }
     const std::vector<loupe::editor::Object>& objects = scene->objects;
     const std::optional<loupe::editor::PathSource>& tour = objects[0].path_source;
     const std::optional<loupe::editor::PathSource>& fly = objects[1].path_source;
-    ok &= check(tour && tour->keys == "a/tour.keys.toml", "a camera's keys path is read");
-    ok &= check(fly && fly->keys.empty(), "a camera on a .glb clip has a path with no keys file");
-    ok &= check(!objects[2].path_source, "a camera on no path has none");
+    ok &= check(tour && tour->keys == folder.path() / "tour.keys.toml",
+                "a director's timeline gives the camera it binds the timeline's keys file");
+    ok &= check(fly && fly->keys.empty(), "a timeline on a .glb clip is a path with no keys file");
+    ok &= check(!objects[2].path_source, "a camera no director binds has no path");
     return ok;
 }
 

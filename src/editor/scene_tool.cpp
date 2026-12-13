@@ -10,11 +10,13 @@
 #include <sstream>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
 
 #include "paths.hpp"
+#include "project/toml_file.hpp"
 #include "tools.hpp"
 
 namespace fs = std::filesystem;
@@ -28,6 +30,14 @@ constexpr const char* BAKE = "bake/bake.py";
 
 // set-keys' FROM for a key added since the file was read.
 constexpr const char* NEW_KEY = "new";
+
+// The component scene_edit.py places an object by, and its lock's key.
+constexpr const char* TRANSFORM = "transform";
+// The component that plays a timeline on the objects it binds.
+constexpr const char* DIRECTOR = "director";
+// A timeline's file beside the scene, and the source a path is edited in.
+constexpr const char* ANIM_SUFFIX = ".anim.toml";
+constexpr const char* KEYS_SUFFIX = ".keys.toml";
 
 // `value` as the shortest text that reads back as the same float.
 std::string
@@ -52,14 +62,26 @@ read_vector(const nlohmann::json& value) {
     return {value.at(0).get<float>(), value.at(1).get<float>(), value.at(2).get<float>()};
 }
 
-// A camera's `path` in scene_edit.py read's JSON; none for another object or a camera on no path.
+// The path a director's timeline plays, read from the .anim.toml the scene's
+// folder holds as TIMELINE.anim.toml (autana's load_scene_clip): its
+// .keys.toml source, empty for a clip from a .glb or .fbx. None, with `why`
+// set, when that file does not read or names no source.
 std::optional<PathSource>
-read_source(const nlohmann::json& item) {
-    if (!item.contains("path") || item.at("path").is_null()) {
+timeline_source(const fs::path& toml, const std::string& timeline, std::string* why) {
+    const fs::path anim = toml.parent_path() / from_utf8(timeline + ANIM_SUFFIX);
+    const std::optional<toml::table> table = project::parse_file(anim, why);
+    if (!table) {
         return std::nullopt;
     }
-    const nlohmann::json& path = item.at("path");
-    return PathSource{.keys = path.at("keys").is_null() ? fs::path() : from_utf8(path.at("keys").get<std::string>())};
+    const std::optional<std::string> source = (*table)["source"].value<std::string>();
+    if (!source) {
+        *why = std::format("{}: names no source", utf8(anim));
+        return std::nullopt;
+    }
+    if (!source->ends_with(KEYS_SUFFIX)) {
+        return PathSource{.keys = {}};
+    }
+    return PathSource{.keys = anim.parent_path() / from_utf8(*source)};
 }
 
 // A path key's set-keys argument: FROM:T:EX,EY,EZ:LX,LY,LZ, FROM the place in
@@ -145,24 +167,51 @@ each_item(const std::string& json, const char* list, const char* command,
 std::optional<SceneDoc>
 parse_scene(const std::string& json, const fs::path& toml, std::string* why) {
     SceneDoc doc{.toml = toml, .objects = {}};
-    const auto add = [&doc](const nlohmann::json& item) {
-        const auto text_or_empty = [&item](const char* key) {
-            return item.at(key).is_null() ? std::string() : item.at(key).get<std::string>();
-        };
+    // Each director's timeline and the objects it binds, which take its path.
+    std::vector<std::pair<std::string, std::vector<std::string>>> directors;
+    const auto add = [&doc, &directors](const nlohmann::json& item) {
+        const nlohmann::json& transform = item.at("transform");
+        const nlohmann::json& components = item.at("components");
+        const nlohmann::json& locked = item.at("locked");
         Object object{.path = item.at("name").get<std::string>(),
-                      .parent = text_or_empty("parent"),
-                      .kind = item.at("kind").get<std::string>(),
-                      .local = {.position = read_vector(item.at("position")),
-                                .rotation_deg = read_vector(item.at("rotation")),
-                                .scale = read_vector(item.at("scale"))},
+                      .parent = item.at("parent").is_null() ? std::string() : item.at("parent").get<std::string>(),
+                      .kind = {},
+                      .local = {.position = read_vector(transform.at("position")),
+                                .rotation_deg = read_vector(transform.at("rotation")),
+                                .scale = read_vector(transform.at("scale"))},
                       .saved = {},
-                      .baked = item.at("baked").get<bool>(),
-                      .locked = text_or_empty("locked"),
-                      .path_source = read_source(item)};
+                      .baked = false,
+                      .locked = locked.contains(TRANSFORM) ? locked.at(TRANSFORM).get<std::string>() : std::string(),
+                      .path_source = std::nullopt};
+        for (const auto& [name, fields] : components.items()) {
+            object.kind += (object.kind.empty() ? "" : ", ") + name;
+            object.baked |= fields.is_object() && fields.contains("bake") && fields.at("bake").get<bool>();
+            if (name == DIRECTOR) {
+                std::vector<std::string> bound;
+                for (const auto& [track, target] : fields.at("bind").items()) {
+                    bound.push_back(target.get<std::string>());
+                }
+                directors.emplace_back(fields.at("timeline").get<std::string>(), std::move(bound));
+            }
+        }
         object.saved = object.local;
         doc.objects.push_back(std::move(object));
     };
-    return each_item(json, "objects", "read", add, why) ? std::optional(std::move(doc)) : std::nullopt;
+    if (!each_item(json, "objects", "read", add, why)) {
+        return std::nullopt;
+    }
+    for (const auto& [timeline, bound] : directors) {
+        const std::optional<PathSource> source = timeline_source(toml, timeline, why);
+        if (!source) {
+            return std::nullopt;
+        }
+        for (const std::string& name : bound) {
+            if (Object* object = doc.find(name)) {
+                object->path_source = source;
+            }
+        }
+    }
+    return doc;
 }
 
 std::optional<SceneDoc>
@@ -177,8 +226,8 @@ save_args(const SceneDoc& doc) {
         for (const PlacementField& field : PLACEMENT_FIELDS) {
             if (object.local.*field.values != object.saved.*field.values) {
                 args.emplace_back("--set");
-                args.push_back(
-                    std::format("{}.{}={}", object.path, field.name, vector_text(object.local.*field.values)));
+                args.push_back(std::format("{}.{}.{}={}", object.path, TRANSFORM, field.name,
+                                           vector_text(object.local.*field.values)));
             }
         }
     }

@@ -28,8 +28,8 @@ refuses the scene, naming the checkout, its commit and date, and each format:
 ~/autana (autana 5fb257517 of 2026-11-02) writes packs in formats this Loupe does not read:
   - ANIM_TRACKS_VERSION 3, where this Loupe reads 4
   - LCOL_VERSION 1, where this Loupe reads 2
-  - SCENE_ASSET_VERSION 5, where this Loupe reads 8
-update that checkout, or open the scene from a checkout at autana 532d425d5
+  - SCENE_ASSET_VERSION 5, where this Loupe reads 9
+update that checkout, or open the scene from a checkout at autana 2ca5402dc
 ```
 
 A checkout newer on every format says instead to update Loupe from

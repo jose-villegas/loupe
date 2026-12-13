@@ -1,13 +1,13 @@
 # Camera paths
 
-A camera whose path is a `.keys.toml` shows that path when selected: the
-curve the camera flies, each key's eye and look_at joined, and a handle on the
-picked point (a click near a point picks it). The Inspector lists the keys and
-edits the picked key's time, eye and look_at; Add key puts one on the curve at
-the shown frame's time, and Delete key removes the picked one. A path that
-loops keeps its ends together. The scrub bar seeks to the frame at the time
-picked on the path. Free view flies the active camera by the observer's
-steering, so the path can be seen from outside.
+A camera a director binds to a timeline on a `.keys.toml` shows that path when
+selected: the curve the camera flies, each key's eye and look_at joined, and a
+handle on the picked point (a click near a point picks it). The Inspector
+lists the keys and edits the picked key's time, eye and look_at; Add key puts
+one on the curve at the shown frame's time, and Delete key removes the picked
+one. A path that loops keeps its ends together. The scrub bar seeks to the
+frame at the time picked on the path. Free view flies the active camera by the
+observer's steering, so the path can be seen from outside.
 
 While a path differs from the one the pack was built with, the camera flies
 the edited path on every frame, and lands back on its clip when the path is
