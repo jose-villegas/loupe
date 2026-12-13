@@ -13,7 +13,7 @@ namespace loupe::window {
 
 // One job at a time, which gets a stop token: what it runs ends when cancel()
 // asks, and it lands as it ends. stop() cancels it and waits for it to end,
-// dropping what it brings, as destroying or assigning over it does.
+// dropping what it brings, as destroying it does.
 //
 // start(work) runs work(stop) on its own thread, after stop(). take() gives
 // what the job brought once it has landed, none before. running() is true
@@ -26,14 +26,7 @@ template <typename T> class BackgroundJob {
     BackgroundJob& operator=(const BackgroundJob&) = delete;
     BackgroundJob(BackgroundJob&&) noexcept = default;
 
-    BackgroundJob&
-    operator=(BackgroundJob&& other) noexcept {
-        stop();
-        job_ = std::move(other.job_);
-        stop_ = std::move(other.stop_);
-        started_ = other.started_;
-        return *this;
-    }
+    BackgroundJob& operator=(BackgroundJob&&) = delete;
 
     ~BackgroundJob() { stop(); }
 

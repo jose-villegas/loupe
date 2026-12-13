@@ -1,6 +1,6 @@
 // The window's background job: what it brings is taken once it lands,
 // cancel() ends what it runs and it still lands, stop() waits for it to end
-// and drops it, and a job started or moved over one still running replaces it.
+// and drops it, and a job started over one still running replaces it.
 
 #include <atomic>
 #include <chrono>
@@ -80,11 +80,6 @@ stop_waits_and_drops() {
     job.stop();
     bool ok = check(ended.load(), "stop() returned once the job had ended");
     ok &= check(!job.running() && !job.take(), "and dropped what it brought");
-    loupe::window::BackgroundJob<int> moved;
-    moved.start([](const std::stop_token&) { return 3; });
-    job.start(until_stopped);
-    job = std::move(moved);
-    ok &= check(landed(job) == 3, "a job moved over a running one replaces it");
     return ok;
 }
 

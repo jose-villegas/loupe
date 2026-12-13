@@ -648,16 +648,10 @@ class Window {
     // Opens `options`' file: a loupe.project.toml as the project, or a scene or
     // recording in place of the open one, in the open project when it lies
     // under its roots and in an untitled project around its folder otherwise.
-    // A scene opens once its pack has built off this thread (opening()).
-    // False, said on the start panel or in the viewport, when it did not open
-    // or was refused before its build.
-    bool open(const Options& options);
-
-    // Whether a scene's pack is building for it to open.
-    bool
-    opening() const {
-        return opening_.has_value();
-    }
+    // A scene opens once its pack has built off this thread. What became of
+    // it, said on the start panel or in the viewport when it did not open,
+    // take_landed() gives.
+    void open(const Options& options);
 
     // Whether the last open asked for opened, once known: at once, or when
     // its build lands or is stopped. Each result is given once.
@@ -711,13 +705,13 @@ class Window {
     void use_project(project::Project opened);
     // Opens `options`' scene in the open project, in place of the open scene:
     // a recording at once, a scene once its pack has built off this thread
-    // (take_open()). False, said in the viewport, when it was refused.
-    bool open_scene(const Options& options);
+    // (take_open()).
+    void open_scene(const Options& options);
     // Takes the open's build once it has landed, and shows its scene.
     void take_open();
     // Shows `frames`, `options`' scene opened `asked_at`, as the open one;
     // refused for `why` when null.
-    bool show_opened(const Options& options, std::unique_ptr<Frames> frames, const std::string& why,
+    void show_opened(const Options& options, std::unique_ptr<Frames> frames, const std::string& why,
                      std::chrono::steady_clock::time_point asked_at, bool recording);
     // Stops a scene opening, so nothing opens when its build lands.
     void stop_opening();
@@ -992,7 +986,7 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
         Options options;
         options.scene = *picked;
         options.checkpoint_mb = checkpoint_mb_;
-        (void)open(options);
+        open(options);
     }
 }
 
@@ -1205,7 +1199,7 @@ Window::follow_checkout(const std::filesystem::path& before) {
     if (shown_ && shown_->source && !scene_unsaved()) {
         const Options again = *shown_->source;
         close();
-        (void)open(again);
+        open(again);
     } else if (shown_) {
         log::info("the open scene keeps the tools it opened with until it is opened again");
     }
@@ -1225,7 +1219,7 @@ Window::take_packages() {
         if (reopen_ && same_folder(reopen_->checkout, got->folder)) {
             const Options again = reopen_->options;
             reopen_.reset();
-            (void)open(again);
+            open(again);
         }
     }
     select_package();
@@ -1515,18 +1509,17 @@ Window::save_project_as(const std::filesystem::path& picked) {
     }
 }
 
-bool
+void
 Window::open(const Options& options) {
     if (options.scene.filename() == project::PROJECT_FILE) {
-        const bool opened = open_project(options.scene);
-        landed_ = opened;
-        return opened;
+        landed_ = open_project(options.scene);
+        return;
     }
     if (!project_ || !project::contains(project_->work.docs.project, options.scene)) {
         // A scripted window keeps its untitled project in memory: it writes nothing to the settings folder.
         use_project(project::untitled(scripted_ ? std::filesystem::path() : folders_.config, options.scene));
     }
-    return open_scene(options);
+    open_scene(options);
 }
 
 void
@@ -1541,20 +1534,21 @@ Window::refuse(const Options& options, const std::string& why) {
     }
 }
 
-bool
+void
 Window::open_scene(const Options& options) {
     // Git is moving a checkout: its tools wait, and Refresh opens the scene it closed when done.
     if (packages_.refreshing) {
         refusal_ = std::format("{}: Packages is refreshing; open it once that is done", utf8(options.scene));
         log::error(refusal_);
         landed_ = false;
-        return false;
+        return;
     }
     const auto asked_at = std::chrono::steady_clock::now();
     close();
     stop_opening();
     if (scratch_.path().empty()) {
-        return show_opened(options, nullptr, "cannot make a scratch folder for its frames", asked_at, false);
+        show_opened(options, nullptr, "cannot make a scratch folder for its frames", asked_at, false);
+        return;
     }
     if (utf8(options.scene.filename()).ends_with(RECORDING_SUFFIX)) {
         // Built with Loupe for its pin, so a replay waits for none.
@@ -1563,7 +1557,8 @@ Window::open_scene(const Options& options) {
         if (const auto packs = firmware_packs(copy_.id.autana_commit, firmware_dir(folders_), &why)) {
             frames = open_recording(frame_options(options), *packs, utf8(options.scene.stem()), &why);
         }
-        return show_opened(options, std::move(frames), why, asked_at, true);
+        show_opened(options, std::move(frames), why, asked_at, true);
+        return;
     }
     const std::filesystem::path& scene = options.scene;
     // A scene file whose pack tool misses a program opens the sample of its name, when this copy holds one.
@@ -1577,7 +1572,6 @@ Window::open_scene(const Options& options) {
                      sample_checkout = checkout_for(sample)](const std::stop_token& stop) {
         return build_scene(scene, checkout, sample, sample_checkout, stop);
     });
-    return true;
 }
 
 void
@@ -1594,7 +1588,7 @@ Window::take_open() {
     std::string why = built->why;
     std::unique_ptr<Frames> frames =
         built->pack ? open_run(frame_options(opening->options), built->scene, *built->pack, &why) : nullptr;
-    (void)show_opened(opening->options, std::move(frames), why, opening->asked_at, false);
+    show_opened(opening->options, std::move(frames), why, opening->asked_at, false);
 }
 
 void
@@ -1607,13 +1601,13 @@ Window::stop_opening() {
     }
 }
 
-bool
+void
 Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, const std::string& why,
                     std::chrono::steady_clock::time_point asked_at, bool recording) {
     landed_ = frames != nullptr;
     if (frames == nullptr) {
         refuse(options, why);
-        return false;
+        return;
     }
     refusal_.clear();
     reopen_.reset();
@@ -1635,7 +1629,6 @@ Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, cons
             shown_->editor.emplace(std::move(*made));
         }
     }
-    return true;
 }
 
 Options
@@ -1708,7 +1701,7 @@ run_window(const Options& options) {
     Window window(*gpu, options, options.ticks.has_value());
     std::optional<bool> opened = true;
     if (!options.scene.empty()) {
-        (void)window.open(options);
+        window.open(options);
         opened = window.take_landed();
     }
     for (int tick = 0; (!options.ticks || tick < *options.ticks) && !window.quit() && gpu->begin_frame();) {
@@ -1740,7 +1733,7 @@ run_scripted(float content_scale, Script& script, const std::filesystem::path& c
         }
         Script::Outcome outcome;
         if (ask.open) {
-            (void)window.open(*ask.open);
+            window.open(*ask.open);
         }
         if (ask.update_copy) {
             window.show_update(std::move(*ask.update_copy));
