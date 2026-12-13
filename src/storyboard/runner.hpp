@@ -94,6 +94,8 @@ class Runner final : public Script {
     // {panel: PANEL, button: left|right|middle, by: [DX, DY]}: drags from
     // PANEL's middle by DX, DY pixels, the camera's turn from here on read as its.
     Handler drag;
+    // An open holds its step until its scene's pack has built, and it opened or was refused.
+    void follow_open(const Outcome& outcome);
     // Asks the window for `request` and yields ticks until it is done; why it
     // failed, or empty when it was done.
     std::string request(ImGuiTestContext* ctx, Request request);
@@ -104,6 +106,7 @@ class Runner final : public Script {
     // Asked by a step, done by the window between ticks, and why it failed.
     std::optional<Request> pending_;
     std::string pending_why_;
+    bool opening_ = false; // the window took pending_'s open, and its scene's pack is building
     std::map<std::string, std::string> names_;
     std::string lock_token_;
     // What the last tick left on screen.

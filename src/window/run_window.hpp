@@ -34,11 +34,12 @@ class Script {
         bool done = false;
     };
 
-    // The tick asked for: whether its scene opened, whether its line reached
-    // the board, and the picture when one was asked for and read; and what
-    // the tick left on screen.
+    // The tick asked for: whether its scene opened, or was not refused
+    // before its build; whether its line reached the board, and the picture
+    // when one was asked for and read; whether a scene's pack is building for
+    // it to open; and what the tick left on screen.
     struct Outcome {
-        bool opened = true, sent = false;
+        bool opened = true, sent = false, opening = false;
         std::optional<window::Picture> picture;
         Observed observed;
     };

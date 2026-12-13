@@ -401,7 +401,7 @@ pack_cache() {
 }
 
 bool
-build_pack(const PackBuild& build, std::string* why) {
+build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop) {
     if (std::string missing = refusal(missing_lines(build.checkout, false, build.scene)); !missing.empty()) {
         *why = std::move(missing);
         return false;
@@ -421,7 +421,7 @@ build_pack(const PackBuild& build, std::string* why) {
     if (!build.scene.empty()) {
         line.push_back(utf8(build.scene));
     }
-    if (!run(python_for(build.checkout), line, log)) {
+    if (!run(python_for(build.checkout), line, log, stop)) {
         *why = "build_pack.py failed:\n" + read_text(log);
         return false;
     }
@@ -429,10 +429,10 @@ build_pack(const PackBuild& build, std::string* why) {
 }
 
 std::optional<std::string>
-pack_of(const PackBuild& build, const std::string& entry, std::string* why) {
+pack_of(const PackBuild& build, const std::string& entry, std::string* why, const std::stop_token& stop) {
     const fs::path script = build.checkout / "launcher" / "tools" / "r3d" / "build_pack.py";
     const fs::path log = build.folder / "pack_of.log";
-    if (!run(python_for(build.checkout), {utf8(script), "--pack-of", entry, utf8(build.scene)}, log)) {
+    if (!run(python_for(build.checkout), {utf8(script), "--pack-of", entry, utf8(build.scene)}, log, stop)) {
         *why = "build_pack.py --pack-of failed:\n" + read_text(log);
         return std::nullopt;
     }

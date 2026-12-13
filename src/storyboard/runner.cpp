@@ -331,7 +331,9 @@ Runner::before_tick() {
     ask.done = !ok_ || (ImGuiTestEngine_IsTestQueueEmpty(engine_) && !ImGuiTestEngine_GetIO(engine_).IsRunningTests);
     if (pending_) {
         if (const Options* open = std::get_if<Options>(&*pending_)) {
-            ask.open = *open;
+            if (!opening_) {
+                ask.open = *open;
+            }
         } else if (const update::Copy* copy = std::get_if<update::Copy>(&*pending_)) {
             ask.update_copy = *copy;
         } else if (const Line* line = std::get_if<Line>(&*pending_)) {
@@ -343,15 +345,23 @@ Runner::before_tick() {
     return ask;
 }
 
+void
+Runner::follow_open(const Outcome& outcome) {
+    opening_ = outcome.opening;
+    if (!opening_) {
+        pending_why_ = outcome.opened && observed_.refusal.empty() ? "" : "the scene did not open, as said above";
+        pending_.reset();
+    }
+}
+
 // A step's request is done by the tick after the one it was made in, which
 // `asked` carries: a step runs inside a tick, after that tick's ask was taken.
 void
 Runner::after_tick(const Ask& asked, Outcome outcome) {
     ImGuiTestEngine_PostSwap(engine_);
     observed_ = std::move(outcome.observed);
-    if (asked.open) {
-        pending_why_ = outcome.opened ? "" : "the scene did not open, as said above";
-        pending_.reset();
+    if (asked.open || opening_) {
+        follow_open(outcome);
         return;
     }
     if (asked.update_copy) {

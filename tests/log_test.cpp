@@ -4,7 +4,8 @@
 // file from the lines kept so far, the last run's file set aside; a level is
 // read from a program's words; a tail reads a growing file by whole lines and
 // starts over when the file does; what stderr is written while captured
-// reaches the sink; and the Console's lines are what the sink gave it.
+// reaches the sink; the Console's lines are what the sink gave it; and two
+// threads writing at once each keep their lines whole and in their order.
 #include <cstdio>
 #include <filesystem>
 #include <format>
@@ -12,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "checks.hpp"
@@ -215,6 +217,37 @@ console_shows_the_sinks_lines() {
 
 } // namespace
 
+// Two threads writing to one sink, as a pack build's lines come while the window logs its own.
+bool
+two_threads_write_whole_lines() {
+    constexpr int LINES = 2000;
+    Sink sink(size_t{2} * LINES);
+    const auto write = [&](const std::string& source) {
+        for (int i = 0; i < LINES; i++) {
+            sink.write(Level::Info, source, std::format("{} {}", source, i));
+        }
+    };
+    {
+        const std::jthread build(write, "build");
+        write("window");
+    }
+    int next_build = 0;
+    int next_window = 0;
+    bool whole = true;
+    uint64_t seq = 0;
+    bool numbered = true;
+    sink.read_since(0, [&](const Line& line) {
+        int& next = line.source == "build" ? next_build : next_window;
+        whole &= line.text == std::format("{} {}", line.source, next);
+        next++;
+        numbered &= line.seq == ++seq;
+    });
+    bool ok = check(next_build == LINES && next_window == LINES, "every line from both threads kept");
+    ok &= check(whole, "each thread's lines whole and in its order");
+    ok &= check(numbered, "one order across both, numbered without a gap");
+    return ok;
+}
+
 int
 main(int argc, char** argv) {
     const std::optional<fs::path> dir = loupe::test::out_dir(argc, argv, TEST);
@@ -230,5 +263,6 @@ main(int argc, char** argv) {
     ok &= tail_reads_whole_lines(out);
     ok &= stderr_reaches_the_sink();
     ok &= console_shows_the_sinks_lines();
+    ok &= two_threads_write_whole_lines();
     return ok ? 0 : 1;
 }

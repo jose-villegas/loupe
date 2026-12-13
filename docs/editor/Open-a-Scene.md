@@ -11,6 +11,11 @@ picked there opens in a [project](Projects.md) around its folder, with the
 scene's own defaults. The Frame debugger's **Scenes** goes back to the panel,
 ending a live board first ([View a board](../board/View-a-Board.md)).
 
+A `.scene.toml`'s pack builds while the window goes on: the Viewport says how
+long it has run, and **Cancel** ends the build. A scene asked for meanwhile
+takes its place. Packages' Refresh and Use for this project, and undo, wait for
+the build to end.
+
 ## A checkout of another autana
 
 A `.scene.toml` opens through the pack its project's autana checkout builds

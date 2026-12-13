@@ -9,13 +9,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <future>
+#include <functional>
 #include <optional>
 #include <stop_token>
 #include <string>
 #include <vector>
 
 #include "packages/packages.hpp"
+#include "window/background_job.hpp"
 
 namespace loupe::window {
 
@@ -31,9 +32,9 @@ struct Packages {
     bool open = false;
     std::vector<packages::Copy> copies;
     bool listed = false;            // the rows are listed, or being listed; false asks for a listing
-    std::future<Listed> job;        // valid while a listing or a Refresh runs, off the window's thread
+    BackgroundJob<Listed> job;      // a listing or a Refresh, off the window's thread
     bool refreshing = false;        // `job` is a Refresh
-    std::stop_source stop;          // ends the job's git when Loupe closes
+    bool opening = false;           // a scene's pack builds on the tools Refresh and Use would change
     std::string refreshed;          // what the last Refresh did, or why it did not
     std::optional<size_t> selected; // the row the details show
     bool refresh = false;           // Refresh was pressed on the selected row this tick
@@ -43,7 +44,7 @@ struct Packages {
 // Runs `job` as the panel's listing, or as a Refresh with the listing after it
 // (`refreshing`). A listing asked for while it runs (`listed` set false)
 // starts once it lands: the job read the uses before that change.
-void start_listing(Packages& panel, std::future<Listed> job, bool refreshing);
+void start_listing(Packages& panel, std::function<Listed(std::stop_token)> work, bool refreshing);
 // Whether a listing is asked for and no job runs.
 bool listing_due(const Packages& panel);
 // The job's result once it has landed, its rows now the panel's; none while
