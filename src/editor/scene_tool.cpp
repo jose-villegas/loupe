@@ -169,58 +169,79 @@ each_item(const std::string& json, const char* list, const char* command,
     return true;
 }
 
+// A director's timeline and the objects it binds.
+struct Director {
+    std::string timeline;
+    std::vector<std::string> bound;
+};
+
+// What scene_edit.py read's objects say beyond each one:
+// the directors, and which objects are cameras.
+struct Roles {
+    std::vector<Director> directors;
+    std::set<std::string> cameras;
+};
+
+// One object of scene_edit.py read's JSON, its components noted in `roles`.
+Object
+read_object(const nlohmann::json& item, Roles& roles) {
+    const nlohmann::json& transform = item.at("transform");
+    const nlohmann::json& locked = item.at("locked");
+    Object object{.path = item.at("name").get<std::string>(),
+                  .parent = item.at("parent").is_null() ? std::string() : item.at("parent").get<std::string>(),
+                  .kind = {},
+                  .local = {.position = read_vector(transform.at("position")),
+                            .rotation_deg = read_vector(transform.at("rotation")),
+                            .scale = read_vector(transform.at("scale"))},
+                  .saved = {},
+                  .baked = false,
+                  .locked = locked.contains(TRANSFORM) ? locked.at(TRANSFORM).get<std::string>() : std::string(),
+                  .path_source = std::nullopt};
+    for (const auto& [name, fields] : item.at("components").items()) {
+        object.kind += (object.kind.empty() ? "" : ", ") + name;
+        object.baked |= fields.is_object() && fields.contains("bake") && fields.at("bake").get<bool>();
+        if (name == CAMERA) {
+            roles.cameras.insert(object.path);
+        }
+        if (name == DIRECTOR) {
+            Director director{.timeline = fields.at("timeline").get<std::string>(), .bound = {}};
+            for (const auto& [track, target] : fields.at("bind").items()) {
+                director.bound.push_back(target.get<std::string>());
+            }
+            roles.directors.push_back(std::move(director));
+        }
+    }
+    object.saved = object.local;
+    return object;
+}
+
+// Gives each camera a director binds the path of that director's timeline;
+// false, with `why` set, when a timeline does not read.
+bool
+bind_paths(SceneDoc& doc, const Roles& roles, std::string* why) {
+    for (const Director& director : roles.directors) {
+        const std::optional<PathSource> source = timeline_source(doc.toml, director.timeline, why);
+        if (!source) {
+            return false;
+        }
+        for (const std::string& name : director.bound) {
+            if (Object* object = doc.find(name); object != nullptr && roles.cameras.contains(name)) {
+                object->path_source = source;
+            }
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 std::optional<SceneDoc>
 parse_scene(const std::string& json, const fs::path& toml, std::string* why) {
     SceneDoc doc{.toml = toml, .objects = {}};
-    // Each director's timeline and the objects it binds; the cameras among them take its path.
-    std::vector<std::pair<std::string, std::vector<std::string>>> directors;
-    std::set<std::string> cameras;
-    const auto add = [&doc, &directors, &cameras](const nlohmann::json& item) {
-        const nlohmann::json& transform = item.at("transform");
-        const nlohmann::json& components = item.at("components");
-        const nlohmann::json& locked = item.at("locked");
-        Object object{.path = item.at("name").get<std::string>(),
-                      .parent = item.at("parent").is_null() ? std::string() : item.at("parent").get<std::string>(),
-                      .kind = {},
-                      .local = {.position = read_vector(transform.at("position")),
-                                .rotation_deg = read_vector(transform.at("rotation")),
-                                .scale = read_vector(transform.at("scale"))},
-                      .saved = {},
-                      .baked = false,
-                      .locked = locked.contains(TRANSFORM) ? locked.at(TRANSFORM).get<std::string>() : std::string(),
-                      .path_source = std::nullopt};
-        for (const auto& [name, fields] : components.items()) {
-            object.kind += (object.kind.empty() ? "" : ", ") + name;
-            object.baked |= fields.is_object() && fields.contains("bake") && fields.at("bake").get<bool>();
-            if (name == CAMERA) {
-                cameras.insert(object.path);
-            }
-            if (name == DIRECTOR) {
-                std::vector<std::string> bound;
-                for (const auto& [track, target] : fields.at("bind").items()) {
-                    bound.push_back(target.get<std::string>());
-                }
-                directors.emplace_back(fields.at("timeline").get<std::string>(), std::move(bound));
-            }
-        }
-        object.saved = object.local;
-        doc.objects.push_back(std::move(object));
-    };
-    if (!each_item(json, "objects", "read", add, why)) {
+    Roles roles;
+    const auto add = [&doc, &roles](const nlohmann::json& item) { doc.objects.push_back(read_object(item, roles)); };
+    if (!each_item(json, "objects", "read", add, why) || !bind_paths(doc, roles, why)) {
         return std::nullopt;
-    }
-    for (const auto& [timeline, bound] : directors) {
-        const std::optional<PathSource> source = timeline_source(toml, timeline, why);
-        if (!source) {
-            return std::nullopt;
-        }
-        for (const std::string& name : bound) {
-            if (Object* object = doc.find(name); object != nullptr && cameras.contains(name)) {
-                object->path_source = source;
-            }
-        }
     }
     return doc;
 }
