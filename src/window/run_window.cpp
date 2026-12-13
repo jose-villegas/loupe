@@ -1518,8 +1518,9 @@ Window::save_project_as(const std::filesystem::path& picked) {
 bool
 Window::open(const Options& options) {
     if (options.scene.filename() == project::PROJECT_FILE) {
-        landed_ = open_project(options.scene);
-        return *landed_;
+        const bool opened = open_project(options.scene);
+        landed_ = opened;
+        return opened;
     }
     if (!project_ || !project::contains(project_->work.docs.project, options.scene)) {
         // A scripted window keeps its untitled project in memory: it writes nothing to the settings folder.
@@ -1582,14 +1583,18 @@ Window::open_scene(const Options& options) {
 void
 Window::take_open() {
     std::optional<Built> built = open_job_.take();
-    if (!built || !opening_) {
+    if (!built) {
         return;
     }
-    const Opening opening = *std::exchange(opening_, std::nullopt);
+    // None for a build stopped before it landed.
+    const std::optional<Opening> opening = std::exchange(opening_, std::nullopt);
+    if (!opening) {
+        return;
+    }
     std::string why = built->why;
     std::unique_ptr<Frames> frames =
-        built->pack ? open_run(frame_options(opening.options), built->scene, *built->pack, &why) : nullptr;
-    (void)show_opened(opening.options, std::move(frames), why, opening.asked_at, false);
+        built->pack ? open_run(frame_options(opening->options), built->scene, *built->pack, &why) : nullptr;
+    (void)show_opened(opening->options, std::move(frames), why, opening->asked_at, false);
 }
 
 void
