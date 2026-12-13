@@ -36,6 +36,8 @@
   check:
   - {loupe.unsaved: ~, eq: false}
   - {loupe.scene_opens: ~, eq: 1}
+- name: Packages listed again, the scene's project back off ${OTHER}
+  loupe.wait: {until: [{loupe.packages_used_by: ~, eq: "${OTHER_PROJECT}"}], timeout_s: 30}
 - name: Use on the saved scene, which opens again over ${OTHER}
   loupe.click: "//Packages/###Use for this project"
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}, {loupe.screen: ~, eq: scene}], timeout_s: 600}

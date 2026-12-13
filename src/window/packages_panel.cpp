@@ -107,14 +107,32 @@ draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::f
 
 } // namespace
 
+void
+start_listing(Packages& panel, std::future<Listed> job, bool refreshing) {
+    panel.job = std::move(job);
+    panel.refreshing = refreshing;
+}
+
+bool
+listing_due(const Packages& panel) {
+    return !panel.listed && !panel.job.valid();
+}
+
+std::optional<Listed>
+take_listing(Packages& panel) {
+    if (!panel.job.valid() || panel.job.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+        return std::nullopt;
+    }
+    Listed got = panel.job.get();
+    panel.copies = got.copies;
+    panel.listed = true;
+    return got;
+}
+
 std::string_view
 name(UseOffer offer) {
-    switch (offer) {
-        case UseOffer::Use: return "use";
-        case UseOffer::InUse: return "in use";
-        case UseOffer::None: break;
-    }
-    return "";
+    static constexpr std::string_view NAMES[] = {"", "use", "in use"};
+    return NAMES[static_cast<size_t>(offer)];
 }
 
 UseOffer

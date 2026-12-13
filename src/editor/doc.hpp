@@ -179,6 +179,22 @@ class EditStack {
 struct Work {
     Docs docs;
     EditStack edits;
+
+    // EditStack's push, undo and redo on these documents.
+    void
+    push(std::unique_ptr<Edit> edit) {
+        edits.push(std::move(edit), docs);
+    }
+
+    bool
+    undo() {
+        return edits.undo(docs);
+    }
+
+    bool
+    redo() {
+        return edits.redo(docs);
+    }
 };
 
 } // namespace loupe::editor

@@ -30,7 +30,7 @@ struct Listed {
 struct Packages {
     bool open = false;
     std::vector<packages::Copy> copies;
-    bool listed = false;            // `copies` is current; false lists them again
+    bool listed = false;            // the rows are listed, or being listed; false asks for a listing
     std::future<Listed> job;        // valid while a listing or a Refresh runs, off the window's thread
     bool refreshing = false;        // `job` is a Refresh
     std::stop_source stop;          // ends the job's git when Loupe closes
@@ -39,6 +39,15 @@ struct Packages {
     bool refresh = false;           // Refresh was pressed on the selected row this tick
     bool use = false;               // Use for this project was pressed on the selected row this tick
 };
+
+// Runs `job` as the panel's listing, or as a Refresh with the listing after it
+// (`refreshing`).
+void start_listing(Packages& panel, std::future<Listed> job, bool refreshing);
+// Whether a listing is asked for and no job runs.
+bool listing_due(const Packages& panel);
+// The job's result once it has landed, its rows now the panel's; none while
+// it runs or with none running.
+std::optional<Listed> take_listing(Packages& panel);
 
 // What a row offers the open project: nothing (the bundled copy, or no
 // project), Use for this project (another checkout), or that its tools run

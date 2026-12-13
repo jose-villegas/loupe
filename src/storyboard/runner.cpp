@@ -50,7 +50,7 @@ constexpr int AUTANA_UNTIL_S = 60;
 constexpr auto AUTANA_AGAIN = std::chrono::seconds(1);
 // Ticks from a step's end to a whole tick drawn after it (Runner::settle()):
 // the rest of the tick it resumed in, then the next.
-constexpr int SETTLED_TICKS = 2;
+constexpr int OBSERVE_LAG_TICKS = 2;
 constexpr const char CLIPBOARD[] = "loupe.clipboard";
 // About on the copy whose settings folder it names, as a main build would show it.
 constexpr const char UPDATE_COPY[] = "loupe.update_copy";
@@ -480,7 +480,7 @@ Runner::wait(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
 
 void
 Runner::settle(ImGuiTestContext* ctx) {
-    ctx->Yield(SETTLED_TICKS);
+    ctx->Yield(OBSERVE_LAG_TICKS);
 }
 
 bool

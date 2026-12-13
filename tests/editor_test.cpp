@@ -250,7 +250,7 @@ sync_retries_a_failed_place() {
         return !fail;
     };
     bool ok = check(loupe::window::sync(editor, place_fn) && placed.empty(), "nothing moved: nothing placed");
-    editor.work.edits.push(place("capybara", at(0), at(1)), editor.work.docs);
+    editor.work.push(place("capybara", at(0), at(1)));
     fail = true;
     ok &= check(!loupe::window::sync(editor, place_fn) && placed == std::vector<std::string>{"capybara"},
                 "a failed place says so");

@@ -24,7 +24,8 @@ struct Observed {
     std::string packages_selected, refreshed;
     // The checkout the open project's tools run from: its folder's name, or bundled; empty with no project.
     std::string project_checkout;
-    std::string packages_use; // what the selected row offers the project: "use", "in use" or nothing
+    std::string packages_use;     // what the selected row offers the project: "use", "in use" or nothing
+    std::string packages_used_by; // the projects that use the selected row's copy, joined by a space
     // The scenes this window has opened, and whether the open one's editor holds unsaved changes.
     int scene_opens = 0;
     bool unsaved = false;

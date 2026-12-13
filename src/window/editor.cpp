@@ -65,10 +65,8 @@ drag_to(Editor& editor, const editor::Object& object, const editor::Placement& n
 void
 end_drag(Editor& editor) {
     if (editor.drag && editor.drag->now != editor.drag->before) {
-        editor.work.edits.push(
-            std::make_unique<editor::Place>(editor.drag->object,
-                                            editor::Move{.before = editor.drag->before, .after = editor.drag->now}),
-            editor.work.docs);
+        editor.work.push(std::make_unique<editor::Place>(
+            editor.drag->object, editor::Move{.before = editor.drag->before, .after = editor.drag->now}));
     }
     editor.drag.reset();
 }
@@ -303,10 +301,10 @@ undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo) {
         return;
     }
     if (undo) {
-        (void)work.edits.undo(work.docs);
+        (void)work.undo();
     }
     if (redo) {
-        (void)work.edits.redo(work.docs);
+        (void)work.redo();
     }
 }
 

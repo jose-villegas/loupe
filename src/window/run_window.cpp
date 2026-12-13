@@ -178,6 +178,9 @@ observe_packages(const window::Packages& panel, const std::optional<std::filesys
     if (panel.selected && *panel.selected < panel.copies.size()) {
         seen.packages_selected = packages::row_line(panel.copies[*panel.selected]);
         seen.packages_use = std::string(window::name(window::use_offer(panel.copies[*panel.selected], project)));
+        for (const std::string& name : panel.copies[*panel.selected].used_by) {
+            seen.packages_used_by += (seen.packages_used_by.empty() ? "" : " ") + name;
+        }
     }
 }
 
@@ -1083,7 +1086,7 @@ Window::push_edit(std::unique_ptr<editor::Edit> edit) {
         return;
     }
     const std::filesystem::path before = project_->work.docs.project.autana;
-    project_->work.edits.push(std::move(edit), project_->work.docs);
+    project_->work.push(std::move(edit));
     follow_checkout(before);
 }
 
@@ -1134,18 +1137,16 @@ Window::follow_checkout(const std::filesystem::path& before) {
 
 void
 Window::take_packages() {
-    if (!packages_.job.valid() || packages_.job.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+    std::optional<window::Listed> got = window::take_listing(packages_);
+    if (!got) {
         return;
     }
-    window::Listed got = packages_.job.get();
-    packages_.copies = std::move(got.copies);
-    packages_.listed = true;
     if (packages_.refreshing) {
         packages_.refreshing = false;
-        packages_.refreshed = got.refreshed;
-        (got.moved ? log::info : log::error)(got.refreshed);
+        packages_.refreshed = got->refreshed;
+        (got->moved ? log::info : log::error)(got->refreshed);
         // Moved or not, the scene Refresh closed opens again; one its formats refused is refused again.
-        if (reopen_ && same_folder(reopen_->checkout, got.folder)) {
+        if (reopen_ && same_folder(reopen_->checkout, got->folder)) {
             const Options again = reopen_->options;
             reopen_.reset();
             (void)open(again);
@@ -1174,13 +1175,16 @@ Window::draw_packages() {
         packages_.listed = false;
         return;
     }
-    if (!packages_.listed && !packages_.job.valid()) {
-        packages_.job = std::async(std::launch::async, [uses = package_uses(), scratch = scratch_.path() / "packages",
-                                                        stop = packages_.stop.get_token()] {
-            window::Listed got;
-            got.copies = packages::list(uses, scratch, stop);
-            return got;
-        });
+    if (window::listing_due(packages_)) {
+        window::start_listing(packages_,
+                              std::async(std::launch::async,
+                                         [uses = package_uses(), scratch = scratch_.path() / "packages",
+                                          stop = packages_.stop.get_token()] {
+                                             window::Listed got;
+                                             got.copies = packages::list(uses, scratch, stop);
+                                             return got;
+                                         }),
+                              false);
     }
     ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(window::PACKAGES.title.data(), &packages_.open)) {
@@ -1226,15 +1230,17 @@ Window::refresh_package(const packages::Copy& copy) {
         reopen_ = Reopen{.options = *source, .checkout = copy.folder};
         close();
     }
-    packages_.refreshing = true;
-    packages_.job = std::async(std::launch::async, [copy, uses = package_uses(), scratch = scratch_.path() / "packages",
-                                                    stop = packages_.stop.get_token()] {
-        window::Listed got;
-        got.folder = copy.folder;
-        got.moved = packages::refresh(copy, scratch, &got.refreshed, stop);
-        got.copies = packages::list(uses, scratch, stop);
-        return got;
-    });
+    window::start_listing(packages_,
+                          std::async(std::launch::async,
+                                     [copy, uses = package_uses(), scratch = scratch_.path() / "packages",
+                                      stop = packages_.stop.get_token()] {
+                                         window::Listed got;
+                                         got.folder = copy.folder;
+                                         got.moved = packages::refresh(copy, scratch, &got.refreshed, stop);
+                                         got.copies = packages::list(uses, scratch, stop);
+                                         return got;
+                                     }),
+                          true);
 }
 
 void

@@ -53,9 +53,8 @@ pick_on(const Editor& editor, const std::string& camera, size_t count) {
 // Pushes `after` as `camera`'s keys in one SetKeys.
 void
 set_keys(Editor& editor, const std::string& camera, std::vector<CameraKey> after) {
-    editor.work.edits.push(
-        std::make_unique<editor::SetKeys>(camera, editor.work.docs.paths.at(camera).keys, std::move(after)),
-        editor.work.docs);
+    editor.work.push(
+        std::make_unique<editor::SetKeys>(camera, editor.work.docs.paths.at(camera).keys, std::move(after)));
 }
 
 editor::Point&
@@ -316,8 +315,7 @@ void
 end_key_drag(Editor& editor) {
     std::optional<KeyDrag>& drag = editor.path.drag;
     if (drag && drag->now != drag->before) {
-        editor.work.edits.push(std::make_unique<editor::SetKeys>(drag->camera, drag->before, drag->now),
-                               editor.work.docs);
+        editor.work.push(std::make_unique<editor::SetKeys>(drag->camera, drag->before, drag->now));
     }
     drag.reset();
 }
