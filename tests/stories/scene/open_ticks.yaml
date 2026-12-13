@@ -1,0 +1,22 @@
+# ${SCENE}, a scene file under autana's demo folder, opened from the demo
+# project's Project panel while its pack builds: the window keeps drawing
+# through the build, Cancel ends it, and opened again it shows. run.cmake runs
+# it on water, whose build is short.
+- name: The demo project
+  loupe.open: ../demo_project/loupe.project.toml
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE} asked to open from the panel
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- name: Its pack building
+  loupe.wait: {until: [{loupe.opening: ~, eq: true}], timeout_s: 10}
+- loupe.keep: {TICKS: ticks}
+- name: The window ticking on through the build
+  loupe.wait: {while: [{loupe.opening: ~, eq: true}], for_s: 2}
+  check: [{loupe.ticks: ~, ne: "${TICKS}"}, {loupe.screen: ~, eq: start}]
+- name: Cancel ends the build, and nothing opens
+  loupe.click: //Viewport/Cancel
+  check: [{loupe.opening: ~, eq: false}, {loupe.scene_opens: ~, eq: 0}]
+- name: ${SCENE} asked again, and shown once built
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 300}
+  check: [{loupe.refusal: ~, eq: ""}, {loupe.opening: ~, eq: false}, {loupe.scene_opens: ~, eq: 1}]

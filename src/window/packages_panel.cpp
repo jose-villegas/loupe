@@ -65,7 +65,7 @@ draw_row(Packages& panel, size_t row) {
 }
 
 // Under the table, the selected `copy`: where it is, its changes and formats,
-// and Refresh, disabled while a job runs (`running`).
+// and Refresh, disabled while a job runs or a scene opens (`running`).
 void
 draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
     ImGui::SeparatorText(copy.package.c_str());
@@ -99,7 +99,7 @@ draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::f
     if (offer == UseOffer::InUse) {
         ImGui::TextDisabled("This project's tools run from it");
     } else if (offer == UseOffer::Use) {
-        ImGui::BeginDisabled(panel.refreshing);
+        ImGui::BeginDisabled(panel.refreshing || panel.opening);
         panel.use = ImGui::Button("Use for this project");
         ImGui::EndDisabled();
     }
@@ -108,24 +108,23 @@ draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::f
 } // namespace
 
 void
-start_listing(Packages& panel, std::future<Listed> job, bool refreshing) {
-    panel.job = std::move(job);
+start_listing(Packages& panel, std::function<Listed(std::stop_token)> work, bool refreshing) {
+    panel.job.start(std::move(work));
     panel.refreshing = refreshing;
     panel.listed = true;
 }
 
 bool
 listing_due(const Packages& panel) {
-    return !panel.listed && !panel.job.valid();
+    return !panel.listed && !panel.job.running();
 }
 
 std::optional<Listed>
 take_listing(Packages& panel) {
-    if (!panel.job.valid() || panel.job.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
-        return std::nullopt;
+    std::optional<Listed> got = panel.job.take();
+    if (got) {
+        panel.copies = std::move(got->copies);
     }
-    Listed got = panel.job.get();
-    panel.copies = std::move(got.copies);
     return got;
 }
 
@@ -150,7 +149,7 @@ void
 draw_packages(Packages& panel, const std::optional<std::filesystem::path>& project) {
     panel.refresh = false;
     panel.use = false;
-    const bool running = panel.job.valid();
+    const bool running = panel.job.running();
     if (running && !panel.refreshing && panel.copies.empty()) {
         ImGui::TextUnformatted("Listing...");
     }
@@ -167,7 +166,7 @@ draw_packages(Packages& panel, const std::optional<std::filesystem::path>& proje
         ImGui::EndTable();
     }
     if (panel.selected && *panel.selected < panel.copies.size()) {
-        draw_selected(panel, panel.copies[*panel.selected], running);
+        draw_selected(panel, panel.copies[*panel.selected], running || panel.opening);
         draw_use(panel, panel.copies[*panel.selected], project);
     }
     if (running && panel.refreshing) {

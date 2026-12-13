@@ -226,6 +226,8 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
                              {"packages_use", observed.packages_use},
                              {"scene_opens", observed.scene_opens},
                              {"unsaved", observed.unsaved},
+                             {"opening", observed.opening},
+                             {"ticks", observed.ticks},
                              {"boards", observed.boards},
                              {"busy", observed.busy},
                              {"phase", observed.phase},

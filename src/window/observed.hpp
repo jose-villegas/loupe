@@ -28,6 +28,9 @@ struct Observed {
     // The scenes this window has opened, and whether the open one's editor holds unsaved changes.
     int scene_opens = 0;
     bool unsaved = false;
+    // Whether a scene's pack is building for it to open, and the ticks the window has drawn.
+    bool opening = false;
+    int ticks = 0;
     std::vector<std::string> boards, busy;
     std::string phase;
     int frames = 0;

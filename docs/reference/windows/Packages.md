@@ -36,7 +36,8 @@ flowchart LR
 
 A checkout that is a submodule moves the repository holding it: its button
 says **Refresh (moves FOLDER)**, and the refusals hold for both. A scene
-opened while Refresh runs is refused until it ends. The bundled autana moves
+opened while Refresh runs is refused until it ends, and while a scene's pack
+builds, Refresh and Use for this project wait for it. The bundled autana moves
 with Loupe, from [About](About.md). Each git line goes to the
 [Console](Console.md).
 

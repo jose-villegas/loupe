@@ -1,7 +1,7 @@
 # Every scene the pinned autana ships, each .scene.toml in its launcher/demo,
 # opened and flown by loupe-storyboard (STORYBOARD) offscreen
-# (offscreen.cmake): fly.yaml on each file, and project.yaml on the first from
-# the demo project's Project panel. Each run's output goes in
+# (offscreen.cmake): fly.yaml on each file, project.yaml on the first from
+# the demo project's Project panel, and open_ticks.yaml on water. Each run's output goes in
 # OUT/<recipe>-<scene>.log, and a line per scene of what it measured in
 # OUT/measured.txt with each scene's draw_ms ratio; it fails when any run
 # failed or a ratio is over its ceiling, after running them all.
@@ -158,6 +158,7 @@ endforeach()
 
 list(GET scenes 0 first)
 run(project "${first}" "${first}")
+run(open_ticks water/water.scene.toml water/water.scene.toml)
 if(failed)
     message(FATAL_ERROR "failed:${failed}")
 endif()

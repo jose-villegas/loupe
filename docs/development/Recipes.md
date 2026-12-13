@@ -38,7 +38,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 
 | Step | Does |
 |---|---|
-| `loupe.open: FILE [flags]` | opens a scene or a `loupe.project.toml` as `loupe FILE [flags]` would; FILE relative to the recipe |
+| `loupe.open: FILE [flags]` | opens a scene or a `loupe.project.toml` as `loupe FILE [flags]` would, the step held until a scene's pack has built; FILE relative to the recipe |
 | `loupe.update_copy: DIR` | About shows the update of the copy whose settings folder is DIR, relative to the recipe, as a main build of a fixed commit; it is never checked or applied. `tests/stories/update` holds a staged build |
 | `loupe.click: ITEM` | clicks an item: `//Window/label`, ImGui's id path, such as `//Outliner/tour` |
 | `loupe.double_click: ITEM` | double-clicks an item, as the Project panel opens a scene |
@@ -84,6 +84,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `packages_use` | what Packages' selected row offers the open project: `use` (Use for this project), `in use`, or empty for the bundled copy or no project |
 | `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |
 | `unsaved` | whether the open scene's editor holds changes not saved |
+| `opening` | whether a scene's pack is building for it to open |
+| `ticks` | the ticks the window has drawn |
 | `boards` | the boards listed, their serials joined by a space |
 | `busy` | each listed board a command holds: its serial, who holds it and when the pool expects it free |
 | `phase` | where a live view's wait stands: `Starting`, `Autana`, `Linked`, `Reading`, `Shown`, `Ended` or `Refused` |

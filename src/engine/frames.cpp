@@ -19,6 +19,7 @@
 #include "pack.hpp"
 #include "paths.hpp"
 #include "process.hpp"
+#include "tools.hpp"
 
 namespace loupe {
 
@@ -194,17 +195,22 @@ entity_named(const std::string& name) {
 
 Frames::Frames(std::unique_ptr<State> state) : state_(std::move(state)) {}
 
+std::optional<Frames::BuiltPack>
+Frames::build(const std::filesystem::path& scene, const std::filesystem::path& checkout, std::string* why,
+              const std::stop_token& stop) {
+    const auto began = std::chrono::steady_clock::now();
+    std::optional<ScenePack> pack = resolve_scene(scene, checkout, why, stop);
+    if (!pack) {
+        return std::nullopt;
+    }
+    return BuiltPack{.pack = std::move(*pack),
+                     .seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count()};
+}
+
 std::unique_ptr<Frames>
 Frames::open(const Options& options, std::string* why) {
-    const auto began = std::chrono::steady_clock::now();
-    std::optional<ScenePack> scene = resolve_scene(options.scene, why);
-    if (!scene) {
-        return nullptr;
-    }
-    return open(options,
-                {.pack = std::move(*scene),
-                 .seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count()},
-                why);
+    const std::optional<BuiltPack> built = build(options.scene, checkout_for(options.scene), why);
+    return built ? open(options, *built, why) : nullptr;
 }
 
 std::unique_ptr<Frames>
@@ -773,7 +779,13 @@ frames_on_path(uint32_t path_ms, uint32_t dt_ms) {
 
 std::unique_ptr<Frames>
 open_whole_path(const Options& options, std::string* why) {
-    std::unique_ptr<Frames> frames = Frames::open(options, why);
+    const std::optional<Frames::BuiltPack> built = Frames::build(options.scene, checkout_for(options.scene), why);
+    return built ? open_whole_path(options, *built, why) : nullptr;
+}
+
+std::unique_ptr<Frames>
+open_whole_path(const Options& options, const Frames::BuiltPack& built, std::string* why) {
+    std::unique_ptr<Frames> frames = Frames::open(options, built, why);
     if (frames == nullptr || options.frames) {
         return frames;
     }
@@ -787,7 +799,6 @@ open_whole_path(const Options& options, std::string* why) {
         return frames;
     }
     // The same pack, built once.
-    const Frames::BuiltPack built = frames->built();
     frames.reset();
     Options run = options;
     run.frames = whole;

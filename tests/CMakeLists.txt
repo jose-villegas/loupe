@@ -172,6 +172,10 @@ add_test(NAME spinner COMMAND spinner_test)
 add_executable(packages_panel_test packages_panel_test.cpp)
 target_link_libraries(packages_panel_test PRIVATE loupe_core loupe_window)
 add_test(NAME packages_panel COMMAND packages_panel_test)
+# The window's background job: taken once landed, cancelled, replaced.
+add_executable(background_job_test background_job_test.cpp)
+target_link_libraries(background_job_test PRIVATE loupe_core loupe_window)
+add_test(NAME background_job COMMAND background_job_test)
 
 add_executable(panel_fit_test panel_fit_test.cpp)
 target_link_libraries(panel_fit_test PRIVATE loupe_core loupe_window)

@@ -40,8 +40,10 @@ std::filesystem::path found_checkout(const std::filesystem::path& file);
 bool version_at_least(std::string version, const std::string& min);
 // What the pack tool misses to build `scene`'s pack, and git too with `git`:
 // a line for each, saying how to get it; empty when nothing is missing, and
-// always in a source build.
+// always in a source build. The pack tool is the checkout `tools`',
+// checkout_for(scene) when not given.
 std::string missing_tools(const std::filesystem::path& scene, bool git);
+std::string missing_tools(const std::filesystem::path& scene, bool git, const std::filesystem::path& tools);
 // The autana checkout loupe is built against; empty in the downloads.
 std::filesystem::path autana_dir();
 // The command line that runs that autana's CLI with `args`: its own
@@ -83,12 +85,14 @@ struct FormatDiff {
 // name; empty when they agree. A format only one side defines is not held.
 std::vector<FormatDiff> format_diffs(const std::filesystem::path& tools);
 // Runs `build`; false with `why` set when it failed, or, before it runs, when
-// its checkout writes a pack format at a version this Loupe does not read.
-bool build_pack(const PackBuild& build, std::string* why);
+// its checkout writes a pack format at a version this Loupe does not read. A
+// request on `stop` ends it, and it counts as failed.
+bool build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop = {});
 // The pack `build.scene`'s scene `entry` goes in, as `build_pack.py --pack-of`
 // says: the scene's own, or its folder's when a NAME.pack.toml makes the
 // folder one pack; none, with `why` set, when it cannot say.
-std::optional<std::string> pack_of(const PackBuild& build, const std::string& entry, std::string* why);
+std::optional<std::string> pack_of(const PackBuild& build, const std::string& entry, std::string* why,
+                                   const std::stop_token& stop = {});
 // Git with `args`, its output into `log`; the output, trailing newlines
 // dropped, or none with `why` set. A request on `stop` ends it, and it counts
 // as failed.

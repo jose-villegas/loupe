@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stop_token>
 #include <string>
 #include <vector>
 
@@ -60,7 +61,12 @@ class Frames {
         double seconds = 0.0;
     };
 
-    // The scene provider on `options`' scene, through resolve_scene.
+    // `scene`'s pack through resolve_scene on `checkout`, and the seconds
+    // that took; a request on `stop` ends the build. It runs no engine and
+    // reads no tool checkout set since, so it may run off the thread that opens it.
+    static std::optional<BuiltPack> build(const std::filesystem::path& scene, const std::filesystem::path& checkout,
+                                          std::string* why, const std::stop_token& stop = {});
+    // The scene provider on `options`' scene, built by build().
     static std::unique_ptr<Frames> open(const Options& options, std::string* why);
     // The same on `built`, a pack already built for `options`' scene.
     static std::unique_ptr<Frames> open(const Options& options, const BuiltPack& built, std::string* why);
@@ -224,6 +230,8 @@ int frames_on_path(uint32_t path_ms, uint32_t dt_ms);
 // and for a still run (--dt 0), which has no path to cover.
 // Null, with `why` set, when it cannot open.
 std::unique_ptr<Frames> open_whole_path(const Options& options, std::string* why);
+// The same on `built`, the pack Frames::build() built for `options`' scene.
+std::unique_ptr<Frames> open_whole_path(const Options& options, const Frames::BuiltPack& built, std::string* why);
 
 // One run as -o and --video ask: opened, stepped through every frame, closed;
 // false with `why` set when it failed.
