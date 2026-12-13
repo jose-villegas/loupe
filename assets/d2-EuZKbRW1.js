@@ -496,29 +496,29 @@ LoupeLoupeC_src: {
   M_main: {
     label: "main"
   }
+  M_tools: {
+    label: "tools"
+  }
   M_paths: {
     label: "paths"
   }
-  M_version: {
-    label: "version"
-  }
   M_library: {
     label: "library"
-  }
-  M_options: {
-    label: "options"
-  }
-  M_pack: {
-    label: "pack"
-  }
-  M_tools: {
-    label: "tools"
   }
   M_process: {
     label: "process"
   }
   M_scratch: {
     label: "scratch"
+  }
+  M_version: {
+    label: "version"
+  }
+  M_options: {
+    label: "options"
+  }
+  M_pack: {
+    label: "pack"
   }
 }
 LoupeLoupeC_path: {
@@ -530,7 +530,7 @@ LoupeLoupeC_window: {
 
 LoupeLoupeC_board -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_editor -> LoupeLoupeC_src.M_tools
-LoupeLoupeC_engine -> LoupeLoupeC_src.M_pack
+LoupeLoupeC_engine -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_log -> LoupeLoupeC_src.M_paths
 LoupeLoupeC_packages -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_path -> LoupeLoupeC_src.M_tools
@@ -541,7 +541,6 @@ LoupeLoupeC_update -> LoupeLoupeC_src.M_version
 LoupeLoupeC_window -> LoupeLoupeC_src.M_library
 LoupeLoupeC_src.M_options -> LoupeLoupeC_src.M_pack
 LoupeLoupeC_src.M_version -> LoupeLoupeC_src.M_options
-LoupeLoupeC_src.M_pack -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_src.M_tools -> LoupeLoupeC_src.M_process
 LoupeLoupeC_src.M_tools -> LoupeLoupeC_src.M_scratch
 LoupeLoupeC_src.M_tools -> LoupeLoupeC_src.M_version
@@ -645,6 +644,9 @@ LoupeLoupeC_window: {
   M_asset_inspector: {
     label: "asset_inspector"
   }
+  M_background_job: {
+    label: "background_job"
+  }
   M_console: {
     label: "console"
   }
@@ -726,6 +728,7 @@ LoupeLoupeC_src -> LoupeLoupeC_window.M_run_window
 LoupeLoupeC_storyboard -> LoupeLoupeC_window.M_run_window
 LoupeLoupeC_window.M_asset_inspector -> LoupeLoupeC_window.M_project_panel
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_asset_inspector
+LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_background_job
 LoupeLoupeC_window.M_board_link -> LoupeLoupeC_window.M_wide_pipe
 LoupeLoupeC_window.M_panels -> LoupeLoupeC_window.M_board_link
 LoupeLoupeC_window.M_console -> LoupeLoupeC_window.M_panels

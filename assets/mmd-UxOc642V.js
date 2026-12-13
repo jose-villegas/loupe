@@ -294,20 +294,20 @@ graph TB
   LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   subgraph LoupeLoupeC_src["\`src\`"]
     LoupeLoupeC_src.M_main@{ shape: rectangle, label: "main" }
-    LoupeLoupeC_src.M_paths@{ shape: rectangle, label: "paths" }
-    LoupeLoupeC_src.M_version@{ shape: rectangle, label: "version" }
-    LoupeLoupeC_src.M_library@{ shape: rectangle, label: "library" }
-    LoupeLoupeC_src.M_options@{ shape: rectangle, label: "options" }
-    LoupeLoupeC_src.M_pack@{ shape: rectangle, label: "pack" }
     LoupeLoupeC_src.M_tools@{ shape: rectangle, label: "tools" }
+    LoupeLoupeC_src.M_paths@{ shape: rectangle, label: "paths" }
+    LoupeLoupeC_src.M_library@{ shape: rectangle, label: "library" }
     LoupeLoupeC_src.M_process@{ shape: rectangle, label: "process" }
     LoupeLoupeC_src.M_scratch@{ shape: rectangle, label: "scratch" }
+    LoupeLoupeC_src.M_version@{ shape: rectangle, label: "version" }
+    LoupeLoupeC_src.M_options@{ shape: rectangle, label: "options" }
+    LoupeLoupeC_src.M_pack@{ shape: rectangle, label: "pack" }
   end
   LoupeLoupeC_path@{ shape: rectangle, label: "path" }
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   LoupeLoupeC_board -.-> LoupeLoupeC_src.M_tools
   LoupeLoupeC_editor -.-> LoupeLoupeC_src.M_tools
-  LoupeLoupeC_engine -.-> LoupeLoupeC_src.M_pack
+  LoupeLoupeC_engine -.-> LoupeLoupeC_src.M_tools
   LoupeLoupeC_log -.-> LoupeLoupeC_src.M_paths
   LoupeLoupeC_packages -.-> LoupeLoupeC_src.M_tools
   LoupeLoupeC_path -.-> LoupeLoupeC_src.M_tools
@@ -318,7 +318,6 @@ graph TB
   LoupeLoupeC_window -.-> LoupeLoupeC_src.M_library
   LoupeLoupeC_src.M_options -.-> LoupeLoupeC_src.M_pack
   LoupeLoupeC_src.M_version -.-> LoupeLoupeC_src.M_options
-  LoupeLoupeC_src.M_pack -.-> LoupeLoupeC_src.M_tools
   LoupeLoupeC_src.M_tools -.-> LoupeLoupeC_src.M_process
   LoupeLoupeC_src.M_tools -.-> LoupeLoupeC_src.M_scratch
   LoupeLoupeC_src.M_tools -.-> LoupeLoupeC_src.M_version
@@ -382,6 +381,7 @@ graph TB
   subgraph LoupeLoupeC_window["\`window\`"]
     LoupeLoupeC_window.M_run_window@{ shape: rectangle, label: "run_window" }
     LoupeLoupeC_window.M_asset_inspector@{ shape: rectangle, label: "asset_inspector" }
+    LoupeLoupeC_window.M_background_job@{ shape: rectangle, label: "background_job" }
     LoupeLoupeC_window.M_console@{ shape: rectangle, label: "console" }
     LoupeLoupeC_window.M_editor@{ shape: rectangle, label: "editor" }
     LoupeLoupeC_window.M_files@{ shape: rectangle, label: "files" }
@@ -412,6 +412,7 @@ graph TB
   LoupeLoupeC_storyboard -.-> LoupeLoupeC_window.M_run_window
   LoupeLoupeC_window.M_asset_inspector -.-> LoupeLoupeC_window.M_project_panel
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_asset_inspector
+  LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_background_job
   LoupeLoupeC_window.M_board_link -.-> LoupeLoupeC_window.M_wide_pipe
   LoupeLoupeC_window.M_panels -.-> LoupeLoupeC_window.M_board_link
   LoupeLoupeC_window.M_console -.-> LoupeLoupeC_window.M_panels
