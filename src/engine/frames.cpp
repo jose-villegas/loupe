@@ -397,7 +397,12 @@ Frames::fly_cameras(uint32_t dt_ms) {
             continue;
         }
         s.flown_from = std::min(s.flown_from, s.index);
+        // The camera's clip stops where flying took over, on its own animator or the director that writes it.
         animator_set_paused(entity, ANIMATOR_CURRENT, true);
+        const entity_t director = camera_director(entity);
+        if (!handle_is_none(director)) {
+            director_pause(director);
+        }
         transform_set_local(entity, pose(time_ms(s.index - 1) + dt_ms));
     }
 }

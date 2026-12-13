@@ -184,9 +184,9 @@ save_writes_only_what_moved() {
     capybara.local.position = {0.5F, 0.0F, -0.25F};
     capybara.local.scale = {1.5F, 1.5F, 1.5F};
     doc.find("meadow")->local.rotation_deg = {0.1F, -90.0F, 1e-7F};
-    const std::vector<std::string> expected = {"--set", "capybara.position=0.5,0,-0.25",
-                                               "--set", "capybara.scale=1.5,1.5,1.5",
-                                               "--set", "meadow.rotation=0.1,-90,1e-07"};
+    const std::vector<std::string> expected = {"--set", "capybara.transform.position=0.5,0,-0.25",
+                                               "--set", "capybara.transform.scale=1.5,1.5,1.5",
+                                               "--set", "meadow.transform.rotation=0.1,-90,1e-07"};
     bool ok = check(loupe::editor::save_args(doc) == expected,
                     "the save sets only the fields that moved, every object's, in the fewest digits");
     for (loupe::editor::Object& item : doc.objects) {
@@ -200,17 +200,25 @@ bool
 reads_parse_the_tools_output() {
     std::string why;
     const std::string json =
-        "{\"objects\": [{\"name\": \"lid\", \"parent\": \"box\", \"kind\": \"mesh_renderer\", \"baked\": false, "
-        "\"locked\": null, \"position\": [0.0, 1.0, 0.0], \"rotation\": [0.0, 90.0, 0.0], \"scale\": [1.0, 1.0, 1.0]}, "
-        "{\"name\": \"sun\", \"parent\": null, \"kind\": \"light\", \"baked\": false, \"locked\": \"'sun' is a "
-        "light\", "
-        "\"position\": [0.0, 0.0, 0.0], \"rotation\": [40.0, 30.0, 0.0], \"scale\": [1.0, 1.0, 1.0]}]}\n";
+        R"({"objects": [{"name": "lid", "parent": "box", "transform": {"position": [0.0, 1.0, 0.0],)"
+        R"( "rotation": [0.0, 90.0, 0.0], "scale": [1.0, 1.0, 1.0]}, "components": {"mesh_renderer":)"
+        R"( {"mesh": "lid", "bake": false}}, "locked": {}},)"
+        R"( {"name": "sun", "parent": null, "transform": {"position": [0.0, 0.0, 0.0],)"
+        R"( "rotation": [40.0, 30.0, 0.0], "scale": [1.0, 1.0, 1.0]}, "components": {"light": {"type": "directional"}},)"
+        R"( "locked": {"transform": "'sun' is a light"}},)"
+        R"( {"name": "floor", "parent": null, "transform": {"position": [0.0, 0.0, 0.0],)"
+        R"( "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0]}, "components": {"mesh_renderer":)"
+        R"( {"mesh": "floor", "bake": true}}, "locked": {"transform": "baked"}}]})"
+        "\n";
     const std::optional<loupe::editor::SceneDoc> doc = loupe::editor::parse_scene(json, "x.scene.toml", &why);
-    bool ok = check(doc && doc->objects.size() == 2 && doc->objects[0].parent == "box"
+    bool ok = check(doc && doc->objects.size() == 3 && doc->objects[0].parent == "box"
                         && doc->objects[0].local.rotation_deg[1] == 90.0F
                         && doc->objects[0].saved == doc->objects[0].local && doc->objects[0].locked.empty()
                         && doc->objects[1].locked == "'sun' is a light" && doc->objects[1].parent.empty(),
                     "the read's JSON becomes the document, saved as read, with autana's lock reasons");
+    ok &= check(doc && doc->objects[0].kind == "mesh_renderer" && !doc->objects[0].baked
+                    && doc->objects[1].kind == "light" && doc->objects[2].baked,
+                "an object's kind is its components; a renderer with bake = true is baked");
     ok &= check(!loupe::editor::parse_scene("scene_edit: refused\n", "x.scene.toml", &why) && !why.empty(),
                 "anything but the JSON is refused, saying why");
     ok &= check(!loupe::editor::parse_scene("{\"objects\": [{\"name\": \"lid\"}]}", "x.scene.toml", &why),

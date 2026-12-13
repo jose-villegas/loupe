@@ -47,12 +47,12 @@ struct PathSource {
     std::filesystem::path keys;
 };
 
-// One scene object. `kind` is its one component: mesh_renderer,
-// skinned_renderer, light or camera; `baked` a renderer with bake = true.
-// `locked` is why it may not be placed, as autana's scene_edit.py says,
-// empty when it may. `saved` is the placement the file holds, so a save
-// writes only the fields that moved. `path_source` is a camera's path, none
-// for any other object or a camera on no path.
+// One scene object. `kind` names its components, comma-separated (a camera
+// with a director: camera, director); `baked` a renderer with bake = true.
+// `locked` is why its transform may not be placed, as autana's scene_edit.py
+// says, empty when it may. `saved` is the placement the file holds, so a save
+// writes only the fields that moved. `path_source` is the path of the
+// timeline a director binds the camera to, none for any other object.
 struct Object {
     std::string path, parent;
     std::string kind;
