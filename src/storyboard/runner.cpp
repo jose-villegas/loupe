@@ -48,6 +48,9 @@ constexpr const char AUTANA[] = "loupe.autana";
 constexpr int AUTANA_UNTIL_S = 60;
 // How long loupe.autana waits between tries.
 constexpr auto AUTANA_AGAIN = std::chrono::seconds(1);
+// Ticks from a step's end to a whole tick drawn after it (Runner::settle()):
+// the rest of the tick it resumed in, then the next.
+constexpr int OBSERVE_LAG_TICKS = 2;
 constexpr const char CLIPBOARD[] = "loupe.clipboard";
 // About on the copy whose settings folder it names, as a main build would show it.
 constexpr const char UPDATE_COPY[] = "loupe.update_copy";
@@ -442,8 +445,7 @@ Runner::step(ImGuiTestContext* ctx, const Item& item, std::string* why) {
     }
     bool ran = run_step(ctx, item.key, (*raw)[item.key], why);
     if (ran && raw->contains(CHECK_KEY)) {
-        // The window has drawn what the step did.
-        ctx->Yield();
+        settle(ctx);
         ran = checks_hold(observed_, (*raw)[CHECK_KEY], why, motion_);
         if (!ran) {
             *why += "; seen " + observed_fields(observed_, motion_).dump();
@@ -476,20 +478,24 @@ Runner::wait(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
     return watch(ctx, value[checks_key], until, *seconds, why);
 }
 
+void
+Runner::settle(ImGuiTestContext* ctx) {
+    ctx->Yield(OBSERVE_LAG_TICKS);
+}
+
 bool
 Runner::watch(ImGuiTestContext* ctx, const nlohmann::json& checks, bool until, int seconds, std::string* why) {
     const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
-    // A step resumes inside a tick, before the tick's own observation: one
-    // that ran past `end`, such as one opening a scene, is judged once more,
-    // on what it ended with, before the wait gives up.
+    // A tick that runs past `end`, such as one opening a scene, is judged once
+    // more, settled, on what it ended with, before the wait ends.
     bool past_end = false;
     for (;;) {
-        ctx->Yield();
+        past_end ? settle(ctx) : ctx->Yield();
         std::string failed;
         const bool hold = checks_hold(observed_, checks, &failed, motion_);
         if (hold == until) {
             if (!until) {
-                *why = std::format("stopped holding before {} s: {}; seen {}", seconds, failed,
+                *why = std::format("stopped holding within {} s: {}; seen {}", seconds, failed,
                                    observed_fields(observed_, motion_).dump());
             }
             return until;

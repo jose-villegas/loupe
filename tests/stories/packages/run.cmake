@@ -16,6 +16,8 @@
 #   ../project/undo.yaml  the same checkout swapped by Use for this project
 #                 for plain, which a recent project uses, undone, redone and
 #                 undone; the project file then names current again
+#   ../project/use_scene.yaml  current chosen with a scene open: kept while
+#                 it has unsaved changes, opened again once saved
 #
 # Each run's output goes in OUT/<run>.log.
 #
@@ -194,3 +196,9 @@ file(REAL_PATH "${OUT}/current" current)
 if(NOT named STREQUAL current)
     message(FATAL_ERROR "undo: ${project} names ${named}, not ${current}")
 endif()
+
+# ../project/use_scene.yaml on the pin's scene as an untitled project, with
+# current, which writes this Loupe's formats, listed by a recent project.
+project(use_scene_other current)
+file(WRITE "${OUT}/use_scene-run/config/projects.txt" "${project}\n")
+story(../project/use_scene.yaml use_scene "SCENE=${AUTANA}/launcher/demo/${SCENE}" "OTHER=current")

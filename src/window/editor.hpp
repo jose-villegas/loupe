@@ -65,10 +65,9 @@ struct BakeCheck {
 // (a release ends their drag), and the last save's outcome with the bake check
 // it started. `scratch` holds the tools' logs.
 struct Editor {
-    explicit Editor(editor::Work& project) : docs(project.docs), edits(project.edits) {}
+    explicit Editor(editor::Work& project) : work(project) {}
 
-    editor::Docs& docs;       // the project's (ProjectView), which outlive the editor
-    editor::EditStack& edits; // the project's
+    editor::Work& work; // the project's (ProjectView), which outlives the editor
     std::vector<std::vector<size_t>> children;
     std::vector<size_t> roots;
     std::string selected;

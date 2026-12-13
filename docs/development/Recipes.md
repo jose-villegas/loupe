@@ -49,7 +49,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; the camera's turn from here is the step's |
 | `loupe.wait: N` | lets N ticks pass |
 | `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock; a tick that runs past S s, such as one that builds a scene's pack, is judged by what it ended with first |
-| `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold |
+| `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold, the tick that runs past S s included |
 | `loupe.autana: ARGS` or `{args: ARGS, until: REGEX, timeout_s: S}` | runs `autana ARGS`, the pinned autana (`third_party/autana`) that the board list and Record also run, never one on PATH, inside `--lock-token`'s lock when given; with `until`, again each second until what it printed matches, for S s (60 when left out). ARGS split at spaces, or a list of words. Its output goes to `autana-N.log` under `-o`, and a run that does not exit 0 fails the step |
 | `loupe.send: LINE` | sends LINE to the live board's console, as Freeze board sends `FREEZE`; fails without a live board |
 | `loupe.include: FILE` | the steps of the recipe FILE, relative to this one, in its place |
@@ -82,6 +82,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `refreshed` | what Packages' last Refresh did: `Refreshed`, or why not |
 | `project_checkout` | the checkout the open project's tools run from: `bundled`, or its folder's name; empty with no project |
 | `packages_use` | what Packages' selected row offers the open project: `use` (Use for this project), `in use`, or empty for the bundled copy or no project |
+| `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |
+| `unsaved` | whether the open scene's editor holds changes not saved |
 | `boards` | the boards listed, their serials joined by a space |
 | `busy` | each listed board a command holds: its serial, who holds it and when the pool expects it free |
 | `phase` | where a live view's wait stands: `Starting`, `Autana`, `Linked`, `Reading`, `Shown`, `Ended` or `Refused` |

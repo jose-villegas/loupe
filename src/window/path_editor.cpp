@@ -53,8 +53,8 @@ pick_on(const Editor& editor, const std::string& camera, size_t count) {
 // Pushes `after` as `camera`'s keys in one SetKeys.
 void
 set_keys(Editor& editor, const std::string& camera, std::vector<CameraKey> after) {
-    editor.edits.push(std::make_unique<editor::SetKeys>(camera, editor.docs.paths.at(camera).keys, std::move(after)),
-                      editor.docs);
+    editor.work.push(
+        std::make_unique<editor::SetKeys>(camera, editor.work.docs.paths.at(camera).keys, std::move(after)));
 }
 
 editor::Point&
@@ -264,12 +264,12 @@ sync_path(Editor& editor, const std::string& camera, const FlyFn& fly, const Lan
 void
 open_path(Editor& editor, const std::string& camera, editor::CameraPath path) {
     editor.path.packed[camera] = path.keys;
-    editor.docs.paths[camera] = std::move(path);
+    editor.work.docs.paths[camera] = std::move(path);
 }
 
 bool
 load_paths(Editor& editor, const std::filesystem::path& folder, std::string* why) {
-    for (const editor::Object& object : editor.docs.scene.objects) {
+    for (const editor::Object& object : editor.work.docs.scene.objects) {
         if (!object.path_source || object.path_source->keys.empty()) {
             continue;
         }
@@ -285,19 +285,19 @@ load_paths(Editor& editor, const std::filesystem::path& folder, std::string* why
 
 const editor::CameraPath*
 selected_path(const Editor& editor) {
-    const auto found = editor.docs.paths.find(editor.selected);
-    return found == editor.docs.paths.end() ? nullptr : &found->second;
+    const auto found = editor.work.docs.paths.find(editor.selected);
+    return found == editor.work.docs.paths.end() ? nullptr : &found->second;
 }
 
 const std::vector<CameraKey>&
 shown_keys(const Editor& editor, const std::string& camera) {
     const std::optional<KeyDrag>& drag = editor.path.drag;
-    return drag && drag->camera == camera ? drag->now : editor.docs.paths.at(camera).keys;
+    return drag && drag->camera == camera ? drag->now : editor.work.docs.paths.at(camera).keys;
 }
 
 void
 drag_keys(Editor& editor, const std::string& camera, std::vector<CameraKey> now) {
-    if (!editor.docs.paths.contains(camera)) {
+    if (!editor.work.docs.paths.contains(camera)) {
         return;
     }
     std::optional<KeyDrag>& drag = editor.path.drag;
@@ -305,7 +305,7 @@ drag_keys(Editor& editor, const std::string& camera, std::vector<CameraKey> now)
         end_key_drag(editor);
     }
     if (!drag) {
-        drag = KeyDrag{.camera = camera, .before = editor.docs.paths.at(camera).keys, .now = std::move(now)};
+        drag = KeyDrag{.camera = camera, .before = editor.work.docs.paths.at(camera).keys, .now = std::move(now)};
     } else {
         drag->now = std::move(now);
     }
@@ -315,7 +315,7 @@ void
 end_key_drag(Editor& editor) {
     std::optional<KeyDrag>& drag = editor.path.drag;
     if (drag && drag->now != drag->before) {
-        editor.edits.push(std::make_unique<editor::SetKeys>(drag->camera, drag->before, drag->now), editor.docs);
+        editor.work.push(std::make_unique<editor::SetKeys>(drag->camera, drag->before, drag->now));
     }
     drag.reset();
 }
@@ -358,12 +358,12 @@ delete_key(Editor& editor, std::string* why) {
 
 bool
 paths_unsaved(const Editor& editor) {
-    return std::ranges::any_of(editor.docs.paths, [](const auto& entry) { return entry.second.unsaved(); });
+    return std::ranges::any_of(editor.work.docs.paths, [](const auto& entry) { return entry.second.unsaved(); });
 }
 
 bool
 save_paths(Editor& editor, const std::filesystem::path& folder, std::string* why) {
-    for (auto& [camera, path] : editor.docs.paths) {
+    for (auto& [camera, path] : editor.work.docs.paths) {
         if (!editor::save_path(path, folder, why)) {
             *why = camera + "'s path: " + *why;
             return false;
@@ -375,7 +375,7 @@ save_paths(Editor& editor, const std::filesystem::path& folder, std::string* why
 bool
 sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land) {
     bool ok = fly_free_view(editor.path, fly) && land_free_view(editor.path, land);
-    for (const auto& entry : editor.docs.paths) {
+    for (const auto& entry : editor.work.docs.paths) {
         if (entry.first != editor.path.free_camera) {
             ok &= sync_path(editor, entry.first, fly, land);
         }
@@ -488,7 +488,7 @@ key_rows(Editor& editor, const std::vector<CameraKey>& keys, const std::optional
 
 void
 draw_path_rows(Editor& editor, float column) {
-    const editor::Object* object = editor.docs.scene.find(editor.selected);
+    const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     if (object == nullptr || !object->path_source) {
         return;
     }
@@ -550,7 +550,7 @@ draw_free_view_toggle(Editor& editor, const Frames& frames) {
         return false;
     }
     if (on) {
-        const auto& objects = editor.docs.scene.objects;
+        const auto& objects = editor.work.docs.scene.objects;
         const auto active = std::ranges::find_if(
             objects, [&frames](const editor::Object& object) { return frames.is_active(object.path); });
         const std::optional<transformf_t> start =

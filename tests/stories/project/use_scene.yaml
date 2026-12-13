@@ -1,0 +1,43 @@
+# Use for this project with a scene open: one with unsaved changes stays as
+# it is, on the tools it opened with; a saved one opens again over the new
+# checkout. ${SCENE} opens as an untitled project on the bundled autana, and
+# ${OTHER} is a checkout a recent project uses; stories/packages/run.cmake
+# makes both.
+- name: The scene, on the bundled autana
+  loupe.open: ${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 600}
+  check:
+  - {loupe.scene_opens: ~, eq: 1}
+  - {loupe.project_checkout: ~, eq: bundled}
+- name: tank, moved
+  loupe.click: //Outliner/tank
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+  check:
+  - {loupe.unsaved: ~, eq: true}
+- name: Packages, from its shortcut
+  loupe.key: ctrl+shift+p
+- loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
+- name: ${OTHER}'s row, selected
+  loupe.click: "//Packages/##packages/$$1/autana"
+  check:
+  - {loupe.packages_selected: ~, match: "^autana ${OTHER} "}
+- name: Use with unsaved changes, which keep the scene open as it was
+  loupe.click: "//Packages/###Use for this project"
+  check:
+  - {loupe.project_checkout: ~, eq: "${OTHER}"}
+  - {loupe.scene_opens: ~, eq: 1}
+  - {loupe.unsaved: ~, eq: true}
+- name: Use undone, then the move
+  loupe.key: ctrl+z
+  check:
+  - {loupe.project_checkout: ~, eq: bundled}
+  - {loupe.unsaved: ~, eq: true}
+- loupe.key: ctrl+z
+  check:
+  - {loupe.unsaved: ~, eq: false}
+  - {loupe.scene_opens: ~, eq: 1}
+- name: Use on the saved scene, which opens again over ${OTHER}
+  loupe.click: "//Packages/###Use for this project"
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}, {loupe.screen: ~, eq: scene}], timeout_s: 600}
+  check:
+  - {loupe.project_checkout: ~, eq: "${OTHER}"}
