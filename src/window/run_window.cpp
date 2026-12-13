@@ -748,6 +748,7 @@ class Window {
     std::optional<Shown> shown_;
     bool leaving_ = false; // leave() waits for a recording to end
     int scene_opens_ = 0;  // the scenes opened, for a recipe to see one opened again
+    int ticks_ = 0;        // the ticks drawn, for a recipe to see the window go on while a scene opens
     // The asset the Project panel asked to open, opened after the tick.
     std::optional<std::filesystem::path> open_asset_;
     // The viewport's dock node, which the Console splits when it opens; none before lay_out().
@@ -840,6 +841,7 @@ Window::count_frames() {
 
 void
 Window::tick(std::optional<window::Picture>* picture) {
+    ++ticks_;
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
@@ -1012,6 +1014,7 @@ Window::observe() const {
     seen.screen = !shown_ ? "start" : shown_->link ? "live" : "scene";
     seen.scene_opens = scene_opens_;
     seen.unsaved = scene_unsaved();
+    seen.ticks = ticks_;
     seen.refusal = refusal_;
     observe_packages(packages_, project_tools(), seen);
     for (const Board& board : attach_.list.boards) {
