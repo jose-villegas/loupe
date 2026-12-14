@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <charconv>
 #include <cstddef>
 #include <format>
@@ -18,7 +17,6 @@
 #include <nlohmann/json.hpp>
 
 #include "paths.hpp"
-#include "project/toml_file.hpp"
 #include "tools.hpp"
 
 namespace fs = std::filesystem;
@@ -39,9 +37,6 @@ constexpr const char* TRANSFORM = "transform";
 constexpr const char* DIRECTOR = "director";
 // The component a timeline's path is shown on.
 constexpr const char* CAMERA = "camera";
-// A timeline's file beside the scene, and the source a path is edited in.
-constexpr const char* ANIM_SUFFIX = ".anim.toml";
-constexpr const char* KEYS_SUFFIX = ".keys.toml";
 
 // `value` as the shortest text that reads back as the same float.
 std::string
@@ -64,31 +59,6 @@ vector_text(const std::array<float, 3>& values) {
 std::array<float, 3>
 read_vector(const nlohmann::json& value) {
     return {value.at(0).get<float>(), value.at(1).get<float>(), value.at(2).get<float>()};
-}
-
-// The path a director's timeline plays, read from the .anim.toml the scene's
-// folder holds as TIMELINE.anim.toml (autana's load_scene_clip): its
-// .keys.toml source, empty for a clip from a .glb or .fbx. None, with `why`
-// set, when that file does not read or names no source.
-std::optional<PathSource>
-timeline_source(const fs::path& toml, const std::string& timeline, std::string* why) {
-    const fs::path anim = toml.parent_path() / from_utf8(timeline + ANIM_SUFFIX);
-    const std::optional<toml::table> table = project::parse_file(anim, why);
-    if (!table) {
-        return std::nullopt;
-    }
-    const std::optional<std::string> source = (*table)["source"].value<std::string>();
-    if (!source) {
-        *why = std::format("{}: names no source", utf8(anim));
-        return std::nullopt;
-    }
-    // autana matches the source's suffix in any case (tracks_asset.SOURCE).
-    std::string lower = *source;
-    std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (!lower.ends_with(KEYS_SUFFIX)) {
-        return PathSource{.keys = {}};
-    }
-    return PathSource{.keys = anim.parent_path() / from_utf8(*source)};
 }
 
 // A path key's set-keys argument: FROM:T:EX,EY,EZ:LX,LY,LZ, FROM the place in
@@ -169,9 +139,10 @@ each_item(const std::string& json, const char* list, const char* command,
     return true;
 }
 
-// A director's timeline and the objects it binds.
+// The path a director's timeline plays, as scene_edit.py read resolves it,
+// and the objects it binds.
 struct Director {
-    std::string timeline;
+    PathSource source;
     std::vector<std::string> bound;
 };
 
@@ -181,6 +152,18 @@ struct Roles {
     std::vector<Director> directors;
     std::set<std::string> cameras;
 };
+
+// A director component of scene_edit.py read's JSON.
+Director
+read_director(const nlohmann::json& fields) {
+    const nlohmann::json& keys = fields.at("keys_file");
+    Director director{.source = {.keys = keys.is_null() ? fs::path() : from_utf8(keys.get<std::string>())},
+                      .bound = {}};
+    for (const auto& [track, target] : fields.at("bind").items()) {
+        director.bound.push_back(target.get<std::string>());
+    }
+    return director;
+}
 
 // One object of scene_edit.py read's JSON, its components noted in `roles`.
 Object
@@ -204,33 +187,23 @@ read_object(const nlohmann::json& item, Roles& roles) {
             roles.cameras.insert(object.path);
         }
         if (name == DIRECTOR) {
-            Director director{.timeline = fields.at("timeline").get<std::string>(), .bound = {}};
-            for (const auto& [track, target] : fields.at("bind").items()) {
-                director.bound.push_back(target.get<std::string>());
-            }
-            roles.directors.push_back(std::move(director));
+            roles.directors.push_back(read_director(fields));
         }
     }
     object.saved = object.local;
     return object;
 }
 
-// Gives each camera a director binds the path of that director's timeline;
-// false, with `why` set, when a timeline does not read.
-bool
-bind_paths(SceneDoc& doc, const Roles& roles, std::string* why) {
+// Gives each camera a director binds the path of that director's timeline.
+void
+bind_paths(SceneDoc& doc, const Roles& roles) {
     for (const Director& director : roles.directors) {
-        const std::optional<PathSource> source = timeline_source(doc.toml, director.timeline, why);
-        if (!source) {
-            return false;
-        }
         for (const std::string& name : director.bound) {
             if (Object* object = doc.find(name); object != nullptr && roles.cameras.contains(name)) {
-                object->path_source = source;
+                object->path_source = director.source;
             }
         }
     }
-    return true;
 }
 
 } // namespace
@@ -240,9 +213,10 @@ parse_scene(const std::string& json, const fs::path& toml, std::string* why) {
     SceneDoc doc{.toml = toml, .objects = {}};
     Roles roles;
     const auto add = [&doc, &roles](const nlohmann::json& item) { doc.objects.push_back(read_object(item, roles)); };
-    if (!each_item(json, "objects", "read", add, why) || !bind_paths(doc, roles, why)) {
+    if (!each_item(json, "objects", "read", add, why)) {
         return std::nullopt;
     }
+    bind_paths(doc, roles);
     return doc;
 }
 
