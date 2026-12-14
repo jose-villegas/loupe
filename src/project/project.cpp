@@ -342,7 +342,7 @@ untitled(const fs::path& config, const fs::path& opened) {
 
 fs::path
 checkout(const Project& project) {
-    return project.autana.empty() ? packages::cached(packages::bundled()) : project.autana;
+    return project.autana.empty() ? packages::bundled_folder() : project.autana;
 }
 
 bool

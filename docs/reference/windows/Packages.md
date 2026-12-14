@@ -42,8 +42,8 @@ builds, Refresh and Use for this project wait for it. The bundled autana moves
 with Loupe, from [About](About.md): each Loupe carries its own as
 `packages/autana-<commit>.tar.gz` and unpacks it on first use into
 `%LOCALAPPDATA%\Loupe\packages\autana@<commit>` (`$XDG_DATA_HOME/loupe/packages`,
-`~/.local/share/loupe/packages`, on Linux), never fetching it. A folder
-removed or left half written is unpacked again. Each git line goes to the
+`~/.local/share/loupe/packages`, on Linux), never fetching it. A removed
+folder is unpacked again. Each git line goes to the
 [Console](Console.md).
 
 See also: [Open a scene](../../editor/Open-a-Scene.md#a-checkout-of-another-autana).

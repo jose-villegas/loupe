@@ -216,6 +216,12 @@ system_program(const std::string& name) {
     return fs::is_regular_file(program, missing) ? program : fs::path();
 }
 
+bool
+untar(const fs::path& archive, const fs::path& into, const fs::path& log, const std::stop_token& stop) {
+    const fs::path tar = system_program("tar");
+    return !tar.empty() && run_logged({utf8(tar), "-xf", utf8(archive), "-C", utf8(into)}, log, stop);
+}
+
 std::vector<fs::path>
 path_programs(const std::string& name) {
 #if defined(_WIN32)

@@ -81,9 +81,14 @@ read_trimmed(const fs::path& log) {
     return text;
 }
 
-// The Python version `tools` asks for (scripts/lib/python-min-version); empty when it names none.
+// The Python version `tools` asks for (scripts/lib/python-min-version); empty
+// when it names none. The bundled autana's is built in, so it is known before
+// its archive is unpacked.
 std::string
 python_min(const fs::path& tools) {
+    if (packages::is_bundled(tools)) {
+        return LOUPE_BUNDLED_PYTHON_MIN;
+    }
     const std::vector<std::string> lines = read_lines(tools / "scripts" / "lib" / "python-min-version");
     return lines.empty() ? std::string() : lines.front();
 }
@@ -176,17 +181,11 @@ missing_lines(const fs::path& tools, bool git) {
     return missing;
 }
 
-// Whether `tools` is the bundled autana's folder in the package cache.
-bool
-is_bundled(const fs::path& tools) {
-    return tools.lexically_normal() == packages::cached(packages::bundled()).lexically_normal();
-}
-
 // `tools` ready to run: the bundled autana is unpacked first, when it is not
 // already; false, with `why` set, when it cannot be.
 bool
 unpacked(const fs::path& tools, std::string* why, const std::stop_token& stop) {
-    return !is_bundled(tools) || packages::ensure_cached(packages::bundled(), why, stop);
+    return !packages::is_bundled(tools) || packages::ensure_cached(packages::bundled(), why, stop);
 }
 
 // `script` (a path under launcher/tools) of `tools` on its Python with
@@ -339,7 +338,7 @@ autana_cli(const std::vector<std::string>& args) {
 fs::path
 tool_checkout() {
     const std::scoped_lock hold(checkout_lock);
-    return checkout.empty() ? packages::cached(packages::bundled()) : checkout;
+    return checkout.empty() ? packages::bundled_folder() : checkout;
 }
 
 void

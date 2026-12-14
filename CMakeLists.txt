@@ -143,6 +143,8 @@ if(LOUPE_PINNED_TOOLS)
 else()
     set_property(SOURCE src/tools.cpp APPEND PROPERTY COMPILE_DEFINITIONS LOUPE_PINNED_TOOLS=0)
 endif()
+# The Python the bundled autana asks for, known before its archive is unpacked.
+set_property(SOURCE src/tools.cpp APPEND PROPERTY COMPILE_DEFINITIONS "LOUPE_BUNDLED_PYTHON_MIN=\"${python_min}\"")
 # Every pack the pinned autana's firmware carries, which a board's recording
 # names, built with Loupe rather than when Record is pressed
 # (cmake/firmware_packs.cmake) and installed beside the samples

@@ -22,6 +22,10 @@ std::filesystem::path exe_path();
 // The system's own `name` (curl, tar): System32's on Windows, the first on
 // PATH elsewhere; empty when there is none.
 std::filesystem::path system_program(const std::string& name);
+// Unpacks `archive` (.zip, .tar.gz) into the folder `into` with the system's
+// tar, as run_logged() runs it into `log`; false when there is no tar or it fails.
+bool untar(const std::filesystem::path& archive, const std::filesystem::path& into, const std::filesystem::path& log,
+           const std::stop_token& stop = {});
 // Every `name` (name.exe on Windows) in PATH's absolute folders, in PATH's order.
 std::vector<std::filesystem::path> path_programs(const std::string& name);
 // Starts `program` with `args` and returns without waiting; on Windows through

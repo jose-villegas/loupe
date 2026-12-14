@@ -290,8 +290,7 @@ checkout(const fs::path& out) {
     const std::optional<std::string> said = loupe::autana_tool("hello.py", {}, out / "hello.log", &why);
     bool ok = check(said == "from the project checkout", "a project's checkout runs the tools: " + why);
     loupe::set_tool_checkout({});
-    ok &= check(loupe::tool_checkout() == loupe::packages::cached(loupe::packages::bundled()),
-                "no checkout given: the bundled autana");
+    ok &= check(loupe::tool_checkout() == loupe::packages::bundled_folder(), "no checkout given: the bundled autana");
     return ok;
 }
 

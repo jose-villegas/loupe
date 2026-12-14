@@ -61,8 +61,8 @@ std::string_view name(UseOffer offer);
 // What `copy`'s row offers the open project, whose tools run from `project`
 // (none with no project open).
 UseOffer use_offer(const packages::Copy& copy, const std::optional<std::filesystem::path>& project);
-// Whether `copy`'s row offers Use bundled for this project: a checkout's row,
-// while the open project's tools run from a checkout (`project`).
+// Whether `copy`'s row offers Use bundled for this project: the row of the
+// checkout the open project's tools run from (`project`).
 bool offers_bundled(const packages::Copy& copy, const std::optional<std::filesystem::path>& project);
 // The panel's contents, inside its window; `project` the checkout the open
 // project's tools run from, none with no project open.

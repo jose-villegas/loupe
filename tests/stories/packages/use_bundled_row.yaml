@@ -1,0 +1,24 @@
+# A project whose checkout ${CHECKOUT} writes older formats than this Loupe
+# reads: its scene is refused, and Packages, opened from the notice on that
+# checkout's row, offers Use bundled for this project, which drops the
+# project's checkout (run.cmake then reads the file: it names none) and opens
+# the scene on the autana bundled with Loupe. The bundled row offers none.
+- name: The project on ${CHECKOUT}
+  loupe.open: ${PROJECT}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE} refused
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.refusal: ~, ne: ""}], timeout_s: 60}
+- name: Packages, from the refusal, on ${CHECKOUT}'s row
+  loupe.click: "//Viewport/###Open Packages"
+- loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
+  check:
+  - {loupe.packages_selected: ~, match: "^autana ${CHECKOUT} "}
+  - {loupe.packages_use: ~, eq: in use}
+- name: Use bundled for this project, on that row
+  loupe.click: "//Packages/Use bundled for this project"
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 600}
+  check:
+  - {loupe.refusal: ~, eq: ""}
+  - {loupe.project_checkout: ~, eq: bundled}
+  - {loupe.tool_checkout: ~, match: "autana@[0-9a-f]+$"}

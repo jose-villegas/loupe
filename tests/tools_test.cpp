@@ -54,7 +54,7 @@ names_checkout(const fs::path& file) {
 bool
 bundled(const fs::path& out, const fs::path& autana) {
     const fs::path sponza = autana / "launcher" / "demo" / "sponza" / "sponza.scene.toml";
-    const fs::path cache = loupe::packages::cached(loupe::packages::bundled());
+    const fs::path cache = loupe::packages::bundled_folder();
     // The window's untitled project names no checkout, kept or saved.
     const fs::path config = out / "config";
     const loupe::project::Project untitled = loupe::project::untitled(config, sponza);

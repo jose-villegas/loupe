@@ -1,13 +1,15 @@
 // The package cache (src/packages/cache.cpp), on the archive this build carries
 // unpacked into a folder of the test's own (OUT): unpacked once and
 // marked done; kept as it is while its archive is the same; unpacked again
-// when the folder is removed, when its done mark is missing or names another
-// archive, and when an unpacking was left half way; and pruned down to one
-// version, half-written unpackings with the rest.
+// when the folder is removed and when its done mark is missing or names
+// another archive; and two unpackings at once, as two Loupes or a Loupe's two
+// jobs make them, both end with it whole and leave nothing beside it.
 #include <cstdio>
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <thread>
+#include <vector>
 
 #include "checks.hpp"
 #include "packages/packages.hpp"
@@ -75,16 +77,18 @@ main(int argc, char** argv) {
     ok &= check(ensure(archive, folder) && unpacked(folder) && !fs::exists(folder / "kept"),
                 "unpacked again when done names another archive");
 
-    // A half-written unpacking beside it, and two other versions.
-    const fs::path partial = out / (folder.filename().string() + ".partial-7");
-    const fs::path older = out / (version.package + "@0000000aa");
-    const fs::path other = out / "other@0000000aa";
-    for (const fs::path& made : {partial, older, other}) {
-        fs::create_directories(made);
+    fs::remove_all(folder, error);
+    bool first = false;
+    bool second = false;
+    {
+        std::jthread a([&] { first = ensure(archive, folder); });
+        std::jthread b([&] { second = ensure(archive, folder); });
     }
-    loupe::packages::prune_in(out, version);
-    ok &= check(unpacked(folder), "prune keeps the version asked for");
-    ok &= check(!fs::exists(older) && !fs::exists(partial), "prune removes the other versions and half-written ones");
-    ok &= check(fs::exists(other), "prune leaves another package's");
+    std::vector<fs::path> beside;
+    for (const fs::directory_entry& entry : fs::directory_iterator(out, error)) {
+        beside.push_back(entry.path());
+    }
+    ok &= check(first && second && unpacked(folder), "two unpackings at once both end with it whole");
+    ok &= check(beside == std::vector<fs::path>{folder}, "and leave nothing beside it");
     return ok ? 0 : 1;
 }

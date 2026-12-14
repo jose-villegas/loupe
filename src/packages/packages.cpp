@@ -135,12 +135,12 @@ list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_toke
 
 std::filesystem::path
 checkout(const Copy& copy) {
-    return copy.folder.empty() ? cached(bundled()) : copy.folder;
+    return copy.folder.empty() ? bundled_folder() : copy.folder;
 }
 
 std::string
 checkout_label(const std::filesystem::path& folder) {
-    return folder.empty() || same_folder(folder, cached(bundled())) ? "bundled" : utf8(folder.filename());
+    return folder.empty() || is_bundled(folder) ? "bundled" : utf8(folder.filename());
 }
 
 std::string

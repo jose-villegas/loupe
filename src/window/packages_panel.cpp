@@ -141,7 +141,7 @@ name(UseOffer offer) {
 
 bool
 offers_bundled(const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
-    return project && !copy.folder.empty() && !same_folder(*project, packages::cached(packages::bundled()));
+    return use_offer(copy, project) == UseOffer::InUse && !copy.folder.empty();
 }
 
 UseOffer

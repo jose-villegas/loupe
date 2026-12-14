@@ -57,7 +57,7 @@ struct Project {
 };
 
 // The checkout `project`'s tool calls use: the one it names, else the autana
-// bundled with Loupe (packages::cached(packages::bundled())).
+// bundled with Loupe (packages::bundled_folder()).
 std::filesystem::path checkout(const Project& project);
 
 // The project `file` names, its keys `name` and `roots`, and `autana` when

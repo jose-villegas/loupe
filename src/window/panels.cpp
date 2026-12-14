@@ -281,7 +281,7 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
 }
 
 void
-draw_start(const Library& library, const std::string& refusal, bool packages, bool bundled, Start& start) {
+draw_start(const Library& library, const std::string& refusal, bool packages, Start& start) {
     ImGui::PushID(START_PANEL);
     start.browse = ImGui::Button(labeled(icon::OPEN, "Open...").data());
     ImGui::SameLine();
@@ -289,10 +289,6 @@ draw_start(const Library& library, const std::string& refusal, bool packages, bo
     if (!refusal.empty()) {
         ImGui::TextWrapped("%s", refusal.c_str());
         start.packages = packages && ImGui::Button(titled(PACKAGES.icon, "Open Packages").data());
-        if (bundled) {
-            ImGui::SameLine();
-            start.use_bundled = ImGui::Button("Use bundled");
-        }
     }
     using Labelled = std::pair<std::string, std::filesystem::path>;
     scene_list(

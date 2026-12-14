@@ -53,10 +53,10 @@ struct Use {
 // request on `stop` ends git, and the rows it had not read say nothing of it.
 std::vector<Copy> list(const std::vector<Use>& uses, const std::filesystem::path& scratch,
                        const std::stop_token& stop = {});
-// The folder `copy`'s tools run from: its own, or cached(bundled()) for the bundled copy.
+// The folder `copy`'s tools run from: its own, or bundled_folder() for the bundled copy.
 std::filesystem::path checkout(const Copy& copy);
 // A checkout as the panel names it: "bundled" for an empty `folder` or
-// cached(bundled()), else the folder's name.
+// bundled_folder(), else the folder's name.
 std::string checkout_label(const std::filesystem::path& folder);
 // `copy` as one line, for a test to read: "autana FOLDER COMMIT FORMATS TREE",
 // FOLDER the folder's name or "bundled", TREE "-" for the bundled copy.
@@ -89,24 +89,24 @@ Version bundled();
 std::filesystem::path cache_root();
 // `version`'s folder under cache_root(), PACKAGE@COMMIT, whether or not it is unpacked yet.
 std::filesystem::path cached(const Version& version);
+// The bundled autana's folder: cached(bundled()).
+std::filesystem::path bundled_folder();
+// Whether `folder` is bundled_folder(), as spelled or, once it is there, on disk.
+bool is_bundled(const std::filesystem::path& folder);
 // The archive `version` is unpacked from: PACKAGE-COMMIT.tar.gz in the
 // packages folder installed beside loupe, else in the build's; empty when
 // neither holds it.
 std::filesystem::path archive(const Version& version);
 // Makes cached(`version`) hold its archive, unpacked, unless it already does:
-// on first use, after an update, and after the folder was removed or left
-// half written. False, with `why` set, when there is no archive or it does
+// on first use, after an update, and after the folder was removed or lost
+// its done mark. False, with `why` set, when there is no archive or it does
 // not unpack. A request on `stop` ends the unpacking, and it counts as failed.
 bool ensure_cached(const Version& version, std::string* why, const std::stop_token& stop = {});
-// The same for any archive and folder: `folder` holds `archive` unpacked once
-// its `done` file, written last, names the archive's SHA-256; otherwise it is
-// unpacked beside `folder` and renamed into place.
+// The same for any archive and folder: `folder` holds `archive` once its
+// `done` file names the archive's SHA-256. Otherwise the archive is unpacked
+// beside `folder`, marked done last and renamed into place, so two unpacking
+// at once both end with it whole.
 bool ensure_unpacked(const std::filesystem::path& archive, const std::filesystem::path& folder, std::string* why,
                      const std::stop_token& stop = {});
-// Removes every version of `keep.package` under cache_root() but `keep`, and
-// any half-written unpacking.
-void prune(const Version& keep);
-// The same under `root`.
-void prune_in(const std::filesystem::path& root, const Version& keep);
 
 } // namespace loupe::packages

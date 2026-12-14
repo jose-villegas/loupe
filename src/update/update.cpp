@@ -335,8 +335,7 @@ swap_portable(const Copy& copy, const Files& files, const fs::path& archive, std
     std::error_code error;
     fs::remove_all(files.unpacked, error);
     fs::create_directories(files.unpacked, error);
-    const fs::path tar = system_program("tar");
-    if (tar.empty() || !run_logged({utf8(tar), "-xf", utf8(archive), "-C", utf8(files.unpacked)}, files.tool_log)) {
+    if (!untar(archive, files.unpacked, files.tool_log)) {
         *why = std::format("cannot unpack {} (see {})", utf8(archive), utf8(files.tool_log));
         return false;
     }

@@ -941,7 +941,7 @@ Window::tick(std::optional<window::Picture>* picture) {
         }
         back = draw_docked(menu);
     } else {
-        window::draw_start(library_, refusal_, reopen_.has_value(), offers_bundled(), start);
+        window::draw_start(library_, refusal_, reopen_.has_value(), start);
         window::draw_attach(attach_);
     }
     ImGui::End();
@@ -968,9 +968,6 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
     }
     if (start.packages) {
         packages_.open = true;
-    }
-    if (start.use_bundled) {
-        use_bundled();
     }
     if (start.browse || file.open) {
         window::browse(gpu_.sdl_window(), window::Dialog::Scene);
@@ -1252,7 +1249,7 @@ Window::select_package() {
                                        : project_ ? tool_checkout()
                                                   : std::filesystem::path();
     const auto row = std::ranges::find_if(packages_.copies, [&](const packages::Copy& copy) {
-        return same_folder(packages::checkout(copy), ours.empty() ? packages::cached(packages::bundled()) : ours);
+        return same_folder(packages::checkout(copy), ours.empty() ? packages::bundled_folder() : ours);
     });
     if (row != packages_.copies.end() && (!packages_.selected || reopen_)) {
         packages_.selected = static_cast<size_t>(row - packages_.copies.begin());
@@ -1316,10 +1313,8 @@ Window::package_uses() const {
     std::vector<packages::Use> uses;
     const auto use = [&](const project::Project& project) {
         const std::filesystem::path checkout = project::checkout(project);
-        uses.push_back({.project = project.name,
-                        .checkout = same_folder(checkout, packages::cached(packages::bundled()))
-                                        ? std::filesystem::path()
-                                        : checkout});
+        uses.push_back(
+            {.project = project.name, .checkout = packages::is_bundled(checkout) ? std::filesystem::path() : checkout});
     };
     if (project_) {
         use(project_->work.docs.project);

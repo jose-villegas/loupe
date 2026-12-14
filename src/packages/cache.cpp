@@ -1,5 +1,5 @@
 // The package cache: the autana archive Loupe carries, unpacked once per
-// version into a per-user folder, a done mark written last
+// version into a per-user folder, marked done before it is renamed into place
 // (packages/packages.hpp).
 #include <cstdlib>
 #include <filesystem>
@@ -21,7 +21,8 @@ namespace loupe::packages {
 namespace {
 
 constexpr const char AUTANA[] = "autana";
-// Written last into an unpacked folder: the SHA-256 of the archive it came from.
+// The last file written into an unpacking, before it is renamed into place:
+// the SHA-256 of the archive it came from.
 constexpr const char DONE[] = "done";
 // An unpacking under way, beside the folder it becomes: FOLDER.partial-<random>.
 constexpr const char PARTIAL[] = ".partial-";
@@ -40,22 +41,32 @@ partial_name(const fs::path& folder) {
     return utf8(folder.filename()) + PARTIAL + std::to_string(random());
 }
 
-// `archive` unpacked into the empty folder `into` by the system's tar, its log beside it.
+// True when `folder` holds the archive whose SHA-256 is `sha`, unpacked whole.
 bool
-unpack(const fs::path& archive, const fs::path& into, std::string* why, const std::stop_token& stop) {
+holds(const fs::path& folder, const std::string& sha) {
+    const std::vector<std::string> done = read_lines(folder / DONE);
+    return !done.empty() && done.front() == sha;
+}
+
+// `archive` unpacked into the new folder `into` by the system's tar, its log
+// beside it, then marked done with `sha`.
+bool
+unpack(const fs::path& archive, const fs::path& into, const std::string& sha, std::string* why,
+       const std::stop_token& stop) {
     std::error_code error;
     if (fs::create_directories(into, error), error) {
         *why = "cannot make " + utf8(into) + ": " + error.message();
         return false;
     }
-    const fs::path tar = system_program("tar");
     const fs::path log = into.parent_path() / (utf8(into.filename()) + ".log");
-    const bool ok = !tar.empty() && run_logged({utf8(tar), "-xf", utf8(archive), "-C", utf8(into)}, log, stop);
+    const bool ok = untar(archive, into, log, stop);
     if (!ok) {
-        *why = "cannot unpack " + utf8(archive) + (tar.empty() ? ": no tar on this system" : ":\n" + read_text(log));
+        *why = "cannot unpack " + utf8(archive) + ":\n" + read_text(log);
+    } else if (!write_lines(into / DONE, {sha})) {
+        *why = "cannot write " + utf8(into / DONE);
     }
     fs::remove(log, error);
-    return ok;
+    return ok && why->empty();
 }
 
 } // namespace
@@ -95,6 +106,16 @@ cached(const Version& version) {
 }
 
 fs::path
+bundled_folder() {
+    return cached(bundled());
+}
+
+bool
+is_bundled(const fs::path& folder) {
+    return folder.lexically_normal() == bundled_folder().lexically_normal() || same_folder(folder, bundled_folder());
+}
+
+fs::path
 archive(const Version& version) {
     const std::string name = version.package + "-" + version.commit + ARCHIVE_SUFFIX;
     std::error_code error;
@@ -125,55 +146,34 @@ ensure_unpacked(const fs::path& archive, const fs::path& folder, std::string* wh
         *why = "cannot read " + utf8(archive);
         return false;
     }
-    const std::vector<std::string> done = read_lines(folder / DONE);
-    if (!done.empty() && done.front() == sha) {
+    if (holds(folder, sha)) {
         return true;
     }
+    // Unpacked and marked done beside the folder, then renamed into place, so
+    // a folder in place is whole: another unpacking of the same archive, by
+    // another Loupe or another job, finds it done and keeps it.
     const fs::path partial = folder.parent_path() / partial_name(folder);
     std::error_code error;
-    if (!unpack(archive, partial, why, stop)) {
+    std::string unpacked_why;
+    if (!unpack(archive, partial, sha, &unpacked_why, stop)) {
+        *why = unpacked_why;
         fs::remove_all(partial, error);
         return false;
     }
-    // Another Loupe may have put the same archive in place meanwhile: keep its folder.
-    const std::vector<std::string> theirs = read_lines(folder / DONE);
-    if (!theirs.empty() && theirs.front() == sha) {
-        fs::remove_all(partial, error);
-        return true;
-    }
-    fs::remove_all(folder, error);
-    if (fs::rename(partial, folder, error), error) {
-        *why = "cannot move " + utf8(partial) + " to " + utf8(folder) + ": " + error.message();
-        fs::remove_all(partial, error);
-        return false;
-    }
-    if (!write_lines(folder / DONE, {sha})) {
-        *why = "cannot write " + utf8(folder / DONE);
-        return false;
-    }
-    return true;
-}
-
-void
-prune(const Version& keep) {
-    prune_in(cache_root(), keep);
-}
-
-void
-prune_in(const fs::path& root, const Version& keep) {
-    const std::string prefix = keep.package + "@";
-    const std::string kept = prefix + keep.commit;
-    std::error_code error;
-    std::vector<fs::path> gone;
-    for (const fs::directory_entry& entry : fs::directory_iterator(root, error)) {
-        const std::string name = utf8(entry.path().filename());
-        if (name.starts_with(prefix) && name != kept) {
-            gone.push_back(entry.path());
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        if (fs::rename(partial, folder, error); !error) {
+            return true;
         }
+        if (holds(folder, sha)) {
+            fs::remove_all(partial, error);
+            return true;
+        }
+        // Another archive's, or one from before done marks: replaced.
+        fs::remove_all(folder, error);
     }
-    for (const fs::path& path : gone) {
-        fs::remove_all(path, error);
-    }
+    *why = "cannot move " + utf8(partial) + " to " + utf8(folder) + ": " + error.message();
+    fs::remove_all(partial, error);
+    return false;
 }
 
 } // namespace loupe::packages

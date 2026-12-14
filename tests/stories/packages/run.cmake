@@ -15,6 +15,8 @@
 #                 the scene opens on the bundled autana, from the package cache
 #   use_bundled.yaml  a project on the older checkout: Use bundled, on the
 #                 refusal's notice, drops it and opens the scene
+#   use_bundled_row.yaml  the same with Packages' Use bundled for this project
+#                 on the older checkout's row
 #   reopen.yaml   a checkout at the pin's version: its scene stays open
 #                 through a Refresh that is refused
 #   ../project/undo.yaml  the same checkout swapped by Use for this project
@@ -110,13 +112,16 @@ file(WRITE "${OUT}/older_autana/bundled-project/loupe.project.toml"
 story(bundled.yaml bundled "PROJECT=${OUT}/older_autana/bundled-project/loupe.project.toml"
       "CHECKOUT=older_autana" "SCENE=${SCENE}")
 
-# use_bundled.yaml on older_autana; Use bundled leaves the project file naming no checkout.
-project(use_bundled older_autana)
-story(use_bundled.yaml use_bundled "PROJECT=${project}" "CHECKOUT=older_autana" "SCENE=${SCENE}")
-file(READ "${project}" written)
-if(written MATCHES "autana *=")
-    message(FATAL_ERROR "use_bundled: ${project} still names a checkout:\n${written}")
-endif()
+# use_bundled.yaml and use_bundled_row.yaml on older_autana; Use bundled
+# leaves the project file naming no checkout.
+foreach(run IN ITEMS use_bundled use_bundled_row)
+    project(${run} older_autana)
+    story(${run}.yaml ${run} "PROJECT=${project}" "CHECKOUT=older_autana" "SCENE=${SCENE}")
+    file(READ "${project}" written)
+    if(written MATCHES "autana *=")
+        message(FATAL_ERROR "${run}: ${project} still names a checkout:\n${written}")
+    endif()
+endforeach()
 
 # refresh.yaml, each run on a fixture of its own in OUT/NAME, so one run's
 # Refresh never changes another's: autana-origin's first commit is older,
