@@ -9,7 +9,6 @@
 #include <string>
 #include <system_error>
 #include <thread>
-#include <vector>
 
 #include "checks.hpp"
 #include "packages/packages.hpp"
@@ -81,14 +80,16 @@ main(int argc, char** argv) {
     bool first = false;
     bool second = false;
     {
-        std::jthread a([&] { first = ensure(archive, folder); });
-        std::jthread b([&] { second = ensure(archive, folder); });
+        const std::jthread a([&] { first = ensure(archive, folder); });
+        const std::jthread b([&] { second = ensure(archive, folder); });
     }
-    std::vector<fs::path> beside;
+    std::string beside;
     for (const fs::directory_entry& entry : fs::directory_iterator(out, error)) {
-        beside.push_back(entry.path());
+        if (entry.path() != folder) {
+            beside += " " + entry.path().filename().string();
+        }
     }
     ok &= check(first && second && unpacked(folder), "two unpackings at once both end with it whole");
-    ok &= check(beside == std::vector<fs::path>{folder}, "and leave nothing beside it");
+    ok &= check(beside.empty(), "and leave nothing beside it:" + beside);
     return ok ? 0 : 1;
 }
