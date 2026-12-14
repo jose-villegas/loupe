@@ -18,7 +18,8 @@ the build to end.
 
 ## A checkout of another autana
 
-A `.scene.toml` opens through the pack its project's autana checkout builds
+A `.scene.toml` opens through the pack its project's autana builds: the
+bundled one, unless the project names a checkout
 ([Settings](../reference/Settings.md)), which this Loupe must read. Before
 that checkout's `build_pack.py` runs, each `#define NAME_VERSION N` in its
 `launcher/main` headers is held against this Loupe's autana's. A difference
@@ -39,7 +40,8 @@ is an entry that carries no version.
 
 Under the refusal, **Open Packages** opens [Packages](../reference/windows/Packages.md)
 on that checkout, where Refresh brings it up to its upstream and opens the
-scene again.
+scene again. **Use bundled** removes the checkout from the project instead,
+and the scene opens on the autana bundled with Loupe.
 
 ## Step through the frames
 

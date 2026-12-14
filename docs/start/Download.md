@@ -4,16 +4,15 @@ Each [release](https://github.com/jose-villegas/loupe/releases) has three
 downloads, unsigned, so Windows SmartScreen warns on their first run. Each holds
 a pack of every autana demo scene as a sample, listed on the start panel. They
 need no Python and no compiler; the window needs a Vulkan driver. A
-`.scene.toml` opens from an autana checkout (`git clone
-https://github.com/jose-villegas/autana.git`) with Python and git on `PATH`
-([Render a scene](../render/Render-a-Scene.md)); without them, the window opens
-its sample.
+`.scene.toml` opens with the autana tools each download carries, given Python
+on `PATH` ([Render a scene](../render/Render-a-Scene.md)); without it, the
+window opens its sample.
 
 | Download | Holds | To run it |
 |---|---|---|
-| `loupe-<version>-windows-portable.zip` | `loupe.exe`, `scenes/`, `LICENSE` | unzip anywhere and run `loupe.exe` |
+| `loupe-<version>-windows-portable.zip` | `loupe.exe`, `scenes/`, `packages/` (the autana it carries), `LICENSE` | unzip anywhere and run `loupe.exe` |
 | `loupe-<version>-windows-setup.exe` | the same files, installed into Program Files with a Start menu entry and a desktop shortcut; `.apak` files then open in Loupe | run it; uninstall from Windows' installed apps, which removes the shortcuts and the `.apak` association too |
-| `loupe-<version>-linux-x86_64.tar.gz` | `bin/loupe`, and in `share/` the samples, `applications/loupe.desktop` and the icon | run `bin/loupe` where it lands, or copy `bin/` and `share/` into `~/.local` to list Loupe among the desktop's applications |
+| `loupe-<version>-linux-x86_64.tar.gz` | `bin/loupe`, and in `share/` the samples, the autana it carries, `applications/loupe.desktop` and the icon | run `bin/loupe` where it lands, or copy `bin/` and `share/` into `~/.local` to list Loupe among the desktop's applications |
 
 The Linux build is made on Ubuntu 24.04 with GCC's runtime linked in, so it
 needs only glibc 2.39 or newer, X11 or Wayland, and a Vulkan driver.
