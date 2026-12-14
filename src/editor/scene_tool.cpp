@@ -153,6 +153,18 @@ struct Roles {
     std::set<std::string> cameras;
 };
 
+// A director component of scene_edit.py read's JSON.
+Director
+read_director(const nlohmann::json& fields) {
+    const nlohmann::json& keys = fields.at("keys_file");
+    Director director{.source = {.keys = keys.is_null() ? fs::path() : from_utf8(keys.get<std::string>())},
+                      .bound = {}};
+    for (const auto& [track, target] : fields.at("bind").items()) {
+        director.bound.push_back(target.get<std::string>());
+    }
+    return director;
+}
+
 // One object of scene_edit.py read's JSON, its components noted in `roles`.
 Object
 read_object(const nlohmann::json& item, Roles& roles) {
@@ -175,13 +187,7 @@ read_object(const nlohmann::json& item, Roles& roles) {
             roles.cameras.insert(object.path);
         }
         if (name == DIRECTOR) {
-            const nlohmann::json& keys = fields.at("keys_file");
-            Director director{.source = {.keys = keys.is_null() ? fs::path() : from_utf8(keys.get<std::string>())},
-                              .bound = {}};
-            for (const auto& [track, target] : fields.at("bind").items()) {
-                director.bound.push_back(target.get<std::string>());
-            }
-            roles.directors.push_back(std::move(director));
+            roles.directors.push_back(read_director(fields));
         }
     }
     object.saved = object.local;
