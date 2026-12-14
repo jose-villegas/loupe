@@ -425,7 +425,7 @@ LoupeLoupeC_log: {
   label: "log"
 }
 
-LoupeLoupeC_editor -> LoupeLoupeC_project.M_toml_file
+LoupeLoupeC_editor -> LoupeLoupeC_project.M_project
 LoupeLoupeC_src -> LoupeLoupeC_project.M_project
 LoupeLoupeC_storyboard -> LoupeLoupeC_project.M_import_read
 LoupeLoupeC_window -> LoupeLoupeC_project.M_import_read
