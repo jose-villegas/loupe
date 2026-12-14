@@ -694,6 +694,8 @@ class Window {
     bool draw_debugger_panel(const std::optional<window::BoardLink::Status>& status, Asked& asked);
     // The viewport: the shown frame, its wait, or what to open; true when the observer moved.
     bool draw_viewport_panel(const std::optional<window::BoardLink::Status>& status);
+    // The Viewport with no scene: the refusal or a hint, and its Open Packages and Use bundled.
+    void draw_refusal();
     // The Outliner, the Project panel and the Inspector, one selection across
     // them; `object_before` is the object selected before this tick's panels.
     void draw_selection_panels(const std::string& object_before);
@@ -1055,20 +1057,25 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
                 stop_opening();
             }
         } else {
-            window::hint(refusal_.empty() ? "Double-click a scene or a pack in the Project panel" : refusal_.c_str());
-            if (reopen_ && ImGui::Button(window::titled(window::PACKAGES.icon, "Open Packages").data())) {
-                packages_.open = true;
-            }
-            if (offers_bundled()) {
-                ImGui::SameLine();
-                if (ImGui::Button("Use bundled")) {
-                    use_bundled();
-                }
-            }
+            draw_refusal();
         }
     }
     ImGui::End();
     return moved;
+}
+
+void
+Window::draw_refusal() {
+    window::hint(refusal_.empty() ? "Double-click a scene or a pack in the Project panel" : refusal_.c_str());
+    if (reopen_ && ImGui::Button(window::titled(window::PACKAGES.icon, "Open Packages").data())) {
+        packages_.open = true;
+    }
+    if (offers_bundled()) {
+        ImGui::SameLine();
+        if (ImGui::Button("Use bundled")) {
+            use_bundled();
+        }
+    }
 }
 
 void
@@ -1310,8 +1317,9 @@ Window::package_uses() const {
     const auto use = [&](const project::Project& project) {
         const std::filesystem::path checkout = project::checkout(project);
         uses.push_back({.project = project.name,
-                        .checkout = same_folder(checkout, packages::cached(packages::bundled())) ? std::filesystem::path()
-                                                                                         : checkout});
+                        .checkout = same_folder(checkout, packages::cached(packages::bundled()))
+                                        ? std::filesystem::path()
+                                        : checkout});
     };
     if (project_) {
         use(project_->work.docs.project);

@@ -63,7 +63,8 @@ bundled(const fs::path& out, const fs::path& autana) {
     bool ok = check(untitled.autana.empty() && !names_checkout(untitled.file)
                         && loupe::project::write_project(untitled, saved, &why) && !names_checkout(saved),
                     "an untitled project names no checkout, kept or saved: " + why);
-    ok &= check(loupe::project::checkout(untitled) == cache, "it runs the bundled autana, though sponza is in a checkout");
+    ok &= check(loupe::project::checkout(untitled) == cache,
+                "it runs the bundled autana, though sponza is in a checkout");
     ok &= check(loupe::tool_checkout() == cache, "no checkout set: the tools are the bundled autana's");
     // A project file inside another checkout, and one whose root is one.
     const fs::path around = out / "around";
