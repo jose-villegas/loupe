@@ -353,6 +353,15 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     on_packs(scene_fly)
     set_tests_properties(scene_fly PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
+# autana's timeline fixture scrubbed, a key edited and saved, and a key set
+# where the prop was moved, through the Timeline and Curves (stories/timeline/run.cmake).
+if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
+    add_test(NAME timeline
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/timeline" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/timeline/run.cmake")
+    on_packs(timeline)
+    set_tests_properties(timeline PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
 # A scene of a project whose autana checkout writes an older scene format,
 # refused before that checkout's build_pack.py runs (stories/checkout/run.cmake).
 if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)

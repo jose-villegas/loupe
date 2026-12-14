@@ -1,0 +1,25 @@
+# ${SCENE} (autana's timeline fixture: a director over the prop's cubic
+# position, 3 keys over 3 s) opened, and its Timeline scrubbed by the time
+# field: the director stands at that time, paused, with the prop where its
+# position curve is then. track_error is the engine's pose of the selected
+# track's field against the curve the Timeline draws; run.cmake sets the
+# scene and TOLERANCE.
+- name: ${SCENE} opened
+  loupe.open: ${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+  check: [{loupe.refusal: ~, eq: ""}]
+- name: The prop's position track
+  loupe.click: //Timeline/prop.position
+  check: [{loupe.track: ~, eq: prop.position}, {loupe.track_keys: ~, eq: 3}]
+- name: Scrubbed to 2.25 s
+  loupe.input: {ref: //Timeline/Time, value: "2.25"}
+  check:
+  - {loupe.director_ms: ~, eq: 2250}
+  - {loupe.director_playing: ~, eq: false}
+  - {loupe.track_error: ~, le: "${TOLERANCE}"}
+- name: Scrubbed back to the start
+  loupe.input: {ref: //Timeline/Time, value: "0"}
+  check:
+  - {loupe.director_ms: ~, eq: 0}
+  - {loupe.curve_v: ~, near: [[0, 2, 0], "${TOLERANCE}"]}
+  - {loupe.track_error: ~, le: "${TOLERANCE}"}
