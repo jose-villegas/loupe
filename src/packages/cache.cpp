@@ -1,3 +1,6 @@
+// The package cache: the autana archive Loupe carries, unpacked once per
+// version into a per-user folder, a done mark written last
+// (packages/packages.hpp).
 #include <cstdlib>
 #include <filesystem>
 #include <random>
