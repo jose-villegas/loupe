@@ -1,49 +1,176 @@
-// The package cache: not written yet; every call fails.
+#include <cstdlib>
 #include <filesystem>
-#include <stop_token>
+#include <random>
 #include <string>
+#include <system_error>
+#include <vector>
 
+#include "commits.inc"
 #include "packages/packages.hpp"
+#include "paths.hpp"
+#include "process.hpp"
+#include "update/sha256.hpp"
+
+namespace fs = std::filesystem;
 
 namespace loupe::packages {
 
+namespace {
+
+constexpr const char AUTANA[] = "autana";
+// Written last into an unpacked folder: the SHA-256 of the archive it came from.
+constexpr const char DONE[] = "done";
+// An unpacking under way, beside the folder it becomes: FOLDER.partial-<random>.
+constexpr const char PARTIAL[] = ".partial-";
+// autana's build_pack.py --export writes one, which the system's tar unpacks everywhere.
+constexpr const char ARCHIVE_SUFFIX[] = ".tar.gz";
+// The packages folder installed beside loupe (cmake/package.cmake), and the build's own.
+constexpr const char INSTALLED[] = LOUPE_PACKAGES_DIR;
+constexpr const char BUILT[] = LOUPE_PACKAGES_BUILT;
+// A source build's own cache, in its build tree; empty in the downloads.
+constexpr const char BUILD_CACHE[] = LOUPE_PACKAGE_CACHE;
+
+// A folder name no other unpacking picks.
+std::string
+partial_name(const fs::path& folder) {
+    std::random_device random;
+    return utf8(folder.filename()) + PARTIAL + std::to_string(random());
+}
+
+// `archive` unpacked into the empty folder `into` by the system's tar, its log beside it.
+bool
+unpack(const fs::path& archive, const fs::path& into, std::string* why, const std::stop_token& stop) {
+    std::error_code error;
+    if (fs::create_directories(into, error), error) {
+        *why = "cannot make " + utf8(into) + ": " + error.message();
+        return false;
+    }
+    const fs::path tar = system_program("tar");
+    const fs::path log = into.parent_path() / (utf8(into.filename()) + ".log");
+    const bool ok = !tar.empty() && run_logged({utf8(tar), "-xf", utf8(archive), "-C", utf8(into)}, log, stop);
+    if (!ok) {
+        *why = "cannot unpack " + utf8(archive) + (tar.empty() ? ": no tar on this system" : ":\n" + read_text(log));
+    }
+    fs::remove(log, error);
+    return ok;
+}
+
+} // namespace
+
 Version
 bundled() {
-    return {"autana", ""};
+    return {.package = AUTANA, .commit = LOUPE_AUTANA_COMMIT};
 }
 
-std::filesystem::path
+fs::path
 cache_root() {
-    return {};
+    if (BUILD_CACHE[0] != '\0') {
+        return BUILD_CACHE;
+    }
+    fs::path base;
+#if defined(_WIN32)
+    if (const wchar_t* local = _wgetenv(L"LOCALAPPDATA"); local != nullptr && *local != L'\0') {
+        base = fs::path(local) / "Loupe";
+    }
+#else
+    if (const char* data = std::getenv("XDG_DATA_HOME"); data != nullptr && *data == '/') {
+        base = fs::path(data) / "loupe";
+    } else if (const char* home = std::getenv("HOME"); home != nullptr && *home == '/') {
+        base = fs::path(home) / ".local" / "share" / "loupe";
+    }
+#endif
+    std::error_code error;
+    if (base.empty()) {
+        base = fs::temp_directory_path(error) / "loupe";
+    }
+    return base / "packages";
 }
 
-std::filesystem::path
+fs::path
 cached(const Version& version) {
     return cache_root() / (version.package + "@" + version.commit);
 }
 
-std::filesystem::path
-archive(const Version&) {
+fs::path
+archive(const Version& version) {
+    const std::string name = version.package + "-" + version.commit + ARCHIVE_SUFFIX;
+    std::error_code error;
+    const fs::path exe = exe_path();
+    for (const fs::path& folder : {exe.empty() ? fs::path() : exe.parent_path() / INSTALLED, fs::path(BUILT)}) {
+        if (!folder.empty() && fs::is_regular_file(folder / name, error)) {
+            return folder / name;
+        }
+    }
     return {};
 }
 
 bool
-ensure_cached(const Version&, std::string* why, const std::stop_token&) {
-    *why = "no package cache";
-    return false;
+ensure_cached(const Version& version, std::string* why, const std::stop_token& stop) {
+    const fs::path from = archive(version);
+    if (from.empty()) {
+        *why = "this Loupe carries no " + version.package + " " + version.commit + " (" + version.package + "-"
+               + version.commit + ARCHIVE_SUFFIX + " beside it): reinstall it";
+        return false;
+    }
+    return ensure_unpacked(from, cached(version), why, stop);
 }
 
 bool
-ensure_unpacked(const std::filesystem::path&, const std::filesystem::path&, std::string* why,
-                const std::stop_token&) {
-    *why = "no package cache";
-    return false;
+ensure_unpacked(const fs::path& archive, const fs::path& folder, std::string* why, const std::stop_token& stop) {
+    const std::string sha = update::sha256_file(archive);
+    if (sha.empty()) {
+        *why = "cannot read " + utf8(archive);
+        return false;
+    }
+    const std::vector<std::string> done = read_lines(folder / DONE);
+    if (!done.empty() && done.front() == sha) {
+        return true;
+    }
+    const fs::path partial = folder.parent_path() / partial_name(folder);
+    std::error_code error;
+    if (!unpack(archive, partial, why, stop)) {
+        fs::remove_all(partial, error);
+        return false;
+    }
+    // Another Loupe may have put the same archive in place meanwhile: keep its folder.
+    const std::vector<std::string> theirs = read_lines(folder / DONE);
+    if (!theirs.empty() && theirs.front() == sha) {
+        fs::remove_all(partial, error);
+        return true;
+    }
+    fs::remove_all(folder, error);
+    if (fs::rename(partial, folder, error), error) {
+        *why = "cannot move " + utf8(partial) + " to " + utf8(folder) + ": " + error.message();
+        fs::remove_all(partial, error);
+        return false;
+    }
+    if (!write_lines(folder / DONE, {sha})) {
+        *why = "cannot write " + utf8(folder / DONE);
+        return false;
+    }
+    return true;
 }
 
 void
-prune(const Version&) {}
+prune(const Version& keep) {
+    prune_in(cache_root(), keep);
+}
 
 void
-prune_in(const std::filesystem::path&, const Version&) {}
+prune_in(const fs::path& root, const Version& keep) {
+    const std::string prefix = keep.package + "@";
+    const std::string kept = prefix + keep.commit;
+    std::error_code error;
+    std::vector<fs::path> gone;
+    for (const fs::directory_entry& entry : fs::directory_iterator(root, error)) {
+        const std::string name = utf8(entry.path().filename());
+        if (name.starts_with(prefix) && name != kept) {
+            gone.push_back(entry.path());
+        }
+    }
+    for (const fs::path& path : gone) {
+        fs::remove_all(path, error);
+    }
+}
 
 } // namespace loupe::packages
