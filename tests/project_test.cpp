@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "checks.hpp"
+#include "packages/packages.hpp"
 #include "paths.hpp"
 #include "project/project.hpp"
 #include "tools.hpp"
@@ -289,7 +290,8 @@ checkout(const fs::path& out) {
     const std::optional<std::string> said = loupe::autana_tool("hello.py", {}, out / "hello.log", &why);
     bool ok = check(said == "from the project checkout", "a project's checkout runs the tools: " + why);
     loupe::set_tool_checkout({});
-    ok &= check(loupe::tool_checkout() == loupe::autana_dir(), "no checkout given: the pinned one, none in a download");
+    ok &= check(loupe::tool_checkout() == loupe::packages::cached(loupe::packages::bundled()),
+                "no checkout given: the bundled autana");
     return ok;
 }
 

@@ -334,6 +334,10 @@ std::string
 missing_tools(const fs::path& scene, bool git, const fs::path& tools) {
     return LOUPE_PINNED_TOOLS ? std::string() : refusal(missing_lines(tools, git, scene));
 }
+std::string
+missing_tools(bool git, const fs::path& tools) {
+    return missing_tools({}, git, tools);
+}
 
 fs::path
 autana_dir() {

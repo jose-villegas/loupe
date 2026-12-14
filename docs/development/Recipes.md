@@ -81,6 +81,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `packages_selected` | its selected row, the same way |
 | `refreshed` | what Packages' last Refresh did: `Refreshed`, or why not |
 | `project_checkout` | the checkout the open project's tools run from: `bundled`, or its folder's name; empty with no project |
+| `tool_checkout` | the folder the tools run from: the bundled autana's, `PACKAGE@COMMIT` in the package cache, or the project's checkout |
 | `packages_use` | what Packages' selected row offers the open project: `use` (Use for this project), `in use`, or empty for the bundled copy or no project |
 | `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |
 | `unsaved` | whether the open scene's editor holds changes not saved |

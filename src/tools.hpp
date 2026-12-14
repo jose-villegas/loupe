@@ -44,6 +44,7 @@ bool version_at_least(std::string version, const std::string& min);
 // checkout_for(scene) when not given.
 std::string missing_tools(const std::filesystem::path& scene, bool git);
 std::string missing_tools(const std::filesystem::path& scene, bool git, const std::filesystem::path& tools);
+std::string missing_tools(bool git, const std::filesystem::path& tools);
 // The autana checkout loupe is built against; empty in the downloads.
 std::filesystem::path autana_dir();
 // The command line that runs that autana's CLI with `args`: its own

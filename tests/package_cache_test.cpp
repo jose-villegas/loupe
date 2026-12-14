@@ -1,0 +1,90 @@
+// The package cache (src/packages/cache.cpp), on the archive this build carries
+// unpacked into a folder of the test's own (OUT): unpacked once and
+// marked done; kept as it is while its archive is the same; unpacked again
+// when the folder is removed, when its done mark is missing or names another
+// archive, and when an unpacking was left half way; and pruned down to one
+// version, half-written unpackings with the rest.
+#include <cstdio>
+#include <filesystem>
+#include <string>
+#include <system_error>
+
+#include "checks.hpp"
+#include "packages/packages.hpp"
+
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr const char TEST[] = "package_cache_test";
+constexpr loupe::test::Checks check{TEST};
+// A file every autana archive holds.
+const fs::path BUILD_PACK = fs::path("launcher") / "tools" / "r3d" / "build_pack.py";
+
+bool
+unpacked(const fs::path& folder) {
+    std::error_code error;
+    return fs::is_regular_file(folder / BUILD_PACK, error) && fs::is_regular_file(folder / "done", error);
+}
+
+// `archive` into `folder` through ensure_unpacked(), saying why when it fails.
+bool
+ensure(const fs::path& archive, const fs::path& folder) {
+    std::string why;
+    const bool ok = loupe::packages::ensure_unpacked(archive, folder, &why);
+    if (!ok) {
+        std::fprintf(stderr, "%s: %s\n", TEST, why.c_str());
+    }
+    return ok;
+}
+
+} // namespace
+
+int
+main(int argc, char** argv) {
+    if (argc != 2) {
+        std::fprintf(stderr, "usage: %s OUT\n", TEST);
+        return 2;
+    }
+    const fs::path out = argv[1];
+    std::error_code error;
+    fs::remove_all(out, error);
+    fs::create_directories(out);
+    const loupe::packages::Version version = loupe::packages::bundled();
+    const fs::path archive = loupe::packages::archive(version);
+    const fs::path folder = out / (version.package + "@" + version.commit);
+    bool ok = true;
+
+    ok &= check(!archive.empty(), "the build carries its autana " + version.commit);
+    ok &= check(ensure(archive, folder) && unpacked(folder), "unpacked on first use, marked done");
+
+    // Kept while the archive is the same: a file put in it stays.
+    loupe::test::write_file(folder / "kept", "");
+    ok &= check(ensure(archive, folder) && fs::exists(folder / "kept"), "kept while its archive is the same");
+
+    fs::remove_all(folder, error);
+    ok &= check(ensure(archive, folder) && unpacked(folder), "unpacked again once removed");
+
+    fs::remove(folder / "done", error);
+    loupe::test::write_file(folder / "kept", "");
+    ok &= check(ensure(archive, folder) && unpacked(folder) && !fs::exists(folder / "kept"),
+                "unpacked again with no done mark");
+
+    loupe::test::write_file(folder / "done", "another archive's\n");
+    loupe::test::write_file(folder / "kept", "");
+    ok &= check(ensure(archive, folder) && unpacked(folder) && !fs::exists(folder / "kept"),
+                "unpacked again when done names another archive");
+
+    // A half-written unpacking beside it, and two other versions.
+    const fs::path partial = out / (folder.filename().string() + ".partial-7");
+    const fs::path older = out / (version.package + "@0000000aa");
+    const fs::path other = out / "other@0000000aa";
+    for (const fs::path& made : {partial, older, other}) {
+        fs::create_directories(made);
+    }
+    loupe::packages::prune_in(out, version);
+    ok &= check(unpacked(folder), "prune keeps the version asked for");
+    ok &= check(!fs::exists(older) && !fs::exists(partial), "prune removes the other versions and half-written ones");
+    ok &= check(fs::exists(other), "prune leaves another package's");
+    return ok ? 0 : 1;
+}

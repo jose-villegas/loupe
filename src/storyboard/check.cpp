@@ -223,6 +223,7 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
                              {"packages_selected", observed.packages_selected},
                              {"refreshed", observed.refreshed},
                              {"project_checkout", observed.project_checkout},
+                             {"tool_checkout", observed.tool_checkout},
                              {"packages_use", observed.packages_use},
                              {"scene_opens", observed.scene_opens},
                              {"unsaved", observed.unsaved},

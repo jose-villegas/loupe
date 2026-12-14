@@ -11,6 +11,10 @@
 #                 branch and with super diverged, then refreshed and opened,
 #                 each run on a fixture of its own; and on plain, a clone
 #                 with no superproject, refreshed and opened
+#   bundled.yaml  a project naming no checkout, inside that older checkout:
+#                 the scene opens on the bundled autana, from the package cache
+#   use_bundled.yaml  a project on the older checkout: Use bundled, on the
+#                 refusal's notice, drops it and opens the scene
 #   reopen.yaml   a checkout at the pin's version: its scene stays open
 #                 through a Refresh that is refused
 #   ../project/undo.yaml  the same checkout swapped by Use for this project
@@ -99,6 +103,20 @@ checkout_files("${OUT}/older_autana" ${older} fail)
 git("${OUT}/older_autana" "init -q" "add ." "commit -q -m older")
 project(notice older_autana)
 story(notice.yaml notice "PROJECT=${project}" "CHECKOUT=older_autana" "SCENE=${SCENE}")
+
+# bundled.yaml: a project naming no checkout, its file inside older_autana.
+file(WRITE "${OUT}/older_autana/bundled-project/loupe.project.toml"
+     "name = 'bundled'\nroots = ['${AUTANA}/launcher/demo']\n")
+story(bundled.yaml bundled "PROJECT=${OUT}/older_autana/bundled-project/loupe.project.toml"
+      "CHECKOUT=older_autana" "SCENE=${SCENE}")
+
+# use_bundled.yaml on older_autana; Use bundled leaves the project file naming no checkout.
+project(use_bundled older_autana)
+story(use_bundled.yaml use_bundled "PROJECT=${project}" "CHECKOUT=older_autana" "SCENE=${SCENE}")
+file(READ "${project}" written)
+if(written MATCHES "autana *=")
+    message(FATAL_ERROR "use_bundled: ${project} still names a checkout:\n${written}")
+endif()
 
 # refresh.yaml, each run on a fixture of its own in OUT/NAME, so one run's
 # Refresh never changes another's: autana-origin's first commit is older,

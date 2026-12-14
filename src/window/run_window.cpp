@@ -193,6 +193,7 @@ recording_file(const std::filesystem::path& config, const std::string& id) {
 void
 observe_packages(const window::Packages& panel, const std::optional<std::filesystem::path>& project, Observed& seen) {
     seen.refreshed = panel.refreshed;
+    seen.tool_checkout = utf8(tool_checkout());
     if (project) {
         seen.project_checkout = packages::checkout_label(*project);
     }

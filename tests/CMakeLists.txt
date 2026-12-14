@@ -169,6 +169,10 @@ add_executable(spinner_test spinner_test.cpp)
 target_link_libraries(spinner_test PRIVATE loupe_core loupe_window)
 add_test(NAME spinner COMMAND spinner_test)
 # Packages' listing state, with no window.
+add_executable(package_cache_test package_cache_test.cpp)
+target_link_libraries(package_cache_test PRIVATE loupe_core)
+add_test(NAME package_cache COMMAND package_cache_test "${CMAKE_CURRENT_BINARY_DIR}/package_cache")
+
 add_executable(packages_panel_test packages_panel_test.cpp)
 target_link_libraries(packages_panel_test PRIVATE loupe_core loupe_window)
 add_test(NAME packages_panel COMMAND packages_panel_test)
@@ -411,11 +415,12 @@ if(LOUPE_PINNED_TOOLS)
     endforeach()
 endif()
 
-# A download keeps packs in a per-user folder (pack_cache()); its tests keep
-# theirs in the build tree, as LOCALAPPDATA and XDG_CACHE_HOME point there.
+# A download keeps packs and unpacked packages in per-user folders
+# (pack_cache(), packages::cache_root()); its tests keep theirs in the build
+# tree, as LOCALAPPDATA, XDG_CACHE_HOME and XDG_DATA_HOME point there.
 if(NOT LOUPE_PINNED_TOOLS)
     set(user_cache "${CMAKE_CURRENT_BINARY_DIR}/user_cache")
     get_property(all_tests DIRECTORY PROPERTY TESTS)
     set_property(TEST ${all_tests} APPEND PROPERTY ENVIRONMENT "LOCALAPPDATA=${user_cache}"
-                 "XDG_CACHE_HOME=${user_cache}")
+                 "XDG_CACHE_HOME=${user_cache}" "XDG_DATA_HOME=${user_cache}")
 endif()
