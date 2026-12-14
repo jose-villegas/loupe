@@ -209,7 +209,7 @@ Frames::build(const std::filesystem::path& scene, const std::filesystem::path& c
 
 std::unique_ptr<Frames>
 Frames::open(const Options& options, std::string* why) {
-    const std::optional<BuiltPack> built = build(options.scene, checkout_for(options.scene), why);
+    const std::optional<BuiltPack> built = build(options.scene, tool_checkout(), why);
     return built ? open(options, *built, why) : nullptr;
 }
 
@@ -784,7 +784,7 @@ frames_on_path(uint32_t path_ms, uint32_t dt_ms) {
 
 std::unique_ptr<Frames>
 open_whole_path(const Options& options, std::string* why) {
-    const std::optional<Frames::BuiltPack> built = Frames::build(options.scene, checkout_for(options.scene), why);
+    const std::optional<Frames::BuiltPack> built = Frames::build(options.scene, tool_checkout(), why);
     return built ? open_whole_path(options, *built, why) : nullptr;
 }
 

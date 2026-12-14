@@ -1,7 +1,8 @@
-// The pack tool's programs as a build finds them: a source build's are the
-// ones it was configured with; a download finds the autana checkout around
-// the scene, Python of autana's minimum version and git on PATH, and keeps its
-// packs in a per-user folder, and says what is missing and how to get it.
+// The pack tool's programs as a build finds them: the autana bundled with
+// Loupe unless a project names a checkout; a source build's Python and git
+// are the ones it was configured with; a download finds Python of autana's
+// minimum version and git on PATH, keeps its packs in a per-user folder, and
+// says what is missing and how to get it.
 //
 // usage: tools_test OUT_DIR AUTANA_DIR
 #include <cstdio>
@@ -11,6 +12,7 @@
 #include <string>
 
 #include "checks.hpp"
+#include "packages/packages.hpp"
 #include "paths.hpp"
 #include "project/project.hpp"
 #include "tools.hpp"
@@ -23,34 +25,8 @@ constexpr const char TEST[] = "tools_test";
 constexpr loupe::test::Checks check{TEST};
 
 bool
-same(const fs::path& a, const fs::path& b) {
-    std::error_code error;
-    return fs::equivalent(a, b, error);
-}
-
-bool
 contains(const std::string& text, const std::string& part) {
     return text.find(part) != std::string::npos;
-}
-
-// The nearest folder holding launcher/tools/r3d/build_pack.py is the scene's checkout.
-bool
-checkouts(const fs::path& out, const fs::path& autana) {
-    const fs::path outer = out / "outer";
-    const fs::path inner = outer / "nested" / "autana";
-    for (const fs::path& checkout : {outer, inner}) {
-        fs::create_directories(checkout / "launcher" / "tools" / "r3d");
-        loupe::test::write_file(checkout / "launcher" / "tools" / "r3d" / "build_pack.py", "");
-    }
-    const fs::path scene = inner / "launcher" / "demo" / "s" / "s.scene.toml";
-    fs::create_directories(scene.parent_path());
-    loupe::test::write_file(scene, "");
-    bool ok = check(same(loupe::checkout_of(scene), inner), "a scene's checkout: the nearest one around it");
-    ok &= check(same(loupe::checkout_of(outer / "nested" / "x.scene.toml"), outer), "a file not yet there");
-    ok &= check(loupe::checkout_of(out / "x.scene.toml").empty(), "no checkout around: none");
-    const fs::path sponza = autana / "launcher" / "demo" / "sponza" / "sponza.scene.toml";
-    ok &= check(same(loupe::checkout_of(sponza), autana), "sponza's: the autana checkout");
-    return ok;
 }
 
 bool
@@ -72,12 +48,14 @@ names_checkout(const fs::path& file) {
     return contains("\n" + loupe::test::read_file(file), "\nautana");
 }
 
-// A download's tools: found for sponza, a scene outside a checkout told how to get one.
+// The tools of a project naming no checkout are the autana bundled with
+// Loupe, in the package cache, even inside another checkout; in a download,
+// Python and git are found on PATH.
 bool
-found(const fs::path& out, const fs::path& autana) {
+bundled(const fs::path& out, const fs::path& autana) {
     const fs::path sponza = autana / "launcher" / "demo" / "sponza" / "sponza.scene.toml";
-    // The window's untitled project runs the tools of the checkout found
-    // around its file, and never writes it into a project file.
+    const fs::path cache = loupe::packages::bundled_folder();
+    // The window's untitled project names no checkout, kept or saved.
     const fs::path config = out / "config";
     const loupe::project::Project untitled = loupe::project::untitled(config, sponza);
     const fs::path saved = out / "saved" / "loupe.project.toml";
@@ -85,14 +63,10 @@ found(const fs::path& out, const fs::path& autana) {
     bool ok = check(untitled.autana.empty() && !names_checkout(untitled.file)
                         && loupe::project::write_project(untitled, saved, &why) && !names_checkout(saved),
                     "an untitled project names no checkout, kept or saved: " + why);
-    if (loupe::pinned_tools()) {
-        ok &= check(loupe::missing_tools(out / "x.scene.toml", true).empty(), "a source build misses nothing");
-        ok &= check(same(loupe::tool_checkout(), loupe::autana_dir()), "and runs the pinned checkout's tools");
-        ok &= check(loupe::project::checkout(untitled).empty(), "an untitled project runs the pinned one");
-        return ok;
-    }
-    ok &= check(same(loupe::project::checkout(untitled), autana),
-                "a download's untitled project runs the scene's checkout");
+    ok &= check(loupe::project::checkout(untitled) == cache,
+                "it runs the bundled autana, though sponza is in a checkout");
+    ok &= check(loupe::tool_checkout() == cache, "no checkout set: the tools are the bundled autana's");
+    // A project file inside another checkout, and one whose root is one.
     const fs::path around = out / "around";
     fs::create_directories(around / "launcher" / "tools" / "r3d");
     fs::create_directories(around / "demo");
@@ -100,34 +74,29 @@ found(const fs::path& out, const fs::path& autana) {
     const fs::path inside = around / "demo" / "loupe.project.toml";
     loupe::test::write_file(inside, "name = 'demo'\nroots = ['.']\n");
     const std::optional<loupe::project::Project> read = loupe::project::read_project(inside, &why);
-    ok &= check(read && read->autana.empty() && same(loupe::project::checkout(*read), around),
-                "a project file naming none runs the checkout it is in: " + why);
-    const fs::path outside_file = out / "elsewhere" / "loupe.project.toml";
-    fs::create_directories(outside_file.parent_path());
-    loupe::test::write_file(outside_file, "name = 'saved'\nroots = ['" + loupe::utf8(around / "demo") + "']\n");
-    const std::optional<loupe::project::Project> saved_away = loupe::project::read_project(outside_file, &why);
-    ok &= check(saved_away && same(loupe::project::checkout(*saved_away), around),
-                "saved outside any checkout, it runs the one its root is in: " + why);
+    ok &= check(read && read->autana.empty() && loupe::project::checkout(*read) == cache,
+                "a project file in a checkout, naming none, runs the bundled autana: " + why);
     const fs::path at_root = out / "elsewhere_root" / "loupe.project.toml";
     fs::create_directories(at_root.parent_path());
     loupe::test::write_file(at_root, "name = 'whole'\nroots = ['" + loupe::utf8(around) + "']\n");
     const std::optional<loupe::project::Project> whole = loupe::project::read_project(at_root, &why);
-    ok &= check(whole && same(loupe::project::checkout(*whole), around),
-                "saved outside any checkout, it runs the checkout that is its root: " + why);
-    const std::string sponza_missing = loupe::missing_tools(sponza, true);
-    ok &= check(sponza_missing.empty(), "sponza's checkout, Python and git found on PATH: " + sponza_missing);
-    const std::string outside = loupe::missing_tools(out / "x.scene.toml", false);
-    ok &= check(contains(outside, "launcher/tools/r3d/build_pack.py") && contains(outside, "autana.git"),
-                "outside a checkout, how to get one: " + outside);
+    ok &= check(whole && loupe::project::checkout(*whole) == cache,
+                "one whose root is a checkout runs the bundled autana too: " + why);
+    const std::string missing = loupe::missing_tools(true, loupe::tool_checkout());
+    if (loupe::pinned_tools()) {
+        ok &= check(missing.empty(), "a source build misses nothing");
+        return ok;
+    }
+    ok &= check(missing.empty(), "Python and git found on PATH: " + missing);
     // tests/CMakeLists.txt points LOCALAPPDATA and XDG_CACHE_HOME at the build tree.
 #if defined(_WIN32)
     const char* user = std::getenv("LOCALAPPDATA");
 #else
     const char* user = std::getenv("XDG_CACHE_HOME");
 #endif
-    const fs::path cache = loupe::pack_cache();
-    ok &= check(user != nullptr && cache == fs::path(user) / "autana" / "loupe" / "packs",
-                "packs kept in the per-user cache folder: " + loupe::utf8(cache));
+    const fs::path packs = loupe::pack_cache();
+    ok &= check(user != nullptr && packs == fs::path(user) / "autana" / "loupe" / "packs",
+                "packs kept in the per-user cache folder: " + loupe::utf8(packs));
     // A project's checkout outside autana, with no minimum version: its tools run on the Python found.
     const fs::path fake = out / "fake_autana";
     fs::create_directories(fake / "launcher" / "tools");
@@ -165,9 +134,8 @@ main(int argc, char** argv) {
         return 2;
     }
     const fs::path autana = fs::absolute(argv[2]);
-    bool ok = checkouts(*out, autana);
-    ok &= versions();
-    ok &= found(*out, autana);
+    bool ok = versions();
+    ok &= bundled(*out, autana);
     ok &= formats(autana);
     return ok ? 0 : 1;
 }

@@ -1,10 +1,11 @@
 // The programs the pack tool runs: autana's tools (build_pack.py,
 // render_compare.py, scene_edit.py, import_edit.py, bake.py) on Python, and
-// git. A source build (LOUPE_PINNED_TOOLS) runs the pinned checkout's on the
-// Python and git it was configured with. The downloads find them at run time:
-// the autana checkout around the scene, and Python of that checkout's
-// scripts/lib/python-min-version and git on PATH. A call that misses one
-// refuses, saying what is missing and how to get it.
+// git. The tools are the autana bundled with Loupe, unpacked in the package
+// cache (packages/packages.hpp), or the checkout a project names. A source
+// build (LOUPE_PINNED_TOOLS) runs them on the Python and git it was configured
+// with; the downloads find Python of the tools' scripts/lib/python-min-version
+// and git on PATH. A call that misses one refuses, saying what is missing and
+// how to get it.
 #pragma once
 
 #include <filesystem>
@@ -26,25 +27,17 @@ struct PackBuild {
     std::filesystem::path folder;
 };
 
-// True in a source build: the tools are the pinned checkout's, on the Python
-// and git it was configured with; false in the downloads, which find them.
+// True in a source build: the tools run on the Python and git it was
+// configured with; false in the downloads, which find them.
 bool pinned_tools();
-// The autana checkout holding `file`: the nearest folder with
-// launcher/tools/r3d/build_pack.py at or above it (above, for a file); empty for none.
-std::filesystem::path checkout_of(const std::filesystem::path& file);
-// The checkout found for `file` when nothing names one: in a download,
-// checkout_of(file); in a source build, none (the pinned one runs).
-std::filesystem::path found_checkout(const std::filesystem::path& file);
 // True when the dotted `version` (3.12.4, trailing whitespace dropped) is
 // `min` (3.12) or newer, as version_parts() reads both; any is, for no `min`.
 bool version_at_least(std::string version, const std::string& min);
-// What the pack tool misses to build `scene`'s pack, and git too with `git`:
+// What the pack tool of the checkout `tools` misses, and git too with `git`:
 // a line for each, saying how to get it; empty when nothing is missing, and
-// always in a source build. The pack tool is the checkout `tools`',
-// checkout_for(scene) when not given.
-std::string missing_tools(const std::filesystem::path& scene, bool git);
-std::string missing_tools(const std::filesystem::path& scene, bool git, const std::filesystem::path& tools);
-// The autana checkout loupe is built against; empty in the downloads.
+// always in a source build.
+std::string missing_tools(bool git, const std::filesystem::path& tools);
+// The autana checkout loupe is built against, whose CLI drives the boards; empty in the downloads.
 std::filesystem::path autana_dir();
 // The command line that runs that autana's CLI with `args`: its own
 // launcher, tools/autana (autana.cmd on Windows), never an autana on PATH,
@@ -52,14 +45,12 @@ std::filesystem::path autana_dir();
 // downloads, which pin no checkout.
 std::vector<std::string> autana_cli(const std::vector<std::string>& args);
 // The checkout whose tools autana_tool() and the pack build run: the open
-// project's project::checkout() (set_tool_checkout), or autana_dir() when that
-// is empty.
+// project's project::checkout() (set_tool_checkout), or the bundled autana's
+// folder in the package cache when that is empty. A run from the cache
+// unpacks it first when it is not (packages::ensure_cached()).
 std::filesystem::path tool_checkout();
-// Runs the tools from `checkout` from now on; empty for autana_dir().
+// Runs the tools from `checkout` from now on; empty for the bundled autana.
 void set_tool_checkout(const std::filesystem::path& checkout);
-// The checkout that builds `scene`'s pack: tool_checkout(), or
-// found_checkout(scene) when that is empty.
-std::filesystem::path checkout_for(const std::filesystem::path& scene);
 // Where packs built from a .scene.toml are kept, one folder per scene file:
 // the build folder's packs/ in a source build, a per-user one in the
 // downloads (%LOCALAPPDATA%\autana\loupe\packs, $XDG_CACHE_HOME/autana/loupe/packs),

@@ -1,7 +1,7 @@
 # What `cpack` puts in a download. Windows: a portable zip, loupe.exe beside
-# scenes/ and LICENSE, and the same files in an installer (NSIS) that adds
+# scenes/, packages/ (the autana it carries) and LICENSE, and the same files in an installer (NSIS) that adds
 # shortcuts and opens .apak files in Loupe. Linux: a tarball in the prefix layout, bin/loupe and
-# share/ with its samples, .desktop file and icon, to copy into ~/.local or
+# share/ with its samples, packages, .desktop file and icon, to copy into ~/.local or
 # /usr/local or run where it lands. LOUPE_SAMPLES adds every autana demo scene's pack.
 # A Main build's files are named main in place of the version, so the rolling
 # release's links stay the same from one push to the next.
@@ -11,6 +11,7 @@ if(WIN32)
     set(bin_dir .)
     set(scenes_dir scenes)
     set(firmware_dir firmware)
+    set(packages_dir packages)
     set(doc_dir .)
     # loupe.exe's icon, for Explorer, its shortcuts and its .apak files.
     target_sources(loupe PRIVATE assets/loupe.rc)
@@ -60,6 +61,7 @@ else()
     set(bin_dir "${CMAKE_INSTALL_BINDIR}")
     set(scenes_dir "${CMAKE_INSTALL_DATADIR}/loupe/scenes")
     set(firmware_dir "${CMAKE_INSTALL_DATADIR}/loupe/firmware")
+    set(packages_dir "${CMAKE_INSTALL_DATADIR}/loupe/packages")
     set(doc_dir "${CMAKE_INSTALL_DOCDIR}")
     install(FILES assets/loupe.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
     install(FILES assets/loupe.png DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps")
@@ -80,6 +82,11 @@ file(RELATIVE_PATH samples_from_exe "/prefix/${bin_dir}" "/prefix/${scenes_dir}"
 file(RELATIVE_PATH firmware_from_exe "/prefix/${bin_dir}" "/prefix/${firmware_dir}")
 set_property(SOURCE src/library.cpp APPEND PROPERTY COMPILE_DEFINITIONS "LOUPE_SAMPLES_DIR=\"${samples_from_exe}\""
              "LOUPE_FIRMWARE_DIR=\"${firmware_from_exe}\"")
+# The autana loupe carries (cmake/autana_package.cmake), found where this installs it.
+file(RELATIVE_PATH packages_from_exe "/prefix/${bin_dir}" "/prefix/${packages_dir}")
+set_property(SOURCE src/packages/cache.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+             "LOUPE_PACKAGES_DIR=\"${packages_from_exe}\"")
+install(DIRECTORY "${autana_packages}/" DESTINATION "${packages_dir}" FILES_MATCHING PATTERN "autana-*")
 if(firmware_packs)
     install(DIRECTORY "${firmware_packs}/" DESTINATION "${firmware_dir}" FILES_MATCHING PATTERN "*.apak" PATTERN built-for)
 endif()

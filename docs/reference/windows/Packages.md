@@ -22,7 +22,8 @@ changed files:
 | Control | Does |
 |---|---|
 | Refresh | brings the selected checkout up to its upstream, as below; the bundled autana has none |
-| Use for this project | on a checkout's row: runs the open project's tools from it and writes it to `loupe.project.toml`, one undo step (an untitled project keeps it in memory); the open scene opens again over it unless it has unsaved changes. The bundled row has none: a download's copy carries packs, not the tools that build them |
+| Use for this project | on a checkout's row: runs the open project's tools from it and writes it to `loupe.project.toml`, one undo step (an untitled project keeps it in memory); the open scene opens again over it unless it has unsaved changes |
+| Use bundled for this project | on the row of the checkout the open project uses: removes `autana` from its `loupe.project.toml`, one undo step, so its tools are the bundled autana's again, and the scene opens again |
 
 ```mermaid
 flowchart LR
@@ -38,7 +39,11 @@ A checkout that is a submodule moves the repository holding it: its button
 says **Refresh (moves FOLDER)**, and the refusals hold for both. A scene
 opened while Refresh runs is refused until it ends, and while a scene's pack
 builds, Refresh and Use for this project wait for it. The bundled autana moves
-with Loupe, from [About](About.md). Each git line goes to the
+with Loupe, from [About](About.md): each Loupe carries its own as
+`packages/autana-<commit>.tar.gz` and unpacks it on first use into
+`%LOCALAPPDATA%\Loupe\packages\autana@<commit>` (`$XDG_DATA_HOME/loupe/packages`,
+`~/.local/share/loupe/packages`, on Linux), never fetching it. A removed
+folder is unpacked again. Each git line goes to the
 [Console](Console.md).
 
 See also: [Open a scene](../../editor/Open-a-Scene.md#a-checkout-of-another-autana).

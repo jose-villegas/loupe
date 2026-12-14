@@ -1,5 +1,6 @@
 #include "process.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
@@ -8,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -72,15 +74,46 @@ command_line(const std::vector<std::string>& args) {
 // How often a waiting run_logged() reads its program's output into the log.
 constexpr DWORD OUTPUT_POLL_MS = 50;
 
-// Starts `args` with `startup`, its handles inherited; the process, or none.
+// Whether `handle` is one a child can be given: open, and inheritable.
+bool
+inheritable(HANDLE handle) {
+    DWORD flags = 0;
+    return handle != nullptr && handle != INVALID_HANDLE_VALUE && GetHandleInformation(handle, &flags) != 0
+           && (flags & HANDLE_FLAG_INHERIT) != 0;
+}
+
+// Starts `args` with `startup`'s standard handles and no other: a run started
+// at the same time on another thread must not inherit this one's log and hold
+// it open after this one ends. The process, or none.
 std::optional<PROCESS_INFORMATION>
 start(const std::vector<std::string>& args, STARTUPINFOA& startup) {
-    std::string line = command_line(args);
-    startup.cb = sizeof startup;
+    std::vector<HANDLE> handles;
+    for (const HANDLE handle : {startup.hStdInput, startup.hStdOutput, startup.hStdError}) {
+        if (inheritable(handle) && std::ranges::find(handles, handle) == handles.end()) {
+            handles.push_back(handle);
+        }
+    }
+    SIZE_T size = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+    std::vector<std::byte> storage(size);
+    auto* const attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
+    if (!InitializeProcThreadAttributeList(attributes, 1, 0, &size)) {
+        return std::nullopt;
+    }
+    STARTUPINFOEXA extended = {};
+    extended.StartupInfo = startup;
+    extended.StartupInfo.cb = sizeof extended;
+    extended.lpAttributeList = attributes;
     PROCESS_INFORMATION process = {};
+    std::string line = command_line(args);
     // Loupe is a GUI program: a console program it starts would get a console window of its own.
-    if (!CreateProcessA(args[0].c_str(), line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr,
-                        &startup, &process)) {
+    const bool started = UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles.data(),
+                                                   handles.size() * sizeof(HANDLE), nullptr, nullptr)
+                         && CreateProcessA(args[0].c_str(), line.data(), nullptr, nullptr, TRUE,
+                                           CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr,
+                                           &extended.StartupInfo, &process);
+    DeleteProcThreadAttributeList(attributes);
+    if (!started) {
         return std::nullopt;
     }
     CloseHandle(process.hThread);
@@ -214,6 +247,12 @@ system_program(const std::string& name) {
 #endif
     std::error_code missing;
     return fs::is_regular_file(program, missing) ? program : fs::path();
+}
+
+bool
+untar(const fs::path& archive, const fs::path& into, const fs::path& log, const std::stop_token& stop) {
+    const fs::path tar = system_program("tar");
+    return !tar.empty() && run_logged({utf8(tar), "-xf", utf8(archive), "-C", utf8(into)}, log, stop);
 }
 
 std::vector<fs::path>

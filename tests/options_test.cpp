@@ -53,9 +53,6 @@ check_case(const Case& c) {
 bool
 check_refusals() {
     const std::string toml = "s.scene.toml";
-    const bool tool = loupe::pinned_tools();
-    // A download finds the tools around the scene; s.scene.toml has no checkout around it.
-    const std::string no_tool = "launcher/tools/r3d/build_pack.py";
     const std::vector<Case> cases = {
         {.args = {"s.apak", "--frame", "2", "-o", "f.png"}, .refusal = ""},
         {.args = {"s.apak", "-o", "f.bmp", "--record", "r.framerec"}, .refusal = ""},
@@ -68,13 +65,11 @@ check_refusals() {
         {.args = {"s.apak", "--frame", "-1", "-o", "f.png"}, .refusal = "--frame is a frame index from 0"},
         {.args = {"s.apak", "--dt", "0", "--frame", "1", "-o", "f.png"}, .refusal = "at a nonzero --dt"},
         {.args = {toml, "--b-args", "--view meshlets", "--video", "v.mp4"}, .refusal = "--b-args needs --compare"},
-        {.args = {toml, "--compare", "HEAD", "--video", "v.mp4"}, .refusal = tool ? "" : no_tool},
-        {.args = {toml, "--compare", "HEAD", "--frame", "1", "-o", "f.png"}, .refusal = tool ? "" : no_tool},
-        {.args = {toml, "--compare", "HEAD", "-o", "f.png"}, .refusal = tool ? "--compare writes --video" : no_tool},
-        {.args = {toml, "--compare", "HEAD", "--video", "v.mp4", "-o", "f.png"},
-         .refusal = tool ? "--compare writes --video" : no_tool},
-        {.args = {"s.apak", "--compare", "HEAD", "--video", "v.mp4"},
-         .refusal = tool ? "--compare needs a .scene.toml" : no_tool},
+        {.args = {toml, "--compare", "HEAD", "--video", "v.mp4"}, .refusal = ""},
+        {.args = {toml, "--compare", "HEAD", "--frame", "1", "-o", "f.png"}, .refusal = ""},
+        {.args = {toml, "--compare", "HEAD", "-o", "f.png"}, .refusal = "--compare writes --video"},
+        {.args = {toml, "--compare", "HEAD", "--video", "v.mp4", "-o", "f.png"}, .refusal = "--compare writes --video"},
+        {.args = {"s.apak", "--compare", "HEAD", "--video", "v.mp4"}, .refusal = "--compare needs a .scene.toml"},
         {.args = {toml, "--compare", "HEAD", "--b-args", "--frames 3", "--video", "v.mp4"},
          .refusal = "--b-args takes --object, --camera, --view and --set, not --frames"},
         {.args = {toml, "--compare", "HEAD", "--b-args", "--view", "--video", "v.mp4"},
@@ -91,7 +86,6 @@ check_refusals() {
 // spell out in the provider's flags.
 bool
 check_b_render() {
-    const bool tool = loupe::pinned_tools();
     loupe::Options a;
     const std::vector<std::string> both = {"s.scene.toml",
                                            "--object",
@@ -110,8 +104,7 @@ check_b_render() {
                                            "HEAD",
                                            "--b-args",
                                            "  --view meshlets\t--set c.d=2 "};
-    // Parsed in the downloads too, though they refuse the compare of a scene in no checkout.
-    bool ok = check(parse(both, &a).empty() == tool, "A's compare command line");
+    bool ok = check(parse(both, &a).empty(), "A's compare command line");
     const std::vector<std::string> a_args = {"--object", "atrium", "--view", "shaded", "--set", "a.b=1"};
     const std::vector<std::string> b_args = {"--view", "meshlets", "--set", "c.d=2"};
     ok &= check(a.render.args() == a_args, "A keeps its own renderer flags");

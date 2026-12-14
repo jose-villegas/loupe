@@ -31,9 +31,8 @@ if(NOT LOUPE_CHANNEL IN_LIST channels)
     message(FATAL_ERROR "LOUPE_CHANNEL is ${LOUPE_CHANNEL}, not one of ${channels}")
 endif()
 file(STRINGS "${AUTANA_DIR}/scripts/lib/python-min-version" python_min LIMIT_COUNT 1)
-if(LOUPE_PINNED_TOOLS OR LOUPE_SAMPLES)
-    find_package(Python3 ${python_min} REQUIRED COMPONENTS Interpreter)
-endif()
+# Every build writes the autana it carries (cmake/autana_package.cmake) with Python.
+find_package(Python3 ${python_min} REQUIRED COMPONENTS Interpreter)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -79,6 +78,7 @@ add_library(loupe_core OBJECT
     src/log/log.cpp
     src/options.cpp
     src/pack.cpp
+    src/packages/cache.cpp
     src/packages/packages.cpp
     src/paths.cpp
     src/process.cpp
@@ -143,6 +143,8 @@ if(LOUPE_PINNED_TOOLS)
 else()
     set_property(SOURCE src/tools.cpp APPEND PROPERTY COMPILE_DEFINITIONS LOUPE_PINNED_TOOLS=0)
 endif()
+# The Python the bundled autana asks for, known before its archive is unpacked.
+set_property(SOURCE src/tools.cpp APPEND PROPERTY COMPILE_DEFINITIONS "LOUPE_BUNDLED_PYTHON_MIN=\"${python_min}\"")
 # Every pack the pinned autana's firmware carries, which a board's recording
 # names, built with Loupe rather than when Record is pressed
 # (cmake/firmware_packs.cmake) and installed beside the samples
@@ -157,6 +159,11 @@ if((LOUPE_PINNED_TOOLS OR LOUPE_SAMPLES) AND GIT_EXECUTABLE)
         VERBATIM)
 endif()
 set_property(SOURCE src/pack.cpp APPEND PROPERTY COMPILE_DEFINITIONS "LOUPE_FIRMWARE_BUILT=\"${firmware_packs}\"")
+# The autana Loupe carries: the files of the pin its tools read, as one archive
+# named for its commit (its build_pack.py --export), which loupe unpacks
+# into its package cache (src/packages/cache.cpp) and installs beside the
+# samples (cmake/package.cmake). Written on every build, as the pin can move.
+include(cmake/autana_package.cmake)
 
 # The window: SDL3, Vulkan through volk, Dear ImGui (third_party/CMakeLists.txt).
 # Only runs that write no file open it, so those need no GPU.

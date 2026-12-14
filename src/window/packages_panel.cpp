@@ -103,6 +103,11 @@ draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::f
         panel.use = ImGui::Button("Use for this project");
         ImGui::EndDisabled();
     }
+    if (offers_bundled(copy, project)) {
+        ImGui::BeginDisabled(panel.refreshing || panel.opening);
+        panel.use_bundled = ImGui::Button("Use bundled for this project");
+        ImGui::EndDisabled();
+    }
 }
 
 } // namespace
@@ -134,6 +139,11 @@ name(UseOffer offer) {
     return NAMES[static_cast<size_t>(offer)];
 }
 
+bool
+offers_bundled(const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
+    return use_offer(copy, project) == UseOffer::InUse && !copy.folder.empty();
+}
+
 UseOffer
 use_offer(const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
     if (!project) {
@@ -149,6 +159,7 @@ void
 draw_packages(Packages& panel, const std::optional<std::filesystem::path>& project) {
     panel.refresh = false;
     panel.use = false;
+    panel.use_bundled = false;
     const bool running = panel.job.running();
     if (running && !panel.refreshing && panel.copies.empty()) {
         ImGui::TextUnformatted("Listing...");

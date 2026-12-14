@@ -1,0 +1,14 @@
+# A project that names no checkout, whose file sits in ${CHECKOUT}, a clone
+# that writes older formats and whose build_pack.py fails if run: its tools
+# are the autana bundled with Loupe, unpacked in the package cache, and its
+# scene opens. run.cmake makes the clone and the project.
+- name: The project inside ${CHECKOUT}
+  loupe.open: ${PROJECT}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE} opened on the bundled autana
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 600}
+  check:
+  - {loupe.refusal: ~, eq: ""}
+  - {loupe.project_checkout: ~, eq: bundled}
+  - {loupe.tool_checkout: ~, match: "autana@[0-9a-f]+$"}

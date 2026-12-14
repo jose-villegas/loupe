@@ -5,7 +5,6 @@
 #include <optional>
 #include <system_error>
 
-#include "commits.inc"
 #include "paths.hpp"
 
 namespace fs = std::filesystem;
@@ -116,8 +115,8 @@ list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_toke
     std::vector<Copy> copies;
     Copy& bundled = copies.emplace_back();
     bundled.package = AUTANA;
-    bundled.commit = LOUPE_AUTANA_COMMIT;
-    bundled.builds = pinned_tools();
+    bundled.commit = packages::bundled().commit;
+    bundled.builds = true;
     for (const Use& use : uses) {
         if (use.checkout.empty()) {
             copies.front().used_by.push_back(use.project);
@@ -136,12 +135,12 @@ list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_toke
 
 std::filesystem::path
 checkout(const Copy& copy) {
-    return copy.folder.empty() ? autana_dir() : copy.folder;
+    return copy.folder.empty() ? bundled_folder() : copy.folder;
 }
 
 std::string
 checkout_label(const std::filesystem::path& folder) {
-    return folder.empty() || same_folder(folder, autana_dir()) ? "bundled" : utf8(folder.filename());
+    return folder.empty() || is_bundled(folder) ? "bundled" : utf8(folder.filename());
 }
 
 std::string

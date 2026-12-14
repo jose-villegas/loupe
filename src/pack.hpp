@@ -41,7 +41,7 @@ std::string scene_id(const std::filesystem::path& file);
 // A .apak opens as it is. A .scene.toml is built first, and brought up to
 // date on every call; where the pack tool misses a program, it is refused
 // with missing_tools()' lines. None, with `why` set, for a scene that cannot
-// open. `checkout`, checkout_for(path) as it stood when the scene was asked
+// open. `checkout`, tool_checkout() as it stood when the scene was asked
 // for, builds it. A request on `stop` ends the build, and it counts as failed.
 std::optional<ScenePack> resolve_scene(const std::filesystem::path& path, const std::filesystem::path& checkout,
                                        std::string* why, const std::stop_token& stop = {});

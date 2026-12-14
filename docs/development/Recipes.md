@@ -81,6 +81,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `packages_selected` | its selected row, the same way |
 | `refreshed` | what Packages' last Refresh did: `Refreshed`, or why not |
 | `project_checkout` | the checkout the open project's tools run from: `bundled`, or its folder's name; empty with no project |
+| `tool_checkout` | the folder the tools run from: the bundled autana's, `PACKAGE@COMMIT` in the package cache, or the project's checkout |
 | `packages_use` | what Packages' selected row offers the open project: `use` (Use for this project), `in use`, or empty for the bundled copy or no project |
 | `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |
 | `unsaved` | whether the open scene's editor holds changes not saved |
@@ -165,10 +166,14 @@ cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -D
 
 `tests/stories/packages/run.cmake` makes the checkouts and ctest's `packages`
 runs it. `notice.yaml` opens Packages from a stale checkout's refusal.
-`refresh.yaml` refreshes a submodule checkout whose superproject's upstream has
-moved it on: refused while the superproject has a change, then refreshed, and
-the scene opens. `../project/undo.yaml` sets a project's checkout with Use for
-this project, then undoes and redoes it with no scene open.
+`use_bundled.yaml` fixes that refusal with Use bundled, `use_bundled_row.yaml`
+with Packages' Use bundled for this project. `bundled.yaml` opens a scene whose
+project, inside a stale checkout, names none: it builds with the bundled
+autana. `refresh.yaml` refreshes a submodule checkout whose superproject's
+upstream has moved it on: refused while the superproject has a change, then
+refreshed, and the scene opens. `../project/undo.yaml` sets a project's
+checkout with Use for this project, then undoes and redoes it with no scene
+open.
 
 ```bash
 cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -DGIT=git -DOUT=build/packages -P tests/stories/packages/run.cmake

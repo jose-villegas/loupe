@@ -2,7 +2,7 @@
 // package Loupe runs the tools of (packages/packages.hpp), with its commit,
 // how its pack formats stand against this Loupe's, whether its tree is clean,
 // the projects that use it; under it, the selected copy's details, its
-// Refresh and Use for this project, as Unity's Package Manager. Refresh runs off the window's thread;
+// Refresh, Use for this project and Use bundled for this project, as Unity's Package Manager. Refresh runs off the window's thread;
 // the panel says it is running and, after, what it did.
 #pragma once
 
@@ -39,6 +39,7 @@ struct Packages {
     std::optional<size_t> selected; // the row the details show
     bool refresh = false;           // Refresh was pressed on the selected row this tick
     bool use = false;               // Use for this project was pressed on the selected row this tick
+    bool use_bundled = false;       // Use bundled for this project was pressed on the selected row this tick
 };
 
 // Runs `job` as the panel's listing, or as a Refresh with the listing after it
@@ -60,6 +61,9 @@ std::string_view name(UseOffer offer);
 // What `copy`'s row offers the open project, whose tools run from `project`
 // (none with no project open).
 UseOffer use_offer(const packages::Copy& copy, const std::optional<std::filesystem::path>& project);
+// Whether `copy`'s row offers Use bundled for this project: the row of the
+// checkout the open project's tools run from (`project`).
+bool offers_bundled(const packages::Copy& copy, const std::optional<std::filesystem::path>& project);
 // The panel's contents, inside its window; `project` the checkout the open
 // project's tools run from, none with no project open.
 void draw_packages(Packages& panel, const std::optional<std::filesystem::path>& project);
