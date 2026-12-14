@@ -41,6 +41,8 @@ struct Start {
     bool browse = false, browse_project = false;
     // Open Packages, under a refusal for a checkout's pack formats.
     bool packages = false;
+    // Use bundled was pressed under the refusal: the project drops its checkout.
+    bool use_bundled = false;
 };
 
 // The listing's boards as the panel shows them: those plugged in here, which
@@ -128,8 +130,9 @@ bool draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows
 
 // The window without a project: Open..., Open Project..., the samples, the
 // recent scenes and the recent projects; `refusal` says why the last file
-// picked did not open, with Open Packages under it when `packages`.
-void draw_start(const Library& library, const std::string& refusal, bool packages, Start& start);
+// picked did not open, with Open Packages under it when `packages`, and Use
+// bundled when `bundled`.
+void draw_start(const Library& library, const std::string& refusal, bool packages, bool bundled, Start& start);
 // The boards to record from: List boards, then each with its port and Record when free.
 void draw_attach(Attach& attach);
 // Record or Stop recording, Freeze or Unfreeze, Step, and the stream's frame

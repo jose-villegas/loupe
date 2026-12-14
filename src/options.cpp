@@ -118,7 +118,7 @@ path_flags_fit(const Options& options, std::string* why) {
     if (options.compare.empty()) {
         return true;
     }
-    if (const std::string missing = missing_tools(options.scene, true); !missing.empty()) {
+    if (const std::string missing = missing_tools(true, tool_checkout()); !missing.empty()) {
         *why = "--compare builds B's pack, and " + missing;
         return false;
     }

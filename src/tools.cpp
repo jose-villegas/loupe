@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
 #include "scratch.hpp"
@@ -45,7 +46,6 @@ constexpr std::pair<const char*, long long> READ_FORMATS[] = {
 #include "formats.inc"
 };
 
-constexpr const char AUTANA_CLONE[] = "git clone https://github.com/jose-villegas/autana.git";
 #if defined(_WIN32)
 // python.exe is the name python.org's installer puts on PATH.
 constexpr std::array<const char*, 2> PYTHON_NAMES = {"python", "python3"};
@@ -150,17 +150,6 @@ missing_python(const fs::path& tools) {
     return "Python " + version + " or newer on PATH: " + get;
 }
 
-// The line saying no checkout holds `scene`, and how to get one; with no scene, that none was opened from one.
-std::string
-missing_checkout(const fs::path& scene) {
-    const std::string get = "open the scene from a clone of autana (" + std::string(AUTANA_CLONE) + ")";
-    if (scene.empty()) {
-        return "an autana checkout to run its tools from: " + get;
-    }
-    return "an autana checkout holding " + utf8(scene) + ": no folder above it has launcher/tools/r3d/build_pack.py; "
-           + get;
-}
-
 // The refusal naming each of `missing`; empty when nothing is.
 std::string
 refusal(const std::vector<std::string>& missing) {
@@ -174,14 +163,11 @@ refusal(const std::vector<std::string>& missing) {
     return text;
 }
 
-// What running `tools`' scripts misses, and git too with `git`: a line for
-// each. `scene` is the file `tools` was looked for around (none: no scene).
+// What running `tools`' scripts misses, and git too with `git`: a line for each.
 std::vector<std::string>
-missing_lines(const fs::path& tools, bool git, const fs::path& scene = {}) {
+missing_lines(const fs::path& tools, bool git) {
     std::vector<std::string> missing;
-    if (tools.empty()) {
-        missing.push_back(missing_checkout(scene));
-    } else if (python_for(tools).empty()) {
+    if (python_for(tools).empty()) {
         missing.push_back(missing_python(tools));
     }
     if (git && git_program().empty()) {
@@ -190,11 +176,27 @@ missing_lines(const fs::path& tools, bool git, const fs::path& scene = {}) {
     return missing;
 }
 
+// Whether `tools` is the bundled autana's folder in the package cache.
+bool
+is_bundled(const fs::path& tools) {
+    return tools.lexically_normal() == packages::cached(packages::bundled()).lexically_normal();
+}
+
+// `tools` ready to run: the bundled autana is unpacked first, when it is not
+// already; false, with `why` set, when it cannot be.
+bool
+unpacked(const fs::path& tools, std::string* why, const std::stop_token& stop) {
+    return !is_bundled(tools) || packages::ensure_cached(packages::bundled(), why, stop);
+}
+
 // `script` (a path under launcher/tools) of `tools` on its Python with
 // `args`, as autana_tool() runs it.
 std::optional<std::string>
 run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::string>& args, const fs::path& log,
          std::string* why, const std::stop_token& stop = {}) {
+    if (!unpacked(tools, why, stop)) {
+        return std::nullopt;
+    }
     if (std::string missing = refusal(missing_lines(tools, false)); !missing.empty()) {
         *why = std::move(missing);
         return std::nullopt;
@@ -239,12 +241,13 @@ stale_formats(const fs::path& tools, const fs::path& folder) {
     if (rows.empty()) {
         return {};
     }
-    // Older on any format: the checkout moves; newer on all: Loupe does.
-    const std::string at = std::string(", or open the scene from a checkout at autana ") + LOUPE_AUTANA_COMMIT;
-    const std::string get = older            ? "update that checkout" + at
-                            : pinned_tools() ? "move the autana this Loupe is built against (" + utf8(autana_dir())
-                                                   + ") up to that checkout" + at
-                                             : "update Loupe (About)" + at;
+    // The bundled autana writes what this Loupe reads; newer on all: Loupe could move instead.
+    const std::string bundled = std::string("use the autana bundled with Loupe (") + LOUPE_AUTANA_COMMIT
+                                + "): remove the project's autana";
+    const std::string get = older            ? bundled
+                            : pinned_tools() ? bundled + ", or move the autana this Loupe is built against ("
+                                                   + utf8(autana_dir()) + ") up to that checkout"
+                                             : bundled + ", or update Loupe (About)";
     return checkout_named(tools, folder) + " writes packs in formats this Loupe does not read:" + rows + "\n" + get;
 }
 
@@ -293,27 +296,6 @@ pinned_tools() {
     return LOUPE_PINNED_TOOLS != 0;
 }
 
-fs::path
-checkout_of(const fs::path& file) {
-    std::error_code error;
-    fs::path folder = fs::absolute(file, error).lexically_normal();
-    if (error) {
-        return {};
-    }
-    if (!fs::is_directory(folder, error)) {
-        folder = folder.parent_path();
-    }
-    for (;;) {
-        if (fs::is_regular_file(folder / "launcher" / "tools" / "r3d" / "build_pack.py", error)) {
-            return folder;
-        }
-        if (!folder.has_relative_path()) {
-            return {};
-        }
-        folder = folder.parent_path();
-    }
-}
-
 bool
 version_at_least(std::string version, const std::string& min) {
     version.erase(version.find_last_not_of(" \t\r\n") + 1);
@@ -326,17 +308,8 @@ version_at_least(std::string version, const std::string& min) {
 }
 
 std::string
-missing_tools(const fs::path& scene, bool git) {
-    return missing_tools(scene, git, checkout_for(scene));
-}
-
-std::string
-missing_tools(const fs::path& scene, bool git, const fs::path& tools) {
-    return LOUPE_PINNED_TOOLS ? std::string() : refusal(missing_lines(tools, git, scene));
-}
-std::string
 missing_tools(bool git, const fs::path& tools) {
-    return missing_tools({}, git, tools);
+    return LOUPE_PINNED_TOOLS ? std::string() : refusal(missing_lines(tools, git));
 }
 
 fs::path
@@ -365,24 +338,13 @@ autana_cli(const std::vector<std::string>& args) {
 fs::path
 tool_checkout() {
     const std::scoped_lock hold(checkout_lock);
-    return checkout.empty() ? autana_dir() : checkout;
+    return checkout.empty() ? packages::cached(packages::bundled()) : checkout;
 }
 
 void
 set_tool_checkout(const fs::path& path) {
     const std::scoped_lock hold(checkout_lock);
     checkout = path;
-}
-
-fs::path
-checkout_for(const fs::path& scene) {
-    const fs::path tools = tool_checkout();
-    return tools.empty() ? found_checkout(scene) : tools;
-}
-
-fs::path
-found_checkout(const fs::path& file) {
-    return pinned_tools() ? fs::path() : checkout_of(file);
 }
 
 fs::path
@@ -411,7 +373,10 @@ pack_cache() {
 
 bool
 build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop) {
-    if (std::string missing = refusal(missing_lines(build.checkout, false, build.scene)); !missing.empty()) {
+    if (!unpacked(build.checkout, why, stop)) {
+        return false;
+    }
+    if (std::string missing = refusal(missing_lines(build.checkout, false)); !missing.empty()) {
         *why = std::move(missing);
         return false;
     }
@@ -439,6 +404,9 @@ build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop
 
 std::optional<std::string>
 pack_of(const PackBuild& build, const std::string& entry, std::string* why, const std::stop_token& stop) {
+    if (!unpacked(build.checkout, why, stop)) {
+        return std::nullopt;
+    }
     const fs::path script = build.checkout / "launcher" / "tools" / "r3d" / "build_pack.py";
     const fs::path log = build.folder / "pack_of.log";
     if (!run(python_for(build.checkout), {utf8(script), "--pack-of", entry, utf8(build.scene)}, log, stop)) {

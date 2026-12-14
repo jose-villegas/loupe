@@ -103,7 +103,7 @@ resolve_scene(const fs::path& path, const fs::path& checkout, std::string* why, 
         *why = "expected a .apak or .scene.toml file: " + utf8(path);
         return std::nullopt;
     }
-    if (std::string missing = missing_tools(path, false, checkout); !missing.empty()) {
+    if (std::string missing = missing_tools(false, checkout); !missing.empty()) {
         *why = std::move(missing);
         return std::nullopt;
     }

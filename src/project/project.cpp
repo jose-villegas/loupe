@@ -11,6 +11,7 @@
 
 #include "log/log.hpp"
 #include "pack.hpp"
+#include "packages/packages.hpp"
 #include "paths.hpp"
 #include "project/toml_file.hpp"
 #include "tools.hpp"
@@ -206,18 +207,6 @@ files_under(const fs::path& root, size_t index) {
     return found;
 }
 
-// The checkout a project whose file is `file` (empty for none) runs the tools
-// of when it names none: found_checkout() of its file, else of its first root
-// that has one.
-fs::path
-found_around(const fs::path& file, const std::vector<fs::path>& roots) {
-    fs::path found = file.empty() ? fs::path() : found_checkout(file);
-    for (size_t i = 0; found.empty() && i < roots.size(); i++) {
-        found = found_checkout(roots[i]);
-    }
-    return found;
-}
-
 } // namespace
 
 bool
@@ -353,7 +342,7 @@ untitled(const fs::path& config, const fs::path& opened) {
 
 fs::path
 checkout(const Project& project) {
-    return project.autana.empty() ? found_around(project.file, project.roots) : project.autana;
+    return project.autana.empty() ? packages::cached(packages::bundled()) : project.autana;
 }
 
 bool

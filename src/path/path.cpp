@@ -155,7 +155,7 @@ frame_on_path(std::optional<int> frame, const PathTiming& timing, Stop* failed) 
 bool
 a_side(const Options& options, Side* a, Stop* failed) {
     std::string why;
-    const std::optional<ScenePack> pack = resolve_scene(options.scene, checkout_for(options.scene), &why);
+    const std::optional<ScenePack> pack = resolve_scene(options.scene, tool_checkout(), &why);
     if (!pack) {
         return stop(failed, FAILED, why);
     }
@@ -350,7 +350,7 @@ run_path(const Options& options) {
         return said();
     }
     if (!options.frame) {
-        return compare_video(sides, timing, options.out_video, work, checkout_for(options.scene), &failed) ? 0 : said();
+        return compare_video(sides, timing, options.out_video, work, tool_checkout(), &failed) ? 0 : said();
     }
     for (size_t i = 0; i < sides.size(); i++) {
         const Options run = side_run(sides[i], timing, work.dir() / std::format("frame-{}.bmp", i));

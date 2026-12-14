@@ -56,9 +56,8 @@ struct Project {
     std::filesystem::path autana; // the checkout its file names; empty for none
 };
 
-// The checkout `project`'s tool calls use: the one it names, else tools.hpp's
-// found_checkout() of its file, else of its first root that has one (never
-// written); empty for Loupe's pinned one.
+// The checkout `project`'s tool calls use: the one it names, else the autana
+// bundled with Loupe (packages::cached(packages::bundled())).
 std::filesystem::path checkout(const Project& project);
 
 // The project `file` names, its keys `name` and `roots`, and `autana` when
