@@ -10,6 +10,7 @@ What the window shows with no project open: at start without a file, and after
 | Open... | picks a `.scene.toml` or `.apak` to open, in a project around its folder ([Projects](../../editor/Projects.md#untitled-projects)) |
 | Open Project... | picks a `loupe.project.toml` to open |
 | Open Packages | under a refusal for a checkout's pack formats: opens [Packages](Packages.md) on that checkout |
+| Use bundled | beside Open Packages, when the open project names a checkout: removes `autana` from its `loupe.project.toml`, one undo step, and opens the scene again on the autana bundled with Loupe |
 | List boards, List again | asks the board pool which boards are here and who holds each ([View a board](../../board/View-a-Board.md)) |
 | View | shows that board live, in place of a scene; greyed while a command holds it |
 | not here | the boards the pool saw here before, or that a lapsed lock names |

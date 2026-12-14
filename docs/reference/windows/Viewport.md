@@ -13,6 +13,7 @@ selected camera's path. It docks in the middle of a project's window.
 | Free view | flies the active camera by hand, so a path can be seen from outside |
 | path | the scrub bar over a selected camera's path: the frame at the time picked |
 | Open Packages | under a refusal for a checkout's pack formats: opens [Packages](Packages.md) on that checkout |
+| Use bundled | beside Open Packages, when the open project names a checkout: removes `autana` from its `loupe.project.toml`, one undo step, and opens the scene again on the autana bundled with Loupe |
 | Cancel | while a scene's pack builds: ends the build, and nothing opens |
 
 The handles and Free view show only for a `.scene.toml`, and not while the
