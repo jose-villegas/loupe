@@ -57,7 +57,8 @@ endfunction()
 
 math(EXPR older "${reads} - 1")
 math(EXPR newer "${reads} + 1")
-run(older_autana ${older} "update that checkout, or open the scene from a checkout at autana [0-9a-f]+$")
+run(older_autana ${older}
+    "update that checkout, or use the autana bundled with Loupe \\([0-9a-f]+\\): remove the project's autana$")
 # A source build, the one that runs recipes, moves its pin; a download updates.
 run(newer_autana ${newer}
-    "move the autana this Loupe is built against \\(.+\\) up to that checkout, or open the scene from a checkout at autana [0-9a-f]+$")
+    "move the autana this Loupe is built against \\(.+\\) up to that checkout, or use the autana bundled with Loupe \\([0-9a-f]+\\): remove the project's autana$")

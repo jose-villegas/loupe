@@ -241,13 +241,14 @@ stale_formats(const fs::path& tools, const fs::path& folder) {
     if (rows.empty()) {
         return {};
     }
-    // The bundled autana writes what this Loupe reads; newer on all: Loupe could move instead.
-    const std::string bundled = std::string("use the autana bundled with Loupe (") + LOUPE_AUTANA_COMMIT
+    // Older on any format: the checkout moves; newer on all: Loupe does. The
+    // bundled autana writes what this Loupe reads either way.
+    const std::string bundled = std::string(", or use the autana bundled with Loupe (") + LOUPE_AUTANA_COMMIT
                                 + "): remove the project's autana";
-    const std::string get = older            ? bundled
-                            : pinned_tools() ? bundled + ", or move the autana this Loupe is built against ("
-                                                   + utf8(autana_dir()) + ") up to that checkout"
-                                             : bundled + ", or update Loupe (About)";
+    const std::string get = older            ? "update that checkout" + bundled
+                            : pinned_tools() ? "move the autana this Loupe is built against (" + utf8(autana_dir())
+                                                   + ") up to that checkout" + bundled
+                                             : "update Loupe (About)" + bundled;
     return checkout_named(tools, folder) + " writes packs in formats this Loupe does not read:" + rows + "\n" + get;
 }
 
