@@ -75,6 +75,10 @@ constexpr float OUTLINER_SHARE = 0.22F;
 constexpr float PROJECT_SHARE = 0.5F;
 constexpr float INSPECTOR_SHARE = 0.26F;
 constexpr float DEBUGGER_SHARE = 0.16F;
+// A scene with a track-form timeline: the Timeline's share of the viewport
+// above the debugger, and Curves' of the inspector's column, under it.
+constexpr float TIMELINE_SHARE = 0.42F;
+constexpr float CURVES_SHARE = 0.55F;
 // The most of the dock's height the frame debugger grows to, fitting its rows.
 constexpr float DEBUGGER_MAX_SHARE = 0.5F;
 // A height within this of another is the same: rounding, not a resize.
@@ -332,8 +336,10 @@ apply(Frames& frames, window::Timeline& timeline, window::Observer& observer, co
 }
 
 // Docks the panels into `dock`, `size` large: the outliner left with the
-// Project panel under it, the inspector right, the frame debugger below, the
-// viewport in the middle, whose node it gives back.
+// Project panel under it, the inspector right with Curves under it, the frame
+// debugger below with the Timeline over it, the viewport in the middle, whose
+// node it gives back. Timeline and Curves show only for a scene with a
+// track-form timeline; without them their nodes hide.
 ImGuiID
 lay_out(ImGuiID dock, ImVec2 size) {
     ImGui::DockBuilderRemoveNode(dock);
@@ -344,9 +350,14 @@ lay_out(ImGuiID dock, ImVec2 size) {
     const ImGuiID files = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, PROJECT_SHARE, nullptr, &left);
     const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, INSPECTOR_SHARE, nullptr, &middle);
     const ImGuiID below = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, DEBUGGER_SHARE, nullptr, &middle);
+    const ImGuiID timeline = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, TIMELINE_SHARE, nullptr, &middle);
+    ImGuiID inspector = right;
+    const ImGuiID curves = ImGui::DockBuilderSplitNode(inspector, ImGuiDir_Down, CURVES_SHARE, nullptr, &inspector);
+    ImGui::DockBuilderDockWindow(window::TIMELINE.title.data(), timeline);
+    ImGui::DockBuilderDockWindow(window::CURVES.title.data(), curves);
     ImGui::DockBuilderDockWindow(window::OUTLINER.title.data(), left);
     ImGui::DockBuilderDockWindow(window::PROJECT.title.data(), files);
-    ImGui::DockBuilderDockWindow(window::INSPECTOR.title.data(), right);
+    ImGui::DockBuilderDockWindow(window::INSPECTOR.title.data(), inspector);
     ImGui::DockBuilderDockWindow(window::DEBUGGER.title.data(), below);
     ImGui::DockBuilderDockWindow(window::VIEWPORT.title.data(), middle);
     ImGui::DockBuilderFinish(dock);
@@ -550,6 +561,9 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
                 return shown.frames->fly(camera, std::move(pose));
             },
             [&shown](const std::string& camera) { return shown.frames->land(camera); });
+        if (editor.scratch != nullptr) {
+            *ok &= window::sync_timelines(editor, *shown.frames, editor.scratch->path());
+        }
         return shown.frames->drawn() != drawn;
     }
     return false;
@@ -1093,6 +1107,17 @@ Window::draw_selection_panels(const std::string& object_before) {
             draw_inspector_panel(view, editor, scratch_.path() / IMPORT_READS)) {
         open_asset_ = std::move(scene);
     }
+    // Only a scene with a track-form timeline shows them: their docks hide otherwise.
+    if (editor != nullptr && !editor->work.docs.timelines.empty()) {
+        if (ImGui::Begin(window::TIMELINE.title.data())) {
+            window::draw_timeline(*editor, *shown_->frames);
+        }
+        ImGui::End();
+        if (ImGui::Begin(window::CURVES.title.data())) {
+            window::draw_curves(*editor);
+        }
+        ImGui::End();
+    }
 }
 
 Observed
@@ -1116,6 +1141,9 @@ Window::observe() const {
     if (shown_ && !shown_->link) {
         observe_saved(*shown_->frames, seen);
         observe_scene(*shown_, seen);
+        if (shown_->editor) {
+            window::observe_timeline(*shown_->editor, *shown_->frames, seen);
+        }
     }
     if (!shown_ || !shown_->link) {
         return seen;

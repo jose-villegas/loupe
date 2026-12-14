@@ -254,6 +254,10 @@ open_editor(const std::filesystem::path& scene, editor::Work& work, std::string*
         editor.status = "Paths not read: " + unread;
         log::error(editor.status);
     }
+    if (std::string untracked; !load_timelines(editor, scratch->path(), &untracked)) {
+        editor.status = "Timelines not read: " + untracked;
+        log::error(editor.status);
+    }
     editor.scratch = std::move(scratch);
     return editor;
 }
@@ -310,6 +314,10 @@ apply(Editor& editor, const EditAsk& ask) {
     if (!save_paths(editor, folder, &why)) {
         // The scene is written: its bake check runs, and the paths left unsaved say why.
         editor.status += "; a camera path not saved: " + why;
+        log::error(editor.status);
+    }
+    if (!save_timelines(editor, folder, &why)) {
+        editor.status += "; a timeline not saved: " + why;
         log::error(editor.status);
     }
     editor.checked.reset();
@@ -426,12 +434,12 @@ screen_origin(const mat4f_t& world, const mat4f_t& clip_from_world, const FrameR
 
 bool
 unsaved(const Editor& editor) {
-    return editor.work.docs.scene.unsaved() || paths_unsaved(editor);
+    return editor.work.docs.scene.unsaved() || paths_unsaved(editor) || timelines_unsaved(editor);
 }
 
 bool
 dragging(const Editor& editor) {
-    return editor.drag.has_value() || editor.path.drag.has_value();
+    return editor.drag.has_value() || editor.path.drag.has_value() || editor.timeline.drag.has_value();
 }
 
 bool

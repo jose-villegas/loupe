@@ -19,6 +19,7 @@
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_vulkan.h"
 #include "imgui_internal.h"
+#include "implot.h"
 #include "log/log.hpp"
 #include "window/fonts.hpp"
 
@@ -243,6 +244,7 @@ bool
 Gpu::State::open_imgui(std::optional<float> content_scale, std::string* why) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    ImPlot::CreateContext(); // the Timeline's speed match
     imgui_context = true;
     // No imgui.ini beside wherever Loupe was started.
     ImGui::GetIO().IniFilename = nullptr;
@@ -466,6 +468,7 @@ Gpu::~Gpu() {
         ImGui_ImplSDL3_Shutdown();
     }
     if (s.imgui_context) {
+        ImPlot::DestroyContext();
         ImGui::DestroyContext();
     }
     s.drop_read_buffer();

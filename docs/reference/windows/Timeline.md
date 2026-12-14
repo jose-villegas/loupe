@@ -1,0 +1,24 @@
+# Timeline
+
+A track-form director's tracks over time. It docks under the Viewport, for a
+scene with such a director only.
+
+![The Timeline at 0.75 s, the prop's position picked](../../shots/timeline.png)
+
+| Control | Does |
+|---|---|
+| Director | with more than one track-form director: which one shows |
+| Play, Pause | lets the director play on as the frames play (the Frame debugger), or holds it where it stands |
+| Time | holds the director paused at this time, in seconds, on the millisecond |
+| Key here | keys the picked track at Time from where the Inspector places its object, less the track's offset; K does it too |
+| Save | saves the scene, its paths and its timelines, as Ctrl+S does |
+
+| Part | Shows |
+|---|---|
+| `/ 3.000 s` | the timeline's length |
+| track chips | one per track: a click picks the track Curves shows |
+| ruler | over the rows: a click or drag holds the director at that time |
+| rows | one per track, from its first key to its last, its keys or blocks marked |
+| Not played | why the engine refused the edited tracks; it plays the last ones it took |
+
+See also: [Timelines](../../editor/Timeline.md), [Curves](Curves.md).

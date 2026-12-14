@@ -273,6 +273,10 @@ load_paths(Editor& editor, const std::filesystem::path& folder, std::string* why
         if (!object.path_source || object.path_source->keys.empty()) {
             continue;
         }
+        // A track-form file is the Timeline's (timeline_editor.hpp).
+        if (std::string unparsed; editor::is_track_form(object.path_source->keys, &unparsed)) {
+            continue;
+        }
         std::optional<editor::CameraPath> path = editor::read_path(object.path_source->keys, folder, why);
         if (!path) {
             *why = object.path + "'s path: " + *why;

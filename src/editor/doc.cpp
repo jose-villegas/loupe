@@ -66,6 +66,26 @@ SetKeys::undo(Docs& docs) {
     set(docs, before_);
 }
 
+SetTracks::SetTracks(std::string director, std::vector<Track> before, std::vector<Track> after)
+    : director_(std::move(director)), before_(std::move(before)), after_(std::move(after)) {}
+
+void
+SetTracks::set(Docs& docs, const std::vector<Track>& tracks) const {
+    if (const auto timeline = docs.timelines.find(director_); timeline != docs.timelines.end()) {
+        timeline->second.tracks = tracks;
+    }
+}
+
+void
+SetTracks::apply(Docs& docs) {
+    set(docs, after_);
+}
+
+void
+SetTracks::undo(Docs& docs) {
+    set(docs, before_);
+}
+
 SetCheckout::SetCheckout(std::filesystem::path before, std::filesystem::path after)
     : before_(std::move(before)), after_(std::move(after)) {}
 

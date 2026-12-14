@@ -254,6 +254,11 @@ add_test(NAME editor_docs COMMAND editor_test)
 add_executable(camera_path_test camera_path_test.cpp)
 target_link_libraries(camera_path_test PRIVATE loupe_core)
 add_test(NAME camera_paths COMMAND camera_path_test)
+# Track-form timelines: the curve as autana samples it, auto tangents, Key
+# here's key, read-tracks' parse and SetTracks' undo.
+add_executable(tracks_test tracks_test.cpp)
+target_link_libraries(tracks_test PRIVATE loupe_core)
+add_test(NAME tracks COMMAND tracks_test)
 # Every icon IconsLucide.h names is in every face load_fonts() builds.
 add_executable(icons_test icons_test.cpp)
 target_link_libraries(icons_test PRIVATE loupe_core loupe_window)

@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  cli["loupe"] --> window["loupe_window<br/>SDL3 · Vulkan (volk) · Dear ImGui · ImGuizmo<br/>panels · editor"]
+  cli["loupe"] --> window["loupe_window<br/>SDL3 · Vulkan (volk) · Dear ImGui · ImGuizmo · ImPlot<br/>panels · editor"]
   cli --> path["loupe_path<br/>--frame · --compare"]
   cli --> core
   window --> core

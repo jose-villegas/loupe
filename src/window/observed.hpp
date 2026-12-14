@@ -66,6 +66,18 @@ struct Observed {
     std::optional<double> pack_s, first_frame_s;
     std::optional<vec3f_t> eye, forward;
     double scene_diagonal = 0.0, fly_speed = 0.0, draw_ms = 0.0;
+    // The Timeline's selected track (Track::name()) and its key count; the
+    // director's clock; the selected key's time and authored value (the keys
+    // file's frame); the curve at the director's time with the track's offset
+    // on, as the object's local field stands, a placement's in autana's frame
+    // (engine/engine_frame.hpp); and, for a placement's field, how far the
+    // engine's pose stands from that curve (the largest component's
+    // difference), none for another field.
+    std::string track;
+    int track_keys = 0, director_ms = 0, key_ms = 0;
+    bool director_playing = false;
+    std::vector<double> key_v, curve_v;
+    std::optional<double> track_error;
 };
 
 } // namespace loupe

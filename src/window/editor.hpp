@@ -24,6 +24,7 @@
 #include "window/background_job.hpp"
 #include "window/panels.hpp"
 #include "window/path_editor.hpp"
+#include "window/timeline_editor.hpp"
 // After imgui.h, whose types its header uses without including it.
 #include "ImGuizmo.h"
 
@@ -65,7 +66,8 @@ struct Editor {
     std::unique_ptr<Scratch> scratch;
     BackgroundJob<editor::Rebuild> checking; // the bake check a save starts (bake.py list --missing)
     std::optional<editor::Rebuild> checked;
-    PathEdit path; // the camera paths' editing
+    PathEdit path;         // the camera paths' editing
+    TimelineEdit timeline; // the track-form timelines' editing
 };
 
 // The editor over `scene`, its documents read into `docs` and its edits on
@@ -112,7 +114,7 @@ bool sync(Editor& editor, const PlaceFn& place);
 // Where `world` (unmirrored) puts its origin on screen through `clip_from_world`
 // (projection * view, mirrored world) over `frame`; none behind the eye.
 std::optional<ImVec2> screen_origin(const mat4f_t& world, const mat4f_t& clip_from_world, const FrameRect& frame);
-// Whether anything is edited past the files: a placement or a path.
+// Whether anything is edited past the files: a placement, a path or a timeline.
 bool unsaved(const Editor& editor);
 // Whether a drag, of a handle or a field, is in progress.
 bool dragging(const Editor& editor);

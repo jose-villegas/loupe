@@ -14,6 +14,8 @@ something done and link here for the details.
 | [Outliner](windows/Outliner.md) | the scene's objects by parent |
 | [Inspector](windows/Inspector.md) | the selected object's placement and path, or the selected file |
 | [Frame debugger](windows/Frame-Debugger.md) | Scenes, the debug view, the observer and the timeline |
+| [Timeline](windows/Timeline.md) | a track-form director's tracks over time, scrubbing and Key here |
+| [Curves](windows/Curves.md) | the picked track's curve, keys and tangents, and its speed match |
 | [Console](windows/Console.md) | what Loupe and the programs it runs said |
 | [Packages](windows/Packages.md) | the autana copies whose tools Loupe runs, and Refresh |
 | [Project](windows/Project.md) | the project's files, by folder |

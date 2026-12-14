@@ -46,11 +46,18 @@ if(LOUPE_STORYBOARD)
     add_subdirectory(yaml-cpp SYSTEM)
 endif()
 
-# ImGuizmo: the editor's move/rotate/scale handles and the view cube (ImGuizmo.cpp alone).
+# ImGuizmo: the editor's move/rotate/scale handles and the view cube, and the
+# Timeline's tracks (ImSequencer, with ImZoomSlider) and Curves (ImCurveEdit).
 set(imguizmo "${CMAKE_CURRENT_SOURCE_DIR}/ImGuizmo/src")
-add_library(imguizmo STATIC "${imguizmo}/ImGuizmo.cpp")
+add_library(imguizmo STATIC "${imguizmo}/ImGuizmo.cpp" "${imguizmo}/ImSequencer.cpp" "${imguizmo}/ImCurveEdit.cpp")
 target_include_directories(imguizmo SYSTEM PUBLIC "${imguizmo}")
 target_link_libraries(imguizmo PUBLIC imgui)
+
+# ImPlot v1.1: the Timeline's speed match, a block's path speed against its clip's.
+set(implot "${CMAKE_CURRENT_SOURCE_DIR}/implot")
+add_library(implot STATIC "${implot}/implot.cpp" "${implot}/implot_items.cpp")
+target_include_directories(implot SYSTEM PUBLIC "${implot}")
+target_link_libraries(implot PUBLIC imgui)
 
 # IconFontCppHeaders: Lucide's icon names, for the codepoints of assets/fonts/lucide.ttf
 # (lucide-static 1.17.0, the release this commit's IconsLucide.h was made from).

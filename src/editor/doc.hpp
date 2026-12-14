@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "editor/camera_path.hpp"
+#include "editor/tracks.hpp"
 #include "project/project.hpp"
 
 namespace loupe::editor {
@@ -65,10 +66,19 @@ struct Object {
 // Whether the editor may move `object`: scene_edit.py gave no reason it may not.
 bool placeable(const Object& object);
 
-// The scene file and its objects in the file's order.
+// A director as scene_edit.py read gives it: its object, the keys file its
+// timeline plays (empty for one from a .glb) and its roles' objects.
+struct DirectorSource {
+    std::string director;
+    std::filesystem::path keys;
+    std::map<std::string, std::string> bind;
+};
+
+// The scene file, its objects in the file's order, and its directors.
 struct SceneDoc {
     std::filesystem::path toml;
     std::vector<Object> objects;
+    std::vector<DirectorSource> directors;
 
     Object* find(const std::string& path);
     const Object* find(const std::string& path) const;
@@ -77,11 +87,13 @@ struct SceneDoc {
 };
 
 // Every document the editor has open: the project, the scene (none when no
-// scene is open), and each camera path it can write, by camera name.
+// scene is open), each camera path it can write, by camera name, and each
+// track-form timeline, by director.
 struct Docs {
     project::Project project;
     SceneDoc scene;
     std::map<std::string, CameraPath> paths;
+    std::map<std::string, Timeline> timelines;
 };
 
 struct Edit {
@@ -137,6 +149,25 @@ class SetKeys final : public Edit {
     void set(Docs& docs, const std::vector<CameraKey>& keys) const;
     std::string camera_;
     std::vector<CameraKey> before_, after_;
+};
+
+// Sets one director's whole track list from `before` to `after`: a key or a
+// tangent moved, a key added or deleted, a block retimed alike.
+class SetTracks final : public Edit {
+  public:
+    SetTracks(std::string director, std::vector<Track> before, std::vector<Track> after);
+    void apply(Docs& docs) override;
+    void undo(Docs& docs) override;
+
+    bool
+    on_scene() const override {
+        return true;
+    }
+
+  private:
+    void set(Docs& docs, const std::vector<Track>& tracks) const;
+    std::string director_;
+    std::vector<Track> before_, after_;
 };
 
 // Sets the autana checkout the project's tools run from, its `autana`, from

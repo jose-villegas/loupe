@@ -1,0 +1,39 @@
+# Timelines
+
+A director whose `.keys.toml` is in track form (a `[[tracks]]` list) opens in
+the Timeline, under the Viewport, with Curves under the Inspector. Each track
+binds one field of a role's object (`prop.position`) and holds keys, or clip
+blocks for an animator. A camera-form keys file is a [camera path](Camera-Paths.md).
+
+The Timeline's time field, or a click on its ruler, holds the director paused
+at that time, so the frame shows the scene there; Play lets it run on as the
+frames play. Each track is a row, its keys marked on it; the chips above it
+pick the track Curves shows.
+
+Curves draws the picked track's curve as autana plays it: step, linear, or
+cubic Hermite over each key's tangents, with the track's offset taken off. A
+key drags in time and value; the picked key's two handles set its in and out
+tangents, freeing the track's auto tangents where they were. Its fields edit
+the same numbers. A double-click adds a key on the curve.
+
+Key here keys the picked track at the shown time from where the Inspector
+places its object, less the track's offset; K does it too. The object must be
+the selected one. A keys file is in glTF's frame, which the pack mirrors in z
+into autana's, so the key is the placement mirrored: a z of -1 keys as 1.
+
+Once an edit ends, the director plays the tracks as a pack would hold them:
+`scene_edit.py trck` builds their TRCK entry and the engine plays it, so the
+frame needs no rebuild. Every edit is undone with Ctrl+Z. Save writes each
+changed timeline with `scene_edit.py set-tracks`, which keeps the file's
+comments and each kept row's lines.
+
+For a position track, and for a clip track beside one, a plot shows the
+object's speed along its path over time, each block's start marked on it.
+
+| | |
+|---|---|
+| ![The timeline fixture at 0.75 s: the Timeline under the Viewport, Curves under the Inspector](../shots/timeline-editor.png) | ![Curves on the prop's position, its middle key picked](../shots/curves.png) |
+| The timeline fixture at 0.75 s: its three tracks, the prop's position picked | Curves: x, y and z, the middle key picked with its tangent handles |
+
+The [Timeline](../reference/windows/Timeline.md) and
+[Curves](../reference/windows/Curves.md) pages list each control.
