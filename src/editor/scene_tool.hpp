@@ -59,13 +59,13 @@ std::optional<CameraPath> parse_path(const std::string& json, const std::filesys
 // when it does not parse.
 bool is_track_form(const std::filesystem::path& keys_toml, std::string* why);
 // The track-form timeline of `source`, a director, as scene_edit.py read-tracks
-// reads its keys file, each row's place in the file in file_rows; none with `why`
-// set, as for a camera-form file, which read_path reads.
+// reads its keys file; none with `why` set, as for a camera-form file, which
+// read_path reads.
 std::optional<Timeline> read_timeline(const DirectorSource& source, const std::filesystem::path& folder,
                                       std::string* why);
 // `timeline`'s tracks written into its file through scene_edit.py set-tracks
-// when they changed, then `saved` set to them and file_rows to each row's new
-// place. False with `why` set, the file and `timeline` untouched.
+// when they changed, then `saved` set to them. False with `why` set, the file
+// and `timeline` untouched.
 bool save_timeline(Timeline& timeline, const std::filesystem::path& folder, std::string* why);
 // The TRCK entry a pack would hold for `timeline`'s tracks (scene_edit.py
 // trck), for Frames::set_tracks; none with `why` set.

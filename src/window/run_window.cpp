@@ -240,6 +240,8 @@ struct Shown {
     std::optional<window::Waiting> waited;
     window::BoardControls controls;
     window::FrameTexture texture;
+    // The engine frames drawn (Frames::drawn()) when the texture was last uploaded.
+    int64_t uploaded = 0;
     window::Timeline timeline;
     window::Observer observer;
     std::vector<DebugView> views;
@@ -263,7 +265,7 @@ struct Shown {
     std::optional<double> open_s;
 
     Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened, std::chrono::steady_clock::time_point asked)
-        : frames(std::move(opened)), texture(gpu, frames->frame()),
+        : frames(std::move(opened)), texture(gpu, frames->frame()), uploaded(frames->drawn()),
           views(frames->has_views() ? debug_views() : std::vector<DebugView>{}), asked_at(asked) {}
 };
 
@@ -274,15 +276,38 @@ struct Asked {
     bool observe = false;
 };
 
-// A scene's pack and first frame times, frames per second and draw time, camera, box and hand flight's speed.
+// The Timeline and Curves panels over the shown scene's editor, when it has a
+// track-form timeline: their docks hide otherwise.
+void
+draw_timeline_panels(Shown& shown) {
+    if (!shown.editor || shown.editor->work.docs.timelines.empty()) {
+        return;
+    }
+    if (ImGui::Begin(window::TIMELINE.title.data())) {
+        window::draw_timeline(*shown.editor, *shown.frames);
+    }
+    ImGui::End();
+    if (ImGui::Begin(window::CURVES.title.data())) {
+        window::draw_curves(*shown.editor);
+    }
+    ImGui::End();
+}
+
+// A scene's, or a saved recording's: its frames (observe_saved), its timeline's,
+// its pack and first frame times, frames per second and draw time, camera, box and hand flight's speed.
 void
 observe_scene(const Shown& shown, Observed& seen) {
+    observe_saved(*shown.frames, seen);
+    if (shown.editor) {
+        window::observe_timeline(*shown.editor, *shown.frames, seen);
+    }
     if (shown.open_s) {
         seen.pack_s = shown.frames->built().seconds;
         seen.first_frame_s = *shown.open_s - *seen.pack_s;
     }
     seen.fps = shown.meter.fps(std::chrono::steady_clock::now());
     seen.draw_ms = shown.frames->draw_ms();
+    seen.frame_current = shown.frames->drawn() == shown.uploaded;
     if (const std::optional<ViewCamera> camera = shown.frames->view_camera()) {
         seen.eye = camera->eye;
         seen.forward = camera->forward;
@@ -542,16 +567,15 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
     return moved;
 }
 
-// The editor's tick: its keys and the Edit menu applied, then its placements
-// and camera paths synced to the frames; true when that drew a frame.
-bool
+// The editor's tick: its keys and the Edit menu applied, then its
+// placements, camera paths and timelines synced to the frames.
+void
 edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bool* ok) {
     // WASD flies the observer or the free view; W, E and R pick the handle otherwise.
     window::EditAsk ask = window::edit_keys(editor, !shown.observer.on && !editor.path.free.on);
     ask.save |= menu.save;
     window::apply(editor, ask);
     if (!shown.observer.on) {
-        const int64_t drawn = shown.frames->drawn();
         *ok &= window::sync(editor, [&shown](const std::string& object, const transformf_t& local) {
             return shown.frames->place(object, local);
         });
@@ -564,9 +588,7 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
         if (editor.scratch != nullptr) {
             *ok &= window::sync_timelines(editor, *shown.frames, editor.scratch->path());
         }
-        return shown.frames->drawn() != drawn;
     }
-    return false;
 }
 
 // The open scene's tick after its panels: what they and the Edit menu asked of
@@ -580,10 +602,13 @@ apply_shown(Shown& shown, const Folders& folders, Asked asked, bool moved, bool 
     // Uploaded after the frame is drawn, for the observer's input over it; still this tick's picture.
     bool changed = apply(*shown.frames, shown.timeline, shown.observer, asked, ok);
     if (shown.editor) {
-        changed |= edit_tick(*shown.editor, shown, menu, ok);
+        edit_tick(*shown.editor, shown, menu, ok);
     }
+    // Whatever drew this tick, the panels' seeks and plays included.
+    changed |= shown.frames->drawn() != shown.uploaded;
     if (changed) {
         shown.texture.upload(shown.frames->frame());
+        shown.uploaded = shown.frames->drawn();
         // From the first frame shown on, a later refusal leaves it in view.
         shown.wait.drew = true;
     }
@@ -1107,16 +1132,8 @@ Window::draw_selection_panels(const std::string& object_before) {
             draw_inspector_panel(view, editor, scratch_.path() / IMPORT_READS)) {
         open_asset_ = std::move(scene);
     }
-    // Only a scene with a track-form timeline shows them: their docks hide otherwise.
-    if (editor != nullptr && !editor->work.docs.timelines.empty()) {
-        if (ImGui::Begin(window::TIMELINE.title.data())) {
-            window::draw_timeline(*editor, *shown_->frames);
-        }
-        ImGui::End();
-        if (ImGui::Begin(window::CURVES.title.data())) {
-            window::draw_curves(*editor);
-        }
-        ImGui::End();
+    if (shown_) {
+        draw_timeline_panels(*shown_);
     }
 }
 
@@ -1139,11 +1156,7 @@ Window::observe() const {
     seen.listed_s = listed_s_;
     seen.ready_s = ready_s_;
     if (shown_ && !shown_->link) {
-        observe_saved(*shown_->frames, seen);
         observe_scene(*shown_, seen);
-        if (shown_->editor) {
-            window::observe_timeline(*shown_->editor, *shown_->frames, seen);
-        }
     }
     if (!shown_ || !shown_->link) {
         return seen;

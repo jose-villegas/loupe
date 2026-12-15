@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -31,8 +32,9 @@ struct TrackDrag {
 
 // The Timeline's state: the shown director and the selected track
 // (Track::name()) and key, the time field, the edit under way, the tracks the
-// engine was last given for each director (a pack's own at open), and the
-// last refusal of trck or set_tracks, shown until an edit plays.
+// engine was last given for each director (a pack's own at open), the last
+// refusal of trck or set_tracks, shown until an edit plays, and the keys
+// files found track form, which the path editor leaves to the Timeline.
 struct TimelineEdit {
     std::string director, track;
     int key = 0;
@@ -40,6 +42,7 @@ struct TimelineEdit {
     std::optional<TrackDrag> drag;
     std::map<std::string, std::vector<editor::Track>> sent;
     std::string error;
+    std::set<std::filesystem::path> track_files;
     int first_frame = 0;
     bool expanded = true;
 };
@@ -48,8 +51,8 @@ struct TimelineEdit {
 constexpr int SEQUENCER_FRAME_MS = 50;
 
 // Reads the track-form keys file of each of the scene's directors (a
-// camera-form one is the path editor's). False with `why` set when one that
-// is track form cannot be read.
+// camera-form one is the path editor's), so load_paths runs after it. False
+// with `why` naming each one not read; the others are read.
 bool load_timelines(Editor& editor, const std::filesystem::path& folder, std::string* why);
 // The tracks of `director` as shown: the edit's while one is under way.
 const std::vector<editor::Track>& shown_tracks(const Editor& editor, const std::string& director);

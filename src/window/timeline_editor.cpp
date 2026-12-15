@@ -38,9 +38,8 @@ constexpr float HANDLE_REACH = 0.3F;
 constexpr float HANDLE_MIN_MS = 1.0F;
 // The sampled curve drawn over the graph: this many points across it.
 constexpr int CURVE_SAMPLES = 160;
-// The speed match: the path's speed sampled this often.
-constexpr float SPEED_STEP_S = 0.02F;
-constexpr float MS_PER_S = 1000.0F;
+// The keys' times are seconds, the graph's and the director's milliseconds.
+constexpr auto MS_PER_S = static_cast<float>(editor::MS_PER_S);
 // Each component's colour on the graph: x, y, z, w.
 constexpr std::array<ImU32, 4> COMPONENT_COLOURS = {IM_COL32(230, 90, 90, 255), IM_COL32(110, 200, 110, 255),
                                                     IM_COL32(100, 150, 240, 255), IM_COL32(220, 220, 220, 255)};
@@ -70,35 +69,33 @@ selected_index(const Editor& editor, const std::vector<Track>& tracks) {
     return found == tracks.end() ? std::nullopt : std::optional<size_t>(found - tracks.begin());
 }
 
-// A placement field's local value of `pose`, in the keys files' frame (the
-// pack mirrors their keys into autana's, engine/engine_frame.hpp), as a
-// track of `field` keys it; none for another field.
+// The value a track of placement field `member` keys from `pose`; none for another field.
 std::optional<editor::Value>
-pose_value(const std::string& field, const transformf_t& engine_pose) {
-    const transformf_t pose = engine_frame(engine_pose);
-    if (field == "position") {
+field_of(const std::string& member, const transformf_t& pose) {
+    if (member == "position") {
         return editor::Value{pose.position.x, pose.position.y, pose.position.z, 0.0F};
     }
-    if (field == "rotation") {
+    if (member == "rotation") {
         return editor::Value{pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w};
     }
-    if (field == "scale") {
+    if (member == "scale") {
         return editor::Value{pose.scale.x, pose.scale.y, pose.scale.z, 0.0F};
     }
     return std::nullopt;
 }
 
-// `value`, a `field` value in the keys files' frame, in autana's: a
-// position's z and a rotation's x and y negated (engine_frame's mirror); another field's as it is.
-editor::Value
-in_engine_frame(const std::string& field, editor::Value value) {
-    if (field == "position") {
-        value[2] = 0.0F - value[2];
-    } else if (field == "rotation") {
-        value[0] = 0.0F - value[0];
-        value[1] = 0.0F - value[1];
+// The identity pose with placement field `member` at `value`.
+transformf_t
+with_field(const std::string& member, const editor::Value& value) {
+    transformf_t pose = transformf_identity();
+    if (member == "position") {
+        transformf_set_position(&pose, vec3f_t{value[0], value[1], value[2]});
+    } else if (member == "rotation") {
+        transformf_set_rotation(&pose, quatf_t{value[0], value[1], value[2], value[3]});
+    } else if (member == "scale") {
+        pose.scale = vec3f_t{value[0], value[1], value[2]};
     }
-    return value;
+    return pose;
 }
 
 // The largest component's difference of `a` from `b` over `width`; a
@@ -276,10 +273,7 @@ class KeyCurves final : public ImCurveEdit::Delegate {
         auto& keys = track_.keys;
         if (curve % 2 == 0) {
             const auto index = static_cast<size_t>(point);
-            const float lo = index == 0 ? 0.0F : keys[index - 1].t + editor::KEY_TIME_STEP_S;
-            const float hi =
-                index + 1 == keys.size() ? keys[index].t + 3600.0F : keys[index + 1].t - editor::KEY_TIME_STEP_S;
-            keys[index].t = editor::on_ms(std::clamp(value.x / MS_PER_S, lo, hi));
+            keys[index].t = moved_time(keys, index, value.x / MS_PER_S);
             keys[index].v[component] = value.y;
             key_ = index;
         } else {
@@ -301,9 +295,10 @@ class KeyCurves final : public ImCurveEdit::Delegate {
         if (curve % 2 != 0) {
             return;
         }
-        editor::Value v = editor::sample(track_, value.x / MS_PER_S);
+        const float t = editor::rounded(std::max(0.0F, value.x / MS_PER_S), editor::TIME_STEP_S);
+        editor::Value v = editor::Curve(track_).at(t);
         v[curve / 2] = value.y;
-        track_ = editor::with_key_at(track_, value.x / MS_PER_S, v, &key_);
+        track_ = editor::with_key_at(track_, t, v, &key_);
         send();
         // A double-click is the whole edit: no EndEdit follows it.
         end_track_edit(editor_);
@@ -326,6 +321,19 @@ class KeyCurves final : public ImCurveEdit::Delegate {
     }
 
   private:
+    // Where key `index` lands dragged to `t`: on the millisecond and strictly
+    // between its neighbours, else where it was. The first key stays at 0,
+    // where keys_file.py wants a key track to start.
+    static float
+    moved_time(const std::vector<editor::TrackKey>& keys,
+               size_t index, // NOLINT(bugprone-easily-swappable-parameters): a key's place, then its dragged time
+               float t) {
+        const float on_ms = editor::rounded(t, editor::TIME_STEP_S);
+        const bool after_last = index == 0 || on_ms > keys[index - 1].t;
+        const bool before_next = index + 1 == keys.size() || on_ms < keys[index + 1].t;
+        return index > 0 && after_last && before_next ? on_ms : keys[index].t;
+    }
+
     void
     send() {
         std::vector<Track> now = shown_tracks(editor_, editor_.timeline.director);
@@ -369,7 +377,7 @@ class KeyCurves final : public ImCurveEdit::Delegate {
         const float before = key_ > 0 ? key.t - keys[key_ - 1].t : 0.0F;
         const float after = key_ + 1 < keys.size() ? keys[key_ + 1].t - key.t : 0.0F;
         const float nearer = std::min(before > 0.0F ? before : after, after > 0.0F ? after : before);
-        const float reach = std::max(nearer, editor::KEY_TIME_STEP_S) * HANDLE_REACH;
+        const float reach = std::max(nearer, editor::TIME_STEP_S) * HANDLE_REACH;
         const std::vector<editor::Value> autos = editor::auto_tangents(track_);
         const editor::Value& in = track_.tangents ? key.in : autos[key_];
         const editor::Value& out = track_.tangents ? key.out : autos[key_];
@@ -399,15 +407,19 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size) {
         return ImVec2(origin.x + ((x_ms - min.x) / range.x * size.x),
                       origin.y + size.y - ((y - min.y) / range.y * size.y));
     };
+    const editor::Curve curve(track);
+    std::array<std::array<ImVec2, CURVE_SAMPLES + 1>, std::tuple_size_v<editor::Value>> lines{};
+    for (size_t i = 0; i <= CURVE_SAMPLES; i++) {
+        const float x = min.x + (range.x * static_cast<float>(i) / CURVE_SAMPLES);
+        const editor::Value v = curve.at(x / MS_PER_S);
+        for (size_t c = 0; c < track.width; c++) {
+            lines[c][i] = screen(x, v[c]);
+        }
+    }
     ImDrawList* draw_list = ImGui::GetForegroundDrawList();
     draw_list->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
     for (size_t c = 0; c < track.width; c++) {
-        std::array<ImVec2, CURVE_SAMPLES + 1> line{};
-        for (int i = 0; i <= CURVE_SAMPLES; i++) {
-            const float x = min.x + (range.x * static_cast<float>(i) / CURVE_SAMPLES);
-            line[static_cast<size_t>(i)] = screen(x, editor::sample(track, x / MS_PER_S)[c]);
-        }
-        draw_list->AddPolyline(line.data(), static_cast<int>(line.size()), COMPONENT_COLOURS[c], 2.0F,
+        draw_list->AddPolyline(lines[c].data(), static_cast<int>(lines[c].size()), COMPONENT_COLOURS[c], 2.0F,
                                ImDrawFlags_None);
         const size_t handles = (c * 2) + 1;
         if (curves.GetPointCount(handles) == 2) {
@@ -470,17 +482,14 @@ draw_speed_match(const Track& position, const Track* blocks) {
     if (position.keys.size() < 2 || !ImPlot::BeginPlot("Speed match", ImVec2(-1.0F, CURVES_HEIGHT * 0.6F))) {
         return;
     }
-    std::vector<float> times;
-    std::vector<float> speeds;
-    const float end = position.keys.back().t;
-    editor::Value last = editor::sample(position, 0.0F);
-    for (float t = SPEED_STEP_S; t <= end; t += SPEED_STEP_S) {
-        const editor::Value now = editor::sample(position, t);
-        const float dx = now[0] - last[0];
-        const float dy = now[1] - last[1];
-        const float dz = now[2] - last[2];
-        times.push_back(t);
-        speeds.push_back(std::sqrt((dx * dx) + (dy * dy) + (dz * dz)) / SPEED_STEP_S);
+    const editor::Curve curve(position);
+    const float step = position.keys.back().t / CURVE_SAMPLES;
+    std::array<float, CURVE_SAMPLES> times{}, speeds{};
+    editor::Value last = curve.at(0.0F);
+    for (size_t i = 0; i < CURVE_SAMPLES; i++) {
+        times[i] = step * static_cast<float>(i + 1);
+        const editor::Value now = curve.at(times[i]);
+        speeds[i] = vec3f_length(vec3f_t{now[0] - last[0], now[1] - last[1], now[2] - last[2]}) / step;
         last = now;
     }
     ImPlot::SetupAxes("s", "m/s");
@@ -494,18 +503,38 @@ draw_speed_match(const Track& position, const Track* blocks) {
     ImPlot::EndPlot();
 }
 
+// A clip track's blocks, and the speed match against its object's position track, when it has one.
+void
+draw_blocks(const Track& track, const std::vector<Track>& tracks) {
+    for (const editor::ClipBlock& block : track.blocks) {
+        ImGui::BulletText("%.3f s  %s  x%.2f", static_cast<double>(block.t), block.clip.c_str(),
+                          static_cast<double>(block.speed.value_or(1.0F)));
+    }
+    const auto position = std::ranges::find_if(tracks, [&](const Track& other) {
+        return other.track == track.track && other.path == track.path && other.member() == "position";
+    });
+    if (position != tracks.end()) {
+        draw_speed_match(*position, &track);
+    }
+}
+
 // With more than one track-form director, which one the Timeline shows.
 void
-pick_director(Editor& editor) {
+pick_director(Editor& editor, const Frames& frames) {
     TimelineEdit& edit = editor.timeline;
     if (editor.work.docs.timelines.size() < 2 || !ImGui::BeginCombo("Director", edit.director.c_str())) {
         return;
     }
     for (const auto& [director, other] : editor.work.docs.timelines) {
         // manual: data, the scene's directors
-        if (ImGui::Selectable(director.c_str(), director == edit.director)) {
+        if (ImGui::Selectable(director.c_str(), director == edit.director) && director != edit.director) {
             end_track_edit(editor);
+            // Its own time, and nothing of the other's picked.
+            const std::optional<Frames::DirectorClock> clock = frames.director_clock(director);
             edit.director = director;
+            edit.time_s = clock ? static_cast<float>(clock->t_ms) / MS_PER_S : 0.0F;
+            edit.track.clear();
+            edit.key = 0;
         }
     }
     ImGui::EndCombo();
@@ -515,7 +544,7 @@ pick_director(Editor& editor) {
 void
 seek_to(Editor& editor, Frames& frames, float seconds, float duration_s) {
     TimelineEdit& edit = editor.timeline;
-    edit.time_s = std::clamp(editor::on_ms(seconds), 0.0F, duration_s);
+    edit.time_s = std::clamp(editor::rounded(seconds, editor::TIME_STEP_S), 0.0F, duration_s);
     (void)frames.seek_director(edit.director, static_cast<uint32_t>(std::lround(edit.time_s * MS_PER_S)));
 }
 
@@ -600,21 +629,20 @@ draw_track_rows(Editor& editor, Frames& frames, const std::optional<Frames::Dire
 
 bool
 load_timelines(Editor& editor, const std::filesystem::path& folder, std::string* why) {
+    std::vector<std::string> unread;
     for (const editor::DirectorSource& source : editor.work.docs.scene.directors) {
-        if (source.keys.empty()) {
-            continue;
-        }
-        if (!editor::is_track_form(source.keys, why)) {
-            if (!why->empty()) {
-                *why = source.director + "'s keys file: " + *why;
-                return false;
+        std::string failed;
+        if (source.keys.empty() || !editor::is_track_form(source.keys, &failed)) {
+            if (!failed.empty()) {
+                unread.push_back(source.director + "'s keys file: " + failed);
             }
             continue;
         }
-        std::optional<editor::Timeline> timeline = editor::read_timeline(source, folder, why);
+        editor.timeline.track_files.insert(source.keys);
+        std::optional<editor::Timeline> timeline = editor::read_timeline(source, folder, &failed);
         if (!timeline) {
-            *why = source.director + "'s timeline: " + *why;
-            return false;
+            unread.push_back(source.director + "'s timeline: " + failed);
+            continue;
         }
         // The pack the scene opened with plays these.
         editor.timeline.sent[source.director] = timeline->tracks;
@@ -623,7 +651,10 @@ load_timelines(Editor& editor, const std::filesystem::path& folder, std::string*
         }
         editor.work.docs.timelines[source.director] = std::move(*timeline);
     }
-    return true;
+    for (const std::string& line : unread) {
+        *why += (why->empty() ? "" : "; ") + line;
+    }
+    return unread.empty();
 }
 
 const std::vector<Track>&
@@ -666,8 +697,10 @@ key_here(Editor& editor, std::string* why) {
         *why = std::format("select {} to key its {}", object.empty() ? track.track : object, track.field);
         return false;
     }
-    const std::optional<editor::Value> local = pose_value(track.field, editor::to_transform(placed->local));
-    if (!local || track.is_blocks()) {
+    // The Inspector places in autana's frame; a keys file is in glTF's (engine/engine_frame.hpp).
+    const std::optional<editor::Value> local =
+        field_of(track.member(), engine_frame(editor::to_transform(placed->local)));
+    if (!local || !track.editable()) {
         *why = std::format("Key here keys a placement; {} is not one", track.field);
         return false;
     }
@@ -727,7 +760,7 @@ draw_timeline(Editor& editor, Frames& frames) {
         hint("The scene has no track-form timeline");
         return;
     }
-    pick_director(editor);
+    pick_director(editor, frames);
     const std::optional<Frames::DirectorClock> clock = frames.director_clock(editor.timeline.director);
     draw_transport(editor, frames, clock);
     draw_track_rows(editor, frames, clock);
@@ -749,20 +782,12 @@ draw_curves(Editor& editor) {
     ImGui::TextUnformatted(track.name().c_str());
     ImGui::SameLine();
     ImGui::TextDisabled("%s", timeline->object_of(track).c_str());
-    const Track* position = nullptr;
-    for (const Track& other : tracks) {
-        if (other.track == track.track && other.path == track.path && other.field == "position") {
-            position = &other;
-        }
+    if (!track.editable()) {
+        hint("A name track: edit its keys in its keys file");
+        return;
     }
     if (track.is_blocks()) {
-        for (const editor::ClipBlock& block : track.blocks) {
-            ImGui::BulletText("%.3f s  %s  x%.2f", static_cast<double>(block.t), block.clip.c_str(),
-                              static_cast<double>(block.speed.value_or(1.0F)));
-        }
-        if (position != nullptr) {
-            draw_speed_match(*position, &track);
-        }
+        draw_blocks(track, tracks);
         return;
     }
     for (size_t c = 0; c < track.width; c++) {
@@ -774,11 +799,12 @@ draw_curves(Editor& editor) {
     KeyCurves curves(editor, track, static_cast<size_t>(std::max(0, editor.timeline.key)));
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const ImVec2 size(ImGui::GetContentRegionAvail().x, CURVES_HEIGHT);
+    // The edit may replace `tracks` from here on: what follows reads the curves' own copy.
     ImCurveEdit::Edit(curves, size, ImGui::GetID("curves"));
     draw_curve(curves, origin, size);
-    draw_key_fields(editor, shown_tracks(editor, editor.timeline.director)[*at]);
-    if (track.field == "position") {
-        draw_speed_match(track, nullptr);
+    draw_key_fields(editor, curves.track());
+    if (curves.track().member() == "position") {
+        draw_speed_match(curves.track(), nullptr);
     }
 }
 
@@ -800,18 +826,24 @@ observe_timeline(const Editor& editor, const Frames& frames, Observed& seen) {
     const Track& track = tracks[*at];
     seen.track = track.name();
     seen.track_keys = static_cast<int>(track.is_blocks() ? track.blocks.size() : track.keys.size());
-    if (track.is_blocks() || track.keys.empty()) {
+    if (track.is_blocks() || track.keys.empty() || !track.editable()) {
         return;
     }
     const auto key = static_cast<size_t>(std::clamp(editor.timeline.key, 0, seen.track_keys - 1));
     seen.key_ms = static_cast<int>(std::lround(track.keys[key].t * MS_PER_S));
     seen.key_v = components(track.keys[key].v, track.width);
-    const editor::Value curve =
-        editor::with_offset(track, editor::sample(track, static_cast<float>(seen.director_ms) / MS_PER_S));
-    seen.curve_v = components(in_engine_frame(track.field, curve), track.width);
+    const std::string member = track.member();
+    const editor::Value authored =
+        editor::with_offset(track, editor::Curve(track).at(static_cast<float>(seen.director_ms) / MS_PER_S));
+    // In autana's frame, as the Inspector and the engine's pose are.
+    const std::optional<editor::Value> curve = field_of(member, engine_frame(with_field(member, authored)));
+    if (!curve) {
+        return;
+    }
+    seen.curve_v = components(*curve, track.width);
     if (const std::optional<transformf_t> pose = frames.local_pose(timeline->object_of(track))) {
-        if (const std::optional<editor::Value> local = pose_value(track.field, *pose)) {
-            seen.track_error = difference(*local, curve, track.width, track.field == "rotation");
+        if (const std::optional<editor::Value> local = field_of(member, *pose)) {
+            seen.track_error = difference(*local, *curve, track.width, member == "rotation");
         }
     }
 }

@@ -84,8 +84,6 @@ compare(const std::string& op, const T& seen, const T& wanted) {
     return seen >= wanted;
 }
 
-// Whether `seen` is within the tolerance of the number `check` wants; none
-// when either is not a number, or its value not [WANTED, TOLERANCE].
 // Whether the list `seen` is element by element within `tolerance` of the
 // share of the largest of `wanted`; none when either holds a non-number or their sizes differ.
 std::optional<bool>
@@ -116,6 +114,8 @@ is_near_list(const nlohmann::json& seen, const nlohmann::json& wanted, double to
     return true;
 }
 
+// Whether `seen` is within the tolerance of what `check` wants, a number or
+// a list (is_near_list); none when either is not one, or its value not [WANTED, TOLERANCE].
 std::optional<bool>
 is_near(const nlohmann::json& seen, const Parts& check) {
     const nlohmann::json& near = check.value;
@@ -293,6 +293,7 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
                              {"first_frame_s", seconds(observed.first_frame_s)},
                              {"fly_speed", observed.fly_speed},
                              {"draw_ms", observed.draw_ms},
+                             {"frame_current", observed.frame_current},
                              {"track", observed.track},
                              {"track_keys", observed.track_keys},
                              {"director_ms", observed.director_ms},

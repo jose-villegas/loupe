@@ -71,11 +71,14 @@ struct Frames::State {
         std::vector<std::max_align_t> storage;
     };
 
-    // The tracks each director plays, by name. Every set is kept in `retracks`
-    // while the run is open: a checkpoint holds its director pointing into the
-    // storage of the set it was saved under.
+    // The tracks each director plays, by name; and the sets each checkpoint
+    // holds its directors pointing into, kept while it lives (save, free).
     std::map<std::string, std::shared_ptr<Retrack>> retracked;
-    std::vector<std::shared_ptr<Retrack>> retracks;
+    std::map<render_host_checkpoint_t*, std::vector<std::shared_ptr<Retrack>>> pinned;
+    // A checkpoint of the state now, pinning the sets it points into; none when autana could not save one.
+    render_host_checkpoint_t* save();
+    // Frees `checkpoint` and lets go of the sets it pinned.
+    void free(render_host_checkpoint_t* checkpoint);
     // Every director's set tracks on it again: a restore brings back the tracks the checkpoint was saved under.
     bool retrack() const;
     // A restore with the picked view kept and every director's set tracks on it again.
@@ -95,7 +98,7 @@ struct Frames::State {
     std::map<int, render_host_checkpoint_t*>::iterator
     drop(std::map<int, render_host_checkpoint_t*>::iterator it) {
         kept_bytes -= render_host_checkpoint_bytes(it->second);
-        render_host_checkpoint_free(it->second);
+        free(it->second);
         return checkpoints.erase(it);
     }
 
@@ -220,6 +223,25 @@ view_of(const std::vector<uint8_t>& bytes) {
 }
 
 } // namespace
+
+render_host_checkpoint_t*
+Frames::State::save() {
+    // NOLINTNEXTLINE(misc-const-correctness): handed back to be restored and freed
+    render_host_checkpoint_t* checkpoint = render_host_save();
+    if (checkpoint != nullptr && !retracked.empty()) {
+        std::vector<std::shared_ptr<Retrack>>& sets = pinned[checkpoint];
+        for (const auto& [name, set] : retracked) {
+            sets.push_back(set);
+        }
+    }
+    return checkpoint;
+}
+
+void
+Frames::State::free(render_host_checkpoint_t* checkpoint) {
+    pinned.erase(checkpoint);
+    render_host_checkpoint_free(checkpoint);
+}
 
 bool
 Frames::State::retrack() const {
@@ -427,7 +449,7 @@ Frames::advance(uint32_t dt_ms) {
     bool saved = true;
     // From frame 1: autana restores only state whose allocations the first frame made.
     if (s.keep && s.on_grid(s.index) && !s.checkpoints.contains(s.index)) {
-        render_host_checkpoint_t* checkpoint = render_host_save();
+        render_host_checkpoint_t* checkpoint = s.save();
         saved = checkpoint != nullptr;
         if (saved) {
             s.checkpoints[s.index] = checkpoint;
@@ -573,7 +595,7 @@ Frames::redraw_held() {
             return false;
         }
         step_to(shown - 1);
-        s.held = render_host_save();
+        s.held = s.save();
         if (s.held == nullptr) {
             log::error(std::format("no checkpoint before frame {} to redraw it from", shown));
             step_to(shown);
@@ -680,69 +702,77 @@ Frames::land(const std::string& camera) {
     return true;
 }
 
-std::optional<Frames::DirectorClock>
-Frames::director_clock(const std::string& director) const {
-    const entity_t entity = entity_named(director);
+namespace {
+
+// The scene's director named `name` with a timeline to play; none without one.
+std::optional<entity_t>
+director_named(const std::string& name) {
+    const entity_t entity = entity_named(name);
     if (handle_is_none(entity) || director_duration_ms(entity) == 0) {
         return std::nullopt;
     }
-    return DirectorClock{.t_ms = director_time_ms(entity),
-                         .duration_ms = director_duration_ms(entity),
-                         .playing = director_playing(entity)};
+    return entity;
+}
+
+} // namespace
+
+std::optional<Frames::DirectorClock>
+Frames::director_clock(const std::string& director) const {
+    const std::optional<entity_t> entity = director_named(director);
+    if (!entity) {
+        return std::nullopt;
+    }
+    return DirectorClock{.t_ms = director_time_ms(*entity),
+                         .duration_ms = director_duration_ms(*entity),
+                         .playing = director_playing(*entity)};
 }
 
 bool
 Frames::seek_director(const std::string& director, uint32_t t_ms) {
-    const entity_t entity = entity_named(director);
-    if (handle_is_none(entity) || director_duration_ms(entity) == 0) {
+    const std::optional<entity_t> entity = director_named(director);
+    if (!entity) {
         return false;
     }
     state_->held_at[director] = t_ms;
-    director_pause(entity);
-    director_seek(entity, t_ms);
+    director_pause(*entity);
+    director_seek(*entity, t_ms);
     // The redraw seeks every held director again before its frame.
     return redraw_held();
 }
 
 bool
 Frames::play_director(const std::string& director) {
-    const entity_t entity = entity_named(director);
-    if (handle_is_none(entity) || director_duration_ms(entity) == 0) {
+    const std::optional<entity_t> entity = director_named(director);
+    if (!entity) {
         return false;
     }
     state_->held_at.erase(director);
-    director_play(entity);
+    director_play(*entity);
     return true;
 }
 
 bool
 Frames::set_tracks(const std::string& director, std::vector<uint8_t> trck, std::string* why) {
-    const entity_t entity = entity_named(director);
+    const std::optional<entity_t> entity = director_named(director);
+    if (!entity) {
+        *why = std::format("the scene has no director {} with a timeline", director);
+        return false;
+    }
     auto set = std::make_shared<State::Retrack>();
     set->trck = std::move(trck);
     scene_failure_t failure;
-    const size_t bytes = director_tracks_bytes(entity, view_of(set->trck), &failure);
+    const size_t bytes = director_tracks_bytes(*entity, view_of(set->trck), &failure);
     if (bytes == 0) {
         *why = std::format("{} refuses the tracks: {}", director, failure.what);
         return false;
     }
     set->storage.resize((bytes + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
-    if (!director_set_tracks(entity, view_of(set->trck), set->storage.data(), bytes, &failure)) {
+    if (!director_set_tracks(*entity, view_of(set->trck), set->storage.data(), bytes, &failure)) {
         *why = std::format("{} refuses the tracks: {}", director, failure.what);
         return false;
     }
-    state_->retracked[director] = set;
-    state_->retracks.push_back(std::move(set));
+    state_->retracked[director] = std::move(set);
     return redraw_held();
-}
-
-std::optional<std::span<const uint8_t>>
-Frames::tracks(const std::string& director) const {
-    const auto found = state_->retracked.find(director);
-    if (found == state_->retracked.end()) {
-        return std::nullopt;
-    }
-    return std::span<const uint8_t>(found->second->trck);
 }
 
 uint32_t
@@ -823,7 +853,7 @@ Frames::release_hold() {
     }
     render_context_set_observer(context(), nullptr);
     if (s.held != nullptr) {
-        render_host_checkpoint_free(s.held);
+        s.free(s.held);
     }
     s.held = nullptr;
     s.observing = false;

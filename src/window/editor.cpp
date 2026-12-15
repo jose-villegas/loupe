@@ -249,13 +249,12 @@ open_editor(const std::filesystem::path& scene, editor::Work& work, std::string*
         return std::nullopt;
     }
     Editor editor = editor_over(work, std::move(*doc));
-    std::string unread;
-    if (!load_paths(editor, scratch->path(), &unread)) {
-        editor.status = "Paths not read: " + unread;
-        log::error(editor.status);
-    }
     if (std::string untracked; !load_timelines(editor, scratch->path(), &untracked)) {
         editor.status = "Timelines not read: " + untracked;
+        log::error(editor.status);
+    }
+    if (std::string unread; !load_paths(editor, scratch->path(), &unread)) {
+        editor.status = "Paths not read: " + unread;
         log::error(editor.status);
     }
     editor.scratch = std::move(scratch);

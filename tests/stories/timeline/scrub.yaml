@@ -2,8 +2,9 @@
 # position, 3 keys over 3 s) opened, and its Timeline scrubbed by the time
 # field: the director stands at that time, paused, with the prop where its
 # position curve is then. track_error is the engine's pose of the selected
-# track's field against the curve the Timeline draws; run.cmake sets the
-# scene and TOLERANCE.
+# track's field against the curve the Timeline draws, and frame_current says
+# the viewport shows the frame the seek drew, the Frame debugger paused as a
+# scene opens; run.cmake sets the scene and TOLERANCE.
 - name: ${SCENE} opened
   loupe.open: ${SCENE}
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
@@ -17,6 +18,7 @@
   - {loupe.director_ms: ~, eq: 2250}
   - {loupe.director_playing: ~, eq: false}
   - {loupe.track_error: ~, le: "${TOLERANCE}"}
+  - {loupe.frame_current: ~, eq: true}
 - name: Scrubbed back to the start
   loupe.input: {ref: //Timeline/Time, value: "0"}
   check:

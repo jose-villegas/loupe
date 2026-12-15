@@ -111,6 +111,13 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `first_frame_s` | a scene's: from its pack built to its first frame in the viewport |
 | `fly_speed` | the speed Free view or the observer flies at, in the scene's units a second; 0 with neither on |
 | `draw_ms` | a scene's: the wall ms autana took to draw each of its latest 30 engine frames, averaged. The present's pace caps `fps`, not this |
+| `frame_current` | whether the viewport shows the engine's latest frame: none drawn since it was last uploaded |
+| `track` | the [Timeline](../reference/windows/Timeline.md)'s selected track, `role[/path].field` |
+| `track_keys` | its keys, or a clip track's blocks |
+| `director_ms`, `director_playing` | the shown director's time, and whether it plays |
+| `key_ms`, `key_v` | the selected key's time, and its value as the keys file holds it |
+| `curve_v` | the selected track's curve at `director_ms`, its offset on, in autana's frame as the Inspector shows it |
+| `track_error` | the largest difference of the engine's pose of that field from `curve_v`, a rotation's from either sign |
 | `moved_diag` | how far the camera the frame is drawn through moved over the last `loupe.hold`'s measure, or the last `loupe.drag` and the 4 ticks after it, over the scene box's corner-to-corner length |
 | `turned_rad` | how far it turned over the same: its heading's change about the world's up plus its pitch's |
 | `crossing_s` | the seconds the last hold's pace would take to cross the scene's box: its measured seconds over `moved_diag` |
@@ -118,7 +125,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 
 A number compares as a number; text by `eq`, `ne` and `match`, a regular
 expression found anywhere in it. `near: [WANTED, TOLERANCE]` holds a number
-within TOLERANCE times WANTED of WANTED. A value not known yet fails every check.
+within TOLERANCE times WANTED of WANTED. With a list for WANTED, each element is within TOLERANCE
+times WANTED's largest of its own. A value not known yet fails every check.
 
 ## Every scene, opened and flown
 

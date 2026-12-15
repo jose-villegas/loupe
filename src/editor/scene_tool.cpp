@@ -70,21 +70,9 @@ read_vector(const nlohmann::json& value) {
 // the file of the table with the key's id.
 std::string
 key_text(const CameraPath& path, const CameraKey& key) {
-    const auto at = std::ranges::find(path.file_ids, key.id);
-    const std::string from =
-        at == path.file_ids.end() ? std::string(NEW_KEY) : std::to_string(at - path.file_ids.begin());
+    const std::optional<uint32_t> row = file_row(path.saved, key.id);
+    const std::string from = row ? std::to_string(*row) : std::string(NEW_KEY);
     return std::format("{}:{}:{}:{}", from, number_text(key.t), vector_text(key.eye), vector_text(key.look_at));
-}
-
-// The ids of `keys`, in order.
-std::vector<uint32_t>
-ids(const std::vector<CameraKey>& keys) {
-    std::vector<uint32_t> out;
-    out.reserve(keys.size());
-    for (const CameraKey& key : keys) {
-        out.push_back(key.id);
-    }
-    return out;
 }
 
 // scene_edit.py `command` on `toml`, `args` after it, logged in `folder`.
@@ -144,30 +132,20 @@ each_item(const std::string& json, const char* list, const char* command,
     return true;
 }
 
-// The path a director's timeline plays, as scene_edit.py read resolves it,
-// and its roles' objects.
-struct Director {
-    PathSource source;
-    std::vector<std::string> bound;
-    std::map<std::string, std::string> bind;
-};
-
 // What scene_edit.py read's objects say beyond each one:
 // the directors, and which objects are cameras.
 struct Roles {
-    std::vector<Director> directors;
-    std::vector<std::string> director_objects; // each director's object, in step with `directors`
+    std::vector<DirectorSource> directors;
     std::set<std::string> cameras;
 };
 
 // A director component of scene_edit.py read's JSON.
-Director
-read_director(const nlohmann::json& fields) {
+DirectorSource
+read_director(const std::string& object, const nlohmann::json& fields) {
     const nlohmann::json& keys = fields.at("keys_file");
-    Director director{
-        .source = {.keys = keys.is_null() ? fs::path() : from_utf8(keys.get<std::string>())}, .bound = {}, .bind = {}};
+    DirectorSource director{
+        .director = object, .keys = keys.is_null() ? fs::path() : from_utf8(keys.get<std::string>()), .bind = {}};
     for (const auto& [track, target] : fields.at("bind").items()) {
-        director.bound.push_back(target.get<std::string>());
         director.bind[track] = target.get<std::string>();
     }
     return director;
@@ -195,8 +173,7 @@ read_object(const nlohmann::json& item, Roles& roles) {
             roles.cameras.insert(object.path);
         }
         if (name == DIRECTOR) {
-            roles.directors.push_back(read_director(fields));
-            roles.director_objects.push_back(object.path);
+            roles.directors.push_back(read_director(object.path, fields));
         }
     }
     object.saved = object.local;
@@ -206,10 +183,10 @@ read_object(const nlohmann::json& item, Roles& roles) {
 // Gives each camera a director binds the path of that director's timeline.
 void
 bind_paths(SceneDoc& doc, const Roles& roles) {
-    for (const Director& director : roles.directors) {
-        for (const std::string& name : director.bound) {
+    for (const DirectorSource& director : roles.directors) {
+        for (const auto& [track, name] : director.bind) {
             if (Object* object = doc.find(name); object != nullptr && roles.cameras.contains(name)) {
-                object->path_source = director.source;
+                object->path_source = PathSource{.keys = director.keys};
             }
         }
     }
@@ -226,11 +203,7 @@ parse_scene(const std::string& json, const fs::path& toml, std::string* why) {
         return std::nullopt;
     }
     bind_paths(doc, roles);
-    for (size_t i = 0; i < roles.directors.size(); i++) {
-        doc.directors.push_back({.director = roles.director_objects[i],
-                                 .keys = roles.directors[i].source.keys,
-                                 .bind = roles.directors[i].bind});
-    }
+    doc.directors = std::move(roles.directors);
     return doc;
 }
 
@@ -265,7 +238,7 @@ save_scene(SceneDoc& doc, const fs::path& folder, std::string* why) {
 
 std::optional<CameraPath>
 parse_path(const std::string& json, const fs::path& keys_toml, std::string* why) {
-    CameraPath path{.keys_toml = keys_toml, .keys = {}, .saved = {}, .file_ids = {}};
+    CameraPath path{.keys_toml = keys_toml, .keys = {}, .saved = {}};
     const auto add = [&path](const nlohmann::json& item) {
         path.keys.push_back({.t = item.at("t").get<float>(),
                              .eye = read_vector(item.at("eye")),
@@ -276,7 +249,6 @@ parse_path(const std::string& json, const fs::path& keys_toml, std::string* why)
         return std::nullopt;
     }
     path.saved = path.keys;
-    path.file_ids = ids(path.keys);
     return path;
 }
 
@@ -303,7 +275,6 @@ save_path(CameraPath& path, const fs::path& folder, std::string* why) {
     return save_with("set-keys", path.keys_toml, path_args(path), folder, why, [&path] {
         // The file now holds the keys' tables in this order.
         path.saved = path.keys;
-        path.file_ids = ids(path.keys);
     });
 }
 
@@ -339,6 +310,20 @@ read_value(const nlohmann::json& value, Track& track) {
     }
     track.width = static_cast<uint8_t>(std::min<size_t>(value.size(), out.size()));
     for (size_t i = 0; i < track.width; i++) {
+        out[i] = value.at(i).get<float>();
+    }
+    return out;
+}
+
+// A tangent as read-tracks gives it: a number or a list, `width` wide.
+Value
+read_tangent(const nlohmann::json& value, size_t width) {
+    Value out{};
+    if (value.is_number()) {
+        out[0] = value.get<float>();
+        return out;
+    }
+    for (size_t i = 0; i < width; i++) {
         out[i] = value.at(i).get<float>();
     }
     return out;
@@ -382,12 +367,22 @@ read_block(const nlohmann::json& block) {
     return read;
 }
 
+// A track whose keys read-tracks gives as numbers, or, for a name track,
+// the track as it is, kept to be written back so.
 Track
-read_track(const nlohmann::json& item, std::map<uint32_t, uint32_t>& file_rows) {
+read_track(const nlohmann::json& item) {
     Track track;
     track.track = item.at("track").get<std::string>();
     track.path = item.value("path", std::string());
     track.field = item.at("field").get<std::string>();
+    const nlohmann::json keys = item.value("keys", nlohmann::json::array());
+    if (std::ranges::any_of(keys, [](const nlohmann::json& key) { return key.at("v").is_string(); })) {
+        track.kept = item.dump();
+        for (const nlohmann::json& key : keys) {
+            track.keys.push_back({.t = key.at("t").get<float>(), .v = {}, .in = {}, .out = {}, .id = next_key_id()});
+        }
+        return track;
+    }
     if (item.contains("interp")) {
         const std::string interp = item.at("interp").get<std::string>();
         const auto found = std::ranges::find(INTERPS, interp);
@@ -396,28 +391,25 @@ read_track(const nlohmann::json& item, std::map<uint32_t, uint32_t>& file_rows) 
     if (item.contains("offset")) {
         track.offset = read_offset(item.at("offset"));
     }
-    for (const nlohmann::json& key : item.value("keys", nlohmann::json::array())) {
+    for (const nlohmann::json& key : keys) {
         TrackKey read;
         read.t = key.at("t").get<float>();
         read.v = read_value(key.at("v"), track);
         read.id = next_key_id();
         if (key.contains("in")) {
             track.tangents = true;
-            Track scratch = track;
-            read.in = read_value(key.at("in"), scratch);
-            read.out = read_value(key.at("out"), scratch);
+            read.in = read_tangent(key.at("in"), track.width);
+            read.out = read_tangent(key.at("out"), track.width);
         }
-        file_rows[read.id] = key.at("from").get<uint32_t>();
         track.keys.push_back(read);
     }
     for (const nlohmann::json& block : item.value("blocks", nlohmann::json::array())) {
         track.blocks.push_back(read_block(block));
-        file_rows[track.blocks.back().id] = block.at("from").get<uint32_t>();
     }
     return track;
 }
 
-// Each row's `from` when `file_rows` has its id: the place in its list the file holds it at.
+// Gives a row its `from` when the file holds a row with its id: that row's place in its list.
 using FromFn = std::function<void(nlohmann::json& row, uint32_t id)>;
 
 nlohmann::json
@@ -452,26 +444,34 @@ key_rows(const Track& track, const FromFn& from) {
     return keys;
 }
 
-// The JSON set-tracks and trck take for `tracks`: read-tracks' shape, each
-// row with its `from` when `file_rows` has its id.
+// The JSON set-tracks and trck take for the timeline's tracks: read-tracks'
+// shape, each row with its `from` when the file holds it (file_row), a kept
+// track as it was read.
 std::string
-tracks_json(const std::vector<Track>& tracks, const std::map<uint32_t, uint32_t>& file_rows) {
-    const FromFn from = [&file_rows](nlohmann::json& row, uint32_t id) {
-        if (const auto found = file_rows.find(id); found != file_rows.end()) {
-            row["from"] = found->second;
-        }
-    };
+tracks_json(const Timeline& timeline) {
     nlohmann::json list = nlohmann::json::array();
-    for (const Track& track : tracks) {
+    for (const Track& track : timeline.tracks) {
+        if (!track.editable()) {
+            list.push_back(nlohmann::json::parse(track.kept));
+            continue;
+        }
+        const Track* saved = timeline.saved_as(track);
+        const auto from = [saved](auto rows) {
+            return [saved, rows](nlohmann::json& row, uint32_t id) {
+                if (const std::optional<uint32_t> at = saved != nullptr ? file_row((*saved).*rows, id) : std::nullopt) {
+                    row["from"] = *at;
+                }
+            };
+        };
         nlohmann::json item = {{"track", track.track}, {"field", track.field}};
         if (!track.path.empty()) {
             item["path"] = track.path;
         }
         if (track.is_blocks()) {
-            item["blocks"] = block_rows(track, from);
+            item["blocks"] = block_rows(track, from(&Track::blocks));
         } else {
             item["interp"] = INTERPS[static_cast<size_t>(track.interp)];
-            item["keys"] = key_rows(track, from);
+            item["keys"] = key_rows(track, from(&Track::keys));
         }
         if (const std::optional<Offset>& offset = track.offset) {
             item["offset"] = {{"position", nums(offset->position.data(), offset->position.size())},
@@ -482,12 +482,12 @@ tracks_json(const std::vector<Track>& tracks, const std::map<uint32_t, uint32_t>
     return nlohmann::json{{"tracks", list}}.dump();
 }
 
-// `tracks_json(tracks)` written to `folder`/tracks.json; its path, empty with `why` set.
+// `tracks_json(timeline)` written to `folder`/tracks.json; its path, empty with `why` set.
 fs::path
 write_tracks(const Timeline& timeline, const fs::path& folder, std::string* why) {
     fs::path file = folder / "tracks.json";
     std::ofstream out(file, std::ios::binary);
-    out << tracks_json(timeline.tracks, timeline.file_rows);
+    out << tracks_json(timeline);
     if (!out) {
         *why = "cannot write " + utf8(file);
         return {};
@@ -509,9 +509,8 @@ parse_timeline(const std::string& json, const DirectorSource& source, std::strin
         return std::nullopt;
     }
     try {
-        timeline.animation = parsed.value("animation", std::string());
         for (const nlohmann::json& item : parsed.at("tracks")) {
-            timeline.tracks.push_back(read_track(item, timeline.file_rows));
+            timeline.tracks.push_back(read_track(item));
         }
     } catch (const nlohmann::json::exception& error) {
         *why = std::string("scene_edit.py read-tracks gave tracks without their fields: ") + error.what();
@@ -543,21 +542,10 @@ save_timeline(Timeline& timeline, const fs::path& folder, std::string* why) {
         return true;
     }
     const fs::path given = write_tracks(timeline, folder, why);
-    if (given.empty() || !scene_edit("set-tracks", timeline.keys_toml, {"--tracks", utf8(given)}, folder, why)) {
-        return false;
-    }
-    // The file now holds each row at its place in the list.
-    timeline.file_rows.clear();
-    for (const Track& track : timeline.tracks) {
-        for (size_t i = 0; i < track.keys.size(); i++) {
-            timeline.file_rows[track.keys[i].id] = static_cast<uint32_t>(i);
-        }
-        for (size_t i = 0; i < track.blocks.size(); i++) {
-            timeline.file_rows[track.blocks[i].id] = static_cast<uint32_t>(i);
-        }
-    }
-    timeline.saved = timeline.tracks;
-    return true;
+    return !given.empty() && save_with("set-tracks", timeline.keys_toml, {"--tracks", utf8(given)}, folder, why, [&] {
+        // The file now holds each row at its place in its list.
+        timeline.saved = timeline.tracks;
+    });
 }
 
 std::optional<std::vector<uint8_t>>

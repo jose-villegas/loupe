@@ -1,18 +1,19 @@
-// Track-form timelines without a window or a scene: the curve sampled as
-// autana's anim_track_sample plays it (its numbers worked here from the
-// Hermite basis), keys_file.py's auto tangents, Key here's key and offset,
-// read-tracks' parse with each row's place in the file, and SetTracks on the
-// one undo stack. The recipes under stories/timeline check the same curve
+// Track-form timelines without a window or a scene: the rows a Curve hands
+// autana's anim_track_sample (a cubic key's in, value and out, one number
+// worked from the Hermite basis to show their order), a rotation turned to
+// the side of the key before as keys_file.py turns it, its auto tangents,
+// Key here's key and offset, read-tracks' parse with each row's place in the
+// file and a name track kept, and SetTracks on the one undo stack. The recipes under stories/timeline check the same curve
 // against the engine's pose.
 #include <cmath>
 #include <memory>
-#include <numbers>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "checks.hpp"
 #include "editor/doc.hpp"
+#include "editor/keys_file.hpp"
 #include "editor/scene_tool.hpp"
 #include "editor/tracks.hpp"
 
@@ -65,29 +66,36 @@ fixture_position() {
 
 bool
 samples_as_autana_plays() {
-    const Track track = fixture_position();
-    bool ok = check(same(loupe::editor::sample(track, 1.5F), {3, 1, 0}, 3), "a key's time gives its value");
-    ok &= check(same(loupe::editor::sample(track, -1.0F), {0, 0, 0}, 3), "before the first key holds it");
-    ok &= check(same(loupe::editor::sample(track, 9.0F), {6, 0, 0}, 3), "after the last key holds it");
-    // s = 0.5 over dt = 1.5: h00 = h01 = 0.5, h10 = 0.1875, h11 = -0.1875.
-    ok &= check(same(loupe::editor::sample(track, 0.75F), {1.6875F, 0.6875F, 0}, 3),
-                "between keys, Hermite over the out and next in");
-    Track linear = track;
-    linear.interp = Interp::Linear;
-    ok &= check(same(loupe::editor::sample(linear, 0.75F), {1.5F, 0.5F, 0}, 3), "linear lerps");
-    Track step = track;
+    const loupe::editor::Curve curve(fixture_position());
+    bool ok = check(same(curve.at(1.5F), {3, 1, 0}, 3), "a key's time gives its value");
+    ok &= check(same(curve.at(-1.0F), {0, 0, 0}, 3) && same(curve.at(9.0F), {6, 0, 0}, 3),
+                "before the first key and after the last, the end key holds");
+    // s = 0.5 over dt = 1.5: h00 = h01 = 0.5, h10 = 0.1875, h11 = -0.1875; the first key's out, the next's in.
+    ok &= check(same(curve.at(0.75F), {1.6875F, 0.6875F, 0}, 3), "each cubic key's rows are in, value, out");
+    Track step = fixture_position();
     step.interp = Interp::Step;
-    ok &= check(same(loupe::editor::sample(step, 1.4F), {0, 0, 0}, 3), "step holds the key before");
+    ok &= check(same(loupe::editor::Curve(step).at(1.4F), {0, 0, 0}, 3), "a step track's rows are its values");
+    return ok;
+}
+
+bool
+turns_the_short_way() {
     Track turn;
     turn.field = "rotation";
     turn.width = 4;
-    turn.interp = Interp::Linear;
+    turn.interp = Interp::Cubic;
     const float half = std::sqrt(0.5F);
-    turn.keys = {key(0.0F, {0, 0, 0, 1}), key(2.0F, {0, half, 0, half})};
-    // Halfway through a quarter turn about y: an eighth turn.
-    const float eighth = std::sin(std::numbers::pi_v<float> / 8.0F);
-    ok &= check(same(loupe::editor::sample(turn, 1.0F), {0, eighth, 0, std::cos(std::numbers::pi_v<float> / 8.0F)}, 4),
-                "a linear rotation slerps");
+    // The second key is the first's turn, written with the other sign.
+    turn.keys = {key(0.0F, {0, 0, 0, 1}), key(1.0F, {0, 0, 0, -1})};
+    const Value mid = loupe::editor::Curve(turn).at(0.5F);
+    const float length = std::hypot(std::hypot(mid[0], mid[1]), std::hypot(mid[2], mid[3]));
+    bool ok = check(std::fabs(length - 1.0F) < CLOSE && same(mid, {0, 0, 0, 1}, 4),
+                    "the same turn with either sign holds still, not through zero");
+    turn.keys.push_back(key(2.0F, {0, -half, 0, -half}));
+    const std::vector<Value> tangents = loupe::editor::auto_tangents(turn);
+    // Turned, the keys are 1, 1 and [0, h, 0, h]: the middle key's tangent (k2 - k0) / 2, back in its own sign.
+    ok &= check(same(tangents[1], {0, -half / 2.0F, 0, -(half - 1.0F) / 2.0F}, 4),
+                "a rotation's auto tangent is taken over the keys turned to one side");
     return ok;
 }
 
@@ -103,7 +111,7 @@ auto_tangents_as_keys_file() {
     const Track free = loupe::editor::with_free_tangents(track);
     ok &= check(free.tangents && same(free.keys[1].in, tangents[1], 3) && same(free.keys[1].out, tangents[1], 3),
                 "freeing the tangents keeps the auto ones");
-    ok &= check(same(loupe::editor::sample(free, 0.75F), loupe::editor::sample(track, 0.75F), 3),
+    ok &= check(same(loupe::editor::Curve(free).at(0.75F), loupe::editor::Curve(track).at(0.75F), 3),
                 "so the curve does not move");
     return ok;
 }
@@ -114,7 +122,10 @@ keys_here() {
     size_t index = 0;
     const Track added = loupe::editor::with_key_at(track, 0.7504F, {1, 3, 1}, &index);
     bool ok = check(added.keys.size() == 4 && index == 1, "a new time adds a key in time order");
-    ok &= check(added.keys[1].t == loupe::editor::on_ms(0.7504F), "on the millisecond grid");
+    ok &= check(added.keys[1].t == 0.7504F, "at the time given");
+    const Track beside = loupe::editor::with_key_at(track, 1.5004F, {9, 9, 9}, &index);
+    ok &= check(beside.keys.size() == 4 && index == 2 && beside.keys[1] == track.keys[1],
+                "a time near a key's is a key of its own, the near one kept");
     const std::vector<Value> autos = loupe::editor::auto_tangents(added);
     ok &= check(same(added.keys[1].in, autos[1], 3), "with the curve's auto tangent there");
     const Track moved = loupe::editor::with_key_at(track, 1.5F, {3, 4, 0}, &index);
@@ -141,7 +152,9 @@ parses_read_tracks() {
                   {"t": 1.5, "v": [3, 1, 0], "in": [2, 0, 0], "out": [2, 0, 0], "from": 1}]},
         {"track": "camera", "field": "half_fov_short_tan", "interp": "cubic",
          "keys": [{"t": 0, "v": 0.25, "from": 0}, {"t": 3, "v": 0.75, "from": 1}]},
-        {"track": "walker", "field": "clip", "blocks": [{"t": 0, "clip": "walk", "speed": 1.5, "from": 0}]}]})";
+        {"track": "walker", "field": "clip", "blocks": [{"t": 0, "clip": "walk", "speed": 1.5, "from": 0}]},
+        {"track": "walker", "field": "ANIM.state", "interp": "step",
+         "keys": [{"t": 0, "v": "idle", "from": 0}, {"t": 2, "v": "run", "from": 1}]}]})";
     std::string why;
     const std::optional<loupe::editor::Timeline> timeline = loupe::editor::parse_timeline(
         json, {.director = "director", .keys = "path.keys.toml", .bind = {{"prop", "prop"}}}, &why);
@@ -149,14 +162,18 @@ parses_read_tracks() {
         return check(false, "read-tracks' JSON parses: " + why);
     }
     const auto& tracks = timeline->tracks;
-    bool ok = check(tracks.size() == 3 && timeline->animation == "path", "every track and the animation");
+    bool ok = check(tracks.size() == 4, "every track");
     const std::optional<loupe::editor::Offset>& offset = tracks[0].offset;
     ok &= check(tracks[0].tangents && tracks[0].width == 3 && offset && offset->position[1] == 2.0F,
                 "a cubic position with its tangents and offset");
     ok &= check(tracks[1].scalar && tracks[1].width == 1 && !tracks[1].tangents, "a scalar lens without tangents");
     ok &= check(tracks[2].is_blocks() && tracks[2].blocks[0].speed == 1.5F && !tracks[2].blocks[0].blend_ms,
                 "a block track, speed given and blend not");
-    ok &= check(timeline->file_rows.at(tracks[0].keys[1].id) == 1, "each row's place in the file by its id");
+    ok &= check(loupe::editor::file_row(timeline->saved_as(tracks[0])->keys, tracks[0].keys[1].id) == 1,
+                "each row's place in the file by its id");
+    ok &= check(!tracks[3].editable() && tracks[3].keys.size() == 2 && tracks[3].keys[1].t == 2.0F
+                    && tracks[3].member() == "state" && tracks[0].editable(),
+                "a name track is kept as read, its times on its row, the rest editable");
     ok &= check(timeline->object_of(tracks[0]) == "prop" && timeline->object_of(tracks[1]).empty(),
                 "a track's object is its role's bind");
     ok &= check(!timeline->unsaved() && tracks[0].name() == "prop.position", "read, nothing unsaved");
@@ -184,23 +201,15 @@ set_tracks_undoes() {
     return ok;
 }
 
-bool
-speeds_match() {
-    bool ok = check(loupe::editor::speed_to_match(6.0F, 3.0F, 1.0F) == 2.0F, "6 m in 3 s at 1 m/s plays at 2");
-    ok &= check(!loupe::editor::speed_to_match(6.0F, 0.0F, 1.0F) && !loupe::editor::speed_to_match(6.0F, 3.0F, 0.0F),
-                "none without a time or a ground speed");
-    return ok;
-}
-
 } // namespace
 
 int
 main() {
     bool ok = samples_as_autana_plays();
+    ok &= turns_the_short_way();
     ok &= auto_tangents_as_keys_file();
     ok &= keys_here();
     ok &= parses_read_tracks();
     ok &= set_tracks_undoes();
-    ok &= speeds_match();
     return ok ? 0 : 1;
 }

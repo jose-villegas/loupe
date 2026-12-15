@@ -155,8 +155,6 @@ class Frames {
     // drawn again with it. False, with `why` set and the director as it was,
     // when the director refuses it (director_set_tracks).
     bool set_tracks(const std::string& director, std::vector<uint8_t> trck, std::string* why);
-    // The entry the director plays: the last set_tracks', else none (its pack's).
-    std::optional<std::span<const uint8_t>> tracks(const std::string& director) const;
     // The clip time frame `index` is drawn at: the dts up to it, the run's dt past those drawn.
     uint32_t time_ms(int index) const;
     // Whether `object` is the camera the frames are drawn through.

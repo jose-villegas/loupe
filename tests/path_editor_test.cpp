@@ -64,10 +64,7 @@ two_cameras(loupe::editor::Work& project) {
     loupe::window::Editor editor = loupe::window::editor_over(project, std::move(doc));
     for (const char* name : {CAMERA, STREET}) {
         loupe::window::open_path(editor, name,
-                                 {.keys_toml = std::string(name) + ".keys.toml",
-                                  .keys = walk(),
-                                  .saved = walk(),
-                                  .file_ids = {FIXED_ID, FIXED_ID + 1, FIXED_ID + 2}});
+                                 {.keys_toml = std::string(name) + ".keys.toml", .keys = walk(), .saved = walk()});
     }
     editor.selected = CAMERA;
     return editor;

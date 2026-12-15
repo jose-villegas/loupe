@@ -21,11 +21,25 @@ places its object, less the track's offset; K does it too. The object must be
 the selected one. A keys file is in glTF's frame, which the pack mirrors in z
 into autana's, so the key is the placement mirrored: a z of -1 keys as 1.
 
-Once an edit ends, the director plays the tracks as a pack would hold them:
-`scene_edit.py trck` builds their TRCK entry and the engine plays it, so the
-frame needs no rebuild. Every edit is undone with Ctrl+Z. Save writes each
-changed timeline with `scene_edit.py set-tracks`, which keeps the file's
-comments and each kept row's lines.
+Once an edit ends, the director plays the tracks as a pack would hold them,
+with no rebuild. Every edit is undone with Ctrl+Z. Save writes each changed
+timeline and keeps the file's comments and each kept row's lines.
+
+```mermaid
+sequenceDiagram
+    participant C as Curves or Key here
+    participant E as Edit stack
+    participant S as scene_edit.py
+    participant F as Frames
+    C->>E: SetTracks, when the edit ends
+    E->>S: trck: the tracks' TRCK entry
+    S->>F: set_tracks: the director plays it
+    Note over F: set again after every checkpoint restore
+    E->>S: set-tracks, on Save: the keys file
+```
+
+A name track, whose keys are names rather than numbers, shows on its row and
+is written back as the file has it; edit its keys in the file.
 
 For a position track, and for a clip track beside one, a plot shows the
 object's speed along its path over time, each block's start marked on it.

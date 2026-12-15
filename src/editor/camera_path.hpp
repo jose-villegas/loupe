@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "editor/keys_file.hpp"
 #include "engine/path_curve.hpp"
 #include "engine/pose.hpp"
 
@@ -28,25 +29,18 @@ struct CameraKey {
     bool operator==(const CameraKey&) const = default;
 };
 
-// An id no key has had yet this run.
-uint32_t next_key_id();
-
 // A key's two points, which the handles move one at a time.
 enum class KeyPoint : uint8_t { Eye, LookAt };
 
 // The path a camera flies, read from `keys_toml`. `saved` is what the file
-// holds, so a save writes only a changed path, and `file_ids` the ids of the
-// file's tables in order.
+// holds, its tables in order, so a save writes only a changed path and names
+// each kept key by its place (file_row).
 struct CameraPath {
     std::filesystem::path keys_toml;
     std::vector<CameraKey> keys, saved;
-    std::vector<uint32_t> file_ids;
 
     bool unsaved() const;
 };
-
-// The key times step: a time typed or clamped is rounded to whole milliseconds.
-constexpr float TIME_STEP_S = 1e-3F;
 
 // Whether the first and last keys are the same eye and look_at: camera_keys.py
 // then curves the path through the join as a loop.
@@ -60,8 +54,6 @@ std::optional<std::string> path_fault(const std::vector<CameraKey>& keys);
 PathCurve path_curve(const std::vector<CameraKey>& keys);
 // The last key's time.
 float path_end(const std::vector<CameraKey>& keys);
-// Milliseconds in a second: the keys' times are seconds, play's milliseconds.
-constexpr uint32_t MS_PER_S = 1000;
 // When the lap that play `t_ms` in is on began, in milliseconds of play: the
 // engine plays every clip round, from the first key again at the last's time.
 uint32_t lap_start_ms(const std::vector<CameraKey>& keys, uint32_t t_ms);

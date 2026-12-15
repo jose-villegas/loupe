@@ -57,7 +57,8 @@ struct PathEdit {
 
 // Opens `path` as `camera`'s, the path the pack was built with.
 void open_path(Editor& editor, const std::string& camera, editor::CameraPath path);
-// open_path on the keys file of every camera on one; false with `why` set when one would not read.
+// open_path on the camera-form keys file of every camera on one, after
+// load_timelines has taken the track-form ones; false with `why` set when one would not read.
 bool load_paths(Editor& editor, const std::filesystem::path& folder, std::string* why);
 // The selected camera's path, when it has one the editor can write.
 const editor::CameraPath* selected_path(const Editor& editor);

@@ -186,7 +186,7 @@ run(int argc, char** argv) {
     loupe::editor::CameraPath faulty = *path;
     faulty.keys[2].t = faulty.keys[1].t;
     ok &= check(!loupe::editor::save_path(faulty, logs.path(), &why) && read_file(keys_toml) == before
-                    && faulty.unsaved() && faulty.file_ids == path->file_ids,
+                    && faulty.unsaved() && faulty.saved == path->saved,
                 "a path that would not build is refused, the file as it was");
 
     why.clear();
