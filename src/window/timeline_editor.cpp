@@ -206,9 +206,10 @@ draw_clip_blocks(const Track& track, const TimeAxis& axis, ImRect row) {
 }
 
 // A track's marks on its row: its clip blocks, and a diamond per key inside
-// the view, the picked key's in the highlight, recorded into `drawn` when given.
+// the view. The selected row gives `drawn`: the diamonds are recorded there,
+// and key `picked`'s is in the highlight.
 void
-draw_marks(const Track& track, const TimeAxis& axis, ImRect row, std::optional<size_t> picked, TimelineDrawn* drawn) {
+draw_marks(const Track& track, const TimeAxis& axis, ImRect row, size_t picked, TimelineDrawn* drawn) {
     draw_clip_blocks(track, axis, row);
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
     const float mid = (row.Min.y + row.Max.y) * 0.5F;
@@ -217,13 +218,14 @@ draw_marks(const Track& track, const TimeAxis& axis, ImRect row, std::optional<s
         if (x < axis.x0 || x > axis.x1) {
             continue;
         }
+        const bool is_picked = drawn != nullptr && i == picked;
         if (drawn != nullptr) {
             drawn->key_x.push_back(x);
-            if (picked == i) {
+            if (is_picked) {
                 drawn->picked_key_x = x;
             }
         }
-        const ImU32 colour = picked == i ? PICKED_KEY_COLOUR : KEY_COLOUR;
+        const ImU32 colour = is_picked ? PICKED_KEY_COLOUR : KEY_COLOUR;
         draw_list->AddQuadFilled({x, mid - DIAMOND_PX}, {x + DIAMOND_PX, mid}, {x, mid + DIAMOND_PX},
                                  {x - DIAMOND_PX, mid}, colour);
     }
@@ -689,8 +691,7 @@ draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
         edit.key = key ? static_cast<int>(*key) : 0;
         edit.track = name;
     }
-    const std::optional<size_t> picked = selected ? std::optional<size_t>(edit.key) : std::nullopt;
-    draw_marks(track, axis, row, picked, selected ? &edit.drawn : nullptr);
+    draw_marks(track, axis, row, static_cast<size_t>(edit.key), selected ? &edit.drawn : nullptr);
 }
 
 // The ruler, a row per track and the playhead over them at the time field's
