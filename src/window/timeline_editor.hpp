@@ -104,6 +104,13 @@ bool key_here(Editor& editor, std::string* why);
 // Frames::set_tracks. False when one was refused (TimelineEdit::error says why).
 bool sync_timelines(Editor& editor, Frames& frames, const std::filesystem::path& folder);
 
+// Takes the shown director's clock as the panels' time while it plays; once a
+// tick, whichever panel is in front.
+void follow_clock(TimelineEdit& edit, const Frames& frames);
+
+// The height the Curves panel asks of its dock; its graph takes what it gets.
+float curves_height();
+
 // The Timeline panel's body: false when there is no timeline to show.
 void draw_timeline(Editor& editor, Frames& frames);
 // The Curves panel's body.

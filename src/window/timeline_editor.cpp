@@ -38,6 +38,8 @@ using editor::Track;
 constexpr float CURVES_MIN_HEIGHT = 120.0F;
 // The speed match's, under it, its title and axes in it.
 constexpr float SPEED_MIN_HEIGHT = 180.0F;
+// The lines of text the Curves panel is tall: its ruler and a graph to drag keys on.
+constexpr float CURVES_LINES = 14.0F;
 constexpr float HANDLE_REACH = 0.3F;
 // A handle never reaches past its key in time: tangents stay finite.
 constexpr float HANDLE_MIN_MS = 1.0F;
@@ -458,7 +460,7 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s, Curv
         }
     }
     draw_list->PopClipRect();
-    drawn.playhead_x = screen(playhead_s * MS_PER_S, min.y).x;
+    drawn.playhead_x = playhead_x;
     if (curves.key() < track.keys.size()) {
         drawn.key_x = screen(track.keys[curves.key()].t * MS_PER_S, min.y).x;
     }
@@ -591,11 +593,8 @@ seek_to(Editor& editor, Frames& frames, float seconds, float duration_s) {
 // Play or Pause, the time field, Key here and Save, and the last refusal to play.
 void
 draw_transport(Editor& editor, Frames& frames, const std::optional<Frames::DirectorClock>& clock) {
-    TimelineEdit& edit = editor.timeline;
+    const TimelineEdit& edit = editor.timeline;
     const bool playing = clock && clock->playing;
-    if (playing) {
-        edit.time_s = static_cast<float>(clock->t_ms) / MS_PER_S;
-    }
     const float duration_s = clock ? static_cast<float>(clock->duration_ms) / MS_PER_S : 0.0F;
     if (ImGui::Button(playing ? "Pause" : "Play")) {
         if (playing) {
@@ -818,6 +817,19 @@ sync_timelines(Editor& editor, Frames& frames, const std::filesystem::path& fold
         edit.error.clear();
     }
     return ok;
+}
+
+void
+follow_clock(TimelineEdit& edit, const Frames& frames) {
+    if (const std::optional<Frames::DirectorClock> clock = frames.director_clock(edit.director);
+        clock && clock->playing) {
+        edit.time_s = static_cast<float>(clock->t_ms) / MS_PER_S;
+    }
+}
+
+float
+curves_height() {
+    return ImGui::GetFontSize() * CURVES_LINES;
 }
 
 void

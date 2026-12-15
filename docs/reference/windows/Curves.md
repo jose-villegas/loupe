@@ -5,7 +5,7 @@ key stands where its diamond does, and the Timeline's zoom slider zooms it; its
 values always fit the graph. It docks as a tab beside the
 [Timeline](Timeline.md), for a scene with a track-form director only.
 
-![Curves on the prop's position, its middle key picked](../../shots/curves.png)
+![Curves on a capybara's position, its key at 3 s picked](../../shots/curves.png)
 
 | Control | Does |
 |---|---|

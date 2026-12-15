@@ -4,7 +4,7 @@ A track-form director's tracks over time. It docks across the window's width
 under the Viewport, a tab beside the [Frame debugger](Frame-Debugger.md) and
 [Curves](Curves.md), for a scene with such a director only.
 
-![The Timeline at 0.75 s, the prop's position picked](../../shots/timeline.png)
+![The Timeline at 2 s, the clip track picked](../../shots/timeline.png)
 
 | Control | Does |
 |---|---|
@@ -20,7 +20,7 @@ under the Viewport, a tab beside the [Frame debugger](Frame-Debugger.md) and
 | ruler | seconds over the rows: a click or drag holds the director at that time |
 | playhead | the red line at Time, across the ruler and rows |
 | names | one per track, left of its row: a click picks the track Curves shows |
-| rows | one per track: a diamond per key, the picked key's yellow, or a block per clip; a click picks the track and the key under the mouse |
+| rows | one per track: a diamond per key, the picked key's cyan, or a block per clip; a click picks the track and the key under the mouse |
 | zoom slider | under the rows: the seconds the Timeline and Curves show; drag its ends or scroll on it |
 | Not played | why the engine refused the edited tracks; it plays the last ones it took |
 

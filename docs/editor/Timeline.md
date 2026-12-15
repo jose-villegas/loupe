@@ -51,10 +51,8 @@ object's speed along its path over time, each block's start marked on it.
 
 | | |
 |---|---|
-| ![The timeline fixture at 0.75 s: the Timeline across the window under the whole frame](../shots/timeline-editor.png) | ![The same with Curves in front: the prop's position, its middle key picked](../shots/curves-editor.png) |
-| The timeline fixture at 0.75 s: its three tracks, the prop's position picked | Curves: x, y and z, the middle key picked with its tangent handles |
-| ![A capybara halfway through a walk block, idle blocks either side](../shots/timeline-clips.png) | |
-| A clip track: a block per clip, the position the capybara walks over under it | |
+| ![A capybara halfway through its walk: the Timeline across the window under the whole frame](../shots/timeline-editor.png) | ![The same with Curves in front: the capybara's position, its key at 3 s picked](../shots/curves-editor.png) |
+| The Timeline at 2 s: a block per clip, and the position walked over, a diamond per key | Curves: x, y and z, the key at 3 s picked with its tangent handles |
 
 The [Timeline](../reference/windows/Timeline.md) and
 [Curves](../reference/windows/Curves.md) pages list each control.

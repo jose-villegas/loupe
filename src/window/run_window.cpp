@@ -75,10 +75,6 @@ constexpr float OUTLINER_SHARE = 0.22F;
 constexpr float PROJECT_SHARE = 0.5F;
 constexpr float INSPECTOR_SHARE = 0.26F;
 constexpr float BOTTOM_SHARE = 0.16F;
-// The most of the window's height the dock of the frame debugger, the Timeline
-// and Curves grows to, fitting the shown one's rows: the rest holds the whole
-// image at the default window size, at a 150% desktop's scale too.
-constexpr float BOTTOM_MAX_SHARE = 0.37F;
 // A height within this of another is the same: rounding, not a resize.
 constexpr float FIT_SLACK = 1.0F;
 // The outliner's line for a recording, which draws no scene file.
@@ -242,6 +238,8 @@ struct Shown {
     int64_t uploaded = 0;
     // The share of the image's height the Viewport last showed; none before it drew one.
     std::optional<float> frame_visible;
+    // The least height the Viewport's dock shows the whole image in, at 1x; none before it drew one.
+    std::optional<float> viewport_needs;
     window::Timeline timeline;
     window::Observer observer;
     std::vector<DebugView> views;
@@ -276,26 +274,34 @@ struct Asked {
     bool observe = false;
 };
 
-// Grows the current window's dock until its rows show with no scrolling,
-// `needed` tall, as rows come (the frame debugger's refusal or end, the
-// Timeline's tracks); call inside the window. Never past BOTTOM_MAX_SHARE of
-// its parent, and never once the person has sized it: a height other than the one
-// last fitted is theirs. Read from the size the dock keeps (SizeRef), which a
-// splitter drag sets and a smaller or minimised window only clamps around.
+// The height of the current window's dock beyond the window: its tab bar.
+float
+dock_extra(const ImGuiDockNode& node) {
+    return node.Size.y - ImGui::GetWindowHeight();
+}
+
+// Grows the bottom dock until the current window's rows, `needed` tall, show
+// with no scrolling, as rows come; call inside the window. The Viewport above
+// keeps the height its whole image needs: the dock gives it back, down to
+// BOTTOM_SHARE, when the window shrinks. Never once the person has sized it,
+// to another height than was last fitted: read from the size the dock keeps
+// (SizeRef), which a splitter drag sets and a smaller window only clamps.
 void
-fit_dock(std::optional<float>& fitted, float needed) {
+fit_dock(Shown& shown, float needed) {
+    std::optional<float>& fitted = shown.bottom_fitted;
     ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID());
-    if (!fitted || node == nullptr || node->ParentNode == nullptr) {
+    if (!fitted || !shown.viewport_needs || node == nullptr || node->ParentNode == nullptr) {
         return;
     }
     if (*fitted > 0.0F && std::abs(node->SizeRef.y - *fitted) > FIT_SLACK) {
         fitted.reset();
         return;
     }
-    // The node holds the window and its tab bar above it.
-    const float wanted =
-        std::min(needed + (node->Size.y - ImGui::GetWindowHeight()), node->ParentNode->Size.y * BOTTOM_MAX_SHARE);
-    if (wanted > node->Size.y + FIT_SLACK) {
+    const float parent = node->ParentNode->Size.y;
+    const float most =
+        std::max(parent - ImGui::GetStyle().DockingSeparatorSize - *shown.viewport_needs, parent * BOTTOM_SHARE);
+    const float wanted = std::min(std::max(needed + dock_extra(*node), node->Size.y), most);
+    if (std::abs(wanted - node->Size.y) > FIT_SLACK) {
         ImGui::DockBuilderSetNodeSize(node->ID, {node->Size.x, wanted});
         node->WantLockSizeOnce = true;
         fitted = wanted;
@@ -311,11 +317,12 @@ draw_timeline_panels(Shown& shown) {
     if (!shown.editor || shown.editor->work.docs.timelines.empty()) {
         return;
     }
+    window::follow_clock(shown.editor->timeline, *shown.frames);
     // A hidden panel drew nothing: none of its marks are read back.
     window::TimelineDrawn& drawn = shown.editor->timeline.drawn;
     if (ImGui::Begin(window::TIMELINE.title.data())) {
         window::draw_timeline(*shown.editor, *shown.frames);
-        fit_dock(shown.bottom_fitted, window::content_height());
+        fit_dock(shown, window::content_height());
     } else {
         drawn.forget_timeline();
     }
@@ -323,7 +330,7 @@ draw_timeline_panels(Shown& shown) {
     // The Timeline, not this, is in front of the tabs a scene opens with.
     if (ImGui::Begin(window::CURVES.title.data(), nullptr, ImGuiWindowFlags_NoFocusOnAppearing)) {
         window::draw_curves(*shown.editor, *shown.frames);
-        fit_dock(shown.bottom_fitted, window::content_height());
+        fit_dock(shown, window::curves_height());
     } else {
         drawn.curves = {};
     }
@@ -555,6 +562,10 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         ImGui::SameLine();
         (void)window::draw_free_view_toggle(*shown.editor, *shown.frames);
         window::draw_path_scrub(*shown.editor, *shown.frames, &shown.timeline.seek_to);
+    }
+    if (const ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID())) {
+        shown.viewport_needs =
+            node->Size.y - ImGui::GetContentRegionAvail().y + static_cast<float>(shown.texture.height());
     }
     const window::FrameRect rect = window::draw_frame(shown.texture);
     const ImRect seen = ImGui::GetCurrentWindow()->InnerClipRect;
@@ -1080,7 +1091,7 @@ Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& stat
                                           .saving = shown_->saver.state(),
                                           .what = screen_what(*shown_, status)},
                                          shown_->controls, shown_->observer, shown_->timeline, &asked.view);
-            fit_dock(shown_->bottom_fitted, window::content_height());
+            fit_dock(*shown_, window::content_height());
         } else {
             back = ImGui::Button("Scenes");
         }

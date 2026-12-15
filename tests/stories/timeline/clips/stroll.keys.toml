@@ -1,5 +1,5 @@
 # Three clip blocks on the capybara's animator, and the position it walks over
-# the second: idle to 1 s, walking to 3 s, idle to the end.
+# the second, easing in and out: idle to 1 s, walking to 3 s, idle to the end.
 animation = "stroll"
 duration = 4
 
@@ -15,10 +15,10 @@ blocks = [
 [[tracks]]
 track = "lead"
 field = "position"
-interp = "linear"
+interp = "cubic"
 keys = [
-    { t = 0, v = [0, 0, 0] },
-    { t = 1, v = [0, 0, 0] },
-    { t = 3, v = [0.8, 0, 0] },
-    { t = 4, v = [0.8, 0, 0] },
+    { t = 0, v = [0, 0, 0], in = [0, 0, 0], out = [0, 0, 0] },
+    { t = 1, v = [0, 0, 0], in = [0, 0, 0], out = [0.2, 0, 0] },
+    { t = 3, v = [0.8, 0, 0], in = [0.2, 0, 0], out = [0, 0, 0] },
+    { t = 4, v = [0.8, 0, 0], in = [0, 0, 0], out = [0, 0, 0] },
 ]
