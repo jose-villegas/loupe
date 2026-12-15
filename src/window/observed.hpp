@@ -66,6 +66,8 @@ struct Observed {
     std::optional<double> pack_s, first_frame_s;
     // Whether the viewport shows the engine's latest frame: none drawn since its last upload.
     bool frame_current = true;
+    // The share of the drawn image's height inside the Viewport, 1 with none of it scrolled away; none with no image.
+    std::optional<double> frame_visible;
     std::optional<vec3f_t> eye, forward;
     double scene_diagonal = 0.0, fly_speed = 0.0, draw_ms = 0.0;
     // The Timeline's selected track (Track::name()) and its key count; the

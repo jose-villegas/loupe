@@ -294,6 +294,7 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
                              {"fly_speed", observed.fly_speed},
                              {"draw_ms", observed.draw_ms},
                              {"frame_current", observed.frame_current},
+                             {"frame_visible", known(observed.frame_visible)},
                              {"track", observed.track},
                              {"track_keys", observed.track_keys},
                              {"director_ms", observed.director_ms},

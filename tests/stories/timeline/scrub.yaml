@@ -4,7 +4,8 @@
 # position curve is then. track_error is the engine's pose of the selected
 # track's field against the curve the Timeline draws, and frame_current says
 # the viewport shows the frame the seek drew, the Frame debugger paused as a
-# scene opens. playhead_ms and key_marks_ms are read back from where the
+# scene opens, and frame_visible that the whole image shows beside the open
+# Timeline. playhead_ms and key_marks_ms are read back from where the
 # Timeline drew its playhead and the track's key diamonds, through its ruler,
 # so to the pixel (1%); a click at the ruler's middle, half of the 3 s shown,
 # seeks there. run.cmake sets the scene and TOLERANCE.
@@ -22,6 +23,7 @@
   - {loupe.director_playing: ~, eq: false}
   - {loupe.track_error: ~, le: "${TOLERANCE}"}
   - {loupe.frame_current: ~, eq: true}
+  - {loupe.frame_visible: ~, eq: 1}
   - {loupe.playhead_ms: ~, near: [2250, 0.01]}
   - {loupe.key_marks_ms: ~, near: [[0, 1500, 3000], 0.01]}
 - name: Scrubbed back to the start

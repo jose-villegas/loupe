@@ -244,6 +244,8 @@ struct Shown {
     window::FrameTexture texture;
     // The engine frames drawn (Frames::drawn()) when the texture was last uploaded.
     int64_t uploaded = 0;
+    // The share of the image's height the Viewport last showed; none before it drew one.
+    std::optional<float> frame_visible;
     window::Timeline timeline;
     window::Observer observer;
     std::vector<DebugView> views;
@@ -347,6 +349,7 @@ observe_scene(const Shown& shown, Observed& seen) {
     seen.fps = shown.meter.fps(std::chrono::steady_clock::now());
     seen.draw_ms = shown.frames->draw_ms();
     seen.frame_current = shown.frames->drawn() == shown.uploaded;
+    seen.frame_visible = shown.frame_visible;
     if (const std::optional<ViewCamera> camera = shown.frames->view_camera()) {
         seen.eye = camera->eye;
         seen.forward = camera->forward;
@@ -562,6 +565,9 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         window::draw_path_scrub(*shown.editor, *shown.frames, &shown.timeline.seek_to);
     }
     const window::FrameRect rect = window::draw_frame(shown.texture);
+    const ImRect seen = ImGui::GetCurrentWindow()->InnerClipRect;
+    shown.frame_visible =
+        std::max(0.0F, std::min(rect.max.y, seen.Max.y) - std::max(rect.min.y, seen.Min.y)) / (rect.max.y - rect.min.y);
     if (!shown.link) {
         const auto now = std::chrono::steady_clock::now();
         if (!shown.open_s) {

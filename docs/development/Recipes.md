@@ -112,6 +112,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `fly_speed` | the speed Free view or the observer flies at, in the scene's units a second; 0 with neither on |
 | `draw_ms` | a scene's: the wall ms autana took to draw each of its latest 30 engine frames, averaged. The present's pace caps `fps`, not this |
 | `frame_current` | whether the viewport shows the engine's latest frame: none drawn since it was last uploaded |
+| `frame_visible` | a scene's: the share of the image's height inside the Viewport, 1 when none of it is scrolled away |
 | `track` | the [Timeline](../reference/windows/Timeline.md)'s selected track, `role[/path].field` |
 | `track_keys` | its keys, or a clip track's blocks |
 | `director_ms`, `director_playing` | the shown director's time, and whether it plays |

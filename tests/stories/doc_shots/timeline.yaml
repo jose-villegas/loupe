@@ -8,6 +8,7 @@
   loupe.click: //Outliner/prop
 - loupe.click: //Timeline/prop.position
 - loupe.input: {ref: //Timeline/Time, value: "0.75"}
+  check: [{loupe.frame_visible: ~, eq: 1}]
 - loupe.input: {ref: //Curves/Key, value: "1"}
   check: [{loupe.key_ms: ~, eq: 1500}]
 - loupe.screenshot: timeline-editor.png
