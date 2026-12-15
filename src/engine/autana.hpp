@@ -5,8 +5,10 @@
 #define _Static_assert static_assert // NOLINT(bugprone-reserved-identifier): C11 reserves it for this
 extern "C" {
 #include "anim/anim_track.h"
+#include "anim/anim_tracks.h"
 #include "asset/asset_store.h"
 #include "core/tune.h"
+#include "edit/director_edit.h"
 #include "hash/name_hash64.h"
 #include "render/record/frame_record_format.h"
 #include "render_host.h"

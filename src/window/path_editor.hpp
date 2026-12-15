@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "editor/camera_path.hpp"
+#include "editor/doc.hpp"
 #include "engine/frames.hpp"
 #include "window/observer.hpp"
 #include "window/panels.hpp"
@@ -33,20 +34,14 @@ struct KeyPick {
     std::string camera;
 };
 
-// While a key is dragged, by its handle or an inspector field: the camera, its
-// keys when the drag began, and now. The drag ends in one SetKeys.
-struct KeyDrag {
-    std::string camera;
-    std::vector<editor::CameraKey> before, now;
-};
-
 // The paths' editing state: the pick, the drag, each path as the pack was
 // built with it, what the engine flies each camera on (absent: its own clip),
 // the free view (its camera, and whether it moved since the engine was told),
 // and the shown frame's time of play, where a key is added.
 struct PathEdit {
     std::optional<KeyPick> key;
-    std::optional<KeyDrag> drag;
+    // While a key is dragged, by its handle or an inspector field: one SetKeys when it ends.
+    editor::ListEdit<editor::SetKeys> drag;
     bool handles_held = false;
     std::map<std::string, std::vector<editor::CameraKey>> packed, flown;
     Observer free;
@@ -57,24 +52,15 @@ struct PathEdit {
 
 // Opens `path` as `camera`'s, the path the pack was built with.
 void open_path(Editor& editor, const std::string& camera, editor::CameraPath path);
-// open_path on the keys file of every camera on one; false with `why` set when one would not read.
+// open_path on the camera-form keys file of every camera on one, after
+// load_timelines has taken the track-form ones; false with `why` set when one would not read.
 bool load_paths(Editor& editor, const std::filesystem::path& folder, std::string* why);
 // The selected camera's path, when it has one the editor can write.
 const editor::CameraPath* selected_path(const Editor& editor);
-// `camera`'s keys as shown: the drag's while it lasts.
-const std::vector<editor::CameraKey>& shown_keys(const Editor& editor, const std::string& camera);
-// Moves the drag on `camera` to `now`, starting it from the camera's keys if loaded.
-void drag_keys(Editor& editor, const std::string& camera, std::vector<editor::CameraKey> now);
-// Ends the key drag as one SetKeys, or as nothing when it came back to where it began.
-void end_key_drag(Editor& editor);
 // Adds a key to the selected path at `seconds` on its curve and picks it; false when one sits there or no path loaded.
 bool add_key(Editor& editor, float seconds);
 // Deletes the picked key; false with `why` set when no key is picked or delete_refusal says it may not go.
 bool delete_key(Editor& editor, std::string* why);
-// Whether any path holds keys other than its file's.
-bool paths_unsaved(const Editor& editor);
-// Writes every changed path into its file (save_path); false with `why` set at the first that fails.
-bool save_paths(Editor& editor, const std::filesystem::path& folder, std::string* why);
 
 // Flies a camera on a pose, or lands it back on its clip: Frames::fly and land, or a test's stand-ins.
 using FlyFn = std::function<bool(const std::string& camera, Frames::PoseAt pose)>;

@@ -9,6 +9,7 @@
 #include <regex>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 #include "paths.hpp"
 #include "storyboard/recipe.hpp"
@@ -18,8 +19,9 @@ namespace loupe::storyboard {
 namespace {
 
 constexpr std::array<std::string_view, 8> OPS = {"eq", "ne", "lt", "le", "gt", "ge", "match", "near"};
-// near's value: the number wanted and the share of it the seen may be off by.
-constexpr const char NEAR_FORM[] = "near: [WANTED, TOLERANCE], such as [20, 0.01]";
+// near's value: the number wanted and the share of it the seen may be off by;
+// for a list, the list wanted, each element within the share of its largest.
+constexpr const char NEAR_FORM[] = "near: [WANTED, TOLERANCE], such as [20, 0.01] or [[0, 2, 0], 0.01]";
 
 // One check's field (without loupe.) and comparison; empty when it has not
 // exactly one of each, or the field is not loupe.'s.
@@ -82,12 +84,46 @@ compare(const std::string& op, const T& seen, const T& wanted) {
     return seen >= wanted;
 }
 
-// Whether `seen` is within the tolerance of the number `check` wants; none
-// when either is not a number, or its value not [WANTED, TOLERANCE].
+// Whether the list `seen` is element by element within `tolerance` of the
+// share of the largest of `wanted`; none when either holds a non-number or their sizes differ.
+std::optional<bool>
+is_near_list(const nlohmann::json& seen, const nlohmann::json& wanted, double tolerance) {
+    if (!seen.is_array() || seen.size() != wanted.size()) {
+        return std::nullopt;
+    }
+    std::vector<double> want;
+    std::vector<double> got;
+    for (size_t i = 0; i < seen.size(); i++) {
+        const std::optional<double> w = number_of(wanted[i]);
+        const std::optional<double> a = seen[i].is_number() ? number_of(seen[i]) : std::nullopt;
+        if (!w || !a) {
+            return std::nullopt;
+        }
+        want.push_back(*w);
+        got.push_back(*a);
+    }
+    double largest = 0.0;
+    for (const double w : want) {
+        largest = std::max(largest, std::abs(w));
+    }
+    for (size_t i = 0; i < want.size(); i++) {
+        if (std::abs(got[i] - want[i]) > tolerance * largest) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Whether `seen` is within the tolerance of what `check` wants, a number or
+// a list (is_near_list); none when either is not one, or its value not [WANTED, TOLERANCE].
 std::optional<bool>
 is_near(const nlohmann::json& seen, const Parts& check) {
     const nlohmann::json& near = check.value;
     const bool pair = near.is_array() && near.size() == 2;
+    if (pair && near[0].is_array()) {
+        const std::optional<double> tolerance = number_of(near[1]);
+        return tolerance ? is_near_list(seen, near[0], *tolerance) : std::nullopt;
+    }
     const std::optional<double> a = seen.is_number() ? number_of(seen) : std::nullopt;
     const std::optional<double> wanted = pair ? number_of(near[0]) : std::nullopt;
     const std::optional<double> tolerance = pair ? number_of(near[1]) : std::nullopt;
@@ -256,7 +292,23 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
                              {"pack_s", seconds(observed.pack_s)},
                              {"first_frame_s", seconds(observed.first_frame_s)},
                              {"fly_speed", observed.fly_speed},
-                             {"draw_ms", observed.draw_ms}};
+                             {"draw_ms", observed.draw_ms},
+                             {"frame_current", observed.frame_current},
+                             {"frame_visible", known(observed.frame_visible)},
+                             {"track", observed.track},
+                             {"track_keys", observed.track_keys},
+                             {"director_ms", observed.director_ms},
+                             {"director_playing", observed.director_playing},
+                             {"key_ms", observed.key_ms},
+                             {"key_v", observed.key_v},
+                             {"curve_v", observed.curve_v},
+                             {"track_error", known(observed.track_error)},
+                             {"playhead_ms", known(observed.playhead_ms)},
+                             {"key_marks_ms", observed.key_marks_ms},
+                             {"block_marks_ms", observed.block_marks_ms},
+                             {"block_clips", observed.block_clips},
+                             {"curve_key_ms", known(observed.curve_key_ms)},
+                             {"curve_playhead_ms", known(observed.curve_playhead_ms)}};
     add_motion(observed, motion, fields);
     return fields;
 }

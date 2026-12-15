@@ -69,14 +69,12 @@ constexpr const char RECORDINGS_DIR[] = "recordings";
 constexpr const char LOGS_DIR[] = "logs";
 // The Console's size when it first opens over the start panel, undocked.
 constexpr ImVec2 CONSOLE_SIZE(720, 280);
-// Each side panel's share of the window: outliner, inspector, frame debugger;
+// Each side panel's share of the window: outliner, inspector, the bottom dock;
 // the Project panel's of the outliner's column, under it.
 constexpr float OUTLINER_SHARE = 0.22F;
 constexpr float PROJECT_SHARE = 0.5F;
 constexpr float INSPECTOR_SHARE = 0.26F;
-constexpr float DEBUGGER_SHARE = 0.16F;
-// The most of the dock's height the frame debugger grows to, fitting its rows.
-constexpr float DEBUGGER_MAX_SHARE = 0.5F;
+constexpr float BOTTOM_SHARE = 0.16F;
 // A height within this of another is the same: rounding, not a resize.
 constexpr float FIT_SLACK = 1.0F;
 // The outliner's line for a recording, which draws no scene file.
@@ -236,6 +234,12 @@ struct Shown {
     std::optional<window::Waiting> waited;
     window::BoardControls controls;
     window::FrameTexture texture;
+    // The engine frames drawn (Frames::drawn()) when the texture was last uploaded.
+    int64_t uploaded = 0;
+    // The share of the image's height the Viewport last showed; none before it drew one.
+    std::optional<float> frame_visible;
+    // The least height the Viewport's dock shows the whole image in, at 1x; none before it drew one.
+    std::optional<float> viewport_needs;
     window::Timeline timeline;
     window::Observer observer;
     std::vector<DebugView> views;
@@ -244,9 +248,9 @@ struct Shown {
     std::string editor_why;
     // What opened a scene or a recording, which Refresh opens again after moving its checkout; none for a board.
     std::optional<Options> source;
-    // The frame debugger's docked height as last fitted to its rows; none
+    // The bottom dock's height as last fitted to its shown tab's rows; none
     // once the person sized it, so it is theirs from then on.
-    std::optional<float> debugger_fitted = 0.0F;
+    std::optional<float> bottom_fitted = 0.0F;
     // A live stream's pace; when the bytes last taken began to arrive; when it opened.
     LiveMeter meter;
     std::chrono::steady_clock::time_point arrived, opened_at = std::chrono::steady_clock::now();
@@ -259,7 +263,7 @@ struct Shown {
     std::optional<double> open_s;
 
     Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened, std::chrono::steady_clock::time_point asked)
-        : frames(std::move(opened)), texture(gpu, frames->frame()),
+        : frames(std::move(opened)), texture(gpu, frames->frame()), uploaded(frames->drawn()),
           views(frames->has_views() ? debug_views() : std::vector<DebugView>{}), asked_at(asked) {}
 };
 
@@ -270,15 +274,85 @@ struct Asked {
     bool observe = false;
 };
 
-// A scene's pack and first frame times, frames per second and draw time, camera, box and hand flight's speed.
+// The height of the current window's dock beyond the window: its tab bar.
+float
+dock_extra(const ImGuiDockNode& node) {
+    return node.Size.y - ImGui::GetWindowHeight();
+}
+
+// Grows the bottom dock until the current window's rows, `needed` tall, show
+// with no scrolling, as rows come; call inside the window. The Viewport above
+// keeps the height its whole image needs, the Console closed: the dock gives it
+// back, down to BOTTOM_SHARE, when the window shrinks. Never once the person has sized it,
+// to another height than was last fitted: read from the size the dock keeps
+// (SizeRef), which a splitter drag sets and a smaller window only clamps.
+void
+fit_dock(Shown& shown, float needed) {
+    std::optional<float>& fitted = shown.bottom_fitted;
+    ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID());
+    if (!fitted || node == nullptr || node->ParentNode == nullptr) {
+        return;
+    }
+    if (*fitted > 0.0F && std::abs(node->SizeRef.y - *fitted) > FIT_SLACK) {
+        fitted.reset();
+        return;
+    }
+    const float parent = node->ParentNode->Size.y;
+    const float most = std::max(parent - ImGui::GetStyle().DockingSeparatorSize - shown.viewport_needs.value_or(0.0F),
+                                parent * BOTTOM_SHARE);
+    const float wanted = std::min(std::max(needed + dock_extra(*node), node->Size.y), most);
+    if (std::abs(wanted - node->Size.y) > FIT_SLACK) {
+        ImGui::DockBuilderSetNodeSize(node->ID, {node->Size.x, wanted});
+        node->WantLockSizeOnce = true;
+        fitted = wanted;
+    } else {
+        fitted = node->SizeRef.y;
+    }
+}
+
+// The Timeline and Curves panels over the shown scene's editor, when it has a
+// track-form timeline: their tabs hide otherwise.
+void
+draw_timeline_panels(Shown& shown) {
+    if (!shown.editor || shown.editor->work.docs.timelines.empty()) {
+        return;
+    }
+    window::follow_clock(shown.editor->timeline, *shown.frames);
+    // A hidden panel drew nothing: none of its marks are read back.
+    window::TimelineDrawn& drawn = shown.editor->timeline.drawn;
+    if (ImGui::Begin(window::TIMELINE.title.data())) {
+        window::draw_timeline(*shown.editor, *shown.frames);
+        fit_dock(shown, window::content_height());
+    } else {
+        drawn.forget_timeline();
+    }
+    ImGui::End();
+    // The Timeline, not this, is in front of the tabs a scene opens with.
+    if (ImGui::Begin(window::CURVES.title.data(), nullptr, ImGuiWindowFlags_NoFocusOnAppearing)) {
+        window::draw_curves(*shown.editor, *shown.frames);
+        fit_dock(shown, window::curves_height());
+    } else {
+        drawn.curves = {};
+    }
+    ImGui::End();
+}
+
+// A scene's, or a saved recording's: its frames (observe_saved), its timeline's,
+// its pack and first frame times, frames per second and draw time, camera, box and hand flight's speed.
 void
 observe_scene(const Shown& shown, Observed& seen) {
+    observe_saved(*shown.frames, seen);
+    if (shown.editor) {
+        window::observe_timeline(*shown.editor, *shown.frames, seen);
+    }
     if (shown.open_s) {
         seen.pack_s = shown.frames->built().seconds;
         seen.first_frame_s = *shown.open_s - *seen.pack_s;
     }
     seen.fps = shown.meter.fps(std::chrono::steady_clock::now());
     seen.draw_ms = shown.frames->draw_ms();
+    seen.frame_current = shown.frames->drawn() == shown.uploaded;
+    seen.frame_visible = shown.frame_visible;
     if (const std::optional<ViewCamera> camera = shown.frames->view_camera()) {
         seen.eye = camera->eye;
         seen.forward = camera->forward;
@@ -331,23 +405,27 @@ apply(Frames& frames, window::Timeline& timeline, window::Observer& observer, co
     return true;
 }
 
-// Docks the panels into `dock`, `size` large: the outliner left with the
-// Project panel under it, the inspector right, the frame debugger below, the
-// viewport in the middle, whose node it gives back.
+// Docks the panels into `dock`, `size` large: the frame debugger, the Timeline
+// and Curves as tabs across the whole width at the bottom, above them the
+// outliner left with the Project panel under it, the inspector right, and the
+// viewport in the middle, whose node it gives back. Timeline and Curves show
+// only for a scene with a track-form timeline.
 ImGuiID
 lay_out(ImGuiID dock, ImVec2 size) {
     ImGui::DockBuilderRemoveNode(dock);
     ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dock, size);
     ImGuiID middle = dock;
+    const ImGuiID bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, BOTTOM_SHARE, nullptr, &middle);
     ImGuiID left = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, OUTLINER_SHARE, nullptr, &middle);
     const ImGuiID files = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, PROJECT_SHARE, nullptr, &left);
     const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, INSPECTOR_SHARE, nullptr, &middle);
-    const ImGuiID below = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, DEBUGGER_SHARE, nullptr, &middle);
     ImGui::DockBuilderDockWindow(window::OUTLINER.title.data(), left);
     ImGui::DockBuilderDockWindow(window::PROJECT.title.data(), files);
     ImGui::DockBuilderDockWindow(window::INSPECTOR.title.data(), right);
-    ImGui::DockBuilderDockWindow(window::DEBUGGER.title.data(), below);
+    ImGui::DockBuilderDockWindow(window::DEBUGGER.title.data(), bottom);
+    ImGui::DockBuilderDockWindow(window::TIMELINE.title.data(), bottom);
+    ImGui::DockBuilderDockWindow(window::CURVES.title.data(), bottom);
     ImGui::DockBuilderDockWindow(window::VIEWPORT.title.data(), middle);
     ImGui::DockBuilderFinish(dock);
     return middle;
@@ -367,34 +445,6 @@ place_console(ImGuiID viewport_node) {
     const ImGuiID console = ImGui::DockBuilderSplitNode(viewport, ImGuiDir_Down, CONSOLE_SHARE, nullptr, &viewport);
     ImGui::DockBuilderDockWindow(window::CONSOLE.title.data(), console);
     ImGui::DockBuilderFinish(viewport_node);
-}
-
-// Grows the frame debugger's dock until its rows show with no scrolling,
-// `needed` tall, as rows come (a refusal, an end); call inside its window.
-// Never past DEBUGGER_MAX_SHARE of the dock, and never once the person has
-// sized it: a height other than the one last fitted is theirs. Read from the
-// size the dock keeps (SizeRef), which a splitter drag sets and a smaller or
-// minimised window only clamps around.
-void
-fit_debugger(std::optional<float>& fitted, float needed) {
-    ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID());
-    if (!fitted || node == nullptr || node->ParentNode == nullptr) {
-        return;
-    }
-    if (*fitted > 0.0F && std::abs(node->SizeRef.y - *fitted) > FIT_SLACK) {
-        fitted.reset();
-        return;
-    }
-    // The node holds the window and its tab bar above it.
-    const float wanted =
-        std::min(needed + (node->Size.y - ImGui::GetWindowHeight()), node->ParentNode->Size.y * DEBUGGER_MAX_SHARE);
-    if (wanted > node->Size.y + FIT_SLACK) {
-        ImGui::DockBuilderSetNodeSize(node->ID, {node->Size.x, wanted});
-        node->WantLockSizeOnce = true;
-        fitted = wanted;
-    } else {
-        fitted = node->SizeRef.y;
-    }
 }
 
 // Record turns saving on, into a new file under <config>/recordings, or off.
@@ -513,7 +563,14 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         (void)window::draw_free_view_toggle(*shown.editor, *shown.frames);
         window::draw_path_scrub(*shown.editor, *shown.frames, &shown.timeline.seek_to);
     }
+    if (const ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID())) {
+        shown.viewport_needs =
+            node->Size.y - ImGui::GetContentRegionAvail().y + static_cast<float>(shown.texture.height());
+    }
     const window::FrameRect rect = window::draw_frame(shown.texture);
+    const ImRect seen = ImGui::GetCurrentWindow()->InnerClipRect;
+    shown.frame_visible =
+        std::max(0.0F, std::min(rect.max.y, seen.Max.y) - std::max(rect.min.y, seen.Min.y)) / (rect.max.y - rect.min.y);
     if (!shown.link) {
         const auto now = std::chrono::steady_clock::now();
         if (!shown.open_s) {
@@ -531,16 +588,15 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
     return moved;
 }
 
-// The editor's tick: its keys and the Edit menu applied, then its placements
-// and camera paths synced to the frames; true when that drew a frame.
-bool
+// The editor's tick: its keys and the Edit menu applied, then its
+// placements, camera paths and timelines synced to the frames.
+void
 edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bool* ok) {
     // WASD flies the observer or the free view; W, E and R pick the handle otherwise.
     window::EditAsk ask = window::edit_keys(editor, !shown.observer.on && !editor.path.free.on);
     ask.save |= menu.save;
     window::apply(editor, ask);
     if (!shown.observer.on) {
-        const int64_t drawn = shown.frames->drawn();
         *ok &= window::sync(editor, [&shown](const std::string& object, const transformf_t& local) {
             return shown.frames->place(object, local);
         });
@@ -550,9 +606,10 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
                 return shown.frames->fly(camera, std::move(pose));
             },
             [&shown](const std::string& camera) { return shown.frames->land(camera); });
-        return shown.frames->drawn() != drawn;
+        if (editor.scratch != nullptr) {
+            *ok &= window::sync_timelines(editor, *shown.frames, editor.scratch->path());
+        }
     }
-    return false;
 }
 
 // The open scene's tick after its panels: what they and the Edit menu asked of
@@ -566,10 +623,13 @@ apply_shown(Shown& shown, const Folders& folders, Asked asked, bool moved, bool 
     // Uploaded after the frame is drawn, for the observer's input over it; still this tick's picture.
     bool changed = apply(*shown.frames, shown.timeline, shown.observer, asked, ok);
     if (shown.editor) {
-        changed |= edit_tick(*shown.editor, shown, menu, ok);
+        edit_tick(*shown.editor, shown, menu, ok);
     }
+    // Whatever drew this tick, the panels' seeks and plays included.
+    changed |= shown.frames->drawn() != shown.uploaded;
     if (changed) {
         shown.texture.upload(shown.frames->frame());
+        shown.uploaded = shown.frames->drawn();
         // From the first frame shown on, a later refusal leaves it in view.
         shown.wait.drew = true;
     }
@@ -1031,7 +1091,7 @@ Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& stat
                                           .saving = shown_->saver.state(),
                                           .what = screen_what(*shown_, status)},
                                          shown_->controls, shown_->observer, shown_->timeline, &asked.view);
-            fit_debugger(shown_->debugger_fitted, window::content_height());
+            fit_dock(*shown_, window::content_height());
         } else {
             back = ImGui::Button("Scenes");
         }
@@ -1093,6 +1153,9 @@ Window::draw_selection_panels(const std::string& object_before) {
             draw_inspector_panel(view, editor, scratch_.path() / IMPORT_READS)) {
         open_asset_ = std::move(scene);
     }
+    if (shown_) {
+        draw_timeline_panels(*shown_);
+    }
 }
 
 Observed
@@ -1114,7 +1177,6 @@ Window::observe() const {
     seen.listed_s = listed_s_;
     seen.ready_s = ready_s_;
     if (shown_ && !shown_->link) {
-        observe_saved(*shown_->frames, seen);
         observe_scene(*shown_, seen);
     }
     if (!shown_ || !shown_->link) {

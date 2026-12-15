@@ -1,0 +1,29 @@
+# The capybara demo's rig under a director whose timeline has a clip track:
+# the scene the clip blocks' recipe and doc shot open.
+[[objects]]
+name = "camera"
+position = [0.4, 0.9, 2.6]
+rotation = [-10.0, 0.0, 0.0]
+[objects.camera]
+half_fov_short_tan = 0.5
+near_z = 0.05
+background = 0x9CC0E6
+[objects.director]
+timeline = "stroll"
+bind = { lead = "capybara" }
+
+[[objects]]
+name = "sun"
+rotation = [40.0, 30.0, 0.0]
+[objects.light]
+type = "directional"
+mode = "realtime"
+color = [1.0, 0.95, 0.85]
+intensity = 1.6
+
+[[objects]]
+name = "capybara"
+rotation = [0.0, 90.0, 0.0]   # facing +x, the way it walks
+[objects.skinned_renderer]
+mesh = "../../../../third_party/autana/launcher/demo/capybara/capybara.import.toml"
+[objects.animator]

@@ -54,12 +54,6 @@ distance(const Point& a, const Point& b) {
 
 } // namespace
 
-uint32_t
-next_key_id() {
-    static uint32_t last = 0;
-    return ++last;
-}
-
 bool
 CameraPath::unsaved() const {
     return keys != saved;
@@ -101,7 +95,7 @@ path_curve(const std::vector<CameraKey>& keys) {
     const bool loop = loops(keys);
     Quat previous{};
     for (size_t i = 0; i < n; i++) {
-        size_t before = i > 0 ? i - 1 : 0, after = std::min(n - 1, i + 1);
+        auto [before, after] = neighbours(i, n);
         double dt = wide(keys[after].t) - wide(keys[before].t);
         if (loop && (i == 0 || i == n - 1)) {
             before = n - 2;

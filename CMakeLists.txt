@@ -68,6 +68,7 @@ autana_cpp_checks()
 add_library(loupe_core OBJECT
     src/board/boards.cpp
     src/editor/camera_path.cpp
+    src/editor/tracks.cpp
     src/editor/doc.cpp
     src/editor/placement.cpp
     src/editor/scene_tool.cpp
@@ -180,12 +181,13 @@ add_library(loupe_window OBJECT
     src/window/packages_panel.cpp
     src/window/panels.cpp
     src/window/path_editor.cpp
+    src/window/timeline_editor.cpp
     src/window/spinner.cpp
     src/window/board_link.cpp
     src/window/wide_pipe.cpp
     src/window/project_panel.cpp
     src/window/run_window.cpp)
-target_link_libraries(loupe_window PUBLIC loupe_core imgui imguizmo icon_font_headers)
+target_link_libraries(loupe_window PUBLIC loupe_core imgui imguizmo implot icon_font_headers)
 # Builds FILE into the binary: generated/INC holds its bytes as "0x..," for an array's braces.
 function(loupe_embed file inc)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${file}")

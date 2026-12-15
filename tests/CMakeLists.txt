@@ -254,6 +254,11 @@ add_test(NAME editor_docs COMMAND editor_test)
 add_executable(camera_path_test camera_path_test.cpp)
 target_link_libraries(camera_path_test PRIVATE loupe_core)
 add_test(NAME camera_paths COMMAND camera_path_test)
+# Track-form timelines: the curve as autana samples it, auto tangents, Key
+# here's key, read-tracks' parse and SetTracks' undo.
+add_executable(tracks_test tracks_test.cpp)
+target_link_libraries(tracks_test PRIVATE loupe_core)
+add_test(NAME tracks COMMAND tracks_test)
 # Every icon IconsLucide.h names is in every face load_fonts() builds.
 add_executable(icons_test icons_test.cpp)
 target_link_libraries(icons_test PRIVATE loupe_core loupe_window)
@@ -352,6 +357,16 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/scene_fly" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/scene/run.cmake")
     on_packs(scene_fly)
     set_tests_properties(scene_fly PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
+# autana's timeline fixture scrubbed, a key edited and saved, and a key set
+# where the prop was moved, through the Timeline and Curves, and a clip track's
+# blocks drawn (stories/timeline/run.cmake).
+if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
+    add_test(NAME timeline
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/timeline" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/timeline/run.cmake")
+    on_packs(timeline)
+    set_tests_properties(timeline PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # A scene of a project whose autana checkout writes an older scene format,
 # refused before that checkout's build_pack.py runs (stories/checkout/run.cmake).

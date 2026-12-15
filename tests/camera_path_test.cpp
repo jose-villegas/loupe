@@ -200,10 +200,7 @@ key_edits_keep_the_path_whole() {
 bool
 set_keys_is_one_undo() {
     loupe::editor::Docs docs;
-    docs.paths["tour"] = {.keys_toml = "tour.keys.toml",
-                          .keys = open_path(),
-                          .saved = open_path(),
-                          .file_ids = {FIXED_ID + 1, FIXED_ID + 2, FIXED_ID + 3}};
+    docs.paths["tour"] = {.keys_toml = "tour.keys.toml", .keys = open_path(), .saved = open_path()};
     loupe::editor::EditStack edits;
     std::vector<CameraKey> after = open_path();
     after.erase(after.begin() + 1);
@@ -217,10 +214,7 @@ set_keys_is_one_undo() {
 
 bool
 tool_calls_are_scene_edits() {
-    loupe::editor::CameraPath path{.keys_toml = "walk.keys.toml",
-                                   .keys = open_path(),
-                                   .saved = open_path(),
-                                   .file_ids = {FIXED_ID + 1, FIXED_ID + 2, FIXED_ID + 3}};
+    loupe::editor::CameraPath path{.keys_toml = "walk.keys.toml", .keys = open_path(), .saved = open_path()};
     bool ok = check(loupe::editor::path_args(path).empty(), "an unchanged path saves nothing");
     path.keys[1].eye = {5.5F, 2, 0};
     path.keys.insert(path.keys.begin() + 1, key(1.25F, {3, 1, 3}, {0, 1, 0}, 0));
@@ -235,8 +229,7 @@ tool_calls_are_scene_edits() {
         R"( {"t": 2.5, "eye": [5, 2, 0], "look_at": [0, 1, 0]}]})",
         "walk.keys.toml", &why);
     ok &= check(read && read->keys.size() == 2 && read->keys[0].id != 0 && read->keys[1].id != read->keys[0].id
-                    && read->keys[1].t == 2.5F && read->keys == read->saved
-                    && read->file_ids == std::vector<uint32_t>{read->keys[0].id, read->keys[1].id},
+                    && read->keys[1].t == 2.5F && read->keys == read->saved,
                 "read-keys' JSON is the path, each key with an id of its own, the file's tables in order");
     ok &= check(!loupe::editor::parse_path(R"({"keys": [{"t": 0}]})", "walk.keys.toml", &why) && !why.empty(),
                 "a key without its points is refused, saying why");

@@ -249,8 +249,11 @@ open_editor(const std::filesystem::path& scene, editor::Work& work, std::string*
         return std::nullopt;
     }
     Editor editor = editor_over(work, std::move(*doc));
-    std::string unread;
-    if (!load_paths(editor, scratch->path(), &unread)) {
+    if (std::string untracked; !load_timelines(editor, scratch->path(), &untracked)) {
+        editor.status = "Timelines not read: " + untracked;
+        log::error(editor.status);
+    }
+    if (std::string unread; !load_paths(editor, scratch->path(), &unread)) {
         editor.status = "Paths not read: " + unread;
         log::error(editor.status);
     }
@@ -307,9 +310,13 @@ apply(Editor& editor, const EditAsk& ask) {
         return;
     }
     editor.status = "Saved " + utf8(editor.work.docs.scene.toml.filename());
-    if (!save_paths(editor, folder, &why)) {
+    if (!editor::save_each(editor.work.docs.paths, editor::save_path, folder, &why)) {
         // The scene is written: its bake check runs, and the paths left unsaved say why.
         editor.status += "; a camera path not saved: " + why;
+        log::error(editor.status);
+    }
+    if (!editor::save_each(editor.work.docs.timelines, editor::save_timeline, folder, &why)) {
+        editor.status += "; a timeline not saved: " + why;
         log::error(editor.status);
     }
     editor.checked.reset();
@@ -384,7 +391,9 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame) {
     const mat4f_t projection = editor::projection_matrix(*camera, camera->near_z * FAR_IN_NEARS);
     const GizmoMatrix gizmo_view = gizmo(view), gizmo_projection = gizmo(projection);
     const ImVec2 min = frame.min, max = frame.max;
-    ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const int first_command = draw->CmdBuffer.Size - 1;
+    ImGuizmo::SetDrawlist(draw);
     ImGuizmo::SetOrthographic(false);
     ImGuizmo::SetRect(min.x, min.y, max.x - min.x, max.y - min.y);
     // A picked key's handle stands in for its camera's own.
@@ -410,6 +419,14 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame) {
         && !ImGuizmo::IsViewManipulateHovered()) {
         pick(editor, frames, mat4f_mul(projection, view), frame, mouse);
     }
+    // ImGuizmo clips to the frame alone (its rect, which also places its projection): a frame scrolled past the
+    // window's edge would put its handles over the panels beside it, so what they drew keeps to the window too.
+    const ImVec2 low = draw->GetClipRectMin(), high = draw->GetClipRectMax();
+    for (int i = std::max(first_command, 0); i < draw->CmdBuffer.Size; ++i) {
+        ImVec4& clip = draw->CmdBuffer[i].ClipRect;
+        clip = ImVec4(std::max(clip.x, low.x), std::max(clip.y, low.y), std::min(clip.z, high.x),
+                      std::min(clip.w, high.y));
+    }
 }
 
 std::optional<ImVec2>
@@ -426,12 +443,12 @@ screen_origin(const mat4f_t& world, const mat4f_t& clip_from_world, const FrameR
 
 bool
 unsaved(const Editor& editor) {
-    return editor.work.docs.scene.unsaved() || paths_unsaved(editor);
+    return editor.work.docs.unsaved();
 }
 
 bool
 dragging(const Editor& editor) {
-    return editor.drag.has_value() || editor.path.drag.has_value();
+    return editor.drag.has_value() || editor.path.drag.open() || editor.timeline.drag.open();
 }
 
 bool

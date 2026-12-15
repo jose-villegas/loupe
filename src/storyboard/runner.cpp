@@ -195,7 +195,15 @@ on_item(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why, Ac
 
 bool
 click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemClick(ref); });
+    return on_item(ctx, value, why, [ctx](const char* ref) {
+        // A docked panel itself, //Curves: its tab, which brings it in front of those it shares the dock with.
+        const ImGuiWindow* panel = ctx->GetWindowByRef(ref);
+        if (panel != nullptr && panel->DockIsActive) {
+            ctx->ItemClick(panel->TabId);
+        } else {
+            ctx->ItemClick(ref);
+        }
+    });
 }
 
 bool

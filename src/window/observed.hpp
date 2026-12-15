@@ -64,8 +64,34 @@ struct Observed {
     // the speed a hand flight (Free view or the observer) flies at, 0 with none;
     // and its engine frames' draw time (Frames::draw_ms()).
     std::optional<double> pack_s, first_frame_s;
+    // Whether the viewport shows the engine's latest frame: none drawn since its last upload.
+    bool frame_current = true;
+    // The share of the drawn image's height inside the Viewport, 1 with none of it scrolled away; none with no image.
+    std::optional<double> frame_visible;
     std::optional<vec3f_t> eye, forward;
     double scene_diagonal = 0.0, fly_speed = 0.0, draw_ms = 0.0;
+    // The Timeline's selected track (Track::name()) and its key count; the
+    // director's clock; the selected key's time and authored value (the keys
+    // file's frame); the curve at the director's time with the track's offset
+    // on, as the object's local field stands, a placement's in autana's frame
+    // (engine/engine_frame.hpp); and, for a placement's field, how far the
+    // engine's pose stands from that curve (the largest component's
+    // difference), none for another field.
+    std::string track;
+    int track_keys = 0, director_ms = 0, key_ms = 0;
+    bool director_playing = false;
+    std::vector<double> key_v, curve_v;
+    std::optional<double> track_error;
+    // The times the Timeline's ruler reads where it drew its playhead and the
+    // selected track's key diamonds, in milliseconds; none, and empty, before it drew them.
+    std::optional<double> playhead_ms;
+    std::vector<double> key_marks_ms;
+    // The selected clip track's blocks as the Timeline drew them: each one's start and end in turn, read likewise, and
+    // the clips they name.
+    std::vector<double> block_marks_ms;
+    std::vector<std::string> block_clips;
+    // The times Curves' ruler reads where it drew the picked key and its playhead; none when Curves is not shown.
+    std::optional<double> curve_key_ms, curve_playhead_ms;
 };
 
 } // namespace loupe

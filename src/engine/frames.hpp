@@ -134,6 +134,27 @@ class Frames {
     // Hands a flown `camera` back to its clip, so every frame is the clip's
     // again; a camera not flying is left as it is. False when the redraw failed.
     bool land(const std::string& camera);
+
+    // A director's clock: where its timeline stands, its length, and whether it plays.
+    struct DirectorClock {
+        uint32_t t_ms = 0, duration_ms = 0;
+        bool playing = false;
+    };
+
+    // The clock of the director on scene object `director`; none without one.
+    std::optional<DirectorClock> director_clock(const std::string& director) const;
+    // Holds `director` paused at `t_ms` from here on, kept across steps and
+    // seeks as place() is, and draws the shown frame again with it there.
+    // False when the scene holds no such director or the redraw failed.
+    bool seek_director(const std::string& director, uint32_t t_ms);
+    // Lets a held director play on from where it stands; false without one.
+    bool play_director(const std::string& director);
+    // Plays `trck`, a TRCK entry of the director's own tracks (autana's
+    // scene_edit.py trck), on `director` from here on: kept across steps and
+    // seeks, set again after every checkpoint restore, and the shown frame
+    // drawn again with it. False, with `why` set and the director as it was,
+    // when the director refuses it (director_set_tracks).
+    bool set_tracks(const std::string& director, std::vector<uint8_t> trck, std::string* why);
     // The clip time frame `index` is drawn at: the dts up to it, the run's dt past those drawn.
     uint32_t time_ms(int index) const;
     // Whether `object` is the camera the frames are drawn through.

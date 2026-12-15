@@ -16,6 +16,7 @@ Ctrl+Shift+Z and the letters do nothing; Ctrl+S is read whatever has it.
 | W, S | the observer or Free view flying | forward, back |
 | A, D | the observer or Free view flying | left, right |
 | Q, E | the observer or Free view flying | down, up |
+| K | the [Timeline](windows/Timeline.md) focused | Key here: keys the picked track at the shown time |
 
 While the observer or Free view flies, W and E fly rather than pick a handle.
 

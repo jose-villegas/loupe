@@ -1,0 +1,34 @@
+# The prop placed at [1, 5, -1] in the Inspector at 0.75 s and keyed there
+# with Key here: its position track gains a key at 750 ms whose curve, under
+# the track's offset [0, 2, 0], stands the prop at that place; the engine plays
+# it after the Timeline leaves and comes back, and undo takes the key away.
+# The key is [1, 3, 1]: a keys file is in glTF's frame, which the pack mirrors
+# in z into autana's, where the Inspector places (curve_v is autana's).
+- name: ${SCENE} opened
+  loupe.open: ${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+  check: [{loupe.refusal: ~, eq: ""}]
+- name: The prop at 0.75 s
+  loupe.click: //Outliner/prop
+- loupe.click: //Timeline/prop.position
+- loupe.input: {ref: //Timeline/Time, value: "0.75"}
+  check: [{loupe.track_keys: ~, eq: 3}]
+- name: Placed at [1, 5, -1]
+  loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+- loupe.input: {ref: "//Inspector/position/$$1", value: "5"}
+- loupe.input: {ref: "//Inspector/position/$$2", value: "-1"}
+- name: Keyed here
+  loupe.click: //Timeline/Key here
+  check:
+  - {loupe.track_keys: ~, eq: 4}
+  - {loupe.key_ms: ~, eq: 750}
+  - {loupe.key_v: ~, near: [[1, 3, 1], "${TOLERANCE}"]}
+- name: Left and back
+  loupe.input: {ref: //Timeline/Time, value: "0"}
+- loupe.input: {ref: //Timeline/Time, value: "0.75"}
+  check:
+  - {loupe.curve_v: ~, near: [[1, 5, -1], "${TOLERANCE}"]}
+  - {loupe.track_error: ~, le: "${TOLERANCE}"}
+- name: Undone
+  loupe.key: ctrl+z
+  check: [{loupe.track_keys: ~, eq: 3}]

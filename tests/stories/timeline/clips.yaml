@@ -1,0 +1,26 @@
+# ${SCENE} (clips: the capybara's clip track, idle to 1 s, walk to 3 s, idle to
+# the end at 4 s, beside the position it walks over) opened: the Timeline draws
+# a block per clip over its stretch. block_marks_ms is each block's start and
+# end read back from where it was drawn, through the ruler, so to the pixel
+# (0.3%), a block ending a pixel short of the next.
+- name: ${SCENE} opened
+  loupe.open: ${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+  check: [{loupe.refusal: ~, eq: ""}]
+- name: The clip track
+  loupe.click: //Timeline/lead.clip
+  check:
+  - {loupe.track_keys: ~, eq: 3}
+  - {loupe.block_clips: ~, eq: [idle, walk, idle]}
+  - {loupe.block_marks_ms: ~, near: [[0, 1000, 1000, 3000, 3000, 4000], 0.003]}
+  - {loupe.frame_visible: ~, eq: 1}
+- name: The position beside it draws keys, no blocks
+  loupe.click: //Timeline/lead.position
+  check:
+  - {loupe.block_clips: ~, eq: []}
+  - {loupe.key_marks_ms: ~, near: [[0, 1000, 3000, 4000], 0.003]}
+- name: Halfway through the walk
+  loupe.input: {ref: //Timeline/Time, value: "2"}
+  check:
+  - {loupe.curve_v: ~, near: [[0.4, 0, 0], "${TOLERANCE}"]}
+  - {loupe.track_error: ~, le: "${TOLERANCE}"}
