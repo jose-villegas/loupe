@@ -63,14 +63,14 @@ main(int argc, char** argv) {
                     && fs::equivalent(found.samples[1], second),
                 "samples, by name, packs only");
     // The ready-made pack of a scene file: its own, or its folder's NAME.pack.toml's, when installed.
-    const auto sample = [&](const fs::path& scene, const fs::path& pack, const std::string& id) {
-        const std::optional<loupe::ScenePack> made = loupe::sample_for(folders, scene);
+    const auto sample = [&](const std::string& scene, const fs::path& pack, const std::string& id) {
+        const std::optional<loupe::ScenePack> made = loupe::sample_for(folders, out / scene);
         return made && fs::equivalent(loupe::pack_file(*made), pack) && made->id == id;
     };
     touch(out / "herds" / "b.pack.toml");
-    ok &= check(sample(out / "elsewhere" / "a.scene.toml", first, "a"), "a scene's own pack");
-    ok &= check(sample(out / "herds" / "b.scene.toml", second, "b"), "a folder pack's scene of its name");
-    ok &= check(sample(out / "herds" / "c.scene.toml", second, "b/c"), "another scene of the folder pack");
+    ok &= check(sample("elsewhere/a.scene.toml", first, "a"), "a scene's own pack");
+    ok &= check(sample("herds/b.scene.toml", second, "b"), "a folder pack's scene of its name");
+    ok &= check(sample("herds/c.scene.toml", second, "b/c"), "another scene of the folder pack");
     ok &= check(!loupe::sample_for(folders, out / "c.scene.toml"), "none when none is installed");
     ok &= check(!loupe::sample_for(folders, out / "notes.txt"), "none for a file that is no scene");
     // s2, s1, then s10 down to s4: s0 fell off the end, s3 is gone, and s1 and s2 moved up.

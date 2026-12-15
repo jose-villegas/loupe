@@ -194,6 +194,18 @@ recording_file(const std::filesystem::path& config, const std::string& id) {
     return file;
 }
 
+// The project open and what became of its demos, into `seen`.
+void
+observe_project(const std::optional<window::ProjectView>& project, const window::DemoProject& demos, Observed& seen) {
+    if (project) {
+        seen.project_file = utf8(project->work.docs.project.file);
+    }
+    if (demos.opened) {
+        seen.demos = project::DEMO_REFRESH_NAMES.at(static_cast<size_t>(demos.opened->refresh));
+        seen.demos_edited = demos.opened->edited;
+    }
+}
+
 // Packages into `seen`: its rows and the selected one while it is open, and
 // what the last Refresh said.
 void
@@ -351,6 +363,7 @@ draw_timeline_panels(Shown& shown) {
 // its pack and first frame times, frames per second and draw time, camera, box and hand flight's speed.
 void
 observe_scene(const Shown& shown, Observed& seen) {
+    seen.ready_made = shown.ready_made;
     observe_saved(*shown.frames, seen);
     if (shown.editor) {
         window::observe_timeline(*shown.editor, *shown.frames, seen);
@@ -783,6 +796,10 @@ class Window {
     void take_demos();
     // Opens the dialog on a folder with no demos in it yet, beside the open demo project when there is one.
     void ask_demos();
+    // What the start panel (`ask`) and the demo project's dialog asked for this tick.
+    void follow_demos(bool ask);
+    // Puts the folder the dialog's Browse... picked in its field.
+    void pick_demo_folder(const std::filesystem::path& picked);
     // Makes `opened` the open one, its roots scanned and watched, and its checkout the tools'.
     void use_project(project::Project opened);
     // Opens `options`' scene in the open project, in place of the open scene:
@@ -1058,15 +1075,7 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
     if (start.packages) {
         packages_.open = true;
     }
-    if (start.demos) {
-        ask_demos();
-    }
-    if (demos_.browse) {
-        window::browse(gpu_.sdl_window(), window::Dialog::DemoFolder);
-    }
-    if (demos_.go) {
-        open_demos(window::asked_folder(demos_), true);
-    }
+    follow_demos(start.demos);
     if (start.browse || file.open) {
         window::browse(gpu_.sdl_window(), window::Dialog::Scene);
     }
@@ -1084,10 +1093,7 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
         if (browsed->dialog == window::Dialog::SaveProject) {
             save_project_as(browsed->file);
         } else if (browsed->dialog == window::Dialog::DemoFolder) {
-            // The folder picked holds it: one that is a copy opens as it is, and the demos never mix with other files.
-            const bool copy = project::read_demos(browsed->file).has_value();
-            window::ask_folder(demos_, copy ? browsed->file
-                                            : project::free_folder(browsed->file / from_utf8(project::DEMOS_NAME)));
+            pick_demo_folder(browsed->file);
         } else {
             picked = browsed->file;
         }
@@ -1098,6 +1104,26 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
         options.checkpoint_mb = checkpoint_mb_;
         open(options);
     }
+}
+
+void
+Window::follow_demos(bool ask) {
+    if (ask) {
+        ask_demos();
+    }
+    if (demos_.browse) {
+        window::browse(gpu_.sdl_window(), window::Dialog::DemoFolder);
+    }
+    if (demos_.go) {
+        open_demos(window::asked_folder(demos_), true);
+    }
+}
+
+void
+Window::pick_demo_folder(const std::filesystem::path& picked) {
+    // `picked` holds it: one that is a copy opens as it is, and the demos never mix with other files.
+    const bool copy = project::read_demos(picked).has_value();
+    window::ask_folder(demos_, copy ? picked : project::free_folder(picked / from_utf8(project::DEMOS_NAME)));
 }
 
 bool
@@ -1216,14 +1242,7 @@ Window::observe() const {
     seen.ticks = ticks_;
     seen.opening = opening_.has_value();
     seen.refusal = refusal_;
-    if (project_) {
-        seen.project_file = utf8(project_->work.docs.project.file);
-    }
-    if (demos_.opened) {
-        seen.demos = project::DEMO_REFRESH_NAMES.at(static_cast<size_t>(demos_.opened->refresh));
-        seen.demos_edited = demos_.opened->edited;
-    }
-    seen.ready_made = shown_ && shown_->ready_made;
+    observe_project(project_, demos_, seen);
     observe_packages(packages_, project_tools(), seen);
     for (const Board& board : attach_.list.boards) {
         seen.boards.push_back(board.id);

@@ -5,6 +5,7 @@
 #include "project/project.hpp"
 
 #include <algorithm>
+#include <format>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -114,7 +115,7 @@ sample_for(const Folders& folders, const fs::path& scene) {
         const std::string file = utf8(entry.path().filename());
         if (file.ends_with(FOLDER_PACK_SUFFIX)) {
             const std::string name = file.substr(0, file.size() - FOLDER_PACK_SUFFIX.size());
-            return installed(name, name == id ? id : name + "/" + id);
+            return installed(name, name == id ? id : std::format("{}/{}", name, id));
         }
     }
     return installed(id, id);

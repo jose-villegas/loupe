@@ -100,7 +100,7 @@ write_copy(const fs::path& into, std::string* why, const std::stop_token& stop) 
     }
     std::vector<std::string> lines = {packages::bundled_demos().commit};
     for (const auto& [file, sha] : hashed(into)) {
-        lines.push_back(sha + std::string(GAP) + file);
+        lines.push_back(std::format("{}{}{}", sha, GAP, file));
     }
     if (stop.stop_requested() || !write_lines(into / DEMOS_FILE, lines)) {
         *why = "cannot write " + utf8(into / DEMOS_FILE);

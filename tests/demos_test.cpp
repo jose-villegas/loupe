@@ -83,6 +83,8 @@ class Held {
 
     Held(const Held&) = delete;
     Held& operator=(const Held&) = delete;
+    Held(Held&&) = delete;
+    Held& operator=(Held&&) = delete;
 
     ~Held() {
         std::error_code error;
