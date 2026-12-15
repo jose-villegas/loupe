@@ -19,7 +19,8 @@ and include from the sources, rebuilt on each push to `main`.
 
 A demo project opens by `refresh_demos()` in `src/project/demos.cpp`. The
 person's folder moves only once the new copy is whole, and goes only once the
-new one is in its place.
+new one is in its place. Should a rename back fail, the window says where the
+old copy is.
 
 ```mermaid
 flowchart LR
@@ -29,9 +30,9 @@ flowchart LR
   edited -- yes --> kept([remove the new copy:<br/>open the edited one, offer a fresh one])
   edited -- no --> aside["rename the copy aside"]
   aside -- "cannot: in use" --> kept2([remove the new copy:<br/>open the old one, say why])
-  aside --> place["rename the new one into its place"]
+  aside --> again{"edited while it moved?"}
+  again -- yes --> undo["rename it back"] --> kept
+  again -- no --> place["rename the new one into its place"]
   place -- cannot --> back["rename the old one back"] --> kept2
-  place --> late{"edited while it moved?"}
-  late -- yes --> both([open the new one,<br/>keep the old one beside it])
-  late -- no --> gone([remove the old one,<br/>open the new one])
+  place --> gone([remove the old one,<br/>open the new one])
 ```

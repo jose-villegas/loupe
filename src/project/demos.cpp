@@ -212,31 +212,35 @@ refresh_demos(const fs::path& folder, const std::stop_token& stop) {
         return failed(why);
     }
     std::error_code error;
-    // Looked at last, so an edit made while the new copy was is seen.
-    if (opened.edited = edited_files(folder, *copy); !opened.edited.empty()) {
-        opened.refresh = DemoRefresh::Edited;
+    const auto left = [&](DemoRefresh refresh, std::string because) {
         fs::remove_all(made, error);
+        opened.refresh = refresh;
+        opened.why = std::move(because);
         return opened;
+    };
+    if (opened.edited = edited_files(folder, *copy); !opened.edited.empty()) {
+        return left(DemoRefresh::Edited, "");
     }
     const fs::path old = beside(folder, "old");
     if (!rename_retried(folder, old, error)) {
-        why = "cannot move " + utf8(folder) + ": " + error.message();
-        fs::remove_all(made, error);
-        return failed(why);
+        return left(DemoRefresh::Failed, "cannot move " + utf8(folder) + ": " + error.message());
+    }
+    // Puts the old copy back; what went wrong if it stays aside, empty when it does not.
+    const auto back = [&]() -> std::string {
+        return rename_retried(old, folder, error) ? "" : "the demos are in " + utf8(old) + ": " + error.message();
+    };
+    // Looked at again where no program finds it, so an edit saved as it moved is seen.
+    if (opened.edited = edited_files(old, *copy); !opened.edited.empty()) {
+        const std::string aside = back();
+        return left(aside.empty() ? DemoRefresh::Edited : DemoRefresh::Failed, aside);
     }
     if (!rename_retried(made, folder, error)) {
         why = "cannot put the new demos in " + utf8(folder) + ": " + error.message();
-        if (!rename_retried(old, folder, error)) {
-            why += "; the old ones are in " + utf8(old);
-        }
-        fs::remove_all(made, error);
-        return failed(why);
+        const std::string aside = back();
+        return left(DemoRefresh::Failed, aside.empty() ? why : why + "; " + aside);
     }
     opened.refresh = DemoRefresh::Refreshed;
-    // An edit that landed during the swap is kept with the folder it is in.
-    if (!edited_files(old, *copy).empty()) {
-        log::warn(std::format("the demos edited while they were refreshed are kept in {}", utf8(old)));
-    } else if (fs::remove_all(old, error); error) {
+    if (fs::remove_all(old, error); error) {
         log::warn(std::format("cannot remove the old demos in {}: {}", utf8(old), error.message()));
     }
     return opened;
