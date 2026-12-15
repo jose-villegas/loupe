@@ -492,8 +492,6 @@ draw_key_fields(Editor& editor, Track track) {
     }
 }
 
-// The object's path speed over time, from the track's position curve, and
-// each block's span: the speed a block's clip plays at to match its stretch.
 // The Timeline's seconds placed in the current window, asked at a line's
 // start: at the Timeline's x0..x1 while those lie inside the window's content
 // (the default layout, so a key sits under its diamond), else across its own
@@ -513,7 +511,9 @@ placed_here(const TimelineEdit& edit) {
     return axis;
 }
 
-// The speed match on `placed`, the panel's time axis, when it has one.
+// The object's path speed over time, from the track's position curve, and
+// each block's span: the speed a block's clip plays at to match its stretch,
+// on `placed`, the panel's time axis, when it has one.
 void
 draw_speed_match(const std::optional<TimeAxis>& placed, const Track& position, const Track* blocks) {
     const float height = std::max(CURVES_MIN_HEIGHT, ImGui::GetContentRegionAvail().y);
