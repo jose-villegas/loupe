@@ -429,7 +429,10 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s) {
         }
     }
     ImDrawList* draw_list = ImGui::GetForegroundDrawList();
-    draw_list->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
+    // Over the graph, and inside the window: the foreground list draws over every window, its tab bar too.
+    ImRect clip(origin, ImVec2(origin.x + size.x, origin.y + size.y));
+    clip.ClipWith(ImGui::GetCurrentWindow()->InnerClipRect);
+    draw_list->PushClipRect(clip.Min, clip.Max, false);
     const float playhead_x = screen(playhead_s * MS_PER_S, min.y).x;
     draw_list->AddLine({playhead_x, origin.y}, {playhead_x, origin.y + size.y}, NOW_COLOUR, 1.0F);
     for (size_t c = 0; c < track.width; c++) {
@@ -506,7 +509,7 @@ placed_here(const TimelineEdit& edit) {
     const float lo = ImGui::GetCursorScreenPos().x;
     const float hi = lo + ImGui::GetContentRegionAvail().x;
     TimeAxis axis = *edit.axis;
-    if (axis.x0 > lo + ImGui::GetFontSize() && axis.x0 + 1.0F < hi) {
+    if (axis.x0 > lo + ImGui::GetFontSize() && axis.x0 + names_width() < hi) {
         // The Timeline's own pixels a second, cut where this window ends (a scrollbar one has and not the other).
         if (axis.x1 > hi) {
             axis.hi_s = axis.t(hi);

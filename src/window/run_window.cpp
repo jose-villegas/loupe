@@ -77,12 +77,12 @@ constexpr float INSPECTOR_SHARE = 0.26F;
 constexpr float DEBUGGER_SHARE = 0.16F;
 // A scene with a track-form timeline: the animation panels' share of the
 // window's height, across its width, and Curves' of that, under the Timeline.
-constexpr float ANIMATION_SHARE = 0.5F;
+constexpr float ANIMATION_SHARE = 0.6F;
 constexpr float CURVES_SHARE = 0.55F;
 // The most of its parent's height the frame debugger, and the Timeline over
 // Curves, grow to, fitting their rows.
 constexpr float DEBUGGER_MAX_SHARE = 0.5F;
-constexpr float TIMELINE_MAX_SHARE = 0.6F;
+constexpr float TIMELINE_MAX_SHARE = 0.65F;
 // A height within this of another is the same: rounding, not a resize.
 constexpr float FIT_SLACK = 1.0F;
 // The outliner's line for a recording, which draws no scene file.
@@ -402,8 +402,9 @@ apply(Frames& frames, window::Timeline& timeline, window::Observer& observer, co
 // Docks the panels into `dock`, `size` large: the Timeline and Curves under
 // it across the whole width, above them the outliner left with the Project
 // panel under it, the inspector right, the frame debugger below the viewport
-// in the middle, whose node it gives back. Timeline and Curves show only for a scene with a
-// track-form timeline; without them their nodes hide.
+// in the middle, whose node it gives back. Timeline and Curves show only for a
+// scene with a track-form timeline; without them their nodes hide, leaving a
+// 1 px seam.
 ImGuiID
 lay_out(ImGuiID dock, ImVec2 size) {
     ImGui::DockBuilderRemoveNode(dock);
