@@ -22,7 +22,7 @@ person's folder moves only once the new copy is whole, and goes only once the
 new one is in its place.
 
 ```mermaid
-flowchart TD
+flowchart LR
   differ{"this Loupe's demos<br/>differ from the copy's?"} -- no --> current([open it])
   differ -- yes --> made["make a new copy beside it"]
   made --> edited{"any file edited?"}
