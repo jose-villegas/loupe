@@ -1,7 +1,8 @@
 # Timeline
 
-A track-form director's tracks over time. It docks across the window's width,
-Curves under it, for a scene with such a director only.
+A track-form director's tracks over time. It docks across the window's width
+under the Viewport, a tab beside the [Frame debugger](Frame-Debugger.md) and
+[Curves](Curves.md), for a scene with such a director only.
 
 ![The Timeline at 0.75 s, the prop's position picked](../../shots/timeline.png)
 

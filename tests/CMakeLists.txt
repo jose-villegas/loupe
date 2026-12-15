@@ -359,7 +359,8 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     set_tests_properties(scene_fly PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # autana's timeline fixture scrubbed, a key edited and saved, and a key set
-# where the prop was moved, through the Timeline and Curves (stories/timeline/run.cmake).
+# where the prop was moved, through the Timeline and Curves, and a clip track's
+# blocks drawn (stories/timeline/run.cmake).
 if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     add_test(NAME timeline
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"

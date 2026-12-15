@@ -40,7 +40,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 |---|---|
 | `loupe.open: FILE [flags]` | opens a scene or a `loupe.project.toml` as `loupe FILE [flags]` would, the step held until a scene's pack has built; FILE relative to the recipe |
 | `loupe.update_copy: DIR` | About shows the update of the copy whose settings folder is DIR, relative to the recipe, as a main build of a fixed commit; it is never checked or applied. `tests/stories/update` holds a staged build |
-| `loupe.click: ITEM` | clicks an item: `//Window/label`, ImGui's id path, such as `//Outliner/tour` |
+| `loupe.click: ITEM` | clicks an item: `//Window/label`, ImGui's id path, such as `//Outliner/tour`; `//Window` alone clicks a docked panel's tab |
 | `loupe.double_click: ITEM` | double-clicks an item, as the Project panel opens a scene |
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
@@ -119,7 +119,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `key_ms`, `key_v` | the selected key's time, and its value as the keys file holds it |
 | `curve_v` | the selected track's curve at `director_ms`, its offset on, in autana's frame as the Inspector shows it |
 | `playhead_ms`, `key_marks_ms` | the times the Timeline's ruler reads where it drew its playhead and the selected track's key diamonds inside the view, in ms |
-| `key_offset_px` | how far apart Curves drew the picked key and the Timeline its diamond, in pixels |
+| `block_marks_ms`, `block_clips` | the selected clip track's blocks as the Timeline drew them: each one's start and end in turn, read through the ruler likewise, and the clips they name |
+| `curve_key_ms` | the time the ruler reads where Curves drew the picked key; none when Curves is not shown |
 | `track_error` | the largest difference of the engine's pose of that field from `curve_v`, a rotation's from either sign |
 | `moved_diag` | how far the camera the frame is drawn through moved over the last `loupe.hold`'s measure, or the last `loupe.drag` and the 4 ticks after it, over the scene box's corner-to-corner length |
 | `turned_rad` | how far it turned over the same: its heading's change about the world's up plus its pitch's |

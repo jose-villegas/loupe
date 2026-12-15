@@ -1,6 +1,7 @@
 # autana's timeline fixture (a director over the prop's cubic position, its
 # rotation and the camera's lens) with its Timeline at 0.75 s and the
-# position's middle key picked in Curves, for docs/editor/Timeline.md.
+# position's middle key picked in Curves, then a clip track's blocks
+# (stories/timeline/clips), for docs/editor/Timeline.md.
 - name: The timeline fixture
   loupe.open: ../../../third_party/autana/launcher/test/fixtures/timeline/timeline.scene.toml
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
@@ -9,8 +10,19 @@
 - loupe.click: //Timeline/prop.position
 - loupe.input: {ref: //Timeline/Time, value: "0.75"}
   check: [{loupe.frame_visible: ~, eq: 1}]
+- loupe.click: //Curves
 - loupe.input: {ref: //Curves/Key, value: "1"}
-  check: [{loupe.key_ms: ~, eq: 1500}]
+  check: [{loupe.key_ms: ~, eq: 1500}, {loupe.frame_visible: ~, eq: 1}]
+- loupe.screenshot: curves-editor.png
+- loupe.screenshot: {out: curves.png, crop: Curves}
+- loupe.click: //Timeline
+  check: [{loupe.frame_visible: ~, eq: 1}]
 - loupe.screenshot: timeline-editor.png
 - loupe.screenshot: {out: timeline.png, crop: Timeline}
-- loupe.screenshot: {out: curves.png, crop: Curves}
+- name: The clips scene, halfway through the walk
+  loupe.open: ../timeline/clips/clips.scene.toml
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.scene_opens: ~, eq: 2}, {loupe.opening: ~, eq: false}], timeout_s: 300}
+- loupe.click: //Timeline/lead.clip
+- loupe.input: {ref: //Timeline/Time, value: "2"}
+  check: [{loupe.block_clips: ~, eq: [idle, walk, idle]}, {loupe.frame_visible: ~, eq: 1}]
+- loupe.screenshot: timeline-clips.png

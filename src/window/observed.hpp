@@ -86,9 +86,12 @@ struct Observed {
     // selected track's key diamonds, in milliseconds; none, and empty, before it drew them.
     std::optional<double> playhead_ms;
     std::vector<double> key_marks_ms;
-    // How far apart, in pixels, Curves drew the picked key and the Timeline its diamond; none unless both
-    // drew. Curves aligns to the Timeline only while docked under it, as by default.
-    std::optional<double> key_offset_px;
+    // The selected clip track's blocks as the Timeline drew them: each one's start and end in turn, read likewise, and
+    // the clips they name.
+    std::vector<double> block_marks_ms;
+    std::vector<std::string> block_clips;
+    // The time the ruler reads where Curves drew the picked key; none when Curves is not shown.
+    std::optional<double> curve_key_ms;
 };
 
 } // namespace loupe

@@ -75,14 +75,10 @@ constexpr float OUTLINER_SHARE = 0.22F;
 constexpr float PROJECT_SHARE = 0.5F;
 constexpr float INSPECTOR_SHARE = 0.26F;
 constexpr float DEBUGGER_SHARE = 0.16F;
-// A scene with a track-form timeline: the animation panels' share of the
-// window's height, across its width, and Curves' of that, under the Timeline.
-constexpr float ANIMATION_SHARE = 0.6F;
-constexpr float CURVES_SHARE = 0.55F;
-// The most of its parent's height the frame debugger, and the Timeline over
-// Curves, grow to, fitting their rows.
-constexpr float DEBUGGER_MAX_SHARE = 0.5F;
-constexpr float TIMELINE_MAX_SHARE = 0.65F;
+// The most of the window's height the dock of the frame debugger, the Timeline
+// and Curves grows to, fitting the shown one's rows: the rest holds the whole
+// image at the default window size, at a 150% desktop's scale too.
+constexpr float BOTTOM_MAX_SHARE = 0.37F;
 // A height within this of another is the same: rounding, not a resize.
 constexpr float FIT_SLACK = 1.0F;
 // The outliner's line for a recording, which draws no scene file.
@@ -254,11 +250,9 @@ struct Shown {
     std::string editor_why;
     // What opened a scene or a recording, which Refresh opens again after moving its checkout; none for a board.
     std::optional<Options> source;
-    // The frame debugger's docked height as last fitted to its rows; none
+    // The bottom dock's height as last fitted to its shown tab's rows; none
     // once the person sized it, so it is theirs from then on.
-    std::optional<float> debugger_fitted = 0.0F;
-    // The Timeline's, likewise.
-    std::optional<float> timeline_fitted = 0.0F;
+    std::optional<float> bottom_fitted = 0.0F;
     // A live stream's pace; when the bytes last taken began to arrive; when it opened.
     LiveMeter meter;
     std::chrono::steady_clock::time_point arrived, opened_at = std::chrono::steady_clock::now();
@@ -284,12 +278,12 @@ struct Asked {
 
 // Grows the current window's dock until its rows show with no scrolling,
 // `needed` tall, as rows come (the frame debugger's refusal or end, the
-// Timeline's tracks); call inside the window. Never past `max_share` of its
-// parent, and never once the person has sized it: a height other than the one
+// Timeline's tracks); call inside the window. Never past BOTTOM_MAX_SHARE of
+// its parent, and never once the person has sized it: a height other than the one
 // last fitted is theirs. Read from the size the dock keeps (SizeRef), which a
 // splitter drag sets and a smaller or minimised window only clamps around.
 void
-fit_dock(std::optional<float>& fitted, float needed, float max_share) {
+fit_dock(std::optional<float>& fitted, float needed) {
     ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID());
     if (!fitted || node == nullptr || node->ParentNode == nullptr) {
         return;
@@ -300,7 +294,7 @@ fit_dock(std::optional<float>& fitted, float needed, float max_share) {
     }
     // The node holds the window and its tab bar above it.
     const float wanted =
-        std::min(needed + (node->Size.y - ImGui::GetWindowHeight()), node->ParentNode->Size.y * max_share);
+        std::min(needed + (node->Size.y - ImGui::GetWindowHeight()), node->ParentNode->Size.y * BOTTOM_MAX_SHARE);
     if (wanted > node->Size.y + FIT_SLACK) {
         ImGui::DockBuilderSetNodeSize(node->ID, {node->Size.x, wanted});
         node->WantLockSizeOnce = true;
@@ -321,13 +315,15 @@ draw_timeline_panels(Shown& shown) {
     window::TimelineDrawn& drawn = shown.editor->timeline.drawn;
     if (ImGui::Begin(window::TIMELINE.title.data())) {
         window::draw_timeline(*shown.editor, *shown.frames);
-        fit_dock(shown.timeline_fitted, window::content_height(), TIMELINE_MAX_SHARE);
+        fit_dock(shown.bottom_fitted, window::content_height());
     } else {
         drawn.forget_timeline();
     }
     ImGui::End();
-    if (ImGui::Begin(window::CURVES.title.data())) {
-        window::draw_curves(*shown.editor);
+    // The Timeline, not this, is in front of the tabs a scene opens with.
+    if (ImGui::Begin(window::CURVES.title.data(), nullptr, ImGuiWindowFlags_NoFocusOnAppearing)) {
+        window::draw_curves(*shown.editor, *shown.frames);
+        fit_dock(shown.bottom_fitted, window::content_height());
     } else {
         drawn.curve_key_x.reset();
     }
@@ -402,31 +398,27 @@ apply(Frames& frames, window::Timeline& timeline, window::Observer& observer, co
     return true;
 }
 
-// Docks the panels into `dock`, `size` large: the Timeline and Curves under
-// it across the whole width, above them the outliner left with the Project
-// panel under it, the inspector right, the frame debugger below the viewport
-// in the middle, whose node it gives back. Timeline and Curves show only for a
-// scene with a track-form timeline; without them their nodes hide, leaving a
-// 1 px seam.
+// Docks the panels into `dock`, `size` large: the frame debugger, the Timeline
+// and Curves as tabs across the whole width at the bottom, above them the
+// outliner left with the Project panel under it, the inspector right, and the
+// viewport in the middle, whose node it gives back. Timeline and Curves show
+// only for a scene with a track-form timeline.
 ImGuiID
 lay_out(ImGuiID dock, ImVec2 size) {
     ImGui::DockBuilderRemoveNode(dock);
     ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dock, size);
-    // The animation panels across the whole width, Curves under the Timeline on the same time axis.
     ImGuiID middle = dock;
-    ImGuiID timeline = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, ANIMATION_SHARE, nullptr, &middle);
-    const ImGuiID curves = ImGui::DockBuilderSplitNode(timeline, ImGuiDir_Down, CURVES_SHARE, nullptr, &timeline);
+    const ImGuiID bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, DEBUGGER_SHARE, nullptr, &middle);
     ImGuiID left = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, OUTLINER_SHARE, nullptr, &middle);
     const ImGuiID files = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, PROJECT_SHARE, nullptr, &left);
     const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, INSPECTOR_SHARE, nullptr, &middle);
-    const ImGuiID below = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, DEBUGGER_SHARE, nullptr, &middle);
-    ImGui::DockBuilderDockWindow(window::TIMELINE.title.data(), timeline);
-    ImGui::DockBuilderDockWindow(window::CURVES.title.data(), curves);
     ImGui::DockBuilderDockWindow(window::OUTLINER.title.data(), left);
     ImGui::DockBuilderDockWindow(window::PROJECT.title.data(), files);
     ImGui::DockBuilderDockWindow(window::INSPECTOR.title.data(), right);
-    ImGui::DockBuilderDockWindow(window::DEBUGGER.title.data(), below);
+    ImGui::DockBuilderDockWindow(window::DEBUGGER.title.data(), bottom);
+    ImGui::DockBuilderDockWindow(window::TIMELINE.title.data(), bottom);
+    ImGui::DockBuilderDockWindow(window::CURVES.title.data(), bottom);
     ImGui::DockBuilderDockWindow(window::VIEWPORT.title.data(), middle);
     ImGui::DockBuilderFinish(dock);
     return middle;
@@ -1088,7 +1080,7 @@ Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& stat
                                           .saving = shown_->saver.state(),
                                           .what = screen_what(*shown_, status)},
                                          shown_->controls, shown_->observer, shown_->timeline, &asked.view);
-            fit_dock(shown_->debugger_fitted, window::content_height(), DEBUGGER_MAX_SHARE);
+            fit_dock(shown_->bottom_fitted, window::content_height());
         } else {
             back = ImGui::Button("Scenes");
         }

@@ -40,20 +40,27 @@ struct TimeAxis {
     }
 };
 
+// A clip block as drawn: its part inside the view, and the clip it names.
+struct DrawnBlock {
+    float x0 = 0.0F, x1 = 0.0F;
+    std::string clip;
+};
+
 // What this frame drew, for the observer to read back: the Timeline's
-// playhead and the selected track's diamonds (those inside the view), the
-// picked key's diamond, and where Curves drew that key.
+// playhead and the selected track's diamonds and clip blocks (those inside
+// the view), and where Curves drew the picked key.
 struct TimelineDrawn {
     std::optional<float> playhead_x;
     std::vector<float> key_x;
-    std::optional<float> picked_key_x, curve_key_x;
+    std::vector<DrawnBlock> blocks;
+    std::optional<float> curve_key_x;
 
     // Before the Timeline draws, or when it is hidden: none of its marks.
     void
     forget_timeline() {
         playhead_x.reset();
         key_x.clear();
-        picked_key_x.reset();
+        blocks.clear();
     }
 };
 
@@ -62,8 +69,8 @@ struct TimelineDrawn {
 // engine was last given for each director (a pack's own at open), the last
 // refusal of trck or set_tracks, shown until an edit plays, the keys files
 // found track form, which the path editor leaves to the Timeline, the time
-// axis both panels draw on (the whole timeline until zoomed, placed by the
-// Timeline; none before it drew), and what this frame drew.
+// axis both panels draw on (all of it until zoomed, placed by the panel drawn
+// last), and what this frame drew.
 struct TimelineEdit {
     std::string director, track;
     int key = 0;
@@ -94,7 +101,7 @@ bool sync_timelines(Editor& editor, Frames& frames, const std::filesystem::path&
 // The Timeline panel's body: false when there is no timeline to show.
 void draw_timeline(Editor& editor, Frames& frames);
 // The Curves panel's body.
-void draw_curves(Editor& editor);
+void draw_curves(Editor& editor, Frames& frames);
 
 // The selected track, its key, the director's clock and, for a placement's
 // field, the engine's pose against the curve, into `seen`.

@@ -1,9 +1,9 @@
 # Curves
 
 The picked Timeline track's curve and keys, on the Timeline's time axis: a
-key sits under its diamond, and the Timeline's zoom slider zooms it; its
-values always fit the graph. It docks under the Timeline, for a scene with a
-track-form director only.
+key stands where its diamond does, and the Timeline's zoom slider zooms it; its
+values always fit the graph. It docks as a tab beside the
+[Timeline](Timeline.md), for a scene with a track-form director only.
 
 ![Curves on the prop's position, its middle key picked](../../shots/curves.png)
 
@@ -15,9 +15,10 @@ track-form director only.
 
 | Part | Shows |
 |---|---|
+| ruler | seconds over the graph: a click or drag holds the director at that time |
 | graph | each component's curve in its colour, as autana samples it, the offset taken off: drag a key in time and value, drag the picked key's handles for its in and out tangents, double-click to add a key; the wheel zooms the values |
 | `at 1.500 s` | the picked key's time |
-| Speed match | a position track's speed along its path over time, and each clip block's start |
+| Speed match | a scroll below the graph, or beside a clip track's blocks: a position track's speed along its path over time, and each clip block's start |
 | clip blocks | a clip track's blocks: start, clip and speed |
 
 See also: [Timelines](../../editor/Timeline.md), [Timeline](Timeline.md).
