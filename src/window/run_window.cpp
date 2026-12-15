@@ -283,12 +283,18 @@ draw_timeline_panels(Shown& shown) {
     if (!shown.editor || shown.editor->work.docs.timelines.empty()) {
         return;
     }
+    // A hidden panel drew nothing: none of its marks are read back.
+    window::TimelineDrawn& drawn = shown.editor->timeline.drawn;
     if (ImGui::Begin(window::TIMELINE.title.data())) {
         window::draw_timeline(*shown.editor, *shown.frames);
+    } else {
+        drawn.forget_timeline();
     }
     ImGui::End();
     if (ImGui::Begin(window::CURVES.title.data())) {
         window::draw_curves(*shown.editor);
+    } else {
+        drawn.curve_key_x.reset();
     }
     ImGui::End();
 }

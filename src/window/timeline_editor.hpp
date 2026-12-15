@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "editor/doc.hpp"
 #include "editor/tracks.hpp"
 #include "engine/frames.hpp"
 #include "window/observed.hpp"
@@ -23,13 +24,6 @@
 namespace loupe::window {
 
 struct Editor;
-
-// While a track is edited, by a curve handle or a Curves field: the director,
-// its tracks when the edit began, and now. The edit ends in one SetTracks.
-struct TrackDrag {
-    std::string director;
-    std::vector<editor::Track> before, now;
-};
 
 // The seconds a panel shows across [x0, x1] on screen.
 struct TimeAxis {
@@ -46,30 +40,40 @@ struct TimeAxis {
     }
 };
 
-// Where the Timeline last drew its playhead and the selected track's key
-// diamonds, on `axis`; what the observer reads back.
+// What this frame drew, for the observer to read back: the Timeline's
+// playhead and the selected track's diamonds (those inside the view), the
+// picked key's diamond, and where Curves drew that key.
 struct TimelineDrawn {
-    TimeAxis axis;
     std::optional<float> playhead_x;
     std::vector<float> key_x;
+    std::optional<float> picked_key_x, curve_key_x;
+
+    // Before the Timeline draws, or when it is hidden: none of its marks.
+    void
+    forget_timeline() {
+        playhead_x.reset();
+        key_x.clear();
+        picked_key_x.reset();
+    }
 };
 
 // The Timeline's state: the shown director and the selected track
 // (Track::name()) and key, the time field, the edit under way, the tracks the
 // engine was last given for each director (a pack's own at open), the last
 // refusal of trck or set_tracks, shown until an edit plays, the keys files
-// found track form, which the path editor leaves to the Timeline, the seconds
-// both panels show (the whole timeline until zoomed), and what the Timeline
-// last drew.
+// found track form, which the path editor leaves to the Timeline, the time
+// axis both panels draw on (the whole timeline until zoomed, placed by the
+// Timeline; none before it drew), and what this frame drew.
 struct TimelineEdit {
     std::string director, track;
     int key = 0;
     float time_s = 0.0F;
-    std::optional<TrackDrag> drag;
+    // While a track is edited, by a curve handle or a Curves field: one SetTracks when it ends.
+    editor::ListEdit<editor::SetTracks> drag;
     std::map<std::string, std::vector<editor::Track>> sent;
     std::string error;
     std::set<std::filesystem::path> track_files;
-    float view_lo_s = 0.0F, view_hi_s = 0.0F;
+    std::optional<TimeAxis> axis;
     TimelineDrawn drawn;
 };
 
@@ -77,21 +81,11 @@ struct TimelineEdit {
 // camera-form one is the path editor's), so load_paths runs after it. False
 // with `why` naming each one not read; the others are read.
 bool load_timelines(Editor& editor, const std::filesystem::path& folder, std::string* why);
-// The tracks of `director` as shown: the edit's while one is under way.
-const std::vector<editor::Track>& shown_tracks(const Editor& editor, const std::string& director);
-// Moves the edit on `director` to `now`, starting it from the timeline's tracks.
-void edit_tracks(Editor& editor, const std::string& director, std::vector<editor::Track> now);
-// Ends the edit as one SetTracks, or as nothing when it came back to where it began.
-void end_track_edit(Editor& editor);
 // Keys the selected track at the time field: the selected object's placement
 // (as the Inspector shows it) with the track's offset taken off. False with
 // `why` set when no track is selected, its object is not the selected one, or
 // its field is not a placement's.
 bool key_here(Editor& editor, std::string* why);
-// Whether a timeline holds tracks its file does not.
-bool timelines_unsaved(const Editor& editor);
-// Writes each changed timeline through scene_edit.py set-tracks.
-bool save_timelines(Editor& editor, const std::filesystem::path& folder, std::string* why);
 // Gives the engine each director's tracks that changed since it was last
 // given them, no edit being under way: scene_edit.py trck, then
 // Frames::set_tracks. False when one was refused (TimelineEdit::error says why).

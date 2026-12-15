@@ -303,7 +303,8 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
                              {"curve_v", observed.curve_v},
                              {"track_error", known(observed.track_error)},
                              {"playhead_ms", known(observed.playhead_ms)},
-                             {"key_marks_ms", observed.key_marks_ms}};
+                             {"key_marks_ms", observed.key_marks_ms},
+                             {"key_offset_px", known(observed.key_offset_px)}};
     add_motion(observed, motion, fields);
     return fields;
 }

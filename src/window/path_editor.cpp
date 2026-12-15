@@ -17,6 +17,7 @@
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
+#include "window/key_colours.hpp"
 
 namespace loupe::window {
 
@@ -29,9 +30,6 @@ using editor::KeyPoint;
 constexpr int CURVE_SAMPLES = 256;
 constexpr float EYE_RADIUS_PX = 5.0F, LOOK_RADIUS_PX = 3.0F, MARKER_RADIUS_PX = 6.0F, LINE_PX = 2.0F;
 constexpr ImU32 CURVE_COLOUR = IM_COL32(255, 200, 60, 220);
-constexpr ImU32 KEY_COLOUR = IM_COL32(255, 255, 255, 200);
-constexpr ImU32 PICKED_COLOUR = IM_COL32(80, 220, 255, 255);
-constexpr ImU32 MARKER_COLOUR = IM_COL32(255, 90, 90, 255);
 // Inspector drag speeds per pixel: seconds, scene units.
 constexpr float TIME_SPEED = 0.01F, POINT_SPEED = 0.05F;
 
@@ -112,7 +110,7 @@ draw_curve(ImDrawList& draw, const PathView& view, const std::vector<CameraKey>&
 void
 draw_keys(ImDrawList& draw, const PathView& view, const std::vector<CameraKey>& keys, std::optional<size_t> picked) {
     for (size_t i = 0; i < keys.size(); i++) {
-        const ImU32 colour = picked == i ? PICKED_COLOUR : KEY_COLOUR;
+        const ImU32 colour = picked == i ? PICKED_KEY_COLOUR : KEY_COLOUR;
         const std::optional<ImVec2> eye = view.screen(keys[i].eye), look = view.screen(keys[i].look_at);
         if (eye && look) {
             draw.AddLine(*eye, *look, colour);
@@ -158,11 +156,11 @@ point_handle(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& 
         point_of(key, pick.point) = {editor::rounded(keys_frame.x, editor::UNIT_STEP),
                                      editor::rounded(keys_frame.y, editor::UNIT_STEP),
                                      editor::rounded(keys_frame.z, editor::UNIT_STEP)};
-        drag_keys(editor, pick.camera, editor::with_key(keys, pick.index, key));
+        editor.path.drag.set(editor.work, pick.camera, editor::with_key(keys, pick.index, key));
     }
     const bool held = ImGuizmo::IsUsing();
     if (editor.path.handles_held && !held) {
-        end_key_drag(editor);
+        editor.path.drag.end(editor.work);
     }
     editor.path.handles_held = held;
 }
@@ -185,10 +183,10 @@ key_fields(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& ke
     changed |= field_row(KEY_FIELD_LABELS[2], column, key.look_at, POINT_SPEED, "%.4g");
     ended |= ImGui::IsItemDeactivatedAfterEdit();
     if (changed) {
-        drag_keys(editor, pick.camera, editor::with_key(keys, pick.index, key));
+        editor.path.drag.set(editor.work, pick.camera, editor::with_key(keys, pick.index, key));
     }
     if (ended) {
-        end_key_drag(editor);
+        editor.path.drag.end(editor.work);
     }
     int handle_on = static_cast<int>(pick.point);
     ImGui::TextUnformatted("Handle on");
@@ -233,7 +231,7 @@ fly_free_view(PathEdit& edit, const FlyFn& fly) {
 bool
 sync_path(Editor& editor, const std::string& camera, const FlyFn& fly, const LandFn& land) {
     PathEdit& edit = editor.path;
-    const std::vector<CameraKey>& keys = shown_keys(editor, camera);
+    const std::vector<CameraKey>& keys = editor.path.drag.shown(editor.work, camera);
     const auto flown = edit.flown.find(camera);
     if (same_path(keys, edit.packed[camera])) {
         if (flown == edit.flown.end()) {
@@ -293,37 +291,6 @@ selected_path(const Editor& editor) {
     return found == editor.work.docs.paths.end() ? nullptr : &found->second;
 }
 
-const std::vector<CameraKey>&
-shown_keys(const Editor& editor, const std::string& camera) {
-    const std::optional<KeyDrag>& drag = editor.path.drag;
-    return drag && drag->camera == camera ? drag->now : editor.work.docs.paths.at(camera).keys;
-}
-
-void
-drag_keys(Editor& editor, const std::string& camera, std::vector<CameraKey> now) {
-    if (!editor.work.docs.paths.contains(camera)) {
-        return;
-    }
-    std::optional<KeyDrag>& drag = editor.path.drag;
-    if (drag && drag->camera != camera) {
-        end_key_drag(editor);
-    }
-    if (!drag) {
-        drag = KeyDrag{.camera = camera, .before = editor.work.docs.paths.at(camera).keys, .now = std::move(now)};
-    } else {
-        drag->now = std::move(now);
-    }
-}
-
-void
-end_key_drag(Editor& editor) {
-    std::optional<KeyDrag>& drag = editor.path.drag;
-    if (drag && drag->now != drag->before) {
-        editor.work.push(std::make_unique<editor::SetKeys>(drag->camera, drag->before, drag->now));
-    }
-    drag.reset();
-}
-
 bool
 add_key(Editor& editor, float seconds) {
     const editor::CameraPath* path = selected_path(editor);
@@ -361,22 +328,6 @@ delete_key(Editor& editor, std::string* why) {
 }
 
 bool
-paths_unsaved(const Editor& editor) {
-    return std::ranges::any_of(editor.work.docs.paths, [](const auto& entry) { return entry.second.unsaved(); });
-}
-
-bool
-save_paths(Editor& editor, const std::filesystem::path& folder, std::string* why) {
-    for (auto& [camera, path] : editor.work.docs.paths) {
-        if (!editor::save_path(path, folder, why)) {
-            *why = camera + "'s path: " + *why;
-            return false;
-        }
-    }
-    return true;
-}
-
-bool
 sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land) {
     bool ok = fly_free_view(editor.path, fly) && land_free_view(editor.path, land);
     for (const auto& entry : editor.work.docs.paths) {
@@ -410,7 +361,7 @@ void
 draw_marker(ImDrawList& draw, const PathView& on_frame, const std::vector<CameraKey>& keys, uint32_t shown_ms) {
     const transformf_t at = pose_on(editor::path_curve(keys), editor::clip_seconds(keys, shown_ms));
     if (const std::optional<ImVec2> marker = on_frame.screen(point(at.position))) {
-        draw.AddCircle(*marker, MARKER_RADIUS_PX, MARKER_COLOUR, 0, LINE_PX);
+        draw.AddCircle(*marker, MARKER_RADIUS_PX, NOW_COLOUR, 0, LINE_PX);
     }
 }
 
@@ -442,7 +393,7 @@ draw_path(Editor& editor, const Frames& frames, const FrameRect& frame, const ma
     if (!parent) {
         return {};
     }
-    const std::vector<CameraKey>& keys = shown_keys(editor, editor.selected);
+    const std::vector<CameraKey>& keys = editor.path.drag.shown(editor.work, editor.selected);
     const PathView on_frame{.parent = *parent, .clip_from_world = mat4f_mul(projection, view), .frame = frame};
     ImDrawList& draw = *ImGui::GetWindowDrawList();
     // Past the frame's edges the projection shows nothing the frame does.
@@ -462,7 +413,7 @@ draw_path(Editor& editor, const Frames& frames, const FrameRect& frame, const ma
         point_handle(editor, *pick, keys, *parent, editor::gizmo(view), editor::gizmo(projection));
         over_handle = ImGuizmo::IsOver() || editor.path.handles_held;
     } else if (editor.path.handles_held) {
-        end_key_drag(editor);
+        editor.path.drag.end(editor.work);
         editor.path.handles_held = false;
     }
     if (!editor.path.handles_held && click_picks(editor, on_frame, keys)) {
@@ -505,7 +456,7 @@ draw_path_rows(Editor& editor, float column) {
         hint("This camera's keys file did not read; the status below says why.");
         return;
     }
-    const std::vector<CameraKey>& keys = shown_keys(editor, editor.selected);
+    const std::vector<CameraKey>& keys = editor.path.drag.shown(editor.work, editor.selected);
     const std::optional<KeyPick> pick = pick_on(editor, editor.selected, keys.size());
     key_rows(editor, keys, pick);
     if (pick) {
@@ -535,7 +486,7 @@ draw_path_scrub(Editor& editor, const Frames& frames, std::optional<int>* seek_t
     if (selected_path(editor) == nullptr) {
         return;
     }
-    const std::vector<CameraKey>& keys = shown_keys(editor, editor.selected);
+    const std::vector<CameraKey>& keys = editor.path.drag.shown(editor.work, editor.selected);
     float seconds = editor::clip_seconds(keys, editor.path.shown_ms);
     ImGui::SetNextItemWidth(-1.0F);
     const FontScope mono(FontRole::Mono);

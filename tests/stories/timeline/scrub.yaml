@@ -6,7 +6,8 @@
 # the viewport shows the frame the seek drew, the Frame debugger paused as a
 # scene opens. playhead_ms and key_marks_ms are read back from where the
 # Timeline drew its playhead and the track's key diamonds, through its ruler,
-# so to the pixel (1%); run.cmake sets the scene and TOLERANCE.
+# so to the pixel (1%); a click at the ruler's middle, half of the 3 s shown,
+# seeks there. run.cmake sets the scene and TOLERANCE.
 - name: ${SCENE} opened
   loupe.open: ${SCENE}
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
@@ -29,3 +30,9 @@
   - {loupe.director_ms: ~, eq: 0}
   - {loupe.curve_v: ~, near: [[0, 2, 0], "${TOLERANCE}"]}
   - {loupe.track_error: ~, le: "${TOLERANCE}"}
+- name: The ruler clicked at its middle
+  loupe.click: //Timeline/ruler
+  check:
+  - {loupe.director_ms: ~, near: [1500, 0.01]}
+  - {loupe.playhead_ms: ~, near: [1500, 0.01]}
+  - {loupe.director_playing: ~, eq: false}

@@ -46,46 +46,6 @@ Place::undo(Docs& docs) {
     set(docs, move_.before);
 }
 
-SetKeys::SetKeys(std::string camera, std::vector<CameraKey> before, std::vector<CameraKey> after)
-    : camera_(std::move(camera)), before_(std::move(before)), after_(std::move(after)) {}
-
-void
-SetKeys::set(Docs& docs, const std::vector<CameraKey>& keys) const {
-    if (const auto path = docs.paths.find(camera_); path != docs.paths.end()) {
-        path->second.keys = keys;
-    }
-}
-
-void
-SetKeys::apply(Docs& docs) {
-    set(docs, after_);
-}
-
-void
-SetKeys::undo(Docs& docs) {
-    set(docs, before_);
-}
-
-SetTracks::SetTracks(std::string director, std::vector<Track> before, std::vector<Track> after)
-    : director_(std::move(director)), before_(std::move(before)), after_(std::move(after)) {}
-
-void
-SetTracks::set(Docs& docs, const std::vector<Track>& tracks) const {
-    if (const auto timeline = docs.timelines.find(director_); timeline != docs.timelines.end()) {
-        timeline->second.tracks = tracks;
-    }
-}
-
-void
-SetTracks::apply(Docs& docs) {
-    set(docs, after_);
-}
-
-void
-SetTracks::undo(Docs& docs) {
-    set(docs, before_);
-}
-
 SetCheckout::SetCheckout(std::filesystem::path before, std::filesystem::path after)
     : before_(std::move(before)), after_(std::move(after)) {}
 

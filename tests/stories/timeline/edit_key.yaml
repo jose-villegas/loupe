@@ -1,7 +1,8 @@
 # ${SCENE}'s second position key (1.5 s, [3, 1, 0] under the track's offset
 # [0, 2, 0]) given y = 4 in Curves: the key holds it, the curve at its time is
 # it plus the offset, the engine plays that once the edit ends, and Save
-# writes it, so the scene opened again holds it too.
+# writes it, so the scene opened again holds it too. Curves draws the key
+# under its Timeline diamond, to the pixel.
 - name: ${SCENE} opened
   loupe.open: ${SCENE}
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
@@ -9,7 +10,10 @@
 - name: The second key of the prop's position
   loupe.click: //Timeline/prop.position
 - loupe.input: {ref: //Curves/Key, value: "1"}
-  check: [{loupe.key_ms: ~, eq: 1500}, {loupe.key_v: ~, near: [[3, 1, 0], "${TOLERANCE}"]}]
+  check:
+  - {loupe.key_ms: ~, eq: 1500}
+  - {loupe.key_v: ~, near: [[3, 1, 0], "${TOLERANCE}"]}
+  - {loupe.key_offset_px: ~, le: 1}
 - name: Its y set to 4
   loupe.input: {ref: "//Curves/Value/$$1", value: "4"}
   check: [{loupe.key_v: ~, near: [[3, 4, 0], "${TOLERANCE}"]}, {loupe.unsaved: ~, eq: true}]

@@ -4,6 +4,7 @@
 // redo cross every panel, with a scene open or none.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <filesystem>
@@ -11,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "editor/camera_path.hpp"
@@ -94,6 +96,13 @@ struct Docs {
     SceneDoc scene;
     std::map<std::string, CameraPath> paths;
     std::map<std::string, Timeline> timelines;
+
+    // Whether the scene, a camera path or a timeline holds other than its file.
+    bool
+    unsaved() const {
+        const auto differs = [](const auto& entry) { return entry.second.unsaved(); };
+        return scene.unsaved() || std::ranges::any_of(paths, differs) || std::ranges::any_of(timelines, differs);
+    }
 };
 
 struct Edit {
@@ -132,13 +141,34 @@ class Place final : public Edit {
     Move move_;
 };
 
-// Sets one camera's whole key list from `before` to `after`: a key moved,
-// retimed, added or deleted alike.
-class SetKeys final : public Edit {
+// Sets the whole list `List` of the Doc that `Map` holds under one name, from
+// `before` to `after`: a camera's keys, or a director's tracks, each change to
+// them (a key moved, retimed, added or deleted, a tangent or a block moved) alike.
+template <class Doc, class ItemList, std::map<std::string, Doc> Docs::* Map, ItemList Doc::* List>
+class SetList final : public Edit {
   public:
-    SetKeys(std::string camera, std::vector<CameraKey> before, std::vector<CameraKey> after);
-    void apply(Docs& docs) override;
-    void undo(Docs& docs) override;
+    using Items = ItemList;
+
+    // `name`'s list as the docs hold it; none when they hold no `name`.
+    static const Items*
+    held(const Docs& docs, const std::string& name) {
+        const auto found = (docs.*Map).find(name);
+        return found == (docs.*Map).end() ? nullptr : &(found->second.*List);
+    }
+
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): before, then after, as every Edit's
+    SetList(std::string name, Items before, Items after)
+        : name_(std::move(name)), before_(std::move(before)), after_(std::move(after)) {}
+
+    void
+    apply(Docs& docs) override {
+        set(docs, after_);
+    }
+
+    void
+    undo(Docs& docs) override {
+        set(docs, before_);
+    }
 
     bool
     on_scene() const override {
@@ -146,29 +176,21 @@ class SetKeys final : public Edit {
     }
 
   private:
-    void set(Docs& docs, const std::vector<CameraKey>& keys) const;
-    std::string camera_;
-    std::vector<CameraKey> before_, after_;
-};
-
-// Sets one director's whole track list from `before` to `after`: a key or a
-// tangent moved, a key added or deleted, a block retimed alike.
-class SetTracks final : public Edit {
-  public:
-    SetTracks(std::string director, std::vector<Track> before, std::vector<Track> after);
-    void apply(Docs& docs) override;
-    void undo(Docs& docs) override;
-
-    bool
-    on_scene() const override {
-        return true;
+    void
+    set(Docs& docs, const Items& items) const {
+        if (const auto found = (docs.*Map).find(name_); found != (docs.*Map).end()) {
+            found->second.*List = items;
+        }
     }
 
-  private:
-    void set(Docs& docs, const std::vector<Track>& tracks) const;
-    std::string director_;
-    std::vector<Track> before_, after_;
+    std::string name_;
+    Items before_, after_;
 };
+
+// A camera's keys, by the camera's name.
+using SetKeys = SetList<CameraPath, std::vector<CameraKey>, &Docs::paths, &CameraPath::keys>;
+// A director's tracks, by the director's name.
+using SetTracks = SetList<Timeline, std::vector<Track>, &Docs::timelines, &Timeline::tracks>;
 
 // Sets the autana checkout the project's tools run from, its `autana`, from
 // `before` to `after`.
@@ -226,6 +248,58 @@ struct Work {
     redo() {
         return edits.redo(docs);
     }
+};
+
+// A SetList's list edited over many frames (a handle dragged, a field typed)
+// as one edit: whose list, the list when it began, and now.
+template <class Set> class ListEdit {
+  public:
+    using Items = typename Set::Items;
+
+    // `name`'s list as shown: this edit's while it is on `name`, else the docs'.
+    const Items&
+    shown(const Work& work, const std::string& name) const {
+        return open_ && open_->name == name ? open_->now : *Set::held(work.docs, name);
+    }
+
+    // Makes `now` `name`'s list, an edit on another name ended first; nothing
+    // when the docs hold no `name`.
+    void
+    set(Work& work, const std::string& name, Items now) {
+        const Items* held = Set::held(work.docs, name);
+        if (held == nullptr) {
+            return;
+        }
+        if (open_ && open_->name != name) {
+            end(work);
+        }
+        if (!open_) {
+            open_ = Open{.name = name, .before = *held, .now = {}};
+        }
+        open_->now = std::move(now);
+    }
+
+    // Pushes the edit as one Set, or nothing when it came back to where it began.
+    void
+    end(Work& work) {
+        if (open_ && open_->now != open_->before) {
+            work.push(std::make_unique<Set>(open_->name, open_->before, open_->now));
+        }
+        open_.reset();
+    }
+
+    bool
+    open() const {
+        return open_.has_value();
+    }
+
+  private:
+    struct Open {
+        std::string name;
+        Items before, now;
+    };
+
+    std::optional<Open> open_;
 };
 
 } // namespace loupe::editor

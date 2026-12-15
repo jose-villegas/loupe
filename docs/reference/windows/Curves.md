@@ -1,7 +1,9 @@
 # Curves
 
-The picked Timeline track's curve and keys, over the Timeline's seconds. It
-docks under the Timeline, for a scene with a track-form director only.
+The picked Timeline track's curve and keys, on the Timeline's time axis: a
+key sits under its diamond, and the Timeline's zoom slider zooms it; its
+values always fit the graph. It docks under the Timeline, for a scene with a
+track-form director only.
 
 ![Curves on the prop's position, its middle key picked](../../shots/curves.png)
 

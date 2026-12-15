@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <stop_token>
 #include <string>
@@ -67,6 +68,22 @@ std::optional<Timeline> read_timeline(const DirectorSource& source, const std::f
 // when they changed, then `saved` set to them. False with `why` set, the file
 // and `timeline` untouched.
 bool save_timeline(Timeline& timeline, const std::filesystem::path& folder, std::string* why);
+
+// Saves each of `docs` (camera paths or timelines, by name) with `save`;
+// false with `why` naming the first that failed, the rest unsaved.
+template <class Doc>
+bool
+save_each(std::map<std::string, Doc>& docs, bool (*save)(Doc&, const std::filesystem::path&, std::string*),
+          const std::filesystem::path& folder, std::string* why) {
+    for (auto& [name, doc] : docs) {
+        if (!save(doc, folder, why)) {
+            *why = name + ": " + *why;
+            return false;
+        }
+    }
+    return true;
+}
+
 // The TRCK entry a pack would hold for `timeline`'s tracks (scene_edit.py
 // trck), for Frames::set_tracks; none with `why` set.
 std::optional<std::vector<uint8_t>> timeline_trck(const Timeline& timeline, const std::filesystem::path& folder,

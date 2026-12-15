@@ -310,12 +310,12 @@ apply(Editor& editor, const EditAsk& ask) {
         return;
     }
     editor.status = "Saved " + utf8(editor.work.docs.scene.toml.filename());
-    if (!save_paths(editor, folder, &why)) {
+    if (!editor::save_each(editor.work.docs.paths, editor::save_path, folder, &why)) {
         // The scene is written: its bake check runs, and the paths left unsaved say why.
         editor.status += "; a camera path not saved: " + why;
         log::error(editor.status);
     }
-    if (!save_timelines(editor, folder, &why)) {
+    if (!editor::save_each(editor.work.docs.timelines, editor::save_timeline, folder, &why)) {
         editor.status += "; a timeline not saved: " + why;
         log::error(editor.status);
     }
@@ -433,12 +433,12 @@ screen_origin(const mat4f_t& world, const mat4f_t& clip_from_world, const FrameR
 
 bool
 unsaved(const Editor& editor) {
-    return editor.work.docs.scene.unsaved() || paths_unsaved(editor) || timelines_unsaved(editor);
+    return editor.work.docs.unsaved();
 }
 
 bool
 dragging(const Editor& editor) {
-    return editor.drag.has_value() || editor.path.drag.has_value() || editor.timeline.drag.has_value();
+    return editor.drag.has_value() || editor.path.drag.open() || editor.timeline.drag.open();
 }
 
 bool

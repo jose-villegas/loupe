@@ -21,6 +21,7 @@
 #include "log/log.hpp"
 #include "window/editor.hpp"
 #include "window/flow.hpp"
+#include "window/key_colours.hpp"
 #include "window/panels.hpp"
 // After imgui.h, whose types their headers use without including it.
 #include "ImCurveEdit.h"
@@ -48,21 +49,20 @@ constexpr auto MS_PER_S = static_cast<float>(editor::MS_PER_S);
 constexpr std::array<ImU32, 4> COMPONENT_COLOURS = {IM_COL32(230, 90, 90, 255), IM_COL32(110, 200, 110, 255),
                                                     IM_COL32(100, 150, 240, 255), IM_COL32(220, 220, 220, 255)};
 constexpr ImU32 HANDLE_COLOUR = IM_COL32(240, 200, 80, 255);
-constexpr ImU32 KEY_COLOUR = IM_COL32(240, 240, 240, 255);
 constexpr ImU32 BLOCK_COLOUR = IM_COL32(90, 130, 200, 255);
 constexpr ImU32 HIDDEN = IM_COL32(0, 0, 0, 0);
 constexpr std::array<const char*, 4> COMPONENT_NAMES = {"x", "y", "z", "w"};
-
-editor::Timeline*
-shown_timeline(Editor& editor) {
-    const auto found = editor.work.docs.timelines.find(editor.timeline.director);
-    return found == editor.work.docs.timelines.end() ? nullptr : &found->second;
-}
 
 const editor::Timeline*
 shown_timeline(const Editor& editor) {
     const auto found = editor.work.docs.timelines.find(editor.timeline.director);
     return found == editor.work.docs.timelines.end() ? nullptr : &found->second;
+}
+
+editor::Timeline*
+shown_timeline(Editor& editor) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the const lookup's, on an editor that is not const
+    return const_cast<editor::Timeline*>(shown_timeline(std::as_const(editor)));
 }
 
 // The selected track's place in `tracks`; none when no track by that name is there.
@@ -133,23 +133,25 @@ constexpr ImU32 RULER_COLOUR = IM_COL32(45, 45, 52, 255);
 constexpr ImU32 TICK_COLOUR = IM_COL32(150, 150, 160, 255);
 constexpr ImU32 ROW_COLOUR = IM_COL32(38, 38, 44, 255);
 constexpr ImU32 SELECTED_ROW_COLOUR = IM_COL32(50, 70, 105, 255);
-constexpr ImU32 PICKED_KEY_COLOUR = IM_COL32(240, 200, 80, 255);
-constexpr ImU32 PLAYHEAD_COLOUR = IM_COL32(230, 70, 70, 255);
 
 float
 names_width() {
     return ImGui::GetFontSize() * NAMES_EM;
 }
 
-// The view the edit holds, made whole within [0, duration_s] first.
-TimeAxis
-time_axis(TimelineEdit& edit, float x0, float x1, float duration_s) {
+// The edit's time axis placed across [x0, x1]: its seconds kept, unless none
+// were set or they fall outside [0, duration_s], then the whole timeline.
+TimeAxis&
+place_axis(TimelineEdit& edit, float x0, float x1, float duration_s) {
     const float end = std::max(duration_s, editor::TIME_STEP_S);
-    if (edit.view_hi_s <= edit.view_lo_s || edit.view_hi_s > end) {
-        edit.view_lo_s = 0.0F;
-        edit.view_hi_s = end;
+    TimeAxis& axis = edit.axis ? *edit.axis : edit.axis.emplace(TimeAxis{.lo_s = 0.0F, .hi_s = end});
+    if (axis.hi_s <= axis.lo_s || axis.lo_s < 0.0F || axis.hi_s > end) {
+        axis.lo_s = 0.0F;
+        axis.hi_s = end;
     }
-    return {.x0 = x0, .x1 = std::max(x1, x0 + 1.0F), .lo_s = edit.view_lo_s, .hi_s = edit.view_hi_s};
+    axis.x0 = x0;
+    axis.x1 = std::max(x1, x0 + 1.0F);
+    return axis;
 }
 
 // The ruler: a labelled tick every step that keeps them MIN_TICK_PX apart, a
@@ -175,8 +177,9 @@ draw_ruler(const TimeAxis& axis, float height, float* t_s) {
             const std::string label = std::format("{:.{}f}", t, decimals);
             draw_list->AddText({x + 3.0F, at.y}, TICK_COLOUR, label.c_str());
         }
-        const float half = axis.x(t + (step * 0.5F));
-        draw_list->AddLine({half, at.y + (height * 0.75F)}, {half, at.y + height}, TICK_COLOUR);
+        if (const float half = axis.x(t + (step * 0.5F)); half >= axis.x0 && half <= axis.x1) {
+            draw_list->AddLine({half, at.y + (height * 0.75F)}, {half, at.y + height}, TICK_COLOUR);
+        }
     }
     const bool held = ImGui::IsItemActive();
     if (held) {
@@ -185,11 +188,9 @@ draw_ruler(const TimeAxis& axis, float height, float* t_s) {
     return held;
 }
 
-// A track's marks on its row: a diamond per key, the picked key's in the
-// highlight; a block per clip block, up to the next, its clip named.
+// A clip track's blocks on its row, each up to the next, its clip named.
 void
-draw_marks(const Track& track, const TimeAxis& axis, ImRect row, std::optional<size_t> picked,
-           std::vector<float>* key_x) {
+draw_clip_blocks(const Track& track, const TimeAxis& axis, ImRect row) {
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
     const float mid = (row.Min.y + row.Max.y) * 0.5F;
     for (size_t i = 0; i < track.blocks.size(); i++) {
@@ -202,13 +203,25 @@ draw_marks(const Track& track, const TimeAxis& axis, ImRect row, std::optional<s
                                track.blocks[i].clip.c_str());
         }
     }
+}
+
+// A track's marks on its row: its clip blocks, and a diamond per key inside
+// the view, the picked key's in the highlight, recorded into `drawn` when given.
+void
+draw_marks(const Track& track, const TimeAxis& axis, ImRect row, std::optional<size_t> picked, TimelineDrawn* drawn) {
+    draw_clip_blocks(track, axis, row);
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+    const float mid = (row.Min.y + row.Max.y) * 0.5F;
     for (size_t i = 0; i < track.keys.size(); i++) {
         const float x = axis.x(track.keys[i].t);
-        if (key_x != nullptr) {
-            key_x->push_back(x);
-        }
-        if (x < axis.x0 - DIAMOND_PX || x > axis.x1 + DIAMOND_PX) {
+        if (x < axis.x0 || x > axis.x1) {
             continue;
+        }
+        if (drawn != nullptr) {
+            drawn->key_x.push_back(x);
+            if (picked == i) {
+                drawn->picked_key_x = x;
+            }
         }
         const ImU32 colour = picked == i ? PICKED_KEY_COLOUR : KEY_COLOUR;
         draw_list->AddQuadFilled({x, mid - DIAMOND_PX}, {x + DIAMOND_PX, mid}, {x, mid + DIAMOND_PX},
@@ -297,13 +310,13 @@ class KeyCurves final : public ImCurveEdit::Delegate {
         track_ = editor::with_key_at(track_, t, v, &key_);
         send();
         // A double-click is the whole edit: no EndEdit follows it.
-        end_track_edit(editor_);
+        editor_.timeline.drag.end(editor_.work);
         build();
     }
 
     void
     EndEdit() override {
-        end_track_edit(editor_);
+        editor_.timeline.drag.end(editor_.work);
     }
 
     size_t
@@ -332,10 +345,10 @@ class KeyCurves final : public ImCurveEdit::Delegate {
 
     void
     send() {
-        std::vector<Track> now = shown_tracks(editor_, editor_.timeline.director);
+        std::vector<Track> now = editor_.timeline.drag.shown(editor_.work, editor_.timeline.director);
         if (const std::optional<size_t> at = selected_index(editor_, now)) {
             now[*at] = track_;
-            edit_tracks(editor_, editor_.timeline.director, std::move(now));
+            editor_.timeline.drag.set(editor_.work, editor_.timeline.director, std::move(now));
         }
         editor_.timeline.key = static_cast<int>(key_);
     }
@@ -360,11 +373,10 @@ class KeyCurves final : public ImCurveEdit::Delegate {
             add_handles();
         }
         const float pad = std::max(0.5F, (hi_v - lo_v) * 0.15F);
-        // The seconds the Timeline shows, the same axis; ImCurveEdit counts its last x in.
-        const TimelineEdit& edit = editor_.timeline;
-        const bool viewed = edit.view_hi_s > edit.view_lo_s;
-        min_ = {viewed ? edit.view_lo_s * MS_PER_S : 0.0F, lo_v - pad};
-        max_ = {viewed ? (edit.view_hi_s * MS_PER_S) - 1.0F : std::max(keys.back().t * MS_PER_S, MS_PER_S), hi_v + pad};
+        // The Timeline's seconds, which draw_curves needs placed; ImCurveEdit counts its last x in.
+        const TimeAxis& axis = *editor_.timeline.axis;
+        min_ = {axis.lo_s * MS_PER_S, lo_v - pad};
+        max_ = {(axis.hi_s * MS_PER_S) - 1.0F, hi_v + pad};
     }
 
     // The picked key's in and out handles, each component's curve after its keys':
@@ -394,8 +406,8 @@ class KeyCurves final : public ImCurveEdit::Delegate {
 };
 
 // The track's curve as autana samples it, the selected key's handle lines
-// and the playhead, over the graph ImCurveEdit drew at `origin` with `size` and `curves`' range.
-void
+// and the playhead; where it drew the selected key, none when there is none, over the graph ImCurveEdit drew at `origin` with `size` and `curves`' range.
+std::optional<float>
 draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s) {
     const Track& track = curves.track();
     const ImVec2 min = curves.GetMin();
@@ -418,7 +430,7 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s) {
     ImDrawList* draw_list = ImGui::GetForegroundDrawList();
     draw_list->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
     const float playhead_x = screen(playhead_s * MS_PER_S, min.y).x;
-    draw_list->AddLine({playhead_x, origin.y}, {playhead_x, origin.y + size.y}, PLAYHEAD_COLOUR, 1.0F);
+    draw_list->AddLine({playhead_x, origin.y}, {playhead_x, origin.y + size.y}, NOW_COLOUR, 1.0F);
     for (size_t c = 0; c < track.width; c++) {
         draw_list->AddPolyline(lines[c].data(), static_cast<int>(lines[c].size()), COMPONENT_COLOURS[c], 2.0F,
                                ImDrawFlags_None);
@@ -432,6 +444,10 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s) {
         }
     }
     draw_list->PopClipRect();
+    if (curves.key() >= track.keys.size()) {
+        return std::nullopt;
+    }
+    return screen(track.keys[curves.key()].t * MS_PER_S, min.y).x;
 }
 
 // The selected key's index, time and value fields, and its tangents for a
@@ -454,14 +470,14 @@ draw_key_fields(Editor& editor, Track track) {
     // A field of `target` changed: the edit moves to `target`; its release ends the edit.
     const auto edited = [&](bool changed, const Track& target) {
         if (changed) {
-            std::vector<Track> now = shown_tracks(editor, edit.director);
+            std::vector<Track> now = editor.timeline.drag.shown(editor.work, edit.director);
             if (const std::optional<size_t> at = selected_index(editor, now)) {
                 now[*at] = target;
-                edit_tracks(editor, edit.director, std::move(now));
+                editor.timeline.drag.set(editor.work, edit.director, std::move(now));
             }
         }
         if (ImGui::IsItemDeactivatedAfterEdit()) {
-            end_track_edit(editor);
+            editor.timeline.drag.end(editor.work);
         }
     };
     const auto values = [](const Track& target, editor::Value& value) {
@@ -481,7 +497,11 @@ draw_key_fields(Editor& editor, Track track) {
 void
 draw_speed_match(const TimelineEdit& edit, const Track& position, const Track* blocks) {
     const float height = std::max(CURVES_MIN_HEIGHT, ImGui::GetContentRegionAvail().y);
-    if (position.keys.size() < 2 || !ImPlot::BeginPlot("Speed match", ImVec2(-1.0F, height))) {
+    const float width = edit.axis ? edit.axis->x1 - edit.axis->x0 : -1.0F;
+    if (edit.axis) {
+        ImGui::SetCursorScreenPos({edit.axis->x0, ImGui::GetCursorScreenPos().y});
+    }
+    if (position.keys.size() < 2 || !ImPlot::BeginPlot("Speed match", ImVec2(width, height))) {
         return;
     }
     const editor::Curve curve(position);
@@ -495,8 +515,8 @@ draw_speed_match(const TimelineEdit& edit, const Track& position, const Track* b
         last = now;
     }
     ImPlot::SetupAxes("s", "m/s");
-    if (edit.view_hi_s > edit.view_lo_s) {
-        ImPlot::SetupAxisLimits(ImAxis_X1, static_cast<double>(edit.view_lo_s), static_cast<double>(edit.view_hi_s),
+    if (edit.axis) {
+        ImPlot::SetupAxisLimits(ImAxis_X1, static_cast<double>(edit.axis->lo_s), static_cast<double>(edit.axis->hi_s),
                                 ImPlotCond_Always);
     }
     ImPlot::PlotLine("path speed", times.data(), speeds.data(), static_cast<int>(times.size()));
@@ -534,7 +554,7 @@ pick_director(Editor& editor, const Frames& frames) {
     for (const auto& [director, other] : editor.work.docs.timelines) {
         // manual: data, the scene's directors
         if (ImGui::Selectable(director.c_str(), director == edit.director) && director != edit.director) {
-            end_track_edit(editor);
+            editor.timeline.drag.end(editor.work);
             // Its own time, and nothing of the other's picked.
             const std::optional<Frames::DirectorClock> clock = frames.director_clock(director);
             edit.director = director;
@@ -615,7 +635,7 @@ key_near(const Track& track, const TimeAxis& axis, float x) {
 void
 draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
     TimelineEdit& edit = editor.timeline;
-    const Track& track = shown_tracks(editor, edit.director)[index];
+    const Track& track = editor.timeline.drag.shown(editor.work, edit.director)[index];
     const std::string name = track.name();
     const bool selected = name == edit.track;
     const float height = ImGui::GetFrameHeight();
@@ -638,7 +658,7 @@ draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
         edit.track = name;
     }
     const std::optional<size_t> picked = selected ? std::optional<size_t>(edit.key) : std::nullopt;
-    draw_marks(track, axis, row, picked, selected ? &edit.drawn.key_x : nullptr);
+    draw_marks(track, axis, row, picked, selected ? &edit.drawn : nullptr);
 }
 
 // The ruler, a row per track and the playhead over them at the time field's
@@ -647,13 +667,13 @@ draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
 void
 draw_track_rows(Editor& editor, Frames& frames, const std::optional<Frames::DirectorClock>& clock) {
     TimelineEdit& edit = editor.timeline;
-    const size_t count = shown_tracks(editor, edit.director).size();
+    const size_t count = editor.timeline.drag.shown(editor.work, edit.director).size();
     const float duration_s = clock ? static_cast<float>(clock->duration_ms) / MS_PER_S : 0.0F;
     const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const TimeAxis axis =
-        time_axis(edit, origin.x + names_width(), origin.x + ImGui::GetContentRegionAvail().x, duration_s);
+    TimeAxis& view =
+        place_axis(edit, origin.x + names_width(), origin.x + ImGui::GetContentRegionAvail().x, duration_s);
+    const TimeAxis axis = view;
     const float height = ImGui::GetFrameHeight();
-    edit.drawn = {.axis = axis, .playhead_x = std::nullopt, .key_x = {}};
     ImGui::TextDisabled("s");
     ImGui::SetCursorScreenPos(origin);
     if (float t_s = 0.0F; draw_ruler(axis, height, &t_s)) {
@@ -665,13 +685,32 @@ draw_track_rows(Editor& editor, Frames& frames, const std::optional<Frames::Dire
     const float bottom = origin.y + (height * static_cast<float>(count + 1));
     if (const float x = axis.x(edit.time_s); x >= axis.x0 && x <= axis.x1) {
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
-        draw_list->AddLine({x, origin.y}, {x, bottom}, PLAYHEAD_COLOUR, 2.0F);
+        draw_list->AddLine({x, origin.y}, {x, bottom}, NOW_COLOUR, 2.0F);
         draw_list->AddTriangleFilled({x - DIAMOND_PX, origin.y}, {x + DIAMOND_PX, origin.y},
-                                     {x, origin.y + DIAMOND_PX * 1.5F}, PLAYHEAD_COLOUR);
+                                     {x, origin.y + DIAMOND_PX * 1.5F}, NOW_COLOUR);
         edit.drawn.playhead_x = x;
     }
     ImGui::SetCursorScreenPos({axis.x0, bottom + ImGui::GetStyle().ItemSpacing.y});
-    ImZoomSlider::ImZoomSlider(0.0F, std::max(duration_s, editor::TIME_STEP_S), edit.view_lo_s, edit.view_hi_s);
+    ImZoomSlider::ImZoomSlider(0.0F, std::max(duration_s, editor::TIME_STEP_S), view.lo_s, view.hi_s);
+}
+
+// What this frame drew into `seen`, read back through the ruler from where
+// it was drawn rather than from the times it was drawn for.
+void
+observe_drawn(const TimelineEdit& edit, Observed& seen) {
+    if (!edit.axis) {
+        return;
+    }
+    const TimelineDrawn& drawn = edit.drawn;
+    if (drawn.playhead_x) {
+        seen.playhead_ms = static_cast<double>(edit.axis->t(*drawn.playhead_x) * MS_PER_S);
+    }
+    for (const float x : drawn.key_x) {
+        seen.key_marks_ms.push_back(static_cast<double>(edit.axis->t(x) * MS_PER_S));
+    }
+    if (drawn.picked_key_x && drawn.curve_key_x) {
+        seen.key_offset_px = static_cast<double>(std::abs(*drawn.curve_key_x - *drawn.picked_key_x));
+    }
 }
 
 } // namespace
@@ -706,30 +745,6 @@ load_timelines(Editor& editor, const std::filesystem::path& folder, std::string*
     return unread.empty();
 }
 
-const std::vector<Track>&
-shown_tracks(const Editor& editor, const std::string& director) {
-    const std::optional<TrackDrag>& drag = editor.timeline.drag;
-    return drag && drag->director == director ? drag->now : editor.work.docs.timelines.at(director).tracks;
-}
-
-void
-edit_tracks(Editor& editor, const std::string& director, std::vector<Track> now) {
-    std::optional<TrackDrag>& drag = editor.timeline.drag;
-    if (!drag || drag->director != director) {
-        drag = TrackDrag{.director = director, .before = editor.work.docs.timelines.at(director).tracks, .now = {}};
-    }
-    drag->now = std::move(now);
-}
-
-void
-end_track_edit(Editor& editor) {
-    std::optional<TrackDrag>& drag = editor.timeline.drag;
-    if (drag && drag->now != drag->before) {
-        editor.work.push(std::make_unique<editor::SetTracks>(drag->director, drag->before, drag->now));
-    }
-    drag.reset();
-}
-
 bool
 key_here(Editor& editor, std::string* why) {
     TimelineEdit& edit = editor.timeline;
@@ -762,25 +777,9 @@ key_here(Editor& editor, std::string* why) {
 }
 
 bool
-timelines_unsaved(const Editor& editor) {
-    return std::ranges::any_of(editor.work.docs.timelines, [](const auto& entry) { return entry.second.unsaved(); });
-}
-
-bool
-save_timelines(Editor& editor, const std::filesystem::path& folder, std::string* why) {
-    for (auto& [director, timeline] : editor.work.docs.timelines) {
-        if (!editor::save_timeline(timeline, folder, why)) {
-            *why = director + "'s timeline: " + *why;
-            return false;
-        }
-    }
-    return true;
-}
-
-bool
 sync_timelines(Editor& editor, Frames& frames, const std::filesystem::path& folder) {
     TimelineEdit& edit = editor.timeline;
-    if (edit.drag) {
+    if (edit.drag.open()) {
         return true;
     }
     bool ok = true;
@@ -805,6 +804,7 @@ sync_timelines(Editor& editor, Frames& frames, const std::filesystem::path& fold
 
 void
 draw_timeline(Editor& editor, Frames& frames) {
+    editor.timeline.drawn.forget_timeline();
     if (shown_timeline(editor) == nullptr) {
         hint("The scene has no track-form timeline");
         return;
@@ -817,11 +817,12 @@ draw_timeline(Editor& editor, Frames& frames) {
 
 void
 draw_curves(Editor& editor) {
+    editor.timeline.drawn.curve_key_x.reset();
     const editor::Timeline* timeline = shown_timeline(editor);
     if (timeline == nullptr) {
         return;
     }
-    const std::vector<Track>& tracks = shown_tracks(editor, editor.timeline.director);
+    const std::vector<Track>& tracks = editor.timeline.drag.shown(editor.work, editor.timeline.director);
     const std::optional<size_t> at = selected_index(editor, tracks);
     if (!at) {
         hint("Select a track in the Timeline");
@@ -841,11 +842,16 @@ draw_curves(Editor& editor) {
         draw_blocks(editor.timeline, track, tracks);
         return;
     }
+    if (!editor.timeline.axis) {
+        hint("Show the Timeline: Curves draws on its time axis");
+        return;
+    }
+    const TimeAxis axis = *editor.timeline.axis;
     // Its own copy: the fields' and the graph's edits may replace `tracks`, so what follows reads it.
     KeyCurves curves(editor, track, static_cast<size_t>(std::max(0, editor.timeline.key)));
-    // The names column, as the Timeline's, so the graph's time axis sits under its rows'.
+    // The fields left of the Timeline's time axis, the graph on it, so a key sits under its diamond.
     ImGui::Columns(2, "curves", false);
-    ImGui::SetColumnWidth(0, names_width());
+    ImGui::SetColumnOffset(1, axis.x0 - ImGui::GetWindowPos().x);
     ImGui::TextUnformatted(curves.track().name().c_str());
     ImGui::TextDisabled("%s", timeline->object_of(curves.track()).c_str());
     for (size_t c = 0; c < curves.track().width; c++) {
@@ -857,11 +863,12 @@ draw_curves(Editor& editor) {
     draw_key_fields(editor, curves.track());
     ImGui::NextColumn();
     const bool position = curves.track().member() == "position";
-    const ImVec2 avail = ImGui::GetContentRegionAvail();
-    const ImVec2 size(avail.x, std::max(CURVES_MIN_HEIGHT, position ? avail.y * GRAPH_SHARE : avail.y));
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float avail_y = ImGui::GetContentRegionAvail().y;
+    const ImVec2 size(axis.x1 - axis.x0, std::max(CURVES_MIN_HEIGHT, position ? avail_y * GRAPH_SHARE : avail_y));
+    const ImVec2 origin(axis.x0, ImGui::GetCursorScreenPos().y);
+    ImGui::SetCursorScreenPos(origin);
     ImCurveEdit::Edit(curves, size, ImGui::GetID("graph"));
-    draw_curve(curves, origin, size, editor.timeline.time_s);
+    editor.timeline.drawn.curve_key_x = draw_curve(curves, origin, size, editor.timeline.time_s);
     if (position) {
         draw_speed_match(editor.timeline, curves.track(), nullptr);
     }
@@ -878,15 +885,8 @@ observe_timeline(const Editor& editor, const Frames& frames, Observed& seen) {
         seen.director_ms = static_cast<int>(clock->t_ms);
         seen.director_playing = clock->playing;
     }
-    // Read back through the ruler from where they were drawn, not from the times they were drawn for.
-    const TimelineDrawn& drawn = editor.timeline.drawn;
-    if (drawn.playhead_x) {
-        seen.playhead_ms = static_cast<double>(drawn.axis.t(*drawn.playhead_x) * MS_PER_S);
-    }
-    for (const float x : drawn.key_x) {
-        seen.key_marks_ms.push_back(static_cast<double>(drawn.axis.t(x) * MS_PER_S));
-    }
-    const std::vector<Track>& tracks = shown_tracks(editor, editor.timeline.director);
+    observe_drawn(editor.timeline, seen);
+    const std::vector<Track>& tracks = editor.timeline.drag.shown(editor.work, editor.timeline.director);
     const std::optional<size_t> at = selected_index(editor, tracks);
     if (!at) {
         return;
