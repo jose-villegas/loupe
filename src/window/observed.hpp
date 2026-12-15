@@ -90,8 +90,8 @@ struct Observed {
     // the clips they name.
     std::vector<double> block_marks_ms;
     std::vector<std::string> block_clips;
-    // The time the ruler reads where Curves drew the picked key; none when Curves is not shown.
-    std::optional<double> curve_key_ms;
+    // The times Curves' ruler reads where it drew the picked key and its playhead; none when Curves is not shown.
+    std::optional<double> curve_key_ms, curve_playhead_ms;
 };
 
 } // namespace loupe

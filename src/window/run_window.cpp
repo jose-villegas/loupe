@@ -69,12 +69,12 @@ constexpr const char RECORDINGS_DIR[] = "recordings";
 constexpr const char LOGS_DIR[] = "logs";
 // The Console's size when it first opens over the start panel, undocked.
 constexpr ImVec2 CONSOLE_SIZE(720, 280);
-// Each side panel's share of the window: outliner, inspector, frame debugger;
+// Each side panel's share of the window: outliner, inspector, the bottom dock;
 // the Project panel's of the outliner's column, under it.
 constexpr float OUTLINER_SHARE = 0.22F;
 constexpr float PROJECT_SHARE = 0.5F;
 constexpr float INSPECTOR_SHARE = 0.26F;
-constexpr float DEBUGGER_SHARE = 0.16F;
+constexpr float BOTTOM_SHARE = 0.16F;
 // The most of the window's height the dock of the frame debugger, the Timeline
 // and Curves grows to, fitting the shown one's rows: the rest holds the whole
 // image at the default window size, at a 150% desktop's scale too.
@@ -305,7 +305,7 @@ fit_dock(std::optional<float>& fitted, float needed) {
 }
 
 // The Timeline and Curves panels over the shown scene's editor, when it has a
-// track-form timeline: their docks hide otherwise.
+// track-form timeline: their tabs hide otherwise.
 void
 draw_timeline_panels(Shown& shown) {
     if (!shown.editor || shown.editor->work.docs.timelines.empty()) {
@@ -325,7 +325,7 @@ draw_timeline_panels(Shown& shown) {
         window::draw_curves(*shown.editor, *shown.frames);
         fit_dock(shown.bottom_fitted, window::content_height());
     } else {
-        drawn.curve_key_x.reset();
+        drawn.curves = {};
     }
     ImGui::End();
 }
@@ -409,7 +409,7 @@ lay_out(ImGuiID dock, ImVec2 size) {
     ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dock, size);
     ImGuiID middle = dock;
-    const ImGuiID bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, DEBUGGER_SHARE, nullptr, &middle);
+    const ImGuiID bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, BOTTOM_SHARE, nullptr, &middle);
     ImGuiID left = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, OUTLINER_SHARE, nullptr, &middle);
     const ImGuiID files = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, PROJECT_SHARE, nullptr, &left);
     const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, INSPECTOR_SHARE, nullptr, &middle);

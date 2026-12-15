@@ -120,7 +120,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `curve_v` | the selected track's curve at `director_ms`, its offset on, in autana's frame as the Inspector shows it |
 | `playhead_ms`, `key_marks_ms` | the times the Timeline's ruler reads where it drew its playhead and the selected track's key diamonds inside the view, in ms |
 | `block_marks_ms`, `block_clips` | the selected clip track's blocks as the Timeline drew them: each one's start and end in turn, read through the ruler likewise, and the clips they name |
-| `curve_key_ms` | the time the ruler reads where Curves drew the picked key; none when Curves is not shown |
+| `curve_key_ms`, `curve_playhead_ms` | the times Curves' ruler reads where it drew the picked key and its playhead; none when Curves is not shown |
 | `track_error` | the largest difference of the engine's pose of that field from `curve_v`, a rotation's from either sign |
 | `moved_diag` | how far the camera the frame is drawn through moved over the last `loupe.hold`'s measure, or the last `loupe.drag` and the 4 ticks after it, over the scene box's corner-to-corner length |
 | `turned_rad` | how far it turned over the same: its heading's change about the world's up plus its pitch's |

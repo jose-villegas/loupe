@@ -144,19 +144,17 @@ names_width() {
 // not, so the Timeline and Curves, tabs of one dock, put a second on the same
 // pixel. Its seconds are kept, unless none were set or they fall outside
 // [0, duration_s], then the whole timeline.
-TimeAxis&
+TimeAxis
 place_axis(TimelineEdit& edit, float duration_s) {
     const float end = std::max(duration_s, editor::TIME_STEP_S);
-    TimeAxis& axis = edit.axis ? *edit.axis : edit.axis.emplace(TimeAxis{.lo_s = 0.0F, .hi_s = end});
-    if (axis.hi_s <= axis.lo_s || axis.lo_s < 0.0F || axis.hi_s > end) {
-        axis.lo_s = 0.0F;
-        axis.hi_s = end;
+    if (edit.hi_s <= edit.lo_s || edit.lo_s < 0.0F || edit.hi_s > end) {
+        edit.lo_s = 0.0F;
+        edit.hi_s = end;
     }
     const ImGuiStyle& style = ImGui::GetStyle();
     const float right = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - style.WindowPadding.x - style.ScrollbarSize;
-    axis.x0 = ImGui::GetCursorScreenPos().x + names_width();
-    axis.x1 = std::max(right, axis.x0 + 1.0F);
-    return axis;
+    const float left = ImGui::GetCursorScreenPos().x + names_width();
+    return {.x0 = left, .x1 = std::max(right, left + 1.0F), .lo_s = edit.lo_s, .hi_s = edit.hi_s};
 }
 
 // The ruler: a labelled tick every step that keeps them MIN_TICK_PX apart, a
@@ -418,9 +416,10 @@ class KeyCurves final : public ImCurveEdit::Delegate {
 };
 
 // The track's curve as autana samples it, the selected key's handle lines
-// and the playhead; where it drew the selected key, none when there is none, over the graph ImCurveEdit drew at `origin` with `size` and `curves`' range.
-std::optional<float>
-draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s) {
+// and the playhead, over the graph ImCurveEdit drew at `origin` with `size`
+// and `curves`' range; where it drew the key and the playhead into `drawn`.
+void
+draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s, CurvesDrawn& drawn) {
     const Track& track = curves.track();
     const ImVec2 min = curves.GetMin();
     const ImVec2 max = curves.GetMax();
@@ -459,10 +458,10 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s) {
         }
     }
     draw_list->PopClipRect();
-    if (curves.key() >= track.keys.size()) {
-        return std::nullopt;
+    drawn.playhead_x = screen(playhead_s * MS_PER_S, min.y).x;
+    if (curves.key() < track.keys.size()) {
+        drawn.key_x = screen(track.keys[curves.key()].t * MS_PER_S, min.y).x;
     }
-    return screen(track.keys[curves.key()].t * MS_PER_S, min.y).x;
 }
 
 // The selected key's index, time and value fields, and its tangents for a
@@ -684,8 +683,8 @@ draw_track_rows(Editor& editor, Frames& frames, const std::optional<Frames::Dire
     const size_t count = editor.timeline.drag.shown(editor.work, edit.director).size();
     const float duration_s = clock ? static_cast<float>(clock->duration_ms) / MS_PER_S : 0.0F;
     const ImVec2 origin = ImGui::GetCursorScreenPos();
-    TimeAxis& view = place_axis(edit, duration_s);
-    const TimeAxis axis = view;
+    const TimeAxis axis = place_axis(edit, duration_s);
+    edit.drawn.axis = axis;
     const float height = ImGui::GetFrameHeight();
     ImGui::TextDisabled("s");
     ImGui::SetCursorScreenPos(origin);
@@ -704,30 +703,31 @@ draw_track_rows(Editor& editor, Frames& frames, const std::optional<Frames::Dire
         edit.drawn.playhead_x = x;
     }
     ImGui::SetCursorScreenPos({axis.x0, bottom + ImGui::GetStyle().ItemSpacing.y});
-    ImZoomSlider::ImZoomSlider(0.0F, std::max(duration_s, editor::TIME_STEP_S), view.lo_s, view.hi_s);
+    ImZoomSlider::ImZoomSlider(0.0F, std::max(duration_s, editor::TIME_STEP_S), edit.lo_s, edit.hi_s);
 }
 
-// What this frame drew into `seen`, read back through the ruler from where
+// What this frame drew into `seen`, read back through its panel's ruler from where
 // it was drawn rather than from the times it was drawn for.
 void
 observe_drawn(const TimelineEdit& edit, Observed& seen) {
-    if (!edit.axis) {
-        return;
-    }
     const TimelineDrawn& drawn = edit.drawn;
+    const auto ms = [](const TimeAxis& axis, float x) { return static_cast<double>(axis.t(x) * MS_PER_S); };
     if (drawn.playhead_x) {
-        seen.playhead_ms = static_cast<double>(edit.axis->t(*drawn.playhead_x) * MS_PER_S);
+        seen.playhead_ms = ms(drawn.axis, *drawn.playhead_x);
     }
     for (const float x : drawn.key_x) {
-        seen.key_marks_ms.push_back(static_cast<double>(edit.axis->t(x) * MS_PER_S));
+        seen.key_marks_ms.push_back(ms(drawn.axis, x));
     }
     for (const DrawnBlock& block : drawn.blocks) {
-        seen.block_marks_ms.push_back(static_cast<double>(edit.axis->t(block.x0) * MS_PER_S));
-        seen.block_marks_ms.push_back(static_cast<double>(edit.axis->t(block.x1) * MS_PER_S));
+        seen.block_marks_ms.push_back(ms(drawn.axis, block.x0));
+        seen.block_marks_ms.push_back(ms(drawn.axis, block.x1));
         seen.block_clips.push_back(block.clip);
     }
-    if (drawn.curve_key_x) {
-        seen.curve_key_ms = static_cast<double>(edit.axis->t(*drawn.curve_key_x) * MS_PER_S);
+    if (drawn.curves.key_x) {
+        seen.curve_key_ms = ms(drawn.curves.axis, *drawn.curves.key_x);
+    }
+    if (drawn.curves.playhead_x) {
+        seen.curve_playhead_ms = ms(drawn.curves.axis, *drawn.curves.playhead_x);
     }
 }
 
@@ -835,7 +835,7 @@ draw_timeline(Editor& editor, Frames& frames) {
 
 void
 draw_curves(Editor& editor, Frames& frames) {
-    editor.timeline.drawn.curve_key_x.reset();
+    editor.timeline.drawn.curves = {};
     const editor::Timeline* timeline = shown_timeline(editor);
     if (timeline == nullptr) {
         return;
@@ -859,6 +859,7 @@ draw_curves(Editor& editor, Frames& frames) {
     const std::optional<Frames::DirectorClock> clock = frames.director_clock(editor.timeline.director);
     const float duration_s = clock ? static_cast<float>(clock->duration_ms) / MS_PER_S : 0.0F;
     const TimeAxis axis = place_axis(editor.timeline, duration_s);
+    editor.timeline.drawn.curves.axis = axis;
     if (track.is_blocks()) {
         draw_blocks(axis, track, tracks);
         return;
@@ -887,7 +888,7 @@ draw_curves(Editor& editor, Frames& frames) {
     const ImVec2 origin(axis.x0, ImGui::GetCursorScreenPos().y);
     ImGui::SetCursorScreenPos(origin);
     ImCurveEdit::Edit(curves, size, ImGui::GetID("graph"));
-    editor.timeline.drawn.curve_key_x = draw_curve(curves, origin, size, editor.timeline.time_s);
+    draw_curve(curves, origin, size, editor.timeline.time_s, editor.timeline.drawn.curves);
     if (position) {
         draw_speed_match(axis, curves.track(), nullptr);
     }

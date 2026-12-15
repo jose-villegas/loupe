@@ -307,7 +307,8 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
                              {"key_marks_ms", observed.key_marks_ms},
                              {"block_marks_ms", observed.block_marks_ms},
                              {"block_clips", observed.block_clips},
-                             {"curve_key_ms", known(observed.curve_key_ms)}};
+                             {"curve_key_ms", known(observed.curve_key_ms)},
+                             {"curve_playhead_ms", known(observed.curve_playhead_ms)}};
     add_motion(observed, motion, fields);
     return fields;
 }

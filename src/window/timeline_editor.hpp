@@ -46,14 +46,21 @@ struct DrawnBlock {
     std::string clip;
 };
 
+// What Curves drew: the picked key and the playhead, on its axis.
+struct CurvesDrawn {
+    TimeAxis axis;
+    std::optional<float> key_x, playhead_x;
+};
+
 // What this frame drew, for the observer to read back: the Timeline's
 // playhead and the selected track's diamonds and clip blocks (those inside
-// the view), and where Curves drew the picked key.
+// the view), on its axis, and Curves' marks.
 struct TimelineDrawn {
+    TimeAxis axis;
     std::optional<float> playhead_x;
     std::vector<float> key_x;
     std::vector<DrawnBlock> blocks;
-    std::optional<float> curve_key_x;
+    CurvesDrawn curves;
 
     // Before the Timeline draws, or when it is hidden: none of its marks.
     void
@@ -68,9 +75,8 @@ struct TimelineDrawn {
 // (Track::name()) and key, the time field, the edit under way, the tracks the
 // engine was last given for each director (a pack's own at open), the last
 // refusal of trck or set_tracks, shown until an edit plays, the keys files
-// found track form, which the path editor leaves to the Timeline, the time
-// axis both panels draw on (all of it until zoomed, placed by the panel drawn
-// last), and what this frame drew.
+// found track form, which the path editor leaves to the Timeline, the seconds
+// both panels show (the whole timeline until zoomed), and what this frame drew.
 struct TimelineEdit {
     std::string director, track;
     int key = 0;
@@ -80,7 +86,7 @@ struct TimelineEdit {
     std::map<std::string, std::vector<editor::Track>> sent;
     std::string error;
     std::set<std::filesystem::path> track_files;
-    std::optional<TimeAxis> axis;
+    float lo_s = 0.0F, hi_s = 0.0F;
     TimelineDrawn drawn;
 };
 

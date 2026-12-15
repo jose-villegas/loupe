@@ -13,6 +13,8 @@
   loupe.open: ${SCENE}
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
   check: [{loupe.refusal: ~, eq: ""}]
+- name: The Timeline in front of the tabs, before any click
+  loupe.wait: {until: [{loupe.playhead_ms: ~, eq: 0}], timeout_s: 5}
 - name: The prop's position track
   loupe.click: //Timeline/prop.position
   check: [{loupe.track: ~, eq: prop.position}, {loupe.track_keys: ~, eq: 3}]
@@ -38,3 +40,10 @@
   - {loupe.director_ms: ~, near: [1500, 0.01]}
   - {loupe.playhead_ms: ~, near: [1500, 0.01]}
   - {loupe.director_playing: ~, eq: false}
+- name: Played with Curves in front, whose playhead follows
+  loupe.input: {ref: //Timeline/Time, value: "0"}
+- loupe.click: //Timeline/Play
+- loupe.click: //Frame debugger
+- loupe.click: //Frame debugger/play
+- loupe.click: //Curves
+- loupe.wait: {until: [{loupe.curve_playhead_ms: ~, ge: 2000}], timeout_s: 60}
