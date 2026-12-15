@@ -494,9 +494,10 @@ draw_key_fields(Editor& editor, Track track) {
 }
 
 // The Timeline's seconds placed in the current window, asked at a line's
-// start: at the Timeline's x0..x1 while those lie inside the window's content
-// (the default layout, so a key sits under its diamond), else across its own
-// content right of the names column. None before the Timeline placed its axis.
+// start: on the Timeline's own pixels while its x0 lies inside the window's
+// content (the default layout, so a key sits under its diamond), cut where the
+// window ends; else across its own content right of the names column. None
+// before the Timeline placed its axis.
 std::optional<TimeAxis>
 placed_here(const TimelineEdit& edit) {
     if (!edit.axis) {
@@ -505,10 +506,16 @@ placed_here(const TimelineEdit& edit) {
     const float lo = ImGui::GetCursorScreenPos().x;
     const float hi = lo + ImGui::GetContentRegionAvail().x;
     TimeAxis axis = *edit.axis;
-    if (axis.x0 <= lo + ImGui::GetFontSize() || axis.x1 > hi + 1.0F) {
-        axis.x0 = lo + names_width();
-        axis.x1 = std::max(hi, axis.x0 + 1.0F);
+    if (axis.x0 > lo + ImGui::GetFontSize() && axis.x0 + 1.0F < hi) {
+        // The Timeline's own pixels a second, cut where this window ends (a scrollbar one has and not the other).
+        if (axis.x1 > hi) {
+            axis.hi_s = axis.t(hi);
+            axis.x1 = hi;
+        }
+        return axis;
     }
+    axis.x0 = lo + names_width();
+    axis.x1 = std::max(hi, axis.x0 + 1.0F);
     return axis;
 }
 

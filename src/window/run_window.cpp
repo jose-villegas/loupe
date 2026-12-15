@@ -79,8 +79,10 @@ constexpr float DEBUGGER_SHARE = 0.16F;
 // window's height, across its width, and Curves' of that, under the Timeline.
 constexpr float ANIMATION_SHARE = 0.5F;
 constexpr float CURVES_SHARE = 0.55F;
-// The most of the dock's height the frame debugger grows to, fitting its rows.
+// The most of its parent's height the frame debugger, and the Timeline over
+// Curves, grow to, fitting their rows.
 constexpr float DEBUGGER_MAX_SHARE = 0.5F;
+constexpr float TIMELINE_MAX_SHARE = 0.6F;
 // A height within this of another is the same: rounding, not a resize.
 constexpr float FIT_SLACK = 1.0F;
 // The outliner's line for a recording, which draws no scene file.
@@ -253,6 +255,8 @@ struct Shown {
     // The frame debugger's docked height as last fitted to its rows; none
     // once the person sized it, so it is theirs from then on.
     std::optional<float> debugger_fitted = 0.0F;
+    // The Timeline's, likewise.
+    std::optional<float> timeline_fitted = 0.0F;
     // A live stream's pace; when the bytes last taken began to arrive; when it opened.
     LiveMeter meter;
     std::chrono::steady_clock::time_point arrived, opened_at = std::chrono::steady_clock::now();
@@ -276,6 +280,34 @@ struct Asked {
     bool observe = false;
 };
 
+// Grows the current window's dock until its rows show with no scrolling,
+// `needed` tall, as rows come (the frame debugger's refusal or end, the
+// Timeline's tracks); call inside the window. Never past `max_share` of its
+// parent, and never once the person has sized it: a height other than the one
+// last fitted is theirs. Read from the size the dock keeps (SizeRef), which a
+// splitter drag sets and a smaller or minimised window only clamps around.
+void
+fit_dock(std::optional<float>& fitted, float needed, float max_share) {
+    ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID());
+    if (!fitted || node == nullptr || node->ParentNode == nullptr) {
+        return;
+    }
+    if (*fitted > 0.0F && std::abs(node->SizeRef.y - *fitted) > FIT_SLACK) {
+        fitted.reset();
+        return;
+    }
+    // The node holds the window and its tab bar above it.
+    const float wanted =
+        std::min(needed + (node->Size.y - ImGui::GetWindowHeight()), node->ParentNode->Size.y * max_share);
+    if (wanted > node->Size.y + FIT_SLACK) {
+        ImGui::DockBuilderSetNodeSize(node->ID, {node->Size.x, wanted});
+        node->WantLockSizeOnce = true;
+        fitted = wanted;
+    } else {
+        fitted = node->SizeRef.y;
+    }
+}
+
 // The Timeline and Curves panels over the shown scene's editor, when it has a
 // track-form timeline: their docks hide otherwise.
 void
@@ -287,6 +319,7 @@ draw_timeline_panels(Shown& shown) {
     window::TimelineDrawn& drawn = shown.editor->timeline.drawn;
     if (ImGui::Begin(window::TIMELINE.title.data())) {
         window::draw_timeline(*shown.editor, *shown.frames);
+        fit_dock(shown.timeline_fitted, window::content_height(), TIMELINE_MAX_SHARE);
     } else {
         drawn.forget_timeline();
     }
@@ -409,34 +442,6 @@ place_console(ImGuiID viewport_node) {
     const ImGuiID console = ImGui::DockBuilderSplitNode(viewport, ImGuiDir_Down, CONSOLE_SHARE, nullptr, &viewport);
     ImGui::DockBuilderDockWindow(window::CONSOLE.title.data(), console);
     ImGui::DockBuilderFinish(viewport_node);
-}
-
-// Grows the frame debugger's dock until its rows show with no scrolling,
-// `needed` tall, as rows come (a refusal, an end); call inside its window.
-// Never past DEBUGGER_MAX_SHARE of the dock, and never once the person has
-// sized it: a height other than the one last fitted is theirs. Read from the
-// size the dock keeps (SizeRef), which a splitter drag sets and a smaller or
-// minimised window only clamps around.
-void
-fit_debugger(std::optional<float>& fitted, float needed) {
-    ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID());
-    if (!fitted || node == nullptr || node->ParentNode == nullptr) {
-        return;
-    }
-    if (*fitted > 0.0F && std::abs(node->SizeRef.y - *fitted) > FIT_SLACK) {
-        fitted.reset();
-        return;
-    }
-    // The node holds the window and its tab bar above it.
-    const float wanted =
-        std::min(needed + (node->Size.y - ImGui::GetWindowHeight()), node->ParentNode->Size.y * DEBUGGER_MAX_SHARE);
-    if (wanted > node->Size.y + FIT_SLACK) {
-        ImGui::DockBuilderSetNodeSize(node->ID, {node->Size.x, wanted});
-        node->WantLockSizeOnce = true;
-        fitted = wanted;
-    } else {
-        fitted = node->SizeRef.y;
-    }
 }
 
 // Record turns saving on, into a new file under <config>/recordings, or off.
@@ -1076,7 +1081,7 @@ Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& stat
                                           .saving = shown_->saver.state(),
                                           .what = screen_what(*shown_, status)},
                                          shown_->controls, shown_->observer, shown_->timeline, &asked.view);
-            fit_debugger(shown_->debugger_fitted, window::content_height());
+            fit_dock(shown_->debugger_fitted, window::content_height(), DEBUGGER_MAX_SHARE);
         } else {
             back = ImGui::Button("Scenes");
         }
