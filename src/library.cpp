@@ -99,12 +99,25 @@ firmware_dir(const Folders& folders) {
     return folders.exe_dir / LOUPE_FIRMWARE_DIR;
 }
 
-fs::path
+std::optional<ScenePack>
 sample_for(const Folders& folders, const fs::path& scene) {
     const std::string id = scene_id(scene);
+    if (id.empty()) {
+        return std::nullopt;
+    }
     std::error_code error;
-    const fs::path sample = samples_dir(folders) / (id + std::string(PACK_SUFFIX));
-    return !id.empty() && fs::is_regular_file(sample, error) ? sample : fs::path();
+    const auto installed = [&](std::string name, std::string loaded_as) -> std::optional<ScenePack> {
+        ScenePack pack{.folder = samples_dir(folders), .name = std::move(name), .id = std::move(loaded_as)};
+        return fs::is_regular_file(pack_file(pack), error) ? std::optional(std::move(pack)) : std::nullopt;
+    };
+    for (const fs::directory_entry& entry : fs::directory_iterator(scene.parent_path(), error)) {
+        const std::string file = utf8(entry.path().filename());
+        if (file.ends_with(FOLDER_PACK_SUFFIX)) {
+            const std::string name = file.substr(0, file.size() - FOLDER_PACK_SUFFIX.size());
+            return installed(name, name == id ? id : name + "/" + id);
+        }
+    }
+    return installed(id, id);
 }
 
 Library

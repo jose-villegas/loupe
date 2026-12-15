@@ -67,10 +67,10 @@ std::map<std::string, fs::path> pythons;
 // `program` with `args` after it, its output into `log`.
 bool
 run(const fs::path& program, const std::vector<std::string>& args, const fs::path& log,
-    const std::stop_token& stop = {}) {
+    const std::stop_token& stop = {}, int* exit_code = nullptr) {
     std::vector<std::string> line = {utf8(program)};
     line.insert(line.end(), args.begin(), args.end());
-    return run_logged(line, log, stop);
+    return run_logged(line, log, stop, exit_code);
 }
 
 // `log`'s text without the line ends it closes with.
@@ -251,6 +251,22 @@ stale_formats(const fs::path& tools, const fs::path& folder) {
     return checkout_named(tools, folder) + " writes packs in formats this Loupe does not read:" + rows + "\n" + get;
 }
 
+// What build_pack.py exits with when it refuses a file it was given: one
+// written for another autana's settings, or broken by an edit. It cannot tell
+// which, so neither does the line.
+constexpr int BUILD_PACK_REFUSED = 3;
+
+// The refusal of `build`'s files for `reason`, what build_pack.py printed.
+std::string
+refused_files(const PackBuild& build, const std::string& reason) {
+    const std::string tools = packages::is_bundled(build.checkout)
+                                  ? std::string("this Loupe's autana (") + LOUPE_AUTANA_COMMIT + ")"
+                                  : checkout_named(build.checkout, build.folder);
+    return std::format("The files of {} are not in the form {} reads. They are from another version of autana, or an "
+                       "edit broke them:\n{}",
+                       build.scene.empty() ? "its firmware" : utf8(build.scene.filename()), tools, reason);
+}
+
 } // namespace
 
 FormatVersions
@@ -372,7 +388,7 @@ pack_cache() {
 }
 
 bool
-build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop) {
+build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop, bool* files_refused) {
     if (!unpacked(build.checkout, why, stop)) {
         return false;
     }
@@ -395,8 +411,13 @@ build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop
     if (!build.scene.empty()) {
         line.push_back(utf8(build.scene));
     }
-    if (!run(python_for(build.checkout), line, log, stop)) {
-        *why = "build_pack.py failed:\n" + read_text(log);
+    int exit_code = 0;
+    if (!run(python_for(build.checkout), line, log, stop, &exit_code)) {
+        const bool refused = exit_code == BUILD_PACK_REFUSED;
+        *why = refused ? refused_files(build, read_trimmed(log)) : "build_pack.py failed:\n" + read_text(log);
+        if (files_refused != nullptr) {
+            *files_refused = refused;
+        }
         return false;
     }
     return true;

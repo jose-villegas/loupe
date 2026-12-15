@@ -150,8 +150,12 @@ argv_of(const std::vector<std::string>& args) {
 }
 
 bool
-run_logged(const std::vector<std::string>& args, const fs::path& log, const std::stop_token& stop) {
+run_logged(const std::vector<std::string>& args, const fs::path& log, const std::stop_token& stop, int* exit_code) {
     const auto began = std::chrono::steady_clock::now();
+    int code = -1;
+    // NOLINTNEXTLINE(misc-const-correctness): set where the program ends, below.
+    int& ended = exit_code != nullptr ? *exit_code : code;
+    ended = -1;
 #if defined(_WIN32)
     SECURITY_ATTRIBUTES inherit = {sizeof inherit, nullptr, TRUE};
     const HANDLE file = CreateFileA(utf8(log).c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS,
@@ -173,7 +177,9 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
                 output.poll();
             }
         }
-        GetExitCodeProcess(process->hProcess, &status);
+        if (GetExitCodeProcess(process->hProcess, &status) != 0 && !stop.stop_requested()) {
+            ended = static_cast<int>(status);
+        }
         CloseHandle(process->hProcess);
     }
     CloseHandle(file);
@@ -205,7 +211,10 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
         std::this_thread::sleep_for(STOP_POLL);
     }
     output.poll(true);
-    return timed(args, began, waited == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    if (waited == pid && WIFEXITED(status)) {
+        ended = WEXITSTATUS(status);
+    }
+    return timed(args, began, ended == 0);
 #endif
 }
 

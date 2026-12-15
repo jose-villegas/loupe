@@ -83,6 +83,11 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `project_checkout` | the checkout the open project's tools run from: `bundled`, or its folder's name; empty with no project |
 | `tool_checkout` | the folder the tools run from: the bundled autana's, `PACKAGE@COMMIT` in the package cache, or the project's checkout |
 | `packages_use` | what Packages' selected row offers the open project: `use` (Use for this project), `in use`, or empty for the bundled copy or no project |
+| `project_file` | the open project's `loupe.project.toml`; empty with none, or one kept in memory |
+| `demos` | what became of a demo project as it opened: `current`, `refreshed`, `edited` or `failed`; empty for another project |
+| `demos_edited` | for `edited`, the files that were, by path under the project |
+| `ready_made` | whether the open scene's pack is the one this Loupe ships, not one built |
+| `eye` | where the camera the shown frame drew through stands, `[x, y, z]` |
 | `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |
 | `unsaved` | whether the open scene's editor holds changes not saved |
 | `opening` | whether a scene's pack is building for it to open |
@@ -190,6 +195,22 @@ open.
 ```bash
 cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -DGIT=git -DOUT=build/packages -P tests/stories/packages/run.cmake
 ```
+
+## The demo project
+
+`tests/stories/demos/run.cmake` lays a copy of the storyboard out as the
+downloads are, with no autana clone in reach, and ctest's `demo_project` runs
+it:
+
+| Recipe | Steps |
+|---|---|
+| `copy.yaml`, `open.yaml` | Open demo project copies the demos; each opens on its ready-made pack, plays and closes. The copy then holds git's own bytes, and lists no edit |
+| `bistro.yaml` | copies, opens Bistro, moves its camera path's first key, saves, closes and opens the project again: the camera starts at the moved key |
+| `capybara.yaml` | moves the capybara, saves and opens the scene again |
+| `refreshed.yaml` | a copy of older demos is refreshed as it opens |
+| `edited.yaml` | one edited since is left alone, and Open a fresh copy puts another beside it |
+| `older.yaml` | a project whose scene has a setting this autana does not know is refused in plain words, with Open demo project under it |
+| `no_python.yaml` | with `-DLOUPE_PINNED_TOOLS=OFF`, on an empty `PATH`: an unedited demo opens, an edited one names the Python missing |
 
 ## A board's live view
 

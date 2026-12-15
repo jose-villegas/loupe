@@ -11,6 +11,36 @@ build/default/loupe path/to/loupe.project.toml
 ![The demo project with Sponza open: the Project panel under the Outliner, the
 tour selected](../shots/project.png)
 
+## The demo project
+
+autana's demo scenes come with Loupe, to open, edit and save. On the start
+panel, **Open demo project** copies them to a folder you pick
+([Demo project](../reference/windows/Demo-Project.md)) and opens that as a
+project. It names no `autana`, so Loupe's own tools build it.
+
+| Doing | Takes |
+|---|---|
+| opening a demo nobody edited | a moment: Loupe ships its pack ready-made, and needs no Python |
+| saving an edit, or opening a demo after one | [Python](../render/Render-a-Scene.md) on `PATH`, and for the large scenes up to about a minute to build the pack again; the first time, Loupe also downloads the scene's bakes |
+
+What can be changed depends on the object. Bistro's street is baked, so it
+stays where it is, but its camera's path can be edited; the capybara can be
+moved. The [Inspector](../reference/windows/Inspector.md) says why an object
+is locked.
+
+![Bistro open in the demo project, its street locked in the Inspector](../shots/demo-bistro.png)
+
+A newer Loupe can carry newer demos. When it opens a copy made by an older one:
+
+| The copy | Becomes |
+|---|---|
+| not edited | this Loupe's demos, in the same folder |
+| edited, or with files added or removed | left as it is. The Viewport names the edited files, and **Open a fresh copy** puts the new demos beside it |
+| in use by another program | left as it is, with the reason and the same button |
+
+Loupe tells an edit by each file's content, against the list in the copy's
+`.loupe-demos`. Opening, playing and closing a demo changes none of its files.
+
 ## Make a project
 
 Write a `loupe.project.toml` beside or above the assets; its keys are in

@@ -27,6 +27,12 @@ struct Observed {
     // The folder the tools run from (tool_checkout()), with no project too.
     std::string tool_checkout;
     std::string packages_use; // what the selected row offers the project: "use", "in use" or nothing
+    // The open project's file, and, for a demo project, what became of it as
+    // it opened: current, refreshed, edited or failed, with the edited files.
+    std::string project_file, demos;
+    std::vector<std::string> demos_edited;
+    // Whether the open scene's pack is the ready-made one this Loupe ships; false for one built, or for no scene.
+    bool ready_made = false;
     // The scenes this window has opened, and whether the open one's editor holds unsaved changes.
     int scene_opens = 0;
     bool unsaved = false;

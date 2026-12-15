@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -61,12 +62,17 @@ main(int argc, char** argv) {
     ok &= check(found.samples.size() == 2 && fs::equivalent(found.samples[0], first)
                     && fs::equivalent(found.samples[1], second),
                 "samples, by name, packs only");
-    // The sample a scene file falls back on in the window: its id's pack, when installed.
-    ok &= check(fs::equivalent(loupe::sample_for(folders, out / "elsewhere" / "a.scene.toml"), first),
-                "a scene file's sample: the pack of its id");
-    ok &= check(fs::equivalent(loupe::sample_for(folders, out / "b.apak"), second), "a pack's sample too");
-    ok &= check(loupe::sample_for(folders, out / "c.scene.toml").empty(), "none when no sample has its id");
-    ok &= check(loupe::sample_for(folders, out / "notes.txt").empty(), "none for a file that is no scene");
+    // The ready-made pack of a scene file: its own, or its folder's NAME.pack.toml's, when installed.
+    const auto sample = [&](const fs::path& scene, const fs::path& pack, const std::string& id) {
+        const std::optional<loupe::ScenePack> made = loupe::sample_for(folders, scene);
+        return made && fs::equivalent(loupe::pack_file(*made), pack) && made->id == id;
+    };
+    touch(out / "herds" / "b.pack.toml");
+    ok &= check(sample(out / "elsewhere" / "a.scene.toml", first, "a"), "a scene's own pack");
+    ok &= check(sample(out / "herds" / "b.scene.toml", second, "b"), "a folder pack's scene of its name");
+    ok &= check(sample(out / "herds" / "c.scene.toml", second, "b/c"), "another scene of the folder pack");
+    ok &= check(!loupe::sample_for(folders, out / "c.scene.toml"), "none when none is installed");
+    ok &= check(!loupe::sample_for(folders, out / "notes.txt"), "none for a file that is no scene");
     // s2, s1, then s10 down to s4: s0 fell off the end, s3 is gone, and s1 and s2 moved up.
     std::vector<fs::path> expected = {scenes[2], scenes[1]};
     for (size_t i = loupe::RECENT_KEPT; i >= 4; i--) {

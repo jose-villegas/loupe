@@ -21,6 +21,7 @@ namespace loupe::packages {
 namespace {
 
 constexpr const char AUTANA[] = "autana";
+constexpr const char DEMOS[] = "autana-demos";
 // The last file written into an unpacking, before it is renamed into place:
 // the SHA-256 of the archive it came from.
 constexpr const char DONE[] = "done";
@@ -74,6 +75,11 @@ unpack(const fs::path& archive, const fs::path& into, const std::string& sha, st
 Version
 bundled() {
     return {.package = AUTANA, .commit = LOUPE_AUTANA_COMMIT};
+}
+
+Version
+bundled_demos() {
+    return {.package = DEMOS, .commit = LOUPE_AUTANA_COMMIT};
 }
 
 fs::path

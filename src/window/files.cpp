@@ -89,6 +89,7 @@ browse(SDL_Window* window, Dialog dialog, const std::filesystem::path& at) {
         case Dialog::SaveProject:
             SDL_ShowSaveFileDialog(on_picked, userdata, window, &project_filter(), 1, start);
             break;
+        case Dialog::DemoFolder: SDL_ShowOpenFolderDialog(on_picked, userdata, window, start, false); break;
     }
 }
 

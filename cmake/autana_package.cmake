@@ -1,6 +1,7 @@
 # The autana Loupe carries, written into ${CMAKE_BINARY_DIR}/carried as
 # autana-<commit>.tar.gz by its own build_pack.py --export
-# (the files its tools read, which run unpacked with no git) on every build:
+# (the files its tools read, which run unpacked with no git), and its demo
+# scenes beside it as autana-demos-<commit>.tar.gz, on every build:
 # cmake/write_autana_package.cmake names it for the pin's commit as it stands
 # then. cmake/package.cmake installs it; src/packages/cache.cpp finds it
 # there, or here in a build that was never installed.

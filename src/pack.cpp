@@ -41,7 +41,7 @@ stem_before(const fs::path& path, std::string_view suffix) {
 // Builds `scene_toml`'s pack `id` with `checkout`'s tool, one cache folder per scene file.
 std::optional<ScenePack>
 built_pack(const fs::path& scene_toml, const std::string& id, const fs::path& checkout, std::string* why,
-           const std::stop_token& stop) {
+           const std::stop_token& stop, bool* files_refused) {
     std::error_code error;
     const fs::path scene = fs::canonical(scene_toml, error);
     if (error) {
@@ -50,7 +50,7 @@ built_pack(const fs::path& scene_toml, const std::string& id, const fs::path& ch
     }
     // One cache folder per scene file and checkout building it, wherever two scenes share a name.
     const fs::path folder = pack_cache() / (id + "-" + path_tag(utf8(scene) + '\n' + utf8(checkout)));
-    return build_scene_pack({.checkout = checkout, .scene = scene, .folder = folder}, id, why, stop);
+    return build_scene_pack({.checkout = checkout, .scene = scene, .folder = folder}, id, why, stop, files_refused);
 }
 
 } // namespace
@@ -61,8 +61,9 @@ pack_file(const ScenePack& pack) {
 }
 
 std::optional<ScenePack>
-build_scene_pack(const PackBuild& build, const std::string& id, std::string* why, const std::stop_token& stop) {
-    if (!build_pack(build, why, stop)) {
+build_scene_pack(const PackBuild& build, const std::string& id, std::string* why, const std::stop_token& stop,
+                 bool* files_refused) {
+    if (!build_pack(build, why, stop, files_refused)) {
         return std::nullopt;
     }
     std::error_code error;
@@ -88,7 +89,8 @@ scene_id(const fs::path& file) {
 }
 
 std::optional<ScenePack>
-resolve_scene(const fs::path& path, const fs::path& checkout, std::string* why, const std::stop_token& stop) {
+resolve_scene(const fs::path& path, const fs::path& checkout, std::string* why, const std::stop_token& stop,
+              bool* files_refused) {
     if (const std::string id = stem_before(path, PACK_SUFFIX); !id.empty()) {
         std::error_code error;
         const fs::path pack = fs::canonical(path, error);
@@ -107,7 +109,7 @@ resolve_scene(const fs::path& path, const fs::path& checkout, std::string* why, 
         *why = std::move(missing);
         return std::nullopt;
     }
-    return built_pack(path, id, checkout, why, stop);
+    return built_pack(path, id, checkout, why, stop, files_refused);
 }
 
 std::optional<fs::path>

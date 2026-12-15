@@ -1,7 +1,8 @@
 # Opens the window on SCENE, a .scene.toml, with nothing on PATH, from a copy
-# of LOUPE laid out as the downloads are, its sample SAMPLE in SAMPLES (beside
-# it, relative): the pack tool is missing, so the window says so and opens the
-# sample instead, drawing TICKS ticks offscreen (offscreen.cmake).
+# of LOUPE laid out as the downloads are, its ready-made pack SAMPLE in SAMPLES
+# (beside it, relative): SCENE is as Loupe ships it, so the window opens that
+# pack, drawing TICKS ticks offscreen (offscreen.cmake). EDITED, a copy of
+# SCENE's folder with a change in it, must be built, and is refused for the Python missing.
 include("${CMAKE_CURRENT_LIST_DIR}/offscreen.cmake")
 file(REMOVE_RECURSE "${OUT}")
 draw_offscreen("${OUT}/data" TRUE)
@@ -16,10 +17,19 @@ message("${out}")
 if(NOT status EQUAL 0)
     message(FATAL_ERROR "loupe ${SCENE} --ticks ${TICKS} on an empty PATH: exit ${status}")
 endif()
-if(NOT out MATCHES "Python [0-9.]+ or newer on PATH")
-    message(FATAL_ERROR "loupe ${SCENE} did not say what it misses")
+if(NOT out MATCHES "opening its ready-made pack")
+    message(FATAL_ERROR "loupe ${SCENE} did not open its ready-made pack ${sample}")
 endif()
-if(NOT out MATCHES "opened the sample [^\n]*${sample} instead")
-    message(FATAL_ERROR "loupe ${SCENE} did not open the sample ${sample} in its place")
+get_filename_component(folder "${SCENE}" DIRECTORY)
+get_filename_component(scene "${SCENE}" NAME)
+get_filename_component(demo "${folder}" NAME)
+file(COPY "${folder}" DESTINATION "${OUT}/edited")
+file(APPEND "${OUT}/edited/${demo}/${scene}" "# an edit\n")
+execute_process(COMMAND "${OUT}/bin/${name}" "${OUT}/edited/${demo}/${scene}" --ticks "${TICKS}"
+                RESULT_VARIABLE status OUTPUT_VARIABLE edited ERROR_VARIABLE edited)
+message("${edited}")
+if(status EQUAL 0 OR NOT edited MATCHES "Python [0-9.]+ or newer on PATH")
+    message(FATAL_ERROR "loupe on the edited ${scene}: exit ${status}, and it must name the Python missing")
 endif()
+fail_on_validation("${edited}")
 fail_on_validation("${out}")

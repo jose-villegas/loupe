@@ -286,14 +286,19 @@ draw_start(const Library& library, const std::string& refusal, bool packages, St
     start.browse = ImGui::Button(labeled(icon::OPEN, "Open...").data());
     ImGui::SameLine();
     start.browse_project = ImGui::Button(labeled(PROJECT.icon, "Open Project...").data());
+    ImGui::SameLine();
+    start.demos = ImGui::Button(titled(icon::DEMOS, "Open demo project").data());
     if (!refusal.empty()) {
         ImGui::TextWrapped("%s", refusal.c_str());
         start.packages = packages && ImGui::Button(titled(PACKAGES.icon, "Open Packages").data());
     }
     using Labelled = std::pair<std::string, std::filesystem::path>;
     scene_list(
-        "Samples", library.samples,
+        "Samples (view only)", library.samples,
         [](const std::filesystem::path& scene) { return Labelled{utf8(scene.stem()), scene}; }, start);
+    if (!library.samples.empty()) {
+        hint("To edit one of these, open the demo project");
+    }
     scene_list(
         "Recent", library.recent, [](const std::filesystem::path& scene) { return Labelled{utf8(scene), scene}; },
         start);

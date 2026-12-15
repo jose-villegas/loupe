@@ -1,0 +1,18 @@
+# An object of a demo moved: the capybara of the demo project ${PROJECT},
+# saved, and the scene opened again, built from the edited file. run.cmake
+# reads the moved position from it.
+- name: The demo project
+  loupe.open: ["${PROJECT}"]
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.double_click: //Project/$$0/demo/capybara/capybara.scene.toml
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+  check: [{loupe.ready_made: ~, eq: true}]
+- name: The capybara moved
+  loupe.click: //Outliner/capybara
+- loupe.input: {ref: "//Inspector/position/$$0", value: "${EDITED_X}"}
+- loupe.key: ctrl+s
+  check: [{loupe.unsaved: ~, eq: false}]
+- name: Opened again
+  loupe.double_click: //Project/$$0/demo/capybara/capybara.scene.toml
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 600}
+  check: [{loupe.refusal: ~, eq: ""}, {loupe.ready_made: ~, eq: false}]

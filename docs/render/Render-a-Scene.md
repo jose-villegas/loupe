@@ -29,5 +29,5 @@ with, and keeps packs in `build/<preset>/packs`. A download, or a build with
 | the packs | `%LOCALAPPDATA%\autana\loupe\packs` on Windows, `$XDG_CACHE_HOME/autana/loupe/packs` (`~/.cache/autana/loupe/packs`) elsewhere: a folder per scene file and checkout, kept until you delete it |
 
 Where one is missing, Loupe says which and how to get it, and the scene does
-not open. The window then opens the download's sample of the same name, when
-it holds one, and the Console says so; the command line exits 1.
+not open; the command line exits 1. A demo scene nobody edited still opens in a
+download's window, on the pack it ships.

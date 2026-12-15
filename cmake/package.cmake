@@ -1,8 +1,10 @@
 # What `cpack` puts in a download. Windows: a portable zip, loupe.exe beside
-# scenes/, packages/ (the autana it carries) and LICENSE, and the same files in an installer (NSIS) that adds
-# shortcuts and opens .apak files in Loupe. Linux: a tarball in the prefix layout, bin/loupe and
-# share/ with its samples, packages, .desktop file and icon, to copy into ~/.local or
-# /usr/local or run where it lands. LOUPE_SAMPLES adds every autana demo scene's pack.
+# scenes/, packages/ (the autana and the demo scenes it carries) and LICENSE,
+# and the same files in an installer (NSIS) that adds shortcuts and opens .apak
+# files in Loupe. Linux: a tarball in the prefix layout, bin/loupe and share/
+# with its samples, packages, .desktop file and icon, to copy into ~/.local or
+# /usr/local or run where it lands. LOUPE_SAMPLES adds every autana demo
+# scene's pack.
 # A Main build's files are named main in place of the version, so the rolling
 # release's links stay the same from one push to the next.
 

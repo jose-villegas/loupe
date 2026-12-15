@@ -38,3 +38,9 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 
 Any other key is refused, and the message names it, as is a root or a checkout
 that is no folder.
+
+## A demo project's folder
+
+| File | Holds |
+|---|---|
+| `.loupe-demos` | beside `loupe.project.toml`: the autana commit its demos come from and each file's SHA-256, by which Loupe tells an edited copy ([the demo project](../editor/Projects.md#the-demo-project)) |
