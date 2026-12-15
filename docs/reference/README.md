@@ -9,7 +9,7 @@ something done and link here for the details.
 
 | Page | The window |
 |---|---|
-| [Start panel](windows/Start-Panel.md) | what the window shows without a project: samples, recent scenes and projects |
+| [Start panel](windows/Start-Panel.md) | what the window shows without a project: the demo project, recent projects and files |
 | [Demo project](windows/Demo-Project.md) | where a copy of autana's demo scenes goes |
 | [Viewport](windows/Viewport.md) | the frame, the handles on the selected object, a camera's path |
 | [Outliner](windows/Outliner.md) | the scene's objects by parent |

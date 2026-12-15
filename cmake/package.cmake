@@ -78,7 +78,7 @@ install(FILES LICENSE DESTINATION "${doc_dir}")
 if(LOUPE_LATIN_MODERN)
     install(FILES assets/fonts/GUST-FONT-LICENSE.txt DESTINATION "${doc_dir}")
 endif()
-# The start panel lists the samples where this installs them.
+# loupe finds the samples where this installs them (samples_dir(), src/library.hpp).
 file(RELATIVE_PATH samples_from_exe "/prefix/${bin_dir}" "/prefix/${scenes_dir}")
 # A live board's stream finds the firmware's packs where this installs them, stamped with their commit.
 file(RELATIVE_PATH firmware_from_exe "/prefix/${bin_dir}" "/prefix/${firmware_dir}")

@@ -1,5 +1,5 @@
-// The start panel's library: the sample packs in the folder they install to,
-// and a recent list that keeps the last RECENT_KEPT scenes opened, most
+// The start panel's library, and the samples in the folder they install to:
+// a recent list that keeps the last RECENT_KEPT scenes opened, most
 // recent first, each once, without the files gone since; none without a config
 // folder; and recent projects kept the same way.
 #include <cstdio>
@@ -42,7 +42,6 @@ main(int argc, char** argv) {
     const fs::path second = loupe::samples_dir(folders) / "b.apak";
     touch(second);
     touch(first);
-    touch(loupe::samples_dir(folders) / "notes.txt");
 
     // One more scene than the list keeps, opened in order, then the first two again.
     std::vector<fs::path> scenes;
@@ -59,9 +58,6 @@ main(int argc, char** argv) {
     fs::remove(scenes[3]);
 
     const loupe::Library found = loupe::library(folders);
-    ok &= check(found.samples.size() == 2 && fs::equivalent(found.samples[0], first)
-                    && fs::equivalent(found.samples[1], second),
-                "samples, by name, packs only");
     // The ready-made pack of a scene file: its own, or its folder's NAME.pack.toml's, when installed.
     const auto sample = [&](const std::string& scene, const fs::path& pack, const std::string& id) {
         const std::optional<loupe::ScenePack> made = loupe::sample_for(folders, out / scene);

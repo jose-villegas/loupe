@@ -1,5 +1,5 @@
-// The files the window's start panel offers: the sample packs shipped beside
-// loupe, and the scenes and projects opened last.
+// The scenes and projects opened last, which the window's start panel offers,
+// and the packs shipped beside loupe, on which an unedited demo scene opens.
 #pragma once
 
 #include <cstddef>
@@ -22,7 +22,7 @@ struct RecentProject {
 };
 
 struct Library {
-    std::vector<std::filesystem::path> samples, recent;
+    std::vector<std::filesystem::path> recent;
     std::vector<RecentProject> projects;
 };
 
@@ -31,7 +31,7 @@ struct Folders {
     std::filesystem::path exe_dir, config;
 };
 
-// Where the samples are installed beside loupe: <exe_dir>/scenes on Windows,
+// Where the samples, the demo scenes' ready-made packs, are installed beside loupe: <exe_dir>/scenes on Windows,
 // <exe_dir>/../share/loupe/scenes elsewhere (cmake/package.cmake).
 std::filesystem::path samples_dir(const Folders& folders);
 // Where an install keeps the firmware packs of its pin (firmware_packs(), pack.hpp).
@@ -40,8 +40,7 @@ std::filesystem::path firmware_dir(const Folders& folders);
 // its folder's NAME.pack.toml's; none when none is installed. By name alone:
 // whether `scene` is still what it was made from is the caller's to ask.
 std::optional<ScenePack> sample_for(const Folders& folders, const std::filesystem::path& scene);
-// The .apak files in samples_dir(), and the recent lists in <config>/recent.txt
-// and <config>/projects.txt without the files gone since.
+// The recent lists in <config>/recent.txt and <config>/projects.txt without the files gone since.
 Library library(const Folders& folders);
 // Puts `scene` first in <config>/recent.txt, RECENT_KEPT kept; false when it
 // cannot be written, or there is no config folder.

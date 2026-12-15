@@ -34,6 +34,20 @@ macro(draw_offscreen data need_layer)
     set(ENV{XDG_DATA_HOME} "${data}")
 endmacro()
 
+# bare_path(FOLDER): leaves on PATH only FOLDER, made here with what unpacks the
+# packages loupe carries: tar and gzip on Linux, nothing on Windows, whose tar
+# is found by itself. No Python, no git, nothing that downloads.
+function(bare_path folder)
+    file(MAKE_DIRECTORY "${folder}")
+    if(NOT WIN32)
+        foreach(tool tar gzip)
+            find_program(${tool} ${tool} REQUIRED)
+            file(CREATE_LINK "${${tool}}" "${folder}/${tool}" SYMBOLIC)
+        endforeach()
+    endif()
+    set(ENV{PATH} "${folder}")
+endfunction()
+
 # Fails the script when the validation layer reported an error in `out`.
 function(fail_on_validation out)
     if(out MATCHES "Validation Error")

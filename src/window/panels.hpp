@@ -35,7 +35,7 @@ struct Timeline {
 };
 
 struct Start {
-    // A sample, recent scene or recent project to open.
+    // A recent project or file to open.
     std::optional<std::filesystem::path> picked;
     // Open... or Open Project... was pressed: show the open-file dialog for one.
     bool browse = false, browse_project = false;
@@ -128,9 +128,9 @@ struct WindowMenu {
 // an update is ready. True when the viewer picked another `about.follow`.
 bool draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows);
 
-// The window without a project: Open..., Open Project..., Open demo project,
-// the samples, the recent scenes and the recent projects; `refusal` says why
-// the last file picked did not open, with Open Packages under it when `packages`.
+// The window without a project: Open demo project, Open Project... and the
+// recent projects, then Open... and the recent files; `refusal` says why the
+// last file picked did not open, with Open Packages under it when `packages`.
 void draw_start(const Library& library, const std::string& refusal, bool packages, Start& start);
 // The boards to record from: List boards, then each with its port and Record when free.
 void draw_attach(Attach& attach);

@@ -19,20 +19,6 @@ namespace {
 constexpr const char RECENT_FILE[] = "recent.txt";
 constexpr const char PROJECTS_FILE[] = "projects.txt";
 
-// The .apak files in `folder`, by name; none when there is no such folder.
-std::vector<fs::path>
-packs_in(const fs::path& folder) {
-    std::vector<fs::path> packs;
-    std::error_code error;
-    for (const fs::directory_entry& entry : fs::directory_iterator(folder, error)) {
-        if (entry.is_regular_file(error) && entry.path().extension() == PACK_SUFFIX) {
-            packs.push_back(entry.path());
-        }
-    }
-    std::ranges::sort(packs);
-    return packs;
-}
-
 // <config>/`list`'s files, one UTF-8 path a line, most recent first; none
 // without a config folder.
 std::vector<fs::path>
@@ -119,7 +105,6 @@ sample_for(const Folders& folders, const fs::path& scene) {
 Library
 library(const Folders& folders) {
     Library found;
-    found.samples = packs_in(samples_dir(folders));
     found.recent = still_there(folders.config, RECENT_FILE);
     for (fs::path& file : still_there(folders.config, PROJECTS_FILE)) {
         std::string why;
