@@ -117,6 +117,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `director_ms`, `director_playing` | the shown director's time, and whether it plays |
 | `key_ms`, `key_v` | the selected key's time, and its value as the keys file holds it |
 | `curve_v` | the selected track's curve at `director_ms`, its offset on, in autana's frame as the Inspector shows it |
+| `playhead_ms`, `key_marks_ms` | the times the Timeline's ruler reads where it drew its playhead and the selected track's key diamonds, in ms: what it drew, not what it meant to |
 | `track_error` | the largest difference of the engine's pose of that field from `curve_v`, a rotation's from either sign |
 | `moved_diag` | how far the camera the frame is drawn through moved over the last `loupe.hold`'s measure, or the last `loupe.drag` and the 4 ticks after it, over the scene box's corner-to-corner length |
 | `turned_rad` | how far it turned over the same: its heading's change about the world's up plus its pitch's |

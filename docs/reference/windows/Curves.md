@@ -1,7 +1,7 @@
 # Curves
 
-The picked Timeline track's curve and keys. It docks under the Inspector, for
-a scene with a track-form director only.
+The picked Timeline track's curve and keys, over the Timeline's seconds. It
+docks under the Timeline, for a scene with a track-form director only.
 
 ![Curves on the prop's position, its middle key picked](../../shots/curves.png)
 

@@ -80,6 +80,10 @@ struct Observed {
     bool director_playing = false;
     std::vector<double> key_v, curve_v;
     std::optional<double> track_error;
+    // The times the Timeline's ruler reads where it drew its playhead and the
+    // selected track's key diamonds, in milliseconds; none, and empty, before it drew them.
+    std::optional<double> playhead_ms;
+    std::vector<double> key_marks_ms;
 };
 
 } // namespace loupe

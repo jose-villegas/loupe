@@ -47,9 +47,9 @@ if(LOUPE_STORYBOARD)
 endif()
 
 # ImGuizmo: the editor's move/rotate/scale handles and the view cube, and the
-# Timeline's tracks (ImSequencer, with ImZoomSlider) and Curves (ImCurveEdit).
+# Timeline's zoom (ImZoomSlider, header only) and Curves (ImCurveEdit).
 set(imguizmo "${CMAKE_CURRENT_SOURCE_DIR}/ImGuizmo/src")
-add_library(imguizmo STATIC "${imguizmo}/ImGuizmo.cpp" "${imguizmo}/ImSequencer.cpp" "${imguizmo}/ImCurveEdit.cpp")
+add_library(imguizmo STATIC "${imguizmo}/ImGuizmo.cpp" "${imguizmo}/ImCurveEdit.cpp")
 target_include_directories(imguizmo SYSTEM PUBLIC "${imguizmo}")
 target_link_libraries(imguizmo PUBLIC imgui)
 

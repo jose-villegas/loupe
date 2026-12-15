@@ -1,3 +1,5 @@
+// ImZoomSlider's template uses ImVec2's operators, which imgui.h declares only so.
+#define IMGUI_DEFINE_MATH_OPERATORS
 #include "window/timeline_editor.hpp"
 
 #include <algorithm>
@@ -22,7 +24,7 @@
 #include "window/panels.hpp"
 // After imgui.h, whose types their headers use without including it.
 #include "ImCurveEdit.h"
-#include "ImSequencer.h"
+#include "ImZoomSlider.h"
 
 namespace loupe::window {
 
@@ -32,7 +34,9 @@ using editor::Track;
 
 // The Curves graph's height, and a tangent handle's reach as a share of the
 // time to the key's nearer neighbour.
-constexpr float CURVES_HEIGHT = 220.0F;
+constexpr float CURVES_MIN_HEIGHT = 120.0F;
+// With a speed match under it, the graph's share of the Curves column.
+constexpr float GRAPH_SHARE = 0.62F;
 constexpr float HANDLE_REACH = 0.3F;
 // A handle never reaches past its key in time: tangents stay finite.
 constexpr float HANDLE_MIN_MS = 1.0F;
@@ -116,109 +120,101 @@ components(const editor::Value& value, size_t width) {
     return {value.begin(), value.begin() + static_cast<std::ptrdiff_t>(width)};
 }
 
-// The selected track's keys on the sequencer: one row per track, its span
-// from its first key to its last (a block track's from its first block to
-// its last), its keys or blocks drawn on it. The tracks are read-only here:
-// a key moves in Curves.
-class TrackRows final : public ImSequencer::SequenceInterface {
-  public:
-    TrackRows(const std::vector<Track>& tracks, uint32_t duration_ms) : tracks_(tracks), duration_ms_(duration_ms) {
-        for (const Track& track : tracks) {
-            names_.push_back(track.name());
-            const auto [first, last] = span_ms(track);
-            spans_.push_back({frame(first), frame(last)});
+// The seconds between the ruler's labelled ticks: the first of these at
+// least MIN_TICK_PX apart at the view's scale.
+constexpr std::array<float, 12> TICK_STEPS_S = {0.01F, 0.02F, 0.05F, 0.1F,  0.2F,  0.5F,
+                                                1.0F,  2.0F,  5.0F,  10.0F, 30.0F, 60.0F};
+constexpr float MIN_TICK_PX = 64.0F;
+// The names column both panels keep left of their time axis, in font sizes.
+constexpr float NAMES_EM = 16.0F;
+// A key's diamond's half size, and how near a click picks one, in pixels.
+constexpr float DIAMOND_PX = 5.0F;
+constexpr ImU32 RULER_COLOUR = IM_COL32(45, 45, 52, 255);
+constexpr ImU32 TICK_COLOUR = IM_COL32(150, 150, 160, 255);
+constexpr ImU32 ROW_COLOUR = IM_COL32(38, 38, 44, 255);
+constexpr ImU32 SELECTED_ROW_COLOUR = IM_COL32(50, 70, 105, 255);
+constexpr ImU32 PICKED_KEY_COLOUR = IM_COL32(240, 200, 80, 255);
+constexpr ImU32 PLAYHEAD_COLOUR = IM_COL32(230, 70, 70, 255);
+
+float
+names_width() {
+    return ImGui::GetFontSize() * NAMES_EM;
+}
+
+// The view the edit holds, made whole within [0, duration_s] first.
+TimeAxis
+time_axis(TimelineEdit& edit, float x0, float x1, float duration_s) {
+    const float end = std::max(duration_s, editor::TIME_STEP_S);
+    if (edit.view_hi_s <= edit.view_lo_s || edit.view_hi_s > end) {
+        edit.view_lo_s = 0.0F;
+        edit.view_hi_s = end;
+    }
+    return {.x0 = x0, .x1 = std::max(x1, x0 + 1.0F), .lo_s = edit.view_lo_s, .hi_s = edit.view_hi_s};
+}
+
+// The ruler: a labelled tick every step that keeps them MIN_TICK_PX apart, a
+// short one between; a press or drag on it holds the director at that time.
+// True while it is held, `*t_s` the time under the mouse.
+bool
+draw_ruler(const TimeAxis& axis, float height, float* t_s) {
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::SetCursorScreenPos({axis.x0, at.y});
+    ImGui::InvisibleButton("ruler", {axis.x1 - axis.x0, height});
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+    draw_list->AddRectFilled({axis.x0, at.y}, {axis.x1, at.y + height}, RULER_COLOUR);
+    const float px_per_s = (axis.x1 - axis.x0) / (axis.hi_s - axis.lo_s);
+    const auto fits = [px_per_s](float step) { return step * px_per_s >= MIN_TICK_PX; };
+    const auto found = std::ranges::find_if(TICK_STEPS_S, fits);
+    const float step = found == TICK_STEPS_S.end() ? TICK_STEPS_S.back() : *found;
+    const int decimals = step < 0.1F ? 2 : step < 1.0F ? 1 : 0;
+    for (auto i = static_cast<int64_t>(std::floor(axis.lo_s / step)); static_cast<float>(i) * step <= axis.hi_s; i++) {
+        const float t = static_cast<float>(i) * step;
+        const float x = axis.x(t);
+        if (x >= axis.x0) {
+            draw_list->AddLine({x, at.y + (height * 0.45F)}, {x, at.y + height}, TICK_COLOUR);
+            const std::string label = std::format("{:.{}f}", t, decimals);
+            draw_list->AddText({x + 3.0F, at.y}, TICK_COLOUR, label.c_str());
+        }
+        const float half = axis.x(t + (step * 0.5F));
+        draw_list->AddLine({half, at.y + (height * 0.75F)}, {half, at.y + height}, TICK_COLOUR);
+    }
+    const bool held = ImGui::IsItemActive();
+    if (held) {
+        *t_s = std::clamp(axis.t(ImGui::GetIO().MousePos.x), axis.lo_s, axis.hi_s);
+    }
+    return held;
+}
+
+// A track's marks on its row: a diamond per key, the picked key's in the
+// highlight; a block per clip block, up to the next, its clip named.
+void
+draw_marks(const Track& track, const TimeAxis& axis, ImRect row, std::optional<size_t> picked,
+           std::vector<float>* key_x) {
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+    const float mid = (row.Min.y + row.Max.y) * 0.5F;
+    for (size_t i = 0; i < track.blocks.size(); i++) {
+        const float end_s = i + 1 < track.blocks.size() ? track.blocks[i + 1].t : axis.hi_s;
+        const ImVec2 lo(std::max(axis.x(track.blocks[i].t), axis.x0), row.Min.y + 2.0F);
+        const ImVec2 hi(std::min(axis.x(end_s), axis.x1) - 1.0F, row.Max.y - 2.0F);
+        if (hi.x > lo.x) {
+            draw_list->AddRectFilled(lo, hi, BLOCK_COLOUR, 3.0F);
+            draw_list->AddText({lo.x + 4.0F, mid - (ImGui::GetTextLineHeight() * 0.5F)}, KEY_COLOUR,
+                               track.blocks[i].clip.c_str());
         }
     }
-
-    int
-    GetFrameMin() const override {
-        return 0;
-    }
-
-    int
-    GetFrameMax() const override {
-        return std::max(1, frame(duration_ms_));
-    }
-
-    int
-    GetItemCount() const override {
-        return static_cast<int>(tracks_.size());
-    }
-
-    const char*
-    GetItemLabel(int index) const override {
-        return names_[static_cast<size_t>(index)].c_str();
-    }
-
-    void
-    Get(int index, int** start, int** end, int* type, unsigned int* color) override {
-        // The sequencer would move a span by its ends: it is given copies. It asks for each part it wants.
-        moved_ = spans_[static_cast<size_t>(index)];
-        if (start != nullptr) {
-            *start = &moved_[0];
+    for (size_t i = 0; i < track.keys.size(); i++) {
+        const float x = axis.x(track.keys[i].t);
+        if (key_x != nullptr) {
+            key_x->push_back(x);
         }
-        if (end != nullptr) {
-            *end = &moved_[1];
+        if (x < axis.x0 - DIAMOND_PX || x > axis.x1 + DIAMOND_PX) {
+            continue;
         }
-        if (type != nullptr) {
-            *type = 0;
-        }
-        if (color != nullptr) {
-            *color = tracks_[static_cast<size_t>(index)].is_blocks() ? BLOCK_COLOUR : IM_COL32(80, 80, 90, 255);
-        }
+        const ImU32 colour = picked == i ? PICKED_KEY_COLOUR : KEY_COLOUR;
+        draw_list->AddQuadFilled({x, mid - DIAMOND_PX}, {x + DIAMOND_PX, mid}, {x, mid + DIAMOND_PX},
+                                 {x - DIAMOND_PX, mid}, colour);
     }
-
-    void
-    CustomDrawCompact(int index, ImDrawList* draw_list, const ImRect& rect, const ImRect& clip) override {
-        const Track& track = tracks_[static_cast<size_t>(index)];
-        const float frames = static_cast<float>(GetFrameMax() - GetFrameMin() + 2);
-        const float per_frame = (rect.Max.x - rect.Min.x) / frames;
-        const float mid = (rect.Min.y + rect.Max.y) * 0.5F;
-        const float half = (rect.Max.y - rect.Min.y) * 0.25F;
-        draw_list->PushClipRect(clip.Min, clip.Max, true);
-        const auto at = [&](float t_s) {
-            return rect.Min.x + (t_s * MS_PER_S / SEQUENCER_FRAME_MS + 0.5F) * per_frame;
-        };
-        for (const editor::TrackKey& key : track.keys) {
-            const float x = at(key.t);
-            draw_list->AddQuadFilled({x, mid - half}, {x + half, mid}, {x, mid + half}, {x - half, mid}, KEY_COLOUR);
-        }
-        for (const editor::ClipBlock& block : track.blocks) {
-            const float x = at(block.t);
-            draw_list->AddRectFilled({x, mid - half}, {x + 2.0F, mid + half}, KEY_COLOUR);
-            draw_list->AddText({x + 4.0F, mid - ImGui::GetTextLineHeight() * 0.5F}, KEY_COLOUR, block.clip.c_str());
-        }
-        draw_list->PopClipRect();
-    }
-
-  private:
-    static int
-    frame(float ms) {
-        return static_cast<int>(std::lround(ms / SEQUENCER_FRAME_MS));
-    }
-
-    static int
-    frame(uint32_t ms) {
-        return frame(static_cast<float>(ms));
-    }
-
-    static std::pair<float, float>
-    span_ms(const Track& track) {
-        if (track.is_blocks() && !track.blocks.empty()) {
-            return {track.blocks.front().t * MS_PER_S, track.blocks.back().t * MS_PER_S};
-        }
-        if (track.keys.empty()) {
-            return {0.0F, 0.0F};
-        }
-        return {track.keys.front().t * MS_PER_S, track.keys.back().t * MS_PER_S};
-    }
-
-    const std::vector<Track>& tracks_;
-    uint32_t duration_ms_;
-    std::vector<std::string> names_;
-    std::vector<std::array<int, 2>> spans_;
-    std::array<int, 2> moved_{};
-};
+}
 
 // The selected track on ImCurveEdit: per component, its keys (x in ms) and,
 // for the selected key, its in and out handles: a handle's slope is the
@@ -364,8 +360,11 @@ class KeyCurves final : public ImCurveEdit::Delegate {
             add_handles();
         }
         const float pad = std::max(0.5F, (hi_v - lo_v) * 0.15F);
-        min_ = {0.0F, lo_v - pad};
-        max_ = {std::max(keys.back().t * MS_PER_S, MS_PER_S), hi_v + pad};
+        // The seconds the Timeline shows, the same axis; ImCurveEdit counts its last x in.
+        const TimelineEdit& edit = editor_.timeline;
+        const bool viewed = edit.view_hi_s > edit.view_lo_s;
+        min_ = {viewed ? edit.view_lo_s * MS_PER_S : 0.0F, lo_v - pad};
+        max_ = {viewed ? (edit.view_hi_s * MS_PER_S) - 1.0F : std::max(keys.back().t * MS_PER_S, MS_PER_S), hi_v + pad};
     }
 
     // The picked key's in and out handles, each component's curve after its keys':
@@ -394,10 +393,10 @@ class KeyCurves final : public ImCurveEdit::Delegate {
     ImVec2 min_, max_;
 };
 
-// The track's curve as autana samples it, and the selected key's handle
-// lines, over the graph ImCurveEdit drew at `origin` with `size` and `curves`' range.
+// The track's curve as autana samples it, the selected key's handle lines
+// and the playhead, over the graph ImCurveEdit drew at `origin` with `size` and `curves`' range.
 void
-draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size) {
+draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s) {
     const Track& track = curves.track();
     const ImVec2 min = curves.GetMin();
     const ImVec2 max = curves.GetMax();
@@ -418,6 +417,8 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size) {
     }
     ImDrawList* draw_list = ImGui::GetForegroundDrawList();
     draw_list->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
+    const float playhead_x = screen(playhead_s * MS_PER_S, min.y).x;
+    draw_list->AddLine({playhead_x, origin.y}, {playhead_x, origin.y + size.y}, PLAYHEAD_COLOUR, 1.0F);
     for (size_t c = 0; c < track.width; c++) {
         draw_list->AddPolyline(lines[c].data(), static_cast<int>(lines[c].size()), COMPONENT_COLOURS[c], 2.0F,
                                ImDrawFlags_None);
@@ -478,8 +479,9 @@ draw_key_fields(Editor& editor, Track track) {
 // The object's path speed over time, from the track's position curve, and
 // each block's span: the speed a block's clip plays at to match its stretch.
 void
-draw_speed_match(const Track& position, const Track* blocks) {
-    if (position.keys.size() < 2 || !ImPlot::BeginPlot("Speed match", ImVec2(-1.0F, CURVES_HEIGHT * 0.6F))) {
+draw_speed_match(const TimelineEdit& edit, const Track& position, const Track* blocks) {
+    const float height = std::max(CURVES_MIN_HEIGHT, ImGui::GetContentRegionAvail().y);
+    if (position.keys.size() < 2 || !ImPlot::BeginPlot("Speed match", ImVec2(-1.0F, height))) {
         return;
     }
     const editor::Curve curve(position);
@@ -493,6 +495,10 @@ draw_speed_match(const Track& position, const Track* blocks) {
         last = now;
     }
     ImPlot::SetupAxes("s", "m/s");
+    if (edit.view_hi_s > edit.view_lo_s) {
+        ImPlot::SetupAxisLimits(ImAxis_X1, static_cast<double>(edit.view_lo_s), static_cast<double>(edit.view_hi_s),
+                                ImPlotCond_Always);
+    }
     ImPlot::PlotLine("path speed", times.data(), speeds.data(), static_cast<int>(times.size()));
     if (blocks != nullptr) {
         for (const editor::ClipBlock& block : blocks->blocks) {
@@ -505,7 +511,7 @@ draw_speed_match(const Track& position, const Track* blocks) {
 
 // A clip track's blocks, and the speed match against its object's position track, when it has one.
 void
-draw_blocks(const Track& track, const std::vector<Track>& tracks) {
+draw_blocks(const TimelineEdit& edit, const Track& track, const std::vector<Track>& tracks) {
     for (const editor::ClipBlock& block : track.blocks) {
         ImGui::BulletText("%.3f s  %s  x%.2f", static_cast<double>(block.t), block.clip.c_str(),
                           static_cast<double>(block.speed.value_or(1.0F)));
@@ -514,7 +520,7 @@ draw_blocks(const Track& track, const std::vector<Track>& tracks) {
         return other.track == track.track && other.path == track.path && other.member() == "position";
     });
     if (position != tracks.end()) {
-        draw_speed_match(*position, &track);
+        draw_speed_match(edit, *position, &track);
     }
 }
 
@@ -588,41 +594,84 @@ draw_transport(Editor& editor, Frames& frames, const std::optional<Frames::Direc
     }
 }
 
-// The track chips that pick the track Curves shows, then ImSequencer's rows,
-// whose ruler holds the director at the time clicked.
+// The key of `track` drawn nearest `x`, within DIAMOND_PX; none when none is.
+std::optional<size_t>
+key_near(const Track& track, const TimeAxis& axis, float x) {
+    std::optional<size_t> nearest;
+    float best = DIAMOND_PX;
+    for (size_t i = 0; i < track.keys.size(); i++) {
+        const float off = std::abs(axis.x(track.keys[i].t) - x);
+        if (off <= best) {
+            best = off;
+            nearest = i;
+        }
+    }
+    return nearest;
+}
+
+// One track's row: its name in the names column, which picks it for Curves,
+// and its marks across the time axis, where a click picks it and the key at
+// the mouse.
+void
+draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
+    TimelineEdit& edit = editor.timeline;
+    const Track& track = shown_tracks(editor, edit.director)[index];
+    const std::string name = track.name();
+    const bool selected = name == edit.track;
+    const float height = ImGui::GetFrameHeight();
+    ImGui::SetCursorScreenPos({axis.x0 - names_width(), y});
+    // manual: data, the timeline's tracks
+    if (ImGui::Selectable(name.c_str(), selected, ImGuiSelectableFlags_None,
+                          {names_width() - ImGui::GetStyle().ItemSpacing.x, height})) {
+        edit.track = name;
+        edit.key = 0;
+    }
+    ImGui::SetCursorScreenPos({axis.x0, y});
+    const ImRect row({axis.x0, y}, {axis.x1, y + height});
+    ImGui::GetWindowDrawList()->AddRectFilled(row.Min, row.Max, selected ? SELECTED_ROW_COLOUR : ROW_COLOUR);
+    ImGui::PushID(static_cast<int>(index));
+    const bool clicked = ImGui::InvisibleButton("keys", row.GetSize());
+    ImGui::PopID();
+    if (clicked) {
+        const std::optional<size_t> key = key_near(track, axis, ImGui::GetIO().MousePos.x);
+        edit.key = key ? static_cast<int>(*key) : 0;
+        edit.track = name;
+    }
+    const std::optional<size_t> picked = selected ? std::optional<size_t>(edit.key) : std::nullopt;
+    draw_marks(track, axis, row, picked, selected ? &edit.drawn.key_x : nullptr);
+}
+
+// The ruler, a row per track and the playhead over them at the time field's
+// time: a press or drag on the ruler moves it and holds the director there.
+// Under them ImZoomSlider sets the seconds both panels show.
 void
 draw_track_rows(Editor& editor, Frames& frames, const std::optional<Frames::DirectorClock>& clock) {
     TimelineEdit& edit = editor.timeline;
-    const std::vector<Track>& tracks = shown_tracks(editor, edit.director);
-    const auto pick = [&edit](const Track& track) {
-        edit.track = track.name();
-        edit.key = 0;
-    };
-    for (size_t i = 0; i < tracks.size(); i++) {
-        const std::string name = tracks[i].name();
-        if (i > 0) {
-            ImGui::SameLine();
-        }
-        // manual: data, the timeline's tracks
-        if (ImGui::Selectable(name.c_str(), name == edit.track, ImGuiSelectableFlags_None,
-                              ImGui::CalcTextSize(name.c_str()))) {
-            pick(tracks[i]);
-        }
+    const size_t count = shown_tracks(editor, edit.director).size();
+    const float duration_s = clock ? static_cast<float>(clock->duration_ms) / MS_PER_S : 0.0F;
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const TimeAxis axis =
+        time_axis(edit, origin.x + names_width(), origin.x + ImGui::GetContentRegionAvail().x, duration_s);
+    const float height = ImGui::GetFrameHeight();
+    edit.drawn = {.axis = axis, .playhead_x = std::nullopt, .key_x = {}};
+    ImGui::TextDisabled("s");
+    ImGui::SetCursorScreenPos(origin);
+    if (float t_s = 0.0F; draw_ruler(axis, height, &t_s)) {
+        seek_to(editor, frames, t_s, duration_s);
     }
-    TrackRows rows(tracks, clock ? clock->duration_ms : 0);
-    int frame = static_cast<int>(std::lround(edit.time_s * MS_PER_S / SEQUENCER_FRAME_MS));
-    const int was = frame;
-    const std::optional<size_t> selected = selected_index(editor, tracks);
-    int entry = selected ? static_cast<int>(*selected) : -1;
-    ImSequencer::Sequencer(&rows, &frame, &edit.expanded, &entry, &edit.first_frame,
-                           ImSequencer::SEQUENCER_CHANGE_FRAME);
-    if (entry >= 0 && std::cmp_less(entry, tracks.size()) && entry != (selected ? static_cast<int>(*selected) : -1)) {
-        pick(tracks[static_cast<size_t>(entry)]);
+    for (size_t i = 0; i < count; i++) {
+        draw_track_row(editor, i, axis, origin.y + (height * static_cast<float>(i + 1)));
     }
-    if (frame != was) {
-        const float duration_s = clock ? static_cast<float>(clock->duration_ms) / MS_PER_S : 0.0F;
-        seek_to(editor, frames, static_cast<float>(frame * SEQUENCER_FRAME_MS) / MS_PER_S, duration_s);
+    const float bottom = origin.y + (height * static_cast<float>(count + 1));
+    if (const float x = axis.x(edit.time_s); x >= axis.x0 && x <= axis.x1) {
+        ImDrawList* draw_list = ImGui::GetWindowDrawList();
+        draw_list->AddLine({x, origin.y}, {x, bottom}, PLAYHEAD_COLOUR, 2.0F);
+        draw_list->AddTriangleFilled({x - DIAMOND_PX, origin.y}, {x + DIAMOND_PX, origin.y},
+                                     {x, origin.y + DIAMOND_PX * 1.5F}, PLAYHEAD_COLOUR);
+        edit.drawn.playhead_x = x;
     }
+    ImGui::SetCursorScreenPos({axis.x0, bottom + ImGui::GetStyle().ItemSpacing.y});
+    ImZoomSlider::ImZoomSlider(0.0F, std::max(duration_s, editor::TIME_STEP_S), edit.view_lo_s, edit.view_hi_s);
 }
 
 } // namespace
@@ -779,33 +828,44 @@ draw_curves(Editor& editor) {
         return;
     }
     const Track& track = tracks[*at];
-    ImGui::TextUnformatted(track.name().c_str());
-    ImGui::SameLine();
-    ImGui::TextDisabled("%s", timeline->object_of(track).c_str());
+    if (!track.editable() || track.is_blocks()) {
+        ImGui::TextUnformatted(track.name().c_str());
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", timeline->object_of(track).c_str());
+    }
     if (!track.editable()) {
         hint("A name track: edit its keys in its keys file");
         return;
     }
     if (track.is_blocks()) {
-        draw_blocks(track, tracks);
+        draw_blocks(editor.timeline, track, tracks);
         return;
     }
-    for (size_t c = 0; c < track.width; c++) {
+    // Its own copy: the fields' and the graph's edits may replace `tracks`, so what follows reads it.
+    KeyCurves curves(editor, track, static_cast<size_t>(std::max(0, editor.timeline.key)));
+    // The names column, as the Timeline's, so the graph's time axis sits under its rows'.
+    ImGui::Columns(2, "curves", false);
+    ImGui::SetColumnWidth(0, names_width());
+    ImGui::TextUnformatted(curves.track().name().c_str());
+    ImGui::TextDisabled("%s", timeline->object_of(curves.track()).c_str());
+    for (size_t c = 0; c < curves.track().width; c++) {
         if (c > 0) {
             ImGui::SameLine();
         }
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(COMPONENT_COLOURS[c]), "%s", COMPONENT_NAMES[c]);
     }
-    KeyCurves curves(editor, track, static_cast<size_t>(std::max(0, editor.timeline.key)));
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const ImVec2 size(ImGui::GetContentRegionAvail().x, CURVES_HEIGHT);
-    // The edit may replace `tracks` from here on: what follows reads the curves' own copy.
-    ImCurveEdit::Edit(curves, size, ImGui::GetID("curves"));
-    draw_curve(curves, origin, size);
     draw_key_fields(editor, curves.track());
-    if (curves.track().member() == "position") {
-        draw_speed_match(curves.track(), nullptr);
+    ImGui::NextColumn();
+    const bool position = curves.track().member() == "position";
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    const ImVec2 size(avail.x, std::max(CURVES_MIN_HEIGHT, position ? avail.y * GRAPH_SHARE : avail.y));
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImCurveEdit::Edit(curves, size, ImGui::GetID("graph"));
+    draw_curve(curves, origin, size, editor.timeline.time_s);
+    if (position) {
+        draw_speed_match(editor.timeline, curves.track(), nullptr);
     }
+    ImGui::Columns(1);
 }
 
 void
@@ -817,6 +877,14 @@ observe_timeline(const Editor& editor, const Frames& frames, Observed& seen) {
     if (const std::optional<Frames::DirectorClock> clock = frames.director_clock(editor.timeline.director)) {
         seen.director_ms = static_cast<int>(clock->t_ms);
         seen.director_playing = clock->playing;
+    }
+    // Read back through the ruler from where they were drawn, not from the times they were drawn for.
+    const TimelineDrawn& drawn = editor.timeline.drawn;
+    if (drawn.playhead_x) {
+        seen.playhead_ms = static_cast<double>(drawn.axis.t(*drawn.playhead_x) * MS_PER_S);
+    }
+    for (const float x : drawn.key_x) {
+        seen.key_marks_ms.push_back(static_cast<double>(drawn.axis.t(x) * MS_PER_S));
     }
     const std::vector<Track>& tracks = shown_tracks(editor, editor.timeline.director);
     const std::optional<size_t> at = selected_index(editor, tracks);

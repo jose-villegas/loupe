@@ -75,9 +75,9 @@ constexpr float OUTLINER_SHARE = 0.22F;
 constexpr float PROJECT_SHARE = 0.5F;
 constexpr float INSPECTOR_SHARE = 0.26F;
 constexpr float DEBUGGER_SHARE = 0.16F;
-// A scene with a track-form timeline: the Timeline's share of the viewport
-// above the debugger, and Curves' of the inspector's column, under it.
-constexpr float TIMELINE_SHARE = 0.42F;
+// A scene with a track-form timeline: the animation panels' share of the
+// window's height, across its width, and Curves' of that, under the Timeline.
+constexpr float ANIMATION_SHARE = 0.5F;
 constexpr float CURVES_SHARE = 0.55F;
 // The most of the dock's height the frame debugger grows to, fitting its rows.
 constexpr float DEBUGGER_MAX_SHARE = 0.5F;
@@ -360,29 +360,29 @@ apply(Frames& frames, window::Timeline& timeline, window::Observer& observer, co
     return true;
 }
 
-// Docks the panels into `dock`, `size` large: the outliner left with the
-// Project panel under it, the inspector right with Curves under it, the frame
-// debugger below with the Timeline over it, the viewport in the middle, whose
-// node it gives back. Timeline and Curves show only for a scene with a
+// Docks the panels into `dock`, `size` large: the Timeline and Curves under
+// it across the whole width, above them the outliner left with the Project
+// panel under it, the inspector right, the frame debugger below the viewport
+// in the middle, whose node it gives back. Timeline and Curves show only for a scene with a
 // track-form timeline; without them their nodes hide.
 ImGuiID
 lay_out(ImGuiID dock, ImVec2 size) {
     ImGui::DockBuilderRemoveNode(dock);
     ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dock, size);
+    // The animation panels across the whole width, Curves under the Timeline on the same time axis.
     ImGuiID middle = dock;
+    ImGuiID timeline = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, ANIMATION_SHARE, nullptr, &middle);
+    const ImGuiID curves = ImGui::DockBuilderSplitNode(timeline, ImGuiDir_Down, CURVES_SHARE, nullptr, &timeline);
     ImGuiID left = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Left, OUTLINER_SHARE, nullptr, &middle);
     const ImGuiID files = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, PROJECT_SHARE, nullptr, &left);
     const ImGuiID right = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, INSPECTOR_SHARE, nullptr, &middle);
     const ImGuiID below = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, DEBUGGER_SHARE, nullptr, &middle);
-    const ImGuiID timeline = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, TIMELINE_SHARE, nullptr, &middle);
-    ImGuiID inspector = right;
-    const ImGuiID curves = ImGui::DockBuilderSplitNode(inspector, ImGuiDir_Down, CURVES_SHARE, nullptr, &inspector);
     ImGui::DockBuilderDockWindow(window::TIMELINE.title.data(), timeline);
     ImGui::DockBuilderDockWindow(window::CURVES.title.data(), curves);
     ImGui::DockBuilderDockWindow(window::OUTLINER.title.data(), left);
     ImGui::DockBuilderDockWindow(window::PROJECT.title.data(), files);
-    ImGui::DockBuilderDockWindow(window::INSPECTOR.title.data(), inspector);
+    ImGui::DockBuilderDockWindow(window::INSPECTOR.title.data(), right);
     ImGui::DockBuilderDockWindow(window::DEBUGGER.title.data(), below);
     ImGui::DockBuilderDockWindow(window::VIEWPORT.title.data(), middle);
     ImGui::DockBuilderFinish(dock);

@@ -1,14 +1,17 @@
 # Timelines
 
 A director whose `.keys.toml` is in track form (a `[[tracks]]` list) opens in
-the Timeline, under the Viewport, with Curves under the Inspector. Each track
+the Timeline, docked across the window's width with Curves under it. Each track
 binds one field of a role's object (`prop.position`) and holds keys, or clip
 blocks for an animator. A camera-form keys file is a [camera path](Camera-Paths.md).
 
-The Timeline's time field, or a click on its ruler, holds the director paused
-at that time, so the frame shows the scene there; Play lets it run on as the
-frames play. Each track is a row, its keys marked on it; the chips above it
-pick the track Curves shows.
+The Timeline's time field, or a click or drag on its ruler, holds the
+director paused at that time, so the frame shows the scene there; Play lets
+it run on as the frames play. Each track is a row, a diamond at each key; a
+name or a click on the row picks the track Curves shows.
+
+The zoom slider under the rows sets the seconds both panels show, so a key
+in Curves sits under its diamond.
 
 Curves draws the picked track's curve as autana plays it: step, linear, or
 cubic Hermite over each key's tangents, with the track's offset taken off. A
@@ -46,7 +49,7 @@ object's speed along its path over time, each block's start marked on it.
 
 | | |
 |---|---|
-| ![The timeline fixture at 0.75 s: the Timeline under the Viewport, Curves under the Inspector](../shots/timeline-editor.png) | ![Curves on the prop's position, its middle key picked](../shots/curves.png) |
+| ![The timeline fixture at 0.75 s: the Timeline and Curves across the window, on one time axis](../shots/timeline-editor.png) | ![Curves on the prop's position, its middle key picked](../shots/curves.png) |
 | The timeline fixture at 0.75 s: its three tracks, the prop's position picked | Curves: x, y and z, the middle key picked with its tangent handles |
 
 The [Timeline](../reference/windows/Timeline.md) and
