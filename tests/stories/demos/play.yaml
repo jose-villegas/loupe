@@ -7,9 +7,10 @@
   loupe.double_click: //Project/$$0/demo/${SCENE}
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
   check: [{loupe.refusal: ~, eq: ""}, {loupe.ready_made: ~, eq: true}]
+- loupe.keep: {OPENED: drawn}
 - name: Played
   loupe.click: "//Frame debugger/###play"
-- loupe.wait: 20
+- loupe.wait: {until: [{loupe.drawn: ~, gt: "${OPENED}"}], timeout_s: 60}
 - loupe.screenshot: no-python-play.png
 - name: Closed
   loupe.click: //Frame debugger/Scenes
