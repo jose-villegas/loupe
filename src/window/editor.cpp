@@ -391,7 +391,9 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame) {
     const mat4f_t projection = editor::projection_matrix(*camera, camera->near_z * FAR_IN_NEARS);
     const GizmoMatrix gizmo_view = gizmo(view), gizmo_projection = gizmo(projection);
     const ImVec2 min = frame.min, max = frame.max;
-    ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const int first_command = draw->CmdBuffer.Size - 1;
+    ImGuizmo::SetDrawlist(draw);
     ImGuizmo::SetOrthographic(false);
     ImGuizmo::SetRect(min.x, min.y, max.x - min.x, max.y - min.y);
     // A picked key's handle stands in for its camera's own.
@@ -416,6 +418,14 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame) {
     if (inside && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !over_handles && !editor.handles_held
         && !ImGuizmo::IsViewManipulateHovered()) {
         pick(editor, frames, mat4f_mul(projection, view), frame, mouse);
+    }
+    // ImGuizmo clips to the frame alone (its rect, which also places its projection): a frame scrolled past the
+    // window's edge would put its handles over the panels beside it, so what they drew keeps to the window too.
+    const ImVec4 window = draw->_ClipRectStack.back();
+    for (int i = std::max(first_command, 0); i < draw->CmdBuffer.Size; ++i) {
+        ImVec4& clip = draw->CmdBuffer[i].ClipRect;
+        clip = ImVec4(std::max(clip.x, window.x), std::max(clip.y, window.y), std::min(clip.z, window.z),
+                      std::min(clip.w, window.w));
     }
 }
 
