@@ -494,12 +494,32 @@ draw_key_fields(Editor& editor, Track track) {
 
 // The object's path speed over time, from the track's position curve, and
 // each block's span: the speed a block's clip plays at to match its stretch.
+// The Timeline's seconds placed in the current window, asked at a line's
+// start: at the Timeline's x0..x1 while those lie inside the window's content
+// (the default layout, so a key sits under its diamond), else across its own
+// content right of the names column. None before the Timeline placed its axis.
+std::optional<TimeAxis>
+placed_here(const TimelineEdit& edit) {
+    if (!edit.axis) {
+        return std::nullopt;
+    }
+    const float lo = ImGui::GetCursorScreenPos().x;
+    const float hi = lo + ImGui::GetContentRegionAvail().x;
+    TimeAxis axis = *edit.axis;
+    if (axis.x0 <= lo + ImGui::GetFontSize() || axis.x1 > hi + 1.0F) {
+        axis.x0 = lo + names_width();
+        axis.x1 = std::max(hi, axis.x0 + 1.0F);
+    }
+    return axis;
+}
+
+// The speed match on `placed`, the panel's time axis, when it has one.
 void
-draw_speed_match(const TimelineEdit& edit, const Track& position, const Track* blocks) {
+draw_speed_match(const std::optional<TimeAxis>& placed, const Track& position, const Track* blocks) {
     const float height = std::max(CURVES_MIN_HEIGHT, ImGui::GetContentRegionAvail().y);
-    const float width = edit.axis ? edit.axis->x1 - edit.axis->x0 : -1.0F;
-    if (edit.axis) {
-        ImGui::SetCursorScreenPos({edit.axis->x0, ImGui::GetCursorScreenPos().y});
+    const float width = placed ? placed->x1 - placed->x0 : -1.0F;
+    if (placed) {
+        ImGui::SetCursorScreenPos({placed->x0, ImGui::GetCursorScreenPos().y});
     }
     if (position.keys.size() < 2 || !ImPlot::BeginPlot("Speed match", ImVec2(width, height))) {
         return;
@@ -515,8 +535,8 @@ draw_speed_match(const TimelineEdit& edit, const Track& position, const Track* b
         last = now;
     }
     ImPlot::SetupAxes("s", "m/s");
-    if (edit.axis) {
-        ImPlot::SetupAxisLimits(ImAxis_X1, static_cast<double>(edit.axis->lo_s), static_cast<double>(edit.axis->hi_s),
+    if (placed) {
+        ImPlot::SetupAxisLimits(ImAxis_X1, static_cast<double>(placed->lo_s), static_cast<double>(placed->hi_s),
                                 ImPlotCond_Always);
     }
     ImPlot::PlotLine("path speed", times.data(), speeds.data(), static_cast<int>(times.size()));
@@ -536,11 +556,12 @@ draw_blocks(const TimelineEdit& edit, const Track& track, const std::vector<Trac
         ImGui::BulletText("%.3f s  %s  x%.2f", static_cast<double>(block.t), block.clip.c_str(),
                           static_cast<double>(block.speed.value_or(1.0F)));
     }
+    const std::optional<TimeAxis> placed = placed_here(edit);
     const auto position = std::ranges::find_if(tracks, [&](const Track& other) {
         return other.track == track.track && other.path == track.path && other.member() == "position";
     });
     if (position != tracks.end()) {
-        draw_speed_match(edit, *position, &track);
+        draw_speed_match(placed, *position, &track);
     }
 }
 
@@ -846,7 +867,7 @@ draw_curves(Editor& editor) {
         hint("Show the Timeline: Curves draws on its time axis");
         return;
     }
-    const TimeAxis axis = *editor.timeline.axis;
+    const TimeAxis axis = *placed_here(editor.timeline);
     // Its own copy: the fields' and the graph's edits may replace `tracks`, so what follows reads it.
     KeyCurves curves(editor, track, static_cast<size_t>(std::max(0, editor.timeline.key)));
     // The fields left of the Timeline's time axis, the graph on it, so a key sits under its diamond.
@@ -870,7 +891,7 @@ draw_curves(Editor& editor) {
     ImCurveEdit::Edit(curves, size, ImGui::GetID("graph"));
     editor.timeline.drawn.curve_key_x = draw_curve(curves, origin, size, editor.timeline.time_s);
     if (position) {
-        draw_speed_match(editor.timeline, curves.track(), nullptr);
+        draw_speed_match(axis, curves.track(), nullptr);
     }
     ImGui::Columns(1);
 }

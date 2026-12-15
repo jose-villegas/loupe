@@ -84,7 +84,8 @@ struct Observed {
     // selected track's key diamonds, in milliseconds; none, and empty, before it drew them.
     std::optional<double> playhead_ms;
     std::vector<double> key_marks_ms;
-    // How far apart, in pixels, Curves drew the picked key and the Timeline its diamond; none unless both drew.
+    // How far apart, in pixels, Curves drew the picked key and the Timeline its diamond; none unless both
+    // drew. Curves aligns to the Timeline only while docked under it, as by default.
     std::optional<double> key_offset_px;
 };
 

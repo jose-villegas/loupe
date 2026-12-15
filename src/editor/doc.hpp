@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -256,10 +257,18 @@ template <class Set> class ListEdit {
   public:
     using Items = typename Set::Items;
 
-    // `name`'s list as shown: this edit's while it is on `name`, else the docs'.
+    // `name`'s list as shown: this edit's while it is on `name`, else the docs';
+    // std::out_of_range when they hold no `name`, as std::map::at.
     const Items&
     shown(const Work& work, const std::string& name) const {
-        return open_ && open_->name == name ? open_->now : *Set::held(work.docs, name);
+        if (open_ && open_->name == name) {
+            return open_->now;
+        }
+        const Items* held = Set::held(work.docs, name);
+        if (held == nullptr) {
+            throw std::out_of_range("no document named " + name);
+        }
+        return *held;
     }
 
     // Makes `now` `name`'s list, an edit on another name ended first; nothing
