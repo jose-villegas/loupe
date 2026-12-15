@@ -236,7 +236,8 @@ draw_marks(const Track& track, const TimeAxis& axis, ImRect row, std::optional<s
 // only the points.
 class KeyCurves final : public ImCurveEdit::Delegate {
   public:
-    KeyCurves(Editor& editor, Track track, size_t key) : editor_(editor), track_(std::move(track)), key_(key) {
+    KeyCurves(Editor& editor, Track track, size_t key, const TimeAxis& axis)
+        : editor_(editor), track_(std::move(track)), key_(key), axis_(axis) {
         build();
     }
 
@@ -373,10 +374,9 @@ class KeyCurves final : public ImCurveEdit::Delegate {
             add_handles();
         }
         const float pad = std::max(0.5F, (hi_v - lo_v) * 0.15F);
-        // The Timeline's seconds, which draw_curves needs placed; ImCurveEdit counts its last x in.
-        const TimeAxis& axis = *editor_.timeline.axis;
-        min_ = {axis.lo_s * MS_PER_S, lo_v - pad};
-        max_ = {(axis.hi_s * MS_PER_S) - 1.0F, hi_v + pad};
+        // The Timeline's seconds; ImCurveEdit counts its last x in.
+        min_ = {axis_.lo_s * MS_PER_S, lo_v - pad};
+        max_ = {(axis_.hi_s * MS_PER_S) - 1.0F, hi_v + pad};
     }
 
     // The picked key's in and out handles, each component's curve after its keys':
@@ -401,6 +401,7 @@ class KeyCurves final : public ImCurveEdit::Delegate {
     Editor& editor_;
     Track track_;
     size_t key_;
+    TimeAxis axis_;
     std::vector<std::vector<ImVec2>> curves_;
     ImVec2 min_, max_;
 };
@@ -863,13 +864,14 @@ draw_curves(Editor& editor) {
         draw_blocks(editor.timeline, track, tracks);
         return;
     }
-    if (!editor.timeline.axis) {
+    const std::optional<TimeAxis> placed = placed_here(editor.timeline);
+    if (!placed) {
         hint("Show the Timeline: Curves draws on its time axis");
         return;
     }
-    const TimeAxis axis = *placed_here(editor.timeline);
+    const TimeAxis& axis = *placed;
     // Its own copy: the fields' and the graph's edits may replace `tracks`, so what follows reads it.
-    KeyCurves curves(editor, track, static_cast<size_t>(std::max(0, editor.timeline.key)));
+    KeyCurves curves(editor, track, static_cast<size_t>(std::max(0, editor.timeline.key)), axis);
     // The fields left of the Timeline's time axis, the graph on it, so a key sits under its diamond.
     ImGui::Columns(2, "curves", false);
     ImGui::SetColumnOffset(1, axis.x0 - ImGui::GetWindowPos().x);
