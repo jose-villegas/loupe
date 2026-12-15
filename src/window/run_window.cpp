@@ -282,15 +282,15 @@ dock_extra(const ImGuiDockNode& node) {
 
 // Grows the bottom dock until the current window's rows, `needed` tall, show
 // with no scrolling, as rows come; call inside the window. The Viewport above
-// keeps the height its whole image needs: the dock gives it back, down to
-// BOTTOM_SHARE, when the window shrinks. Never once the person has sized it,
+// keeps the height its whole image needs, the Console closed: the dock gives it
+// back, down to BOTTOM_SHARE, when the window shrinks. Never once the person has sized it,
 // to another height than was last fitted: read from the size the dock keeps
 // (SizeRef), which a splitter drag sets and a smaller window only clamps.
 void
 fit_dock(Shown& shown, float needed) {
     std::optional<float>& fitted = shown.bottom_fitted;
     ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID());
-    if (!fitted || !shown.viewport_needs || node == nullptr || node->ParentNode == nullptr) {
+    if (!fitted || node == nullptr || node->ParentNode == nullptr) {
         return;
     }
     if (*fitted > 0.0F && std::abs(node->SizeRef.y - *fitted) > FIT_SLACK) {
@@ -298,8 +298,8 @@ fit_dock(Shown& shown, float needed) {
         return;
     }
     const float parent = node->ParentNode->Size.y;
-    const float most =
-        std::max(parent - ImGui::GetStyle().DockingSeparatorSize - *shown.viewport_needs, parent * BOTTOM_SHARE);
+    const float most = std::max(parent - ImGui::GetStyle().DockingSeparatorSize - shown.viewport_needs.value_or(0.0F),
+                                parent * BOTTOM_SHARE);
     const float wanted = std::min(std::max(needed + dock_extra(*node), node->Size.y), most);
     if (std::abs(wanted - node->Size.y) > FIT_SLACK) {
         ImGui::DockBuilderSetNodeSize(node->ID, {node->Size.x, wanted});
