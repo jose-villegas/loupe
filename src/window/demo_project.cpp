@@ -68,7 +68,7 @@ void
 start_demos(DemoProject& demos, const fs::path& folder, bool from_dialog) {
     demos.why.clear();
     demos.from_dialog = from_dialog;
-    demos.job.start([folder](const std::stop_token& stop) {
+    demos.job.start([folder = folder.has_filename() ? folder : folder.parent_path()](const std::stop_token& stop) {
         DemoProject::Landed landed{.folder = folder, .why = "", .opened = {}};
         if (project::read_demos(folder) || project::copy_demos(folder, &landed.why, stop)) {
             landed.opened = project::refresh_demos(folder, stop);
@@ -132,14 +132,14 @@ bool
 draw_demo_notice(const project::DemosOpened& opened) {
     switch (opened.refresh) {
         case project::DemoRefresh::Edited:
-            hint(std::format("This Loupe carries newer demos. This copy was edited, so it is left as it is. "
+            hint(std::format("This Loupe carries other demos than this copy, which was edited and so is left as it is. "
                              "Edited:{}",
                              named(opened.edited))
                      .c_str());
             break;
         case project::DemoRefresh::Failed:
-            hint(std::format("This Loupe carries newer demos, but could not refresh this copy, which is left as it "
-                             "is:\n{}",
+            hint(std::format("This Loupe carries other demos than this copy, but could not refresh it. It is left as "
+                             "it is:\n{}",
                              opened.why)
                      .c_str());
             break;

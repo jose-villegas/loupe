@@ -28,6 +28,8 @@ struct ScenePack {
     std::string name, id;
 };
 
+// The scene `id` in the pack `name` of `folder`.
+ScenePack scene_in(const std::filesystem::path& folder, const std::string& name, const std::string& id);
 // The pack's file: <folder>/<name>.apak.
 std::filesystem::path pack_file(const ScenePack& pack);
 // Builds `build`, the .scene.toml whose scene is `id`, and names the pack it

@@ -30,6 +30,10 @@ execute_process(COMMAND "${PYTHON}" "${AUTANA}/launcher/tools/r3d/build_pack.py"
 file(COPY "${CARRIED}/" DESTINATION "${OUT}/bin/${PACKAGES}")
 file(COPY "${STORYBOARD}" DESTINATION "${OUT}/bin")
 get_filename_component(storyboard "${STORYBOARD}" NAME)
+# Moving an object restores a checkpoint, and autana's restore loses the settle
+# grid allocated after the checkpoint was saved: 2 KB each, its leak, not Loupe's.
+file(WRITE "${OUT}/lsan.supp" "leak:render_settle_age\n")
+set(ENV{LSAN_OPTIONS} "suppressions=${OUT}/lsan.supp:print_suppressions=0")
 
 # Runs RECIPE as the run NAME with the further arguments' --set NAME=VALUE.
 function(story recipe name)

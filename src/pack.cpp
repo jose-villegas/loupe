@@ -55,6 +55,11 @@ built_pack(const fs::path& scene_toml, const std::string& id, const fs::path& ch
 
 } // namespace
 
+ScenePack
+scene_in(const fs::path& folder, const std::string& name, const std::string& id) {
+    return {.folder = folder, .name = name, .id = name == id ? id : std::format("{}/{}", name, id)};
+}
+
 std::filesystem::path
 pack_file(const ScenePack& pack) {
     return pack.folder / (pack.name + std::string(PACK_SUFFIX));
@@ -68,7 +73,7 @@ build_scene_pack(const PackBuild& build, const std::string& id, std::string* why
     }
     std::error_code error;
     if (fs::is_regular_file(build.folder / (id + std::string(PACK_SUFFIX)), error)) {
-        return ScenePack{.folder = build.folder, .name = id, .id = id};
+        return scene_in(build.folder, id, id);
     }
     // A folder's NAME.pack.toml puts the scene in pack NAME, loaded as NAME/<id>.
     std::optional<std::string> name = pack_of(build, id, why, stop);
@@ -79,7 +84,7 @@ build_scene_pack(const PackBuild& build, const std::string& id, std::string* why
         *why = std::format("build_pack.py put {} in {}, which it did not write into {}", id, *name, utf8(build.folder));
         return std::nullopt;
     }
-    return ScenePack{.folder = build.folder, .name = *name, .id = *name + "/" + id};
+    return scene_in(build.folder, *name, id);
 }
 
 std::string

@@ -133,15 +133,18 @@ copies(const fs::path& out) {
     ok &= check(!project::as_shipped(folder / WATER), "the changed scene is not as shipped");
     ok &= check(project::as_shipped(folder / DEMOS / "sponza" / "sponza.scene.toml"), "another still is");
 
+    write_file(out / "a file", "");
+    ok &= check(!project::copy_demos(out / "a file", &why) && fs::is_regular_file(out / "a file"),
+                "a file is no folder to take them: " + why);
     const fs::path other = out / "other" / "photos";
     fs::create_directories(other);
     write_file(other / "cat.txt", "cat\n");
     ok &= check(!project::copy_demos(other, &why) && !why.empty() && read_file(other / "cat.txt") == "cat\n"
                     && !project::read_demos(other) && beside(other) == 0,
                 "a folder with other files refused and left alone: " + why);
-    const fs::path empty = out / "empty" / "demos";
+    const fs::path empty = out / loupe::from_utf8("leer \xC3\xA9\xE6\xBC\xA2") / "demos";
     fs::create_directories(empty);
-    ok &= check(copied(empty) && edited(empty).empty(), "an empty folder takes them");
+    ok &= check(copied(empty) && edited(empty).empty(), "an empty folder takes them, its path in any script");
     return ok;
 }
 

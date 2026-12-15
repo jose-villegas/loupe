@@ -5,7 +5,6 @@
 #include "project/project.hpp"
 
 #include <algorithm>
-#include <format>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -106,19 +105,15 @@ sample_for(const Folders& folders, const fs::path& scene) {
     if (id.empty()) {
         return std::nullopt;
     }
+    std::string name = id;
     std::error_code error;
-    const auto installed = [&](std::string name, std::string loaded_as) -> std::optional<ScenePack> {
-        ScenePack pack{.folder = samples_dir(folders), .name = std::move(name), .id = std::move(loaded_as)};
-        return fs::is_regular_file(pack_file(pack), error) ? std::optional(std::move(pack)) : std::nullopt;
-    };
     for (const fs::directory_entry& entry : fs::directory_iterator(scene.parent_path(), error)) {
-        const std::string file = utf8(entry.path().filename());
-        if (file.ends_with(FOLDER_PACK_SUFFIX)) {
-            const std::string name = file.substr(0, file.size() - FOLDER_PACK_SUFFIX.size());
-            return installed(name, name == id ? id : std::format("{}/{}", name, id));
+        if (const std::string file = utf8(entry.path().filename()); file.ends_with(FOLDER_PACK_SUFFIX)) {
+            name = file.substr(0, file.size() - FOLDER_PACK_SUFFIX.size());
         }
     }
-    return installed(id, id);
+    ScenePack pack = scene_in(samples_dir(folders), name, id);
+    return fs::is_regular_file(pack_file(pack), error) ? std::optional(std::move(pack)) : std::nullopt;
 }
 
 Library

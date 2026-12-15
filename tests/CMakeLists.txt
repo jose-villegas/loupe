@@ -330,16 +330,15 @@ endfunction()
 window_smoke(window_smoke "${sponza}")
 window_smoke(window_start "")
 if(NOT LOUPE_PINNED_TOOLS)
-    # A demo's .scene.toml on an empty PATH: the window opens the ready-made
+    # A demo's .scene.toml with no Python on PATH: the window opens the ready-made
     # pack installed beside loupe while the scene is as shipped (run_window.cpp),
-    # and names the Python missing once it is edited. `demos` unpacks what it is held against.
+    # and names the Python missing once it is edited.
     add_test(NAME window_sample
              COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DSCENE=${sponza_toml}" "-DSAMPLE=${sponza}"
                      "-DSAMPLES=${samples_from_exe}" "-DTICKS=${window_ticks}"
+                     "-DCARRIED=${autana_packages}" "-DPACKAGES=${packages_from_exe}"
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/window_sample" -P "${CMAKE_CURRENT_SOURCE_DIR}/window_sample.cmake")
     on_packs(window_sample)
-    set_tests_properties(demos PROPERTIES FIXTURES_SETUP demos_unpacked)
-    set_tests_properties(window_sample PROPERTIES FIXTURES_REQUIRED "packs;demos_unpacked")
     set_tests_properties(window_sample PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 

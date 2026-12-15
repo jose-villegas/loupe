@@ -34,13 +34,13 @@ slashed(const fs::path& path) {
     return {text.begin(), text.end()};
 }
 
-// Every file under `folder`, by its path under it; none when it cannot be read whole.
+// Every file under `folder`, by its path under it, a link to a folder as one; none when it cannot be read whole.
 std::optional<std::vector<std::string>>
 files_in(const fs::path& folder) {
     std::vector<std::string> files;
     std::error_code error;
     for (fs::recursive_directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
-        if (!it->is_directory(error)) {
+        if (it->is_symlink(error) || !it->is_directory(error)) {
             files.push_back(slashed(it->path().lexically_relative(folder)));
         }
     }
@@ -166,8 +166,8 @@ edited_files(const fs::path& folder, const DemoCopy& copy) {
 bool
 copy_demos(const fs::path& folder, std::string* why, const std::stop_token& stop) {
     std::error_code error;
-    if (fs::exists(folder, error) && !fs::is_empty(folder, error)) {
-        *why = utf8(folder) + " holds other files: pick a new folder";
+    if (fs::exists(folder, error) && (!fs::is_directory(folder, error) || !fs::is_empty(folder, error))) {
+        *why = utf8(folder) + " is not an empty folder: pick a new one";
         return false;
     }
     fs::create_directories(folder.parent_path(), error);
@@ -177,7 +177,7 @@ copy_demos(const fs::path& folder, std::string* why, const std::stop_token& stop
     }
     // An empty folder picked gives way; one something was put in since does not go.
     fs::remove(folder, error);
-    if (fs::rename(made, folder, error); error) {
+    if (!rename_retried(made, folder, error)) {
         *why = "cannot make " + utf8(folder) + ": " + error.message();
         fs::remove_all(made, error);
         return false;
@@ -219,14 +219,14 @@ refresh_demos(const fs::path& folder, const std::stop_token& stop) {
         return opened;
     }
     const fs::path old = beside(folder, "old");
-    if (fs::rename(folder, old, error); error) {
+    if (!rename_retried(folder, old, error)) {
         why = "cannot move " + utf8(folder) + ": " + error.message();
         fs::remove_all(made, error);
         return failed(why);
     }
-    if (fs::rename(made, folder, error); error) {
+    if (!rename_retried(made, folder, error)) {
         why = "cannot put the new demos in " + utf8(folder) + ": " + error.message();
-        if (fs::rename(old, folder, error); error) {
+        if (!rename_retried(old, folder, error)) {
             why += "; the old ones are in " + utf8(old);
         }
         fs::remove_all(made, error);
@@ -272,6 +272,8 @@ as_shipped(const fs::path& scene, const std::stop_token& stop) {
     std::string why;
     const fs::path from = error ? fs::path() : originals(&why, stop);
     if (from.empty()) {
+        log::warn(std::format("cannot tell whether {} is as this Loupe ships it: {}", utf8(scene),
+                              error ? error.message() : why));
         return false;
     }
     const fs::path original = from / DEMOS / folder.filename();
