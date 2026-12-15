@@ -204,13 +204,14 @@ it:
 
 | Recipe | Steps |
 |---|---|
-| `copy.yaml`, `open.yaml` | Open demo project copies the demos; each opens on its ready-made pack, plays and closes; with `-DLOUPE_PINNED_TOOLS=OFF`, with no Python, git or download tool on `PATH`. The copy then holds git's own bytes, and lists no edit |
+| `copy.yaml`, `open.yaml` | Open demo project copies the demos; each opens on its ready-made pack, plays and closes. The copy then holds git's own bytes, and lists no edit |
 | `bistro.yaml` | copies, opens Bistro, moves its camera path's first key, saves, closes and opens the project again: the camera starts at the moved key |
 | `capybara.yaml` | moves the capybara, saves and opens the scene again |
 | `refreshed.yaml` | a copy of older demos is refreshed as it opens |
 | `edited.yaml` | one edited since is left alone, and Open a fresh copy puts another beside it |
 | `older.yaml` | a project whose scene has a setting this autana does not know is refused in plain words, with Open demo project under it |
-| `no_python.yaml` | with `-DLOUPE_PINNED_TOOLS=OFF`, on that `PATH`: an unedited demo opens, an edited one names the Python missing |
+| `play.yaml` | with `-DLOUPE_PINNED_TOOLS=OFF`, with no Python, git or download tool on `PATH`: the demos are copied, and each opens and plays |
+| `no_python.yaml` | on that `PATH`, an unedited demo opens, an edited one names the Python missing |
 
 ## A board's live view
 

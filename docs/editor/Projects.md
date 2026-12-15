@@ -20,8 +20,9 @@ project. It names no `autana`, so Loupe's own tools build it.
 
 | Doing | Takes |
 |---|---|
-| opening a demo nobody edited | a moment: Loupe ships its pack ready-made, and needs no Python |
-| saving an edit, or opening a demo after one | [Python](../render/Render-a-Scene.md) on `PATH`, and for the large scenes up to about a minute to build the pack again; the first time, Loupe also downloads the scene's bakes |
+| opening and playing a demo nobody edited | a moment: Loupe ships its pack ready-made, and needs no Python |
+| picking and editing its objects | [Python](../render/Render-a-Scene.md) on `PATH`: without it the Outliner says what is missing |
+| saving an edit, or opening a demo after one | Python, and for the large scenes up to about a minute to build the pack again; the first time, Loupe also downloads the scene's bakes |
 
 What can be changed depends on the object. Bistro's street is baked, so it
 stays where it is, but its camera's path can be edited; the capybara can be

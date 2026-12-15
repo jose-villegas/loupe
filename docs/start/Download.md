@@ -6,7 +6,7 @@ autana's demo scenes, to edit and as ready-made packs: the start panel's
 **Open demo project** copies them to a folder you pick
 ([the demo project](../editor/Projects.md#the-demo-project)).
 
-Opening the demos needs no Python and no compiler; the window needs a Vulkan
+Opening and playing the demos needs no Python and no compiler; the window needs a Vulkan
 driver. Saving an edit and building a `.scene.toml` run the autana tools each
 download carries, on Python on `PATH`
 ([Render a scene](../render/Render-a-Scene.md)); without it, Loupe says so.

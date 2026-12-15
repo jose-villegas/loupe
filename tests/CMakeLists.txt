@@ -59,8 +59,7 @@ endfunction()
 parity(scene_toml "${sponza_toml}" "")
 if(NOT LOUPE_PINNED_TOOLS)
     string(REPLACE "." "\." python_min_regex "${python_min}")
-    # With no Python on PATH: refused, saying what is missing and how to get it,
-    # and no sample in its place (only the window opens one, run_window.cpp).
+    # With no Python on PATH: refused, saying what is missing and how to get it.
     refused(scene_toml_missing "${sponza_toml}|-o|out.bmp" 1 "Python ${python_min_regex} or newer on PATH" EMPTY_PATH)
 endif()
 

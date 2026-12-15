@@ -93,8 +93,7 @@ draw_demo_dialog(DemoProject& demos) {
     ImGui::PushTextWrapPos(width);
     ImGui::TextUnformatted("Loupe puts a copy of autana's demo scenes in this folder and opens it as a project. The "
                            "copy is yours to edit and save.");
-    ImGui::TextDisabled(
-        "Opening a demo needs nothing more. Saving an edit and building the edited scene needs Python.");
+    ImGui::TextDisabled("Opening and playing a demo needs nothing more. Editing it needs Python.");
     ImGui::PopTextWrapPos();
     const bool copying = demos.job.running() && demos.from_dialog && !demos.job.cancelled();
     ImGui::BeginDisabled(copying);

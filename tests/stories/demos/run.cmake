@@ -6,8 +6,9 @@
 # folder of its own in OUT:
 #
 #   copy.yaml, open.yaml  a copy made, then each demo opened, played and closed:
-#                 every file stays as git holds it in AUTANA, and DEMOS_TEST --edited finds none edited;
-#                 on a bare PATH (bare_path()) where the pack tool is found at run time (not PINNED)
+#                 every file stays as git holds it in AUTANA, and DEMOS_TEST --edited finds none edited
+#   play.yaml     the copy made and each demo opened and played on a bare PATH
+#                 (bare_path()); only where the pack tool is found at run time (not PINNED)
 #   bistro.yaml, capybara.yaml  a copy edited, saved and opened again: a camera's key, an object's place
 #   refreshed.yaml, edited.yaml  a copy from older demos: refreshed; left alone once edited, a fresh one put beside it
 #   older.yaml    a project whose scene has a setting this autana does not know
@@ -78,10 +79,6 @@ function(age folder)
 endfunction()
 
 # A copy made and every demo looked at: it holds git's own bytes after.
-set(path "$ENV{PATH}")
-if(NOT PINNED)
-    bare_path("${OUT}/path")
-endif()
 set(untouched "${OUT}/untouched/${NAME}")
 story(copy.yaml copy "FOLDER=${untouched}" "NAME=${NAME}")
 foreach(scene IN LISTS scenes)
@@ -92,7 +89,6 @@ foreach(scene IN LISTS scenes)
     get_filename_component(name "${scene}" NAME_WE)
     story(open.yaml "open-${name}" "PROJECT=${untouched}/loupe.project.toml" "SCENE=${scene}" "OBJECT=${object}")
 endforeach()
-set(ENV{PATH} "${path}")
 edited("${untouched}" "")
 execute_process(COMMAND "${GIT}" -C "${AUTANA}" ls-tree -r --format=%\(objectname\) HEAD ${DEMO}
                 OUTPUT_VARIABLE blobs COMMAND_ERROR_IS_FATAL ANY)
@@ -145,6 +141,13 @@ if(NOT PINNED)
     file(COPY "${untouched}" DESTINATION "${OUT}/no-python")
     edit("${no_python}" ${WATER} "# mine\n")
     bare_path("${OUT}/path")
+    set(bare "${OUT}/bare/${NAME}")
+    story(copy.yaml bare "FOLDER=${bare}" "NAME=${NAME}")
+    foreach(scene IN LISTS scenes)
+        file(RELATIVE_PATH scene "${AUTANA}/${DEMO}" "${scene}")
+        get_filename_component(name "${scene}" NAME_WE)
+        story(play.yaml "bare-${name}" "PROJECT=${bare}/loupe.project.toml" "SCENE=${scene}")
+    endforeach()
     story(no_python.yaml no_python "PROJECT=${no_python}/loupe.project.toml" "SCENE=water/water.scene.toml"
           "OTHER=bistro/bistro.scene.toml")
 endif()

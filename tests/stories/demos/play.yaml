@@ -1,0 +1,16 @@
+# ${SCENE} of the demo project ${PROJECT} on a computer with no Python: it
+# opens on its ready-made pack and plays.
+- name: The demo project
+  loupe.open: ["${PROJECT}"]
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE} opened
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+  check: [{loupe.refusal: ~, eq: ""}, {loupe.ready_made: ~, eq: true}]
+- name: Played
+  loupe.click: "//Frame debugger/###play"
+- loupe.wait: 20
+- loupe.screenshot: no-python-play.png
+- name: Closed
+  loupe.click: //Frame debugger/Scenes
+- loupe.wait: {until: [{loupe.screen: ~, eq: start}, {loupe.project_file: ~, eq: ""}], timeout_s: 60}
