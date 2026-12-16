@@ -46,8 +46,9 @@ put(std::string& file, size_t at, uint32_t value) {
 
 // A .dds of `side` squared texels and `mips` mips whose four letters are `kind`, `blocks` behind its header.
 std::string
-dds(uint32_t side, uint32_t mips, // NOLINT(bugprone-easily-swappable-parameters): the header's order
-    const std::string& kind, const std::string& blocks) {
+dds(uint32_t side, uint32_t mips,
+    const std::string& kind, // NOLINT(bugprone-easily-swappable-parameters): the letters, then the blocks
+    const std::string& blocks) {
     std::string file(128, '\0');
     file.replace(0, 4, "DDS ");
     put(file, 12, side);

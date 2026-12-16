@@ -2007,10 +2007,11 @@ Window::locate_textures(const std::filesystem::path& folder) {
     if (!source_) {
         return;
     }
+    const std::filesystem::path file = source_->file;
     source_->settings.textures = folder;
     keep_source_settings();
     Options again;
-    again.scene = source_->file;
+    again.scene = file;
     again.checkpoint_mb = checkpoint_mb_;
     open(again);
 }
@@ -2018,7 +2019,7 @@ Window::locate_textures(const std::filesystem::path& folder) {
 void
 Window::keep_source_settings() {
     std::string why;
-    if (!folders_.config.empty()
+    if (source_ && !folders_.config.empty()
         && !source::keep_view_settings(folders_.config, source_->file, source_->settings, &why)) {
         log::error(why);
     }

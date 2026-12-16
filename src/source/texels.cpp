@@ -162,11 +162,10 @@ std::optional<Texels>
 read_picture(std::span<const std::byte> file, std::string* why) {
     int width = 0;
     int height = 0;
-    const bool known = std::in_range<int>(file.size())
-                       && stbi_info_from_memory(reinterpret_cast<const stbi_uc*>(file.data()),
-                                                static_cast<int>(file.size()), &width, &height, nullptr)
-                              != 0;
-    if (known && std::max(width, height) > static_cast<int>(MAX_SIDE)) {
+    const auto bytes = static_cast<int>(std::min<size_t>(file.size(), std::numeric_limits<int>::max()));
+    const bool known =
+        stbi_info_from_memory(reinterpret_cast<const stbi_uc*>(file.data()), bytes, &width, &height, nullptr) != 0;
+    if (known && std::cmp_greater(std::max(width, height), MAX_SIDE)) {
         *why = std::format("the image says it is {}x{}", width, height);
         return std::nullopt;
     }
