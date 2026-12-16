@@ -3,6 +3,7 @@
 // .mtl's first material, where autana gives them none: fast_obj says 0 for both.
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <fstream>
 #include <ios>
 #include <memory>
@@ -85,6 +86,13 @@ image(const fastObjMesh& mesh, unsigned int texture, const fs::path& file, MeshB
     return builder.add_image(image_beside(file, mesh.textures[texture].name));
 }
 
+// A .mtl's Kd is the colour as a screen shows it, sRGB, as autana's importer
+// and most tools that write one take it.
+float
+linear(float srgb) {
+    return srgb <= 0.04045F ? srgb / 12.92F : std::pow((srgb + 0.055F) / 1.055F, 2.4F);
+}
+
 SourceMaterial
 read_material(const fastObjMesh& mesh, const fastObjMaterial& material, const fs::path& file, MeshBuilder& builder) {
     SourceMaterial out{.name = material.name != nullptr ? material.name : ""};
@@ -94,7 +102,7 @@ read_material(const fastObjMesh& mesh, const fastObjMaterial& material, const fs
         out.opacity = SourceMaterial::NO_IMAGE; // the base colour's own alpha
     }
     if (out.base_colour == SourceMaterial::NO_IMAGE) {
-        out.colour = {material.Kd[0], material.Kd[1], material.Kd[2], 1.0F};
+        out.colour = {linear(material.Kd[0]), linear(material.Kd[1]), linear(material.Kd[2]), 1.0F};
     }
     out.cut_out = out.base_colour != SourceMaterial::NO_IMAGE || out.opacity != SourceMaterial::NO_IMAGE;
     return out;

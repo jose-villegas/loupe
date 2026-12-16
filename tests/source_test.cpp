@@ -296,6 +296,11 @@ obj_rows(const fs::path& out) {
                     "the later of an o and a g line names it");
     ok = check(mesh->row_of == std::vector<uint32_t>{0, 2, 1, 3, 4}, "a material's range keeps each triangle's row")
          && ok;
+    loupe::test::write_file(out / "grey.mtl", "newmtl grey\nKd 0.5 0.5 0.5\n");
+    loupe::test::write_file(out / "grey.obj", "mtllib grey.mtl\n" + corners + "usemtl grey\nf 1 2 3\n");
+    const auto grey = read_source(out / "grey.obj", &why);
+    const float linear = grey ? grey->materials[grey->ranges[0].material].colour[0] : 0.0F;
+    ok = check(linear > 0.213F && linear < 0.215F, "a .mtl's plain colour is sRGB, read as linear") && ok;
     const auto bare = read_source(out / "bare.obj", &why);
     return check(bare && bare->objects.size() == 1 && bare->objects[0].name == "bare",
                  "a file with no object line is one, named after it")
