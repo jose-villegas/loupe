@@ -95,7 +95,7 @@ target_include_directories(cgltf SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/cglt
 # Their images (src/source/texels.cpp): stb_image for .png and .jpg, and bcdec
 # for a .dds's blocks on a GPU that cannot sample them. Headers that hold their code.
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/stb_image.c"
-     CONTENT "#define STB_IMAGE_IMPLEMENTATION\n#define STBI_NO_STDIO\n#include <stb_image.h>\n")
+     CONTENT "#define STB_IMAGE_IMPLEMENTATION\n#define STBI_NO_STDIO\n#define STBI_ONLY_PNG\n#define STBI_ONLY_JPEG\n#include <stb_image.h>\n")
 add_library(stb_image STATIC "${CMAKE_CURRENT_BINARY_DIR}/stb_image.c")
 target_include_directories(stb_image SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/stb")
 target_compile_definitions(stb_image PUBLIC STBI_NO_STDIO)

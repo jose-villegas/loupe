@@ -7,6 +7,7 @@
 #include <exception>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <new>
 #include <string_view>
@@ -251,6 +252,13 @@ MeshBuilder::finish(std::string* why) {
         }
     }
     return mesh;
+}
+
+std::vector<std::string_view>
+suffixes() {
+    std::vector<std::string_view> read;
+    std::ranges::transform(FORMATS, std::back_inserter(read), &Format::suffix);
+    return read;
 }
 
 bool

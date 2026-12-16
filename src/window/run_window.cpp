@@ -1147,7 +1147,11 @@ Window::picked_file(const window::Start& start) {
         }
     }
     if (std::optional<std::filesystem::path> dropped = gpu_.take_dropped()) {
-        picked = std::move(dropped);
+        if (project::opens(project::kind_of(*dropped)) || dropped->filename() == project::PROJECT_FILE) {
+            picked = std::move(dropped);
+        } else {
+            log::warn(std::format("{}: not a file Loupe opens", utf8(dropped->filename())));
+        }
     }
     return picked;
 }
@@ -1656,8 +1660,8 @@ Window::view_asked() {
         const window::Reserved reserved = attach_.reserving.get();
         ready_s_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - attach_.reserving_since).count();
         log::info(std::format("readied {} in {:.3f} s", reserved.board, *ready_s_));
-        if (shown_) {
-            // A scene opened while the live view was readied: it stays.
+        if (shown_ || source_) {
+            // A scene or a source opened while the live view was readied: it stays.
             return;
         }
         if (reserved.packs.empty()) {
@@ -1921,8 +1925,9 @@ Window::open_scene(const Options& options) {
 
 void
 Window::take_open() {
+    const bool cancelled = open_job_.cancelled();
     std::optional<Built> built = open_job_.take();
-    if (!built) {
+    if (!built || cancelled) { // `opening_` may be another file's by now
         return;
     }
     // None for a build stopped before it landed.
@@ -1958,8 +1963,9 @@ Window::open_source(const Options& options, std::chrono::steady_clock::time_poin
 
 void
 Window::take_source() {
+    const bool cancelled = source_job_.cancelled();
     std::optional<window::SourceRead> read = source_job_.take();
-    if (!read) {
+    if (!read || cancelled) { // `opening_` may be another file's by now
         return;
     }
     const std::optional<Opening> opening = std::exchange(opening_, std::nullopt);
@@ -1981,7 +1987,7 @@ Window::take_source() {
     log::info(std::format("opened {} in {:.1f} s: {} objects, {} triangles, {} of {} images missing, {} MB on the GPU",
                           utf8(file.filename()), seconds, source_->mesh.objects.size(), source_->mesh.row_of.size(),
                           source_->mesh.images_missing, source_->mesh.images.size(),
-                          source_->view->memory_bytes() / MIB));
+                          source_->view->drawing().memory_bytes() / MIB));
     if (!scripted_) {
         (void)remember(folders_, file);
     }
@@ -2019,7 +2025,7 @@ Window::locate_textures(const std::filesystem::path& folder) {
 void
 Window::keep_source_settings() {
     std::string why;
-    if (source_ && !folders_.config.empty()
+    if (source_ && !scripted_ && !folders_.config.empty()
         && !source::keep_view_settings(folders_.config, source_->file, source_->settings, &why)) {
         log::error(why);
     }

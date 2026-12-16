@@ -5,12 +5,13 @@
 #include <atomic>
 #include <bit>
 #include <cstring>
+#include <exception>
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <limits>
-#include <new>
+#include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <thread>
@@ -40,6 +41,7 @@ constexpr size_t DDS_MIPS = 28;
 constexpr size_t DDS_FOURCC = 84;
 constexpr size_t DDS_BITS = 88;
 constexpr size_t DDS_RED_MASK = 92;
+constexpr size_t DDS_ALPHA_MASK = 104;
 constexpr size_t DDS_HEADER = 128;
 constexpr size_t DDS_DXGI = DDS_HEADER; // a "DX10" file's own format, in 20 more bytes
 constexpr size_t DDS_DX10_HEADER = DDS_HEADER + 20;
@@ -115,6 +117,19 @@ hold_mips(Texels& read, uint32_t wanted, // NOLINT(bugprone-easily-swappable-par
     return taken;
 }
 
+// A .dds's plain texels as RGBA: blue and red changed over, and solid where the fourth byte says nothing.
+void
+order_rgba(std::vector<std::byte>& texels, bool blue_first, bool no_alpha) {
+    for (size_t at = 0; at + 3 < texels.size(); at += RGBA_BYTES) {
+        if (blue_first) {
+            std::swap(texels[at], texels[at + 2]);
+        }
+        if (no_alpha) {
+            texels[at + 3] = std::byte{0xFF};
+        }
+    }
+}
+
 std::optional<Texels>
 read_dds(std::span<const std::byte> file, std::string* why) {
     if (file.size() < DDS_HEADER) {
@@ -150,10 +165,8 @@ read_dds(std::span<const std::byte> file, std::string* why) {
         return std::nullopt;
     }
     read.bytes.assign(mips.begin(), mips.begin() + static_cast<std::ptrdiff_t>(taken));
-    if (plain && red == BLUE_FIRST) {
-        for (size_t at = 0; at + 2 < read.bytes.size(); at += RGBA_BYTES) {
-            std::swap(read.bytes[at], read.bytes[at + 2]);
-        }
+    if (plain) {
+        order_rgba(read.bytes, red == BLUE_FIRST, word(file, DDS_ALPHA_MASK) == 0);
     }
     return read;
 }
@@ -173,8 +186,10 @@ read_picture(std::span<const std::byte> file, std::string* why) {
         *why = "not a .png, .jpg or .dds";
         return std::nullopt;
     }
-    stbi_uc* pixels = stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(file.data()),
-                                            static_cast<int>(file.size()), &width, &height, nullptr, RGBA_BYTES);
+    const std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
+        stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(file.data()), bytes, &width, &height, nullptr,
+                              RGBA_BYTES),
+        &stbi_image_free);
     if (pixels == nullptr) {
         *why = std::format("the image does not read: {}", stbi_failure_reason());
         return std::nullopt;
@@ -184,8 +199,7 @@ read_picture(std::span<const std::byte> file, std::string* why) {
                 .height = static_cast<uint32_t>(height),
                 .mips = 1,
                 .bytes = std::vector<std::byte>(static_cast<size_t>(width) * static_cast<size_t>(height) * RGBA_BYTES)};
-    std::memcpy(read.bytes.data(), pixels, read.bytes.size());
-    stbi_image_free(pixels);
+    std::memcpy(read.bytes.data(), pixels.get(), read.bytes.size());
     return read;
 }
 
@@ -231,18 +245,16 @@ mip_bytes(TexelFormat format, uint32_t width, uint32_t height) {
 
 std::optional<Texels>
 read_texels(const SourceImage& image, std::string* why) {
-    std::vector<std::byte> held;
+    std::string held;
     std::span<const std::byte> file = image.bytes;
     if (file.empty()) {
         std::error_code unread;
-        std::ifstream in(image.file, std::ios::binary);
-        if (!std::filesystem::is_regular_file(image.file, unread) || !in) {
+        if (!std::filesystem::is_regular_file(image.file, unread)) {
             *why = "the image is not there";
             return std::nullopt;
         }
-        held.resize(std::filesystem::file_size(image.file, unread));
-        in.read(reinterpret_cast<char*>(held.data()), static_cast<std::streamsize>(held.size()));
-        file = held;
+        held = read_text(image.file);
+        file = std::as_bytes(std::span(held));
     }
     const std::string_view start(reinterpret_cast<const char*>(file.data()), std::min(file.size(), DDS_MAGIC.size()));
     return start == DDS_MAGIC ? read_dds(file, why) : read_picture(file, why);
@@ -289,9 +301,9 @@ read_images(const SourceMesh& mesh, bool unpack, const std::stop_token& stop) {
                 if (read[i] && unpack) {
                     read[i] = unpacked(*read[i]);
                 }
-            } catch (const std::bad_alloc&) {
+            } catch (const std::exception& error) { // out of memory, or a drive that went away
                 read[i].reset();
-                why = "not enough memory to read it";
+                why = error.what();
             }
             if (!read[i]) {
                 log::warn(std::format("{}: {}", utf8(mesh.images[i].file.filename()), why));

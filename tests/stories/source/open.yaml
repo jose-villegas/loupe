@@ -1,5 +1,6 @@
 # A source mesh open in the window: read whole, flown, an object picked by its
-# pixel and by its name, stood on another axis; and a .blend refused.
+# pixel and by its name, stood on another axis; a .blend refused; and the file
+# asked for last is the one that opens.
 - name: The courtyard, read whole
   loupe.open: courtyard.gltf
 - loupe.wait: {until: [{loupe.screen: ~, eq: source}], timeout_s: 60}
@@ -34,3 +35,14 @@
 - name: A .blend is refused, saying what to do
   loupe.double_click: //Project/$$0/source/not_read.blend
 - loupe.wait: {until: [{loupe.refusal: ~, match: "export it from Blender as .glb or .fbx"}], timeout_s: 10}
+- name: A scene opened while a long source is still read is the one that opens
+  loupe.open: ${SLOW_PROJECT}
+- loupe.double_click: //Project/$$0/slow/long.obj
+- loupe.double_click: //Project/$$1/clips/clips.scene.toml
+- loupe.wait: {until: [{loupe.opening: ~, eq: false}], timeout_s: 120}
+  check: [{loupe.screen: ~, eq: scene}, {loupe.refusal: ~, eq: ""}]
+- name: And a long source opened while a scene's pack is made
+  loupe.double_click: //Project/$$1/clips/clips.scene.toml
+- loupe.double_click: //Project/$$0/slow/long.obj
+- loupe.wait: {until: [{loupe.opening: ~, eq: false}], timeout_s: 60}
+  check: [{loupe.screen: ~, eq: source}, {loupe.source_objects: ~, eq: 1}]

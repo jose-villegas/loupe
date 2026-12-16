@@ -23,6 +23,8 @@
 using namespace loupe::source;
 using namespace loupe::window;
 using loupe::ViewCamera;
+using loupe::draw::GpuDevice;
+using loupe::draw::SourcePicture;
 using loupe::test::Checks;
 
 namespace {
@@ -157,32 +159,33 @@ surfaces(Gpu& gpu, bool unpack) {
     is(*plain, 112, Channel::Green, "the wall shows through the hole");
     is(*plain, 137, Channel::Red, "the leaf is drawn");
     is(*plain, 20, Channel::Green, "the wall shows beside them");
-    check(view->row_at(75, 60).value_or(99) / 2 == 1, "a pixel of the square names its rows");
-    check(view->row_at(112, 60).value_or(99) / 2 == 0, "a pixel of the hole names the wall's rows");
-    check(view->row_at(52, 148) != view->row_at(98, 52), "the square's two triangles have their own rows");
-    check(!view->row_at(-1, 0) && !view->row_at(0, SIDE), "a pixel outside names none");
+    check(view->drawing().row_at(75, 60).value_or(99) / 2 == 1, "a pixel of the square names its rows");
+    check(view->drawing().row_at(112, 60).value_or(99) / 2 == 0, "a pixel of the hole names the wall's rows");
+    check(view->drawing().row_at(52, 148) != view->drawing().row_at(98, 52),
+          "the square's two triangles have their own rows");
+    check(!view->drawing().row_at(-1, 0) && !view->drawing().row_at(0, SIDE), "a pixel outside names none");
 
     constexpr uint32_t BLUE = 0xFFFF0000;
     constexpr uint32_t RED = 0xFF0000FF;
     const std::vector<uint32_t> rows = {BLUE, BLUE, BLUE, BLUE, RED, RED};
-    view->tint(rows);
+    view->drawing().tint(rows);
     if (const std::optional<Picture> tinted = tick(gpu, *view, CAMERA)) {
         is(*tinted, 20, Channel::Blue, "the wall takes its rows' tint");
         is(*tinted, 137, Channel::Red, "the leaf takes its own");
         is(*tinted, 112, Channel::Blue, "the hole stays a hole under a tint");
     }
-    view->tint({});
-    view->highlight(0);
+    view->drawing().tint({});
+    view->drawing().highlight(0);
     if (const std::optional<Picture> marked = tick(gpu, *view, CAMERA)) {
         check(pixel(*marked, 20, SIDE / 2)[0] > 120, "the highlighted wall turns orange");
         is(*marked, 75, Channel::Red, "the square before it does not change");
     }
-    view->highlight(std::nullopt);
+    view->drawing().highlight(std::nullopt);
     mat4f_t aside = mat4f_identity();
     aside.m[0][3] = 100.0F;
-    view->place(aside);
+    view->drawing().place(aside);
     if (tick(gpu, *view, CAMERA)) {
-        check(!view->row_at(75, 60), "a mesh placed out of sight leaves the background");
+        check(!view->drawing().row_at(75, 60), "a mesh placed out of sight leaves the background");
     }
 }
 
@@ -244,7 +247,7 @@ every_triangle(Gpu& gpu) {
     vkDestroyQueryPool(device.device, counts, nullptr);
     check(drawn == uint64_t{OBJECTS} * TRIANGLES, std::format("the GPU was given {} triangles", drawn));
     std::printf("mesh view: %llu triangles in %zu MB\n", static_cast<unsigned long long>(drawn),
-                view->memory_bytes() >> 20U);
+                view->drawing().memory_bytes() >> 20U);
 }
 
 } // namespace

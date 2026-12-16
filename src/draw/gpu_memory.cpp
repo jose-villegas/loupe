@@ -1,9 +1,9 @@
-#include "window/gpu_memory.hpp"
+#include "draw/gpu_memory.hpp"
 
 #include <cstring>
 #include <utility>
 
-namespace loupe::window {
+namespace loupe::draw {
 
 namespace {
 
@@ -148,6 +148,25 @@ GpuImage::operator=(GpuImage&& other) noexcept {
     return *this;
 }
 
+void
+image_barrier(VkCommandBuffer commands, VkImage image, const LayoutStep& step) {
+    VkImageMemoryBarrier barrier = {};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.srcAccessMask = step.access.first;
+    barrier.dstAccessMask = step.access.second;
+    barrier.oldLayout = step.layout.first;
+    barrier.newLayout = step.layout.second;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = image;
+    barrier.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+                                .baseMipLevel = step.mips.first,
+                                .levelCount = step.mips.second,
+                                .baseArrayLayer = 0,
+                                .layerCount = 1};
+    vkCmdPipelineBarrier(commands, step.stage.first, step.stage.second, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+}
+
 bool
 run_once(const GpuDevice& gpu, const std::function<void(VkCommandBuffer)>& record) {
     VkCommandPoolCreateInfo pool_info = {};
@@ -173,6 +192,13 @@ run_once(const GpuDevice& gpu, const std::function<void(VkCommandBuffer)>& recor
     }
     if (ok) {
         record(commands);
+        VkMemoryBarrier written = {};
+        written.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+        written.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+        written.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT | VK_ACCESS_HOST_READ_BIT;
+        vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                             VK_PIPELINE_STAGE_ALL_COMMANDS_BIT | VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &written, 0,
+                             nullptr, 0, nullptr);
         VkSubmitInfo submit = {};
         submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
         submit.commandBufferCount = 1;
@@ -204,4 +230,4 @@ upload(const GpuDevice& gpu, std::span<const std::byte> bytes, VkBufferUsageFlag
     return copied ? std::move(made) : GpuBuffer{};
 }
 
-} // namespace loupe::window
+} // namespace loupe::draw

@@ -103,6 +103,30 @@ block_images() {
     refused(dds(0x40000000, 1, "DXT1", blocks), "says it is", "a .dds of a billion texels a side");
     refused("DDS ", "cut short", "a .dds of no header");
     refused("not an image", "not a .png", "anything else");
+    // One 24-bit texel: header, its size at 2, the texels' place at 10, the second header's size, the sides.
+    std::string bmp(58, '\0');
+    bmp.replace(0, 2, "BM");
+    put(bmp, 2, 58);
+    put(bmp, 10, 54);
+    put(bmp, 14, 40);
+    put(bmp, 18, 1);
+    put(bmp, 22, 1);
+    put(bmp, 26, 1U | (24U << 16U));
+    refused(bmp, "not a .png", "a .bmp, which the page does not name");
+}
+
+void
+plain_dds() {
+    // One texel a file, blue first, its fourth byte 0: cut out only where the header says that byte is alpha.
+    std::string file = dds(1, 1, std::string(4, '\0'), std::string("\x00\x00\xFF\x00", 4));
+    put(file, 88, 32);
+    put(file, 92, 0x00FF0000);
+    std::string why;
+    const auto solid = read_texels({.file = {}, .bytes = bytes_of(file)}, &why);
+    check(solid && all_red(*solid), "a .dds that declares no alpha is solid " + why);
+    put(file, 104, 0xFF000000);
+    const auto cut = read_texels({.file = {}, .bytes = bytes_of(file)}, &why);
+    check(cut && cut->bytes[0] == std::byte{0xFF} && cut->bytes[3] == std::byte{0}, "and one that does keeps it");
 }
 
 void
@@ -164,6 +188,7 @@ main(int argc, char** argv) {
         return 2;
     }
     block_images();
+    plain_dds();
     named_images(*out);
     kept_settings(*out);
     uprights();

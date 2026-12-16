@@ -14,6 +14,7 @@
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "project/toml_file.hpp"
+#include "source/source_mesh.hpp"
 #include "tools.hpp"
 
 namespace fs = std::filesystem;
@@ -35,10 +36,6 @@ constexpr std::array SUFFIXES = {
     Suffix{.suffix = ".anim.toml", .kind = AssetKind::Animation},
     Suffix{.suffix = ".keys.toml", .kind = AssetKind::Animation},
     Suffix{.suffix = ".probes.toml", .kind = AssetKind::Probes},
-    Suffix{.suffix = ".fbx", .kind = AssetKind::Source},
-    Suffix{.suffix = ".obj", .kind = AssetKind::Source},
-    Suffix{.suffix = ".glb", .kind = AssetKind::Source},
-    Suffix{.suffix = ".gltf", .kind = AssetKind::Source},
     Suffix{.suffix = ".blend", .kind = AssetKind::Source},
     Suffix{.suffix = ".png", .kind = AssetKind::Texture},
     Suffix{.suffix = ".jpg", .kind = AssetKind::Texture},
@@ -240,7 +237,7 @@ kind_of(const fs::path& file) {
             return suffix.kind;
         }
     }
-    return AssetKind::Other;
+    return source::reads(file) ? AssetKind::Source : AssetKind::Other;
 }
 
 std::optional<Project>

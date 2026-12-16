@@ -9,6 +9,7 @@
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "engine/pose.hpp"
@@ -72,6 +73,8 @@ struct SourceMesh {
     int images_missing = 0; // images that are neither embedded nor on disk
 };
 
+// The extensions read_source() reads, each with its dot.
+std::vector<std::string_view> suffixes();
 // Whether read_source() reads files named as `file` is, by its extension.
 bool reads(const std::filesystem::path& file);
 

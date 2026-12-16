@@ -5,7 +5,14 @@ cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/../../offscreen.cmake")
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
+# A project of the clips scene and of a source with triangles enough that what
+# is opened next is asked for before they are read.
+string(REPEAT "f 1 2 3\n" 2000000 rows)
+file(WRITE "${OUT}/slow/long.obj" "v 0 0 0\nv 1 0 0\nv 0 1 0\n${rows}")
+file(WRITE "${OUT}/slow/loupe.project.toml"
+     "name = \"slow\"\nroots = [\".\", \"${CMAKE_CURRENT_LIST_DIR}/../timeline/clips\"]\n")
 execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/open.yaml" -o "${OUT}"
+                        --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"
                 RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
 message("${out}")
 if(NOT status EQUAL 0)

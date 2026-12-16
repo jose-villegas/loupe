@@ -36,14 +36,6 @@ constexpr float NEAR_SHARE = 1.0e-5F;
 // autana looks down +z, a source file's camera down -z (engine/engine_frame.hpp).
 constexpr mat4f_t MIRROR = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1, 0}, {0, 0, 0, 1}}};
 
-vec3f_t
-at_point(const mat4f_t& matrix, vec3f_t point) {
-    const auto row = [&](size_t r) {
-        return (matrix.m[r][0] * point.x) + (matrix.m[r][1] * point.y) + (matrix.m[r][2] * point.z) + matrix.m[r][3];
-    };
-    return {.x = row(0), .y = row(1), .z = row(2)};
-}
-
 mat4f_t
 placement(const SourceView& shown) {
     return mat4f_mul(MIRROR, source::upright(shown.settings.up));
@@ -56,7 +48,8 @@ standing_box(const SourceView& shown) {
     box3f_t box = box3f_empty();
     for (const SourceObject& object : shown.mesh.objects) {
         if (!box3f_is_empty(object.box)) {
-            box = box3f_extend(box3f_extend(box, at_point(to_world, object.box.lo)), at_point(to_world, object.box.hi));
+            box = box3f_extend(box3f_extend(box, mat4f_apply(&to_world, object.box.lo)),
+                               mat4f_apply(&to_world, object.box.hi));
         }
     }
     return box;
@@ -90,14 +83,10 @@ seeing_all(const SourceView& shown, quatf_t rotation) {
         if (box3f_is_empty(box)) {
             continue;
         }
-        for (const float x : {box.lo.x, box.hi.x}) {
-            for (const float y : {box.lo.y, box.hi.y}) {
-                for (const float z : {box.lo.z, box.hi.z}) {
-                    const vec3f_t at = at_point(to_world, {.x = x, .y = y, .z = z});
-                    across.hold(vec3f_dot(at, right), vec3f_dot(at, forward), slope);
-                    above.hold(vec3f_dot(at, up), vec3f_dot(at, forward), slope);
-                }
-            }
+        for (int corner = 0; corner < BOX3_CORNERS; corner++) {
+            const vec3f_t at = mat4f_apply(&to_world, box3f_corner(box, corner));
+            across.hold(vec3f_dot(at, right), vec3f_dot(at, forward), slope);
+            above.hold(vec3f_dot(at, up), vec3f_dot(at, forward), slope);
         }
     }
     const float back = std::max(across.more + across.less, above.more + above.less) / 2.0F / slope;
@@ -115,7 +104,7 @@ see_whole(SourceView& shown) {
     pose.rotation = quatf_looking(vec3f_normalize(FIRST_LOOK), {.x = 0.0F, .y = 1.0F, .z = 0.0F});
     pose.position = seeing_all(shown, pose.rotation);
     shown.fly = fly_motion_start(pose, observer_start_speed(box), OBSERVER_TUNING);
-    shown.view->place(placement(shown));
+    shown.view->drawing().place(placement(shown));
     shown.changed = true;
 }
 
@@ -149,7 +138,7 @@ object_of(const SourceMesh& mesh, uint32_t row) {
 void
 select(SourceView& shown, std::optional<size_t> object) {
     shown.selected = object;
-    shown.view->highlight(object ? std::optional(static_cast<uint32_t>(*object)) : std::nullopt);
+    shown.view->drawing().highlight(object ? std::optional(static_cast<uint32_t>(*object)) : std::nullopt);
     shown.changed = true;
 }
 
@@ -196,7 +185,7 @@ read_source_picture(
         (void)source::locate_images(*mesh, textures);
     }
     std::vector<std::optional<source::Texels>> images = source::read_images(*mesh, unpack, stop);
-    read.picture = SourcePicture{.mesh = std::move(*mesh), .images = std::move(images)};
+    read.picture = draw::SourcePicture{.mesh = std::move(*mesh), .images = std::move(images)};
     return read;
 }
 
@@ -253,8 +242,8 @@ draw_source(SourceView& shown) {
     if (ImGui::IsItemClicked()) {
         const ImVec2 at = ImGui::GetMousePos();
         const ImVec2 corner = ImGui::GetItemRectMin();
-        const std::optional<uint32_t> row = shown.view->row_at(static_cast<int>((at.x - corner.x) * pixels.x),
-                                                               static_cast<int>((at.y - corner.y) * pixels.y));
+        const std::optional<uint32_t> row = shown.view->drawing().row_at(
+            static_cast<int>((at.x - corner.x) * pixels.x), static_cast<int>((at.y - corner.y) * pixels.y));
         select(shown, row ? object_of(shown.mesh, *row) : std::nullopt);
     }
     if (shown.selected && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape)) {

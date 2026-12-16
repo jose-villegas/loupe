@@ -18,7 +18,7 @@ namespace loupe::window {
 
 // A source file as its job read it, or why it did not.
 struct SourceRead {
-    std::optional<SourcePicture> picture;
+    std::optional<draw::SourcePicture> picture;
     std::string why;
 };
 

@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "draw/gpu_device.hpp"
+
 struct ImTextureData;
 struct SDL_Window;
 
@@ -21,19 +23,6 @@ struct Picture {
     static constexpr int CHANNELS = 4;
     int width = 0, height = 0;
     std::vector<uint8_t> rgba;
-};
-
-// The Vulkan device the window draws with, for what draws beside ImGui, and
-// what it can do beyond Vulkan 1.1.
-struct GpuDevice {
-    VkPhysicalDevice physical = VK_NULL_HANDLE;
-    VkDevice device = VK_NULL_HANDLE;
-    VkQueue queue = VK_NULL_HANDLE;
-    uint32_t queue_family = 0;
-    bool triangle_ids = false;   // a fragment knows its triangle (geometryShader)
-    bool block_textures = false; // samples DirectX's block formats
-    bool anisotropy = false;
-    bool ray_query = false; // traces rays from a shader, its extensions on
 };
 
 class Gpu {
@@ -61,7 +50,8 @@ class Gpu {
     ImTextureData& add_texture(int width, int height);
     // Frees a texture add_texture() made, once ImGui's Vulkan backend has let it go.
     void drop_texture(ImTextureData& texture);
-    const GpuDevice& device() const;
+    // The device the window draws with, for what draws beside ImGui.
+    const draw::GpuDevice& device() const;
     // Records `draw` into this tick's commands ahead of ImGui's pass, once; what it draws, ImGui can show.
     void before_panels(std::function<void(VkCommandBuffer)> draw);
     // A file dropped on the window since last asked: the last of them, given once.

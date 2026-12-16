@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "draw/gpu_memory.hpp"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_vulkan.h"
@@ -25,11 +26,14 @@
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "window/fonts.hpp"
-#include "window/gpu_memory.hpp"
 
 namespace loupe::window {
 
 namespace {
+
+using draw::GpuBuffer;
+using draw::GpuDevice;
+using draw::image_barrier;
 
 constexpr int WINDOW_WIDTH = 1280;
 constexpr int WINDOW_HEIGHT = 800;
@@ -60,33 +64,6 @@ set_icon(SDL_Window* window) {
         log::warn(std::format("no window icon: {}", SDL_GetError()));
     }
     SDL_DestroySurface(icon);
-}
-
-// One step of an image's layout, each pair from before to after: the
-// layouts, the work's access and its stages.
-struct LayoutStep {
-    std::pair<VkImageLayout, VkImageLayout> layout;
-    std::pair<VkAccessFlags, VkAccessFlags> access;
-    std::pair<VkPipelineStageFlags, VkPipelineStageFlags> stage;
-};
-
-void
-image_barrier(VkCommandBuffer commands, VkImage image, const LayoutStep& step) {
-    VkImageMemoryBarrier barrier = {};
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.srcAccessMask = step.access.first;
-    barrier.dstAccessMask = step.access.second;
-    barrier.oldLayout = step.layout.first;
-    barrier.newLayout = step.layout.second;
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = image;
-    barrier.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                                .baseMipLevel = 0,
-                                .levelCount = 1,
-                                .baseArrayLayer = 0,
-                                .layerCount = 1};
-    vkCmdPipelineBarrier(commands, step.stage.first, step.stage.second, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 }
 
 // Whether `physical` has every extension RAY_EXTENSIONS names.
@@ -225,7 +202,10 @@ Gpu::State::open_device(std::string* why) {
     vkGetPhysicalDeviceFeatures(gpu.physical, &has);
     gpu.triangle_ids = has.geometryShader == VK_TRUE;
     gpu.block_textures = has.textureCompressionBC == VK_TRUE;
-    gpu.anisotropy = has.samplerAnisotropy == VK_TRUE;
+    VkPhysicalDeviceProperties is = {};
+    vkGetPhysicalDeviceProperties(gpu.physical, &is);
+    gpu.image_side = is.limits.maxImageDimension2D;
+    gpu.anisotropy = has.samplerAnisotropy == VK_TRUE ? is.limits.maxSamplerAnisotropy : 1.0F;
     RayFeatures rays;
     if (has_ray_extensions(gpu.physical)) {
         VkPhysicalDeviceFeatures2 asked = {};
@@ -251,7 +231,14 @@ Gpu::State::open_device(std::string* why) {
     info.ppEnabledExtensionNames = extensions.data();
     info.pEnabledFeatures = &wanted;
     info.pNext = gpu.ray_query ? &rays.query : nullptr;
-    const VkResult result = vkCreateDevice(gpu.physical, &info, nullptr, &gpu.device);
+    VkResult result = vkCreateDevice(gpu.physical, &info, nullptr, &gpu.device);
+    if (result != VK_SUCCESS && gpu.ray_query) {
+        // A driver may name the ray extensions and still refuse them: the window needs only the swapchain.
+        gpu.ray_query = false;
+        info.enabledExtensionCount = 1;
+        info.pNext = nullptr;
+        result = vkCreateDevice(gpu.physical, &info, nullptr, &gpu.device);
+    }
     if (result != VK_SUCCESS) {
         *why = std::format("no Vulkan device with a swapchain (VkResult {})", static_cast<int>(result));
         return false;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compiles each GLSL shader in src/window/shaders to the SPIR-V kept beside it.
+"""Compiles each GLSL shader in src/draw/shaders to the SPIR-V kept beside it.
 
 Loupe is built from the compiled form, mesh.vert.inc beside mesh.vert, so
 building it needs no shader compiler. Run this after editing a shader, with
@@ -20,7 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-SHADERS = Path(__file__).resolve().parents[2] / "src" / "window" / "shaders"
+SHADERS = Path(__file__).resolve().parents[2] / "src" / "draw" / "shaders"
 STAGES = {".vert", ".frag"}
 COMPILERS = ("glslang", "glslangValidator")
 # SPIR-V's third word names the compiler and its version, which two machines need not share.
