@@ -339,6 +339,36 @@ obj_paint(const fs::path& out) {
            && ok;
 }
 
+// Names in Latin-1, as tools that know no UTF-8 save them, find their files and show as letters.
+bool
+latin_names(const fs::path& out) {
+    loupe::test::write_file(out / loupe::from_utf8("b\xC3\xA4ume.png"), "not read here");
+    loupe::test::write_file(out / loupe::from_utf8("b\xC3\xA4ume.mtl"), "newmtl leaf\nmap_Kd b\xE4ume.png\n");
+    loupe::test::write_file(out / "latin.obj", "mtllib b\xE4ume.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\no B\xE4um\n"
+                                               "usemtl leaf\nf 1 2 3\n");
+    loupe::test::write_file(
+        out / "latin.gltf",
+        R"({"asset":{"version":"2.0"},"nodes":[{"mesh":0}],"meshes":[{"primitives":[{)"
+        R"("attributes":{"POSITION":0}}]}],"images":[{"uri":"b%E4ume.png"}],)"
+        R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],)"
+        R"("bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"uri":"parts.bin","byteLength":180}]})");
+    bool ok = true;
+    for (const char* const name : {"latin.obj", "latin.gltf"}) {
+        std::string why;
+        const auto mesh = read_source(out / name, &why);
+        ok = check(mesh && mesh->images.size() == 1 && mesh->images_missing == 0,
+                   std::format("{} reads, and its image is found {}", name, why))
+             && ok;
+        if (mesh && name == std::string("latin.obj")) {
+            ok = check(mesh->objects[0].name == "B\xC3\xA4um", "its object's name is shown in UTF-8") && ok;
+        }
+    }
+    return check(as_utf8("B\xC3\xA4um") == "B\xC3\xA4um"
+                     && as_utf8("\xC0\xAF\xED\xA0\x80") == "\xC3\x80\xC2\xAF\xC3\xAD\xC2\xA0\xC2\x80",
+                 "UTF-8 stays; what only looks like it does not pass")
+           && ok;
+}
+
 // A mirrored object faces the way its author saw it.
 bool
 fbx_mirror(const fs::path& out) {
@@ -595,6 +625,7 @@ main(int argc, char** argv) {
     ok = obj_paint(*out) && ok;
     ok = fbx_mirror(*out) && ok;
     ok = gltf_parts(*out) && ok;
+    ok = latin_names(*out) && ok;
     ok = refusals(*out) && ok;
     ok = nothing_lost() && ok;
     ok = alignment() && ok;

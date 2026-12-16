@@ -10,6 +10,7 @@
 #include <span>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "source/source_mesh.hpp"
@@ -22,7 +23,7 @@ class MeshBuilder {
   public:
     // The triangles after this, up to the next begin_object(), are `name`'s;
     // `mirrored` turns their corners' order round, which its placement reversed.
-    void begin_object(std::string name, bool mirrored = false);
+    void begin_object(std::string_view name, bool mirrored = false);
     // One triangle; a corner whose normal has no length takes the face's.
     void triangle(uint32_t material, std::array<SourceVertex, 3> corners);
     // `image`'s index, the same for the same file.
@@ -50,6 +51,10 @@ class MeshBuilder {
 
 // An RGBA in 0..1 as SourceVertex::colour holds it.
 uint32_t packed_colour(std::span<const float, 4> rgba);
+
+// `name` from a source file, whose encoding no format states for sure: its
+// UTF-8 as it is, and each byte that is none read as the Latin-1 letter.
+std::string as_utf8(std::string_view name);
 
 // The image a source `file` names: beside it, unless `named` is a whole path.
 std::filesystem::path image_beside(const std::filesystem::path& file, std::string named);
