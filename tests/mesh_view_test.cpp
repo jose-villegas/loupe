@@ -92,11 +92,12 @@ tick(Gpu& gpu, MeshView& view, const ViewCamera& camera) {
         return std::nullopt;
     }
     view.draw(camera);
+    check(view.waiting(), "a draw waits for its frame");
     ImGui::GetForegroundDrawList()->AddImage(view.picture(), {0, 0},
                                              {static_cast<float>(camera.width), static_cast<float>(camera.height)});
     std::string why;
     std::optional<Picture> picture = gpu.end_frame_read_back(&why);
-    check(picture.has_value(), "the window reads back: " + why);
+    check(picture.has_value() && !view.waiting(), "the window reads back, the draw done: " + why);
     return picture;
 }
 

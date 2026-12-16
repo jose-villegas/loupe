@@ -49,6 +49,7 @@ kinds() {
     const std::vector<std::pair<const char*, AssetKind>> named = {
         {"a.scene.toml", AssetKind::Scene},
         {"a.import.toml", AssetKind::Import},
+        {"a.fbx", AssetKind::Source},
         {"a.obj", AssetKind::Source},
         {"a.glb", AssetKind::Source},
         {"a.gltf", AssetKind::Source},
@@ -72,7 +73,8 @@ kinds() {
     for (const auto& [name, kind] : named) {
         ok &= check(loupe::project::kind_of(fs::path("x") / name) == kind,
                     std::string(name) + " is " + loupe::project::kind_name(kind));
-        const bool opens = kind == AssetKind::Scene || kind == AssetKind::Pack || kind == AssetKind::Recording;
+        const bool opens = kind == AssetKind::Scene || kind == AssetKind::Pack || kind == AssetKind::Recording
+                           || kind == AssetKind::Source;
         ok &= check(loupe::project::opens(kind) == opens,
                     std::string(name) + (opens ? " opens on a double-click" : " only selects"));
     }

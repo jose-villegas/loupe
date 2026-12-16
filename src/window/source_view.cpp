@@ -238,7 +238,7 @@ draw_source(SourceView& shown) {
     const int width = std::max(1, static_cast<int>(room.x * pixels.x));
     const int height = std::max(1, static_cast<int>(room.y * pixels.y));
     // Drawn again only when something moved: a still view costs the GPU nothing.
-    if (shown.changed || shown.camera.width != width || shown.camera.height != height) {
+    if (shown.changed || shown.view->waiting() || shown.camera.width != width || shown.camera.height != height) {
         shown.camera = camera_of(shown, width, height);
         shown.view->draw(shown.camera);
         shown.changed = false;

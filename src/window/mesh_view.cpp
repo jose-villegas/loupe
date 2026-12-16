@@ -230,6 +230,7 @@ struct MeshView::State {
     VkFramebuffer framebuffer = VK_NULL_HANDLE;
     VkDescriptorSet shown = VK_NULL_HANDLE; // `picture`, as ImGui draws it
     bool drawn = false;                     // `triangles` holds a picture's
+    bool waiting = false;                   // a draw asked for that no frame has held yet
 
     mat4f_t to_world = mat4f_identity();
     bool tinted = false;
@@ -737,10 +738,17 @@ MeshView::draw(const ViewCamera& camera) {
         || !s.resize(static_cast<uint32_t>(camera.width), static_cast<uint32_t>(camera.height))) {
         return;
     }
+    s.waiting = true;
     s.gpu.before_panels([&s, camera](VkCommandBuffer commands) {
         s.record(commands, camera);
         s.drawn = true;
+        s.waiting = false;
     });
+}
+
+bool
+MeshView::waiting() const {
+    return state_->waiting;
 }
 
 ImTextureRef

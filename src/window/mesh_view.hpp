@@ -41,6 +41,8 @@ class MeshView {
     void highlight(std::optional<uint32_t> object);
     // Draws through `camera`, at its size, with the window's next frame.
     void draw(const ViewCamera& camera);
+    // Whether the last draw() is still to be drawn: a frame the window drops, as when it is resized, drops it too.
+    bool waiting() const;
     // The last picture drawn, for ImGui::Image.
     ImTextureRef picture() const;
     // The file's row of the triangle under a pixel of the last picture; none over the background.
