@@ -344,8 +344,8 @@ draw_inspector(Editor& editor) {
         hint(object->kind.c_str());
         if (object->baked) {
             ImGui::TextColored(BAKED_COLOUR, "Baked: locked");
-            ImGui::SetItemTooltip("%s", object->locked.c_str());
-        } else if (!editor::placeable(*object)) {
+        }
+        if (!editor::placeable(*object)) {
             hint(object->locked.c_str());
         }
         // One label column for every field row the inspector shows, so all their values start at one x.

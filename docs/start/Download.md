@@ -2,17 +2,20 @@
 
 Each [release](https://github.com/jose-villegas/loupe/releases) has three
 downloads, unsigned, so Windows SmartScreen warns on their first run. Each holds
-a pack of every autana demo scene as a sample, listed on the start panel. They
-need no Python and no compiler; the window needs a Vulkan driver. A
-`.scene.toml` opens with the autana tools each download carries, given Python
-on `PATH` ([Render a scene](../render/Render-a-Scene.md)); without it, the
-window opens its sample.
+autana's demo scenes, to edit and as ready-made packs: the start panel's
+**Open demo project** copies them to a folder you pick
+([the demo project](../editor/Projects.md#the-demo-project)).
+
+Opening and playing the demos needs no Python and no compiler; the window needs
+a Vulkan driver. Editing a scene and building a `.scene.toml` run the autana tools each
+download carries, on Python on `PATH`
+([Render a scene](../render/Render-a-Scene.md)); without it, Loupe says so.
 
 | Download | Holds | To run it |
 |---|---|---|
-| `loupe-<version>-windows-portable.zip` | `loupe.exe`, `scenes/`, `packages/` (the autana it carries), `LICENSE` | unzip anywhere and run `loupe.exe` |
+| `loupe-<version>-windows-portable.zip` | `loupe.exe`, `scenes/`, `packages/` (the autana and the demo scenes it carries), `LICENSE` | unzip anywhere and run `loupe.exe` |
 | `loupe-<version>-windows-setup.exe` | the same files, installed into Program Files with a Start menu entry and a desktop shortcut; `.apak` files then open in Loupe | run it; uninstall from Windows' installed apps, which removes the shortcuts and the `.apak` association too |
-| `loupe-<version>-linux-x86_64.tar.gz` | `bin/loupe`, and in `share/` the samples, the autana it carries, `applications/loupe.desktop` and the icon | run `bin/loupe` where it lands, or copy `bin/` and `share/` into `~/.local` to list Loupe among the desktop's applications |
+| `loupe-<version>-linux-x86_64.tar.gz` | `bin/loupe`, and in `share/` the samples, the autana and the demo scenes it carries, `applications/loupe.desktop` and the icon | run `bin/loupe` where it lands, or copy `bin/` and `share/` into `~/.local` to list Loupe among the desktop's applications |
 
 The Linux build is made on Ubuntu 24.04 with GCC's runtime linked in, so it
 needs only glibc 2.39 or newer, X11 or Wayland, and a Vulkan driver.

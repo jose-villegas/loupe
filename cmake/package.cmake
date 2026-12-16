@@ -1,8 +1,10 @@
 # What `cpack` puts in a download. Windows: a portable zip, loupe.exe beside
-# scenes/, packages/ (the autana it carries) and LICENSE, and the same files in an installer (NSIS) that adds
-# shortcuts and opens .apak files in Loupe. Linux: a tarball in the prefix layout, bin/loupe and
-# share/ with its samples, packages, .desktop file and icon, to copy into ~/.local or
-# /usr/local or run where it lands. LOUPE_SAMPLES adds every autana demo scene's pack.
+# scenes/, packages/ (the autana and the demo scenes it carries) and LICENSE,
+# and the same files in an installer (NSIS) that adds shortcuts and opens .apak
+# files in Loupe. Linux: a tarball in the prefix layout, bin/loupe and share/
+# with its samples, packages, .desktop file and icon, to copy into ~/.local or
+# /usr/local or run where it lands. LOUPE_SAMPLES adds every autana demo
+# scene's pack.
 # A Main build's files are named main in place of the version, so the rolling
 # release's links stay the same from one push to the next.
 
@@ -76,7 +78,7 @@ install(FILES LICENSE DESTINATION "${doc_dir}")
 if(LOUPE_LATIN_MODERN)
     install(FILES assets/fonts/GUST-FONT-LICENSE.txt DESTINATION "${doc_dir}")
 endif()
-# The start panel lists the samples where this installs them.
+# loupe finds the samples where this installs them (samples_dir(), src/library.hpp).
 file(RELATIVE_PATH samples_from_exe "/prefix/${bin_dir}" "/prefix/${scenes_dir}")
 # A live board's stream finds the firmware's packs where this installs them, stamped with their commit.
 file(RELATIVE_PATH firmware_from_exe "/prefix/${bin_dir}" "/prefix/${firmware_dir}")

@@ -26,6 +26,7 @@
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
+#include "project/demos.hpp"
 #include "project/project.hpp"
 #include "record/live_meter.hpp"
 #include "scratch.hpp"
@@ -36,6 +37,7 @@
 #include "window/background_job.hpp"
 #include "window/board_link.hpp"
 #include "window/console.hpp"
+#include "window/demo_project.hpp"
 #include "window/editor.hpp"
 #include "window/files.hpp"
 #include "window/flow.hpp"
@@ -46,6 +48,7 @@
 #include "window/packages_panel.hpp"
 #include "window/panels.hpp"
 #include "window/project_panel.hpp"
+#include "window/spinner.hpp"
 
 namespace loupe {
 
@@ -82,26 +85,37 @@ constexpr const char RECORDING_NO_EDITOR[] = "a recording has no scene file to e
 // The Console's share of the viewport's height, when it opens under it.
 constexpr float CONSOLE_SHARE = 0.35F;
 
-// What a pack build brought: the scene built, and its pack or why there is none.
-struct Built {
-    std::filesystem::path scene;
-    std::optional<Frames::BuiltPack> pack;
+// Why something did not open; `files` when that is a scene's own files
+// (build_pack(), tools.hpp), which a fresh demo project is free of.
+struct Refusal {
     std::string why;
+    bool files = false;
 };
 
-// `scene`'s pack, built by `checkout`'s tool, off the window's thread; where
-// that tool misses a program, `sample`'s, when there is one. A request on
-// `stop` ends the build.
+// What opening a scene brought: its pack, ready-made or built, or why there is none.
+struct Built {
+    std::optional<Frames::BuiltPack> pack;
+    bool ready_made = false;
+    Refusal refused;
+};
+
+// `scene`'s pack, off the window's thread: `sample`, the ready-made one, while
+// the scene is the demo it was made from, else built by `checkout`'s tool. A
+// request on `stop` ends it.
 Built
 build_scene(const std::filesystem::path& scene, const std::filesystem::path& checkout,
-            const std::filesystem::path& sample, const std::stop_token& stop) {
-    Built built{.scene = scene, .pack = std::nullopt, .why = ""};
-    built.pack = Frames::build(scene, checkout, &built.why, stop);
-    if (!built.pack && !sample.empty() && !missing_tools(false, checkout).empty()) {
-        log::warn(std::format("{}\nopened the sample {} instead", built.why, utf8(sample)));
-        built.scene = sample;
-        built.pack = Frames::build(sample, checkout, &built.why, stop);
+            const std::optional<ScenePack>& sample, const std::stop_token& stop) {
+    const auto began = std::chrono::steady_clock::now();
+    Built built;
+    if (sample && project::as_shipped(scene, stop)) {
+        log::info(std::format("{} is as this Loupe ships it: opening its ready-made pack", utf8(scene.filename())));
+        const std::chrono::duration<double> took = std::chrono::steady_clock::now() - began;
+        built.pack = Frames::BuiltPack{.pack = *sample, .seconds = took.count()};
+        built.ready_made = true;
+        return built;
     }
+    log::info(std::format("building the pack of {}", utf8(scene.filename())));
+    built.pack = Frames::build(scene, checkout, &built.refused.why, stop, &built.refused.files);
     return built;
 }
 
@@ -185,6 +199,18 @@ recording_file(const std::filesystem::path& config, const std::string& id) {
     return file;
 }
 
+// The project open and what became of its demos, into `seen`.
+void
+observe_project(const std::optional<window::ProjectView>& project, const window::DemoProject& demos, Observed& seen) {
+    if (project) {
+        seen.project_file = utf8(project->work.docs.project.file);
+    }
+    if (demos.opened) {
+        seen.demos = project::DEMO_REFRESH_NAMES.at(static_cast<size_t>(demos.opened->refresh));
+        seen.demos_edited = demos.opened->edited;
+    }
+}
+
 // Packages into `seen`: its rows and the selected one while it is open, and
 // what the last Refresh said.
 void
@@ -248,6 +274,7 @@ struct Shown {
     std::string editor_why;
     // What opened a scene or a recording, which Refresh opens again after moving its checkout; none for a board.
     std::optional<Options> source;
+    bool ready_made = false; // its pack is the one this Loupe ships
     // The bottom dock's height as last fitted to its shown tab's rows; none
     // once the person sized it, so it is theirs from then on.
     std::optional<float> bottom_fitted = 0.0F;
@@ -341,6 +368,7 @@ draw_timeline_panels(Shown& shown) {
 // its pack and first frame times, frames per second and draw time, camera, box and hand flight's speed.
 void
 observe_scene(const Shown& shown, Observed& seen) {
+    seen.ready_made = shown.ready_made;
     observe_saved(*shown.frames, seen);
     if (shown.editor) {
         window::observe_timeline(*shown.editor, *shown.frames, seen);
@@ -754,7 +782,8 @@ class Window {
     bool draw_debugger_panel(const std::optional<window::BoardLink::Status>& status, Asked& asked);
     // The viewport: the shown frame, its wait, or what to open; true when the observer moved.
     bool draw_viewport_panel(const std::optional<window::BoardLink::Status>& status);
-    // The Viewport with no scene: the refusal or a hint, and its Open Packages and Use bundled.
+    // The Viewport with no scene: the refusal, what kept a demo project from
+    // its refresh, or a hint, each with the buttons that mend it.
     void draw_refusal();
     // The Outliner, the Project panel and the Inspector, one selection across
     // them; `object_before` is the object selected before this tick's panels.
@@ -763,6 +792,19 @@ class Window {
     void follow(const window::FileMenu& file, const window::Start& start);
     // Opens the project `file`; false, said on the start panel, when it does not read.
     bool open_project(const std::filesystem::path& file);
+    // Opens the demo project in `folder`, made there first when it is no copy,
+    // once it has been refreshed off this thread (take_demos()); then `scene`,
+    // one of its scenes, when given. A copy made for the dialog says there why
+    // it failed, the open project staying open.
+    void open_demos(const std::filesystem::path& folder, bool from_dialog, std::optional<Options> scene = {});
+    // Takes the demo project's copy and refresh once they have landed, and opens it.
+    void take_demos();
+    // Opens the dialog on a folder with no demos in it yet, beside the open demo project when there is one.
+    void ask_demos();
+    // What the start panel (`ask`) and the demo project's dialog asked for this tick.
+    void follow_demos(bool ask);
+    // Puts the folder the dialog's Browse... picked in its field.
+    void pick_demo_folder(const std::filesystem::path& picked);
     // Makes `opened` the open one, its roots scanned and watched, and its checkout the tools'.
     void use_project(project::Project opened);
     // Opens `options`' scene in the open project, in place of the open scene:
@@ -773,9 +815,9 @@ class Window {
     void take_open();
     // Shows `frames`, `options`' scene opened `asked_at`, as the open one;
     // refused for `why` when null.
-    void show_opened(const Options& options, std::unique_ptr<Frames> frames, const std::string& why,
+    void show_opened(const Options& options, std::unique_ptr<Frames> frames, const Refusal& refused,
                      std::chrono::steady_clock::time_point asked_at, bool recording);
-    // Stops a scene opening, so nothing opens when its build lands.
+    // Stops a scene or a demo project opening, so nothing opens when its work lands.
     void stop_opening();
     // `options` as a scene opens with in this window: its frames written to the scratch folder.
     Options frame_options(const Options& options) const;
@@ -828,9 +870,11 @@ class Window {
     // Selects the row of the checkout a refusal or Refresh is about, else the
     // open project's, else the bundled one.
     void select_package();
+    // Says `refused` where the window says what did not open, Open demo project under it for a scene's own files.
+    void say_refusal(Refusal refused);
     // `options`' scene refused for `why`; kept for Packages to open again when
     // its checkout writes formats this Loupe does not read.
-    void refuse(const Options& options, const std::string& why);
+    void refuse(const Options& options, const Refusal& refused);
     // The open and recent projects, each with the checkout its tools run from.
     std::vector<packages::Use> package_uses() const;
     // Starts Refresh on `copy` off this thread, closing the open scene first
@@ -858,7 +902,8 @@ class Window {
     window::Attach attach_;
     // The last board listing's time and View's last reservation's, in seconds.
     std::optional<double> listed_s_, ready_s_;
-    std::string refusal_;
+    Refusal refusal_; // said until something opens; none with no `why`
+    window::DemoProject demos_;
     // Before shown_: the open scene's editor holds references into the project's work.
     std::optional<window::ProjectView> project_;
     std::optional<Shown> shown_;
@@ -969,6 +1014,7 @@ Window::count_frames() {
 void
 Window::tick(std::optional<window::Picture>* picture) {
     ++ticks_;
+    take_demos();
     take_open();
     packages_.opening = open_job_.running();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -1001,9 +1047,13 @@ Window::tick(std::optional<window::Picture>* picture) {
         }
         back = draw_docked(menu);
     } else {
-        window::draw_start(library_, refusal_, reopen_.has_value(), start);
+        window::draw_start(library_, refusal_.why, reopen_.has_value(), start);
+        if (demos_.job.running() && !demos_.job.cancelled() && !demos_.from_dialog) {
+            window::hint(window::spinning("Opening the demo project").c_str());
+        }
         window::draw_attach(attach_);
     }
+    window::draw_demo_dialog(demos_);
     ImGui::End();
     draw_console();
     draw_packages();
@@ -1029,6 +1079,7 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
     if (start.packages) {
         packages_.open = true;
     }
+    follow_demos(start.demos);
     if (start.browse || file.open) {
         window::browse(gpu_.sdl_window(), window::Dialog::Scene);
     }
@@ -1045,6 +1096,8 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
     if (const std::optional<window::Browsed> browsed = window::browsed()) {
         if (browsed->dialog == window::Dialog::SaveProject) {
             save_project_as(browsed->file);
+        } else if (browsed->dialog == window::Dialog::DemoFolder) {
+            pick_demo_folder(browsed->file);
         } else {
             picked = browsed->file;
         }
@@ -1055,6 +1108,26 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
         options.checkpoint_mb = checkpoint_mb_;
         open(options);
     }
+}
+
+void
+Window::follow_demos(bool ask) {
+    if (ask) {
+        ask_demos();
+    }
+    if (demos_.browse) {
+        window::browse(gpu_.sdl_window(), window::Dialog::DemoFolder);
+    }
+    if (demos_.go) {
+        open_demos(window::asked_folder(demos_), true);
+    }
+}
+
+void
+Window::pick_demo_folder(const std::filesystem::path& picked) {
+    // `picked` holds it: one that is a copy opens as it is, and the demos never mix with other files.
+    const bool copy = project::read_demos(picked).has_value();
+    window::ask_folder(demos_, copy ? picked : project::free_folder(picked / from_utf8(project::DEMOS_NAME)));
 }
 
 bool
@@ -1123,7 +1196,13 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
 
 void
 Window::draw_refusal() {
-    window::hint(refusal_.empty() ? "Double-click a scene or a pack in the Project panel" : refusal_.c_str());
+    if (refusal_.why.empty() && demos_.opened && window::draw_demo_notice(*demos_.opened)) {
+        ask_demos();
+    }
+    window::hint(refusal_.why.empty() ? "Double-click a scene or a pack in the Project panel" : refusal_.why.c_str());
+    if (refusal_.files && (demos_.opened ? ImGui::Button("Open a fresh copy") : ImGui::Button("Open demo project"))) {
+        ask_demos();
+    }
     if (reopen_ && ImGui::Button(window::titled(window::PACKAGES.icon, "Open Packages").data())) {
         packages_.open = true;
     }
@@ -1166,7 +1245,8 @@ Window::observe() const {
     seen.unsaved = scene_unsaved();
     seen.ticks = ticks_;
     seen.opening = opening_.has_value();
-    seen.refusal = refusal_;
+    seen.refusal = refusal_.why;
+    observe_project(project_, demos_, seen);
     observe_packages(packages_, project_tools(), seen);
     for (const Board& board : attach_.list.boards) {
         seen.boards.push_back(board.id);
@@ -1440,6 +1520,7 @@ Window::finish() {
     // A Refresh, listing or pack build ends its program, and is waited for, before an update restarts Loupe.
     packages_.job.stop();
     open_job_.stop();
+    demos_.job.stop();
     close_project();
     std::string why;
     if (restart_ && updater_ && !updater_->restart(&why)) {
@@ -1508,8 +1589,7 @@ Window::view_asked() {
             return;
         }
         if (reserved.packs.empty()) {
-            refusal_ = std::format("{}: {}", reserved.board, reserved.why);
-            log::error(refusal_);
+            say_refusal({.why = std::format("{}: {}", reserved.board, reserved.why)});
             return;
         }
         (void)attach(reserved);
@@ -1549,6 +1629,7 @@ Window::close_project() {
     close();
     stop_opening();
     reopen_.reset();
+    demos_.opened.reset();
     if (project_) {
         log::info(std::format("closed the project {}", project_->work.docs.project.name));
         project_.reset();
@@ -1576,13 +1657,81 @@ Window::open_project(const std::filesystem::path& file) {
     std::string why;
     std::optional<project::Project> read = project::read_project(file, &why);
     if (!read) {
-        refusal_ = why;
-        log::error(refusal_);
+        say_refusal({.why = why});
+        stop_opening();
         return false;
     }
-    refusal_.clear();
+    refusal_ = {};
     use_project(std::move(*read));
     return true;
+}
+
+void
+Window::ask_demos() {
+    if (demos_.opened && project_) {
+        window::ask_folder(demos_, project::free_folder(project_->work.docs.project.file.parent_path()));
+        return;
+    }
+    // The copy opened last, else the place a first one goes.
+    for (const RecentProject& recent : library_.projects) {
+        if (!project_ && project::read_demos(recent.file.parent_path())) {
+            window::ask_folder(demos_, recent.file.parent_path());
+            return;
+        }
+    }
+    const std::filesystem::path folder = window::demos_folder();
+    window::ask_folder(demos_, project::read_demos(folder) ? folder : project::free_folder(folder));
+}
+
+void
+Window::open_demos(const std::filesystem::path& folder, bool from_dialog, std::optional<Options> scene) {
+    // Its watch holds the folder, which a refresh swaps; a new copy leaves the open project be until it is made.
+    if (project::read_demos(folder)) {
+        close_project();
+    }
+    stop_opening();
+    refusal_ = {};
+    landed_.reset();
+    demos_.scene = std::move(scene);
+    std::error_code error;
+    window::start_demos(demos_, std::filesystem::absolute(folder, error).lexically_normal(), from_dialog);
+}
+
+void
+Window::take_demos() {
+    const bool cancelled = demos_.job.cancelled();
+    const std::optional<window::DemoProject::Landed> landed = demos_.job.take();
+    if (!landed || cancelled) {
+        return;
+    }
+    if (!landed->why.empty()) {
+        if (demos_.from_dialog) {
+            demos_.why = landed->why;
+            log::error(landed->why);
+        } else {
+            say_refusal({.why = landed->why});
+        }
+        landed_ = false;
+        return;
+    }
+    const std::optional<Options> scene = std::exchange(demos_.scene, std::nullopt);
+    demos_.close = true;
+    const bool project_open = open_project(landed->folder / project::PROJECT_FILE);
+    landed_ = project_open;
+    if (!project_open) {
+        // A refresh that could not put the old copy back says where it is.
+        if (!landed->opened.why.empty()) {
+            say_refusal({.why = landed->opened.why});
+        }
+        return;
+    }
+    demos_.opened = landed->opened;
+    log::info(std::format("the demo project's copy of autana {}: {}{}", landed->opened.commit,
+                          project::DEMO_REFRESH_NAMES.at(static_cast<size_t>(landed->opened.refresh)),
+                          landed->opened.why.empty() ? "" : " (" + landed->opened.why + ")"));
+    if (scene) {
+        open_scene(*scene);
+    }
 }
 
 void
@@ -1613,10 +1762,19 @@ Window::save_project_as(const std::filesystem::path& picked) {
 void
 Window::open(const Options& options) {
     if (options.scene.filename() == project::PROJECT_FILE) {
-        landed_ = open_project(options.scene);
+        if (project::read_demos(options.scene.parent_path())) {
+            open_demos(options.scene.parent_path(), false);
+        } else {
+            landed_ = open_project(options.scene);
+        }
         return;
     }
     if (!project_ || !project::contains(project_->work.docs.project, options.scene)) {
+        // A scene of a demo project opens in it, refreshed first, not alone.
+        if (const std::filesystem::path demos = project::demos_around(options.scene); !demos.empty()) {
+            open_demos(demos, false, options);
+            return;
+        }
         // A scripted window keeps its untitled project in memory: it writes nothing to the settings folder.
         use_project(project::untitled(scripted_ ? std::filesystem::path() : folders_.config, options.scene));
     }
@@ -1624,9 +1782,15 @@ Window::open(const Options& options) {
 }
 
 void
-Window::refuse(const Options& options, const std::string& why) {
-    refusal_ = std::format("{}: {}", utf8(options.scene), why);
-    log::error(refusal_);
+Window::say_refusal(Refusal refused) {
+    refusal_ = std::move(refused);
+    log::error(refusal_.why);
+}
+
+void
+Window::refuse(const Options& options, const Refusal& refused) {
+    // A refusal of the scene's own files names them already.
+    say_refusal(refused.files ? refused : Refusal{.why = std::format("{}: {}", utf8(options.scene), refused.why)});
     // Packages can move a checkout whose formats this Loupe does not read, then open the scene again.
     const std::filesystem::path checkout = tool_checkout();
     reopen_.reset();
@@ -1639,8 +1803,7 @@ void
 Window::open_scene(const Options& options) {
     // Git is moving a checkout: its tools wait, and Refresh opens the scene it closed when done.
     if (packages_.refreshing) {
-        refusal_ = std::format("{}: Packages is refreshing; open it once that is done", utf8(options.scene));
-        log::error(refusal_);
+        say_refusal({.why = std::format("{}: Packages is refreshing; open it once that is done", utf8(options.scene))});
         landed_ = false;
         return;
     }
@@ -1648,7 +1811,7 @@ Window::open_scene(const Options& options) {
     close();
     stop_opening();
     if (scratch_.path().empty()) {
-        show_opened(options, nullptr, "cannot make a scratch folder for its frames", asked_at, false);
+        show_opened(options, nullptr, {.why = "cannot make a scratch folder for its frames"}, asked_at, false);
         return;
     }
     if (utf8(options.scene.filename()).ends_with(RECORDING_SUFFIX)) {
@@ -1658,14 +1821,15 @@ Window::open_scene(const Options& options) {
         if (const auto packs = firmware_packs(copy_.id.autana_commit, firmware_dir(folders_), &why)) {
             frames = open_recording(frame_options(options), *packs, utf8(options.scene.stem()), &why);
         }
-        show_opened(options, std::move(frames), why, asked_at, true);
+        show_opened(options, std::move(frames), {.why = why}, asked_at, true);
         return;
     }
     const std::filesystem::path& scene = options.scene;
-    // A scene file whose pack tool misses a program opens the sample of its name, when this copy holds one.
-    const std::filesystem::path sample =
-        utf8(scene.filename()).ends_with(SCENE_SUFFIX) ? sample_for(folders_, scene) : std::filesystem::path();
-    log::info(std::format("building the pack of {}", utf8(scene.filename())));
+    // The ready-made packs are the bundled autana's work: a project on another checkout builds its own.
+    const std::optional<ScenePack> sample =
+        utf8(scene.filename()).ends_with(SCENE_SUFFIX) && packages::is_bundled(tool_checkout())
+            ? sample_for(folders_, scene)
+            : std::nullopt;
     opening_ = Opening{.options = options, .asked_at = asked_at};
     landed_.reset();
     // The checkouts are taken here, so the build reads nothing this thread sets.
@@ -1685,10 +1849,14 @@ Window::take_open() {
     if (!opening) {
         return;
     }
-    std::string why = built->why;
+    Refusal refused = built->refused;
     std::unique_ptr<Frames> frames =
-        built->pack ? open_run(frame_options(opening->options), built->scene, *built->pack, &why) : nullptr;
-    show_opened(opening->options, std::move(frames), why, opening->asked_at, false);
+        built->pack ? open_run(frame_options(opening->options), opening->options.scene, *built->pack, &refused.why)
+                    : nullptr;
+    show_opened(opening->options, std::move(frames), refused, opening->asked_at, false);
+    if (shown_) {
+        shown_->ready_made = built->ready_made;
+    }
 }
 
 void
@@ -1699,17 +1867,21 @@ Window::stop_opening() {
         opening_.reset();
         landed_ = false;
     }
+    if (demos_.job.running() && !demos_.job.cancelled()) {
+        demos_.job.cancel();
+        landed_ = false;
+    }
 }
 
 void
-Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, const std::string& why,
+Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, const Refusal& refused,
                     std::chrono::steady_clock::time_point asked_at, bool recording) {
     landed_ = frames != nullptr;
     if (frames == nullptr) {
-        refuse(options, why);
+        refuse(options, refused);
         return;
     }
-    refusal_.clear();
+    refusal_ = {};
     reopen_.reset();
     log::info(std::format("opened {} from {}", frames->scene_id(), utf8(options.scene.filename())));
     engine_out_.emplace(from_utf8(frame_options(options).out_bmp + ENGINE_OUT_SUFFIX), ENGINE);
@@ -1765,11 +1937,10 @@ Window::attach(const window::Reserved& reserved) {
         }
     }
     if (link == nullptr) {
-        refusal_ = std::format("{}: {}", board, why);
-        log::error(refusal_);
+        say_refusal({.why = std::format("{}: {}", board, why)});
         return false;
     }
-    refusal_.clear();
+    refusal_ = {};
     gpu_.set_title(std::format("{}: {} (live)", TITLE, board));
     // A live view has no open_s: its waits are timed from autana record.
     shown_.emplace(gpu_, std::move(frames), std::chrono::steady_clock::now());

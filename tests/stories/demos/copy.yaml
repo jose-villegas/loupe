@@ -1,0 +1,18 @@
+# Open demo project on the start panel: the dialog offers a folder, takes
+# ${FOLDER}, copies the demos there and opens them as the project, on the
+# bundled autana.
+- name: The start panel
+  loupe.wait: 2
+- loupe.screenshot: start.png
+- name: Open demo project
+  loupe.click: "//loupe/Start panel/Open demo project"
+- loupe.input: {ref: "//Demo project/Folder", value: "${FOLDER}"}
+- loupe.screenshot: dialog.png
+- name: Copy and open
+  loupe.click: "//Demo project/Copy and open"
+- loupe.wait: {until: [{loupe.demos: ~, ne: ""}], timeout_s: 120}
+  check:
+  - {loupe.project_file: ~, match: "${NAME}.loupe\\.project\\.toml$"}
+  - {loupe.demos: ~, eq: current}
+  - {loupe.project_checkout: ~, eq: bundled}
+  - {loupe.refusal: ~, eq: ""}

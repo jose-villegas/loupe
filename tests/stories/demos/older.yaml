@@ -1,0 +1,20 @@
+# ${SCENE} (${NAMED}) of ${PROJECT}, a project with no autana of its own whose scenes
+# another autana wrote: refused saying so, and Open demo project under it
+# copies this Loupe's demos to ${FOLDER} and opens them.
+- name: The older project
+  loupe.open: ["${PROJECT}"]
+  check: [{loupe.demos: ~, eq: ""}]
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE} refused
+  loupe.double_click: //Project/$$0/scenes/${SCENE}
+- loupe.wait: {until: [{loupe.refusal: ~, ne: ""}], timeout_s: 120}
+  check:
+  - {loupe.refusal: ~, match: "^The files of ${NAMED} are not in the form this Loupe's autana \\([0-9a-f]+\\) reads"}
+  - {loupe.refusal: ~, match: "from another version of autana"}
+- loupe.screenshot: older.png
+- name: Open demo project, from the notice
+  loupe.click: "//Viewport/Open demo project"
+- loupe.input: {ref: "//Demo project/Folder", value: "${FOLDER}"}
+- loupe.click: "//Demo project/Copy and open"
+- loupe.wait: {until: [{loupe.demos: ~, eq: current}], timeout_s: 120}
+  check: [{loupe.project_file: ~, match: "${NAME}.loupe\\.project\\.toml$"}, {loupe.refusal: ~, eq: ""}]

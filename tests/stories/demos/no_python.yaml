@@ -1,0 +1,15 @@
+# The demo project ${PROJECT} on a computer with no Python, ${SCENE} edited
+# since it was copied: ${OTHER} opens on its ready-made pack, and ${SCENE},
+# which must be built, names the Python missing.
+- name: The demo project
+  loupe.open: ["${PROJECT}"]
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${OTHER} needs no Python
+  loupe.double_click: //Project/$$0/demo/${OTHER}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 120}
+  check: [{loupe.ready_made: ~, eq: true}, {loupe.refusal: ~, eq: ""}]
+- name: ${SCENE} does
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.refusal: ~, ne: ""}], timeout_s: 120}
+  check: [{loupe.refusal: ~, match: "Python [0-9.]+ or newer on PATH"}]
+- loupe.screenshot: no-python.png

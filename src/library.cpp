@@ -19,20 +19,6 @@ namespace {
 constexpr const char RECENT_FILE[] = "recent.txt";
 constexpr const char PROJECTS_FILE[] = "projects.txt";
 
-// The .apak files in `folder`, by name; none when there is no such folder.
-std::vector<fs::path>
-packs_in(const fs::path& folder) {
-    std::vector<fs::path> packs;
-    std::error_code error;
-    for (const fs::directory_entry& entry : fs::directory_iterator(folder, error)) {
-        if (entry.is_regular_file(error) && entry.path().extension() == PACK_SUFFIX) {
-            packs.push_back(entry.path());
-        }
-    }
-    std::ranges::sort(packs);
-    return packs;
-}
-
 // <config>/`list`'s files, one UTF-8 path a line, most recent first; none
 // without a config folder.
 std::vector<fs::path>
@@ -99,18 +85,26 @@ firmware_dir(const Folders& folders) {
     return folders.exe_dir / LOUPE_FIRMWARE_DIR;
 }
 
-fs::path
+std::optional<ScenePack>
 sample_for(const Folders& folders, const fs::path& scene) {
     const std::string id = scene_id(scene);
+    if (id.empty()) {
+        return std::nullopt;
+    }
+    std::string name = id;
     std::error_code error;
-    const fs::path sample = samples_dir(folders) / (id + std::string(PACK_SUFFIX));
-    return !id.empty() && fs::is_regular_file(sample, error) ? sample : fs::path();
+    for (const fs::directory_entry& entry : fs::directory_iterator(scene.parent_path(), error)) {
+        if (const std::string file = utf8(entry.path().filename()); file.ends_with(FOLDER_PACK_SUFFIX)) {
+            name = file.substr(0, file.size() - FOLDER_PACK_SUFFIX.size());
+        }
+    }
+    ScenePack pack = scene_in(samples_dir(folders), name, id);
+    return fs::is_regular_file(pack_file(pack), error) ? std::optional(std::move(pack)) : std::nullopt;
 }
 
 Library
 library(const Folders& folders) {
     Library found;
-    found.samples = packs_in(samples_dir(folders));
     found.recent = still_there(folders.config, RECENT_FILE);
     for (fs::path& file : still_there(folders.config, PROJECTS_FILE)) {
         std::string why;

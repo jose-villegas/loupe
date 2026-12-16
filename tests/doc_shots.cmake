@@ -28,6 +28,7 @@ file(REMOVE_RECURSE "${OUT}")
 file(GLOB recipes "${RECIPES}/*.yaml")
 foreach(recipe IN LISTS recipes)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${recipe}" -o "${OUT}/shots" --scale ${SCALE}
+                            --set "OUT=${OUT}"
                     RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
     message("${out}")
     if(NOT status EQUAL 0)

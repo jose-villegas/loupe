@@ -283,9 +283,9 @@ Frames::Frames(std::unique_ptr<State> state) : state_(std::move(state)) {}
 
 std::optional<Frames::BuiltPack>
 Frames::build(const std::filesystem::path& scene, const std::filesystem::path& checkout, std::string* why,
-              const std::stop_token& stop) {
+              const std::stop_token& stop, bool* files_refused) {
     const auto began = std::chrono::steady_clock::now();
-    std::optional<ScenePack> pack = resolve_scene(scene, checkout, why, stop);
+    std::optional<ScenePack> pack = resolve_scene(scene, checkout, why, stop, files_refused);
     if (!pack) {
         return std::nullopt;
     }

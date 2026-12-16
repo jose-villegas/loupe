@@ -1,0 +1,151 @@
+#include "window/demo_project.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <format>
+#include <stop_token>
+#include <string>
+#include <system_error>
+#include <vector>
+
+#include "imgui.h"
+#include "paths.hpp"
+#include "window/flow.hpp"
+#include "window/icons.hpp"
+#include "window/spinner.hpp"
+
+namespace fs = std::filesystem;
+
+namespace loupe::window {
+
+namespace {
+
+// The folder in Documents a person's Loupe projects go in.
+constexpr const char LOUPE_FOLDER[] = "Loupe";
+// The dialog's text wraps at this many of the font's heights.
+constexpr float DIALOG_WIDTH = 30.0F;
+
+// `files` named up to the first few, then counted.
+std::string
+named(const std::vector<std::string>& files) {
+    constexpr size_t NAMED = 3;
+    std::string text;
+    for (size_t i = 0; i < std::min(files.size(), NAMED); i++) {
+        text += "\n" + files[i];
+    }
+    if (files.size() > NAMED) {
+        text += std::format("\nand {} more", files.size() - NAMED);
+    }
+    return text;
+}
+
+} // namespace
+
+fs::path
+demos_folder() {
+    const char* base = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+    base = base != nullptr ? base : SDL_GetUserFolder(SDL_FOLDER_HOME);
+    // SDL ends a folder with a separator.
+    return (base != nullptr ? from_utf8(base) : fs::current_path()) / LOUPE_FOLDER / from_utf8(project::DEMOS_NAME);
+}
+
+void
+ask_folder(DemoProject& demos, const fs::path& folder) {
+    demos.ask = true;
+    demos.why.clear();
+    const std::string text = utf8(fs::path(folder).make_preferred());
+    demos.folder = {};
+    text.copy(demos.folder.data(), demos.folder.size() - 1);
+}
+
+fs::path
+asked_folder(const DemoProject& demos) {
+    return from_utf8(demos.folder.data());
+}
+
+void
+start_demos(DemoProject& demos, const fs::path& folder, bool from_dialog) {
+    demos.why.clear();
+    demos.from_dialog = from_dialog;
+    demos.job.start([folder = folder.has_filename() ? folder : folder.parent_path()](const std::stop_token& stop) {
+        DemoProject::Landed landed{.folder = folder, .why = "", .opened = {}};
+        if (project::read_demos(folder) || project::copy_demos(folder, &landed.why, stop)) {
+            landed.opened = project::refresh_demos(folder, stop);
+        }
+        return landed;
+    });
+}
+
+void
+draw_demo_dialog(DemoProject& demos) {
+    demos.browse = false;
+    demos.go = false;
+    if (demos.ask) {
+        demos.close = false;
+        ImGui::OpenPopup(DEMO_PROJECT.title.data());
+        demos.ask = false;
+    }
+    if (!ImGui::BeginPopupModal(DEMO_PROJECT.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
+    const float width = ImGui::GetFontSize() * DIALOG_WIDTH;
+    ImGui::PushTextWrapPos(width);
+    ImGui::TextUnformatted("Loupe puts a copy of autana's demo scenes in this folder and opens it as a project. The "
+                           "copy is yours to edit and save.");
+    ImGui::TextDisabled("Opening and playing a demo needs nothing more. Editing it needs Python.");
+    ImGui::PopTextWrapPos();
+    const bool copying = demos.job.running() && demos.from_dialog && !demos.job.cancelled();
+    ImGui::BeginDisabled(copying);
+    ImGui::SetNextItemWidth(width - ImGui::CalcTextSize("Folder").x);
+    ImGui::InputText("Folder", demos.folder.data(), demos.folder.size());
+    demos.browse = ImGui::Button(labeled(icon::OPEN, "Browse...").data());
+    ImGui::SameLine();
+    ImGui::BeginDisabled(demos.folder.front() == '\0');
+    std::error_code error;
+    demos.go = fs::exists(asked_folder(demos) / project::DEMOS_FILE, error) ? ImGui::Button("Open")
+                                                                            : ImGui::Button("Copy and open");
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        if (copying) {
+            demos.job.cancel();
+        }
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::PushTextWrapPos(width);
+    if (copying) {
+        ImGui::TextDisabled("%s", spinning(std::format("copying ({:.0f} s)", demos.job.elapsed_s())).c_str());
+    } else if (!demos.why.empty()) {
+        ImGui::TextUnformatted(demos.why.c_str());
+    }
+    ImGui::PopTextWrapPos();
+    if (demos.close) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+bool
+draw_demo_notice(const project::DemosOpened& opened) {
+    switch (opened.refresh) {
+        case project::DemoRefresh::Edited:
+            hint(std::format("This Loupe carries other demos than this copy, which was edited and so is left as it is. "
+                             "Edited:{}",
+                             named(opened.edited))
+                     .c_str());
+            break;
+        case project::DemoRefresh::Failed:
+            hint(std::format("This Loupe carries other demos than this copy, but could not refresh it. It is left as "
+                             "it is:\n{}",
+                             opened.why)
+                     .c_str());
+            break;
+        case project::DemoRefresh::Current:
+        case project::DemoRefresh::Refreshed: return false;
+    }
+    return ImGui::Button("Open a fresh copy");
+}
+
+} // namespace loupe::window

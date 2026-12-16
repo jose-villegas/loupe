@@ -59,8 +59,7 @@ endfunction()
 parity(scene_toml "${sponza_toml}" "")
 if(NOT LOUPE_PINNED_TOOLS)
     string(REPLACE "." "\." python_min_regex "${python_min}")
-    # With no Python on PATH: refused, saying what is missing and how to get it,
-    # and no sample in its place (only the window opens one, run_window.cpp).
+    # With no Python on PATH: refused, saying what is missing and how to get it.
     refused(scene_toml_missing "${sponza_toml}|-o|out.bmp" 1 "Python ${python_min_regex} or newer on PATH" EMPTY_PATH)
 endif()
 
@@ -302,6 +301,11 @@ add_executable(project_test project_test.cpp)
 target_link_libraries(project_test PRIVATE loupe_core)
 add_test(NAME project COMMAND project_test "${CMAKE_CURRENT_BINARY_DIR}/project")
 
+# Demo projects: the copy, its edits, and its refresh.
+add_executable(demos_test demos_test.cpp)
+target_link_libraries(demos_test PRIVATE loupe_core)
+add_test(NAME demos COMMAND demos_test "${CMAKE_CURRENT_BINARY_DIR}/demos")
+
 add_executable(import_test import_test.cpp)
 target_link_libraries(import_test PRIVATE loupe_core)
 add_test(NAME import_settings COMMAND import_test "${CMAKE_CURRENT_BINARY_DIR}/import")
@@ -325,11 +329,13 @@ endfunction()
 window_smoke(window_smoke "${sponza}")
 window_smoke(window_start "")
 if(NOT LOUPE_PINNED_TOOLS)
-    # A .scene.toml on an empty PATH: the window opens the sample installed
-    # beside loupe in its place (run_window.cpp), where the command line refuses.
+    # A demo's .scene.toml with no Python on PATH: the window opens the ready-made
+    # pack installed beside loupe while the scene is as shipped (run_window.cpp),
+    # and names the Python missing once it is edited.
     add_test(NAME window_sample
              COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DSCENE=${sponza_toml}" "-DSAMPLE=${sponza}"
                      "-DSAMPLES=${samples_from_exe}" "-DTICKS=${window_ticks}"
+                     "-DCARRIED=${autana_packages}" "-DPACKAGES=${packages_from_exe}"
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/window_sample" -P "${CMAKE_CURRENT_SOURCE_DIR}/window_sample.cmake")
     on_packs(window_sample)
     set_tests_properties(window_sample PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
@@ -367,6 +373,18 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/timeline" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/timeline/run.cmake")
     on_packs(timeline)
     set_tests_properties(timeline PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
+# The demo project, from a copy of the storyboard laid out as the downloads
+# are: copied, opened, edited, refreshed (stories/demos/run.cmake).
+if(LOUPE_STORYBOARD)
+    add_test(NAME demo_project
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
+                     "-DDEMOS_TEST=$<TARGET_FILE:demos_test>" "-DAUTANA=${AUTANA_DIR}" "-DPYTHON=${Python3_EXECUTABLE}"
+                     "-DGIT=${GIT_EXECUTABLE}" "-DCARRIED=${autana_packages}" "-DSAMPLES=${samples_from_exe}"
+                     "-DPACKAGES=${packages_from_exe}" "-DPINNED=${LOUPE_PINNED_TOOLS}"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/demo_project" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/demos/run.cmake")
+    on_packs(demo_project)
+    set_tests_properties(demo_project PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # A scene of a project whose autana checkout writes an older scene format,
 # refused before that checkout's build_pack.py runs (stories/checkout/run.cmake).

@@ -1,0 +1,16 @@
+# The demo project: its dialog over the start panel, then Bistro open in the
+# copy, made under ${OUT}.
+- name: Open demo project
+  loupe.click: "//loupe/Start panel/Open demo project"
+- name: A folder that reads the same on every machine
+  loupe.input: {ref: "//Demo project/Folder", value: "Documents/Loupe/Autana demos"}
+- loupe.screenshot: demo-project.png
+- loupe.input: {ref: "//Demo project/Folder", value: "${OUT}/Autana demos"}
+- loupe.click: "//Demo project/Copy and open"
+- loupe.wait: {until: [{loupe.demos: ~, eq: current}], timeout_s: 120}
+- name: Bistro
+  loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.double_click: //Project/$$0/demo/bistro/bistro.scene.toml
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 600}
+- loupe.click: //Outliner/street_fitted_full
+- loupe.screenshot: demo-bistro.png

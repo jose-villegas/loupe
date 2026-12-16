@@ -77,8 +77,10 @@ struct FormatDiff {
 std::vector<FormatDiff> format_diffs(const std::filesystem::path& tools);
 // Runs `build`; false with `why` set when it failed, or, before it runs, when
 // its checkout writes a pack format at a version this Loupe does not read. A
-// request on `stop` ends it, and it counts as failed.
-bool build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop = {});
+// request on `stop` ends it, and it counts as failed. `files_refused`, when
+// given, is set when that checkout's build_pack.py refused the files themselves.
+bool build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop = {},
+                bool* files_refused = nullptr);
 // The pack `build.scene`'s scene `entry` goes in, as `build_pack.py --pack-of`
 // says: the scene's own, or its folder's when a NAME.pack.toml makes the
 // folder one pack; none, with `why` set, when it cannot say.

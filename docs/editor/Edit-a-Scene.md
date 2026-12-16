@@ -52,9 +52,8 @@ What may move is what autana's
 that are not baked, such as a skinned one. A baked renderer's lighting was
 traced with it where it sits, so moving it would leave that lighting behind;
 the Inspector shows it locked. Lights and cameras keep their placement; the
-tool places only renderers. The Inspector gives the tool's reason for each:
-on the "Baked: locked" badge's tooltip for a baked renderer, beneath the name
-for the others.
+tool places only renderers. The Inspector gives the tool's reason for each,
+beneath its name.
 
 ![The baked meadow selected: the Inspector shows it locked](../shots/editor-baked.png)
 

@@ -14,9 +14,10 @@ namespace loupe {
 std::vector<char*> argv_of(const std::vector<std::string>& args);
 // Runs `args` with no shell between, its output into `log` and, as it comes,
 // Loupe's log, from the source `log`'s stem; true when it exits 0. A request
-// on `stop` ends it, and it counts as failed.
+// on `stop` ends it, and it counts as failed. `exit_code`, when given, takes
+// what it exited with, -1 for one that did not start or was ended.
 bool run_logged(const std::vector<std::string>& args, const std::filesystem::path& log,
-                const std::stop_token& stop = {});
+                const std::stop_token& stop = {}, int* exit_code = nullptr);
 // The running loupe's own executable; empty when the system does not say.
 std::filesystem::path exe_path();
 // The system's own `name` (curl, tar): System32's on Windows, the first on

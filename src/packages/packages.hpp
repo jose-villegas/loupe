@@ -83,6 +83,9 @@ struct Version {
 // The autana this Loupe is built against, which it carries as an archive
 // (cmake/autana_package.cmake): its tools write the formats this Loupe reads.
 Version bundled();
+// autana's demo scenes at that same commit, carried as an archive of their
+// own: what a demo project is a copy of (project/demos.hpp).
+Version bundled_demos();
 // Where unpacked packages are kept, one folder per version:
 // %LOCALAPPDATA%\Loupe\packages on Windows, $XDG_DATA_HOME/loupe/packages
 // (~/.local/share) elsewhere; a source build's packages-cache in its build tree.

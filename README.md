@@ -29,7 +29,8 @@ to it on the real window ([Recipes](docs/development/Recipes.md)).
 
 Download `loupe-<version>-windows-portable.zip` from the
 [latest release](https://github.com/jose-villegas/loupe/releases), unzip it and
-run `loupe.exe`: the start panel lists a sample of every autana demo scene.
+run `loupe.exe`: **Open demo project** on the start panel opens autana's
+demo scenes to edit.
 A setup and a Linux tarball sit beside it ([Download](docs/start/Download.md)).
 
 To build it instead ([Build](docs/start/Build.md)):

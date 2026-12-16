@@ -1,0 +1,13 @@
+# The same older demo project with ${EDITED} edited since: it opens as it was
+# left, the Viewport saying why, and Open a fresh copy puts this Loupe's demos
+# in ${FOLDER} beside it.
+- name: The older, edited demo project
+  loupe.open: ["${PROJECT}"]
+  check: [{loupe.demos: ~, eq: edited}, {loupe.demos_edited: ~, eq: "${EDITED}"}]
+- loupe.screenshot: edited.png
+- name: A fresh copy
+  loupe.click: "//Viewport/Open a fresh copy"
+- loupe.screenshot: fresh.png
+- loupe.click: "//Demo project/Copy and open"
+- loupe.wait: {until: [{loupe.demos: ~, eq: current}], timeout_s: 120}
+  check: [{loupe.project_file: ~, match: "${NAME} \\(2\\).loupe\\.project\\.toml$"}]

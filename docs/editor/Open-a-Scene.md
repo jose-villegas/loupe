@@ -5,16 +5,25 @@ build/default/loupe third_party/autana/launcher/demo/sponza/sponza.scene.toml
 ```
 
 Run without a scene, the window opens on the
-[Start panel](../reference/windows/Start-Panel.md): the sample packs, the last
-scenes, recordings and projects opened, and Open... for any other. A scene
+[Start panel](../reference/windows/Start-Panel.md): autana's demo scenes
+as [a project to edit](Projects.md#the-demo-project), the projects opened last,
+then Open... and the last files for a single scene, pack or recording. A file
 picked there opens in a [project](Projects.md) around its folder, with the
 scene's own defaults. The Frame debugger's **Scenes** goes back to the panel,
 ending a live board first ([View a board](../board/View-a-Board.md)).
 
 A `.scene.toml`'s pack builds while the window goes on: the Viewport says how
 long it has run, and **Cancel** ends the build. A scene asked for meanwhile
-takes its place. Packages' Refresh and Use for this project, and undo, wait for
+takes its place. A demo scene nobody edited needs no build: it opens on the
+pack the download ships. Packages' Refresh and Use for this project, and undo, wait for
 the build to end.
+
+## Files of another autana
+
+A scene can hold a setting this Loupe's autana does not know, because another
+version wrote it or an edit broke it. Loupe then says the files are not in the
+form it reads, with the file and the setting, and **Open demo project** opens
+this Loupe's own demos instead.
 
 ## A checkout of another autana
 

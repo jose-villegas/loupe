@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace loupe {
@@ -28,6 +29,10 @@ std::filesystem::path from_utf8(std::string_view text);
 std::string read_text(const std::filesystem::path& file);
 // `file`'s lines without their line ends, \n or \r\n; none when it cannot be read.
 std::vector<std::string> read_lines(const std::filesystem::path& file);
+// Renames `from` to `to`, again for up to a second while that fails: on
+// Windows, renaming what was written moments before now and then fails with
+// access denied, and succeeds when tried again. False with `error` set when it cannot.
+bool rename_retried(const std::filesystem::path& from, const std::filesystem::path& to, std::error_code& error);
 // `lines` as `file`, each ended by \n, its folder made: written beside it,
 // then renamed over it, so a reader finds the old file or the new, whole.
 // False when it cannot be written.

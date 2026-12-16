@@ -99,7 +99,7 @@ scene_list(const char* heading, const std::vector<Item>& items, Label label, Sta
     for (size_t i = 0; i < items.size(); i++) {
         ImGui::PushID(static_cast<int>(i));
         const auto& [text, file] = label(items[i]);
-        // manual: data, the recent scenes and samples
+        // manual: data, the recent projects and files
         if (ImGui::Selectable(text.c_str())) {
             start.picked = file;
         }
@@ -283,7 +283,7 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
 void
 draw_start(const Library& library, const std::string& refusal, bool packages, Start& start) {
     ImGui::PushID(START_PANEL);
-    start.browse = ImGui::Button(labeled(icon::OPEN, "Open...").data());
+    start.demos = ImGui::Button(titled(icon::DEMOS, "Open demo project").data());
     ImGui::SameLine();
     start.browse_project = ImGui::Button(labeled(PROJECT.icon, "Open Project...").data());
     if (!refusal.empty()) {
@@ -292,14 +292,13 @@ draw_start(const Library& library, const std::string& refusal, bool packages, St
     }
     using Labelled = std::pair<std::string, std::filesystem::path>;
     scene_list(
-        "Samples", library.samples,
-        [](const std::filesystem::path& scene) { return Labelled{utf8(scene.stem()), scene}; }, start);
-    scene_list(
-        "Recent", library.recent, [](const std::filesystem::path& scene) { return Labelled{utf8(scene), scene}; },
-        start);
-    scene_list(
         "Recent projects", library.projects,
         [](const RecentProject& project) { return Labelled{project.name, project.file}; }, start);
+    ImGui::SeparatorText("Single files");
+    start.browse = ImGui::Button(labeled(icon::OPEN, "Open...").data());
+    scene_list(
+        "Recent files", library.recent, [](const std::filesystem::path& scene) { return Labelled{utf8(scene), scene}; },
+        start);
     ImGui::PopID();
 }
 

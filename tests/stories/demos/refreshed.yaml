@@ -1,0 +1,10 @@
+# The demo project ${PROJECT}, copied by a Loupe carrying older demos and not
+# edited since: refreshed as it opens, and its scene opens on the pack this
+# Loupe ships.
+- name: The older demo project
+  loupe.open: ["${PROJECT}"]
+  check: [{loupe.demos: ~, eq: refreshed}, {loupe.refusal: ~, eq: ""}]
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 300}
+  check: [{loupe.ready_made: ~, eq: true}]

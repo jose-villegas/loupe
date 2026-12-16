@@ -3,10 +3,10 @@
 # folder it was installed into, and renders every sample in it with -o, on a
 # PATH that holds nothing: no compiler runtime, no Python, only what the
 # download and the system carry. An unpacked archive's loupe says it is portable.
-# Then its pack tool: sponza's .scene.toml from this checkout's autana renders
-# with the autana the download carries, unpacked into the package cache, on
-# the runner's Python; on the empty PATH, -o refuses it, naming the
-# missing Python (only the window opens the sample in its place).
+# Then its pack tool: sponza's .scene.toml from the demo scenes the download
+# carries, laid out as a demo project lays them, renders with the autana it
+# carries, unpacked into the package cache, on the runner's Python; on the
+# empty PATH, -o refuses it, naming the missing Python.
 #
 # usage: tools/ci/package_smoke.sh ARCHIVE|FOLDER OUT_DIR
 set -eu
@@ -28,8 +28,11 @@ loupe=$(find "$root" -type f \( -name loupe -o -name loupe.exe \))
 samples=$(find "$root" -type f -path '*/scenes/*.apak' | sort)
 [ -n "$samples" ] || { echo "package_smoke: no sample in $1" >&2; exit 1; }
 # The autana it carries, whose tools build a .scene.toml's pack.
-[ -n "$(find "$root" -type f -path '*/packages/autana-*.tar.gz')" ] ||
+[ -n "$(find "$root" -type f -path '*/packages/autana-*.tar.gz' ! -name 'autana-demos-*')" ] ||
     { echo "package_smoke: no autana package in $1" >&2; exit 1; }
+# The demo scenes a demo project copies.
+demos=$(find "$root" -type f -path '*/packages/autana-demos-*.tar.gz')
+[ -n "$demos" ] || { echo "package_smoke: no demo scenes in $1" >&2; exit 1; }
 # The firmware's own packs, beside the samples, so a board's stream waits for none.
 [ -n "$(find "$root" -type f -path '*/firmware/built-for')" ] ||
     { echo "package_smoke: no firmware packs in $1" >&2; exit 1; }
@@ -54,7 +57,10 @@ for sample in $samples; do
     echo "package_smoke: $(basename "$sample") rendered"
 done
 
-scene=$(cd "$(dirname "$0")/../../third_party/autana/launcher/demo/sponza" && pwd)/sponza.scene.toml
+mkdir "$out/demos"
+demos=$(cd "$(dirname "$demos")" && pwd)/$(basename "$demos")
+(cd "$out/demos" && cmake -E tar xf "$demos" && echo "# marks autana's layout" >launcher/bakes.lock)
+scene=$(cd "$out/demos/launcher/demo/sponza" && pwd)/sponza.scene.toml
 if command -v cygpath >/dev/null 2>&1; then
     scene=$(cygpath -m "$scene")
 fi

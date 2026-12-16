@@ -14,6 +14,8 @@ selected camera's path. It docks in the middle of a project's window.
 | path | the scrub bar over a selected camera's path: the frame at the time picked |
 | Open Packages | under a refusal for a checkout's pack formats: opens [Packages](Packages.md) on that checkout |
 | Use bundled | beside Open Packages, when the open project names a checkout: removes `autana` from its `loupe.project.toml`, one undo step, and opens the scene again on the autana bundled with Loupe |
+| Open demo project | under a refusal for a scene's own files, such as one from another version of autana: asks for a folder and opens this Loupe's demos there ([Demo project](Demo-Project.md)) |
+| Open a fresh copy | the same in a demo project, and where one was edited or could not be refreshed: puts this Loupe's demos beside it |
 | Cancel | while a scene's pack builds: ends the build, and nothing opens |
 
 The handles and Free view show only for a `.scene.toml`, and not while the

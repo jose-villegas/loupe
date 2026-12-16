@@ -83,6 +83,7 @@ add_library(loupe_core OBJECT
     src/packages/packages.cpp
     src/paths.cpp
     src/process.cpp
+    src/project/demos.cpp
     src/project/import_read.cpp
     src/project/project.cpp
     src/project/toml_file.cpp
@@ -171,6 +172,7 @@ include(cmake/autana_package.cmake)
 add_library(loupe_window OBJECT
     src/window/asset_inspector.cpp
     src/window/console.cpp
+    src/window/demo_project.cpp
     src/window/editor.cpp
     src/window/files.cpp
     src/window/flow.cpp

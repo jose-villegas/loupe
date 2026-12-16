@@ -1,0 +1,36 @@
+# Bistro from nothing: the demos copied to ${FOLDER}, the scene opened on its
+# ready-made pack, a key of its camera path moved, saved, and the project
+# opened again: the scene is built from the edited files and its camera starts
+# at the moved key, give or take the first frames' flight.
+- loupe.include: copy.yaml
+- name: Bistro opened
+  loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.double_click: //Project/$$0/demo/bistro/bistro.scene.toml
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+  check: [{loupe.ready_made: ~, eq: true}, {loupe.eye: ~, near: [[4620, 170, -3233], 100]}]
+- loupe.screenshot: bistro.png
+- name: A baked object says why it is locked
+  loupe.click: //Outliner/street_fitted_full
+- loupe.screenshot: locked.png
+- name: The camera's first key moved
+  loupe.click: //Outliner/camera
+- loupe.click: "//Inspector/###key0"
+- loupe.input: {ref: "//Inspector/eye/$$0", value: "5120"}
+  check: [{loupe.unsaved: ~, eq: true}]
+- loupe.screenshot: edited.png
+- name: Saved
+  loupe.key: ctrl+s
+  check: [{loupe.unsaved: ~, eq: false}]
+- name: The project closed and opened again
+  loupe.click: //Frame debugger/Scenes
+- loupe.wait: {until: [{loupe.project_file: ~, eq: ""}], timeout_s: 60}
+- loupe.open: ["${FOLDER}/loupe.project.toml"]
+  check: [{loupe.demos: ~, eq: current}]
+- name: Bistro opened again
+  loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.double_click: //Project/$$0/demo/bistro/bistro.scene.toml
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 600}
+  check: [{loupe.refusal: ~, eq: ""}, {loupe.ready_made: ~, eq: false}, {loupe.eye: ~, near: [[5120, 170, -3233], 100]}]
+- loupe.click: //Outliner/camera
+- loupe.click: "//Inspector/###key0"
+- loupe.screenshot: reopened.png

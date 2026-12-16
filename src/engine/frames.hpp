@@ -63,9 +63,11 @@ class Frames {
 
     // `scene`'s pack through resolve_scene on `checkout`, and the seconds
     // that took; a request on `stop` ends the build. It runs no engine and
-    // reads no tool checkout set since, so it may run off the thread that opens it.
+    // reads no tool checkout set since, so it may run off the thread that
+    // opens it. `files_refused` is build_pack()'s (tools.hpp).
     static std::optional<BuiltPack> build(const std::filesystem::path& scene, const std::filesystem::path& checkout,
-                                          std::string* why, const std::stop_token& stop = {});
+                                          std::string* why, const std::stop_token& stop = {},
+                                          bool* files_refused = nullptr);
     // The scene provider on `options`' scene, built by build().
     static std::unique_ptr<Frames> open(const Options& options, std::string* why);
     // The same on `built`, a pack already built for `options`' scene.
