@@ -29,7 +29,8 @@ namespace {
 constexpr Checks check{"source"};
 
 // The shape every format writes: Panel, a red square of one polygon, 2 m wide
-// and 10 m along x; and Wedge, an untouched triangle painted by an image.
+// and 10 m along x; and Wedge, an untouched triangle painted by an image. The
+// .fbx holds it as 3ds Max saves one: +Z up, in centimetres.
 constexpr const char* FBX = R"(; FBX 7.4.0 project file
 FBXHeaderExtension:  {
 	FBXVersion: 7400
@@ -37,19 +38,19 @@ FBXHeaderExtension:  {
 GlobalSettings:  {
 	Version: 1000
 	Properties70:  {
-		P: "UpAxis", "int", "Integer", "",1
+		P: "UpAxis", "int", "Integer", "",2
 		P: "UpAxisSign", "int", "Integer", "",1
-		P: "FrontAxis", "int", "Integer", "",2
-		P: "FrontAxisSign", "int", "Integer", "",1
+		P: "FrontAxis", "int", "Integer", "",1
+		P: "FrontAxisSign", "int", "Integer", "",-1
 		P: "CoordAxis", "int", "Integer", "",0
 		P: "CoordAxisSign", "int", "Integer", "",1
-		P: "UnitScaleFactor", "double", "Number", "",100
+		P: "UnitScaleFactor", "double", "Number", "",1
 	}
 }
 Objects:  {
 	Geometry: 100, "Geometry::Panel", "Mesh" {
 		Vertices: *12 {
-			a: 0,0,0,1,0,0,1,1,0,0,1,0
+			a: 0,0,0,100,0,0,100,0,100,0,0,100
 		}
 		PolygonVertexIndex: *4 {
 			a: 0,1,2,-4
@@ -57,7 +58,7 @@ Objects:  {
 	}
 	Geometry: 101, "Geometry::Wedge", "Mesh" {
 		Vertices: *9 {
-			a: 0,0,5,1,0,5,0,1,5
+			a: 0,-500,0,100,-500,0,0,-500,100
 		}
 		PolygonVertexIndex: *3 {
 			a: 0,1,-3
@@ -82,7 +83,7 @@ Objects:  {
 	Model: 200, "Model::Panel", "Mesh" {
 		Version: 232
 		Properties70:  {
-			P: "Lcl Translation", "Lcl Translation", "", "A",10,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",1000,0,0
 			P: "Lcl Scaling", "Lcl Scaling", "", "A",2,2,2
 		}
 	}
@@ -148,7 +149,7 @@ append(std::string& bytes, std::initializer_list<T> values) {
     }
 }
 
-// The glTF's one buffer: Panel's corners and strip, Wedge's corners and uv.
+// The glTF's one buffer: Panel's corners and triangles, Wedge's corners and uv.
 std::string
 gltf_buffer() {
     std::string out;
@@ -301,6 +302,117 @@ obj_rows(const fs::path& out) {
            && ok;
 }
 
+// Whether every triangle faces +z, by its corners' order and by their normals.
+bool
+faces_up(const SourceMesh& mesh) {
+    for (size_t i = 0; i < mesh.indices.size(); i += 3) {
+        const vec3f_t a = corner(mesh, i).position;
+        const vec3f_t face =
+            vec3f_cross(vec3f_sub(corner(mesh, i + 1).position, a), vec3f_sub(corner(mesh, i + 2).position, a));
+        if (!near(vec3f_normalize(face), {0, 0, 1}) || !near(corner(mesh, i).normal, {0, 0, 1})) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A .mtl's whole path, its opacity image, and colours on the corners.
+bool
+obj_paint(const fs::path& out) {
+    fs::create_directories(out / "elsewhere");
+    const fs::path whole = fs::absolute(out / "elsewhere" / "whole.png").lexically_normal();
+    loupe::test::write_file(whole, "not read here");
+    loupe::test::write_file(out / "hole.png", "not read here");
+    loupe::test::write_file(out / "painted.mtl", "newmtl leaf\nmap_Kd " + loupe::utf8(whole) + "\nmap_d hole.png\n");
+    loupe::test::write_file(out / "painted.obj", "mtllib painted.mtl\nv 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\n"
+                                                 "usemtl leaf\nf 1 2 3\n");
+    std::string why;
+    const auto mesh = read_source(out / "painted.obj", &why);
+    if (!check(mesh && mesh->images.size() == 2, "painted.obj reads, with its two images " + why)) {
+        return false;
+    }
+    bool ok = check(mesh->images[0].file == whole && mesh->images_missing == 0, "a whole path in a .mtl is kept");
+    ok = check(mesh->materials[0].opacity == 1 && mesh->materials[0].cut_out, "map_d cuts the material out") && ok;
+    return check(corner(*mesh, 0).colour == 0xFF0000FFU && corner(*mesh, 1).colour == 0xFF00FF00U
+                     && corner(*mesh, 2).colour == 0xFFFF0000U,
+                 "a .obj's painted corners keep their colours")
+           && ok;
+}
+
+// A mirrored object faces the way its author saw it.
+bool
+fbx_mirror(const fs::path& out) {
+    std::string mirrored = FBX;
+    const std::string scale = R"("A",2,2,2)";
+    mirrored.replace(mirrored.find(scale), scale.size(), R"("A",-2,2,2)");
+    loupe::test::write_file(out / "mirrored.fbx", mirrored);
+    std::string why;
+    const auto mesh = read_source(out / "mirrored.fbx", &why);
+    return check(mesh && near(mesh->objects[0].box.lo, {8, 0, 0}) && faces_up(*mesh),
+                 "a mirrored .fbx object still faces out " + why);
+}
+
+// What the shape leaves out: a strip, a fan, a mirrored and a skinned node,
+// painted corners, a second uv and images inside the file.
+bool
+gltf_parts(const fs::path& out) {
+    std::string buffer;
+    append<float>(buffer, {0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0});                 // the strip
+    append<float>(buffer, {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0});                 // the fan
+    append<float>(buffer, {1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0});                 // the strip's colours
+    append<float>(buffer, {0.25F, 0.5F, 0.25F, 0.5F, 0.25F, 0.5F, 0.25F, 0.5F}); // the fan's second uv
+    append<uint8_t>(buffer, {1, 2, 3, 4});                                       // an image
+    loupe::test::write_file(out / "parts.bin", buffer);
+    loupe::test::write_file(out / "parts.gltf", R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1,2,3]}],
+"nodes":[{"name":"Strip","mesh":0},{"name":"Fan","mesh":1},{"name":"Mirrored","mesh":0,"scale":[-1,1,1]},
+{"name":"Skinned","mesh":0,"skin":0,"translation":[9,0,0]}],"skins":[{"joints":[0]}],
+"meshes":[{"primitives":[{"mode":5,"attributes":{"POSITION":0,"COLOR_0":2},"material":0}]},
+{"primitives":[{"mode":6,"attributes":{"POSITION":1,"TEXCOORD_1":3},"material":1}]}],
+"materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}},
+{"pbrMetallicRoughness":{"baseColorTexture":{"index":1,"texCoord":1}}}],
+"textures":[{"source":0},{"source":1}],
+"images":[{"bufferView":4,"mimeType":"image/png"},{"uri":"data:image/png;base64,BQYHCA=="}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},
+{"bufferView":1,"componentType":5126,"count":4,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},
+{"bufferView":2,"componentType":5126,"count":4,"type":"VEC3"},
+{"bufferView":3,"componentType":5126,"count":4,"type":"VEC2"}],
+"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":48},{"buffer":0,"byteOffset":48,"byteLength":48},
+{"buffer":0,"byteOffset":96,"byteLength":48},{"buffer":0,"byteOffset":144,"byteLength":32},
+{"buffer":0,"byteOffset":176,"byteLength":4}],"buffers":[{"uri":"parts.bin","byteLength":180}]})");
+    std::string why;
+    const auto mesh = read_source(out / "parts.gltf", &why);
+    if (!check(mesh && mesh->objects.size() == 4 && mesh->row_of.size() == 8 && mesh->images.size() == 2,
+               "parts.gltf reads: " + why)) {
+        return false;
+    }
+    bool ok = check(faces_up(*mesh), "a strip, a fan and a mirrored node face the way they were wound");
+    ok = check(near(mesh->objects[1].box.hi, {1, 1, 0}) && near(mesh->objects[2].box.lo, {-1, 0, 0}),
+               "a fan covers its square, a mirrored node its mirror image")
+         && ok;
+    ok = check(near(mesh->objects[3].box.lo, {0, 0, 0}), "a skinned node stays in its bind pose") && ok;
+    const size_t fan = mesh->ranges[1].first_index;
+    ok = check(corner(*mesh, 0).colour == 0xFF0000FFU && corner(*mesh, fan).colour == WHITE,
+               "painted corners keep their colour, the rest are white")
+         && ok;
+    ok = check(corner(*mesh, fan).u == 0.25F && corner(*mesh, fan).v == 0.5F, "an image's own uv set is used") && ok;
+    const auto holds = [&](size_t image, std::initializer_list<unsigned char> bytes) {
+        return std::ranges::equal(mesh->images[image].bytes, bytes, {}, {},
+                                  [](unsigned char b) { return std::byte{b}; });
+    };
+    return check(holds(0, {1, 2, 3, 4}) && holds(1, {5, 6, 7, 8}) && mesh->images_missing == 0,
+                 "the images inside the file are read")
+           && ok;
+}
+
+// A .gltf of one triangle list whose accessor holds `accessor`, with `more` beside it.
+std::string
+bare_gltf(const std::string& accessor, const std::string& more = "") {
+    return R"({"asset":{"version":"2.0"},)" + more
+           + R"("nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"accessors":[{)"
+             R"("componentType":5126,"type":"VEC3",)"
+           + accessor + "}]}";
+}
+
 bool
 refusals(const fs::path& out) {
     loupe::test::write_file(out / "corner.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n");
@@ -308,21 +420,36 @@ refusals(const fs::path& out) {
     loupe::test::write_file(out / "pointer.obj", "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 1\n");
     loupe::test::write_file(out / "noise.fbx", "not a model");
     loupe::test::write_file(out / "short.glb", glb().substr(0, 400));
+    // Counts whose size in floats wraps round, or passes what memory can name.
+    loupe::test::write_file(out / "wraps.gltf", bare_gltf(R"("count":6148914691236517206)"));
+    loupe::test::write_file(out / "huge.gltf", bare_gltf(R"("count":4611686018427387904)"));
+    loupe::test::write_file(
+        out / "sparse.gltf",
+        bare_gltf(R"("count":3,"sparse":{"count":4611686018427387905,"indices":{"bufferView":0,"componentType":5125},)"
+                  R"("values":{"bufferView":0}})",
+                  R"("buffers":[{"uri":"parts.bin","byteLength":180}],"bufferViews":[{"buffer":0,"byteLength":48}],)"));
+    loupe::test::write_file(out / "packed.gltf",
+                            bare_gltf(R"("count":3)", R"("extensionsRequired":["KHR_draco_mesh_compression"],)"));
     bool ok = check(reads("a/B.FBX") && !reads("a.blend") && !reads("a"), "reads() goes by the extension");
     const auto refused = [&](const char* name, const std::string& reason, const std::stop_token& stop = {}) {
         std::string why;
         const bool read = read_source(out / name, &why, stop).has_value();
-        ok = check(!read && why.starts_with(name) && why.find(reason) != std::string::npos,
+        ok = check(!read && why.starts_with(name) && why.find(reason) != std::string::npos
+                       && why.find('\n') == std::string::npos,
                    std::format("{} is refused: {}", name, why))
              && ok;
     };
-    refused("corner.obj", "a face names a corner");
+    refused("corner.obj", "a face is not one it can read");
     refused("empty.obj", "no triangles");
     refused("pointer.obj", "git lfs pull");
     refused("absent.obj", "cannot be opened");
     refused("absent.gltf", "cannot be opened");
     refused("noise.fbx", ":");
     refused("short.glb", ":");
+    for (const char* const name : {"wraps.gltf", "huge.gltf", "sparse.gltf"}) {
+        refused(name, "more than 4294967295");
+    }
+    refused("packed.gltf", "compressed (KHR_draco_mesh_compression)");
     refused("scene.blend", "not a .fbx, .obj, .glb or .gltf");
     const std::stop_token stopped = [] {
         const std::stop_source stop;
@@ -330,7 +457,7 @@ refusals(const fs::path& out) {
         return stop.get_token();
     }();
     for (const char* const name : {"shape.fbx", "shape.obj", "shape.gltf"}) {
-        refused(name, CANCELLED, stopped);
+        refused(name, "cancelled", stopped);
     }
     return ok;
 }
@@ -443,9 +570,8 @@ alignment() {
 
     const auto refused = [&](const std::vector<SourceObject>& other, const char* reason, const char* what) {
         std::string said;
-        ok = check(!align_by_name({.from = original, .to = other}, &said) && said.find(reason) != std::string::npos,
-                   std::format("{}: {}", what, said))
-             && ok;
+        const bool found_one = align_by_name({.from = original, .to = other}, &said).has_value();
+        ok = check(!found_one && said.find(reason) != std::string::npos, std::format("{}: {}", what, said)) && ok;
     };
     refused({box("x", {0, 0, 0}, 1), box("y", {1, 0, 0}, 1)}, "0 of 2", "strangers are refused");
     refused({box("a", {0, 0, 0}, 1), box("x", {0, 0, 0}, 1), box("y", {1, 0, 0}, 1)}, "1 of 3",
@@ -466,6 +592,9 @@ main(int argc, char** argv) {
     }
     bool ok = every_format(*out);
     ok = obj_rows(*out) && ok;
+    ok = obj_paint(*out) && ok;
+    ok = fbx_mirror(*out) && ok;
+    ok = gltf_parts(*out) && ok;
     ok = refusals(*out) && ok;
     ok = nothing_lost() && ok;
     ok = alignment() && ok;

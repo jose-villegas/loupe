@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <format>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -44,6 +45,16 @@ reason_of(cgltf_result result) {
     }
 }
 
+// Whether the mesh's 32-bit indices can name every element an accessor counts.
+// cgltf_validate() and floats() multiply the counts, so this comes before them.
+bool
+countable(const cgltf_data& data) {
+    constexpr size_t MOST = std::numeric_limits<uint32_t>::max();
+    return std::ranges::all_of(std::span(data.accessors, data.accessors_count), [](const cgltf_accessor& accessor) {
+        return accessor.count <= MOST && accessor.sparse.count <= MOST;
+    });
+}
+
 Data
 load(const fs::path& file, std::string* why) {
     const std::string path = utf8(file);
@@ -53,6 +64,10 @@ load(const fs::path& file, std::string* why) {
     Data data(raw);
     if (result == cgltf_result_success) {
         result = cgltf_load_buffers(&options, data.get(), path.c_str());
+    }
+    if (result == cgltf_result_success && !countable(*data)) {
+        *why = std::format("one of its lists counts more than {}", std::numeric_limits<uint32_t>::max());
+        return nullptr;
     }
     if (result == cgltf_result_success) {
         result = cgltf_validate(data.get());
@@ -109,7 +124,24 @@ add_image(const cgltf_image& image, const fs::path& file, MeshBuilder& builder) 
     }
     std::string named = uri;
     named.resize(cgltf_decode_uri(named.data()));
-    return builder.add_image((file.parent_path() / from_utf8(named)).lexically_normal());
+    return builder.add_image(image_beside(file, std::move(named)));
+}
+
+// The image a texture shows: the plain one, or the KTX2 or WebP one that stands in for it.
+const cgltf_image*
+image_of(const cgltf_texture& texture) {
+    if (texture.image != nullptr) {
+        return texture.image;
+    }
+    return texture.basisu_image != nullptr ? texture.basisu_image : texture.webp_image;
+}
+
+// Which of a primitive's uv sets its material's image is laid out by.
+int
+uv_set(const cgltf_material* material) {
+    return material != nullptr && material->has_pbr_metallic_roughness != 0
+               ? material->pbr_metallic_roughness.base_color_texture.texcoord
+               : 0;
 }
 
 SourceMaterial
@@ -119,8 +151,8 @@ read_material(const cgltf_data& data, const cgltf_material& material, size_t ind
         const cgltf_pbr_metallic_roughness& surface = material.pbr_metallic_roughness;
         std::ranges::copy(surface.base_color_factor, out.colour.begin());
         const cgltf_texture* const texture = surface.base_color_texture.texture;
-        if (texture != nullptr && texture->image != nullptr) {
-            out.base_colour = images[cgltf_image_index(&data, texture->image)];
+        if (const cgltf_image* const image = texture == nullptr ? nullptr : image_of(*texture)) {
+            out.base_colour = images[cgltf_image_index(&data, image)];
         }
     }
     out.cut_out = material.alpha_mode != cgltf_alpha_mode_opaque;
@@ -128,11 +160,10 @@ read_material(const cgltf_data& data, const cgltf_material& material, size_t ind
 }
 
 // One attribute's values, `width` floats a vertex, and 1 for a value it does
-// not hold; `count` vertices of `missing` when the primitive has none.
+// not hold; `count` vertices of `missing` when there is no `accessor`.
 std::vector<float>
-floats(const cgltf_primitive& primitive, cgltf_attribute_type type, size_t width, size_t count, float missing) {
+floats(const cgltf_accessor* accessor, size_t width, size_t count, float missing) {
     std::vector<float> out(count * width, missing);
-    const cgltf_accessor* const accessor = cgltf_find_accessor(&primitive, type, 0);
     if (accessor == nullptr) {
         return out;
     }
@@ -209,10 +240,14 @@ add_primitive(const cgltf_primitive& primitive, const ufbx_matrix& world, uint32
     }
     constexpr size_t RGBA = 4;
     const size_t count = positions->count;
-    const std::vector<float> p = floats(primitive, cgltf_attribute_type_position, 3, count, 0.0F);
-    const std::vector<float> n = floats(primitive, cgltf_attribute_type_normal, 3, count, 0.0F);
-    const std::vector<float> t = floats(primitive, cgltf_attribute_type_texcoord, 2, count, 0.0F);
-    const std::vector<float> c = floats(primitive, cgltf_attribute_type_color, RGBA, count, 1.0F);
+    const auto attribute = [&primitive](cgltf_attribute_type type, int set) {
+        return cgltf_find_accessor(&primitive, type, set);
+    };
+    const std::vector<float> p = floats(positions, 3, count, 0.0F);
+    const std::vector<float> n = floats(attribute(cgltf_attribute_type_normal, 0), 3, count, 0.0F);
+    const std::vector<float> t =
+        floats(attribute(cgltf_attribute_type_texcoord, uv_set(primitive.material)), 2, count, 0.0F);
+    const std::vector<float> c = floats(attribute(cgltf_attribute_type_color, 0), RGBA, count, 1.0F);
     const ufbx_matrix normals = ufbx_matrix_for_normals(&world);
     const auto corner = [&](size_t at) {
         const size_t vertex = primitive.indices != nullptr ? cgltf_accessor_read_index(primitive.indices, at) : at;
@@ -252,11 +287,11 @@ read_gltf(const fs::path& file, std::string* why, const std::stop_token& stop) {
             continue;
         }
         if (stop.stop_requested()) {
-            *why = CANCELLED;
             return std::nullopt;
         }
-        builder.begin_object(node.name != nullptr ? node.name : std::format("node_{}", i));
         const ufbx_matrix world = placement(node);
+        builder.begin_object(node.name != nullptr ? node.name : std::format("node_{}", i),
+                             ufbx_matrix_determinant(&world) < 0.0);
         for (const cgltf_primitive& primitive : std::span(node.mesh->primitives, node.mesh->primitives_count)) {
             const uint32_t material = primitive.material != nullptr
                                           ? static_cast<uint32_t>(cgltf_material_index(data.get(), primitive.material))

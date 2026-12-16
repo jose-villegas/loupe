@@ -74,14 +74,24 @@ packed_colour(std::span<const float, 4> rgba) {
     return packed;
 }
 
+fs::path
+image_beside(const fs::path& file, std::string named) {
+    std::ranges::replace(named, '\\', '/');
+    return (file.parent_path() / from_utf8(named)).lexically_normal();
+}
+
 void
-MeshBuilder::begin_object(std::string name) {
+MeshBuilder::begin_object(std::string name, bool mirrored) {
     end_object();
     name_ = std::move(name);
+    mirrored_ = mirrored;
 }
 
 void
 MeshBuilder::triangle(uint32_t material, std::array<SourceVertex, 3> corners) {
+    if (mirrored_) {
+        std::swap(corners[1], corners[2]);
+    }
     fill_normals(corners);
     corners_.insert(corners_.end(), corners.begin(), corners.end());
     row_materials_.push_back(material);
@@ -217,6 +227,10 @@ read_source(const fs::path& file, std::string* why, const std::stop_token& stop)
         mesh = format->read(file, &reason, stop);
     } catch (const std::bad_alloc&) {
         reason = "not enough memory to read it";
+    }
+    if (stop.stop_requested()) {
+        mesh.reset();
+        reason = "cancelled";
     }
     if (!mesh) {
         *why = std::format("{}: {}", utf8(file.filename()), reason);

@@ -60,7 +60,8 @@ struct SourceMaterial {
 
 struct SourceMesh {
     std::vector<SourceVertex> vertices;
-    std::vector<uint32_t> indices; // three a triangle
+    // Three a triangle, counter-clockwise seen from the side it faces, in a mirrored object too.
+    std::vector<uint32_t> indices;
     // Each drawn triangle's row in the file: its place among the file's
     // triangles, a polygon's fan in order, as autana's importer counts them.
     std::vector<uint32_t> row_of;
