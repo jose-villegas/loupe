@@ -180,7 +180,7 @@ refreshes(const fs::path& out) {
                     && beside(folder) == 0,
                 "every file of it as it was");
 
-    std::stop_source stop;
+    const std::stop_source stop;
     stop.request_stop();
     std::string why;
     const fs::path stopped = out / "stopped" / "demos";
