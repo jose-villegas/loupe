@@ -20,8 +20,9 @@ constexpr uint32_t WHITE = 0xFFFFFFFFU;
 
 class MeshBuilder {
   public:
-    // The triangles after this, up to the next begin_object(), are `name`'s.
-    void begin_object(std::string name);
+    // The triangles after this, up to the next begin_object(), are `name`'s;
+    // `mirrored` turns their corners' order round, which its placement reversed.
+    void begin_object(std::string name, bool mirrored = false);
     // One triangle; a corner whose normal has no length takes the face's.
     void triangle(uint32_t material, std::array<SourceVertex, 3> corners);
     // `image`'s index, the same for the same file.
@@ -39,6 +40,7 @@ class MeshBuilder {
 
     SourceMesh mesh_;
     std::string name_;
+    bool mirrored_ = false;
     std::vector<SourceVertex> corners_;   // the open object's, three a triangle
     std::vector<uint32_t> row_materials_; // and each triangle's material
     std::map<std::filesystem::path, int> images_;
@@ -49,12 +51,13 @@ class MeshBuilder {
 // An RGBA in 0..1 as SourceVertex::colour holds it.
 uint32_t packed_colour(std::span<const float, 4> rgba);
 
-// The readers, one per library; read_source() picks by extension.
+// The image a source `file` names: beside it, unless `named` is a whole path.
+std::filesystem::path image_beside(const std::filesystem::path& file, std::string named);
+
+// The readers, one per library; read_source() picks by extension, and says why
+// when `stop` is what ended one.
 std::optional<SourceMesh> read_fbx(const std::filesystem::path& file, std::string* why, const std::stop_token& stop);
 std::optional<SourceMesh> read_obj(const std::filesystem::path& file, std::string* why, const std::stop_token& stop);
 std::optional<SourceMesh> read_gltf(const std::filesystem::path& file, std::string* why, const std::stop_token& stop);
-
-// What `why` says when `stop` was asked.
-inline constexpr const char* CANCELLED = "cancelled";
 
 } // namespace loupe::source

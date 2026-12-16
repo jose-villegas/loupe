@@ -1,6 +1,10 @@
 // .obj and its .mtl through fast_obj: the same triangles, in the same rows and
-// objects, as autana's importer reads.
+// objects, as autana's importer reads. Faces before the first usemtl take the
+// .mtl's first material, where autana gives them none: fast_obj says 0 for both.
 #include <algorithm>
+#include <array>
+#include <fstream>
+#include <ios>
 #include <memory>
 #include <set>
 #include <span>
@@ -27,6 +31,37 @@ struct MeshCloser {
 
 using Mesh = std::unique_ptr<fastObjMesh, MeshCloser>;
 
+// fast_obj's files: the mesh's and its .mtl's, at their end once a stop is asked.
+void*
+open_file(const char* path, void* /*stop*/) {
+    auto file = std::make_unique<std::ifstream>(from_utf8(path), std::ios::binary);
+    return *file ? file.release() : nullptr;
+}
+
+void
+close_file(void* file, void* /*stop*/) {
+    const std::unique_ptr<std::ifstream> closed(static_cast<std::ifstream*>(file));
+}
+
+size_t
+read_file(void* file, void* to, size_t bytes, void* stop) {
+    if (static_cast<const std::stop_token*>(stop)->stop_requested()) {
+        return 0;
+    }
+    auto& in = *static_cast<std::ifstream*>(file);
+    in.read(static_cast<char*>(to), static_cast<std::streamsize>(bytes));
+    return static_cast<size_t>(in.gcount());
+}
+
+unsigned long
+file_size(void* file, void* /*stop*/) {
+    auto& in = *static_cast<std::ifstream*>(file);
+    in.seekg(0, std::ios::end);
+    const auto size = static_cast<unsigned long>(in.tellg());
+    in.seekg(0);
+    return size;
+}
+
 // fast_obj checks no index: whether every face's corners are in the file.
 bool
 whole(const fastObjMesh& mesh) {
@@ -42,18 +77,18 @@ whole(const fastObjMesh& mesh) {
 }
 
 int
-image(const fastObjMesh& mesh, unsigned int texture, MeshBuilder& builder) {
-    if (texture == 0 || mesh.textures[texture].path == nullptr) {
+image(const fastObjMesh& mesh, unsigned int texture, const fs::path& file, MeshBuilder& builder) {
+    if (texture == 0 || mesh.textures[texture].name == nullptr) {
         return SourceMaterial::NO_IMAGE;
     }
-    return builder.add_image(from_utf8(mesh.textures[texture].path).lexically_normal());
+    return builder.add_image(image_beside(file, mesh.textures[texture].name));
 }
 
 SourceMaterial
-read_material(const fastObjMesh& mesh, const fastObjMaterial& material, MeshBuilder& builder) {
+read_material(const fastObjMesh& mesh, const fastObjMaterial& material, const fs::path& file, MeshBuilder& builder) {
     SourceMaterial out{.name = material.name != nullptr ? material.name : ""};
-    out.base_colour = image(mesh, material.map_Kd, builder);
-    out.opacity = image(mesh, material.map_d, builder);
+    out.base_colour = image(mesh, material.map_Kd, file, builder);
+    out.opacity = image(mesh, material.map_d, file, builder);
     if (out.opacity == out.base_colour) {
         out.opacity = SourceMaterial::NO_IMAGE; // the base colour's own alpha
     }
@@ -91,30 +126,38 @@ corner(const fastObjMesh& mesh, const fastObjIndex& at) {
     const float* const n = &mesh.normals[size_t{at.n} * 3]; // entry 0 is fast_obj's "none"
     const float* const t = &mesh.texcoords[size_t{at.t} * 2];
     const bool has_normal = at.n > 0;
+    uint32_t colour = WHITE;
+    if (at.p < mesh.color_count) {
+        const float* const c = &mesh.colors[size_t{at.p} * 3];
+        colour = packed_colour(std::array{c[0], c[1], c[2], 1.0F});
+    }
     return {.position = {p[0], p[1], p[2]},
             .normal = has_normal ? vec3f_t{n[0], n[1], n[2]} : vec3f_t{},
             .u = t[0],
             .v = 1.0F - t[1],
-            .colour = WHITE};
+            .colour = colour};
 }
 
 } // namespace
 
 std::optional<SourceMesh>
 read_obj(const fs::path& file, std::string* why, const std::stop_token& stop) {
-    const Mesh mesh(fast_obj_read(utf8(file).c_str()));
+    constexpr fastObjCallbacks FILES{
+        .file_open = open_file, .file_close = close_file, .file_read = read_file, .file_size = file_size};
+    std::stop_token asked = stop;
+    const Mesh mesh(fast_obj_read_with_callbacks(utf8(file).c_str(), &FILES, &asked));
     if (!mesh) {
         *why = "cannot be opened";
         return std::nullopt;
     }
     if (!whole(*mesh)) {
-        *why = "a face names a corner the file does not hold";
+        *why = "a face is not one it can read, or names a corner the file does not hold";
         return std::nullopt;
     }
     MeshBuilder builder;
     std::vector<uint32_t> materials;
     for (const fastObjMaterial& material : std::span(mesh->materials, mesh->material_count)) {
-        materials.push_back(builder.add_material(read_material(*mesh, material, builder)));
+        materials.push_back(builder.add_material(read_material(*mesh, material, file, builder)));
     }
     std::set<unsigned int> starts{0};
     for (const fastObjGroup& group : std::span(mesh->objects, mesh->object_count)) {
@@ -128,7 +171,6 @@ read_obj(const fs::path& file, std::string* why, const std::stop_token& stop) {
     for (unsigned int face = 0; face < mesh->face_count; face++) {
         if (starts.contains(face)) {
             if (stop.stop_requested()) {
-                *why = CANCELLED;
                 return std::nullopt;
             }
             builder.begin_object(object_name(*mesh, face, stem));

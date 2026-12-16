@@ -1,6 +1,4 @@
 // .fbx through ufbx: its scene in metres, +Y up, as autana's importer asks for it.
-#include <algorithm>
-#include <format>
 #include <map>
 #include <memory>
 #include <new>
@@ -18,8 +16,6 @@ namespace fs = std::filesystem;
 namespace loupe::source {
 
 namespace {
-
-constexpr size_t ERROR_TEXT_BYTES = 512;
 
 struct SceneCloser {
     void
@@ -48,9 +44,7 @@ load(const fs::path& file, std::string* why, const std::stop_token& stop) {
     ufbx_error error;
     Scene scene(ufbx_load_file(utf8(file).c_str(), &options, &error));
     if (!scene) {
-        std::string text(ERROR_TEXT_BYTES, '\0');
-        text.resize(ufbx_format_error(text.data(), text.size(), &error));
-        *why = error.type == UFBX_ERROR_CANCELLED ? CANCELLED : text;
+        *why = std::string(error.description.data, error.description.length);
     }
     return scene;
 }
@@ -68,8 +62,7 @@ image_path(const ufbx_texture& texture, const fs::path& file) {
     if (named.empty()) {
         named.assign(texture.filename.data, texture.filename.length);
     }
-    std::ranges::replace(named, '\\', '/');
-    return (file.parent_path() / from_utf8(named)).lexically_normal();
+    return image_beside(file, std::move(named));
 }
 
 // The scene's materials and the images they name, added to a builder.
@@ -180,13 +173,13 @@ read_fbx(const fs::path& file, std::string* why, const std::stop_token& stop) {
     Materials materials(builder, file);
     for (const ufbx_node* node : scene->nodes) {
         if (stop.stop_requested()) {
-            *why = CANCELLED;
             return std::nullopt;
         }
         if (node->mesh == nullptr) {
             continue;
         }
-        builder.begin_object(std::string(node->name.data, node->name.length));
+        const bool mirrored = ufbx_matrix_determinant(&node->geometry_to_world) < 0.0;
+        builder.begin_object(std::string(node->name.data, node->name.length), mirrored);
         add_node(*node, materials, builder);
     }
     return builder.finish(why);
