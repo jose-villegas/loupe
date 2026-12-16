@@ -333,8 +333,8 @@ obj_paint(const fs::path& out) {
                                                  "usemtl leaf\nf 1 2 3\n");
     std::string why;
     const auto mesh = read_source(out / "painted.obj", &why);
-    if (!check(mesh && mesh->images.size() == 2, "painted.obj reads, with its two images " + why)) {
-        return false;
+    if (!mesh || mesh->images.size() != 2) {
+        return check(false, "painted.obj reads, with its two images " + why);
     }
     bool ok = check(mesh->images[0].file == whole && mesh->images_missing == 0, "a whole path in a .mtl is kept");
     ok = check(mesh->materials[0].opacity == 1 && mesh->materials[0].cut_out, "map_d cuts the material out") && ok;
@@ -416,9 +416,8 @@ gltf_parts(const fs::path& out) {
 {"buffer":0,"byteOffset":176,"byteLength":4}],"buffers":[{"uri":"parts.bin","byteLength":180}]})");
     std::string why;
     const auto mesh = read_source(out / "parts.gltf", &why);
-    if (!check(mesh && mesh->objects.size() == 4 && mesh->row_of.size() == 8 && mesh->images.size() == 2,
-               "parts.gltf reads: " + why)) {
-        return false;
+    if (!mesh || mesh->objects.size() != 4 || mesh->row_of.size() != 8 || mesh->images.size() != 2) {
+        return check(false, "parts.gltf reads: " + why);
     }
     bool ok = check(faces_up(*mesh), "a strip, a fan and a mirrored node face the way they were wound");
     ok = check(near(mesh->objects[1].box.hi, {1, 1, 0}) && near(mesh->objects[2].box.lo, {-1, 0, 0}),
