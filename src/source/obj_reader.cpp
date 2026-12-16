@@ -34,7 +34,7 @@ using Mesh = std::unique_ptr<fastObjMesh, MeshCloser>;
 // fast_obj's files: the mesh's and its .mtl's, at their end once a stop is asked.
 void*
 open_file(const char* path, void* /*stop*/) {
-    auto file = std::make_unique<std::ifstream>(from_utf8(path), std::ios::binary);
+    auto file = std::make_unique<std::ifstream>(from_utf8(as_utf8(path)), std::ios::binary);
     return *file ? file.release() : nullptr;
 }
 
@@ -44,7 +44,8 @@ close_file(void* file, void* /*stop*/) {
 }
 
 size_t
-read_file(void* file, void* to, size_t bytes, void* stop) {
+read_file(void* file, void* to, size_t bytes, // NOLINT(bugprone-easily-swappable-parameters): fast_obj's signature
+          void* stop) {
     if (static_cast<const std::stop_token*>(stop)->stop_requested()) {
         return 0;
     }
@@ -57,9 +58,9 @@ unsigned long
 file_size(void* file, void* /*stop*/) {
     auto& in = *static_cast<std::ifstream*>(file);
     in.seekg(0, std::ios::end);
-    const auto size = static_cast<unsigned long>(in.tellg());
+    const std::streamoff size = in.tellg();
     in.seekg(0);
-    return size;
+    return size < 0 ? 0 : static_cast<unsigned long>(size);
 }
 
 // fast_obj checks no index: whether every face's corners are in the file.

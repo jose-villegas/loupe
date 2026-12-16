@@ -1,7 +1,10 @@
 #include "source/source_mesh.hpp"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
+#include <exception>
 #include <format>
 #include <fstream>
 #include <limits>
@@ -46,6 +49,33 @@ lfs_pointer(const fs::path& file) {
     return head == POINTER;
 }
 
+// How many bytes the UTF-8 letter `text` starts with takes; 0 when it starts with none.
+size_t
+letter_bytes(std::string_view text) {
+    // The least letter that needs so many bytes, and the last; the surrogates between are none.
+    constexpr std::array<uint32_t, 5> LEAST{0, 0, 0x80, 0x800, 0x10000};
+    constexpr uint32_t LAST = 0x10FFFF;
+    constexpr uint32_t SURROGATES = 0xD800;
+    constexpr uint32_t PAST_SURROGATES = 0xE000;
+    const auto lead = static_cast<uint8_t>(text.front());
+    const auto bytes = static_cast<size_t>(std::countl_one(lead)); // the lead's high ones count them
+    if (bytes == 0) {
+        return 1;
+    }
+    if (bytes == 1 || bytes >= LEAST.size() || bytes > text.size()) {
+        return 0;
+    }
+    uint32_t letter = lead & (0x7FU >> bytes);
+    for (const char next : text.substr(1, bytes - 1)) {
+        if (std::countl_one(static_cast<uint8_t>(next)) != 1) {
+            return 0;
+        }
+        letter = (letter << 6U) | (static_cast<uint8_t>(next) & 0x3FU);
+    }
+    const bool surrogate = letter >= SURROGATES && letter < PAST_SURROGATES;
+    return letter < LEAST.at(bytes) || letter > LAST || surrogate ? 0 : bytes;
+}
+
 // A corner without a normal of its own takes the face's; a face without area, up.
 void
 fill_normals(std::array<SourceVertex, 3>& corners) {
@@ -74,16 +104,33 @@ packed_colour(std::span<const float, 4> rgba) {
     return packed;
 }
 
+std::string
+as_utf8(std::string_view name) {
+    std::string out;
+    while (!name.empty()) {
+        const size_t bytes = letter_bytes(name);
+        if (bytes > 0) {
+            out += name.substr(0, bytes);
+        } else {
+            const auto letter = static_cast<unsigned char>(name.front()); // 0x80 to 0xFF: two bytes in UTF-8
+            out += static_cast<char>(0xC0U | (letter >> 6U));
+            out += static_cast<char>(0x80U | (letter & 0x3FU));
+        }
+        name.remove_prefix(std::max<size_t>(bytes, 1));
+    }
+    return out;
+}
+
 fs::path
 image_beside(const fs::path& file, std::string named) {
     std::ranges::replace(named, '\\', '/');
-    return (file.parent_path() / from_utf8(named)).lexically_normal();
+    return (file.parent_path() / from_utf8(as_utf8(named))).lexically_normal();
 }
 
 void
-MeshBuilder::begin_object(std::string name, bool mirrored) {
+MeshBuilder::begin_object(std::string_view name, bool mirrored) {
     end_object();
-    name_ = std::move(name);
+    name_ = as_utf8(name);
     mirrored_ = mirrored;
 }
 
@@ -114,6 +161,7 @@ MeshBuilder::add_image(std::vector<std::byte> bytes) {
 
 uint32_t
 MeshBuilder::add_material(SourceMaterial material) {
+    material.name = as_utf8(material.name);
     mesh_.materials.push_back(std::move(material));
     return static_cast<uint32_t>(mesh_.materials.size()) - 1;
 }
@@ -227,6 +275,8 @@ read_source(const fs::path& file, std::string* why, const std::stop_token& stop)
         mesh = format->read(file, &reason, stop);
     } catch (const std::bad_alloc&) {
         reason = "not enough memory to read it";
+    } catch (const std::exception& failed) {
+        reason = failed.what();
     }
     if (stop.stop_requested()) {
         mesh.reset();
