@@ -13,19 +13,19 @@ Ctrl+Shift+Z and the letters do nothing; Ctrl+S is read whatever has it.
 | Ctrl+Shift+P | anywhere | shows or hides [Packages](windows/Packages.md) |
 | Escape | a project open | clears the selection: the object, the picked key, or the file |
 | W, E, R | the [Viewport](windows/Viewport.md)'s handles | Move, Rotate, Scale |
-| W, S | the observer or Free view flying | forward, back |
-| A, D | the observer or Free view flying | left, right |
-| Q, E | the observer or Free view flying | down, up |
+| W, S | the observer, Free view or a source mesh | forward, back |
+| A, D | the observer, Free view or a source mesh | left, right |
+| Q, E | the observer, Free view or a source mesh | down, up |
 | K | the [Timeline](windows/Timeline.md) focused | Key here: keys the picked track at the shown time |
 
 While the observer or Free view flies, W and E fly rather than pick a handle.
 
 | Mouse | Where | Does |
 |---|---|---|
-| click | the frame | selects the nearest object, or a path's key |
+| click | the frame | selects the nearest object, or a path's key; on a source mesh, the object under the pointer |
 | right drag | the frame, flying | looks round |
 | wheel | the frame, flying | scales the speed, which starts at crossing the scene's box in 20 seconds |
-| double-click | a scene or pack in the [Project](windows/Project.md) panel | opens it |
+| double-click | a scene, pack or source mesh in the [Project](windows/Project.md) panel | opens it |
 | right click | a [Console](windows/Console.md) line | Copy line |
 
 The handles and fields take the gestures their widgets are built with:

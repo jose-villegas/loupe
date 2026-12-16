@@ -26,4 +26,7 @@ A file picked in the Project panel shows instead its icon, name and kind, its
 path under its root (the whole path on hover), and for an import or a source
 the [import settings](../Import-Settings.md).
 
+An object of a source mesh shows its name, triangles, size and materials; with
+none picked, the file's counts.
+
 See also: [Edit a scene](../../editor/Edit-a-Scene.md), [Camera paths](../../editor/Camera-Paths.md).

@@ -6,6 +6,7 @@ The window: a project's files, opening a scene, moving its objects and editing i
 |---|---|
 | [Projects.md](Projects.md) | Making a project, finding and opening its files, and the untitled project a lone file opens in. |
 | [Open-a-Scene.md](Open-a-Scene.md) | Stepping through a scene's frames, its debug views, the observer, and the Console. |
+| [Open-a-Source.md](Open-a-Source.md) | Looking at a `.fbx`, `.obj` or `.glb` as its author saved it: flying round it, picking objects, finding its textures. |
 | [Edit-a-Scene.md](Edit-a-Scene.md) | Selecting and moving objects, undo, what may move, and saving back to the `.scene.toml`. |
 | [Camera-Paths.md](Camera-Paths.md) | A camera's `.keys.toml` path: its curve and keys, editing them, Free view and saving. |
 | [Timeline.md](Timeline.md) | A director's track-form `.keys.toml`: its tracks over time, their curves and keys, Key here and saving. |

@@ -15,5 +15,7 @@ Viewport takes it from a file picked in the Project panel, and Escape clears
 it. A pack (`.apak`) opens without the editor, so the Outliner says why it is
 empty.
 
+For a source mesh it lists the file's objects, in the file's order.
+
 See also: [Edit a scene](../../editor/Edit-a-Scene.md), autana's
 [scene files](../../../third_party/autana/docs/render/scene/Scene-Files.md) for the kinds.

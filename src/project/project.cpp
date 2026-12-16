@@ -35,6 +35,7 @@ constexpr std::array SUFFIXES = {
     Suffix{.suffix = ".anim.toml", .kind = AssetKind::Animation},
     Suffix{.suffix = ".keys.toml", .kind = AssetKind::Animation},
     Suffix{.suffix = ".probes.toml", .kind = AssetKind::Probes},
+    Suffix{.suffix = ".fbx", .kind = AssetKind::Source},
     Suffix{.suffix = ".obj", .kind = AssetKind::Source},
     Suffix{.suffix = ".glb", .kind = AssetKind::Source},
     Suffix{.suffix = ".gltf", .kind = AssetKind::Source},
@@ -211,7 +212,8 @@ files_under(const fs::path& root, size_t index) {
 
 bool
 opens(AssetKind kind) {
-    return kind == AssetKind::Scene || kind == AssetKind::Pack || kind == AssetKind::Recording;
+    return kind == AssetKind::Scene || kind == AssetKind::Pack || kind == AssetKind::Recording
+           || kind == AssetKind::Source;
 }
 
 const char*

@@ -22,7 +22,7 @@ inline constexpr std::string_view UNTITLED_DIR = "projects";
 enum class AssetKind : uint8_t {
     Scene,     // .scene.toml
     Import,    // .import.toml
-    Source,    // .obj .glb .gltf .blend: what an import reads
+    Source,    // .fbx .obj .glb .gltf .blend: a mesh as its author saved it
     Texture,   // .png .jpg .textures.toml
     Animation, // .anim.toml .keys.toml
     Probes,    // .probes.toml
@@ -33,7 +33,7 @@ enum class AssetKind : uint8_t {
 
 // `kind`'s name as the Project panel labels it: "scene", "import", ...
 const char* kind_name(AssetKind kind);
-// The kinds a double-click opens in the window: scenes, packs and recordings; the rest only select.
+// The kinds a double-click opens in the window: scenes, packs, recordings and sources; the rest only select.
 bool opens(AssetKind kind);
 // The kind `file`'s name says, its case ignored; no file is opened.
 AssetKind kind_of(const std::filesystem::path& file);

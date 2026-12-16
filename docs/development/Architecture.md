@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  cli["loupe"] --> window["loupe_window<br/>SDL3 · Vulkan (volk) · Dear ImGui · ImGuizmo · ImPlot<br/>panels · editor"]
+  cli["loupe"] --> window["loupe_window<br/>SDL3 · Vulkan (volk) · Dear ImGui · ImGuizmo · ImPlot<br/>panels · editor · source view"]
   cli --> path["loupe_path<br/>--frame · --compare"]
   cli --> core
   window --> core
@@ -28,7 +28,18 @@ flowchart LR
   gltf[".glb · .gltf"] -- cgltf --> builder
   builder --> mesh["SourceMesh<br/>a range per object and material<br/>each triangle's row in the file"]
   mesh --> align["align_by_name()<br/>lays one version over another"]
+  mesh --> texels["read_images()<br/>.dds as it is · .png and .jpg by stb_image"]
+  mesh --> view["MeshView<br/>the GPU's copy"]
+  texels --> view
+  view --> shown["the Viewport's picture"]
+  view --> rows["each pixel's triangle"] --> picked["the object clicked"]
 ```
+
+`MeshView` in `src/window/mesh_view.hpp` draws with the window's Vulkan device,
+ahead of ImGui's pass. It never stands in for autana, which draws whatever shows
+what the board does. Its two shaders are GLSL in `src/window/shaders`, each kept
+with its compiled form: `tools/shaders/compile.py` writes it after an edit, and
+the `shaders_current` test holds the two together.
 
 ## A demo project refreshed
 

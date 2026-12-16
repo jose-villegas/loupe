@@ -75,7 +75,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 
 | Field | Is |
 |---|---|
-| `screen` | `start`, `scene` or `live` |
+| `screen` | `start`, `scene`, `live` or `source` |
 | `refusal` | what the start panel says did not open, empty when nothing |
 | `packages` | while [Packages](../reference/windows/Packages.md) is open, each row as `autana COPY COMMIT FORMATS TREE`, joined by a space |
 | `packages_selected` | its selected row, the same way |
@@ -118,6 +118,10 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `draw_ms` | a scene's: the wall ms autana took to draw each of its latest 30 engine frames, averaged. The present's pace caps `fps`, not this |
 | `frame_current` | whether the viewport shows the engine's latest frame: none drawn since it was last uploaded |
 | `frame_visible` | a scene's: the share of the image's height inside the Viewport, 1 when none of it is scrolled away |
+| `source_objects`, `source_triangles` | a source mesh's, as read |
+| `source_images_missing` | its images that are not where the file says |
+| `source_up` | the axis its Up menu stands it on, such as `+Y` |
+| `source_selected` | the selected object's name; empty with none |
 | `track` | the [Timeline](../reference/windows/Timeline.md)'s selected track, `role[/path].field` |
 | `track_keys` | its keys, or a clip track's blocks |
 | `director_ms`, `director_playing` | the shown director's time, and whether it plays |

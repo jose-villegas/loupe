@@ -70,6 +70,10 @@ struct Observed {
     // the speed a hand flight (Free view or the observer) flies at, 0 with none;
     // and its engine frames' draw time (Frames::draw_ms()).
     std::optional<double> pack_s, first_frame_s;
+    // A source file's: its objects and triangles as read, its images not found,
+    // the axis its Up menu stands on, and the selected object's name.
+    int source_objects = 0, source_triangles = 0, source_images_missing = 0;
+    std::string source_up, source_selected;
     // Whether the viewport shows the engine's latest frame: none drawn since its last upload.
     bool frame_current = true;
     // The share of the drawn image's height inside the Viewport, 1 with none of it scrolled away; none with no image.

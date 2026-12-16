@@ -96,6 +96,8 @@ add_library(loupe_core OBJECT
     src/source/gltf_reader.cpp
     src/source/obj_reader.cpp
     src/source/source_mesh.cpp
+    src/source/texels.cpp
+    src/source/view_settings.cpp
     src/tools.cpp
     src/update/sha256.cpp
     src/update/update.cpp
@@ -137,7 +139,7 @@ foreach(package math kinematics)
 endforeach()
 target_link_libraries(loupe_core PUBLIC math kinematics)
 target_link_libraries(loupe_core PUBLIC nlohmann_json::nlohmann_json mbedtls_sha)
-target_link_libraries(loupe_core PRIVATE ufbx fast_obj cgltf)
+target_link_libraries(loupe_core PRIVATE ufbx fast_obj cgltf stb_image bcdec)
 target_link_libraries(loupe_core PRIVATE tomlplusplus)
 # The pinned pack tool's own programs, and where it keeps packs; --compare
 # also checks out revisions with git and lays the sides out with autana's
@@ -185,11 +187,14 @@ add_library(loupe_window OBJECT
     src/window/fonts.cpp
     src/window/frame_texture.cpp
     src/window/gpu.cpp
+    src/window/gpu_memory.cpp
+    src/window/mesh_view.cpp
     src/window/observer.cpp
     src/window/packages_panel.cpp
     src/window/panels.cpp
     src/window/path_editor.cpp
     src/window/timeline_editor.cpp
+    src/window/source_view.cpp
     src/window/spinner.cpp
     src/window/board_link.cpp
     src/window/wide_pipe.cpp

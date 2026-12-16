@@ -14,8 +14,9 @@ struct SDL_Window;
 namespace loupe::window {
 
 // What a dialog is for: a scene file this build opens, a project file, where
-// Save Project As... writes one, or the folder a demo project goes in.
-enum class Dialog : uint8_t { Scene, Project, SaveProject, DemoFolder };
+// Save Project As... writes one, the folder a demo project goes in, or the one
+// a source file's images are in.
+enum class Dialog : uint8_t { Scene, Project, SaveProject, DemoFolder, TextureFolder };
 
 // What the viewer picked in a dialog.
 struct Browsed {

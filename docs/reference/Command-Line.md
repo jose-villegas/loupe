@@ -7,7 +7,8 @@ loupe SCENE.scene.toml [flags] --compare REV|DIR [--b-args "FLAGS"] (--video out
 loupe --version
 ```
 
-FILE is a scene (`.apak` or `.scene.toml`) or a `loupe.project.toml`. Without
+FILE is a scene (`.apak` or `.scene.toml`), a `loupe.project.toml` or, in the
+window alone, a [source mesh](../editor/Open-a-Source.md). Without
 `-o`, `--video` or `--frame`, it opens in the window; without FILE, the window
 opens on the [Start panel](windows/Start-Panel.md). Every flag but `--version`
 takes one value.

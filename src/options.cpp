@@ -16,6 +16,7 @@
 
 #include "pack.hpp"
 #include "paths.hpp"
+#include "project/project.hpp"
 #include "tools.hpp"
 
 namespace loupe {
@@ -83,6 +84,11 @@ window_flags_fit(const Options& options, std::string* why) {
     // A recording is drawn by the window's stream, which -o and --video do not run.
     if (!windowed && utf8(options.scene.filename()).ends_with(RECORDING_SUFFIX)) {
         *why = "a .framerec opens in the window; -o and --video draw a scene";
+        return false;
+    }
+    // autana draws -o and --video, and a source mesh is not its to draw.
+    if (!windowed && project::kind_of(options.scene) == project::AssetKind::Source) {
+        *why = "a source mesh opens in the window; -o and --video draw a scene";
         return false;
     }
     if (!windowed && (options.checkpoint_mb || options.ticks)) {

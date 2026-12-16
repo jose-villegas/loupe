@@ -1,0 +1,6 @@
+# A source mesh in the window, its fountain picked: docs/editor/Open-a-Source.md.
+- name: The made-up courtyard
+  loupe.open: ../source/courtyard.gltf
+- loupe.wait: {until: [{loupe.screen: ~, eq: source}], timeout_s: 60}
+- loupe.click: "//Outliner/$$11/Fountain"
+- loupe.screenshot: source.png

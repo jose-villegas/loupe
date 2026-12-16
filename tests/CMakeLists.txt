@@ -314,6 +314,10 @@ add_test(NAME import_settings COMMAND import_test "${CMAKE_CURRENT_BINARY_DIR}/i
 add_executable(source_test source_test.cpp)
 target_link_libraries(source_test PRIVATE loupe_core)
 add_test(NAME source_mesh COMMAND source_test "${CMAKE_CURRENT_BINARY_DIR}/source")
+# Its images and the view settings kept for it.
+add_executable(source_view_test source_view_test.cpp)
+target_link_libraries(source_view_test PRIVATE loupe_core)
+add_test(NAME source_view COMMAND source_view_test "${CMAKE_CURRENT_BINARY_DIR}/source_view")
 
 add_executable(watcher_test watcher_test.cpp)
 target_link_libraries(watcher_test PRIVATE loupe_core)
@@ -333,6 +337,15 @@ function(window_smoke name scene)
 endfunction()
 window_smoke(window_smoke "${sponza}")
 window_smoke(window_start "")
+# A source mesh drawn and picked, 2.16 million triangles counted by the GPU.
+add_executable(mesh_view_test mesh_view_test.cpp)
+target_link_libraries(mesh_view_test PRIVATE loupe_core loupe_window)
+add_test(NAME mesh_view COMMAND "${CMAKE_COMMAND}" "-DTEST=$<TARGET_FILE:mesh_view_test>"
+                                "-DDATA=${CMAKE_CURRENT_BINARY_DIR}/mesh_view" -P "${CMAKE_CURRENT_SOURCE_DIR}/window_test.cmake")
+set_tests_properties(mesh_view PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+# The shaders' compiled form, kept beside them, is what they compile to.
+add_test(NAME shaders_current COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/shaders/compile.py" --check)
+set_tests_properties(shaders_current PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 if(NOT LOUPE_PINNED_TOOLS)
     # A demo's .scene.toml with no Python on PATH: the window opens the ready-made
     # pack installed beside loupe while the scene is as shipped (run_window.cpp),
@@ -368,6 +381,13 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/scene_fly" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/scene/run.cmake")
     on_packs(scene_fly)
     set_tests_properties(scene_fly PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
+# A source mesh opened, flown, picked and stood on another axis (stories/source/run.cmake).
+if(LOUPE_STORYBOARD)
+    add_test(NAME source_open
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/source_open" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/source/run.cmake")
+    set_tests_properties(source_open PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # autana's timeline fixture scrubbed, a key edited and saved, and a key set
 # where the prop was moved, through the Timeline and Curves, and a clip track's

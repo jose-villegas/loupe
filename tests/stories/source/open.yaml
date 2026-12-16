@@ -1,0 +1,31 @@
+# A source mesh open in the window: read whole, flown, an object picked by its
+# pixel and by its name, stood on another axis; and a .blend refused.
+- name: The courtyard, read whole
+  loupe.open: courtyard.gltf
+- loupe.wait: {until: [{loupe.screen: ~, eq: source}], timeout_s: 60}
+  check:
+    - {loupe.source_objects: ~, eq: 13}
+    - {loupe.source_triangles: ~, eq: 632}
+    - {loupe.source_images_missing: ~, eq: 0}
+    - {loupe.source_up: ~, eq: "+Y"}
+    - {loupe.source_selected: ~, eq: ""}
+- name: A click on the picture's middle picks the object drawn there
+  loupe.drag: {panel: Viewport, button: left, by: [0, 0]}
+  check: [{loupe.source_selected: ~, match: "Ground|Fountain"}]
+- name: Escape clears it
+  loupe.key: Escape
+  check: [{loupe.source_selected: ~, eq: ""}]
+- name: Forward, at the pace that crosses the courtyard in 20 s
+  loupe.hold: {key: W, ticks: 30}
+  check: [{loupe.crossing_s: ~, near: [20, 0.05]}]
+- name: The fence, by its name
+  loupe.click: "//Outliner/$$12/Fence"
+  check: [{loupe.source_selected: ~, eq: Fence}]
+- name: Stood on +Z
+  loupe.click: //Viewport/Up
+- loupe.click: //##Combo_00/+Z
+  check: [{loupe.source_up: ~, eq: "+Z"}]
+- loupe.input: {ref: "//Project/Filter", value: ".blend"}
+- name: A .blend is refused, saying what to do
+  loupe.double_click: //Project/$$0/source/not_read.blend
+- loupe.wait: {until: [{loupe.refusal: ~, match: "export it from Blender as .glb or .fbx"}], timeout_s: 10}
