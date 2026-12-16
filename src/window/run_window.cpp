@@ -1238,7 +1238,7 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
             source_ask_ = window::draw_source(*source_);
         } else if (opening_) {
             const std::string name = utf8(opening_->options.scene.filename());
-            window::hint((source_job_.running()
+            window::hint((source_job_.running() && !source_job_.cancelled()
                               ? std::format("Reading {}... {:.0f} s", name, source_job_.elapsed_s())
                               : std::format("Building {}'s pack... {:.0f} s", name, open_job_.elapsed_s()))
                              .c_str());
