@@ -75,8 +75,20 @@ add_library(tomlplusplus INTERFACE)
 target_include_directories(tomlplusplus SYSTEM INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/tomlplusplus/include")
 target_compile_definitions(tomlplusplus INTERFACE TOML_EXCEPTIONS=0 TOML_HEADER_ONLY=1)
 
-# Mbed TLS (the LTS line): only its SHA-256, for the self-update's digests.
+# Mbed TLS (the LTS line): only its SHA-256, for the self-update's digests, and
+# its SHA-1, which Blender shortens names by (src/source/align.cpp).
 set(mbedtls "${CMAKE_CURRENT_SOURCE_DIR}/mbedtls")
-add_library(mbedtls_sha256 STATIC "${mbedtls}/library/sha256.c" "${mbedtls}/library/platform_util.c")
-target_include_directories(mbedtls_sha256 SYSTEM PUBLIC "${mbedtls}/include")
-target_include_directories(mbedtls_sha256 PRIVATE "${mbedtls}/library")
+add_library(mbedtls_sha STATIC "${mbedtls}/library/sha1.c" "${mbedtls}/library/sha256.c"
+                               "${mbedtls}/library/platform_util.c")
+target_include_directories(mbedtls_sha SYSTEM PUBLIC "${mbedtls}/include")
+target_include_directories(mbedtls_sha PRIVATE "${mbedtls}/library")
+
+# The source meshes' readers (src/source): ufbx for .fbx, fast_obj for .obj,
+# cgltf for .glb and .gltf, whose header holds its code.
+add_library(ufbx STATIC ufbx/ufbx.c)
+target_include_directories(ufbx SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/ufbx")
+add_library(fast_obj STATIC fast_obj/fast_obj.c)
+target_include_directories(fast_obj SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/fast_obj")
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/cgltf.c" CONTENT "#define CGLTF_IMPLEMENTATION\n#include <cgltf.h>\n")
+add_library(cgltf STATIC "${CMAKE_CURRENT_BINARY_DIR}/cgltf.c")
+target_include_directories(cgltf SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/cgltf")

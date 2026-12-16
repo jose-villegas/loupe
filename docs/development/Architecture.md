@@ -7,13 +7,28 @@ flowchart LR
   cli --> core
   window --> core
   path --> core
-  core["loupe_core<br/>Frames · documents · undo · options · pack · tools · library<br/>project · demos · watcher (toml++) · import read"]
+  core["loupe_core<br/>Frames · documents · undo · options · pack · tools · library<br/>project · demos · watcher (toml++) · import read<br/>source meshes (ufbx · fast_obj · cgltf)"]
   core -- "render_host_*" --> autana["autana::scene_provider<br/>third_party/autana"]
   core -- "pack tool" --> tools["git · build_pack.py · render_compare.py<br/>scene_edit.py · import_edit.py read · bake.py list"]
 ```
 
 The [architecture explorer](https://jose-villegas.github.io/loupe/) draws every module
 and include from the sources, rebuilt on each push to `main`.
+
+## A source mesh
+
+`read_source()` in `src/source/source_mesh.hpp` reads a `.fbx`, `.obj`, `.glb` or
+`.gltf` whole, with no GPU and no engine. One reader per library fills one
+`MeshBuilder`, so every format ends as the same `SourceMesh`.
+
+```mermaid
+flowchart LR
+  fbx[".fbx"] -- ufbx --> builder["MeshBuilder<br/>equal corners become one vertex"]
+  obj[".obj"] -- fast_obj --> builder
+  gltf[".glb · .gltf"] -- cgltf --> builder
+  builder --> mesh["SourceMesh<br/>a range per object and material<br/>each triangle's row in the file"]
+  mesh --> align["align_by_name()<br/>lays one version over another"]
+```
 
 ## A demo project refreshed
 

@@ -91,6 +91,11 @@ add_library(loupe_core OBJECT
     src/record/live_meter.cpp
     src/record/stream_saver.cpp
     src/scratch.cpp
+    src/source/align.cpp
+    src/source/fbx_reader.cpp
+    src/source/gltf_reader.cpp
+    src/source/obj_reader.cpp
+    src/source/source_mesh.cpp
     src/tools.cpp
     src/update/sha256.cpp
     src/update/update.cpp
@@ -131,7 +136,8 @@ foreach(package math kinematics)
     endif()
 endforeach()
 target_link_libraries(loupe_core PUBLIC math kinematics)
-target_link_libraries(loupe_core PUBLIC nlohmann_json::nlohmann_json mbedtls_sha256)
+target_link_libraries(loupe_core PUBLIC nlohmann_json::nlohmann_json mbedtls_sha)
+target_link_libraries(loupe_core PRIVATE ufbx fast_obj cgltf)
 target_link_libraries(loupe_core PRIVATE tomlplusplus)
 # The pinned pack tool's own programs, and where it keeps packs; --compare
 # also checks out revisions with git and lays the sides out with autana's

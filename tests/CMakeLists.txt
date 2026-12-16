@@ -310,6 +310,11 @@ add_executable(import_test import_test.cpp)
 target_link_libraries(import_test PRIVATE loupe_core)
 add_test(NAME import_settings COMMAND import_test "${CMAKE_CURRENT_BINARY_DIR}/import")
 
+# A source mesh read whole, from each format, and two versions of one laid over each other.
+add_executable(source_test source_test.cpp)
+target_link_libraries(source_test PRIVATE loupe_core)
+add_test(NAME source_mesh COMMAND source_test "${CMAKE_CURRENT_BINARY_DIR}/source")
+
 add_executable(watcher_test watcher_test.cpp)
 target_link_libraries(watcher_test PRIVATE loupe_core)
 add_test(NAME project_watch COMMAND watcher_test "${CMAKE_CURRENT_BINARY_DIR}/project_watch")
