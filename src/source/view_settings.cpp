@@ -23,7 +23,7 @@ constexpr const char TEXTURES[] = "textures";
 nlohmann::json
 read_kept(const fs::path& config) {
     std::ifstream in(config / SOURCES_FILE);
-    nlohmann::json kept = nlohmann::json::parse(in, nullptr, false);
+    const nlohmann::json kept = nlohmann::json::parse(in, nullptr, false);
     return kept.is_object() ? kept : nlohmann::json::object();
 }
 
@@ -35,7 +35,9 @@ key_of(const fs::path& file) {
 } // namespace
 
 ViewSettings
-view_settings(const fs::path& config, const fs::path& file) {
+view_settings(
+    const fs::path& config, // NOLINT(bugprone-easily-swappable-parameters): the settings folder, then the file
+    const fs::path& file) {
     ViewSettings settings;
     if (config.empty()) {
         return settings;
@@ -58,7 +60,8 @@ view_settings(const fs::path& config, const fs::path& file) {
 }
 
 bool
-keep_view_settings(const fs::path& config, const fs::path& file, const ViewSettings& settings, std::string* why) {
+keep_view_settings(const fs::path& config, // NOLINT(bugprone-easily-swappable-parameters): as view_settings()
+                   const fs::path& file, const ViewSettings& settings, std::string* why) {
     nlohmann::json kept = read_kept(config);
     kept[key_of(file)] = {{UP, UP_NAMES.at(static_cast<size_t>(settings.up))}, {TEXTURES, utf8(settings.textures)}};
     if (!write_lines(config / SOURCES_FILE, {kept.dump(2)})) {

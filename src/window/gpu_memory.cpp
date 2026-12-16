@@ -40,7 +40,9 @@ memory_type(VkPhysicalDevice physical, uint32_t bits, VkMemoryPropertyFlags want
     return std::nullopt;
 }
 
-GpuBuffer::GpuBuffer(const GpuDevice& gpu, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags where)
+GpuBuffer::GpuBuffer(const GpuDevice& gpu,
+                     VkDeviceSize size, // NOLINT(bugprone-easily-swappable-parameters): Vulkan's types, in its order
+                     VkBufferUsageFlags usage, VkMemoryPropertyFlags where)
     : device(gpu.device), bytes(size) {
     VkBufferCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;

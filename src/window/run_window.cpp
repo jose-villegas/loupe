@@ -209,6 +209,7 @@ void
 observe_project(const std::optional<window::ProjectView>& project, const window::DemoProject& demos, Observed& seen) {
     if (project) {
         seen.project_file = utf8(project->work.docs.project.file);
+        seen.project_selected = utf8(project->selected.filename());
     }
     if (demos.opened) {
         seen.demos = project::DEMO_REFRESH_NAMES.at(static_cast<size_t>(demos.opened->refresh));
@@ -698,12 +699,14 @@ draw_project_panel(window::ProjectView& view, window::Editor* editor) {
     return ask.open;
 }
 
-// The Outliner: `editor`'s objects, or why `shown` has none; empty with nothing shown.
+// The Outliner: `source`'s objects, or `editor`'s, or why `shown` has none; empty with nothing shown.
 void
-draw_outliner_panel(const Shown* shown, window::Editor* editor) {
+draw_outliner_panel(const Shown* shown, window::Editor* editor, window::SourceView* source) {
     // A tree row cannot wrap: an object named wider than the panel scrolls sideways.
     if (ImGui::Begin(window::OUTLINER.title.data(), nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
-        if (editor != nullptr) {
+        if (source != nullptr) {
+            window::draw_source_outliner(*source);
+        } else if (editor != nullptr) {
             window::draw_outliner(*editor);
         } else if (shown != nullptr) {
             ImGui::TextWrapped("%s", shown->editor_why.c_str());
@@ -767,6 +770,8 @@ class Window {
     bool finish();
     // What the last tick left on screen.
     Observed observe() const;
+    // Which screen the window is on, as Observed::screen names it.
+    const char* screen() const;
     // `line` to the live board's console, as its controls send theirs; false
     // without a live board or once its link is closed.
     bool send_board(const std::string& line);
@@ -798,6 +803,11 @@ class Window {
     void draw_selection_panels(const std::string& object_before);
     // What the menus, the start panel, the panels and the dialogs asked, after the tick.
     void follow(const window::FileMenu& file, const window::Start& start);
+    // The file picked on the start panel, the Project panel or a dialog, or dropped on the window,
+    // which opens with the provider's defaults; the dialogs for other files are followed.
+    std::optional<std::filesystem::path> picked_file(const window::Start& start);
+    // The object selected in the scene's editor, or the source's; empty with none.
+    std::string selected_object() const;
     // Opens the project `file`; false, said on the start panel, when it does not read.
     bool open_project(const std::filesystem::path& file);
     // Opens the demo project in `folder`, made there first when it is no copy,
@@ -1111,7 +1121,18 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
         window::browse(gpu_.sdl_window(), window::Dialog::SaveProject,
                        project_->work.docs.project.roots.front() / project::PROJECT_FILE);
     }
-    // A file picked on the start panel, the Project panel or a dialog opens with the provider's defaults.
+    const std::optional<std::filesystem::path> picked = picked_file(start);
+    follow_source(source_ask_);
+    if (picked) {
+        Options options;
+        options.scene = *picked;
+        options.checkpoint_mb = checkpoint_mb_;
+        open(options);
+    }
+}
+
+std::optional<std::filesystem::path>
+Window::picked_file(const window::Start& start) {
     std::optional<std::filesystem::path> picked =
         start.picked ? start.picked : std::exchange(open_asset_, std::nullopt);
     if (const std::optional<window::Browsed> browsed = window::browsed()) {
@@ -1128,13 +1149,15 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
     if (std::optional<std::filesystem::path> dropped = gpu_.take_dropped()) {
         picked = std::move(dropped);
     }
-    follow_source(source_ask_);
-    if (picked) {
-        Options options;
-        options.scene = *picked;
-        options.checkpoint_mb = checkpoint_mb_;
-        open(options);
+    return picked;
+}
+
+std::string
+Window::selected_object() const {
+    if (source_ && source_->selected) {
+        return std::to_string(*source_->selected); // two of a source's objects may share a name
     }
+    return shown_ && shown_->editor ? shown_->editor->selected : "";
 }
 
 void
@@ -1167,7 +1190,7 @@ Window::draw_docked(const window::EditMenu& menu) {
     Asked asked;
     const bool was_on = shown_ && shown_->observer.on;
     // Taken before the viewport, whose click may pick an object.
-    const std::string object_before = shown_ && shown_->editor ? shown_->editor->selected : "";
+    const std::string object_before = selected_object();
     const std::optional<window::BoardLink::Status> status =
         shown_ && shown_->link ? std::optional(shown_->link->status()) : std::nullopt;
     source_ask_ = {};
@@ -1249,26 +1272,21 @@ Window::draw_refusal() {
 void
 Window::draw_selection_panels(const std::string& object_before) {
     window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
-    if (source_) {
-        if (ImGui::Begin(window::OUTLINER.title.data())) {
-            window::draw_source_outliner(*source_);
-        }
-        ImGui::End();
-    } else {
-        draw_outliner_panel(shown_ ? &*shown_ : nullptr, editor);
-    }
+    window::SourceView* source = source_ ? &*source_ : nullptr;
+    draw_outliner_panel(shown_ ? &*shown_ : nullptr, editor, source);
     window::ProjectView* view = project_ ? &*project_ : nullptr;
     if (view != nullptr) {
         open_asset_ = draw_project_panel(*view, editor);
         // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset,
         // and Escape clears an asset's as it clears an object's.
-        const bool picked = editor != nullptr && !editor->selected.empty() && editor->selected != object_before;
+        const std::string object = selected_object();
+        const bool picked = !object.empty() && object != object_before;
         if (picked || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
             view->selected.clear();
         }
     }
     if (std::optional<std::filesystem::path> scene =
-            draw_inspector_panel(view, editor, source_ ? &*source_ : nullptr, scratch_.path() / IMPORT_READS)) {
+            draw_inspector_panel(view, editor, source, scratch_.path() / IMPORT_READS)) {
         open_asset_ = std::move(scene);
     }
     if (shown_) {
@@ -1276,10 +1294,21 @@ Window::draw_selection_panels(const std::string& object_before) {
     }
 }
 
+const char*
+Window::screen() const {
+    if (source_) {
+        return "source";
+    }
+    if (!shown_) {
+        return "start";
+    }
+    return shown_->link ? "live" : "scene";
+}
+
 Observed
 Window::observe() const {
     Observed seen;
-    seen.screen = source_ ? "source" : !shown_ ? "start" : shown_->link ? "live" : "scene";
+    seen.screen = screen();
     seen.scene_opens = scene_opens_;
     seen.unsaved = scene_unsaved();
     seen.ticks = ticks_;

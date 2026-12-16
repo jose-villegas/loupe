@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -45,7 +46,8 @@ put(std::string& file, size_t at, uint32_t value) {
 
 // A .dds of `side` squared texels and `mips` mips whose four letters are `kind`, `blocks` behind its header.
 std::string
-dds(uint32_t side, uint32_t mips, const std::string& kind, const std::string& blocks) {
+dds(uint32_t side, uint32_t mips, // NOLINT(bugprone-easily-swappable-parameters): the header's order
+    const std::string& kind, const std::string& blocks) {
     std::string file(128, '\0');
     file.replace(0, 4, "DDS ");
     put(file, 12, side);
@@ -82,17 +84,19 @@ block_images() {
           "a .dds is kept in its blocks, mips and all " + why);
     if (read) {
         const Texels plain = unpacked(*read);
-        check(plain.format == TexelFormat::Rgba && plain.mips == 4 && plain.bytes.size() == (64 + 16 + 4 + 1) * 4
+        check(plain.format == TexelFormat::Rgba && plain.mips == 4 && plain.bytes.size() == size_t{64 + 16 + 4 + 1} * 4
                   && all_red(plain),
               "and unpacks to the same colour, its smallest mips cut from whole blocks");
     }
     const auto short_one = read_texels({.file = {}, .bytes = bytes_of(dds(8, 4, "DXT1", blocks.substr(0, 40)))}, &why);
     check(short_one && short_one->mips == 2, "a .dds that counts mips it does not hold keeps those it does");
-    const auto refused = [](const std::string& file, const std::string& reason, const std::string& what) {
-        std::string said;
-        const bool one = read_texels({.file = {}, .bytes = bytes_of(file)}, &said).has_value();
-        check(!one && said.find(reason) != std::string::npos, std::format("{} is refused: {}", what, said));
-    };
+    const auto refused =
+        [](const std::string& file, // NOLINT(bugprone-easily-swappable-parameters): bytes, then what is said
+           const std::string& reason, const std::string& what) {
+            std::string said;
+            const bool one = read_texels({.file = {}, .bytes = bytes_of(file)}, &said).has_value();
+            check(!one && said.find(reason) != std::string::npos, std::format("{} is refused: {}", what, said));
+        };
     refused(dds(8, 4, "DXT1", "x"), "cut short", "a .dds with no whole mip");
     refused(dds(8, 4, "BC6H", blocks), "kind Loupe does not read", "a .dds of another kind");
     refused(dds(0x40000000, 1, "DXT1", blocks), "says it is", "a .dds of a billion texels a side");
@@ -113,7 +117,8 @@ named_images(const fs::path& out) {
               && mesh.images[0].file.filename() == "Paint.DDS",
           "a missing image is found by its name, whatever its case, in any folder below");
     const auto read = read_images(mesh, true);
-    check(read.size() == 2 && read[0] && read[0]->format == TexelFormat::Rgba && all_red(*read[0]) && !read[1],
+    const std::optional<Texels> first = read.empty() ? std::nullopt : read.front();
+    check(first && first->format == TexelFormat::Rgba && all_red(*first) && read.size() == 2 && !read.back(),
           "the images read in the mesh's order, unpacked when asked, none for the one still lost");
 }
 

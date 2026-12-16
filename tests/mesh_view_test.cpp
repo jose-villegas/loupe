@@ -50,6 +50,8 @@ constexpr ViewCamera CAMERA = {.eye = {},
                                .width = SIDE,
                                .height = SIDE};
 
+enum class Channel : uint8_t { Red, Green, Blue };
+
 struct Square {
     float x0, y0, x1, y1, z;
     uint32_t material;
@@ -145,15 +147,16 @@ surfaces(Gpu& gpu, bool unpack) {
         return;
     }
     // At distance 2, the red square ends at x 50..100, the cut-out's hole at 100..125, its leaf at 125..150.
-    const auto is = [&](const Picture& picture, int x, int channel, const std::string& what) {
+    const auto is = [&](const Picture& picture, int x, Channel channel, const std::string& what) {
         const std::array<int, 3> colour = pixel(picture, x, SIDE / 2);
-        check(colour.at(static_cast<size_t>(channel)) > 150 && colour.at(static_cast<size_t>((channel + 1) % 3)) < 60,
+        const auto at = static_cast<size_t>(channel);
+        check(colour.at(at) > 150 && colour.at((at + 1) % colour.size()) < 60,
               std::format("{}: {} {} {}", what, colour[0], colour[1], colour[2]));
     };
-    is(*plain, 75, 0, "the nearer square hides the wall");
-    is(*plain, 112, 1, "the wall shows through the hole");
-    is(*plain, 137, 0, "the leaf is drawn");
-    is(*plain, 20, 1, "the wall shows beside them");
+    is(*plain, 75, Channel::Red, "the nearer square hides the wall");
+    is(*plain, 112, Channel::Green, "the wall shows through the hole");
+    is(*plain, 137, Channel::Red, "the leaf is drawn");
+    is(*plain, 20, Channel::Green, "the wall shows beside them");
     check(view->row_at(75, 60).value_or(99) / 2 == 1, "a pixel of the square names its rows");
     check(view->row_at(112, 60).value_or(99) / 2 == 0, "a pixel of the hole names the wall's rows");
     check(view->row_at(52, 148) != view->row_at(98, 52), "the square's two triangles have their own rows");
@@ -164,15 +167,15 @@ surfaces(Gpu& gpu, bool unpack) {
     const std::vector<uint32_t> rows = {BLUE, BLUE, BLUE, BLUE, RED, RED};
     view->tint(rows);
     if (const std::optional<Picture> tinted = tick(gpu, *view, CAMERA)) {
-        is(*tinted, 20, 2, "the wall takes its rows' tint");
-        is(*tinted, 137, 0, "the leaf takes its own");
-        is(*tinted, 112, 2, "the hole stays a hole under a tint");
+        is(*tinted, 20, Channel::Blue, "the wall takes its rows' tint");
+        is(*tinted, 137, Channel::Red, "the leaf takes its own");
+        is(*tinted, 112, Channel::Blue, "the hole stays a hole under a tint");
     }
     view->tint({});
     view->highlight(0);
     if (const std::optional<Picture> marked = tick(gpu, *view, CAMERA)) {
         check(pixel(*marked, 20, SIDE / 2)[0] > 120, "the highlighted wall turns orange");
-        is(*marked, 75, 0, "the square before it does not change");
+        is(*marked, 75, Channel::Red, "the square before it does not change");
     }
     view->highlight(std::nullopt);
     mat4f_t aside = mat4f_identity();

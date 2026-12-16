@@ -29,7 +29,7 @@ struct Observed {
     std::string packages_use; // what the selected row offers the project: "use", "in use" or nothing
     // The open project's file, and, for a demo project, what became of it as
     // it opened: current, refreshed, edited or failed, with the edited files.
-    std::string project_file, demos;
+    std::string project_file, project_selected, demos;
     std::vector<std::string> demos_edited;
     // Whether the open scene's pack is the ready-made one this Loupe ships; false for one built, or for no scene.
     bool ready_made = false;

@@ -96,6 +96,25 @@ by_dxgi(uint32_t dxgi) {
     }
 }
 
+// Counts in `read.mips` the mips of at most `wanted` that `bytes` really
+// holds, as some writers count one it does not; how many bytes they take.
+size_t
+hold_mips(Texels& read, uint32_t wanted, // NOLINT(bugprone-easily-swappable-parameters): mips, then bytes
+          size_t bytes) {
+    const auto full = static_cast<uint32_t>(std::bit_width(std::max(read.width, read.height)));
+    size_t taken = 0;
+    for (read.mips = 0; read.mips < std::clamp(wanted, 1U, full); read.mips++) {
+        const size_t next =
+            taken
+            + mip_bytes(read.format, std::max(read.width >> read.mips, 1U), std::max(read.height >> read.mips, 1U));
+        if (next > bytes) {
+            break;
+        }
+        taken = next;
+    }
+    return taken;
+}
+
 std::optional<Texels>
 read_dds(std::span<const std::byte> file, std::string* why) {
     if (file.size() < DDS_HEADER) {
@@ -124,26 +143,13 @@ read_dds(std::span<const std::byte> file, std::string* why) {
         return std::nullopt;
     }
     read.format = *format;
-    // The mips the file really holds: some writers count one it does not.
-    const auto full = static_cast<uint32_t>(std::bit_width(std::max(read.width, read.height)));
-    const uint32_t wanted = std::clamp(word(file, DDS_MIPS), 1U, full);
-    size_t end = start;
-    read.mips = 0;
-    while (read.mips < wanted) {
-        const size_t next =
-            end + mip_bytes(read.format, std::max(read.width >> read.mips, 1U), std::max(read.height >> read.mips, 1U));
-        if (next > file.size()) {
-            break;
-        }
-        end = next;
-        read.mips++;
-    }
+    const std::span<const std::byte> mips = file.subspan(start);
+    const size_t taken = hold_mips(read, word(file, DDS_MIPS), mips.size());
     if (read.mips == 0) {
         *why = "the .dds is cut short";
         return std::nullopt;
     }
-    read.bytes.assign(file.begin() + static_cast<std::ptrdiff_t>(start),
-                      file.begin() + static_cast<std::ptrdiff_t>(end));
+    read.bytes.assign(mips.begin(), mips.begin() + static_cast<std::ptrdiff_t>(taken));
     if (plain && red == BLUE_FIRST) {
         for (size_t at = 0; at + 2 < read.bytes.size(); at += RGBA_BYTES) {
             std::swap(read.bytes[at], read.bytes[at + 2]);
@@ -156,7 +162,7 @@ std::optional<Texels>
 read_picture(std::span<const std::byte> file, std::string* why) {
     int width = 0;
     int height = 0;
-    const bool known = file.size() <= std::numeric_limits<int>::max()
+    const bool known = std::in_range<int>(file.size())
                        && stbi_info_from_memory(reinterpret_cast<const stbi_uc*>(file.data()),
                                                 static_cast<int>(file.size()), &width, &height, nullptr)
                               != 0;
@@ -296,6 +302,7 @@ read_images(const SourceMesh& mesh, bool unpack, const std::stop_token& stop) {
     {
         std::vector<std::jthread> threads;
         const size_t wanted = std::min<size_t>(std::max(std::thread::hardware_concurrency(), 1U), read.size());
+        threads.reserve(wanted);
         for (size_t i = 0; i < wanted; i++) {
             threads.emplace_back(work);
         }

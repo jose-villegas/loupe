@@ -184,8 +184,9 @@ draw_bar(const SourceView& shown) {
 } // namespace
 
 SourceRead
-read_source_picture(const std::filesystem::path& file, const std::filesystem::path& textures, bool unpack,
-                    const std::stop_token& stop) {
+read_source_picture(
+    const std::filesystem::path& file, // NOLINT(bugprone-easily-swappable-parameters): file, then folder
+    const std::filesystem::path& textures, bool unpack, const std::stop_token& stop) {
     SourceRead read;
     std::optional<SourceMesh> mesh = source::read_source(file, &read.why, stop);
     if (!mesh) {

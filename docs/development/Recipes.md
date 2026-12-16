@@ -83,6 +83,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `project_checkout` | the checkout the open project's tools run from: `bundled`, or its folder's name; empty with no project |
 | `tool_checkout` | the folder the tools run from: the bundled autana's, `PACKAGE@COMMIT` in the package cache, or the project's checkout |
 | `packages_use` | what Packages' selected row offers the open project: `use` (Use for this project), `in use`, or empty for the bundled copy or no project |
+| `project_selected` | the name of the file selected in the Project panel; empty with none |
 | `project_file` | the open project's `loupe.project.toml`; empty with none, or one kept in memory |
 | `demos` | what became of a demo project as it opened: `current`, `refreshed`, `edited` or `failed`; empty for another project |
 | `demos_edited` | for `edited`, the files that were, by path under the project |
