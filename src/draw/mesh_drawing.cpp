@@ -172,16 +172,19 @@ struct ImageUpload {
 // so a file of hundreds of images waits a few times, holding little host memory; false when the device refused.
 bool
 upload_images(const GpuDevice& gpu, std::span<const ImageUpload> uploads) {
-    const auto aligned = [](VkDeviceSize bytes) { return (bytes + COPY_ALIGN - 1) / COPY_ALIGN * COPY_ALIGN; };
     for (size_t first = 0; first < uploads.size();) {
-        size_t end = first;
+        // Where each image of the batch starts in its staging buffer; one larger than a batch goes alone.
+        std::vector<VkDeviceSize> offsets;
         VkDeviceSize bytes = 0;
-        // One image larger than a batch goes alone.
-        while (end < uploads.size()
-               && (end == first || bytes + aligned(uploads[end].texels->bytes.size()) <= STAGING_BYTES)) {
-            bytes += aligned(uploads[end].texels->bytes.size());
-            end++;
+        for (size_t i = first; i < uploads.size(); i++) {
+            const VkDeviceSize size = (uploads[i].texels->bytes.size() + COPY_ALIGN - 1) / COPY_ALIGN * COPY_ALIGN;
+            if (!offsets.empty() && bytes + size > STAGING_BYTES) {
+                break;
+            }
+            offsets.push_back(bytes);
+            bytes += size;
         }
+        const std::span<const ImageUpload> batch = uploads.subspan(first, offsets.size());
         const GpuBuffer staging(gpu, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
                                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
         void* mapped = nullptr; // NOLINT(misc-const-correctness): vkMapMemory writes through a void**
@@ -189,24 +192,20 @@ upload_images(const GpuDevice& gpu, std::span<const ImageUpload> uploads) {
             || vkMapMemory(gpu.device, staging.memory, 0, VK_WHOLE_SIZE, 0, &mapped) != VK_SUCCESS) {
             return false;
         }
-        VkDeviceSize at = 0;
-        for (size_t i = first; i < end; i++) {
-            const std::vector<std::byte>& texels = uploads[i].texels->bytes;
-            std::memcpy(static_cast<std::byte*>(mapped) + at, texels.data(), texels.size());
-            at += aligned(texels.size());
+        for (size_t i = 0; i < batch.size(); i++) {
+            const std::vector<std::byte>& texels = batch[i].texels->bytes;
+            std::memcpy(static_cast<std::byte*>(mapped) + offsets[i], texels.data(), texels.size());
         }
         vkUnmapMemory(gpu.device, staging.memory);
         const bool copied = run_once(gpu, [&](VkCommandBuffer commands) {
-            VkDeviceSize offset = 0;
-            for (size_t i = first; i < end; i++) {
-                record_upload(commands, staging.handle, offset, *uploads[i].texels, *uploads[i].image);
-                offset += aligned(uploads[i].texels->bytes.size());
+            for (size_t i = 0; i < batch.size(); i++) {
+                record_upload(commands, staging.handle, offsets[i], *batch[i].texels, *batch[i].image);
             }
         });
         if (!copied) {
             return false;
         }
-        first = end;
+        first += batch.size();
     }
     return true;
 }
@@ -313,11 +312,7 @@ bool
 MeshDrawing::State::load(std::span<const std::optional<Texels>> sources, std::string* why) {
     vertices = upload(device, bytes_of(mesh.vertices), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     indices = upload(device, bytes_of(mesh.indices), VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
-    mesh.vertices = {};
-    mesh.indices = {};
-    for (source::SourceImage& image : mesh.images) {
-        image.bytes = {};
-    }
+    source::drop_geometry(mesh);
     tints = upload(device, bytes_of(std::vector<uint32_t>{0}), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     if (vertices.handle == VK_NULL_HANDLE || indices.handle == VK_NULL_HANDLE || tints.handle == VK_NULL_HANDLE
         || !load_images(sources)) {
@@ -346,6 +341,8 @@ MeshDrawing::State::load_images(std::span<const std::optional<Texels>> sources) 
     std::vector<bool> colour(sources.size(), false);
     for (const SourceMaterial& material : mesh.materials) {
         if (material.base_colour != SourceMaterial::NO_IMAGE) {
+            // The reader keeps one picture image a mesh image.
+            assert(static_cast<size_t>(material.base_colour) < colour.size());
             colour.at(static_cast<size_t>(material.base_colour)) = true;
         }
     }

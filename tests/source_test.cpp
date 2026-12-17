@@ -5,10 +5,12 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <set>
 #include <stop_token>
 #include <string>
@@ -618,6 +620,25 @@ alignment() {
 
 } // namespace
 
+// Dropping the geometry frees its memory and keeps the tables that name rows and objects.
+bool
+geometry_dropped(const fs::path& out) {
+    std::string why;
+    std::optional<SourceMesh> mesh = read_source(out / "shape.obj", &why);
+    if (!check(mesh.has_value(), "the shape reads: " + why)) {
+        return false;
+    }
+    mesh->images.push_back({.file = "paint.png", .bytes = std::vector<std::byte>(4)});
+    const size_t rows = mesh->row_of.size();
+    const size_t objects = mesh->objects.size();
+    loupe::source::drop_geometry(*mesh);
+    return check(mesh->vertices.capacity() == 0 && mesh->indices.capacity() == 0
+                     && mesh->images.back().bytes.capacity() == 0,
+                 "vertices, indices and image bytes are freed")
+           && check(mesh->row_of.size() == rows && mesh->objects.size() == objects && !mesh->materials.empty(),
+                    "rows, objects and materials stay");
+}
+
 int
 main(int argc, char** argv) {
     const auto out = loupe::test::out_dir(argc, argv, "source_test");
@@ -633,5 +654,6 @@ main(int argc, char** argv) {
     ok = refusals(*out) && ok;
     ok = nothing_lost() && ok;
     ok = alignment() && ok;
+    ok = geometry_dropped(*out) && ok;
     return ok ? 0 : 1;
 }

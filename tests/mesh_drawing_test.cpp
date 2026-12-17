@@ -1,7 +1,8 @@
 // The mesh drawing on a Vulkan device of its own, with no window: every
 // triangle given to it is drawn, by the GPU's own count, more than 16-bit
-// indices could name. It links the drawing library alone, so the drawing
-// needs nothing of the window to build or run.
+// indices could name, and images go up whether they share a staging batch or
+// one is too large for any. It links the drawing library alone, so the
+// drawing needs nothing of the window to build or run.
 #include <volk.h>
 
 #include <cstdint>
@@ -11,12 +12,15 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "checks.hpp"
+#include "draw/gpu_device.hpp"
 #include "draw/gpu_memory.hpp"
 #include "draw/mesh_drawing.hpp"
 #include "source/mesh_builder.hpp"
+#include "source/texels.hpp"
 
 using namespace loupe::source;
 using loupe::ViewCamera;
@@ -138,23 +142,20 @@ class Device {
         VkPhysicalDeviceFeatures wanted = {};
         wanted.geometryShader = VK_TRUE;
         wanted.pipelineStatisticsQuery = VK_TRUE;
+        wanted.textureCompressionBC = has.textureCompressionBC;
         VkDeviceCreateInfo info = {};
         info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
         info.queueCreateInfoCount = 1;
         info.pQueueCreateInfos = &queue;
         info.pEnabledFeatures = &wanted;
-        if (vkCreateDevice(physical, &info, nullptr, &gpu.device) != VK_SUCCESS) {
-            gpu.device = VK_NULL_HANDLE;
+        VkDevice device = VK_NULL_HANDLE;
+        if (vkCreateDevice(physical, &info, nullptr, &device) != VK_SUCCESS) {
             return false;
         }
-        volkLoadDevice(gpu.device);
-        vkGetDeviceQueue(gpu.device, family, 0, &gpu.queue);
-        VkPhysicalDeviceProperties is = {};
-        vkGetPhysicalDeviceProperties(physical, &is);
-        gpu.physical = physical;
-        gpu.queue_family = family;
-        gpu.image_side = is.limits.maxImageDimension2D;
-        gpu.triangle_ids = true;
+        volkLoadDevice(device);
+        VkQueue made = VK_NULL_HANDLE;
+        vkGetDeviceQueue(device, family, 0, &made);
+        gpu = loupe::draw::describe(physical, device, made, family, wanted);
         return true;
     }
 
@@ -221,6 +222,81 @@ every_triangle(const GpuDevice& gpu) {
                 drawing->memory_bytes() >> 20U);
 }
 
+// A square facing the camera at distance 2, `side` wide at `x`, painted with `material`.
+void
+add_square(SourceMesh& mesh, float x, float side, uint32_t material) {
+    const auto first = static_cast<uint32_t>(mesh.vertices.size());
+    const auto row = static_cast<uint32_t>(mesh.row_of.size());
+    for (const auto& [u, v] : {std::pair{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}) {
+        mesh.vertices.push_back({.position = {.x = x + (u * side), .y = (0.5F - v) * side, .z = 2.0F},
+                                 .normal = {.x = 0, .y = 0, .z = -1},
+                                 .u = u,
+                                 .v = v,
+                                 .colour = WHITE});
+    }
+    mesh.ranges.push_back({.first_index = static_cast<uint32_t>(mesh.indices.size()),
+                           .index_count = 6,
+                           .object = static_cast<uint32_t>(mesh.objects.size()),
+                           .material = material});
+    for (const uint32_t at : {0U, 1U, 2U, 0U, 2U, 3U}) {
+        mesh.indices.push_back(first + at);
+    }
+    mesh.row_of.insert(mesh.row_of.end(), {row, row + 1});
+    mesh.objects.push_back({.name = "square", .first_row = row, .rows = 2});
+}
+
+// A plain RGBA image of one grey, its mips left to the GPU.
+Texels
+grey(uint32_t width, uint32_t height) {
+    return {.format = TexelFormat::Rgba,
+            .width = width,
+            .height = height,
+            .mips = 1,
+            .bytes = std::vector<std::byte>(size_t{width} * height * 4, std::byte{0x80})};
+}
+
+// A BC1 image with every mip down to one block, each mip its own bytes.
+Texels
+blocks(uint32_t side) {
+    Texels texels{.format = TexelFormat::Bc1, .width = side, .height = side, .mips = 0, .bytes = {}};
+    for (uint32_t mip = side; mip >= 1; mip /= 2) {
+        texels.bytes.resize(texels.bytes.size() + mip_bytes(TexelFormat::Bc1, mip, mip), std::byte{0x55});
+        texels.mips++;
+    }
+    return texels;
+}
+
+// Two images that share a staging batch, one larger than any batch, and a
+// block image with its mips after them: each reaches the GPU and is drawn.
+void
+batches(const GpuDevice& gpu) {
+    constexpr uint32_t WIDE = 4096, HALF = 2048, TALL = 4224, BLOCKS = 64;
+    SourcePicture source;
+    source.images = {grey(WIDE, HALF), grey(WIDE, HALF), grey(WIDE, TALL),
+                     gpu.block_textures ? blocks(BLOCKS) : unpacked(blocks(BLOCKS))};
+    for (uint32_t i = 0; i < source.images.size(); i++) {
+        source.mesh.images.push_back({.file = std::format("image{}.png", i), .bytes = {}});
+        source.mesh.materials.push_back({.name = "painted", .base_colour = static_cast<int>(i)});
+        add_square(source.mesh, -1.0F + (0.5F * static_cast<float>(i)), 0.4F, i);
+    }
+    size_t texels = 0;
+    for (const std::optional<Texels>& image : source.images) {
+        texels += image->bytes.size();
+    }
+    std::string why;
+    const std::unique_ptr<MeshDrawing> drawing = MeshDrawing::make(gpu, std::move(source), &why);
+    check(drawing != nullptr, "images of 32, 32, 69 MB and a block image go up: " + why);
+    if (drawing == nullptr) {
+        return;
+    }
+    check(drawing->memory_bytes() > texels,
+          std::format("the GPU holds them all: {} MB", drawing->memory_bytes() >> 20U));
+    check(drawing->resize(SIDE, SIDE)
+              && loupe::draw::run_once(gpu, [&](VkCommandBuffer commands) { drawing->record(commands, CAMERA); }),
+          "they are drawn");
+    check(drawing->row_at(SIDE / 2 + 1, SIDE / 2).has_value(), "a painted square is under the middle");
+}
+
 } // namespace
 
 int
@@ -232,5 +308,6 @@ main() {
         return EXIT_SUCCESS;
     }
     every_triangle(device->gpu);
+    batches(device->gpu);
     return passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }

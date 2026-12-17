@@ -177,7 +177,7 @@ include(cmake/autana_package.cmake)
 
 # A source mesh drawn on a Vulkan device its caller opened: no window, SDL or
 # ImGui, which this library's includes do not reach.
-add_library(loupe_draw STATIC src/draw/gpu_memory.cpp src/draw/mesh_drawing.cpp)
+add_library(loupe_draw STATIC src/draw/gpu_device.cpp src/draw/gpu_memory.cpp src/draw/mesh_drawing.cpp)
 target_link_libraries(loupe_draw PUBLIC loupe_core volk::volk)
 
 # The window: SDL3, Vulkan through volk, Dear ImGui (third_party/CMakeLists.txt).

@@ -140,27 +140,21 @@ Gpu::State::open_instance(std::string* why) {
 
 bool
 Gpu::State::open_device(std::string* why) {
-    gpu.physical = ImGui_ImplVulkanH_SelectPhysicalDevice(instance);
-    if (gpu.physical == VK_NULL_HANDLE) {
+    const VkPhysicalDevice physical = ImGui_ImplVulkanH_SelectPhysicalDevice(instance);
+    if (physical == VK_NULL_HANDLE) {
         *why = "no Vulkan device";
         return false;
     }
-    gpu.queue_family = ImGui_ImplVulkanH_SelectQueueFamilyIndex(gpu.physical);
+    const uint32_t family = ImGui_ImplVulkanH_SelectQueueFamilyIndex(physical);
     const float priority = 1.0F;
     VkDeviceQueueCreateInfo queue_info = {};
     queue_info.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-    queue_info.queueFamilyIndex = gpu.queue_family;
+    queue_info.queueFamilyIndex = family;
     queue_info.queueCount = 1;
     queue_info.pQueuePriorities = &priority;
-    std::vector<const char*> extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+    const std::array<const char*, 1> extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
     VkPhysicalDeviceFeatures has = {};
-    vkGetPhysicalDeviceFeatures(gpu.physical, &has);
-    gpu.triangle_ids = has.geometryShader == VK_TRUE;
-    gpu.block_textures = has.textureCompressionBC == VK_TRUE;
-    VkPhysicalDeviceProperties is = {};
-    vkGetPhysicalDeviceProperties(gpu.physical, &is);
-    gpu.image_side = is.limits.maxImageDimension2D;
-    gpu.anisotropy = has.samplerAnisotropy == VK_TRUE ? is.limits.maxSamplerAnisotropy : 1.0F;
+    vkGetPhysicalDeviceFeatures(physical, &has);
     VkPhysicalDeviceFeatures wanted = {};
     wanted.geometryShader = has.geometryShader;
     wanted.textureCompressionBC = has.textureCompressionBC;
@@ -172,13 +166,16 @@ Gpu::State::open_device(std::string* why) {
     info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
     info.ppEnabledExtensionNames = extensions.data();
     info.pEnabledFeatures = &wanted;
-    const VkResult result = vkCreateDevice(gpu.physical, &info, nullptr, &gpu.device);
+    VkDevice device = VK_NULL_HANDLE;
+    const VkResult result = vkCreateDevice(physical, &info, nullptr, &device);
     if (result != VK_SUCCESS) {
         *why = std::format("no Vulkan device with a swapchain (VkResult {})", static_cast<int>(result));
         return false;
     }
-    volkLoadDevice(gpu.device);
-    vkGetDeviceQueue(gpu.device, gpu.queue_family, 0, &gpu.queue);
+    volkLoadDevice(device);
+    VkQueue queue = VK_NULL_HANDLE;
+    vkGetDeviceQueue(device, family, 0, &queue);
+    gpu = draw::describe(physical, device, queue, family, wanted);
     return true;
 }
 

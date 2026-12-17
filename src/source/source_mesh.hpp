@@ -77,6 +77,9 @@ struct SourceMesh {
 std::vector<std::string_view> suffixes();
 // Whether read_source() reads files named as `file` is, by its extension.
 bool reads(const std::filesystem::path& file);
+// Frees `mesh`'s vertices, indices and image bytes, keeping what names its
+// rows, objects and materials: for when a GPU holds the rest.
+void drop_geometry(SourceMesh& mesh);
 
 // `file` in its own units (a .fbx in metres), right-handed, +Y up. None, with
 // `why` set, when it does not read, holds no triangle, or `stop` was asked.

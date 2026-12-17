@@ -266,6 +266,16 @@ reads(const fs::path& file) {
     return format_of(file) != nullptr;
 }
 
+void
+drop_geometry(SourceMesh& mesh) {
+    // Assigning `{}` would keep each vector's memory; a swap with an empty one frees it.
+    std::vector<SourceVertex>().swap(mesh.vertices);
+    std::vector<uint32_t>().swap(mesh.indices);
+    for (SourceImage& image : mesh.images) {
+        std::vector<std::byte>().swap(image.bytes);
+    }
+}
+
 std::optional<SourceMesh>
 read_source(const fs::path& file, std::string* why, const std::stop_token& stop) {
     const Format* const format = format_of(file);
