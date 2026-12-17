@@ -68,3 +68,7 @@ The icons are [Lucide](https://lucide.dev)'s, under the
 (zlib, [its licence](third_party/IconFontCppHeaders/licence.txt)).
 The braille patterns the wait spinner draws are DejaVu Sans's, cut down to
 U+2800-28FF, under [DejaVu's licence](assets/fonts/DEJAVU-LICENSE.txt).
+Source meshes are read by [ufbx](https://github.com/ufbx/ufbx) (MIT or public domain,
+[its licence](third_party/ufbx/LICENSE)), [fast_obj](https://github.com/thisistherk/fast_obj)
+(MIT, [its licence](third_party/fast_obj/LICENSE)) and [cgltf](https://github.com/jkuhlmann/cgltf)
+(MIT, [its licence](third_party/cgltf/LICENSE)).
