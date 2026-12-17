@@ -25,7 +25,7 @@
 - name: An object picked takes the Inspector from the file selected in the Project panel
   loupe.click: //Project/$$0/source/courtyard.gltf
   check: [{loupe.project_selected: ~, eq: courtyard.gltf}]
-- loupe.click: "//Outliner/$$11/Fountain"
+- loupe.click: "//Outliner/$$1/Fountain"
   check: [{loupe.project_selected: ~, eq: ""}, {loupe.source_selected: ~, eq: Fountain}]
 - name: Stood on +Z
   loupe.click: //Viewport/Up

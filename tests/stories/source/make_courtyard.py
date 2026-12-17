@@ -72,13 +72,14 @@ def column(x: float, z: float, radius: float, y0: float, y1: float) -> list:
 def main() -> None:
     stone, plaster, wood, ground = range(4)
     objects = [("Ground", ground, quad([(-6, 0, 6), (6, 0, 6), (6, 0, -6), (-6, 0, -6)], (0, 1, 0), (3, 3))),
+               # Second, so the Outliner shows it at any scale: a recipe picks it.
+               ("Fountain", stone, column(1.5, 1, 1.4, 0, 0.5) + column(1.5, 1, 0.25, 0.5, 1.6) + column(1.5, 1, 0.6, 1.6, 1.75)),
                ("Wall_Back", plaster, box((-6, 0, -6.4), (6, 4, -6))),
                ("Wall_Left", plaster, box((-6.4, 0, -6.4), (-6, 4, 6)))]
     for i in range(8):
         along = -4.5 + 3 * (i % 4)
         x, z = (along, -4.5) if i < 4 else (-4.5, along + 3)
         objects.append((f"Column_{i + 1}", stone, column(x, z, 0.3, 0, 3) + box((x - 0.42, 3, z - 0.42), (x + 0.42, 3.3, z + 0.42))))
-    objects.append(("Fountain", stone, column(1.5, 1, 1.4, 0, 0.5) + column(1.5, 1, 0.25, 0.5, 1.6) + column(1.5, 1, 0.6, 1.6, 1.75)))
     objects.append(("Fence", wood, quad([(5.8, 0, 6), (5.8, 0, -6), (5.8, 1.6, -6), (5.8, 1.6, 6)], (-1, 0, 0), (8, 1))))
 
     data, views, accessors, meshes, nodes = b"", [], [], [], []
