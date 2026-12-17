@@ -24,22 +24,14 @@
 #include "source/texels.hpp"
 
 using namespace loupe::source;
+using namespace loupe::test;
 using loupe::draw::GpuDevice;
 using loupe::draw::MeshDrawing;
 using loupe::draw::SourcePicture;
-using loupe::test::add;
-using loupe::test::CAMERA;
-using loupe::test::Checks;
-using loupe::test::SIDE;
 
 namespace {
 
-bool passed = true;
-
-void
-check(bool ok, const std::string& what) {
-    passed &= Checks{"mesh drawing"}(ok, what);
-}
+Tally check{.test = "mesh drawing"};
 
 // A Vulkan 1.1 device with one graphics queue that names a pixel's triangle and counts what it draws.
 class Device {
@@ -275,5 +267,5 @@ main() {
     }
     every_triangle(device->gpu);
     batches(device->gpu);
-    return passed ? EXIT_SUCCESS : EXIT_FAILURE;
+    return check.passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }
