@@ -15,7 +15,7 @@ namespace loupe::window {
 class MeshView {
   public:
     // Null, with `why` set, when the GPU cannot hold or draw it.
-    static std::unique_ptr<MeshView> make(Gpu& gpu, const draw::SourcePicture& source, std::string* why);
+    static std::unique_ptr<MeshView> make(Gpu& gpu, draw::SourcePicture source, std::string* why);
     ~MeshView();
     MeshView(const MeshView&) = delete;
     MeshView& operator=(const MeshView&) = delete;

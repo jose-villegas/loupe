@@ -3,9 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cassert>
 #include <cstddef>
 #include <cstring>
 #include <format>
+#include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -38,6 +41,10 @@ constexpr float BACKGROUND = 0.16F;
 constexpr vec3f_t TO_LIGHT = {.x = 0.4F, .y = 0.8F, .z = 0.45F};
 
 constexpr uint32_t CUT_OUT = 1;
+// Images are copied in batches of at most this many bytes, each one staging buffer and one wait.
+constexpr VkDeviceSize STAGING_BYTES = VkDeviceSize{64} << 20U;
+// Where an image's texels may start in a staging buffer: a multiple of 4 and of a block's 8 or 16 bytes.
+constexpr VkDeviceSize COPY_ALIGN = 16;
 constexpr uint32_t TINTED = 2;
 constexpr uint32_t MARKED = 4;
 
@@ -113,29 +120,27 @@ halve_mips(VkCommandBuffer commands, const GpuImage& image) {
                 {VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL});
 }
 
-// `texels` on the GPU, its missing mips made when it is plain RGBA; empty when there is no room.
+// An image for `texels`, with room for its missing mips when it is plain RGBA; empty when there is no room.
 GpuImage
-upload_image(const GpuDevice& gpu, const Texels& texels, bool colour) {
+make_image(const GpuDevice& gpu, const Texels& texels, bool colour) {
     const bool halve = texels.format == TexelFormat::Rgba && texels.mips == 1;
     const uint32_t mips =
         halve ? static_cast<uint32_t>(std::bit_width(std::max(texels.width, texels.height))) : texels.mips;
-    GpuImage image(gpu, {.format = vulkan_format(texels.format, colour),
-                         .width = texels.width,
-                         .height = texels.height,
-                         .mips = mips,
-                         .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT
-                                  | (halve ? VkImageUsageFlags{VK_IMAGE_USAGE_TRANSFER_SRC_BIT} : 0U)});
-    const GpuBuffer staging(gpu, texels.bytes.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-    void* mapped = nullptr; // NOLINT(misc-const-correctness): vkMapMemory writes through a void**
-    if (image.handle == VK_NULL_HANDLE || staging.handle == VK_NULL_HANDLE
-        || vkMapMemory(gpu.device, staging.memory, 0, VK_WHOLE_SIZE, 0, &mapped) != VK_SUCCESS) {
-        return {};
-    }
-    std::memcpy(mapped, texels.bytes.data(), texels.bytes.size());
-    vkUnmapMemory(gpu.device, staging.memory);
+    return {gpu,
+            {.format = vulkan_format(texels.format, colour),
+             .width = texels.width,
+             .height = texels.height,
+             .mips = mips,
+             .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT
+                      | (halve ? VkImageUsageFlags{VK_IMAGE_USAGE_TRANSFER_SRC_BIT} : 0U)}};
+}
+
+// Records copying `texels`, at `offset` in `staging`, into `image`, its missing mips made, left for shaders to read.
+void
+record_upload(VkCommandBuffer commands, VkBuffer staging, VkDeviceSize offset, const Texels& texels,
+              const GpuImage& image) {
     std::vector<VkBufferImageCopy> copies;
-    VkDeviceSize at = 0;
+    VkDeviceSize at = offset;
     for (uint32_t mip = 0; mip < texels.mips; mip++) {
         VkBufferImageCopy copy = {};
         copy.bufferOffset = at;
@@ -145,19 +150,65 @@ upload_image(const GpuDevice& gpu, const Texels& texels, bool colour) {
         copies.push_back(copy);
         at += source::mip_bytes(texels.format, copy.imageExtent.width, copy.imageExtent.height);
     }
-    const bool copied = run_once(gpu, [&](VkCommandBuffer commands) {
+    const uint32_t mips = image.shape.mips;
+    move_layout(commands, image.handle, {0, mips}, {VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL});
+    vkCmdCopyBufferToImage(commands, staging, image.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           static_cast<uint32_t>(copies.size()), copies.data());
+    if (mips > texels.mips) {
+        halve_mips(commands, image);
+    } else {
         move_layout(commands, image.handle, {0, mips},
-                    {VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL});
-        vkCmdCopyBufferToImage(commands, staging.handle, image.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                               static_cast<uint32_t>(copies.size()), copies.data());
-        if (halve) {
-            halve_mips(commands, image);
-        } else {
-            move_layout(commands, image.handle, {0, mips},
-                        {VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL});
+                    {VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL});
+    }
+}
+
+// An image's texels and where they go.
+struct ImageUpload {
+    const Texels* texels;
+    const GpuImage* image;
+};
+
+// Copies every image of `uploads` in batches of up to STAGING_BYTES, one submission and wait a batch,
+// so a file of hundreds of images waits a few times, holding little host memory; false when the device refused.
+bool
+upload_images(const GpuDevice& gpu, std::span<const ImageUpload> uploads) {
+    const auto aligned = [](VkDeviceSize bytes) { return (bytes + COPY_ALIGN - 1) / COPY_ALIGN * COPY_ALIGN; };
+    for (size_t first = 0; first < uploads.size();) {
+        size_t end = first;
+        VkDeviceSize bytes = 0;
+        // One image larger than a batch goes alone.
+        while (end < uploads.size()
+               && (end == first || bytes + aligned(uploads[end].texels->bytes.size()) <= STAGING_BYTES)) {
+            bytes += aligned(uploads[end].texels->bytes.size());
+            end++;
         }
-    });
-    return copied ? std::move(image) : GpuImage{};
+        const GpuBuffer staging(gpu, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        void* mapped = nullptr; // NOLINT(misc-const-correctness): vkMapMemory writes through a void**
+        if (staging.handle == VK_NULL_HANDLE
+            || vkMapMemory(gpu.device, staging.memory, 0, VK_WHOLE_SIZE, 0, &mapped) != VK_SUCCESS) {
+            return false;
+        }
+        VkDeviceSize at = 0;
+        for (size_t i = first; i < end; i++) {
+            const std::vector<std::byte>& texels = uploads[i].texels->bytes;
+            std::memcpy(static_cast<std::byte*>(mapped) + at, texels.data(), texels.size());
+            at += aligned(texels.size());
+        }
+        vkUnmapMemory(gpu.device, staging.memory);
+        const bool copied = run_once(gpu, [&](VkCommandBuffer commands) {
+            VkDeviceSize offset = 0;
+            for (size_t i = first; i < end; i++) {
+                record_upload(commands, staging.handle, offset, *uploads[i].texels, *uploads[i].image);
+                offset += aligned(uploads[i].texels->bytes.size());
+            }
+        });
+        if (!copied) {
+            return false;
+        }
+        first = end;
+    }
+    return true;
 }
 
 // World to clip through `camera`'s lens: its pixels are the engine's, depth is near / distance, 1 at the near plane.
@@ -192,9 +243,7 @@ bytes_of(const std::vector<T>& values) {
 
 struct MeshDrawing::State {
     GpuDevice device;
-    std::vector<SourceRange> ranges;
-    std::vector<uint32_t> row_of;
-    std::vector<SourceMaterial> materials;
+    source::SourceMesh mesh; // its tables; the GPU holds its vertices, indices and images
 
     GpuBuffer vertices, indices;
     GpuBuffer tints; // one colour a drawn triangle; one word, unread, with no tint
@@ -219,8 +268,7 @@ struct MeshDrawing::State {
     bool tinted = false;
     std::optional<uint32_t> marked; // the object highlight() named
 
-    State(const GpuDevice& gpu, const SourcePicture& source)
-        : device(gpu), ranges(source.mesh.ranges), row_of(source.mesh.row_of), materials(source.mesh.materials) {}
+    State(const GpuDevice& gpu, source::SourceMesh&& source) : device(gpu), mesh(std::move(source)) {}
 
     ~State();
     State(const State&) = delete;
@@ -228,8 +276,8 @@ struct MeshDrawing::State {
     State(State&&) = delete;
     State& operator=(State&&) = delete;
 
-    bool load(const SourcePicture& source, std::string* why);
-    bool load_images(const SourcePicture& source);
+    bool load(std::span<const std::optional<Texels>> sources, std::string* why);
+    bool load_images(std::span<const std::optional<Texels>> sources);
     bool make_sets();
     bool make_pass();
     bool make_pipeline();
@@ -262,17 +310,17 @@ MeshDrawing::State::drop_targets() {
 }
 
 bool
-MeshDrawing::State::load(const SourcePicture& source, std::string* why) {
-    // Read in place by a ray tracer, where the device has one.
-    const VkBufferUsageFlags traced = device.ray_query
-                                          ? VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT
-                                                | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR
-                                          : 0U;
-    vertices = upload(device, bytes_of(source.mesh.vertices), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | traced);
-    indices = upload(device, bytes_of(source.mesh.indices), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | traced);
+MeshDrawing::State::load(std::span<const std::optional<Texels>> sources, std::string* why) {
+    vertices = upload(device, bytes_of(mesh.vertices), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+    indices = upload(device, bytes_of(mesh.indices), VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
+    mesh.vertices = {};
+    mesh.indices = {};
+    for (source::SourceImage& image : mesh.images) {
+        image.bytes = {};
+    }
     tints = upload(device, bytes_of(std::vector<uint32_t>{0}), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     if (vertices.handle == VK_NULL_HANDLE || indices.handle == VK_NULL_HANDLE || tints.handle == VK_NULL_HANDLE
-        || !load_images(source)) {
+        || !load_images(sources)) {
         *why = "the graphics card has no room for the mesh and its textures";
         return false;
     }
@@ -284,30 +332,38 @@ MeshDrawing::State::load(const SourcePicture& source, std::string* why) {
 }
 
 bool
-MeshDrawing::State::load_images(const SourcePicture& source) {
-    const std::vector<std::byte> opaque(4, std::byte{0xFF});
-    white =
-        upload_image(device, {.format = TexelFormat::Rgba, .width = 1, .height = 1, .mips = 1, .bytes = opaque}, false);
+MeshDrawing::State::load_images(std::span<const std::optional<Texels>> sources) {
+    const Texels opaque{.format = TexelFormat::Rgba,
+                        .width = 1,
+                        .height = 1,
+                        .mips = 1,
+                        .bytes = std::vector<std::byte>(4, std::byte{0xFF})};
+    white = make_image(device, opaque, false);
     if (white.handle == VK_NULL_HANDLE) {
         return false;
     }
     // A base colour is sRGB; an image that is only ever an opacity map is read as it is.
-    std::vector<bool> colour(source.images.size(), false);
-    for (const SourceMaterial& material : materials) {
+    std::vector<bool> colour(sources.size(), false);
+    for (const SourceMaterial& material : mesh.materials) {
         if (material.base_colour != SourceMaterial::NO_IMAGE) {
             colour.at(static_cast<size_t>(material.base_colour)) = true;
         }
     }
-    for (size_t i = 0; i < source.images.size(); i++) {
-        const std::optional<Texels>& texels = source.images[i];
+    std::vector<ImageUpload> uploads = {{.texels = &opaque, .image = &white}};
+    images.resize(sources.size());
+    for (size_t i = 0; i < sources.size(); i++) {
+        const std::optional<Texels>& texels = sources[i];
         // One larger than the device takes draws as plain colour, as a missing one does.
-        const bool fits = texels && std::max(texels->width, texels->height) <= device.image_side;
-        images.push_back(fits ? upload_image(device, *texels, colour[i]) : GpuImage{});
-        if (fits && images.back().handle == VK_NULL_HANDLE) {
+        if (!texels || std::max(texels->width, texels->height) > device.image_side) {
+            continue;
+        }
+        images[i] = make_image(device, *texels, colour[i]);
+        if (images[i].handle == VK_NULL_HANDLE) {
             return false;
         }
+        uploads.push_back({.texels = &*texels, .image = &images[i]});
     }
-    return true;
+    return upload_images(device, uploads);
 }
 
 bool
@@ -342,7 +398,7 @@ MeshDrawing::State::make_sets() {
     colours.bindingCount = 1;
     colours.pBindings = &tint;
 
-    const auto count = static_cast<uint32_t>(materials.size());
+    const auto count = static_cast<uint32_t>(mesh.materials.size());
     const std::array<VkDescriptorPoolSize, 2> sizes = {
         VkDescriptorPoolSize{.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                              .descriptorCount = count * static_cast<uint32_t>(maps.size())},
@@ -379,13 +435,13 @@ MeshDrawing::State::make_sets() {
         const bool has = image != SourceMaterial::NO_IMAGE && images.at(static_cast<size_t>(image)).view != nullptr;
         return has ? images.at(static_cast<size_t>(image)).view : white.view;
     };
-    for (size_t i = 0; i < materials.size(); i++) {
+    for (size_t i = 0; i < mesh.materials.size(); i++) {
         const std::array<VkDescriptorImageInfo, 2> shown_maps = {
             VkDescriptorImageInfo{.sampler = sampler,
-                                  .imageView = view_of(materials[i].base_colour),
+                                  .imageView = view_of(mesh.materials[i].base_colour),
                                   .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
             VkDescriptorImageInfo{.sampler = sampler,
-                                  .imageView = view_of(materials[i].opacity),
+                                  .imageView = view_of(mesh.materials[i].opacity),
                                   .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
         VkWriteDescriptorSet write = {};
         write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -650,8 +706,8 @@ MeshDrawing::State::record(VkCommandBuffer commands, const ViewCamera& camera) c
         {.x = vec3f_dot(along(0), TO_LIGHT), .y = vec3f_dot(along(1), TO_LIGHT), .z = vec3f_dot(along(2), TO_LIGHT)});
     draw.to_light = {light.x, light.y, light.z, 0.0F};
     constexpr VkShaderStageFlags BOTH = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
-    for (const SourceRange& range : ranges) {
-        const SourceMaterial& material = materials.at(range.material);
+    for (const SourceRange& range : mesh.ranges) {
+        const SourceMaterial& material = mesh.materials.at(range.material);
         draw.colour = material.colour;
         draw.first_triangle = range.first_index / 3;
         draw.flags =
@@ -665,13 +721,13 @@ MeshDrawing::State::record(VkCommandBuffer commands, const ViewCamera& camera) c
 }
 
 std::unique_ptr<MeshDrawing>
-MeshDrawing::make(const GpuDevice& gpu, const SourcePicture& source, std::string* why) {
+MeshDrawing::make(const GpuDevice& gpu, SourcePicture source, std::string* why) {
     if (!gpu.triangle_ids) {
         *why = "the graphics card cannot name a pixel's triangle (Vulkan's geometryShader feature)";
         return nullptr;
     }
-    auto state = std::make_unique<State>(gpu, source);
-    if (!state->load(source, why)) {
+    auto state = std::make_unique<State>(gpu, std::move(source.mesh));
+    if (!state->load(source.images, why)) {
         return nullptr;
     }
     return std::unique_ptr<MeshDrawing>(new MeshDrawing(std::move(state)));
@@ -693,8 +749,11 @@ MeshDrawing::tint(std::span<const uint32_t> row_colours) {
     if (!s.tinted) {
         return;
     }
-    std::vector<uint32_t> drawn(s.row_of.size());
-    std::ranges::transform(s.row_of, drawn.begin(), [&](uint32_t row) { return row_colours[row]; });
+    std::vector<uint32_t> drawn(s.mesh.row_of.size());
+    std::ranges::transform(s.mesh.row_of, drawn.begin(), [&](uint32_t row) {
+        assert(row < row_colours.size() && "a colour for every row of the file");
+        return row_colours[row];
+    });
     GpuBuffer made = upload(s.device, bytes_of(drawn), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     if (made.handle == VK_NULL_HANDLE) {
         s.tinted = false;
@@ -754,7 +813,12 @@ MeshDrawing::row_at(int x, int y) {
     uint32_t triangle = 0;
     std::memcpy(&triangle, mapped, sizeof triangle);
     vkUnmapMemory(s.device.device, pixel.memory);
-    return triangle == 0 ? std::nullopt : std::optional(s.row_of.at(triangle - 1));
+    return triangle == 0 ? std::nullopt : std::optional(s.mesh.row_of.at(triangle - 1));
+}
+
+const source::SourceMesh&
+MeshDrawing::mesh() const {
+    return state_->mesh;
 }
 
 size_t

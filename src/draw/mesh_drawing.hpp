@@ -27,7 +27,7 @@ struct SourcePicture {
 class MeshDrawing {
   public:
     // Null, with `why` set, when the GPU cannot hold or draw it.
-    static std::unique_ptr<MeshDrawing> make(const GpuDevice& gpu, const SourcePicture& source, std::string* why);
+    static std::unique_ptr<MeshDrawing> make(const GpuDevice& gpu, SourcePicture source, std::string* why);
     ~MeshDrawing();
     MeshDrawing(const MeshDrawing&) = delete;
     MeshDrawing& operator=(const MeshDrawing&) = delete;
@@ -36,7 +36,7 @@ class MeshDrawing {
 
     // Where the mesh stands in the camera's world: a turn, a mirror, one scale and a shift.
     void place(const mat4f_t& to_world);
-    // One sRGB RGBA8 colour a row of the file; empty for the source's own surfaces.
+    // One sRGB RGBA8 colour a row of the file, every row; empty for the source's own surfaces.
     void tint(std::span<const uint32_t> row_colours);
     // Marks one object of the mesh, or none.
     void highlight(std::optional<uint32_t> object);
@@ -49,6 +49,8 @@ class MeshDrawing {
     VkImageView picture() const;
     // The file's row of the triangle under a pixel of the last picture drawn; none over the background.
     std::optional<uint32_t> row_at(int x, int y);
+    // The mesh's objects, rows and materials; its vertices, indices and image bytes are on the GPU only.
+    const source::SourceMesh& mesh() const;
     // What the mesh, its images and the picture take of the GPU's memory.
     size_t memory_bytes() const;
 

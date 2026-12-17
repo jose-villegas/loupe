@@ -8,8 +8,8 @@
 namespace loupe::window {
 
 std::unique_ptr<MeshView>
-MeshView::make(Gpu& gpu, const draw::SourcePicture& source, std::string* why) {
-    std::unique_ptr<draw::MeshDrawing> drawing = draw::MeshDrawing::make(gpu.device(), source, why);
+MeshView::make(Gpu& gpu, draw::SourcePicture source, std::string* why) {
+    std::unique_ptr<draw::MeshDrawing> drawing = draw::MeshDrawing::make(gpu.device(), std::move(source), why);
     return drawing == nullptr ? nullptr : std::unique_ptr<MeshView>(new MeshView(gpu, std::move(drawing)));
 }
 

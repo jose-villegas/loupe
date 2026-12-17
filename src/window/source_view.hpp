@@ -30,13 +30,18 @@ SourceRead read_source_picture(const std::filesystem::path& file, const std::fil
 struct SourceView {
     std::filesystem::path file;
     source::ViewSettings settings;
-    source::SourceMesh mesh;
     std::unique_ptr<MeshView> view;
     fly_motion_t fly{};
     float diagonal = 0.0F;          // its box's, corner to corner
     std::optional<size_t> selected; // in mesh.objects
     bool changed = true;            // the last picture is not of this camera, selection or turn
     ViewCamera camera;              // the last picture's
+
+    // Its objects, rows and materials, as the drawing keeps them.
+    const source::SourceMesh&
+    mesh() const {
+        return view->drawing().mesh();
+    }
 };
 
 // `read`'s mesh on the GPU, seen whole; none, with `why` set, when the GPU cannot hold it.

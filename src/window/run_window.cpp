@@ -1985,8 +1985,8 @@ Window::take_source() {
     reopen_.reset();
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - opening->asked_at).count();
     log::info(std::format("opened {} in {:.1f} s: {} objects, {} triangles, {} of {} images missing, {} MB on the GPU",
-                          utf8(file.filename()), seconds, source_->mesh.objects.size(), source_->mesh.row_of.size(),
-                          source_->mesh.images_missing, source_->mesh.images.size(),
+                          utf8(file.filename()), seconds, source_->mesh().objects.size(), source_->mesh().row_of.size(),
+                          source_->mesh().images_missing, source_->mesh().images.size(),
                           source_->view->drawing().memory_bytes() / MIB));
     if (!scripted_) {
         (void)remember(folders_, file);

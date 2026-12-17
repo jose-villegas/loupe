@@ -1,6 +1,6 @@
-# Runs TEST, a program that opens loupe's window hidden, offscreen
-# (offscreen.cmake) under the validation layer; one error fails it. DATA holds
-# its recent list, not the user's.
+# Runs TEST, a program that draws on the GPU (loupe's window hidden, or a
+# device of its own), offscreen (offscreen.cmake) under the validation layer;
+# one error fails it. DATA holds its recent list, not the user's.
 include("${CMAKE_CURRENT_LIST_DIR}/offscreen.cmake")
 draw_offscreen("${DATA}" TRUE)
 execute_process(COMMAND "${TEST}" RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)

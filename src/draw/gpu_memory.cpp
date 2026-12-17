@@ -7,19 +7,15 @@ namespace loupe::draw {
 
 namespace {
 
-// `needs` bytes of a type with `where`, buffers in it addressable when the device traces rays; null when there is none.
+// `needs` bytes of a type with `where`; null when there is none.
 VkDeviceMemory
-allocate(const GpuDevice& gpu, const VkMemoryRequirements& needs, VkMemoryPropertyFlags where, bool addressable) {
+allocate(const GpuDevice& gpu, const VkMemoryRequirements& needs, VkMemoryPropertyFlags where) {
     const std::optional<uint32_t> type = memory_type(gpu.physical, needs.memoryTypeBits, where);
     if (!type) {
         return VK_NULL_HANDLE;
     }
-    VkMemoryAllocateFlagsInfo flags = {};
-    flags.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO;
-    flags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
     VkMemoryAllocateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    info.pNext = addressable ? &flags : nullptr;
     info.allocationSize = needs.size;
     info.memoryTypeIndex = *type;
     VkDeviceMemory memory = VK_NULL_HANDLE;
@@ -55,7 +51,7 @@ GpuBuffer::GpuBuffer(const GpuDevice& gpu,
     }
     VkMemoryRequirements needs = {};
     vkGetBufferMemoryRequirements(device, handle, &needs);
-    memory = allocate(gpu, needs, where, (usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) != 0);
+    memory = allocate(gpu, needs, where);
     if (memory == VK_NULL_HANDLE || vkBindBufferMemory(device, handle, memory, 0) != VK_SUCCESS) {
         vkDestroyBuffer(device, handle, nullptr);
         handle = VK_NULL_HANDLE;
@@ -102,7 +98,7 @@ GpuImage::GpuImage(const GpuDevice& gpu, const ImageShape& wanted) : device(gpu.
     VkMemoryRequirements needs = {};
     vkGetImageMemoryRequirements(device, handle, &needs);
     bytes = needs.size;
-    memory = allocate(gpu, needs, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, false);
+    memory = allocate(gpu, needs, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     VkImageViewCreateInfo all = {};
     all.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     all.image = handle;

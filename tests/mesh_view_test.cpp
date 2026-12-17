@@ -1,7 +1,6 @@
-// A source mesh on the GPU: every triangle given to it is drawn, by the GPU's
-// own count; the nearest surface shows; a cut-out's hole shows what is behind;
-// a pixel names its triangle's row in the file; and a tint, a highlight and a
-// DirectX block texture colour the pixels they should.
+// A source mesh shown in the window: the nearest surface shows; a cut-out's
+// hole shows what is behind; a pixel names its triangle's row in the file; and
+// a tint, a highlight and a DirectX block texture colour the pixels they should.
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -189,67 +188,6 @@ surfaces(Gpu& gpu, bool unpack) {
     }
 }
 
-// OBJECTS strips of TRIANGLES each, more than 16-bit indices could name in all, counted by the GPU.
-void
-every_triangle(Gpu& gpu) {
-    constexpr uint32_t OBJECTS = 48;
-    constexpr uint32_t TRIANGLES = 45'000;
-    SourcePicture source;
-    source.mesh.materials = {{.name = "plain"}};
-    for (uint32_t object = 0; object < OBJECTS; object++) {
-        const auto first = static_cast<uint32_t>(source.mesh.vertices.size());
-        const auto row = static_cast<uint32_t>(source.mesh.row_of.size());
-        for (uint32_t i = 0; i < TRIANGLES + 2; i++) {
-            const vec3f_t at = {.x = -2.0F + (4.0F * static_cast<float>(i) / static_cast<float>(TRIANGLES)),
-                                .y = -1.0F + (static_cast<float>(object + (i % 2)) / 24.0F),
-                                .z = 2.0F};
-            source.mesh.vertices.push_back(
-                {.position = at, .normal = {.x = 0, .y = 0, .z = -1}, .u = 0, .v = 0, .colour = WHITE});
-        }
-        source.mesh.ranges.push_back({.first_index = static_cast<uint32_t>(source.mesh.indices.size()),
-                                      .index_count = TRIANGLES * 3,
-                                      .object = object,
-                                      .material = 0});
-        for (uint32_t i = 0; i < TRIANGLES; i++) {
-            source.mesh.indices.insert(source.mesh.indices.end(), {first + i, first + i + 1, first + i + 2});
-            source.mesh.row_of.push_back(row + i);
-        }
-        source.mesh.objects.push_back({.name = "strip", .first_row = row, .rows = TRIANGLES});
-    }
-    std::string why;
-    const std::unique_ptr<MeshView> view = MeshView::make(gpu, source, &why);
-    check(view != nullptr, "2.16 million triangles fit the GPU: " + why);
-    const GpuDevice& device = gpu.device();
-    VkQueryPoolCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
-    info.queryType = VK_QUERY_TYPE_PIPELINE_STATISTICS;
-    info.queryCount = 1;
-    info.pipelineStatistics = VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_PRIMITIVES_BIT;
-    VkQueryPool counts = VK_NULL_HANDLE;
-    if (view == nullptr || vkCreateQueryPool(device.device, &info, nullptr, &counts) != VK_SUCCESS) {
-        check(false, "the GPU counts what it draws");
-        return;
-    }
-    if (gpu.begin_frame()) {
-        gpu.before_panels([counts](VkCommandBuffer commands) {
-            vkCmdResetQueryPool(commands, counts, 0, 1);
-            vkCmdBeginQuery(commands, counts, 0, 0);
-        });
-        view->draw(CAMERA);
-        gpu.before_panels([counts](VkCommandBuffer commands) { vkCmdEndQuery(commands, counts, 0); });
-        gpu.end_frame();
-    }
-    uint64_t drawn = 0;
-    check(vkGetQueryPoolResults(device.device, counts, 0, 1, sizeof drawn, &drawn, sizeof drawn,
-                                VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT)
-              == VK_SUCCESS,
-          "the count is read");
-    vkDestroyQueryPool(device.device, counts, nullptr);
-    check(drawn == uint64_t{OBJECTS} * TRIANGLES, std::format("the GPU was given {} triangles", drawn));
-    std::printf("mesh view: %llu triangles in %zu MB\n", static_cast<unsigned long long>(drawn),
-                view->drawing().memory_bytes() >> 20U);
-}
-
 } // namespace
 
 int
@@ -264,6 +202,5 @@ main() {
         surfaces(*gpu, false);
     }
     surfaces(*gpu, true);
-    every_triangle(*gpu);
     return passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }

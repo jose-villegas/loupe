@@ -337,7 +337,14 @@ function(window_smoke name scene)
 endfunction()
 window_smoke(window_smoke "${sponza}")
 window_smoke(window_start "")
-# A source mesh drawn and picked, 2.16 million triangles counted by the GPU.
+# A source mesh drawn on a device of its own, the drawing library alone: 2.16
+# million triangles counted by the GPU.
+add_executable(mesh_drawing_test mesh_drawing_test.cpp)
+target_link_libraries(mesh_drawing_test PRIVATE loupe_draw)
+add_test(NAME mesh_drawing COMMAND "${CMAKE_COMMAND}" "-DTEST=$<TARGET_FILE:mesh_drawing_test>"
+                                   "-DDATA=${CMAKE_CURRENT_BINARY_DIR}/mesh_drawing" -P "${CMAKE_CURRENT_SOURCE_DIR}/window_test.cmake")
+set_tests_properties(mesh_drawing PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+# A source mesh shown in the window and picked.
 add_executable(mesh_view_test mesh_view_test.cpp)
 target_link_libraries(mesh_view_test PRIVATE loupe_core loupe_window)
 add_test(NAME mesh_view COMMAND "${CMAKE_COMMAND}" "-DTEST=$<TARGET_FILE:mesh_view_test>"

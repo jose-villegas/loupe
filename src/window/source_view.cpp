@@ -46,7 +46,7 @@ box3f_t
 standing_box(const SourceView& shown) {
     const mat4f_t to_world = placement(shown);
     box3f_t box = box3f_empty();
-    for (const SourceObject& object : shown.mesh.objects) {
+    for (const SourceObject& object : shown.mesh().objects) {
         if (!box3f_is_empty(object.box)) {
             box = box3f_extend(box3f_extend(box, mat4f_apply(&to_world, object.box.lo)),
                                mat4f_apply(&to_world, object.box.hi));
@@ -78,7 +78,7 @@ seeing_all(const SourceView& shown, quatf_t rotation) {
     const float slope = std::tan(VIEW_RADIANS / 2.0F) * FIRST_FILL;
     Reach across;
     Reach above;
-    for (const SourceObject& object : shown.mesh.objects) {
+    for (const SourceObject& object : shown.mesh().objects) {
         const box3f_t& box = object.box;
         if (box3f_is_empty(box)) {
             continue;
@@ -157,11 +157,11 @@ draw_bar(const SourceView& shown) {
         }
         ImGui::EndCombo();
     }
-    if (shown.mesh.images_missing > 0) {
+    if (shown.mesh().images_missing > 0) {
         flow(button_width(LOCATE));
         ask.locate = ImGui::Button(LOCATE);
         ImGui::SetItemTooltip("%d of its %zu images are not where the file says; pick the folder they are in",
-                              shown.mesh.images_missing, shown.mesh.images.size());
+                              shown.mesh().images_missing, shown.mesh().images.size());
     }
     const char* const note = "The source, under Loupe's own light: not what the board draws";
     flow(text_width(note));
@@ -197,19 +197,12 @@ open_source_view(Gpu& gpu, const std::filesystem::path& file, const source::View
         return std::nullopt;
     }
     SourceView shown;
-    shown.view = MeshView::make(gpu, *read.picture, why);
+    shown.view = MeshView::make(gpu, std::move(*read.picture), why);
     if (shown.view == nullptr) {
         return std::nullopt;
     }
     shown.file = file;
     shown.settings = settings;
-    shown.mesh = std::move(read.picture->mesh);
-    // The GPU has its own copy; what stays here names rows and objects.
-    shown.mesh.vertices = {};
-    shown.mesh.indices = {};
-    for (source::SourceImage& image : shown.mesh.images) {
-        image.bytes = {};
-    }
     see_whole(shown);
     return shown;
 }
@@ -244,7 +237,7 @@ draw_source(SourceView& shown) {
         const ImVec2 corner = ImGui::GetItemRectMin();
         const std::optional<uint32_t> row = shown.view->drawing().row_at(
             static_cast<int>((at.x - corner.x) * pixels.x), static_cast<int>((at.y - corner.y) * pixels.y));
-        select(shown, row ? object_of(shown.mesh, *row) : std::nullopt);
+        select(shown, row ? object_of(shown.mesh(), *row) : std::nullopt);
     }
     if (shown.selected && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         select(shown, std::nullopt);
@@ -258,13 +251,13 @@ void
 draw_source_outliner(SourceView& shown) {
     // A file holds thousands of objects: only the rows in sight are drawn.
     ImGuiListClipper rows;
-    rows.Begin(static_cast<int>(shown.mesh.objects.size()));
+    rows.Begin(static_cast<int>(shown.mesh().objects.size()));
     while (rows.Step()) {
         for (int i = rows.DisplayStart; i < rows.DisplayEnd; i++) {
             const auto object = static_cast<size_t>(i);
             ImGui::PushID(i); // two objects may share a name
             // manual: data, the file's objects
-            if (ImGui::Selectable(shown.mesh.objects[object].name.c_str(), shown.selected == object)) {
+            if (ImGui::Selectable(shown.mesh().objects[object].name.c_str(), shown.selected == object)) {
                 select(shown, object);
             }
             ImGui::PopID();
@@ -274,7 +267,7 @@ draw_source_outliner(SourceView& shown) {
 
 void
 draw_source_inspector(const SourceView& shown) {
-    const SourceMesh& mesh = shown.mesh;
+    const SourceMesh& mesh = shown.mesh();
     if (!shown.selected) {
         ImGui::Text("%zu objects", mesh.objects.size());
         ImGui::Text("%zu triangles", mesh.row_of.size());
@@ -305,11 +298,11 @@ draw_source_inspector(const SourceView& shown) {
 
 void
 observe_source(const SourceView& shown, Observed& seen) {
-    seen.source_objects = static_cast<int>(shown.mesh.objects.size());
-    seen.source_triangles = static_cast<int>(shown.mesh.row_of.size());
-    seen.source_images_missing = shown.mesh.images_missing;
+    seen.source_objects = static_cast<int>(shown.mesh().objects.size());
+    seen.source_triangles = static_cast<int>(shown.mesh().row_of.size());
+    seen.source_images_missing = shown.mesh().images_missing;
     seen.source_up = source::UP_NAMES.at(static_cast<size_t>(shown.settings.up));
-    seen.source_selected = shown.selected ? shown.mesh.objects[*shown.selected].name : "";
+    seen.source_selected = shown.selected ? shown.mesh().objects[*shown.selected].name : "";
     seen.eye = shown.fly.pose.position;
     seen.forward = quatf_rotate(shown.fly.pose.rotation, {.x = 0.0F, .y = 0.0F, .z = 1.0F});
     seen.scene_diagonal = static_cast<double>(shown.diagonal);

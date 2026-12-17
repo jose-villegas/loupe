@@ -6,11 +6,9 @@
 #include <SDL3/SDL_vulkan.h>
 #include <volk.h>
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
-#include <cstring>
 #include <format>
 #include <optional>
 #include <string>
@@ -43,14 +41,6 @@ constexpr uint32_t MIN_IMAGE_COUNT = 2;
 constexpr uint32_t DESCRIPTOR_POOL_SIZE = IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE + 1;
 // How long a minimized window sleeps between looks at its events.
 constexpr int MINIMIZED_WAIT_MS = 10;
-// What a shader needs to trace rays on Vulkan 1.1, each with those it builds on.
-constexpr std::array<const char*, 7> RAY_EXTENSIONS = {VK_KHR_RAY_QUERY_EXTENSION_NAME,
-                                                       VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME,
-                                                       VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME,
-                                                       VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME,
-                                                       VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME,
-                                                       VK_KHR_SPIRV_1_4_EXTENSION_NAME,
-                                                       VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME};
 // The app logo, assets/loupe.png, as CMake built it in.
 constexpr unsigned char ICON_PNG[] = {
 #include "window/icon_png.inc"
@@ -65,41 +55,6 @@ set_icon(SDL_Window* window) {
     }
     SDL_DestroySurface(icon);
 }
-
-// Whether `physical` has every extension RAY_EXTENSIONS names.
-bool
-has_ray_extensions(VkPhysicalDevice physical) {
-    uint32_t count = 0;
-    vkEnumerateDeviceExtensionProperties(physical, nullptr, &count, nullptr);
-    std::vector<VkExtensionProperties> has(count);
-    vkEnumerateDeviceExtensionProperties(physical, nullptr, &count, has.data());
-    return std::ranges::all_of(RAY_EXTENSIONS, [&has](const char* wanted) {
-        return std::ranges::any_of(has, [wanted](const VkExtensionProperties& each) {
-            return std::strcmp(static_cast<const char*>(each.extensionName), wanted) == 0;
-        });
-    });
-}
-
-// The features tracing rays asks for, chained: ask a device for them, or turn them on.
-struct RayFeatures {
-    VkPhysicalDeviceRayQueryFeaturesKHR query = {};
-    VkPhysicalDeviceAccelerationStructureFeaturesKHR structure = {};
-    VkPhysicalDeviceBufferDeviceAddressFeaturesKHR address = {};
-
-    RayFeatures() {
-        query.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR;
-        structure.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
-        address.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES_KHR;
-        query.pNext = &structure;
-        structure.pNext = &address;
-    }
-
-    RayFeatures(const RayFeatures&) = delete;
-    RayFeatures& operator=(const RayFeatures&) = delete;
-    RayFeatures(RayFeatures&&) = delete;
-    RayFeatures& operator=(RayFeatures&&) = delete;
-    ~RayFeatures() = default;
-};
 
 // Past setup, a Vulkan error leaves no window to go on with.
 void
@@ -206,23 +161,10 @@ Gpu::State::open_device(std::string* why) {
     vkGetPhysicalDeviceProperties(gpu.physical, &is);
     gpu.image_side = is.limits.maxImageDimension2D;
     gpu.anisotropy = has.samplerAnisotropy == VK_TRUE ? is.limits.maxSamplerAnisotropy : 1.0F;
-    RayFeatures rays;
-    if (has_ray_extensions(gpu.physical)) {
-        VkPhysicalDeviceFeatures2 asked = {};
-        asked.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-        asked.pNext = &rays.query;
-        vkGetPhysicalDeviceFeatures2(gpu.physical, &asked);
-        gpu.ray_query = rays.query.rayQuery == VK_TRUE && rays.structure.accelerationStructure == VK_TRUE
-                        && rays.address.bufferDeviceAddress == VK_TRUE;
-    }
-    if (gpu.ray_query) {
-        extensions.insert(extensions.end(), RAY_EXTENSIONS.begin(), RAY_EXTENSIONS.end());
-    }
     VkPhysicalDeviceFeatures wanted = {};
     wanted.geometryShader = has.geometryShader;
     wanted.textureCompressionBC = has.textureCompressionBC;
     wanted.samplerAnisotropy = has.samplerAnisotropy;
-    wanted.pipelineStatisticsQuery = has.pipelineStatisticsQuery;
     VkDeviceCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     info.queueCreateInfoCount = 1;
@@ -230,15 +172,7 @@ Gpu::State::open_device(std::string* why) {
     info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
     info.ppEnabledExtensionNames = extensions.data();
     info.pEnabledFeatures = &wanted;
-    info.pNext = gpu.ray_query ? &rays.query : nullptr;
-    VkResult result = vkCreateDevice(gpu.physical, &info, nullptr, &gpu.device);
-    if (result != VK_SUCCESS && gpu.ray_query) {
-        // A driver may name the ray extensions and still refuse them: the window needs only the swapchain.
-        gpu.ray_query = false;
-        info.enabledExtensionCount = 1;
-        info.pNext = nullptr;
-        result = vkCreateDevice(gpu.physical, &info, nullptr, &gpu.device);
-    }
+    const VkResult result = vkCreateDevice(gpu.physical, &info, nullptr, &gpu.device);
     if (result != VK_SUCCESS) {
         *why = std::format("no Vulkan device with a swapchain (VkResult {})", static_cast<int>(result));
         return false;

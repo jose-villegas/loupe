@@ -5,7 +5,8 @@ flowchart LR
   cli["loupe"] --> window["loupe_window<br/>SDL3 · Vulkan (volk) · Dear ImGui · ImGuizmo · ImPlot<br/>panels · editor · source view"]
   cli --> path["loupe_path<br/>--frame · --compare"]
   cli --> core
-  window --> core
+  window --> draw["loupe_draw<br/>Vulkan (volk) · source mesh drawing"]
+  draw --> core
   path --> core
   core["loupe_core<br/>Frames · documents · undo · options · pack · tools · library<br/>project · demos · watcher (toml++) · import read<br/>source meshes (ufbx · fast_obj · cgltf)"]
   core -- "render_host_*" --> autana["autana::scene_provider<br/>third_party/autana"]
@@ -36,7 +37,8 @@ flowchart LR
 ```
 
 `MeshDrawing` in `src/draw` needs a Vulkan device and a camera, and nothing of
-the window, SDL or ImGui. `MeshView` in `src/window/mesh_view.hpp` gives it its
+the window, SDL or ImGui; it keeps the mesh's objects and rows, the GPU its
+vertices and images. `MeshView` in `src/window/mesh_view.hpp` gives it its
 turn ahead of ImGui's pass and shows its image. It never stands in for autana,
 which draws whatever shows what the board does.
 
