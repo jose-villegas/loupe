@@ -47,13 +47,17 @@ def quad(corners: list, normal: tuple, repeat: tuple = (1.0, 1.0)) -> list:
     return [made[i] for i in (0, 1, 2, 0, 2, 3)]
 
 
+# A box's faces but its floor: each corner as (x, y, z) of 0 for lo, 1 for hi, and the face's normal.
+BOX_FACES = [(((0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)), (0, 0, 1)),
+             (((1, 0, 0), (0, 0, 0), (0, 1, 0), (1, 1, 0)), (0, 0, -1)),
+             (((1, 0, 1), (1, 0, 0), (1, 1, 0), (1, 1, 1)), (1, 0, 0)),
+             (((0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)), (-1, 0, 0)),
+             (((0, 1, 1), (1, 1, 1), (1, 1, 0), (0, 1, 0)), (0, 1, 0))]
+
+
 def box(lo: tuple, hi: tuple) -> list:
-    (x0, y0, z0), (x1, y1, z1) = lo, hi
-    return (quad([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], (0, 0, 1))
-            + quad([(x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)], (0, 0, -1))
-            + quad([(x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)], (1, 0, 0))
-            + quad([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)], (-1, 0, 0))
-            + quad([(x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)], (0, 1, 0)))
+    corner = lambda picks: tuple((lo, hi)[pick][axis] for axis, pick in enumerate(picks))  # noqa: E731
+    return [made for picks, normal in BOX_FACES for made in quad([corner(c) for c in picks], normal)]
 
 
 def column(x: float, z: float, radius: float, y0: float, y1: float) -> list:

@@ -17,12 +17,28 @@ namespace loupe::draw {
 // A memory type of `bits` with every flag of `wanted`; none when the device has none.
 std::optional<uint32_t> memory_type(VkPhysicalDevice physical, uint32_t bits, VkMemoryPropertyFlags wanted);
 
-// Empty (`handle` null) when the device could not make it.
-struct GpuBuffer {
+// Device memory, freed with it: what a buffer or an image stands in.
+struct GpuMemory {
     VkDevice device = VK_NULL_HANDLE;
-    VkBuffer handle = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
     VkDeviceSize bytes = 0;
+
+    GpuMemory() = default;
+
+    GpuMemory(VkDevice owner, VkDeviceSize size) : device(owner), bytes(size) {}
+
+    ~GpuMemory();
+    GpuMemory(GpuMemory&& other) noexcept;
+    GpuMemory& operator=(GpuMemory&& other) noexcept;
+    GpuMemory(const GpuMemory&) = delete;
+    GpuMemory& operator=(const GpuMemory&) = delete;
+    // Trades what each holds: a move of a buffer or an image trades the rest too.
+    void swap(GpuMemory& other) noexcept;
+};
+
+// Empty (`handle` null) when the device could not make it.
+struct GpuBuffer : GpuMemory {
+    VkBuffer handle = VK_NULL_HANDLE;
 
     GpuBuffer() = default;
     GpuBuffer(const GpuDevice& gpu, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags where);
@@ -40,12 +56,9 @@ struct ImageShape {
 };
 
 // An image in device memory and a view of all of it; empty when the device could not make it.
-struct GpuImage {
-    VkDevice device = VK_NULL_HANDLE;
+struct GpuImage : GpuMemory {
     VkImage handle = VK_NULL_HANDLE;
-    VkDeviceMemory memory = VK_NULL_HANDLE;
     VkImageView view = VK_NULL_HANDLE;
-    VkDeviceSize bytes = 0;
     ImageShape shape;
 
     GpuImage() = default;

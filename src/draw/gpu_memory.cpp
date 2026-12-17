@@ -39,7 +39,7 @@ memory_type(VkPhysicalDevice physical, uint32_t bits, VkMemoryPropertyFlags want
 GpuBuffer::GpuBuffer(const GpuDevice& gpu,
                      VkDeviceSize size, // NOLINT(bugprone-easily-swappable-parameters): Vulkan's types, in its order
                      VkBufferUsageFlags usage, VkMemoryPropertyFlags where)
-    : device(gpu.device), bytes(size) {
+    : GpuMemory(gpu.device, size) {
     VkBufferCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
     info.size = size;
@@ -58,12 +58,31 @@ GpuBuffer::GpuBuffer(const GpuDevice& gpu,
     }
 }
 
+GpuMemory::~GpuMemory() {
+    if (memory != VK_NULL_HANDLE) {
+        vkFreeMemory(device, memory, nullptr);
+    }
+}
+
+GpuMemory::GpuMemory(GpuMemory&& other) noexcept { *this = std::move(other); }
+
+GpuMemory&
+GpuMemory::operator=(GpuMemory&& other) noexcept {
+    swap(other);
+    return *this;
+}
+
+void
+GpuMemory::swap(GpuMemory& other) noexcept {
+    std::swap(device, other.device);
+    std::swap(memory, other.memory);
+    std::swap(bytes, other.bytes);
+}
+
+// What it stands in is freed after it: GpuMemory's destructor runs last.
 GpuBuffer::~GpuBuffer() {
     if (handle != VK_NULL_HANDLE) {
         vkDestroyBuffer(device, handle, nullptr);
-    }
-    if (memory != VK_NULL_HANDLE) {
-        vkFreeMemory(device, memory, nullptr);
     }
 }
 
@@ -71,14 +90,12 @@ GpuBuffer::GpuBuffer(GpuBuffer&& other) noexcept { *this = std::move(other); }
 
 GpuBuffer&
 GpuBuffer::operator=(GpuBuffer&& other) noexcept {
-    std::swap(device, other.device);
+    GpuMemory::swap(other);
     std::swap(handle, other.handle);
-    std::swap(memory, other.memory);
-    std::swap(bytes, other.bytes);
     return *this;
 }
 
-GpuImage::GpuImage(const GpuDevice& gpu, const ImageShape& wanted) : device(gpu.device), shape(wanted) {
+GpuImage::GpuImage(const GpuDevice& gpu, const ImageShape& wanted) : GpuMemory(gpu.device, 0), shape(wanted) {
     VkImageCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     info.imageType = VK_IMAGE_TYPE_2D;
@@ -126,20 +143,15 @@ GpuImage::~GpuImage() {
     if (handle != VK_NULL_HANDLE) {
         vkDestroyImage(device, handle, nullptr);
     }
-    if (memory != VK_NULL_HANDLE) {
-        vkFreeMemory(device, memory, nullptr);
-    }
 }
 
 GpuImage::GpuImage(GpuImage&& other) noexcept { *this = std::move(other); }
 
 GpuImage&
 GpuImage::operator=(GpuImage&& other) noexcept {
-    std::swap(device, other.device);
+    GpuMemory::swap(other);
     std::swap(handle, other.handle);
-    std::swap(memory, other.memory);
     std::swap(view, other.view);
-    std::swap(bytes, other.bytes);
     std::swap(shape, other.shape);
     return *this;
 }

@@ -623,8 +623,8 @@ bool
 geometry_dropped(const fs::path& out) {
     std::string why;
     std::optional<SourceMesh> mesh = read_source(out / "shape.obj", &why);
-    if (!check(mesh.has_value(), "the shape reads: " + why)) {
-        return false;
+    if (!mesh) {
+        return check(false, "the shape reads: " + why);
     }
     mesh->images.push_back({.file = "paint.png", .bytes = std::vector<std::byte>(4)});
     const size_t rows = mesh->row_of.size();

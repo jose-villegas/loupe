@@ -19,15 +19,18 @@
 #include "draw/gpu_device.hpp"
 #include "draw/gpu_memory.hpp"
 #include "draw/mesh_drawing.hpp"
+#include "mesh_squares.hpp"
 #include "source/mesh_builder.hpp"
 #include "source/texels.hpp"
 
 using namespace loupe::source;
-using loupe::ViewCamera;
 using loupe::draw::GpuDevice;
 using loupe::draw::MeshDrawing;
 using loupe::draw::SourcePicture;
+using loupe::test::add;
+using loupe::test::CAMERA;
 using loupe::test::Checks;
+using loupe::test::SIDE;
 
 namespace {
 
@@ -37,21 +40,6 @@ void
 check(bool ok, const std::string& what) {
     passed &= Checks{"mesh drawing"}(ok, what);
 }
-
-constexpr int SIDE = 200;
-
-// At the origin, looking down +z, a point one unit right of the middle at distance 1 lands at the picture's edge.
-constexpr ViewCamera CAMERA = {.eye = {},
-                               .right = {.x = 1, .y = 0, .z = 0},
-                               .up = {.x = 0, .y = 1, .z = 0},
-                               .forward = {.x = 0, .y = 0, .z = 1},
-                               .fx = SIDE / 2.0F,
-                               .fy = SIDE / 2.0F,
-                               .cx = SIDE / 2.0F,
-                               .cy = SIDE / 2.0F,
-                               .near_z = 0.01F,
-                               .width = SIDE,
-                               .height = SIDE};
 
 // A Vulkan 1.1 device with one graphics queue that names a pixel's triangle and counts what it draws.
 class Device {
@@ -222,33 +210,6 @@ every_triangle(const GpuDevice& gpu) {
                 drawing->memory_bytes() >> 20U);
 }
 
-// How wide each square of batches() is.
-constexpr float SQUARE = 0.4F;
-
-// The `index`th square in a row facing the camera at distance 2, painted with material `index`.
-void
-add_square(SourceMesh& mesh, uint32_t index) {
-    const float x = -1.0F + (0.5F * static_cast<float>(index));
-    const auto first = static_cast<uint32_t>(mesh.vertices.size());
-    const auto row = static_cast<uint32_t>(mesh.row_of.size());
-    for (const auto& [u, v] : {std::pair{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}) {
-        mesh.vertices.push_back({.position = {.x = x + (u * SQUARE), .y = (0.5F - v) * SQUARE, .z = 2.0F},
-                                 .normal = {.x = 0, .y = 0, .z = -1},
-                                 .u = u,
-                                 .v = v,
-                                 .colour = WHITE});
-    }
-    mesh.ranges.push_back({.first_index = static_cast<uint32_t>(mesh.indices.size()),
-                           .index_count = 6,
-                           .object = static_cast<uint32_t>(mesh.objects.size()),
-                           .material = index});
-    for (const uint32_t at : {0U, 1U, 2U, 0U, 2U, 3U}) {
-        mesh.indices.push_back(first + at);
-    }
-    mesh.row_of.insert(mesh.row_of.end(), {row, row + 1});
-    mesh.objects.push_back({.name = "square", .first_row = row, .rows = 2});
-}
-
 // A plain RGBA image of one grey, its mips left to the GPU.
 Texels
 grey(uint32_t width, uint32_t height) {
@@ -281,7 +242,8 @@ batches(const GpuDevice& gpu) {
     for (uint32_t i = 0; i < source.images.size(); i++) {
         source.mesh.images.push_back({.file = std::format("image{}.png", i), .bytes = {}});
         source.mesh.materials.push_back({.name = "painted", .base_colour = static_cast<int>(i)});
-        add_square(source.mesh, i);
+        const float x0 = -1.0F + (0.5F * static_cast<float>(i));
+        add(source.mesh, {.x0 = x0, .y0 = -0.2F, .x1 = x0 + 0.4F, .y1 = 0.2F, .z = 2.0F, .material = i});
     }
     size_t texels = 0;
     for (const std::optional<Texels>& image : source.images) {
