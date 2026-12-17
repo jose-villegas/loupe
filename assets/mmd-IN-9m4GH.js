@@ -28,6 +28,7 @@ title: "Loupe: components"
 graph TB
   subgraph LoupeLoupe["\`Loupe\`"]
     LoupeLoupe.C_path@{ shape: rectangle, label: "path" }
+    LoupeLoupe.C_source@{ shape: rectangle, label: "source" }
     LoupeLoupe.C_storyboard@{ shape: rectangle, label: "storyboard" }
     LoupeLoupe.C_window@{ shape: rectangle, label: "window" }
     LoupeLoupe.C_board@{ shape: rectangle, label: "board" }
@@ -56,6 +57,7 @@ graph TB
   LoupeLoupe.C_window -.-> LoupeLoupe.C_project
   LoupeLoupe.C_record -.-> LoupeLoupe.C_src
   LoupeLoupe.C_window -.-> LoupeLoupe.C_record
+  LoupeLoupe.C_source -.-> LoupeLoupe.C_src
   LoupeLoupe.C_src -.-> LoupeLoupe.C_window
   LoupeLoupe.C_update -.-> LoupeLoupe.C_src
   LoupeLoupe.C_storyboard -.-> LoupeLoupe.C_window
@@ -66,6 +68,7 @@ graph TB
   subgraph LoupeLoupe["\`Loupe\`"]
     LoupeLoupe.C_tests@{ shape: rectangle, label: "tests" }
     LoupeLoupe.C_path@{ shape: rectangle, label: "path" }
+    LoupeLoupe.C_source@{ shape: rectangle, label: "source" }
     LoupeLoupe.C_storyboard@{ shape: rectangle, label: "storyboard" }
     LoupeLoupe.C_window@{ shape: rectangle, label: "window" }
     LoupeLoupe.C_board@{ shape: rectangle, label: "board" }
@@ -91,6 +94,7 @@ graph TB
   LoupeLoupe.C_engine -.-> LoupeLoupe.C_src
   LoupeLoupe.C_path -.-> LoupeLoupe.C_engine
   LoupeLoupe.C_record -.-> LoupeLoupe.C_engine
+  LoupeLoupe.C_source -.-> LoupeLoupe.C_engine
   LoupeLoupe.C_src -.-> LoupeLoupe.C_engine
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_engine
   LoupeLoupe.C_window -.-> LoupeLoupe.C_engine
@@ -119,6 +123,8 @@ graph TB
   LoupeLoupe.C_record -.-> LoupeLoupe.C_src
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_record
   LoupeLoupe.C_window -.-> LoupeLoupe.C_record
+  LoupeLoupe.C_source -.-> LoupeLoupe.C_src
+  LoupeLoupe.C_tests -.-> LoupeLoupe.C_source
   LoupeLoupe.C_src -.-> LoupeLoupe.C_window
   LoupeLoupe.C_storyboard -.-> LoupeLoupe.C_src
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_src
@@ -176,6 +182,7 @@ graph TB
   LoupeLoupeC_editor@{ shape: rectangle, label: "editor" }
   LoupeLoupeC_path@{ shape: rectangle, label: "path" }
   LoupeLoupeC_record@{ shape: rectangle, label: "record" }
+  LoupeLoupeC_source@{ shape: rectangle, label: "source" }
   LoupeLoupeC_src@{ shape: rectangle, label: "src" }
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   subgraph LoupeLoupeC_engine["\`engine\`"]
@@ -191,6 +198,7 @@ graph TB
   LoupeLoupeC_editor -.-> LoupeLoupeC_engine.M_path_curve
   LoupeLoupeC_path -.-> LoupeLoupeC_engine.M_frames
   LoupeLoupeC_record -.-> LoupeLoupeC_engine.M_autana
+  LoupeLoupeC_source -.-> LoupeLoupeC_engine.M_pose
   LoupeLoupeC_src -.-> LoupeLoupeC_engine.M_autana
   LoupeLoupeC_src -.-> LoupeLoupeC_engine.M_frames
   LoupeLoupeC_window -.-> LoupeLoupeC_engine.M_engine_frame
@@ -301,6 +309,28 @@ graph TB
   LoupeLoupeC_window -.-> LoupeLoupeC_record.M_stream_saver
   LoupeLoupeC_record.M_stream_saver -.-> LoupeLoupeC_engine
   LoupeLoupeC_record.M_stream_saver -.-> LoupeLoupeC_src
+`;case`c_source`:return`---
+title: "source"
+---
+graph TB
+  subgraph LoupeLoupeC_source["\`source\`"]
+    LoupeLoupeC_source.M_align@{ shape: rectangle, label: "align" }
+    LoupeLoupeC_source.M_fbx_reader@{ shape: rectangle, label: "fbx_reader" }
+    LoupeLoupeC_source.M_gltf_reader@{ shape: rectangle, label: "gltf_reader" }
+    LoupeLoupeC_source.M_obj_reader@{ shape: rectangle, label: "obj_reader" }
+    LoupeLoupeC_source.M_mesh_builder@{ shape: rectangle, label: "mesh_builder" }
+    LoupeLoupeC_source.M_source_mesh@{ shape: rectangle, label: "source_mesh" }
+  end
+  LoupeLoupeC_engine@{ shape: rectangle, label: "engine" }
+  LoupeLoupeC_src@{ shape: rectangle, label: "src" }
+  LoupeLoupeC_source.M_align -.-> LoupeLoupeC_source.M_source_mesh
+  LoupeLoupeC_source.M_fbx_reader -.-> LoupeLoupeC_source.M_mesh_builder
+  LoupeLoupeC_source.M_gltf_reader -.-> LoupeLoupeC_source.M_mesh_builder
+  LoupeLoupeC_source.M_mesh_builder -.-> LoupeLoupeC_source.M_source_mesh
+  LoupeLoupeC_source.M_obj_reader -.-> LoupeLoupeC_source.M_mesh_builder
+  LoupeLoupeC_source.M_source_mesh -.-> LoupeLoupeC_source.M_mesh_builder
+  LoupeLoupeC_source.M_source_mesh -.-> LoupeLoupeC_engine
+  LoupeLoupeC_source.M_source_mesh -.-> LoupeLoupeC_src
 `;case`c_src`:return`---
 title: "src"
 ---
@@ -312,6 +342,7 @@ graph TB
   LoupeLoupeC_packages@{ shape: rectangle, label: "packages" }
   LoupeLoupeC_project@{ shape: rectangle, label: "project" }
   LoupeLoupeC_record@{ shape: rectangle, label: "record" }
+  LoupeLoupeC_source@{ shape: rectangle, label: "source" }
   LoupeLoupeC_storyboard@{ shape: rectangle, label: "storyboard" }
   LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   subgraph LoupeLoupeC_src["\`src\`"]
@@ -335,6 +366,7 @@ graph TB
   LoupeLoupeC_path -.-> LoupeLoupeC_src.M_tools
   LoupeLoupeC_project -.-> LoupeLoupeC_src.M_tools
   LoupeLoupeC_record -.-> LoupeLoupeC_src.M_paths
+  LoupeLoupeC_source -.-> LoupeLoupeC_src.M_paths
   LoupeLoupeC_storyboard -.-> LoupeLoupeC_src.M_version
   LoupeLoupeC_update -.-> LoupeLoupeC_src.M_version
   LoupeLoupeC_window -.-> LoupeLoupeC_src.M_library

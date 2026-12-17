@@ -48,6 +48,9 @@ LoupeLoupe: {
   C_path: {
     label: "path"
   }
+  C_source: {
+    label: "source"
+  }
   C_storyboard: {
     label: "storyboard"
   }
@@ -99,6 +102,7 @@ LoupeLoupe.C_project -> LoupeLoupe.C_update
 LoupeLoupe.C_window -> LoupeLoupe.C_project
 LoupeLoupe.C_record -> LoupeLoupe.C_src
 LoupeLoupe.C_window -> LoupeLoupe.C_record
+LoupeLoupe.C_source -> LoupeLoupe.C_src
 LoupeLoupe.C_src -> LoupeLoupe.C_window
 LoupeLoupe.C_update -> LoupeLoupe.C_src
 LoupeLoupe.C_storyboard -> LoupeLoupe.C_window
@@ -112,6 +116,9 @@ LoupeLoupe: {
   }
   C_path: {
     label: "path"
+  }
+  C_source: {
+    label: "source"
   }
   C_storyboard: {
     label: "storyboard"
@@ -161,6 +168,7 @@ LoupeLoupe.C_engine -> LoupeLoupe.C_log
 LoupeLoupe.C_engine -> LoupeLoupe.C_src
 LoupeLoupe.C_path -> LoupeLoupe.C_engine
 LoupeLoupe.C_record -> LoupeLoupe.C_engine
+LoupeLoupe.C_source -> LoupeLoupe.C_engine
 LoupeLoupe.C_src -> LoupeLoupe.C_engine
 LoupeLoupe.C_tests -> LoupeLoupe.C_engine
 LoupeLoupe.C_window -> LoupeLoupe.C_engine
@@ -189,6 +197,8 @@ LoupeLoupe.C_window -> LoupeLoupe.C_project
 LoupeLoupe.C_record -> LoupeLoupe.C_src
 LoupeLoupe.C_tests -> LoupeLoupe.C_record
 LoupeLoupe.C_window -> LoupeLoupe.C_record
+LoupeLoupe.C_source -> LoupeLoupe.C_src
+LoupeLoupe.C_tests -> LoupeLoupe.C_source
 LoupeLoupe.C_src -> LoupeLoupe.C_window
 LoupeLoupe.C_storyboard -> LoupeLoupe.C_src
 LoupeLoupe.C_tests -> LoupeLoupe.C_src
@@ -280,6 +290,9 @@ LoupeLoupeC_path: {
 LoupeLoupeC_record: {
   label: "record"
 }
+LoupeLoupeC_source: {
+  label: "source"
+}
 LoupeLoupeC_src: {
   label: "src"
 }
@@ -316,6 +329,7 @@ LoupeLoupeC_editor -> LoupeLoupeC_engine.M_frames
 LoupeLoupeC_editor -> LoupeLoupeC_engine.M_path_curve
 LoupeLoupeC_path -> LoupeLoupeC_engine.M_frames
 LoupeLoupeC_record -> LoupeLoupeC_engine.M_autana
+LoupeLoupeC_source -> LoupeLoupeC_engine.M_pose
 LoupeLoupeC_src -> LoupeLoupeC_engine.M_autana
 LoupeLoupeC_src -> LoupeLoupeC_engine.M_frames
 LoupeLoupeC_window -> LoupeLoupeC_engine.M_engine_frame
@@ -499,6 +513,45 @@ LoupeLoupeC_window -> LoupeLoupeC_record.M_live_meter
 LoupeLoupeC_window -> LoupeLoupeC_record.M_stream_saver
 LoupeLoupeC_record.M_stream_saver -> LoupeLoupeC_engine
 LoupeLoupeC_record.M_stream_saver -> LoupeLoupeC_src
+`;case`c_source`:return`direction: down
+
+LoupeLoupeC_source: {
+  label: "source"
+
+  M_align: {
+    label: "align"
+  }
+  M_fbx_reader: {
+    label: "fbx_reader"
+  }
+  M_gltf_reader: {
+    label: "gltf_reader"
+  }
+  M_obj_reader: {
+    label: "obj_reader"
+  }
+  M_mesh_builder: {
+    label: "mesh_builder"
+  }
+  M_source_mesh: {
+    label: "source_mesh"
+  }
+}
+LoupeLoupeC_engine: {
+  label: "engine"
+}
+LoupeLoupeC_src: {
+  label: "src"
+}
+
+LoupeLoupeC_source.M_align -> LoupeLoupeC_source.M_source_mesh
+LoupeLoupeC_source.M_fbx_reader -> LoupeLoupeC_source.M_mesh_builder
+LoupeLoupeC_source.M_gltf_reader -> LoupeLoupeC_source.M_mesh_builder
+LoupeLoupeC_source.M_mesh_builder -> LoupeLoupeC_source.M_source_mesh
+LoupeLoupeC_source.M_obj_reader -> LoupeLoupeC_source.M_mesh_builder
+LoupeLoupeC_source.M_source_mesh -> LoupeLoupeC_source.M_mesh_builder
+LoupeLoupeC_source.M_source_mesh -> LoupeLoupeC_engine
+LoupeLoupeC_source.M_source_mesh -> LoupeLoupeC_src
 `;case`c_src`:return`direction: down
 
 LoupeLoupeC_board: {
@@ -521,6 +574,9 @@ LoupeLoupeC_project: {
 }
 LoupeLoupeC_record: {
   label: "record"
+}
+LoupeLoupeC_source: {
+  label: "source"
 }
 LoupeLoupeC_storyboard: {
   label: "storyboard"
@@ -574,6 +630,7 @@ LoupeLoupeC_packages -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_path -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_project -> LoupeLoupeC_src.M_tools
 LoupeLoupeC_record -> LoupeLoupeC_src.M_paths
+LoupeLoupeC_source -> LoupeLoupeC_src.M_paths
 LoupeLoupeC_storyboard -> LoupeLoupeC_src.M_version
 LoupeLoupeC_update -> LoupeLoupeC_src.M_version
 LoupeLoupeC_window -> LoupeLoupeC_src.M_library
