@@ -618,8 +618,6 @@ alignment() {
     return ok;
 }
 
-} // namespace
-
 // Dropping the geometry frees its memory and keeps the tables that name rows and objects.
 bool
 geometry_dropped(const fs::path& out) {
@@ -638,6 +636,8 @@ geometry_dropped(const fs::path& out) {
            && check(mesh->row_of.size() == rows && mesh->objects.size() == objects && !mesh->materials.empty(),
                     "rows, objects and materials stay");
 }
+
+} // namespace
 
 int
 main(int argc, char** argv) {

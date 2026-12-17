@@ -222,13 +222,17 @@ every_triangle(const GpuDevice& gpu) {
                 drawing->memory_bytes() >> 20U);
 }
 
-// A square facing the camera at distance 2, `side` wide at `x`, painted with `material`.
+// How wide each square of batches() is.
+constexpr float SQUARE = 0.4F;
+
+// The `index`th square in a row facing the camera at distance 2, painted with material `index`.
 void
-add_square(SourceMesh& mesh, float x, float side, uint32_t material) {
+add_square(SourceMesh& mesh, uint32_t index) {
+    const float x = -1.0F + (0.5F * static_cast<float>(index));
     const auto first = static_cast<uint32_t>(mesh.vertices.size());
     const auto row = static_cast<uint32_t>(mesh.row_of.size());
     for (const auto& [u, v] : {std::pair{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}) {
-        mesh.vertices.push_back({.position = {.x = x + (u * side), .y = (0.5F - v) * side, .z = 2.0F},
+        mesh.vertices.push_back({.position = {.x = x + (u * SQUARE), .y = (0.5F - v) * SQUARE, .z = 2.0F},
                                  .normal = {.x = 0, .y = 0, .z = -1},
                                  .u = u,
                                  .v = v,
@@ -237,7 +241,7 @@ add_square(SourceMesh& mesh, float x, float side, uint32_t material) {
     mesh.ranges.push_back({.first_index = static_cast<uint32_t>(mesh.indices.size()),
                            .index_count = 6,
                            .object = static_cast<uint32_t>(mesh.objects.size()),
-                           .material = material});
+                           .material = index});
     for (const uint32_t at : {0U, 1U, 2U, 0U, 2U, 3U}) {
         mesh.indices.push_back(first + at);
     }
@@ -277,11 +281,11 @@ batches(const GpuDevice& gpu) {
     for (uint32_t i = 0; i < source.images.size(); i++) {
         source.mesh.images.push_back({.file = std::format("image{}.png", i), .bytes = {}});
         source.mesh.materials.push_back({.name = "painted", .base_colour = static_cast<int>(i)});
-        add_square(source.mesh, -1.0F + (0.5F * static_cast<float>(i)), 0.4F, i);
+        add_square(source.mesh, i);
     }
     size_t texels = 0;
     for (const std::optional<Texels>& image : source.images) {
-        texels += image->bytes.size();
+        texels += image ? image->bytes.size() : 0;
     }
     std::string why;
     const std::unique_ptr<MeshDrawing> drawing = MeshDrawing::make(gpu, std::move(source), &why);

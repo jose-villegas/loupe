@@ -168,22 +168,30 @@ struct ImageUpload {
     const GpuImage* image;
 };
 
+// Where each image of the next batch starts in its staging buffer, the
+// batch's first images that fit STAGING_BYTES, and in `bytes` its size; one
+// larger than a batch goes alone.
+std::vector<VkDeviceSize>
+batch_offsets(std::span<const ImageUpload> uploads, VkDeviceSize* bytes) {
+    std::vector<VkDeviceSize> offsets;
+    for (const ImageUpload& upload : uploads) {
+        const VkDeviceSize size = (upload.texels->bytes.size() + COPY_ALIGN - 1) / COPY_ALIGN * COPY_ALIGN;
+        if (!offsets.empty() && *bytes + size > STAGING_BYTES) {
+            break;
+        }
+        offsets.push_back(*bytes);
+        *bytes += size;
+    }
+    return offsets;
+}
+
 // Copies every image of `uploads` in batches of up to STAGING_BYTES, one submission and wait a batch,
 // so a file of hundreds of images waits a few times, holding little host memory; false when the device refused.
 bool
 upload_images(const GpuDevice& gpu, std::span<const ImageUpload> uploads) {
     for (size_t first = 0; first < uploads.size();) {
-        // Where each image of the batch starts in its staging buffer; one larger than a batch goes alone.
-        std::vector<VkDeviceSize> offsets;
         VkDeviceSize bytes = 0;
-        for (size_t i = first; i < uploads.size(); i++) {
-            const VkDeviceSize size = (uploads[i].texels->bytes.size() + COPY_ALIGN - 1) / COPY_ALIGN * COPY_ALIGN;
-            if (!offsets.empty() && bytes + size > STAGING_BYTES) {
-                break;
-            }
-            offsets.push_back(bytes);
-            bytes += size;
-        }
+        const std::vector<VkDeviceSize> offsets = batch_offsets(uploads.subspan(first), &bytes);
         const std::span<const ImageUpload> batch = uploads.subspan(first, offsets.size());
         const GpuBuffer staging(gpu, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
                                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
@@ -341,8 +349,6 @@ MeshDrawing::State::load_images(std::span<const std::optional<Texels>> sources) 
     std::vector<bool> colour(sources.size(), false);
     for (const SourceMaterial& material : mesh.materials) {
         if (material.base_colour != SourceMaterial::NO_IMAGE) {
-            // The reader keeps one picture image a mesh image.
-            assert(static_cast<size_t>(material.base_colour) < colour.size());
             colour.at(static_cast<size_t>(material.base_colour)) = true;
         }
     }
