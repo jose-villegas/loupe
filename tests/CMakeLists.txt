@@ -389,11 +389,14 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     on_packs(scene_fly)
     set_tests_properties(scene_fly PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
-# A source mesh opened, flown, picked and stood on another axis (stories/source/run.cmake).
+# A source mesh opened, flown, picked and stood on another axis; a scene
+# opened over a long read is water.apak from the packs fixture, built once for
+# every test that opens it (stories/source/run.cmake).
 if(LOUPE_STORYBOARD)
     add_test(NAME source_open
-             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DPACKS=${packs}"
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/source_open" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/source/run.cmake")
+    on_packs(source_open)
     set_tests_properties(source_open PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # autana's timeline fixture scrubbed, a key edited and saved, and a key set

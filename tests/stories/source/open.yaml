@@ -38,7 +38,7 @@
 - name: A scene opened while a long source is still read is the one that opens
   loupe.open: ${SLOW_PROJECT}
 - loupe.double_click: //Project/$$0/slow/long.obj
-- loupe.double_click: //Project/$$1/clips/clips.scene.toml
+- loupe.double_click: //Project/$$2/packs/water.apak
 - loupe.wait: {until: [{loupe.opening: ~, eq: false}], timeout_s: 120}
   check: [{loupe.screen: ~, eq: scene}, {loupe.refusal: ~, eq: ""}]
 - name: And a long source opened while a scene's pack is made

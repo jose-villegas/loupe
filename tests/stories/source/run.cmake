@@ -1,16 +1,19 @@
 # open.yaml run by loupe-storyboard (STORYBOARD) offscreen (offscreen.cmake), its output in OUT.
 #
-#   cmake -DSTORYBOARD=... -DOUT=... -P tests/stories/source/run.cmake
+#   cmake -DSTORYBOARD=... -DPACKS=... -DOUT=... -P tests/stories/source/run.cmake
+#
+# PACKS is the packs fixture's folder, whose water.apak opens with no pack to build.
 cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/../../offscreen.cmake")
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
-# A project of the clips scene and of a source with triangles enough that what
-# is opened next is asked for before they are read.
+# A project of a source with triangles enough that what is opened next is asked
+# for before they are read, of the clips scene, whose pack is made when it opens,
+# and of the packs fixture's ready ones.
 string(REPEAT "f 1 2 3\n" 2000000 rows)
 file(WRITE "${OUT}/slow/long.obj" "v 0 0 0\nv 1 0 0\nv 0 1 0\n${rows}")
 file(WRITE "${OUT}/slow/loupe.project.toml"
-     "name = \"slow\"\nroots = [\".\", \"${CMAKE_CURRENT_LIST_DIR}/../timeline/clips\"]\n")
+     "name = \"slow\"\nroots = [\".\", \"${CMAKE_CURRENT_LIST_DIR}/../timeline/clips\", \"${PACKS}\"]\n")
 execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/open.yaml" -o "${OUT}"
                         --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"
                 RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
