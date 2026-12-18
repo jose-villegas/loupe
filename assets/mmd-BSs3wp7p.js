@@ -352,8 +352,8 @@ graph TB
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   subgraph LoupeLoupeC_source["\`source\`"]
     LoupeLoupeC_source.M_texels@{ shape: rectangle, label: "texels" }
-    LoupeLoupeC_source.M_view_settings@{ shape: rectangle, label: "view_settings" }
     LoupeLoupeC_source.M_align@{ shape: rectangle, label: "align" }
+    LoupeLoupeC_source.M_view_settings@{ shape: rectangle, label: "view_settings" }
     LoupeLoupeC_source.M_fbx_reader@{ shape: rectangle, label: "fbx_reader" }
     LoupeLoupeC_source.M_gltf_reader@{ shape: rectangle, label: "gltf_reader" }
     LoupeLoupeC_source.M_obj_reader@{ shape: rectangle, label: "obj_reader" }
@@ -365,6 +365,7 @@ graph TB
   LoupeLoupeC_src@{ shape: rectangle, label: "src" }
   LoupeLoupeC_draw -.-> LoupeLoupeC_source.M_texels
   LoupeLoupeC_project -.-> LoupeLoupeC_source.M_source_mesh
+  LoupeLoupeC_window -.-> LoupeLoupeC_source.M_align
   LoupeLoupeC_window -.-> LoupeLoupeC_source.M_view_settings
   LoupeLoupeC_source.M_align -.-> LoupeLoupeC_source.M_source_mesh
   LoupeLoupeC_source.M_fbx_reader -.-> LoupeLoupeC_source.M_mesh_builder
@@ -491,6 +492,7 @@ graph TB
     LoupeLoupeC_window.M_asset_inspector@{ shape: rectangle, label: "asset_inspector" }
     LoupeLoupeC_window.M_background_job@{ shape: rectangle, label: "background_job" }
     LoupeLoupeC_window.M_board_link@{ shape: rectangle, label: "board_link" }
+    LoupeLoupeC_window.M_compare_view@{ shape: rectangle, label: "compare_view" }
     LoupeLoupeC_window.M_console@{ shape: rectangle, label: "console" }
     LoupeLoupeC_window.M_demo_project@{ shape: rectangle, label: "demo_project" }
     LoupeLoupeC_window.M_editor@{ shape: rectangle, label: "editor" }
@@ -530,6 +532,8 @@ graph TB
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_background_job
   LoupeLoupeC_window.M_board_link -.-> LoupeLoupeC_window.M_wide_pipe
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_board_link
+  LoupeLoupeC_window.M_compare_view -.-> LoupeLoupeC_window.M_panels
+  LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_compare_view
   LoupeLoupeC_window.M_console -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_console
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_demo_project

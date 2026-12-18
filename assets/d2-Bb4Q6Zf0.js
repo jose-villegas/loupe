@@ -587,11 +587,11 @@ LoupeLoupeC_source: {
   M_texels: {
     label: "texels"
   }
-  M_view_settings: {
-    label: "view_settings"
-  }
   M_align: {
     label: "align"
+  }
+  M_view_settings: {
+    label: "view_settings"
   }
   M_fbx_reader: {
     label: "fbx_reader"
@@ -621,6 +621,7 @@ LoupeLoupeC_src: {
 
 LoupeLoupeC_draw -> LoupeLoupeC_source.M_texels
 LoupeLoupeC_project -> LoupeLoupeC_source.M_source_mesh
+LoupeLoupeC_window -> LoupeLoupeC_source.M_align
 LoupeLoupeC_window -> LoupeLoupeC_source.M_view_settings
 LoupeLoupeC_source.M_align -> LoupeLoupeC_source.M_source_mesh
 LoupeLoupeC_source.M_fbx_reader -> LoupeLoupeC_source.M_mesh_builder
@@ -840,6 +841,9 @@ LoupeLoupeC_window: {
   M_board_link: {
     label: "board_link"
   }
+  M_compare_view: {
+    label: "compare_view"
+  }
   M_console: {
     label: "console"
   }
@@ -942,6 +946,8 @@ LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_asset_inspector
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_background_job
 LoupeLoupeC_window.M_board_link -> LoupeLoupeC_window.M_wide_pipe
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_board_link
+LoupeLoupeC_window.M_compare_view -> LoupeLoupeC_window.M_panels
+LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_compare_view
 LoupeLoupeC_window.M_console -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_console
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_demo_project
