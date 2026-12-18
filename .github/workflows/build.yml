@@ -1,6 +1,8 @@
 name: Build
 
-# Loupe builds and tests on Linux and Windows with MinGW. The nightly passes
+# Loupe builds and tests on Linux and Windows with MinGW; on Linux the build
+# under the sanitizers is a job of its own beside the plain one, each with its
+# own hour, and on Windows it follows the plain one. The nightly passes
 # the autana commit to test and redraws the doc pictures on Linux. Other runs
 # use the pin. Each run builds the downloads and renders every sample from them.
 # Pushing a v<version> tag publishes its release. Pushing to main or directly
@@ -39,6 +41,9 @@ jobs:
         include:
           - name: Linux
             runs-on: ubuntu-24.04
+          - name: Linux (sanitizers)
+            runs-on: ubuntu-24.04
+            sanitizers: true
           - name: Windows (MinGW)
             runs-on: windows-2025
     runs-on: ${{ matrix.runs-on }}
@@ -65,15 +70,16 @@ jobs:
         if: ${{ runner.os == 'Linux' }}
         run: tools/ci/install-linux-packages.sh
       - name: Build and test
+        if: ${{ !matrix.sanitizers }}
         run: cmake --workflow --preset default
       - name: What the scene recipe measured
-        if: ${{ always() && runner.os == 'Linux' }}
+        if: ${{ always() && runner.os == 'Linux' && !matrix.sanitizers }}
         run: cat build/default/tests/scene_fly/measured.txt || true
       - name: Redraw the doc pictures
-        if: ${{ runner.os == 'Linux' && inputs.autana-ref != '' }}
+        if: ${{ runner.os == 'Linux' && inputs.autana-ref != '' && !matrix.sanitizers }}
         run: cmake --build build/default --target doc_shots
       - name: Upload the doc pictures
-        if: ${{ runner.os == 'Linux' && inputs.autana-ref != '' }}
+        if: ${{ runner.os == 'Linux' && inputs.autana-ref != '' && !matrix.sanitizers }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: doc-shots
@@ -82,6 +88,7 @@ jobs:
       # Also run before a push that changes C++ or CMake (docs/development/Standards.md).
       # Its pack tool is found at run time, as the downloads' is.
       - name: Build and test under the sanitizers, the pack tool found at run time
+        if: ${{ matrix.sanitizers || runner.os == 'Windows' }}
         env:
           PUSH_TEST_GATE: "true"
         run: cmake --workflow --preset sanitize
@@ -102,6 +109,7 @@ jobs:
       # from it, and a .scene.toml (tools/ci/package_smoke.sh).
       # The release preset keeps the channel set here (src/version.hpp).
       - name: Build, test and pack the downloads
+        if: ${{ !matrix.sanitizers }}
         env:
           CHANNEL: ${{
             github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'Releases' ||
@@ -111,6 +119,7 @@ jobs:
           cmake --preset release -DLOUPE_CHANNEL="$CHANNEL"
           cmake --workflow --preset release
       - name: Every sample renders from the unpacked download with nothing on PATH, and a scene file with Python
+        if: ${{ !matrix.sanitizers }}
         run: |
           for archive in build/release/loupe-*.zip build/release/loupe-*.tar.gz; do
               [ ! -f "$archive" ] || tools/ci/package_smoke.sh "$archive" "$RUNNER_TEMP/smoke"
@@ -119,6 +128,7 @@ jobs:
         if: ${{ runner.os == 'Windows' }}
         run: tools/ci/installer_smoke.sh build/release/loupe-*-windows-setup.exe "$RUNNER_TEMP/installer"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !matrix.sanitizers }}
         with:
           name: loupe-${{ runner.os }}
           path: |
@@ -130,7 +140,7 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: renders-${{ matrix.runs-on }}
+          name: renders-${{ matrix.runs-on }}${{ matrix.sanitizers && '-sanitizers' || '' }}
           path: |
             build/*/tests/parity_*
             build/*/tests/doc_shots/shots
