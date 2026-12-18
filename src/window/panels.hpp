@@ -222,10 +222,10 @@ struct FrameRect {
     ImVec2 min, max;
 };
 
-// The frame at the largest whole zoom that fits, sampled nearest.
 // How many times its own size `texture` shows in `room`: a whole number, each
 // engine pixel a sharp square, or under one where it does not fit.
 float fit_zoom(const FrameTexture& texture, ImVec2 room);
+// The frame at the largest whole zoom that fits, sampled nearest.
 FrameRect draw_frame(const FrameTexture& texture);
 // `texture` at `zoom`, in the middle of `room` from the cursor on.
 FrameRect draw_frame(const FrameTexture& texture, float zoom, ImVec2 room);

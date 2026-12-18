@@ -88,8 +88,8 @@ browse(SDL_Window* window, Dialog dialog, const std::filesystem::path& at) {
         if (pending.showing) {
             return;
         }
-        if (pending.answer) {
-            pending.picked = Browsed{.dialog = dialog, .file = *std::exchange(pending.answer, std::nullopt)};
+        if (std::optional<std::filesystem::path> answer = std::exchange(pending.answer, std::nullopt)) {
+            pending.picked = Browsed{.dialog = dialog, .file = std::move(*answer)};
             return;
         }
         pending.showing = true;
