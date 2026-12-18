@@ -1,0 +1,9 @@
+bistro-beside-original.png: Loupe's window, the fitted Bistro demo scene beside
+the original BistroExterior.fbx.
+
+Amazon Lumberyard Bistro, exterior.
+Amazon Lumberyard, 2017. Open Research Content Archive (ORCA), NVIDIA:
+http://developer.nvidia.com/orca/amazon-lumberyard-bistro
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+Changes: rendered; the left half from autana's reduced and fitted copy.
