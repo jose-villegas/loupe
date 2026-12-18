@@ -1,0 +1,7 @@
+# A scene beside its source: docs/editor/Compare-with-Source.md.
+- name: The two props beside their source
+  loupe.open: ../source/props.scene.toml
+- loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Compare with source
+- loupe.wait: {until: [{loupe.compare: ~, eq: prop.obj}], timeout_s: 60}
+- loupe.screenshot: {out: compare.png, crop: Viewport}

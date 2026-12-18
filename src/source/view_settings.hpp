@@ -5,6 +5,8 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <stop_token>
 #include <string>
 
 #include "engine/pose.hpp"
@@ -33,5 +35,8 @@ mat4f_t upright(Up up);
 // Points each image of `mesh` that is not there at the file of its name, the
 // case ignored, under `folder`; how many it found.
 int locate_images(SourceMesh& mesh, const std::filesystem::path& folder);
+// read_source(), and the images it misses sought under `textures`, when one is named.
+std::optional<SourceMesh> read_located(const std::filesystem::path& file, const std::filesystem::path& textures,
+                                       std::string* why, const std::stop_token& stop = {});
 
 } // namespace loupe::source

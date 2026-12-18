@@ -88,4 +88,14 @@ bool contains(const Project& project, const std::filesystem::path& file);
 // scene's renderers; a file that does not parse links nothing.
 std::vector<Asset> scan(const Project& project);
 
+// A scene object that draws a mesh: its name, and the source its import was made from.
+struct DrawnMesh {
+    std::string object;
+    std::filesystem::path source;
+};
+
+// What `scene`'s mesh and skinned renderers draw, in the file's order, but
+// those whose import names no source; none for a file that does not parse.
+std::vector<DrawnMesh> drawn_meshes(const std::filesystem::path& scene);
+
 } // namespace loupe::project

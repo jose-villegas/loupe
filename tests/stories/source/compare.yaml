@@ -1,0 +1,33 @@
+# A scene beside its source and beside another file of it, in one window: the
+# reference follows the frame, stays off while comparing is stopped, and a
+# file that shares no names is refused. compare_view_test holds the skylines.
+- name: The two props
+  loupe.open: props.scene.toml
+  check: [{loupe.screen: ~, eq: scene}, {loupe.compare: ~, eq: ""}]
+- loupe.click: //Viewport/Compare
+- name: Beside the source its import names
+  loupe.click: //$FOCUSED/Compare with source
+- loupe.wait: {until: [{loupe.compare: ~, eq: prop.obj}], timeout_s: 60}
+  check: [{loupe.compare_parts: ~, eq: 2}, {loupe.compare_matched: ~, eq: 0}]
+- loupe.screenshot: {out: beside-source.png, crop: Viewport}
+- name: Both follow a flown camera
+  loupe.check: //Viewport/Free view
+- loupe.hold: {key: W, ticks: 30}
+- loupe.screenshot: {out: flown.png, crop: Viewport}
+- loupe.uncheck: //Viewport/Free view
+- name: A file that shares no names is refused, and the reference stays
+  loupe.pick: courtyard.gltf
+- loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Compare with...
+- loupe.wait: {until: [{loupe.compare_why: ~, match: 0 of 1 object names}], timeout_s: 60}
+  check: [{loupe.compare: ~, eq: prop.obj}, {loupe.compare_matched: ~, eq: 0}]
+- name: The same file picked by hand is placed by its names
+  loupe.pick: ../../../third_party/autana/launcher/demo/stress/prop.obj
+- loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Compare with...
+- loupe.wait: {until: [{loupe.compare_matched: ~, eq: 1}], timeout_s: 60}
+  check: [{loupe.compare_why: ~, eq: ""}]
+- loupe.click: //Viewport/Compare
+- name: Stopped, the frame has the panel again
+  loupe.click: //$FOCUSED/Stop comparing
+  check: [{loupe.compare: ~, eq: ""}]

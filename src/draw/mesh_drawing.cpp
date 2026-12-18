@@ -274,11 +274,13 @@ struct MeshDrawing::State {
     VkFramebuffer framebuffer = VK_NULL_HANDLE;
     bool drawn = false; // `triangles` holds a picture's
 
-    mat4f_t to_world = mat4f_identity();
+    std::vector<MeshPart> parts;
     bool tinted = false;
     std::optional<uint32_t> marked; // the object highlight() named
 
-    State(const GpuDevice& gpu, source::SourceMesh&& source) : device(gpu), mesh(std::move(source)) {}
+    State(const GpuDevice& gpu, source::SourceMesh&& source)
+        : device(gpu), mesh(std::move(source)),
+          parts{{.first_object = 0, .objects = static_cast<uint32_t>(mesh.objects.size())}} {}
 
     ~State();
     State(const State&) = delete;
@@ -295,6 +297,7 @@ struct MeshDrawing::State {
     void drop_targets();
     void write_tint_set() const;
     void record(VkCommandBuffer commands, const ViewCamera& camera) const;
+    void record(VkCommandBuffer commands, const ViewCamera& camera, const MeshPart& part) const;
 };
 
 MeshDrawing::State::~State() {
@@ -697,15 +700,24 @@ MeshDrawing::State::record(VkCommandBuffer commands, const ViewCamera& camera) c
     vkCmdBindIndexBuffer(commands, indices.handle, 0, VK_INDEX_TYPE_UINT32);
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 1, 1, &tint_set, 0, nullptr);
 
+    for (const MeshPart& part : parts) {
+        record(commands, camera, part);
+    }
+    vkCmdEndRenderPass(commands);
+}
+
+// One part's draws, inside the render pass.
+void
+MeshDrawing::State::record(VkCommandBuffer commands, const ViewCamera& camera, const MeshPart& part) const {
     Draw draw = {};
-    const mat4f_t to_clip = mat4f_mul(world_to_clip(camera), to_world);
+    const mat4f_t to_clip = mat4f_mul(world_to_clip(camera), part.to_world);
     for (size_t row = 0; row < 4; row++) {
         for (size_t column = 0; column < 4; column++) {
             draw.to_clip.at((column * 4) + row) = to_clip.m[row][column];
         }
     }
     // The light in the mesh's space: the placement's turn and mirror undone, its one scale divided out.
-    const auto along = [this](int column) {
+    const auto along = [&to_world = part.to_world](int column) {
         return vec3f_t{to_world.m[0][column], to_world.m[1][column], to_world.m[2][column]};
     };
     const vec3f_t light = vec3f_normalize(
@@ -713,6 +725,9 @@ MeshDrawing::State::record(VkCommandBuffer commands, const ViewCamera& camera) c
     draw.to_light = {light.x, light.y, light.z, 0.0F};
     constexpr VkShaderStageFlags BOTH = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     for (const SourceRange& range : mesh.ranges) {
+        if (range.object < part.first_object || range.object - part.first_object >= part.objects) {
+            continue;
+        }
         const SourceMaterial& material = mesh.materials.at(range.material);
         draw.colour = material.colour;
         draw.first_triangle = range.first_index / 3;
@@ -723,7 +738,6 @@ MeshDrawing::State::record(VkCommandBuffer commands, const ViewCamera& camera) c
                                 0, nullptr);
         vkCmdDrawIndexed(commands, range.index_count, 1, range.first_index, 0, 0);
     }
-    vkCmdEndRenderPass(commands);
 }
 
 std::unique_ptr<MeshDrawing>
@@ -744,8 +758,8 @@ MeshDrawing::MeshDrawing(std::unique_ptr<State> state) : state_(std::move(state)
 MeshDrawing::~MeshDrawing() = default;
 
 void
-MeshDrawing::place(const mat4f_t& to_world) {
-    state_->to_world = to_world;
+MeshDrawing::place(std::vector<MeshPart> parts) {
+    state_->parts = std::move(parts);
 }
 
 void

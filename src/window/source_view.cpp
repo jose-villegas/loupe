@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "engine/engine_frame.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "window/flow.hpp"
@@ -33,12 +34,10 @@ constexpr vec3f_t FIRST_LOOK = {.x = -0.55F, .y = -0.45F, .z = 1.0F};
 constexpr float FIRST_FILL = 0.95F;
 // The near plane, as a share of the box's diagonal: close enough to walk into any room of a town.
 constexpr float NEAR_SHARE = 1.0e-5F;
-// autana looks down +z, a source file's camera down -z (engine/engine_frame.hpp).
-constexpr mat4f_t MIRROR = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1, 0}, {0, 0, 0, 1}}};
 
 mat4f_t
 placement(const SourceView& shown) {
-    return mat4f_mul(MIRROR, source::upright(shown.settings.up));
+    return mat4f_mul(Z_MIRROR, source::upright(shown.settings.up));
 }
 
 // The whole mesh's box where the view stands it.
@@ -104,7 +103,9 @@ see_whole(SourceView& shown) {
     pose.rotation = quatf_looking(vec3f_normalize(FIRST_LOOK), {.x = 0.0F, .y = 1.0F, .z = 0.0F});
     pose.position = seeing_all(shown, pose.rotation);
     shown.fly = fly_motion_start(pose, observer_start_speed(box), OBSERVER_TUNING);
-    shown.view->drawing().place(placement(shown));
+    shown.view->drawing().place({{.first_object = 0,
+                                  .objects = static_cast<uint32_t>(shown.mesh().objects.size()),
+                                  .to_world = placement(shown)}});
     shown.changed = true;
 }
 
@@ -177,12 +178,9 @@ read_source_picture(
     const std::filesystem::path& file, // NOLINT(bugprone-easily-swappable-parameters): file, then folder
     const std::filesystem::path& textures, bool unpack, const std::stop_token& stop) {
     SourceRead read;
-    std::optional<SourceMesh> mesh = source::read_source(file, &read.why, stop);
+    std::optional<SourceMesh> mesh = source::read_located(file, textures, &read.why, stop);
     if (!mesh) {
         return read;
-    }
-    if (mesh->images_missing > 0 && !textures.empty()) {
-        (void)source::locate_images(*mesh, textures);
     }
     std::vector<std::optional<source::Texels>> images = source::read_images(*mesh, unpack, stop);
     read.picture = draw::SourcePicture{.mesh = std::move(*mesh), .images = std::move(images)};

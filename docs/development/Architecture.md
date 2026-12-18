@@ -46,6 +46,11 @@ Its two shaders are GLSL in `src/draw/shaders`, each kept
 with its compiled form: `tools/shaders/compile.py` writes it after an edit, and
 the `shaders_current` test holds the two together.
 
+`CompareView` in `src/window/compare_view.hpp` stands one beside the engine's
+frame. It takes the camera from `Frames::view_camera()` and each object's place
+from `Frames::world()`, so the two cannot drift apart, and draws again only when
+the engine has.
+
 ## A demo project refreshed
 
 A demo project opens by `refresh_demos()` in `src/project/demos.cpp`. The

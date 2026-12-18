@@ -193,6 +193,7 @@ add_library(loupe_window OBJECT
     src/window/frame_texture.cpp
     src/window/gpu.cpp
     src/window/mesh_view.cpp
+    src/window/compare_view.cpp
     src/window/observer.cpp
     src/window/packages_panel.cpp
     src/window/panels.cpp

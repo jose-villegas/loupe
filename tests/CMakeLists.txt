@@ -350,6 +350,14 @@ target_link_libraries(mesh_view_test PRIVATE loupe_core loupe_window)
 add_test(NAME mesh_view COMMAND "${CMAKE_COMMAND}" "-DTEST=$<TARGET_FILE:mesh_view_test>"
                                 "-DDATA=${CMAKE_CURRENT_BINARY_DIR}/mesh_view" -P "${CMAKE_CURRENT_SOURCE_DIR}/window_test.cmake")
 set_tests_properties(mesh_view PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+# A scene beside its own source and beside the original it was copied from: the skylines agree.
+add_executable(compare_view_test compare_view_test.cpp)
+target_link_libraries(compare_view_test PRIVATE loupe_core loupe_window)
+add_test(NAME compare_source
+         COMMAND "${CMAKE_COMMAND}" "-DTEST=$<TARGET_FILE:compare_view_test>" "-DDATA=${CMAKE_CURRENT_BINARY_DIR}/compare_view"
+                 "-DARGS=${CMAKE_CURRENT_SOURCE_DIR}/stories/source/props.scene.toml;${demo}/stress/prop.obj;${CMAKE_CURRENT_SOURCE_DIR}/stories/source/courtyard.gltf;${CMAKE_CURRENT_BINARY_DIR}/compare_view/last.bmp"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/window_test.cmake")
+set_tests_properties(compare_source PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 # The shaders' compiled form, kept beside them, is what they compile to.
 add_test(NAME shaders_current COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/shaders/compile.py" --check)
 set_tests_properties(shaders_current PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")

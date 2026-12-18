@@ -158,6 +158,8 @@ class Frames {
     // The world matrix of `object`'s parent (the scene root for a top-level
     // object); none when the scene holds no such object.
     std::optional<mat4f_t> parent_world(const std::string& object) const;
+    // The world matrix of `object` itself; none when the scene holds no such object.
+    std::optional<mat4f_t> world(const std::string& object) const;
     // The active camera as the shown frame drew it, its axes the frame's own on
     // a turned panel too; none without a camera.
     std::optional<ViewCamera> view_camera() const;

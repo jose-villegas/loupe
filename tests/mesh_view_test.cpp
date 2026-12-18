@@ -127,9 +127,18 @@ surfaces(Gpu& gpu, bool unpack) {
     view->drawing().highlight(std::nullopt);
     mat4f_t aside = mat4f_identity();
     aside.m[0][3] = 100.0F;
-    view->drawing().place(aside);
+    view->drawing().place({{.first_object = 0, .objects = 3, .to_world = aside}});
     if (tick(gpu, *view, CAMERA)) {
         check(!view->drawing().row_at(75, 60), "a mesh placed out of sight leaves the background");
+    }
+    // The red square twice, once a whole square to the right; the wall and the leaf in no part.
+    mat4f_t right = mat4f_identity();
+    right.m[0][3] = 1.0F;
+    view->drawing().place({{.first_object = 1, .objects = 1}, {.first_object = 1, .objects = 1, .to_world = right}});
+    if (const std::optional<Picture> twice = tick(gpu, *view, CAMERA)) {
+        is(*twice, 75, Channel::Red, "a part stands where it is placed");
+        is(*twice, 112, Channel::Red, "and again where another part places it");
+        check(!view->drawing().row_at(20, 60), "an object in no part is not drawn");
     }
 }
 

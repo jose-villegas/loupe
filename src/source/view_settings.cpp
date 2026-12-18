@@ -111,4 +111,14 @@ locate_images(SourceMesh& mesh, const fs::path& folder) {
     return found;
 }
 
+std::optional<SourceMesh>
+read_located(const std::filesystem::path& file, // NOLINT(bugprone-easily-swappable-parameters): file, then folder
+             const std::filesystem::path& textures, std::string* why, const std::stop_token& stop) {
+    std::optional<SourceMesh> mesh = read_source(file, why, stop);
+    if (mesh && mesh->images_missing > 0 && !textures.empty()) {
+        (void)locate_images(*mesh, textures);
+    }
+    return mesh;
+}
+
 } // namespace loupe::source

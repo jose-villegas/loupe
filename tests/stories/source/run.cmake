@@ -1,4 +1,4 @@
-# open.yaml run by loupe-storyboard (STORYBOARD) offscreen (offscreen.cmake), its output in OUT.
+# open.yaml and compare.yaml run by loupe-storyboard (STORYBOARD) offscreen (offscreen.cmake), its output in OUT.
 #
 #   cmake -DSTORYBOARD=... -DPACKS=... -DOUT=... -P tests/stories/source/run.cmake
 #
@@ -14,11 +14,13 @@ string(REPEAT "f 1 2 3\n" 2000000 rows)
 file(WRITE "${OUT}/slow/long.obj" "v 0 0 0\nv 1 0 0\nv 0 1 0\n${rows}")
 file(WRITE "${OUT}/slow/loupe.project.toml"
      "name = \"slow\"\nroots = [\".\", \"${CMAKE_CURRENT_LIST_DIR}/../timeline/clips\", \"${PACKS}\"]\n")
-execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/open.yaml" -o "${OUT}"
-                        --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"
-                RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
-message("${out}")
-if(NOT status EQUAL 0)
-    message(FATAL_ERROR "open.yaml: exit ${status}")
-endif()
-fail_on_validation("${out}")
+foreach(recipe open compare)
+    execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${recipe}.yaml" -o "${OUT}/${recipe}"
+                            --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"
+                    RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
+    message("${out}")
+    if(NOT status EQUAL 0)
+        message(FATAL_ERROR "${recipe}.yaml: exit ${status}")
+    endif()
+    fail_on_validation("${out}")
+endforeach()

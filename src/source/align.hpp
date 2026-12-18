@@ -20,6 +20,9 @@ struct Alignment {
     float worst_error = 0.0F; // the farthest a matched box's corner ends from its own, in the other's units
 };
 
+// `alignment` as a matrix: scale, then shift.
+mat4f_t to_matrix(const Alignment& alignment);
+
 // `name` as Blender's .fbx import shortens one over 63 bytes: its first 55, _
 // and 7 digits of its SHA-1. Blender 4's io_scene_fbx, import_fbx.py.
 std::string short_name(std::string_view name);

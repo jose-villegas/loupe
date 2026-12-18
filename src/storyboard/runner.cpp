@@ -36,6 +36,7 @@
 #include "storyboard/scroll_walk.hpp"
 #include "update/update.hpp"
 #include "version.hpp"
+#include "window/files.hpp"
 
 namespace loupe::storyboard {
 
@@ -56,6 +57,7 @@ constexpr const char CLIPBOARD[] = "loupe.clipboard";
 // About on the copy whose settings folder it names, as a main build would show it.
 constexpr const char UPDATE_COPY[] = "loupe.update_copy";
 constexpr const char SEND[] = "loupe.send";
+constexpr const char PICK[] = "loupe.pick";
 constexpr const char KEEP[] = "loupe.keep";
 constexpr const char HOLD[] = "loupe.hold";
 constexpr const char DRAG[] = "loupe.drag";
@@ -490,6 +492,7 @@ Runner::run_step(ImGuiTestContext* ctx, const std::string& key, const nlohmann::
         Step{.key = WAIT, .run = &Runner::wait},
         Step{.key = AUTANA, .run = &Runner::autana},
         Step{.key = SEND, .run = &Runner::send},
+        Step{.key = PICK, .run = &Runner::pick},
         Step{.key = CLIPBOARD, .run = &Runner::clipboard},
         Step{.key = HOLD, .run = &Runner::hold},
         Step{.key = DRAG, .run = &Runner::drag},
@@ -700,6 +703,16 @@ Runner::update_copy(ImGuiTestContext* ctx, const nlohmann::json& value, std::str
     }
     *why = request(ctx, update::Copy{.id = STORY_BUILD, .exe = {}, .config = config});
     return why->empty();
+}
+
+bool
+Runner::pick(ImGuiTestContext* /*ctx*/, const nlohmann::json& value, std::string* why) {
+    if (!value.is_string() || value.get<std::string>().empty()) {
+        *why = "loupe.pick takes the file or folder the next dialog is answered with";
+        return false;
+    }
+    window::answer_next((recipe_.path.parent_path() / from_utf8(value.get<std::string>())).lexically_normal());
+    return true;
 }
 
 bool
