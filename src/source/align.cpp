@@ -158,4 +158,10 @@ align_by_name(const Versions& versions, std::string* why) {
                      .worst_error = mathf_sqrt(static_cast<float>(worst))};
 }
 
+mat4f_t
+to_matrix(const Alignment& alignment) {
+    const float s = alignment.scale;
+    return mat4f_from_trs(alignment.shift, quatf_identity(), {s, s, s});
+}
+
 } // namespace loupe::source

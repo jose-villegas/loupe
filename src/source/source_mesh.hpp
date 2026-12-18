@@ -81,6 +81,10 @@ bool reads(const std::filesystem::path& file);
 // rows, objects and materials: for when a GPU holds the rest.
 void drop_geometry(SourceMesh& mesh);
 
+// `from` behind `to`: its indices, rows, objects, materials and images moved
+// past those already there.
+void append(SourceMesh& to, SourceMesh from);
+
 // `file` in its own units (a .fbx in metres), right-handed, +Y up. None, with
 // `why` set, when it does not read, holds no triangle, or `stop` was asked.
 std::optional<SourceMesh> read_source(const std::filesystem::path& file, std::string* why,

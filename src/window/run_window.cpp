@@ -591,14 +591,15 @@ draw_wait(Shown& shown, const std::optional<window::BoardLink::Status>& status) 
     return line.phase;
 }
 
-// The viewport: the handle picker, the frame, and over it the observer's
-// steering or the editor's handles. True when the observer moved. `compare`
-// says how long a reference has been read for, and takes what its menu asked.
+// How long a reference has been read for, and what the Compare menu asked.
 struct CompareBar {
     std::optional<double> reading;
     window::CompareAsk ask = window::CompareAsk::None;
 };
 
+// The viewport: the handle picker, the frame, and over it the observer's
+// steering or the editor's handles. True when the observer moved. `compare`
+// says how long a reference has been read for, and takes what its menu asked.
 bool
 draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare) {
     if (draw_wait(shown, status) != window::Waiting::Shown) {
@@ -815,10 +816,10 @@ class Window {
     bool draw_debugger_panel(const std::optional<window::BoardLink::Status>& status, Asked& asked);
     // The viewport: the shown frame, its wait, or what to open; true when the observer moved.
     bool draw_viewport_panel(const std::optional<window::BoardLink::Status>& status);
-    // The Viewport with no scene: the refusal, what kept a demo project from
-    // its refresh, or a hint, each with the buttons that mend it.
     // The scene or source being opened, how long it has taken, and Cancel.
     void draw_opening(const std::filesystem::path& scene);
+    // The Viewport with no scene: the refusal, what kept a demo project from
+    // its refresh, or a hint, each with the buttons that mend it.
     void draw_refusal();
     // The Outliner, the Project panel and the Inspector, one selection across
     // them; `object_before` is the object selected before this tick's panels.

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "engine/engine_frame.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "window/flow.hpp"
@@ -36,7 +37,7 @@ constexpr float NEAR_SHARE = 1.0e-5F;
 
 mat4f_t
 placement(const SourceView& shown) {
-    return mat4f_mul(draw::SOURCE_MIRROR, source::upright(shown.settings.up));
+    return mat4f_mul(Z_MIRROR, source::upright(shown.settings.up));
 }
 
 // The whole mesh's box where the view stands it.
@@ -177,12 +178,9 @@ read_source_picture(
     const std::filesystem::path& file, // NOLINT(bugprone-easily-swappable-parameters): file, then folder
     const std::filesystem::path& textures, bool unpack, const std::stop_token& stop) {
     SourceRead read;
-    std::optional<SourceMesh> mesh = source::read_source(file, &read.why, stop);
+    std::optional<SourceMesh> mesh = source::read_located(file, textures, &read.why, stop);
     if (!mesh) {
         return read;
-    }
-    if (mesh->images_missing > 0 && !textures.empty()) {
-        (void)source::locate_images(*mesh, textures);
     }
     std::vector<std::optional<source::Texels>> images = source::read_images(*mesh, unpack, stop);
     read.picture = draw::SourcePicture{.mesh = std::move(*mesh), .images = std::move(images)};

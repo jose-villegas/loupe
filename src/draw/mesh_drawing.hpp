@@ -24,9 +24,6 @@ struct SourcePicture {
     std::vector<std::optional<source::Texels>> images; // one a mesh image; none draws as plain colour
 };
 
-// From a source file's axes, its camera looking down -z, to the engine's, down +z (engine/engine_frame.hpp).
-inline constexpr mat4f_t SOURCE_MIRROR = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1, 0}, {0, 0, 0, 1}}};
-
 // A run of a mesh's objects, and where it stands in the camera's world: a
 // turn, a mirror, one scale and a shift.
 struct MeshPart {

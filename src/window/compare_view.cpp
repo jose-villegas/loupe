@@ -8,9 +8,11 @@
 #include <map>
 #include <utility>
 
+#include "engine/engine_frame.hpp"
 #include "imgui.h"
 #include "paths.hpp"
 #include "project/project.hpp"
+#include "source/align.hpp"
 #include "source/view_settings.hpp"
 #include "window/flow.hpp"
 
@@ -25,64 +27,6 @@ using source::SourceMesh;
 constexpr const char COMPARE[] = "Compare";
 constexpr const char COMPARE_MENU[] = "compare";
 
-// `from` behind `to`, its own indices moved past those there.
-void
-append(SourceMesh& to, SourceMesh from) {
-    const auto vertices = static_cast<uint32_t>(to.vertices.size());
-    const auto indices = static_cast<uint32_t>(to.indices.size());
-    const auto rows = static_cast<uint32_t>(to.row_of.size());
-    const auto objects = static_cast<uint32_t>(to.objects.size());
-    const auto materials = static_cast<uint32_t>(to.materials.size());
-    const auto images = static_cast<int>(to.images.size());
-    std::ranges::for_each(from.indices, [vertices](uint32_t& index) { index += vertices; });
-    std::ranges::for_each(from.row_of, [rows](uint32_t& row) { row += rows; });
-    for (source::SourceRange& range : from.ranges) {
-        range.first_index += indices;
-        range.object += objects;
-        range.material += materials;
-    }
-    for (source::SourceObject& object : from.objects) {
-        object.first_row += rows;
-    }
-    for (source::SourceMaterial& material : from.materials) {
-        for (int* const image : {&material.base_colour, &material.opacity}) {
-            *image += *image == source::SourceMaterial::NO_IMAGE ? 0 : images;
-        }
-    }
-    const auto move_behind = [](auto& all, auto& more) {
-        all.insert(all.end(), std::make_move_iterator(more.begin()), std::make_move_iterator(more.end()));
-    };
-    move_behind(to.vertices, from.vertices);
-    move_behind(to.indices, from.indices);
-    move_behind(to.row_of, from.row_of);
-    move_behind(to.ranges, from.ranges);
-    move_behind(to.objects, from.objects);
-    move_behind(to.materials, from.materials);
-    move_behind(to.images, from.images);
-    to.images_missing += from.images_missing;
-}
-
-// `file` whole, its images sought where the viewer last said they are.
-std::optional<SourceMesh>
-read_located(const fs::path& file, const fs::path& config, std::string* why, const std::stop_token& stop) {
-    std::optional<SourceMesh> mesh = source::read_source(file, why, stop);
-    if (!mesh) {
-        return std::nullopt;
-    }
-    const fs::path textures = source::view_settings(config, file).textures;
-    if (mesh->images_missing > 0 && !textures.empty()) {
-        (void)source::locate_images(*mesh, textures);
-    }
-    return mesh;
-}
-
-mat4f_t
-matrix_of(const Alignment& alignment) {
-    const float s = alignment.scale;
-    const vec3f_t& at = alignment.shift;
-    return {{{s, 0, 0, at.x}, {0, s, 0, at.y}, {0, 0, s, at.z}, {0, 0, 0, 1}}};
-}
-
 // The scene's own sources, each read once, and a part for every object that draws one.
 bool
 read_sources(const ReferenceAsk& ask, const std::vector<project::DrawnMesh>& drawn, SourceMesh& all,
@@ -91,15 +35,16 @@ read_sources(const ReferenceAsk& ask, const std::vector<project::DrawnMesh>& dra
     for (const project::DrawnMesh& each : drawn) {
         auto found = sources.find(each.source);
         if (found == sources.end()) {
-            std::optional<SourceMesh> mesh = read_located(each.source, ask.config, &read.why, stop);
+            std::optional<SourceMesh> mesh = source::read_located(
+                each.source, source::view_settings(ask.config, each.source).textures, &read.why, stop);
             if (!mesh) {
                 return false;
             }
             const ReferencePart whole = {.object = {},
                                          .first_object = static_cast<uint32_t>(all.objects.size()),
                                          .objects = static_cast<uint32_t>(mesh->objects.size()),
-                                         .to_object = draw::SOURCE_MIRROR};
-            append(all, std::move(*mesh));
+                                         .to_object = Z_MIRROR};
+            source::append(all, std::move(*mesh));
             found = sources.emplace(each.source, whole).first;
         }
         read.parts.push_back(found->second);
@@ -114,7 +59,8 @@ read_sources(const ReferenceAsk& ask, const std::vector<project::DrawnMesh>& dra
 bool
 read_other(const ReferenceAsk& ask, const std::vector<project::DrawnMesh>& drawn, SourceMesh& all, ReferenceRead& read,
            const std::stop_token& stop) {
-    std::optional<SourceMesh> other = read_located(ask.other, ask.config, &read.why, stop);
+    std::optional<SourceMesh> other =
+        source::read_located(ask.other, source::view_settings(ask.config, ask.other).textures, &read.why, stop);
     if (!other) {
         return false;
     }
@@ -141,21 +87,12 @@ read_other(const ReferenceAsk& ask, const std::vector<project::DrawnMesh>& drawn
             read.parts.push_back({.object = each.object,
                                   .first_object = 0,
                                   .objects = static_cast<uint32_t>(other->objects.size()),
-                                  .to_object = mat4f_mul(draw::SOURCE_MIRROR, matrix_of(*read.alignment))});
+                                  .to_object = mat4f_mul(Z_MIRROR, source::to_matrix(*read.alignment))});
         }
     }
     read.name = utf8(ask.other.filename());
     all = std::move(*other);
     return true;
-}
-
-// How many times its own size a frame shows in `room`: a whole number, each
-// engine pixel a sharp square, or under one where it does not fit.
-float
-zoom_in(const FrameTexture& board, ImVec2 room) {
-    const float fits =
-        std::min(room.x / static_cast<float>(board.width()), room.y / static_cast<float>(board.height()));
-    return fits >= 1.0F ? std::floor(fits) : std::max(fits, 0.01F);
 }
 
 void
@@ -271,7 +208,7 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
     const float half = std::max(1.0F, (whole.x - gap) / 2.0F);
     caption("What the board draws");
     const ImVec2 room = {half, std::max(1.0F, ImGui::GetContentRegionAvail().y)};
-    const float zoom = zoom_in(board, room);
+    const float zoom = fit_zoom(board, room);
     const float top = ImGui::GetCursorPosY();
     const FrameRect rect = draw_frame(board, zoom, room);
 

@@ -276,6 +276,42 @@ drop_geometry(SourceMesh& mesh) {
     }
 }
 
+void
+append(SourceMesh& to, SourceMesh from) {
+    const auto vertices = static_cast<uint32_t>(to.vertices.size());
+    const auto indices = static_cast<uint32_t>(to.indices.size());
+    const auto rows = static_cast<uint32_t>(to.row_of.size());
+    const auto objects = static_cast<uint32_t>(to.objects.size());
+    const auto materials = static_cast<uint32_t>(to.materials.size());
+    const auto images = static_cast<int>(to.images.size());
+    std::ranges::for_each(from.indices, [vertices](uint32_t& index) { index += vertices; });
+    std::ranges::for_each(from.row_of, [rows](uint32_t& row) { row += rows; });
+    for (SourceRange& range : from.ranges) {
+        range.first_index += indices;
+        range.object += objects;
+        range.material += materials;
+    }
+    for (SourceObject& object : from.objects) {
+        object.first_row += rows;
+    }
+    for (SourceMaterial& material : from.materials) {
+        for (int* const image : {&material.base_colour, &material.opacity}) {
+            *image += *image == SourceMaterial::NO_IMAGE ? 0 : images;
+        }
+    }
+    const auto move_behind = [](auto& all, auto& more) {
+        all.insert(all.end(), std::make_move_iterator(more.begin()), std::make_move_iterator(more.end()));
+    };
+    move_behind(to.vertices, from.vertices);
+    move_behind(to.indices, from.indices);
+    move_behind(to.row_of, from.row_of);
+    move_behind(to.ranges, from.ranges);
+    move_behind(to.objects, from.objects);
+    move_behind(to.materials, from.materials);
+    move_behind(to.images, from.images);
+    to.images_missing += from.images_missing;
+}
+
 std::optional<SourceMesh>
 read_source(const fs::path& file, std::string* why, const std::stop_token& stop) {
     const Format* const format = format_of(file);

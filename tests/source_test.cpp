@@ -615,6 +615,50 @@ alignment() {
     std::vector<SourceObject> moved = reduced;
     moved[1].box = box("", {300, 0, 0}, 5).box;
     refused(moved, "do not line up", "the same names elsewhere are refused");
+
+    const Alignment placing{.scale = SCALE, .shift = shift};
+    const mat4f_t matrix = to_matrix(placing);
+    const vec3f_t point{3.0F, -7.0F, 11.0F};
+    ok =
+        check(vec3f_length(vec3f_sub(mat4f_apply(&matrix, point), vec3f_add(vec3f_scale(point, SCALE), shift))) < 1e-4F,
+              "the alignment's matrix scales, then shifts")
+        && ok;
+    return ok;
+}
+
+// One mesh behind another: what the second's indices, rows, objects,
+// materials and images name stays its own.
+bool
+appended() {
+    const auto one_triangle = [](const char* name, int image) {
+        SourceMesh mesh;
+        mesh.vertices.resize(3);
+        mesh.indices = {0, 1, 2};
+        mesh.row_of = {0};
+        mesh.ranges = {{.first_index = 0, .index_count = 3, .object = 0, .material = 0}};
+        mesh.objects = {{.name = name, .first_row = 0, .rows = 1}};
+        SourceMaterial material;
+        material.base_colour = image;
+        mesh.materials = {material};
+        mesh.images.resize(image == SourceMaterial::NO_IMAGE ? 0 : 1);
+        return mesh;
+    };
+    SourceMesh all = one_triangle("first", 0);
+    append(all, one_triangle("second", 0));
+    append(all, one_triangle("plain", SourceMaterial::NO_IMAGE));
+    const SourceRange& second = all.ranges.at(1);
+    bool ok = check(all.vertices.size() == 9 && all.indices.at(3) == 3 && all.indices.at(8) == 8,
+                    "the second's indices name its own vertices");
+    ok = check(second.first_index == 3 && second.object == 1 && second.material == 1,
+               "its range names its own object and material")
+         && ok;
+    ok = check(all.row_of.at(1) == 1 && all.objects.at(1).first_row == 1 && all.objects.at(1).name == "second",
+               "its object keeps its name and its own row")
+         && ok;
+    ok =
+        check(all.materials.at(1).base_colour == 1 && all.images.size() == 2, "its material names its own image") && ok;
+    ok = check(all.materials.at(2).base_colour == SourceMaterial::NO_IMAGE, "a material with no image still has none")
+         && ok;
     return ok;
 }
 
@@ -654,6 +698,7 @@ main(int argc, char** argv) {
     ok = refusals(*out) && ok;
     ok = nothing_lost() && ok;
     ok = alignment() && ok;
+    ok = appended() && ok;
     ok = geometry_dropped(*out) && ok;
     return ok ? 0 : 1;
 }

@@ -4,6 +4,7 @@
 #include <array>
 #include <cfloat>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -25,6 +26,8 @@ namespace {
 
 // The scrubber's least width beside the step buttons; narrower, it takes a line of its own.
 constexpr float SCRUBBER_MIN_FONTS = 8.0F;
+// The least a frame shrinks to, however little room it has.
+constexpr float SMALLEST_ZOOM = 0.01F;
 // The view picker's label.
 constexpr const char VIEW[] = "view";
 
@@ -565,12 +568,17 @@ draw_waiting(const WaitLine& line) {
     ImGui::TextWrapped("%s", text.c_str());
 }
 
+float
+fit_zoom(const FrameTexture& texture, ImVec2 room) {
+    const float fits =
+        std::min(room.x / static_cast<float>(texture.width()), room.y / static_cast<float>(texture.height()));
+    return fits >= 1.0F ? std::floor(fits) : std::max(fits, SMALLEST_ZOOM);
+}
+
 FrameRect
 draw_frame(const FrameTexture& texture) {
     const ImVec2 room = ImGui::GetContentRegionAvail();
-    const int zoom =
-        std::max(1, std::min(static_cast<int>(room.x) / texture.width(), static_cast<int>(room.y) / texture.height()));
-    return draw_frame(texture, static_cast<float>(zoom), room);
+    return draw_frame(texture, std::max(1.0F, fit_zoom(texture, room)), room);
 }
 
 FrameRect
