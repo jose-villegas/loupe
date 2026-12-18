@@ -817,6 +817,8 @@ class Window {
     bool draw_viewport_panel(const std::optional<window::BoardLink::Status>& status);
     // The Viewport with no scene: the refusal, what kept a demo project from
     // its refresh, or a hint, each with the buttons that mend it.
+    // The scene or source being opened, how long it has taken, and Cancel.
+    void draw_opening(const std::filesystem::path& scene);
     void draw_refusal();
     // The Outliner, the Project panel and the Inspector, one selection across
     // them; `object_before` is the object selected before this tick's panels.
@@ -1272,20 +1274,25 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
         } else if (source_) {
             source_ask_ = window::draw_source(*source_);
         } else if (opening_) {
-            const std::string name = utf8(opening_->options.scene.filename());
-            window::hint((source_job_.running() && !source_job_.cancelled()
-                              ? std::format("Reading {}... {:.0f} s", name, source_job_.elapsed_s())
-                              : std::format("Building {}'s pack... {:.0f} s", name, open_job_.elapsed_s()))
-                             .c_str());
-            if (ImGui::Button("Cancel")) {
-                stop_opening();
-            }
+            draw_opening(opening_->options.scene);
         } else {
             draw_refusal();
         }
     }
     ImGui::End();
     return moved;
+}
+
+void
+Window::draw_opening(const std::filesystem::path& scene) {
+    const std::string name = utf8(scene.filename());
+    window::hint((source_job_.running() && !source_job_.cancelled()
+                      ? std::format("Reading {}... {:.0f} s", name, source_job_.elapsed_s())
+                      : std::format("Building {}'s pack... {:.0f} s", name, open_job_.elapsed_s()))
+                     .c_str());
+    if (ImGui::Button("Cancel")) {
+        stop_opening();
+    }
 }
 
 void
