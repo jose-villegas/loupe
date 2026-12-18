@@ -438,6 +438,10 @@ if(LOUPE_STORYBOARD)
     add_executable(recipe_test recipe_test.cpp)
     target_link_libraries(recipe_test PRIVATE loupe_core loupe_recipe)
     add_test(NAME recipe COMMAND recipe_test)
+    # A recipe's scroll down a panel to a row ends, at 1.5x too (storyboard/scroll_walk.hpp).
+    add_executable(scroll_walk_test scroll_walk_test.cpp)
+    target_link_libraries(scroll_walk_test PRIVATE loupe_core)
+    add_test(NAME scroll_walk COMMAND scroll_walk_test)
 endif()
 
 # A build's id, and the uninstaller that marks an installed copy (cmake/package.cmake).

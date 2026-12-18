@@ -33,6 +33,7 @@
 #include "process.hpp"
 #include "project/import_read.hpp"
 #include "storyboard/check.hpp"
+#include "storyboard/scroll_walk.hpp"
 #include "update/update.hpp"
 #include "version.hpp"
 
@@ -196,13 +197,24 @@ scroll_to_item(ImGuiTestContext* ctx, const std::string& ref) {
         return;
     }
     ctx->ScrollToTop(panel->ID);
-    // The target rises a page each step whatever the panel's rounded scroll
-    // does, so the loop ends at the panel's foot even where a step moves less than a pixel.
-    const float page = std::max(1.0F, panel->InnerRect.GetHeight() * PAGE_SCROLLED);
-    for (float y = 0.0F; !ctx->IsError() && !ctx->ItemExists(ref.c_str()) && y < panel->ScrollMax.y;) {
-        y = std::min(y + page, panel->ScrollMax.y);
-        ctx->ScrollToY(panel->ID, y);
-    }
+
+    struct Steps {
+        ImGuiTestContext* ctx;
+        const std::string& ref;
+        ImGuiID id;
+
+        bool
+        found() const {
+            return ctx->IsError() || ctx->ItemExists(ref.c_str());
+        }
+
+        void
+        scroll_to(float target) const {
+            ctx->ScrollToY(id, target);
+        }
+    } steps{.ctx = ctx, .ref = ref, .id = panel->ID};
+
+    walk_down(steps, Reach{.foot = panel->ScrollMax.y, .page = panel->InnerRect.GetHeight() * PAGE_SCROLLED});
 }
 
 // The item a click, check or uncheck names; empty, with `why` set, for none
