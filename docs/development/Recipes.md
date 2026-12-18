@@ -142,8 +142,12 @@ times WANTED's largest of its own. A value not known yet fails every check.
 `tests/stories/scene/run.cmake` runs `fly.yaml` on every `.scene.toml` in
 the pinned autana's `launcher/demo`, and `project.yaml` on the first, offscreen
 as the doc pictures are. ctest's `scene_fly` runs it, so a pin move runs it on
-every scene that autana ships. It writes a line per run of what it measured
-to `OUT/measured.txt`:
+every scene that autana ships. The reference scenes the draw times are
+compared with fly first and again last, the second time in reverse order, and
+each ratio is over the mean of their two flights: the reference's draw time at
+the middle of the run, so a runner's steady drift cancels out for the
+references, and for a scene the more the nearer the middle it flies. It writes the runner's CPU and a line per run of what
+it measured to `OUT/measured.txt`:
 
 ```bash
 cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -DOUT=build/scene_fly -P tests/stories/scene/run.cmake

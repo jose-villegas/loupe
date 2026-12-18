@@ -3,8 +3,8 @@
 # (offscreen.cmake): fly.yaml on each file, project.yaml on the first from
 # the demo project's Project panel, and open_ticks.yaml on water. Each run's output goes in
 # OUT/<recipe>-<scene>.log, and a line per scene of what it measured in
-# OUT/measured.txt with each scene's draw_ms ratio; it fails when any run
-# failed or a ratio is over its ceiling, after running them all.
+# OUT/measured.txt with each scene's draw_ms ratio, and the runner's CPU; it
+# fails when any run failed or a ratio is over its ceiling, after running them all.
 #
 #   cmake -DSTORYBOARD=... -DAUTANA=third_party/autana -DOUT=... -P tests/stories/scene/run.cmake
 cmake_minimum_required(VERSION 3.25)
@@ -30,13 +30,19 @@ set(DRAG_PX 100)
 # runner's speed cancels out there, while fps is capped by the present's pace
 # and swings with the runner. Every scene's reference is REFERENCE, whose own
 # is REFERENCE_OF_REFERENCE, the pair of heavy scenes whose ratios spread
-# least. Pegged from 5 CI runs on Linux with lavapipe, the one place it runs:
+# least. The references fly first and again last, the second time in reverse
+# order, and each ratio is over the mean of their two flights: the reference's
+# draw time at the middle of the run, so a runner that drifts steadily during
+# the run cancels out for the two references, and for a scene the more the
+# nearer the middle it flies. Pegged from 5 CI runs on Linux with lavapipe, the one place it runs:
 # the worst first_frame_s times 1.5 (from 6 earlier runs), and the most
 # draw_ms ratio times 1.05, the most that still fails a scene drawn 20% slower
 # in every one of the 5. Every scene slowing alike leaves the ratios as they
 # were: only MIN_FPS would see that. Building the pack is autana's build_pack.py, measured
 # (pack_s) but not held. A scene with no row is run and measured, then fails:
-# add its row from the measured.txt CI prints.
+# add its row from the measured.txt CI prints. The pegs are the single-flight
+# ratios', kept on purpose when the references began flying twice: the means
+# only take out drift, so the ceilings stay as loose as they were.
 set(CEILINGS
     "bistro 1.85 0.906"
     "butterfly 0.79 0.726"
@@ -70,14 +76,29 @@ foreach(row IN LISTS CEILINGS)
 endforeach()
 
 set(failed "")
-file(WRITE "${OUT}/measured.txt" "recipe scene PACK_S FIRST_FRAME FPS DRAW_MS MOVED_DIAG TURNED_RAD\n")
-# Runs RECIPE on SCENE (its path under launcher/demo), given as the recipe takes it.
+# The CPU the runner drew on: draw_ms ratios differ from one CPU to another.
+set(cpu "unknown")
+find_program(LSCPU lscpu)
+if(LSCPU)
+    execute_process(COMMAND "${LSCPU}" OUTPUT_VARIABLE described ERROR_QUIET)
+    if(described MATCHES "Model name: *([^\n]+)")
+        set(cpu "${CMAKE_MATCH_1}")
+    endif()
+endif()
+message("cpu: ${cpu}")
+file(WRITE "${OUT}/measured.txt" "cpu ${cpu}\nrecipe scene PACK_S FIRST_FRAME FPS DRAW_MS MOVED_DIAG TURNED_RAD\n")
+# Runs RECIPE on SCENE (its path under launcher/demo), given as the recipe takes
+# it; an optional fourth argument names a second run of the same scene.
 function(run recipe scene given)
-    get_filename_component(name "${scene}" NAME_WE)
+    get_filename_component(scene_name "${scene}" NAME_WE)
+    set(name "${scene_name}")
+    if(ARGC GREATER 3)
+        set(name "${scene_name}-${ARGV3}")
+    endif()
     # Ungated with no row, so a scene with none is still measured.
     set(first_frame_s 1e9)
-    if(DEFINED first_frame_s_${name})
-        set(first_frame_s "${first_frame_s_${name}}")
+    if(DEFINED first_frame_s_${scene_name})
+        set(first_frame_s "${first_frame_s_${scene_name}}")
     endif()
     set(log "${OUT}/${recipe}-${name}.log")
     execute_process(
@@ -100,21 +121,39 @@ function(run recipe scene given)
         endif()
     endforeach()
     file(APPEND "${OUT}/measured.txt" "${row}\n")
-    if(NOT DEFINED ceiling_${name})
+    if(NOT DEFINED ceiling_${scene_name})
         message("${row}: FAILED: no row in CEILINGS; add one from measured.txt")
-        list(APPEND failed "${recipe} ${scene}")
+        list(APPEND failed "${recipe} ${name}")
     elseif(status EQUAL 0 AND NOT out MATCHES "Validation Error")
         message("${row}: passed")
     else()
         string(REGEX MATCH "loupe-storyboard: [^\n]*: [^\n]*: [^0-9][^\n]*" why "${out}")
         message("${row}: FAILED (exit ${status}) ${why}; see ${log}")
-        list(APPEND failed "${recipe} ${scene}")
+        list(APPEND failed "${recipe} ${name}")
     endif()
     set(failed "${failed}" PARENT_SCOPE)
 endfunction()
 
+# The references first and last, the rest between.
+set(references "")
 foreach(scene IN LISTS scenes)
+    get_filename_component(name "${scene}" NAME_WE)
+    if(name STREQUAL REFERENCE OR name STREQUAL REFERENCE_OF_REFERENCE)
+        list(APPEND references "${scene}")
+    endif()
+endforeach()
+set(others ${scenes})
+if(references)
+    list(REMOVE_ITEM others ${references})
+endif()
+foreach(scene IN LISTS references others)
     run(fly "${scene}" "${AUTANA}/launcher/demo/${scene}")
+endforeach()
+# Again in reverse, so each reference's two flights sit as far either side of the middle.
+set(again ${references})
+list(REVERSE again)
+foreach(scene IN LISTS again)
+    run(fly "${scene}" "${AUTANA}/launcher/demo/${scene}" again)
 endforeach()
 # A decimal VALUE in thousandths, as an integer: CMake's math is integer only.
 function(milli value out)
@@ -127,6 +166,34 @@ function(milli value out)
     set(${out} ${value} PARENT_SCOPE)
 endfunction()
 
+# Each reference's draw_ms in thousandths: the mean of its first and last
+# flights, or the one it has when the other drew nothing.
+file(APPEND "${OUT}/measured.txt" "reference FIRST_DRAW_MS LAST_DRAW_MS\n")
+foreach(scene IN LISTS references)
+    get_filename_component(name "${scene}" NAME_WE)
+    set(first_drawn "-")
+    set(last_drawn "-")
+    if(DEFINED draw_${name})
+        set(first_drawn "${draw_${name}}")
+        milli("${first_drawn}" first_milli)
+    endif()
+    if(DEFINED draw_${name}-again)
+        set(last_drawn "${draw_${name}-again}")
+        milli("${last_drawn}" last_milli)
+    endif()
+    file(APPEND "${OUT}/measured.txt" "${name} ${first_drawn} ${last_drawn}\n")
+    message("${name}: draw_ms first ${first_drawn}, last ${last_drawn}")
+    if(DEFINED first_milli AND DEFINED last_milli)
+        math(EXPR mean_${name} "(${first_milli} + ${last_milli}) / 2")
+    elseif(DEFINED first_milli)
+        set(mean_${name} ${first_milli})
+    elseif(DEFINED last_milli)
+        set(mean_${name} ${last_milli})
+    endif()
+    unset(first_milli)
+    unset(last_milli)
+endforeach()
+
 # Each flown scene's draw_ms over its reference's, in thousandths, against its ceiling.
 file(APPEND "${OUT}/measured.txt" "scene REFERENCE DRAW_RATIO CEILING\n")
 foreach(scene IN LISTS scenes)
@@ -138,18 +205,21 @@ foreach(scene IN LISTS scenes)
     if(NOT DEFINED draw_${name} OR NOT DEFINED ceiling_${name})
         continue() # its flight failed or it has no row, already said
     endif()
-    if(NOT DEFINED draw_${reference})
+    if(NOT DEFINED mean_${reference})
         message("${name}: FAILED: its reference ${reference} drew no frames to measure against")
         list(APPEND failed "ratio ${scene}")
         continue()
     endif()
     milli("${draw_${name}}" drawn)
-    milli("${draw_${reference}}" against)
+    set(against ${mean_${reference}})
+    if(DEFINED mean_${name})
+        set(drawn ${mean_${name}}) # a reference measured against the other: both means
+    endif()
     milli("${ceiling_${name}}" ceiling)
     math(EXPR ratio "${drawn} * 1000 / ${against}")
     file(APPEND "${OUT}/measured.txt" "${name} ${reference} ${ratio} ${ceiling}\n")
     if(ratio GREATER ceiling)
-        message("${name}: FAILED: draw_ms ${draw_${name}} is ${ratio}/1000 of ${reference}'s ${draw_${reference}}, over ${ceiling}/1000")
+        message("${name}: FAILED: draw_ms ${drawn}/1000 is ${ratio}/1000 of ${reference}'s ${against}/1000, over ${ceiling}/1000")
         list(APPEND failed "ratio ${scene}")
     else()
         message("${name}: draw_ms ${ratio}/1000 of ${reference}'s, within ${ceiling}/1000")
