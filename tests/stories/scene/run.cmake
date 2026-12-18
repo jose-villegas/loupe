@@ -30,15 +30,19 @@ set(DRAG_PX 100)
 # runner's speed cancels out there, while fps is capped by the present's pace
 # and swings with the runner. Every scene's reference is REFERENCE, whose own
 # is REFERENCE_OF_REFERENCE, the pair of heavy scenes whose ratios spread
-# least. The references fly first and again last, and each ratio is over the
-# mean of their two flights, so a runner that speeds up or slows down during
-# the run moves both sides alike. Pegged from 5 CI runs on Linux with lavapipe, the one place it runs:
+# least. The references fly first and again last, the second time in reverse
+# order, and each ratio is over the mean of their two flights: the reference's
+# draw time at the middle of the run, so a runner that drifts steadily during
+# the run cancels out for the two references, and for a scene the more the
+# nearer the middle it flies. Pegged from 5 CI runs on Linux with lavapipe, the one place it runs:
 # the worst first_frame_s times 1.5 (from 6 earlier runs), and the most
 # draw_ms ratio times 1.05, the most that still fails a scene drawn 20% slower
 # in every one of the 5. Every scene slowing alike leaves the ratios as they
 # were: only MIN_FPS would see that. Building the pack is autana's build_pack.py, measured
 # (pack_s) but not held. A scene with no row is run and measured, then fails:
-# add its row from the measured.txt CI prints.
+# add its row from the measured.txt CI prints. The pegs are the single-flight
+# ratios', kept on purpose when the references began flying twice: the means
+# only take out drift, so the ceilings stay as loose as they were.
 set(CEILINGS
     "bistro 1.85 0.906"
     "butterfly 0.79 0.726"
@@ -119,13 +123,13 @@ function(run recipe scene given)
     file(APPEND "${OUT}/measured.txt" "${row}\n")
     if(NOT DEFINED ceiling_${scene_name})
         message("${row}: FAILED: no row in CEILINGS; add one from measured.txt")
-        list(APPEND failed "${recipe} ${scene}")
+        list(APPEND failed "${recipe} ${name}")
     elseif(status EQUAL 0 AND NOT out MATCHES "Validation Error")
         message("${row}: passed")
     else()
         string(REGEX MATCH "loupe-storyboard: [^\n]*: [^\n]*: [^0-9][^\n]*" why "${out}")
         message("${row}: FAILED (exit ${status}) ${why}; see ${log}")
-        list(APPEND failed "${recipe} ${scene}")
+        list(APPEND failed "${recipe} ${name}")
     endif()
     set(failed "${failed}" PARENT_SCOPE)
 endfunction()
@@ -145,7 +149,10 @@ endif()
 foreach(scene IN LISTS references others)
     run(fly "${scene}" "${AUTANA}/launcher/demo/${scene}")
 endforeach()
-foreach(scene IN LISTS references)
+# Again in reverse, so each reference's two flights sit as far either side of the middle.
+set(again ${references})
+list(REVERSE again)
+foreach(scene IN LISTS again)
     run(fly "${scene}" "${AUTANA}/launcher/demo/${scene}" again)
 endforeach()
 # A decimal VALUE in thousandths, as an integer: CMake's math is integer only.
@@ -164,18 +171,18 @@ endfunction()
 file(APPEND "${OUT}/measured.txt" "reference FIRST_DRAW_MS LAST_DRAW_MS\n")
 foreach(scene IN LISTS references)
     get_filename_component(name "${scene}" NAME_WE)
-    set(first "-")
-    set(last "-")
+    set(first_drawn "-")
+    set(last_drawn "-")
     if(DEFINED draw_${name})
-        set(first "${draw_${name}}")
-        milli("${first}" first_milli)
+        set(first_drawn "${draw_${name}}")
+        milli("${first_drawn}" first_milli)
     endif()
     if(DEFINED draw_${name}-again)
-        set(last "${draw_${name}-again}")
-        milli("${last}" last_milli)
+        set(last_drawn "${draw_${name}-again}")
+        milli("${last_drawn}" last_milli)
     endif()
-    file(APPEND "${OUT}/measured.txt" "${name} ${first} ${last}\n")
-    message("${name}: draw_ms first ${first}, last ${last}")
+    file(APPEND "${OUT}/measured.txt" "${name} ${first_drawn} ${last_drawn}\n")
+    message("${name}: draw_ms first ${first_drawn}, last ${last_drawn}")
     if(DEFINED first_milli AND DEFINED last_milli)
         math(EXPR mean_${name} "(${first_milli} + ${last_milli}) / 2")
     elseif(DEFINED first_milli)

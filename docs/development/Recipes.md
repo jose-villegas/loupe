@@ -143,9 +143,10 @@ times WANTED's largest of its own. A value not known yet fails every check.
 the pinned autana's `launcher/demo`, and `project.yaml` on the first, offscreen
 as the doc pictures are. ctest's `scene_fly` runs it, so a pin move runs it on
 every scene that autana ships. The reference scenes the draw times are
-compared with fly first and again last, and each ratio is over the mean of
-their two flights, so a runner that speeds up or slows down during the run
-moves both sides alike. It writes the runner's CPU and a line per run of what
+compared with fly first and again last, the second time in reverse order, and
+each ratio is over the mean of their two flights: the reference's draw time at
+the middle of the run, so a runner's steady drift cancels out for the
+references, and for a scene the more the nearer the middle it flies. It writes the runner's CPU and a line per run of what
 it measured to `OUT/measured.txt`:
 
 ```bash
