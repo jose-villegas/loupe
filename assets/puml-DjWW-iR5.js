@@ -112,11 +112,6 @@ skinparam rectangle<<LoupeLoupeC_path>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
-skinparam rectangle<<LoupeLoupeC_source>>{
-  BackgroundColor #3b82f6
-  FontColor #eff6ff
-  BorderColor #2563eb
-}
 skinparam rectangle<<LoupeLoupeC_storyboard>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
@@ -128,6 +123,11 @@ skinparam rectangle<<LoupeLoupeC_window>>{
   BorderColor #2563eb
 }
 skinparam rectangle<<LoupeLoupeC_board>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_draw>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
   BorderColor #2563eb
@@ -162,6 +162,11 @@ skinparam rectangle<<LoupeLoupeC_record>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
+skinparam rectangle<<LoupeLoupeC_source>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
 skinparam rectangle<<LoupeLoupeC_update>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
@@ -178,22 +183,25 @@ rectangle "Loupe" <<LoupeLoupe>> as LoupeLoupe {
   skinparam RectangleBorderStyle<<LoupeLoupe>> dashed
 
   rectangle "==path\\n<size:10>[2 files · 404 lines]</size>\\n\\nA scene's camera path from the command line: one frame of it, or the whole path drawn by two sides, A and B, laid out as an A | B | difference video." <<LoupeLoupeC_path>> as LoupeLoupeC_path
-  rectangle "==source\\n<size:10>[8 files · 1324 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_source>> as LoupeLoupeC_source
-  rectangle "==storyboard\\n<size:10>[8 files · 1638 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
-  rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+  rectangle "==storyboard\\n<size:10>[9 files · 1726 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
+  rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
   rectangle "==board\\n<size:10>[2 files · 280 lines]</size>" <<LoupeLoupeC_board>> as LoupeLoupeC_board
+  rectangle "==draw\\n<size:10>[6 files · 1284 lines]</size>" <<LoupeLoupeC_draw>> as LoupeLoupeC_draw
   rectangle "==editor\\n<size:10>[11 files · 1967 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
-  rectangle "==engine\\n<size:10>[9 files · 1458 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+  rectangle "==engine\\n<size:10>[9 files · 1462 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
   rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
   rectangle "==packages\\n<size:10>[3 files · 513 lines]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packages>> as LoupeLoupeC_packages
-  rectangle "==project\\n<size:10>[10 files · 1543 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+  rectangle "==project\\n<size:10>[10 files · 1542 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
   rectangle "==record\\n<size:10>[4 files · 398 lines]</size>" <<LoupeLoupeC_record>> as LoupeLoupeC_record
+  rectangle "==source\\n<size:10>[12 files · 1867 lines]</size>" <<LoupeLoupeC_source>> as LoupeLoupeC_source
   rectangle "==update\\n<size:10>[4 files · 1156 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
-  rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
+  rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 }
 
 LoupeLoupeC_board .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_board
+LoupeLoupeC_draw .[#64748b,thickness=2].> LoupeLoupeC_source
+LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_draw
 LoupeLoupeC_editor .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_editor
 LoupeLoupeC_engine .[#64748b,thickness=2].> LoupeLoupeC_src
@@ -238,11 +246,6 @@ skinparam rectangle<<LoupeLoupeC_path>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
-skinparam rectangle<<LoupeLoupeC_source>>{
-  BackgroundColor #3b82f6
-  FontColor #eff6ff
-  BorderColor #2563eb
-}
 skinparam rectangle<<LoupeLoupeC_storyboard>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
@@ -254,6 +257,11 @@ skinparam rectangle<<LoupeLoupeC_window>>{
   BorderColor #2563eb
 }
 skinparam rectangle<<LoupeLoupeC_board>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_draw>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
   BorderColor #2563eb
@@ -273,17 +281,22 @@ skinparam rectangle<<LoupeLoupeC_project>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
-skinparam rectangle<<LoupeLoupeC_engine>>{
-  BackgroundColor #3b82f6
-  FontColor #eff6ff
-  BorderColor #2563eb
-}
 skinparam rectangle<<LoupeLoupeC_packages>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
   BorderColor #2563eb
 }
+skinparam rectangle<<LoupeLoupeC_source>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
 skinparam rectangle<<LoupeLoupeC_update>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_engine>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
   BorderColor #2563eb
@@ -305,24 +318,29 @@ rectangle "Loupe" <<LoupeLoupe>> as LoupeLoupe {
 
   rectangle "==tests\\n<size:10>[0 files · 0 lines]</size>\\n\\n\`tests/stories/scene/run.cmake\` runs \`fly.yaml\` on every \`.scene.toml\` in the pinned autana's \`launcher/demo\`, and \`project.yaml\` on the first,..." <<LoupeLoupeC_tests>> as LoupeLoupeC_tests
   rectangle "==path\\n<size:10>[2 files · 404 lines]</size>\\n\\nA scene's camera path from the command line: one frame of it, or the whole path drawn by two sides, A and B, laid out as an A | B | difference video." <<LoupeLoupeC_path>> as LoupeLoupeC_path
-  rectangle "==source\\n<size:10>[8 files · 1324 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_source>> as LoupeLoupeC_source
-  rectangle "==storyboard\\n<size:10>[8 files · 1638 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
-  rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+  rectangle "==storyboard\\n<size:10>[9 files · 1726 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
+  rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
   rectangle "==board\\n<size:10>[2 files · 280 lines]</size>" <<LoupeLoupeC_board>> as LoupeLoupeC_board
+  rectangle "==draw\\n<size:10>[6 files · 1284 lines]</size>" <<LoupeLoupeC_draw>> as LoupeLoupeC_draw
   rectangle "==editor\\n<size:10>[11 files · 1967 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
   rectangle "==record\\n<size:10>[4 files · 398 lines]</size>" <<LoupeLoupeC_record>> as LoupeLoupeC_record
-  rectangle "==project\\n<size:10>[10 files · 1543 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
-  rectangle "==engine\\n<size:10>[9 files · 1458 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+  rectangle "==project\\n<size:10>[10 files · 1542 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
   rectangle "==packages\\n<size:10>[3 files · 513 lines]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packages>> as LoupeLoupeC_packages
+  rectangle "==source\\n<size:10>[12 files · 1867 lines]</size>" <<LoupeLoupeC_source>> as LoupeLoupeC_source
   rectangle "==update\\n<size:10>[4 files · 1156 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
+  rectangle "==engine\\n<size:10>[9 files · 1462 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
   rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
-  rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
+  rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 }
 
 LoupeLoupeC_board .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_storyboard .[#64748b,thickness=2].> LoupeLoupeC_board
 LoupeLoupeC_tests .[#64748b,thickness=2].> LoupeLoupeC_board
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_board
+LoupeLoupeC_draw .[#64748b,thickness=2].> LoupeLoupeC_engine
+LoupeLoupeC_draw .[#64748b,thickness=2].> LoupeLoupeC_source
+LoupeLoupeC_tests .[#64748b,thickness=2].> LoupeLoupeC_draw
+LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_draw
 LoupeLoupeC_editor .[#64748b,thickness=2].> LoupeLoupeC_engine
 LoupeLoupeC_editor .[#64748b,thickness=2].> LoupeLoupeC_project
 LoupeLoupeC_editor .[#64748b,thickness=2].> LoupeLoupeC_src
@@ -339,6 +357,7 @@ LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_engine
 LoupeLoupeC_log .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_path .[#64748b,thickness=2].> LoupeLoupeC_log
 LoupeLoupeC_project .[#64748b,thickness=2].> LoupeLoupeC_log
+LoupeLoupeC_source .[#64748b,thickness=2].> LoupeLoupeC_log
 LoupeLoupeC_src .[#64748b,thickness=2].> LoupeLoupeC_log
 LoupeLoupeC_tests .[#64748b,thickness=2].> LoupeLoupeC_log
 LoupeLoupeC_update .[#64748b,thickness=2].> LoupeLoupeC_log
@@ -352,6 +371,7 @@ LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_packages
 LoupeLoupeC_path .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_src .[#64748b,thickness=2].> LoupeLoupeC_path
 LoupeLoupeC_tests .[#64748b,thickness=2].> LoupeLoupeC_path
+LoupeLoupeC_project .[#64748b,thickness=2].> LoupeLoupeC_source
 LoupeLoupeC_project .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_project .[#64748b,thickness=2].> LoupeLoupeC_update
 LoupeLoupeC_src .[#64748b,thickness=2].> LoupeLoupeC_project
@@ -363,6 +383,7 @@ LoupeLoupeC_tests .[#64748b,thickness=2].> LoupeLoupeC_record
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_record
 LoupeLoupeC_source .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_tests .[#64748b,thickness=2].> LoupeLoupeC_source
+LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_source
 LoupeLoupeC_src .[#64748b,thickness=2].> LoupeLoupeC_window
 LoupeLoupeC_storyboard .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_tests .[#64748b,thickness=2].> LoupeLoupeC_src
@@ -410,8 +431,8 @@ skinparam rectangle<<LoupeLoupeC_src>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
-rectangle "==storyboard\\n<size:10>[8 files · 1638 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
-rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+rectangle "==storyboard\\n<size:10>[9 files · 1726 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "board" <<LoupeLoupeC_board>> as LoupeLoupeC_board {
   skinparam RectangleBorderColor<<LoupeLoupeC_board>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_board>> #3b82f6
@@ -419,11 +440,75 @@ rectangle "board" <<LoupeLoupeC_board>> as LoupeLoupeC_board {
 
   rectangle "==boards\\n<size:10>[boards.cpp, boards.hpp]</size>\\n\\nThe boards autana's board pool knows, and the command line that runs autana." <<LoupeLoupeC_boardM_boards>> as LoupeLoupeC_boardM_boards
 }
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 
 LoupeLoupeC_storyboard .[#64748b,thickness=2].> LoupeLoupeC_boardM_boards
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_boardM_boards
 LoupeLoupeC_boardM_boards .[#64748b,thickness=2].> LoupeLoupeC_src
+@enduml
+`;case`c_draw`:return`@startuml
+title "draw"
+top to bottom direction
+
+hide stereotype
+skinparam ranksep 60
+skinparam nodesep 30
+skinparam {
+  arrowFontSize 10
+  defaultTextAlignment center
+  wrapWidth 200
+  maxMessageSize 100
+  shadowing false
+}
+
+skinparam rectangle<<LoupeLoupeC_window>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_drawM_mesh_drawing>>{
+  BackgroundColor #64748b
+  FontColor #f8fafc
+  BorderColor #475569
+}
+skinparam rectangle<<LoupeLoupeC_drawM_gpu_memory>>{
+  BackgroundColor #64748b
+  FontColor #f8fafc
+  BorderColor #475569
+}
+skinparam rectangle<<LoupeLoupeC_engine>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_source>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_drawM_gpu_device>>{
+  BackgroundColor #64748b
+  FontColor #f8fafc
+  BorderColor #475569
+}
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+rectangle "draw" <<LoupeLoupeC_draw>> as LoupeLoupeC_draw {
+  skinparam RectangleBorderColor<<LoupeLoupeC_draw>> #3b82f6
+  skinparam RectangleFontColor<<LoupeLoupeC_draw>> #3b82f6
+  skinparam RectangleBorderStyle<<LoupeLoupeC_draw>> dashed
+
+  rectangle "==mesh_drawing\\n<size:10>[mesh_drawing.cpp, mesh_drawing.hpp]</size>\\n\\nA source mesh on the GPU, drawn through a camera into an image." <<LoupeLoupeC_drawM_mesh_drawing>> as LoupeLoupeC_drawM_mesh_drawing
+  rectangle "==gpu_memory\\n<size:10>[gpu_memory.cpp, gpu_memory.hpp]</size>\\n\\nBuffers and images on a Vulkan device, each with its own memory, freed as they go out of scope." <<LoupeLoupeC_drawM_gpu_memory>> as LoupeLoupeC_drawM_gpu_memory
+  rectangle "==gpu_device\\n<size:10>[gpu_device.cpp, gpu_device.hpp]</size>\\n\\nThe Vulkan device what is here draws with, and what it can do beyond Vulkan 1.1." <<LoupeLoupeC_drawM_gpu_device>> as LoupeLoupeC_drawM_gpu_device
+}
+rectangle "==engine\\n<size:10>[9 files · 1462 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==source\\n<size:10>[12 files · 1867 lines]</size>" <<LoupeLoupeC_source>> as LoupeLoupeC_source
+
+LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_drawM_mesh_drawing
+LoupeLoupeC_drawM_gpu_memory .[#64748b,thickness=2].> LoupeLoupeC_drawM_gpu_device
+LoupeLoupeC_drawM_mesh_drawing .[#64748b,thickness=2].> LoupeLoupeC_drawM_gpu_memory
+LoupeLoupeC_drawM_mesh_drawing .[#64748b,thickness=2].> LoupeLoupeC_engine
+LoupeLoupeC_drawM_mesh_drawing .[#64748b,thickness=2].> LoupeLoupeC_source
 @enduml
 `;case`c_editor`:return`@startuml
 title "editor"
@@ -490,7 +575,7 @@ skinparam rectangle<<LoupeLoupeC_engine>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
-rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "editor" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor {
   skinparam RectangleBorderColor<<LoupeLoupeC_editor>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_editor>> #3b82f6
@@ -503,9 +588,9 @@ rectangle "editor" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor {
   rectangle "==placement\\n<size:10>[placement.cpp, placement.hpp]</size>\\n\\nA Placement both ways: to the engine's transform and the matrix the handles move, and back." <<LoupeLoupeC_editorM_placement>> as LoupeLoupeC_editorM_placement
   rectangle "==keys_file\\n<size:10>[keys_file.hpp]</size>\\n\\nWhat a keys file's two forms share, a camera path's and a director's tracks: the millisecond grid their times are typed on, the ids that name..." <<LoupeLoupeC_editorM_keys_file>> as LoupeLoupeC_editorM_keys_file
 }
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
-rectangle "==project\\n<size:10>[10 files · 1543 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
-rectangle "==engine\\n<size:10>[9 files · 1458 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==project\\n<size:10>[10 files · 1542 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==engine\\n<size:10>[9 files · 1462 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_editorM_scene_tool
 LoupeLoupeC_editorM_camera_path .[#64748b,thickness=2].> LoupeLoupeC_editorM_placement
@@ -533,6 +618,11 @@ skinparam {
   shadowing false
 }
 
+skinparam rectangle<<LoupeLoupeC_draw>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
 skinparam rectangle<<LoupeLoupeC_editor>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
@@ -598,12 +688,13 @@ skinparam rectangle<<LoupeLoupeC_engineM_pose>>{
   FontColor #f8fafc
   BorderColor #475569
 }
+rectangle "==draw\\n<size:10>[6 files · 1284 lines]</size>" <<LoupeLoupeC_draw>> as LoupeLoupeC_draw
 rectangle "==editor\\n<size:10>[11 files · 1967 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
 rectangle "==path\\n<size:10>[2 files · 404 lines]</size>\\n\\nA scene's camera path from the command line: one frame of it, or the whole path drawn by two sides, A and B, laid out as an A | B | difference video." <<LoupeLoupeC_path>> as LoupeLoupeC_path
 rectangle "==record\\n<size:10>[4 files · 398 lines]</size>" <<LoupeLoupeC_record>> as LoupeLoupeC_record
-rectangle "==source\\n<size:10>[8 files · 1324 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_source>> as LoupeLoupeC_source
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
-rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+rectangle "==source\\n<size:10>[12 files · 1867 lines]</size>" <<LoupeLoupeC_source>> as LoupeLoupeC_source
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "engine" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine {
   skinparam RectangleBorderColor<<LoupeLoupeC_engine>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_engine>> #3b82f6
@@ -618,6 +709,7 @@ rectangle "engine" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine {
 }
 rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
 
+LoupeLoupeC_draw .[#64748b,thickness=2].> LoupeLoupeC_engineM_pose
 LoupeLoupeC_editor .[#64748b,thickness=2].> LoupeLoupeC_engineM_frames
 LoupeLoupeC_editor .[#64748b,thickness=2].> LoupeLoupeC_engineM_path_curve
 LoupeLoupeC_path .[#64748b,thickness=2].> LoupeLoupeC_engineM_frames
@@ -665,6 +757,11 @@ skinparam rectangle<<LoupeLoupeC_project>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
+skinparam rectangle<<LoupeLoupeC_source>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
 skinparam rectangle<<LoupeLoupeC_src>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
@@ -685,12 +782,13 @@ skinparam rectangle<<LoupeLoupeC_logM_log>>{
   FontColor #f8fafc
   BorderColor #475569
 }
-rectangle "==engine\\n<size:10>[9 files · 1458 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[9 files · 1462 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==path\\n<size:10>[2 files · 404 lines]</size>\\n\\nA scene's camera path from the command line: one frame of it, or the whole path drawn by two sides, A and B, laid out as an A | B | difference video." <<LoupeLoupeC_path>> as LoupeLoupeC_path
-rectangle "==project\\n<size:10>[10 files · 1543 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==project\\n<size:10>[10 files · 1542 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==source\\n<size:10>[12 files · 1867 lines]</size>" <<LoupeLoupeC_source>> as LoupeLoupeC_source
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 rectangle "==update\\n<size:10>[4 files · 1156 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
-rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "log" <<LoupeLoupeC_log>> as LoupeLoupeC_log {
   skinparam RectangleBorderColor<<LoupeLoupeC_log>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_log>> #3b82f6
@@ -702,6 +800,7 @@ rectangle "log" <<LoupeLoupeC_log>> as LoupeLoupeC_log {
 LoupeLoupeC_engine .[#64748b,thickness=2].> LoupeLoupeC_logM_log
 LoupeLoupeC_path .[#64748b,thickness=2].> LoupeLoupeC_logM_log
 LoupeLoupeC_project .[#64748b,thickness=2].> LoupeLoupeC_logM_log
+LoupeLoupeC_source .[#64748b,thickness=2].> LoupeLoupeC_logM_log
 LoupeLoupeC_src .[#64748b,thickness=2].> LoupeLoupeC_logM_log
 LoupeLoupeC_update .[#64748b,thickness=2].> LoupeLoupeC_logM_log
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_logM_log
@@ -752,8 +851,8 @@ skinparam rectangle<<LoupeLoupeC_packagesM_packages>>{
   FontColor #f8fafc
   BorderColor #475569
 }
-rectangle "==project\\n<size:10>[10 files · 1543 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
-rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+rectangle "==project\\n<size:10>[10 files · 1542 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "packages" <<LoupeLoupeC_packages>> as LoupeLoupeC_packages {
   skinparam RectangleBorderColor<<LoupeLoupeC_packages>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_packages>> #3b82f6
@@ -762,7 +861,7 @@ rectangle "packages" <<LoupeLoupeC_packages>> as LoupeLoupeC_packages {
   rectangle "==cache\\n<size:10>[cache.cpp]</size>\\n\\nThe package cache: the autana archive Loupe carries, unpacked once per version into a per-user folder, marked done before it is renamed into place..." <<LoupeLoupeC_packagesM_cache>> as LoupeLoupeC_packagesM_cache
   rectangle "==packages\\n<size:10>[packages.cpp, packages.hpp]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packagesM_packages>> as LoupeLoupeC_packagesM_packages
 }
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 rectangle "==update\\n<size:10>[4 files · 1156 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
 
 LoupeLoupeC_project .[#64748b,thickness=2].> LoupeLoupeC_packagesM_packages
@@ -807,7 +906,7 @@ skinparam rectangle<<LoupeLoupeC_log>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 rectangle "path" <<LoupeLoupeC_path>> as LoupeLoupeC_path {
   skinparam RectangleBorderColor<<LoupeLoupeC_path>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_path>> #3b82f6
@@ -815,7 +914,7 @@ rectangle "path" <<LoupeLoupeC_path>> as LoupeLoupeC_path {
 
   rectangle "==path\\n<size:10>[path.cpp, path.hpp]</size>\\n\\nA scene's camera path from the command line: one frame of it, or the whole path drawn by two sides, A and B, laid out as an A | B | difference video." <<LoupeLoupeC_pathM_path>> as LoupeLoupeC_pathM_path
 }
-rectangle "==engine\\n<size:10>[9 files · 1458 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[9 files · 1462 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
 
 LoupeLoupeC_src .[#64748b,thickness=2].> LoupeLoupeC_pathM_path
@@ -893,15 +992,20 @@ skinparam rectangle<<LoupeLoupeC_packages>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
+skinparam rectangle<<LoupeLoupeC_source>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
 skinparam rectangle<<LoupeLoupeC_update>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
   BorderColor #2563eb
 }
 rectangle "==editor\\n<size:10>[11 files · 1967 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
-rectangle "==storyboard\\n<size:10>[8 files · 1638 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
-rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==storyboard\\n<size:10>[9 files · 1726 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "project" <<LoupeLoupeC_project>> as LoupeLoupeC_project {
   skinparam RectangleBorderColor<<LoupeLoupeC_project>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_project>> #3b82f6
@@ -915,6 +1019,7 @@ rectangle "project" <<LoupeLoupeC_project>> as LoupeLoupeC_project {
 }
 rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
 rectangle "==packages\\n<size:10>[3 files · 513 lines]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packages>> as LoupeLoupeC_packages
+rectangle "==source\\n<size:10>[12 files · 1867 lines]</size>" <<LoupeLoupeC_source>> as LoupeLoupeC_source
 rectangle "==update\\n<size:10>[4 files · 1156 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
 
 LoupeLoupeC_editor .[#64748b,thickness=2].> LoupeLoupeC_projectM_toml_file
@@ -929,6 +1034,7 @@ LoupeLoupeC_projectM_demos .[#64748b,thickness=2].> LoupeLoupeC_update
 LoupeLoupeC_projectM_import_read .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_projectM_project .[#64748b,thickness=2].> LoupeLoupeC_log
 LoupeLoupeC_projectM_project .[#64748b,thickness=2].> LoupeLoupeC_packages
+LoupeLoupeC_projectM_project .[#64748b,thickness=2].> LoupeLoupeC_source
 LoupeLoupeC_projectM_toml_file .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_projectM_watcher .[#64748b,thickness=2].> LoupeLoupeC_src
 @enduml
@@ -972,7 +1078,7 @@ skinparam rectangle<<LoupeLoupeC_src>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
-rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "record" <<LoupeLoupeC_record>> as LoupeLoupeC_record {
   skinparam RectangleBorderColor<<LoupeLoupeC_record>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_record>> #3b82f6
@@ -981,8 +1087,8 @@ rectangle "record" <<LoupeLoupeC_record>> as LoupeLoupeC_record {
   rectangle "==live_meter\\n<size:10>[live_meter.cpp, live_meter.hpp]</size>\\n\\nA live stream's pace as the window sees it: the frames per second over the last RATE_SPAN, how long each new frame waited to its draw from the..." <<LoupeLoupeC_recordM_live_meter>> as LoupeLoupeC_recordM_live_meter
   rectangle "==stream_saver\\n<size:10>[stream_saver.cpp, stream_saver.hpp]</size>\\n\\nSaves part of a board's live stream as a .framerec that opens on its own: the stream's opening records (HEADER, its PACKs), then whole frames from..." <<LoupeLoupeC_recordM_stream_saver>> as LoupeLoupeC_recordM_stream_saver
 }
-rectangle "==engine\\n<size:10>[9 files · 1458 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==engine\\n<size:10>[9 files · 1462 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_recordM_live_meter
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_recordM_stream_saver
@@ -1004,6 +1110,31 @@ skinparam {
   shadowing false
 }
 
+skinparam rectangle<<LoupeLoupeC_draw>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_project>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_window>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_sourceM_texels>>{
+  BackgroundColor #64748b
+  FontColor #f8fafc
+  BorderColor #475569
+}
+skinparam rectangle<<LoupeLoupeC_sourceM_view_settings>>{
+  BackgroundColor #64748b
+  FontColor #f8fafc
+  BorderColor #475569
+}
 skinparam rectangle<<LoupeLoupeC_sourceM_align>>{
   BackgroundColor #64748b
   FontColor #f8fafc
@@ -1023,6 +1154,11 @@ skinparam rectangle<<LoupeLoupeC_sourceM_obj_reader>>{
   BackgroundColor #64748b
   FontColor #f8fafc
   BorderColor #475569
+}
+skinparam rectangle<<LoupeLoupeC_log>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
 }
 skinparam rectangle<<LoupeLoupeC_sourceM_mesh_builder>>{
   BackgroundColor #64748b
@@ -1044,11 +1180,16 @@ skinparam rectangle<<LoupeLoupeC_src>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
+rectangle "==draw\\n<size:10>[6 files · 1284 lines]</size>" <<LoupeLoupeC_draw>> as LoupeLoupeC_draw
+rectangle "==project\\n<size:10>[10 files · 1542 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "source" <<LoupeLoupeC_source>> as LoupeLoupeC_source {
   skinparam RectangleBorderColor<<LoupeLoupeC_source>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_source>> #3b82f6
   skinparam RectangleBorderStyle<<LoupeLoupeC_source>> dashed
 
+  rectangle "==texels\\n<size:10>[texels.cpp, texels.hpp]</size>\\n\\nA source's images as the GPU takes them: a .dds as it lies in its file, anything else unpacked to RGBA." <<LoupeLoupeC_sourceM_texels>> as LoupeLoupeC_sourceM_texels
+  rectangle "==view_settings\\n<size:10>[view_settings.cpp, view_settings.hpp]</size>\\n\\nWhat Loupe keeps about a source file it has shown, which the file itself does not say: which way is up, and where its images were found." <<LoupeLoupeC_sourceM_view_settings>> as LoupeLoupeC_sourceM_view_settings
   rectangle "==align\\n<size:10>[align.cpp, align.hpp]</size>\\n\\nLaying one version of a source over another, such as the author's original over the copy a scene was made from, by the objects both name." <<LoupeLoupeC_sourceM_align>> as LoupeLoupeC_sourceM_align
   rectangle "==fbx_reader\\n<size:10>[fbx_reader.cpp]</size>\\n\\n.fbx through ufbx: its scene in metres, +Y up, as autana's importer asks for it." <<LoupeLoupeC_sourceM_fbx_reader>> as LoupeLoupeC_sourceM_fbx_reader
   rectangle "==gltf_reader\\n<size:10>[gltf_reader.cpp]</size>\\n\\n.glb and .gltf through cgltf: every node that holds a mesh, where it stands; a skinned one as authored, its bind pose, as autana's importer takes it." <<LoupeLoupeC_sourceM_gltf_reader>> as LoupeLoupeC_sourceM_gltf_reader
@@ -1056,17 +1197,24 @@ rectangle "source" <<LoupeLoupeC_source>> as LoupeLoupeC_source {
   rectangle "==mesh_builder\\n<size:10>[mesh_builder.hpp]</size>\\n\\nWhat the file readers share: an object's triangles in file order, corner by corner, made into a SourceMesh's vertices, indices, ranges and rows." <<LoupeLoupeC_sourceM_mesh_builder>> as LoupeLoupeC_sourceM_mesh_builder
   rectangle "==source_mesh\\n<size:10>[source_mesh.cpp, source_mesh.hpp]</size>\\n\\nA source mesh as its author saved it, read whole: every object, triangle and material of a .fbx, .obj, .glb or .gltf." <<LoupeLoupeC_sourceM_source_mesh>> as LoupeLoupeC_sourceM_source_mesh
 }
-rectangle "==engine\\n<size:10>[9 files · 1458 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
+rectangle "==engine\\n<size:10>[9 files · 1462 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 
+LoupeLoupeC_draw .[#64748b,thickness=2].> LoupeLoupeC_sourceM_texels
+LoupeLoupeC_project .[#64748b,thickness=2].> LoupeLoupeC_sourceM_source_mesh
+LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_sourceM_view_settings
 LoupeLoupeC_sourceM_align .[#64748b,thickness=2].> LoupeLoupeC_sourceM_source_mesh
 LoupeLoupeC_sourceM_fbx_reader .[#64748b,thickness=2].> LoupeLoupeC_sourceM_mesh_builder
 LoupeLoupeC_sourceM_gltf_reader .[#64748b,thickness=2].> LoupeLoupeC_sourceM_mesh_builder
 LoupeLoupeC_sourceM_mesh_builder .[#64748b,thickness=2].> LoupeLoupeC_sourceM_source_mesh
 LoupeLoupeC_sourceM_obj_reader .[#64748b,thickness=2].> LoupeLoupeC_sourceM_mesh_builder
 LoupeLoupeC_sourceM_source_mesh .[#64748b,thickness=2].> LoupeLoupeC_sourceM_mesh_builder
+LoupeLoupeC_sourceM_texels .[#64748b,thickness=2].> LoupeLoupeC_sourceM_source_mesh
+LoupeLoupeC_sourceM_view_settings .[#64748b,thickness=2].> LoupeLoupeC_sourceM_source_mesh
 LoupeLoupeC_sourceM_source_mesh .[#64748b,thickness=2].> LoupeLoupeC_engine
 LoupeLoupeC_sourceM_source_mesh .[#64748b,thickness=2].> LoupeLoupeC_src
+LoupeLoupeC_sourceM_texels .[#64748b,thickness=2].> LoupeLoupeC_log
 @enduml
 `;case`c_src`:return`@startuml
 title "src"
@@ -1190,13 +1338,13 @@ skinparam rectangle<<LoupeLoupeC_srcM_pack>>{
 }
 rectangle "==board\\n<size:10>[2 files · 280 lines]</size>" <<LoupeLoupeC_board>> as LoupeLoupeC_board
 rectangle "==editor\\n<size:10>[11 files · 1967 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
-rectangle "==engine\\n<size:10>[9 files · 1458 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[9 files · 1462 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
 rectangle "==packages\\n<size:10>[3 files · 513 lines]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packages>> as LoupeLoupeC_packages
-rectangle "==project\\n<size:10>[10 files · 1543 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==project\\n<size:10>[10 files · 1542 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
 rectangle "==record\\n<size:10>[4 files · 398 lines]</size>" <<LoupeLoupeC_record>> as LoupeLoupeC_record
-rectangle "==source\\n<size:10>[8 files · 1324 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_source>> as LoupeLoupeC_source
-rectangle "==storyboard\\n<size:10>[8 files · 1638 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
+rectangle "==source\\n<size:10>[12 files · 1867 lines]</size>" <<LoupeLoupeC_source>> as LoupeLoupeC_source
+rectangle "==storyboard\\n<size:10>[9 files · 1726 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
 rectangle "==update\\n<size:10>[4 files · 1156 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
 rectangle "src" <<LoupeLoupeC_src>> as LoupeLoupeC_src {
   skinparam RectangleBorderColor<<LoupeLoupeC_src>> #3b82f6
@@ -1214,7 +1362,7 @@ rectangle "src" <<LoupeLoupeC_src>> as LoupeLoupeC_src {
   rectangle "==pack\\n<size:10>[pack.cpp, pack.hpp]</size>\\n\\nA scene's asset pack: a .apak as it is, or one autana's build_pack.py builds from a .scene.toml into the pack cache (tools.hpp)." <<LoupeLoupeC_srcM_pack>> as LoupeLoupeC_srcM_pack
 }
 rectangle "==path\\n<size:10>[2 files · 404 lines]</size>\\n\\nA scene's camera path from the command line: one frame of it, or the whole path drawn by two sides, A and B, laid out as an A | B | difference video." <<LoupeLoupeC_path>> as LoupeLoupeC_path
-rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 
 LoupeLoupeC_board .[#64748b,thickness=2].> LoupeLoupeC_srcM_tools
 LoupeLoupeC_editor .[#64748b,thickness=2].> LoupeLoupeC_srcM_tools
@@ -1228,14 +1376,15 @@ LoupeLoupeC_source .[#64748b,thickness=2].> LoupeLoupeC_srcM_paths
 LoupeLoupeC_storyboard .[#64748b,thickness=2].> LoupeLoupeC_srcM_version
 LoupeLoupeC_update .[#64748b,thickness=2].> LoupeLoupeC_srcM_version
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_srcM_library
+LoupeLoupeC_srcM_library .[#64748b,thickness=2].> LoupeLoupeC_srcM_pack
 LoupeLoupeC_srcM_options .[#64748b,thickness=2].> LoupeLoupeC_srcM_pack
 LoupeLoupeC_srcM_version .[#64748b,thickness=2].> LoupeLoupeC_srcM_options
 LoupeLoupeC_srcM_tools .[#64748b,thickness=2].> LoupeLoupeC_srcM_process
 LoupeLoupeC_srcM_tools .[#64748b,thickness=2].> LoupeLoupeC_srcM_scratch
 LoupeLoupeC_srcM_tools .[#64748b,thickness=2].> LoupeLoupeC_srcM_version
-LoupeLoupeC_srcM_library .[#64748b,thickness=2].> LoupeLoupeC_project
 LoupeLoupeC_srcM_main .[#64748b,thickness=2].> LoupeLoupeC_path
 LoupeLoupeC_srcM_main .[#64748b,thickness=2].> LoupeLoupeC_window
+LoupeLoupeC_srcM_options .[#64748b,thickness=2].> LoupeLoupeC_project
 LoupeLoupeC_srcM_pack .[#64748b,thickness=2].> LoupeLoupeC_engine
 LoupeLoupeC_srcM_process .[#64748b,thickness=2].> LoupeLoupeC_log
 LoupeLoupeC_srcM_tools .[#64748b,thickness=2].> LoupeLoupeC_packages
@@ -1285,6 +1434,11 @@ skinparam rectangle<<LoupeLoupeC_storyboardM_recipe>>{
   FontColor #f8fafc
   BorderColor #475569
 }
+skinparam rectangle<<LoupeLoupeC_storyboardM_scroll_walk>>{
+  BackgroundColor #64748b
+  FontColor #f8fafc
+  BorderColor #475569
+}
 skinparam rectangle<<LoupeLoupeC_board>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
@@ -1315,17 +1469,19 @@ rectangle "storyboard" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard {
   rectangle "==storyboard/config\\n<size:10>[1 file · 6 lines]</size>\\n\\nDear ImGui's configuration in a storyboard build: the test engine's hooks, its coroutines on std::thread." <<LoupeLoupeC_storyboardC_config>> as LoupeLoupeC_storyboardC_config
   rectangle "==runner\\n<size:10>[runner.cpp, runner.hpp]</size>\\n\\nImVec2's arithmetic, for the crop." <<LoupeLoupeC_storyboardM_runner>> as LoupeLoupeC_storyboardM_runner
   rectangle "==recipe\\n<size:10>[recipe.cpp, recipe.hpp]</size>\\n\\nA recipe: the YAML list of steps loupe-storyboard runs, each a map of one "loupe." key, its value the step's arguments, an optional name, and an..." <<LoupeLoupeC_storyboardM_recipe>> as LoupeLoupeC_storyboardM_recipe
+  rectangle "==scroll_walk\\n<size:10>[scroll_walk.hpp]</size>\\n\\nThe walk a recipe's click takes down a panel to a row its list draws only in sight." <<LoupeLoupeC_storyboardM_scroll_walk>> as LoupeLoupeC_storyboardM_scroll_walk
 }
-rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "==board\\n<size:10>[2 files · 280 lines]</size>" <<LoupeLoupeC_board>> as LoupeLoupeC_board
-rectangle "==project\\n<size:10>[10 files · 1543 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==project\\n<size:10>[10 files · 1542 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
 rectangle "==update\\n<size:10>[4 files · 1156 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 
 LoupeLoupeC_storyboardM_check .[#64748b,thickness=2].> LoupeLoupeC_storyboardM_recipe
 LoupeLoupeC_storyboardM_recipe .[#64748b,thickness=2].> LoupeLoupeC_storyboardM_check
 LoupeLoupeC_storyboardM_main .[#64748b,thickness=2].> LoupeLoupeC_storyboardM_runner
 LoupeLoupeC_storyboardM_runner .[#64748b,thickness=2].> LoupeLoupeC_storyboardM_recipe
+LoupeLoupeC_storyboardM_runner .[#64748b,thickness=2].> LoupeLoupeC_storyboardM_scroll_walk
 LoupeLoupeC_storyboardM_check .[#64748b,thickness=2].> LoupeLoupeC_window
 LoupeLoupeC_storyboardM_recipe .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_storyboardM_runner .[#64748b,thickness=2].> LoupeLoupeC_board
@@ -1404,9 +1560,9 @@ skinparam rectangle<<LoupeLoupeC_src>>{
   BorderColor #2563eb
 }
 rectangle "==packages\\n<size:10>[3 files · 513 lines]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packages>> as LoupeLoupeC_packages
-rectangle "==project\\n<size:10>[10 files · 1543 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
-rectangle "==storyboard\\n<size:10>[8 files · 1638 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
-rectangle "==window\\n<size:10>[42 files · 8609 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
+rectangle "==project\\n<size:10>[10 files · 1542 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==storyboard\\n<size:10>[9 files · 1726 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
+rectangle "==window\\n<size:10>[46 files · 9255 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
 rectangle "update" <<LoupeLoupeC_update>> as LoupeLoupeC_update {
   skinparam RectangleBorderColor<<LoupeLoupeC_update>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_update>> #3b82f6
@@ -1416,7 +1572,7 @@ rectangle "update" <<LoupeLoupeC_update>> as LoupeLoupeC_update {
   rectangle "==sha256\\n<size:10>[sha256.cpp, sha256.hpp]</size>\\n\\nFor checking a download against GitHub's digest." <<LoupeLoupeC_updateM_sha256>> as LoupeLoupeC_updateM_sha256
 }
 rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 
 LoupeLoupeC_packages .[#64748b,thickness=2].> LoupeLoupeC_updateM_sha256
 LoupeLoupeC_project .[#64748b,thickness=2].> LoupeLoupeC_updateM_sha256
@@ -1466,6 +1622,11 @@ skinparam rectangle<<LoupeLoupeC_windowM_background_job>>{
   FontColor #f8fafc
   BorderColor #475569
 }
+skinparam rectangle<<LoupeLoupeC_windowM_board_link>>{
+  BackgroundColor #64748b
+  FontColor #f8fafc
+  BorderColor #475569
+}
 skinparam rectangle<<LoupeLoupeC_windowM_console>>{
   BackgroundColor #64748b
   FontColor #f8fafc
@@ -1486,22 +1647,17 @@ skinparam rectangle<<LoupeLoupeC_windowM_files>>{
   FontColor #f8fafc
   BorderColor #475569
 }
-skinparam rectangle<<LoupeLoupeC_windowM_frame_texture>>{
-  BackgroundColor #64748b
-  FontColor #f8fafc
-  BorderColor #475569
-}
 skinparam rectangle<<LoupeLoupeC_windowM_icons>>{
   BackgroundColor #64748b
   FontColor #f8fafc
   BorderColor #475569
 }
-skinparam rectangle<<LoupeLoupeC_windowM_observer>>{
+skinparam rectangle<<LoupeLoupeC_windowM_packages_panel>>{
   BackgroundColor #64748b
   FontColor #f8fafc
   BorderColor #475569
 }
-skinparam rectangle<<LoupeLoupeC_windowM_packages_panel>>{
+skinparam rectangle<<LoupeLoupeC_windowM_source_view>>{
   BackgroundColor #64748b
   FontColor #f8fafc
   BorderColor #475569
@@ -1531,6 +1687,11 @@ skinparam rectangle<<LoupeLoupeC_windowM_project_panel>>{
   FontColor #f8fafc
   BorderColor #475569
 }
+skinparam rectangle<<LoupeLoupeC_windowM_wide_pipe>>{
+  BackgroundColor #64748b
+  FontColor #f8fafc
+  BorderColor #475569
+}
 skinparam rectangle<<LoupeLoupeC_windowM_path_editor>>{
   BackgroundColor #64748b
   FontColor #f8fafc
@@ -1541,17 +1702,27 @@ skinparam rectangle<<LoupeLoupeC_windowM_timeline_editor>>{
   FontColor #f8fafc
   BorderColor #475569
 }
-skinparam rectangle<<LoupeLoupeC_windowM_gpu>>{
-  BackgroundColor #64748b
-  FontColor #f8fafc
-  BorderColor #475569
-}
 skinparam rectangle<<LoupeLoupeC_project>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
   BorderColor #2563eb
 }
-skinparam rectangle<<LoupeLoupeC_windowM_flow>>{
+skinparam rectangle<<LoupeLoupeC_windowM_mesh_view>>{
+  BackgroundColor #64748b
+  FontColor #f8fafc
+  BorderColor #475569
+}
+skinparam rectangle<<LoupeLoupeC_windowM_observer>>{
+  BackgroundColor #64748b
+  FontColor #f8fafc
+  BorderColor #475569
+}
+skinparam rectangle<<LoupeLoupeC_source>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_windowM_fonts>>{
   BackgroundColor #64748b
   FontColor #f8fafc
   BorderColor #475569
@@ -1576,15 +1747,20 @@ skinparam rectangle<<LoupeLoupeC_editor>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
-skinparam rectangle<<LoupeLoupeC_windowM_fonts>>{
-  BackgroundColor #64748b
-  FontColor #f8fafc
-  BorderColor #475569
-}
 skinparam rectangle<<LoupeLoupeC_log>>{
   BackgroundColor #3b82f6
   FontColor #eff6ff
   BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_draw>>{
+  BackgroundColor #3b82f6
+  FontColor #eff6ff
+  BorderColor #2563eb
+}
+skinparam rectangle<<LoupeLoupeC_windowM_flow>>{
+  BackgroundColor #64748b
+  FontColor #f8fafc
+  BorderColor #475569
 }
 skinparam rectangle<<LoupeLoupeC_engine>>{
   BackgroundColor #3b82f6
@@ -1596,18 +1772,18 @@ skinparam rectangle<<LoupeLoupeC_record>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
-skinparam rectangle<<LoupeLoupeC_windowM_board_link>>{
+skinparam rectangle<<LoupeLoupeC_windowM_frame_texture>>{
   BackgroundColor #64748b
   FontColor #f8fafc
   BorderColor #475569
 }
-skinparam rectangle<<LoupeLoupeC_windowM_wide_pipe>>{
+skinparam rectangle<<LoupeLoupeC_windowM_gpu>>{
   BackgroundColor #64748b
   FontColor #f8fafc
   BorderColor #475569
 }
-rectangle "==src\\n<size:10>[17 files · 2182 lines]</size>" <<LoupeLoupeC_src>> as LoupeLoupeC_src
-rectangle "==storyboard\\n<size:10>[8 files · 1638 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
+rectangle "==src\\n<size:10>[17 files · 2188 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
+rectangle "==storyboard\\n<size:10>[9 files · 1726 lines]</size>" <<LoupeLoupeC_storyboard>> as LoupeLoupeC_storyboard
 rectangle "window" <<LoupeLoupeC_window>> as LoupeLoupeC_window {
   skinparam RectangleBorderColor<<LoupeLoupeC_window>> #3b82f6
   skinparam RectangleFontColor<<LoupeLoupeC_window>> #3b82f6
@@ -1616,34 +1792,38 @@ rectangle "window" <<LoupeLoupeC_window>> as LoupeLoupeC_window {
   rectangle "==run_window\\n<size:10>[run_window.cpp, run_window.hpp]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_windowM_run_window>> as LoupeLoupeC_windowM_run_window
   rectangle "==asset_inspector\\n<size:10>[asset_inspector.cpp, asset_inspector.hpp]</size>\\n\\nThe Inspector's asset mode, shown while the one selection is an asset of the Project panel: its name, kind and path, then, for an import or a..." <<LoupeLoupeC_windowM_asset_inspector>> as LoupeLoupeC_windowM_asset_inspector
   rectangle "==background_job\\n<size:10>[background_job.hpp]</size>\\n\\nWork the window runs off its thread, such as a Refresh's git, a scene's pack build or a save's bake check, and takes back on a later tick once it..." <<LoupeLoupeC_windowM_background_job>> as LoupeLoupeC_windowM_background_job
+  rectangle "==board_link\\n<size:10>[board_link.cpp, board_link.hpp]</size>\\n\\nA board's live stream: one \`autana -b BOARD record\` child, its stream read off stdout through a wide pipe (wide_pipe.hpp), console lines (FREEZE,..." <<LoupeLoupeC_windowM_board_link>> as LoupeLoupeC_windowM_board_link
   rectangle "==console\\n<size:10>[console.cpp, console.hpp]</size>\\n\\nThe Console panel: the log's lines (log/log.hpp) in the mono face, newest at the bottom, each with its time, level and source, warnings and errors..." <<LoupeLoupeC_windowM_console>> as LoupeLoupeC_windowM_console
   rectangle "==demo_project\\n<size:10>[demo_project.cpp, demo_project.hpp]</size>\\n\\nThe demo project in the window: the dialog that copies autana's demo scenes to a folder a person picks, the copy and the refresh of one off the..." <<LoupeLoupeC_windowM_demo_project>> as LoupeLoupeC_windowM_demo_project
   rectangle "==editor\\n<size:10>[editor.cpp, editor.hpp]</size>\\n\\nThe scene editor's panels over an open .scene.toml: the outliner, the inspector and the move/rotate/scale handles over the viewport's frame." <<LoupeLoupeC_windowM_editor>> as LoupeLoupeC_windowM_editor
   rectangle "==files\\n<size:10>[files.cpp, files.hpp]</size>\\n\\nThe window's files through SDL: the system's file dialogs for a scene, a project and Save Project As..., and the folders the start panel reads." <<LoupeLoupeC_windowM_files>> as LoupeLoupeC_windowM_files
-  rectangle "==frame_texture\\n<size:10>[frame_texture.cpp, frame_texture.hpp]</size>\\n\\nThe engine's frame as one texture ImGui draws: a user texture the Vulkan backend creates, uploads and frees like its own font atlas." <<LoupeLoupeC_windowM_frame_texture>> as LoupeLoupeC_windowM_frame_texture
   rectangle "==icons\\n<size:10>[icons.hpp]</size>\\n\\nThe icons the panels draw, Lucide's (assets/fonts/lucide.ttf, merged into every face by load_fonts()), named by what they stand for, and the..." <<LoupeLoupeC_windowM_icons>> as LoupeLoupeC_windowM_icons
-  rectangle "==observer\\n<size:10>[observer.cpp, observer.hpp]</size>\\n\\nThe observer: the person's own camera on a frozen frame, which the view's second draw is seen from (Frames::observe)." <<LoupeLoupeC_windowM_observer>> as LoupeLoupeC_windowM_observer
   rectangle "==packages_panel\\n<size:10>[packages_panel.cpp, packages_panel.hpp]</size>\\n\\nThe Packages panel (Window > Packages, Ctrl+Shift+P): a row per copy of a package Loupe runs the tools of (packages/packages.hpp), with its..." <<LoupeLoupeC_windowM_packages_panel>> as LoupeLoupeC_windowM_packages_panel
+  rectangle "==source_view\\n<size:10>[source_view.cpp, source_view.hpp]</size>\\n\\nA source mesh open in the window: its view, flown by hand, and its objects in the Outliner and the Inspector." <<LoupeLoupeC_windowM_source_view>> as LoupeLoupeC_windowM_source_view
   rectangle "==spinner\\n<size:10>[spinner.cpp, spinner.hpp]</size>\\n\\nA wait's spinner: the braille dots spinner (U+280B ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏), a glyph at the head of the label's own text, so it shares the label's..." <<LoupeLoupeC_windowM_spinner>> as LoupeLoupeC_windowM_spinner
   rectangle "==project_panel\\n<size:10>[project_panel.cpp, project_panel.hpp]</size>\\n\\nThe Project panel: the open project's roots as a folder tree, each file with its kind, a filter in the Console's syntax, and a watch that keeps..." <<LoupeLoupeC_windowM_project_panel>> as LoupeLoupeC_windowM_project_panel
+  rectangle "==wide_pipe\\n<size:10>[wide_pipe.cpp, wide_pipe.hpp]</size>\\n\\nA child's stdout through a pipe wider than SDL3's own." <<LoupeLoupeC_windowM_wide_pipe>> as LoupeLoupeC_windowM_wide_pipe
   rectangle "==path_editor\\n<size:10>[path_editor.cpp, path_editor.hpp]</size>\\n\\nThe editor's camera paths: the selected camera's path drawn over the frame with a handle on each key's eye and look_at, the key rows in the..." <<LoupeLoupeC_windowM_path_editor>> as LoupeLoupeC_windowM_path_editor
   rectangle "==timeline_editor\\n<size:10>[timeline_editor.cpp, timeline_editor.hpp]</size>\\n\\nImZoomSlider's template uses ImVec2's operators, which imgui.h declares only so." <<LoupeLoupeC_windowM_timeline_editor>> as LoupeLoupeC_windowM_timeline_editor
-  rectangle "==gpu\\n<size:10>[gpu.cpp, gpu.hpp]</size>\\n\\nAfter imgui's examples/example_sdl3_vulkan: one instance, device and queue, the swapchain kept by imgui's ImGui_ImplVulkanH_* helpers." <<LoupeLoupeC_windowM_gpu>> as LoupeLoupeC_windowM_gpu
-  rectangle "==flow\\n<size:10>[flow.cpp, flow.hpp]</size>\\n\\nRows of widgets that wrap at the panel's edge: each item after a row's first goes beside the last one when it fits, else starts the next line, so..." <<LoupeLoupeC_windowM_flow>> as LoupeLoupeC_windowM_flow
+  rectangle "==mesh_view\\n<size:10>[mesh_view.cpp, mesh_view.hpp]</size>\\n\\nA source mesh drawn on the window's GPU and shown by ImGui: the reference beside what the board draws, never a stand-in for it." <<LoupeLoupeC_windowM_mesh_view>> as LoupeLoupeC_windowM_mesh_view
+  rectangle "==observer\\n<size:10>[observer.cpp, observer.hpp]</size>\\n\\nThe observer: the person's own camera on a frozen frame, which the view's second draw is seen from (Frames::observe)." <<LoupeLoupeC_windowM_observer>> as LoupeLoupeC_windowM_observer
+  rectangle "==fonts\\n<size:10>[fonts.cpp, fonts.hpp]</size>\\n\\nThe panels' typefaces by role: Text for words, Mono where values must line up (numbers, hashes, columns)." <<LoupeLoupeC_windowM_fonts>> as LoupeLoupeC_windowM_fonts
   rectangle "==key_colours\\n<size:10>[key_colours.hpp]</size>\\n\\nThe editors' marks for keys and time, one look across the camera path overlay, the Timeline and Curves: a key, the picked key, and where the shown..." <<LoupeLoupeC_windowM_key_colours>> as LoupeLoupeC_windowM_key_colours
   rectangle "==observed\\n<size:10>[observed.hpp]</size>\\n\\nWhat a tick of the window left on screen, as a test reads it." <<LoupeLoupeC_windowM_observed>> as LoupeLoupeC_windowM_observed
   rectangle "==panels\\n<size:10>[panels.cpp, panels.hpp]</size>\\n\\nThe window's panels." <<LoupeLoupeC_windowM_panels>> as LoupeLoupeC_windowM_panels
-  rectangle "==fonts\\n<size:10>[fonts.cpp, fonts.hpp]</size>\\n\\nThe panels' typefaces by role: Text for words, Mono where values must line up (numbers, hashes, columns)." <<LoupeLoupeC_windowM_fonts>> as LoupeLoupeC_windowM_fonts
-  rectangle "==board_link\\n<size:10>[board_link.cpp, board_link.hpp]</size>\\n\\nA board's live stream: one \`autana -b BOARD record\` child, its stream read off stdout through a wide pipe (wide_pipe.hpp), console lines (FREEZE,..." <<LoupeLoupeC_windowM_board_link>> as LoupeLoupeC_windowM_board_link
-  rectangle "==wide_pipe\\n<size:10>[wide_pipe.cpp, wide_pipe.hpp]</size>\\n\\nA child's stdout through a pipe wider than SDL3's own." <<LoupeLoupeC_windowM_wide_pipe>> as LoupeLoupeC_windowM_wide_pipe
+  rectangle "==flow\\n<size:10>[flow.cpp, flow.hpp]</size>\\n\\nRows of widgets that wrap at the panel's edge: each item after a row's first goes beside the last one when it fits, else starts the next line, so..." <<LoupeLoupeC_windowM_flow>> as LoupeLoupeC_windowM_flow
+  rectangle "==frame_texture\\n<size:10>[frame_texture.cpp, frame_texture.hpp]</size>\\n\\nThe engine's frame as one texture ImGui draws: a user texture the Vulkan backend creates, uploads and frees like its own font atlas." <<LoupeLoupeC_windowM_frame_texture>> as LoupeLoupeC_windowM_frame_texture
+  rectangle "==gpu\\n<size:10>[gpu.cpp, gpu.hpp]</size>\\n\\nAfter imgui's examples/example_sdl3_vulkan: one instance, device and queue, the swapchain kept by imgui's ImGui_ImplVulkanH_* helpers." <<LoupeLoupeC_windowM_gpu>> as LoupeLoupeC_windowM_gpu
 }
 rectangle "==board\\n<size:10>[2 files · 280 lines]</size>" <<LoupeLoupeC_board>> as LoupeLoupeC_board
 rectangle "==packages\\n<size:10>[3 files · 513 lines]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packages>> as LoupeLoupeC_packages
 rectangle "==update\\n<size:10>[4 files · 1156 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
-rectangle "==project\\n<size:10>[10 files · 1543 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==project\\n<size:10>[10 files · 1542 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
+rectangle "==source\\n<size:10>[12 files · 1867 lines]</size>" <<LoupeLoupeC_source>> as LoupeLoupeC_source
 rectangle "==editor\\n<size:10>[11 files · 1967 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
 rectangle "==log\\n<size:10>[2 files · 606 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
-rectangle "==engine\\n<size:10>[9 files · 1458 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==draw\\n<size:10>[6 files · 1284 lines]</size>" <<LoupeLoupeC_draw>> as LoupeLoupeC_draw
+rectangle "==engine\\n<size:10>[9 files · 1462 lines]</size>" <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==record\\n<size:10>[4 files · 398 lines]</size>" <<LoupeLoupeC_record>> as LoupeLoupeC_record
 
 LoupeLoupeC_src .[#64748b,thickness=2].> LoupeLoupeC_windowM_run_window
@@ -1652,7 +1832,7 @@ LoupeLoupeC_windowM_asset_inspector .[#64748b,thickness=2].> LoupeLoupeC_windowM
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_asset_inspector
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_background_job
 LoupeLoupeC_windowM_board_link .[#64748b,thickness=2].> LoupeLoupeC_windowM_wide_pipe
-LoupeLoupeC_windowM_panels .[#64748b,thickness=2].> LoupeLoupeC_windowM_board_link
+LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_board_link
 LoupeLoupeC_windowM_console .[#64748b,thickness=2].> LoupeLoupeC_windowM_panels
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_console
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_demo_project
@@ -1661,32 +1841,37 @@ LoupeLoupeC_windowM_editor .[#64748b,thickness=2].> LoupeLoupeC_windowM_timeline
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_editor
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_files
 LoupeLoupeC_windowM_observer .[#64748b,thickness=2].> LoupeLoupeC_windowM_flow
-LoupeLoupeC_windowM_gpu .[#64748b,thickness=2].> LoupeLoupeC_windowM_fonts
+LoupeLoupeC_windowM_path_editor .[#64748b,thickness=2].> LoupeLoupeC_windowM_fonts
 LoupeLoupeC_windowM_frame_texture .[#64748b,thickness=2].> LoupeLoupeC_windowM_gpu
-LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_frame_texture
+LoupeLoupeC_windowM_panels .[#64748b,thickness=2].> LoupeLoupeC_windowM_frame_texture
+LoupeLoupeC_windowM_mesh_view .[#64748b,thickness=2].> LoupeLoupeC_windowM_gpu
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_icons
 LoupeLoupeC_windowM_timeline_editor .[#64748b,thickness=2].> LoupeLoupeC_windowM_key_colours
+LoupeLoupeC_windowM_source_view .[#64748b,thickness=2].> LoupeLoupeC_windowM_mesh_view
 LoupeLoupeC_windowM_timeline_editor .[#64748b,thickness=2].> LoupeLoupeC_windowM_observed
-LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_observer
+LoupeLoupeC_windowM_source_view .[#64748b,thickness=2].> LoupeLoupeC_windowM_observer
 LoupeLoupeC_windowM_packages_panel .[#64748b,thickness=2].> LoupeLoupeC_windowM_panels
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_packages_panel
 LoupeLoupeC_windowM_path_editor .[#64748b,thickness=2].> LoupeLoupeC_windowM_panels
 LoupeLoupeC_windowM_project_panel .[#64748b,thickness=2].> LoupeLoupeC_windowM_panels
 LoupeLoupeC_windowM_timeline_editor .[#64748b,thickness=2].> LoupeLoupeC_windowM_panels
+LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_source_view
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_windowM_spinner
 LoupeLoupeC_windowM_board_link .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_windowM_demo_project .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_windowM_files .[#64748b,thickness=2].> LoupeLoupeC_src
-LoupeLoupeC_windowM_frame_texture .[#64748b,thickness=2].> LoupeLoupeC_engine
-LoupeLoupeC_windowM_gpu .[#64748b,thickness=2].> LoupeLoupeC_log
+LoupeLoupeC_windowM_gpu .[#64748b,thickness=2].> LoupeLoupeC_src
 LoupeLoupeC_windowM_icons .[#64748b,thickness=2].> LoupeLoupeC_project
+LoupeLoupeC_windowM_mesh_view .[#64748b,thickness=2].> LoupeLoupeC_draw
 LoupeLoupeC_windowM_observed .[#64748b,thickness=2].> LoupeLoupeC_engine
 LoupeLoupeC_windowM_observed .[#64748b,thickness=2].> LoupeLoupeC_record
 LoupeLoupeC_windowM_observer .[#64748b,thickness=2].> LoupeLoupeC_engine
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_board
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_packages
 LoupeLoupeC_windowM_run_window .[#64748b,thickness=2].> LoupeLoupeC_update
+LoupeLoupeC_windowM_source_view .[#64748b,thickness=2].> LoupeLoupeC_source
 LoupeLoupeC_windowM_timeline_editor .[#64748b,thickness=2].> LoupeLoupeC_editor
+LoupeLoupeC_windowM_timeline_editor .[#64748b,thickness=2].> LoupeLoupeC_log
 @enduml
 `;case`c_storyboard_config`:return`@startuml
 title "config"
