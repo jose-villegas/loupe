@@ -79,7 +79,7 @@ if(LOUPE_LATIN_MODERN)
     install(FILES assets/fonts/GUST-FONT-LICENSE.txt DESTINATION "${doc_dir}")
 endif()
 # The source readers' licences ask to travel with the program (third_party/CMakeLists.txt).
-foreach(library ufbx fast_obj cgltf)
+foreach(library ufbx fast_obj cgltf stb bcdec)
     string(TOUPPER "${library}" named)
     install(FILES "third_party/${library}/LICENSE" DESTINATION "${doc_dir}" RENAME "${named}-LICENSE.txt")
 endforeach()

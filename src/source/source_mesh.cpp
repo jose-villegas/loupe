@@ -7,6 +7,7 @@
 #include <exception>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <new>
 #include <string_view>
@@ -253,9 +254,26 @@ MeshBuilder::finish(std::string* why) {
     return mesh;
 }
 
+std::vector<std::string_view>
+suffixes() {
+    std::vector<std::string_view> read;
+    std::ranges::transform(FORMATS, std::back_inserter(read), &Format::suffix);
+    return read;
+}
+
 bool
 reads(const fs::path& file) {
     return format_of(file) != nullptr;
+}
+
+void
+drop_geometry(SourceMesh& mesh) {
+    // Assigning `{}` would keep each vector's memory; a swap with an empty one frees it.
+    std::vector<SourceVertex>().swap(mesh.vertices);
+    std::vector<uint32_t>().swap(mesh.indices);
+    for (SourceImage& image : mesh.images) {
+        std::vector<std::byte>().swap(image.bytes);
+    }
 }
 
 std::optional<SourceMesh>

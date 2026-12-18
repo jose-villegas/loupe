@@ -71,4 +71,7 @@ U+2800-28FF, under [DejaVu's licence](assets/fonts/DEJAVU-LICENSE.txt).
 Source meshes are read by [ufbx](https://github.com/ufbx/ufbx) (MIT or public domain,
 [its licence](third_party/ufbx/LICENSE)), [fast_obj](https://github.com/thisistherk/fast_obj)
 (MIT, [its licence](third_party/fast_obj/LICENSE)) and [cgltf](https://github.com/jkuhlmann/cgltf)
-(MIT, [its licence](third_party/cgltf/LICENSE)).
+(MIT, [its licence](third_party/cgltf/LICENSE)), and their images by
+[stb_image](https://github.com/nothings/stb) (MIT or public domain,
+[its licence](third_party/stb/LICENSE)) and [bcdec](https://github.com/iOrange/bcdec)
+(MIT or public domain, [its licence](third_party/bcdec/LICENSE)).

@@ -1,5 +1,5 @@
 // Bump pull requests for every pin Loupe holds: the submodules (autana, c4tree, and
-// the window's SDL3, Vulkan-Headers, volk, Dear ImGui (its docking line), ImGuizmo and ImPlot, nlohmann/json, toml++, Mbed TLS, ufbx, fast_obj and cgltf), the GitHub Actions
+// the window's SDL3, Vulkan-Headers, volk, Dear ImGui (its docking line), ImGuizmo and ImPlot, nlohmann/json, toml++, Mbed TLS, ufbx, fast_obj, cgltf, stb and bcdec), the GitHub Actions
 // and the CI tools in tools/ci/requirements.txt. Validated by
 // .github/workflows/standards.yml.
 {
@@ -110,8 +110,10 @@
       groupName: 'cgltf',
       groupSlug: 'cgltf',
     },
-    // ImGuizmo has no release tags that keep up: it follows master's head.
+    // ImGuizmo, stb and bcdec have no release tags that keep up: each follows its main branch's head.
     {matchManagers: ['git-submodules'], matchDepNames: ['third_party/ImGuizmo'], groupName: 'ImGuizmo', groupSlug: 'imguizmo'},
+    {matchManagers: ['git-submodules'], matchDepNames: ['third_party/stb'], groupName: 'stb', groupSlug: 'stb'},
+    {matchManagers: ['git-submodules'], matchDepNames: ['third_party/bcdec'], groupName: 'bcdec', groupSlug: 'bcdec'},
     {matchManagers: ['github-actions'], groupName: 'GitHub Actions', groupSlug: 'github-actions'},
     {matchManagers: ['pip_requirements'], groupName: 'CI tools', groupSlug: 'ci-tools'},
   ],

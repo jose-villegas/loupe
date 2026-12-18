@@ -2,10 +2,11 @@
 
 ```mermaid
 flowchart LR
-  cli["loupe"] --> window["loupe_window<br/>SDL3 · Vulkan (volk) · Dear ImGui · ImGuizmo · ImPlot<br/>panels · editor"]
+  cli["loupe"] --> window["loupe_window<br/>SDL3 · Vulkan (volk) · Dear ImGui · ImGuizmo · ImPlot<br/>panels · editor · source view"]
   cli --> path["loupe_path<br/>--frame · --compare"]
   cli --> core
-  window --> core
+  window --> draw["loupe_draw<br/>Vulkan (volk) · source mesh drawing"]
+  draw --> core
   path --> core
   core["loupe_core<br/>Frames · documents · undo · options · pack · tools · library<br/>project · demos · watcher (toml++) · import read<br/>source meshes (ufbx · fast_obj · cgltf)"]
   core -- "render_host_*" --> autana["autana::scene_provider<br/>third_party/autana"]
@@ -28,7 +29,22 @@ flowchart LR
   gltf[".glb · .gltf"] -- cgltf --> builder
   builder --> mesh["SourceMesh<br/>a range per object and material<br/>each triangle's row in the file"]
   mesh --> align["align_by_name()<br/>lays one version over another"]
+  mesh --> texels["read_images()<br/>.dds as it is · .png and .jpg by stb_image"]
+  mesh --> view["MeshDrawing<br/>the GPU's copy, drawn through a camera"]
+  texels --> view
+  view --> shown["the Viewport's picture"]
+  view --> rows["each pixel's triangle"] --> picked["the object clicked"]
 ```
+
+`MeshDrawing` in `src/draw` needs a Vulkan device and a camera, and nothing of
+the window, SDL or ImGui; it keeps the mesh's objects and rows, the GPU its
+vertices and images. `MeshView` in `src/window/mesh_view.hpp` gives it its
+turn ahead of ImGui's pass and shows its image. It never stands in for autana,
+which draws whatever shows what the board does.
+
+Its two shaders are GLSL in `src/draw/shaders`, each kept
+with its compiled form: `tools/shaders/compile.py` writes it after an edit, and
+the `shaders_current` test holds the two together.
 
 ## A demo project refreshed
 

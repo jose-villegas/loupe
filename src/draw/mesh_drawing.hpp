@@ -1,0 +1,63 @@
+// A source mesh on the GPU, drawn through a camera into an image. It needs a
+// Vulkan device and nothing of the window: window/mesh_view.hpp shows the image.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include <volk.h>
+
+#include "draw/gpu_device.hpp"
+#include "engine/pose.hpp"
+#include "source/source_mesh.hpp"
+#include "source/texels.hpp"
+
+namespace loupe::draw {
+
+// A mesh and its images, as read off the window's thread.
+struct SourcePicture {
+    source::SourceMesh mesh;
+    std::vector<std::optional<source::Texels>> images; // one a mesh image; none draws as plain colour
+};
+
+class MeshDrawing {
+  public:
+    // Null, with `why` set, when the GPU cannot hold or draw it.
+    static std::unique_ptr<MeshDrawing> make(const GpuDevice& gpu, SourcePicture source, std::string* why);
+    ~MeshDrawing();
+    MeshDrawing(const MeshDrawing&) = delete;
+    MeshDrawing& operator=(const MeshDrawing&) = delete;
+    MeshDrawing(MeshDrawing&&) = delete;
+    MeshDrawing& operator=(MeshDrawing&&) = delete;
+
+    // Where the mesh stands in the camera's world: a turn, a mirror, one scale and a shift.
+    void place(const mat4f_t& to_world);
+    // One sRGB RGBA8 colour a row of the file, every row; empty for the source's own surfaces.
+    void tint(std::span<const uint32_t> row_colours);
+    // Marks one object of the mesh, or none.
+    void highlight(std::optional<uint32_t> object);
+    // Makes the picture width x height, dropping the one before once the device
+    // is done with it; false, with no picture, when the GPU has no room.
+    bool resize(int width, int height);
+    // Records a draw through `camera`, which is as large as the picture.
+    void record(VkCommandBuffer commands, const ViewCamera& camera);
+    // The picture: sRGB RGBA8, left for a shader to read; null when there is none.
+    VkImageView picture() const;
+    // The file's row of the triangle under a pixel of the last picture drawn; none over the background.
+    std::optional<uint32_t> row_at(int x, int y);
+    // The mesh's objects, rows and materials; its vertices, indices and image bytes are on the GPU only.
+    const source::SourceMesh& mesh() const;
+    // What the mesh, its images and the picture take of the GPU's memory.
+    size_t memory_bytes() const;
+
+  private:
+    struct State;
+    explicit MeshDrawing(std::unique_ptr<State> state);
+    std::unique_ptr<State> state_;
+};
+
+} // namespace loupe::draw

@@ -3,7 +3,8 @@
 # SDL3's own list (third_party/SDL/docs/README-linux.md, "Build Dependencies"),
 # which SDL's configure requires for its X11 and Wayland windows; then Mesa's
 # lavapipe (Vulkan on the CPU) and the Khronos validation layer for window_smoke;
-# last ffmpeg, which packs --compare's video.
+# last ffmpeg, which packs --compare's video, and glslang, which compiles the
+# shaders again for shaders_current.
 libx11-dev
 libxext-dev
 libxrandr-dev
@@ -28,3 +29,4 @@ libdecor-0-dev
 mesa-vulkan-drivers
 vulkan-validationlayers
 ffmpeg
+glslang-tools

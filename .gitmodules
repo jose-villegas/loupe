@@ -80,3 +80,13 @@
 	url = https://github.com/jkuhlmann/cgltf.git
 	shallow = true
 	branch = v1.15
+[submodule "third_party/stb"]
+	path = third_party/stb
+	url = https://github.com/nothings/stb.git
+	branch = master
+	shallow = true
+[submodule "third_party/bcdec"]
+	path = third_party/bcdec
+	url = https://github.com/iOrange/bcdec.git
+	branch = main
+	shallow = true

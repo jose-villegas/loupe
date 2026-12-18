@@ -23,6 +23,18 @@ struct Checks {
     }
 };
 
+// Checks that remember whether every one held: `passed`, for main()'s exit.
+struct Tally {
+    const char* test = "";
+    bool passed = true;
+
+    bool
+    operator()(bool ok, const std::string& what) {
+        passed &= Checks{test}(ok, what);
+        return ok;
+    }
+};
+
 // The bytes of the file at `path`; empty when it does not read.
 inline std::string
 read_file(const std::filesystem::path& path) {

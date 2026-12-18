@@ -1,11 +1,17 @@
 // The window: an SDL3 window drawn through Vulkan, with Dear ImGui on it.
 #pragma once
 
+#include <volk.h>
+
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "draw/gpu_device.hpp"
 
 struct ImTextureData;
 struct SDL_Window;
@@ -44,6 +50,12 @@ class Gpu {
     ImTextureData& add_texture(int width, int height);
     // Frees a texture add_texture() made, once ImGui's Vulkan backend has let it go.
     void drop_texture(ImTextureData& texture);
+    // The device the window draws with, for what draws beside ImGui.
+    const draw::GpuDevice& device() const;
+    // Records `draw` into this tick's commands ahead of ImGui's pass, once; what it draws, ImGui can show.
+    void before_panels(std::function<void(VkCommandBuffer)> draw);
+    // A file dropped on the window since last asked: the last of them, given once.
+    std::optional<std::filesystem::path> take_dropped();
     void set_title(const std::string& title);
     SDL_Window* sdl_window() const;
 

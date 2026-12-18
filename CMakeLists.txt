@@ -96,6 +96,8 @@ add_library(loupe_core OBJECT
     src/source/gltf_reader.cpp
     src/source/obj_reader.cpp
     src/source/source_mesh.cpp
+    src/source/texels.cpp
+    src/source/view_settings.cpp
     src/tools.cpp
     src/update/sha256.cpp
     src/update/update.cpp
@@ -130,15 +132,15 @@ if(WIN32)
 endif()
 # Scenes draw through the scene provider, recordings through the stream provider.
 target_link_libraries(loupe_core PRIVATE autana::scene_provider autana::stream_provider)
-foreach(package math kinematics)
+foreach(package math kinematics image)
     if(NOT TARGET ${package})
         message(FATAL_ERROR "autana at ${AUTANA_DIR} has no ${package} package target")
     endif()
 endforeach()
 target_link_libraries(loupe_core PUBLIC math kinematics)
 target_link_libraries(loupe_core PUBLIC nlohmann_json::nlohmann_json mbedtls_sha)
-target_link_libraries(loupe_core PRIVATE ufbx fast_obj cgltf)
-target_link_libraries(loupe_core PRIVATE tomlplusplus)
+target_link_libraries(loupe_core PRIVATE ufbx fast_obj cgltf stb_image bcdec)
+target_link_libraries(loupe_core PRIVATE tomlplusplus image)
 # The pinned pack tool's own programs, and where it keeps packs; --compare
 # also checks out revisions with git and lays the sides out with autana's
 # render_compare.py, and the editor saves through autana's scene_edit.py.
@@ -173,6 +175,11 @@ set_property(SOURCE src/pack.cpp APPEND PROPERTY COMPILE_DEFINITIONS "LOUPE_FIRM
 # samples (cmake/package.cmake). Written on every build, as the pin can move.
 include(cmake/autana_package.cmake)
 
+# A source mesh drawn on a Vulkan device its caller opened: no window, SDL or
+# ImGui, which this library's includes do not reach.
+add_library(loupe_draw STATIC src/draw/gpu_device.cpp src/draw/gpu_memory.cpp src/draw/mesh_drawing.cpp)
+target_link_libraries(loupe_draw PUBLIC loupe_core volk::volk)
+
 # The window: SDL3, Vulkan through volk, Dear ImGui (third_party/CMakeLists.txt).
 # Only runs that write no file open it, so those need no GPU.
 add_library(loupe_window OBJECT
@@ -185,17 +192,19 @@ add_library(loupe_window OBJECT
     src/window/fonts.cpp
     src/window/frame_texture.cpp
     src/window/gpu.cpp
+    src/window/mesh_view.cpp
     src/window/observer.cpp
     src/window/packages_panel.cpp
     src/window/panels.cpp
     src/window/path_editor.cpp
     src/window/timeline_editor.cpp
+    src/window/source_view.cpp
     src/window/spinner.cpp
     src/window/board_link.cpp
     src/window/wide_pipe.cpp
     src/window/project_panel.cpp
     src/window/run_window.cpp)
-target_link_libraries(loupe_window PUBLIC loupe_core imgui imguizmo implot icon_font_headers)
+target_link_libraries(loupe_window PUBLIC loupe_core loupe_draw imgui imguizmo implot icon_font_headers)
 # Builds FILE into the binary: generated/INC holds its bytes as "0x..," for an array's braces.
 function(loupe_embed file inc)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${file}")

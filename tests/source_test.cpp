@@ -5,10 +5,12 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <set>
 #include <stop_token>
 #include <string>
@@ -296,6 +298,11 @@ obj_rows(const fs::path& out) {
                     "the later of an o and a g line names it");
     ok = check(mesh->row_of == std::vector<uint32_t>{0, 2, 1, 3, 4}, "a material's range keeps each triangle's row")
          && ok;
+    loupe::test::write_file(out / "grey.mtl", "newmtl grey\nKd 0.5 0.5 0.5\n");
+    loupe::test::write_file(out / "grey.obj", "mtllib grey.mtl\n" + corners + "usemtl grey\nf 1 2 3\n");
+    const auto grey = read_source(out / "grey.obj", &why);
+    const float linear = grey ? grey->materials[grey->ranges[0].material].colour[0] : 0.0F;
+    ok = check(linear > 0.213F && linear < 0.215F, "a .mtl's plain colour is sRGB, read as linear") && ok;
     const auto bare = read_source(out / "bare.obj", &why);
     return check(bare && bare->objects.size() == 1 && bare->objects[0].name == "bare",
                  "a file with no object line is one, named after it")
@@ -611,6 +618,25 @@ alignment() {
     return ok;
 }
 
+// Dropping the geometry frees its memory and keeps the tables that name rows and objects.
+bool
+geometry_dropped(const fs::path& out) {
+    std::string why;
+    std::optional<SourceMesh> mesh = read_source(out / "shape.obj", &why);
+    if (!mesh) {
+        return check(false, "the shape reads: " + why);
+    }
+    mesh->images.push_back({.file = "paint.png", .bytes = std::vector<std::byte>(4)});
+    const size_t rows = mesh->row_of.size();
+    const size_t objects = mesh->objects.size();
+    loupe::source::drop_geometry(*mesh);
+    return check(mesh->vertices.capacity() == 0 && mesh->indices.capacity() == 0
+                     && mesh->images.back().bytes.capacity() == 0,
+                 "vertices, indices and image bytes are freed")
+           && check(mesh->row_of.size() == rows && mesh->objects.size() == objects && !mesh->materials.empty(),
+                    "rows, objects and materials stay");
+}
+
 } // namespace
 
 int
@@ -628,5 +654,6 @@ main(int argc, char** argv) {
     ok = refusals(*out) && ok;
     ok = nothing_lost() && ok;
     ok = alignment() && ok;
+    ok = geometry_dropped(*out) && ok;
     return ok ? 0 : 1;
 }

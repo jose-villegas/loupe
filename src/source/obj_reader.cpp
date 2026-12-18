@@ -16,6 +16,10 @@
 #include "paths.hpp"
 #include "source/mesh_builder.hpp"
 
+extern "C" {
+#include "image/colour/srgb.h"
+}
+
 namespace fs = std::filesystem;
 
 namespace loupe::source {
@@ -94,7 +98,8 @@ read_material(const fastObjMesh& mesh, const fastObjMaterial& material, const fs
         out.opacity = SourceMaterial::NO_IMAGE; // the base colour's own alpha
     }
     if (out.base_colour == SourceMaterial::NO_IMAGE) {
-        out.colour = {material.Kd[0], material.Kd[1], material.Kd[2], 1.0F};
+        // Its Kd is the colour as a screen shows it, sRGB, as autana's importer and most tools that write one take it.
+        out.colour = {srgbf_decode(material.Kd[0]), srgbf_decode(material.Kd[1]), srgbf_decode(material.Kd[2]), 1.0F};
     }
     out.cut_out = out.base_colour != SourceMaterial::NO_IMAGE || out.opacity != SourceMaterial::NO_IMAGE;
     return out;

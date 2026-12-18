@@ -33,6 +33,7 @@
 #include "process.hpp"
 #include "project/import_read.hpp"
 #include "storyboard/check.hpp"
+#include "storyboard/scroll_walk.hpp"
 #include "update/update.hpp"
 #include "version.hpp"
 
@@ -160,11 +161,61 @@ picture_rect(const window::Picture& picture, const std::string& crop, std::strin
 
 namespace {
 
+// How much of a panel's height one step of scroll_to_item() moves it: rows at
+// a page's foot stay in sight at its head, so none is passed over.
+constexpr float PAGE_SCROLLED = 0.75F;
+
 // A step that is input alone, needing nothing of the window between ticks.
 struct InputStep {
     std::string_view key;
     bool (*run)(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
 };
+
+// The nearest panel `ref` is inside that can scroll down; null for none.
+const ImGuiWindow*
+scrolling_panel(ImGuiTestContext* ctx, const std::string& ref) {
+    for (size_t end = ref.rfind('/'); end != std::string::npos && end > 2; end = ref.rfind('/', end - 1)) {
+        const ImGuiWindow* panel = ctx->GetWindowByRef(ref.substr(0, end).c_str());
+        if (panel != nullptr && panel->ScrollMax.y > 0.0F) {
+            return panel;
+        }
+    }
+    return nullptr;
+}
+
+// Scrolls `ref`'s panel down from its top, a few rows short of a page at a
+// time, until the item is drawn, as a person scrolls to a row a long list
+// draws only when in sight; leaves it as it was when the item is already drawn
+// or is in no panel that scrolls.
+void
+scroll_to_item(ImGuiTestContext* ctx, const std::string& ref) {
+    if (ctx->ItemExists(ref.c_str())) {
+        return;
+    }
+    const ImGuiWindow* panel = scrolling_panel(ctx, ref);
+    if (panel == nullptr) {
+        return;
+    }
+    ctx->ScrollToTop(panel->ID);
+
+    struct Steps {
+        ImGuiTestContext* ctx;
+        const std::string& ref;
+        ImGuiID id;
+
+        bool
+        found() const {
+            return ctx->IsError() || ctx->ItemExists(ref.c_str());
+        }
+
+        void
+        scroll_to(float target) const {
+            ctx->ScrollToY(id, target);
+        }
+    } steps{.ctx = ctx, .ref = ref, .id = panel->ID};
+
+    walk_down(steps, Reach{.foot = panel->ScrollMax.y, .page = panel->InnerRect.GetHeight() * PAGE_SCROLLED});
+}
 
 // The item a click, check or uncheck names; empty, with `why` set, for none
 // or a disabled one: a person's click there does nothing either.
@@ -175,6 +226,7 @@ item_ref(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
         return "";
     }
     std::string ref = value.get<std::string>();
+    scroll_to_item(ctx, ref);
     if ((ctx->ItemInfo(ref.c_str()).ItemFlags & ImGuiItemFlags_Disabled) != 0) {
         *why = std::format("{} is disabled", ref);
         return "";

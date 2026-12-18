@@ -2,7 +2,8 @@
 
 The engine's frame at the largest whole zoom that fits, and over it the handles
 on the selected object, a cube showing which way the camera looks, and a
-selected camera's path. It docks in the middle of a project's window.
+selected camera's path. It docks in the middle of a project's window. For a source mesh
+it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Open-a-Source.md)).
 
 ![The Viewport on the capybara scene: the move handles on the capybara](../../shots/viewport.png)
 
@@ -16,14 +17,16 @@ selected camera's path. It docks in the middle of a project's window.
 | Use bundled | beside Open Packages, when the open project names a checkout: removes `autana` from its `loupe.project.toml`, one undo step, and opens the scene again on the autana bundled with Loupe |
 | Open demo project | under a refusal for a scene's own files, such as one from another version of autana: asks for a folder and opens this Loupe's demos there ([Demo project](Demo-Project.md)) |
 | Open a fresh copy | the same in a demo project, and where one was edited or could not be refreshed: puts this Loupe's demos beside it |
-| Cancel | while a scene's pack builds: ends the build, and nothing opens |
+| Cancel | while a scene's pack builds, or a source mesh is read: ends it, and nothing opens |
+| Up | over a source mesh: the axis of the file that points up, kept for that file |
+| Locate textures... | over a source mesh, while images are missing: picks the folder they are in, and reads the file again |
 
 The handles and Free view show only for a `.scene.toml`, and not while the
 Frame debugger's observer is on. A drag of a handle is one undo step.
 
 | On the frame | Does |
 |---|---|
-| click | selects the object whose origin lies nearest, or a path's key near the click |
+| click | selects the object whose origin lies nearest, or a path's key near the click; on a source mesh, the object under the pointer |
 | drag a handle | moves, turns or scales the object, or a key's eye or look_at |
 
 The keys that fly the observer and Free view are in [Shortcuts](../Shortcuts.md).

@@ -13,6 +13,7 @@
 #include "pack.hpp"
 #include "paths.hpp"
 #include "process.hpp"
+#include "source/source_mesh.hpp"
 
 namespace loupe::window {
 
@@ -28,9 +29,16 @@ constexpr const char CONFIG_APP[] = "loupe";
 const SDL_DialogFileFilter&
 scene_filter() {
     const std::string_view scene_extension = SCENE_SUFFIX.substr(SCENE_SUFFIX.rfind('.') + 1);
-    static const std::string pattern = std::string(PACK_SUFFIX.substr(1)) + ";" + std::string(scene_extension) + ";"
-                                       + std::string(RECORDING_SUFFIX.substr(1));
-    static const SDL_DialogFileFilter filter = {.name = "Scenes and recordings", .pattern = pattern.c_str()};
+    static const std::string pattern = [&scene_extension] {
+        std::string all = std::string(PACK_SUFFIX.substr(1)) + ";" + std::string(scene_extension) + ";"
+                          + std::string(RECORDING_SUFFIX.substr(1));
+        for (const std::string_view suffix : source::suffixes()) {
+            all.append(";").append(suffix.substr(1));
+        }
+        return all;
+    }();
+    static const SDL_DialogFileFilter filter = {.name = "Scenes, recordings and source meshes",
+                                                .pattern = pattern.c_str()};
     return filter;
 }
 
@@ -89,7 +97,8 @@ browse(SDL_Window* window, Dialog dialog, const std::filesystem::path& at) {
         case Dialog::SaveProject:
             SDL_ShowSaveFileDialog(on_picked, userdata, window, &project_filter(), 1, start);
             break;
-        case Dialog::DemoFolder: SDL_ShowOpenFolderDialog(on_picked, userdata, window, start, false); break;
+        case Dialog::DemoFolder:
+        case Dialog::TextureFolder: SDL_ShowOpenFolderDialog(on_picked, userdata, window, start, false); break;
     }
 }
 

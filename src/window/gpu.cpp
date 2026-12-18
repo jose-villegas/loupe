@@ -15,17 +15,23 @@
 #include <utility>
 #include <vector>
 
+#include "draw/gpu_memory.hpp"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_vulkan.h"
 #include "imgui_internal.h"
 #include "implot.h"
 #include "log/log.hpp"
+#include "paths.hpp"
 #include "window/fonts.hpp"
 
 namespace loupe::window {
 
 namespace {
+
+using draw::GpuBuffer;
+using draw::GpuDevice;
+using draw::image_barrier;
 
 constexpr int WINDOW_WIDTH = 1280;
 constexpr int WINDOW_HEIGHT = 800;
@@ -50,46 +56,6 @@ set_icon(SDL_Window* window) {
     SDL_DestroySurface(icon);
 }
 
-// A memory type of `bits` with every flag of `wanted`; none when the device has none.
-std::optional<uint32_t>
-memory_type(VkPhysicalDevice physical, uint32_t bits, VkMemoryPropertyFlags wanted) {
-    VkPhysicalDeviceMemoryProperties properties = {};
-    vkGetPhysicalDeviceMemoryProperties(physical, &properties);
-    for (uint32_t type = 0; type < properties.memoryTypeCount; type++) {
-        if ((bits & (1U << type)) != 0 && (properties.memoryTypes[type].propertyFlags & wanted) == wanted) {
-            return type;
-        }
-    }
-    return std::nullopt;
-}
-
-// One step of an image's layout, each pair from before to after: the
-// layouts, the work's access and its stages.
-struct LayoutStep {
-    std::pair<VkImageLayout, VkImageLayout> layout;
-    std::pair<VkAccessFlags, VkAccessFlags> access;
-    std::pair<VkPipelineStageFlags, VkPipelineStageFlags> stage;
-};
-
-void
-image_barrier(VkCommandBuffer commands, VkImage image, const LayoutStep& step) {
-    VkImageMemoryBarrier barrier = {};
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.srcAccessMask = step.access.first;
-    barrier.dstAccessMask = step.access.second;
-    barrier.oldLayout = step.layout.first;
-    barrier.newLayout = step.layout.second;
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = image;
-    barrier.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                                .baseMipLevel = 0,
-                                .levelCount = 1,
-                                .baseArrayLayer = 0,
-                                .layerCount = 1};
-    vkCmdPipelineBarrier(commands, step.stage.first, step.stage.second, 0, 0, nullptr, 0, nullptr, 1, &barrier);
-}
-
 // Past setup, a Vulkan error leaves no window to go on with.
 void
 check(VkResult result) {
@@ -104,22 +70,20 @@ check(VkResult result) {
 struct Gpu::State {
     SDL_Window* window = nullptr;
     VkInstance instance = VK_NULL_HANDLE;
-    VkPhysicalDevice physical = VK_NULL_HANDLE;
-    VkDevice device = VK_NULL_HANDLE;
-    uint32_t queue_family = 0;
-    VkQueue queue = VK_NULL_HANDLE;
+    GpuDevice gpu;
     VkSurfaceKHR surface = VK_NULL_HANDLE;
     ImGui_ImplVulkanH_Window swapchain;
     // TRANSFER_SRC where the surface allows it, so a presented picture can be read back.
     VkImageUsageFlags image_usage = 0;
     bool rebuild = false;
+    std::optional<std::filesystem::path> dropped;
+    // What before_panels() was given this tick.
+    std::vector<std::function<void(VkCommandBuffer)>> ahead;
     // The read-back: asked of the frame being drawn, recorded into its
     // commands, and the host-visible buffer the swapchain image is copied into.
     bool read_asked = false;
     bool read_recorded = false;
-    VkBuffer read_buffer = VK_NULL_HANDLE;
-    VkDeviceMemory read_memory = VK_NULL_HANDLE;
-    VkDeviceSize read_size = 0;
+    GpuBuffer read;
     // What of ImGui is up, for ~Gpu to take down.
     bool imgui_context = false;
     bool imgui_sdl = false;
@@ -133,7 +97,6 @@ struct Gpu::State {
     bool open_imgui(std::optional<float> content_scale, std::string* why);
     // A read buffer of `size` bytes; false when none can be made.
     bool keep_read_buffer(VkDeviceSize size);
-    void drop_read_buffer();
     // Copies `image`, about to be presented, into the read buffer after the frame's drawing.
     void record_read_back(VkCommandBuffer commands, VkImage image);
 
@@ -177,32 +140,42 @@ Gpu::State::open_instance(std::string* why) {
 
 bool
 Gpu::State::open_device(std::string* why) {
-    physical = ImGui_ImplVulkanH_SelectPhysicalDevice(instance);
+    const VkPhysicalDevice physical = ImGui_ImplVulkanH_SelectPhysicalDevice(instance);
     if (physical == VK_NULL_HANDLE) {
         *why = "no Vulkan device";
         return false;
     }
-    queue_family = ImGui_ImplVulkanH_SelectQueueFamilyIndex(physical);
+    const uint32_t family = ImGui_ImplVulkanH_SelectQueueFamilyIndex(physical);
     const float priority = 1.0F;
     VkDeviceQueueCreateInfo queue_info = {};
     queue_info.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-    queue_info.queueFamilyIndex = queue_family;
+    queue_info.queueFamilyIndex = family;
     queue_info.queueCount = 1;
     queue_info.pQueuePriorities = &priority;
     const std::array<const char*, 1> extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+    VkPhysicalDeviceFeatures has = {};
+    vkGetPhysicalDeviceFeatures(physical, &has);
+    VkPhysicalDeviceFeatures wanted = {};
+    wanted.geometryShader = has.geometryShader;
+    wanted.textureCompressionBC = has.textureCompressionBC;
+    wanted.samplerAnisotropy = has.samplerAnisotropy;
     VkDeviceCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     info.queueCreateInfoCount = 1;
     info.pQueueCreateInfos = &queue_info;
     info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
     info.ppEnabledExtensionNames = extensions.data();
+    info.pEnabledFeatures = &wanted;
+    VkDevice device = VK_NULL_HANDLE;
     const VkResult result = vkCreateDevice(physical, &info, nullptr, &device);
     if (result != VK_SUCCESS) {
         *why = std::format("no Vulkan device with a swapchain (VkResult {})", static_cast<int>(result));
         return false;
     }
     volkLoadDevice(device);
-    vkGetDeviceQueue(device, queue_family, 0, &queue);
+    VkQueue queue = VK_NULL_HANDLE;
+    vkGetDeviceQueue(device, family, 0, &queue);
+    gpu = draw::describe(physical, device, queue, family, wanted);
     return true;
 }
 
@@ -213,7 +186,7 @@ Gpu::State::open_swapchain(std::string* why) {
         return false;
     }
     VkBool32 presents = VK_FALSE;
-    vkGetPhysicalDeviceSurfaceSupportKHR(physical, queue_family, surface, &presents);
+    vkGetPhysicalDeviceSurfaceSupportKHR(gpu.physical, gpu.queue_family, surface, &presents);
     if (presents != VK_TRUE) {
         *why = "the Vulkan device cannot present to the window";
         return false;
@@ -222,16 +195,16 @@ Gpu::State::open_swapchain(std::string* why) {
     const VkPresentModeKHR fifo = VK_PRESENT_MODE_FIFO_KHR;
     swapchain.Surface = surface;
     swapchain.SurfaceFormat = ImGui_ImplVulkanH_SelectSurfaceFormat(
-        physical, surface, formats.data(), static_cast<int>(formats.size()), VK_COLORSPACE_SRGB_NONLINEAR_KHR);
-    swapchain.PresentMode = ImGui_ImplVulkanH_SelectPresentMode(physical, surface, &fifo, 1);
+        gpu.physical, surface, formats.data(), static_cast<int>(formats.size()), VK_COLORSPACE_SRGB_NONLINEAR_KHR);
+    swapchain.PresentMode = ImGui_ImplVulkanH_SelectPresentMode(gpu.physical, surface, &fifo, 1);
     VkSurfaceCapabilitiesKHR capabilities = {};
-    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, surface, &capabilities);
+    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gpu.physical, surface, &capabilities);
     image_usage = capabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     int width = 0;
     int height = 0;
     SDL_GetWindowSizeInPixels(window, &width, &height);
-    ImGui_ImplVulkanH_CreateOrResizeWindow(instance, physical, device, &swapchain, queue_family, nullptr, width, height,
-                                           MIN_IMAGE_COUNT, image_usage);
+    ImGui_ImplVulkanH_CreateOrResizeWindow(instance, gpu.physical, gpu.device, &swapchain, gpu.queue_family, nullptr,
+                                           width, height, MIN_IMAGE_COUNT, image_usage);
     // Before ImGui's Vulkan backend is up, its helpers say nothing of a failure.
     if (swapchain.Swapchain == VK_NULL_HANDLE || swapchain.RenderPass == VK_NULL_HANDLE) {
         *why = "no Vulkan swapchain for the window";
@@ -263,10 +236,10 @@ Gpu::State::open_imgui(std::optional<float> content_scale, std::string* why) {
     ImGui_ImplVulkan_InitInfo info = {};
     info.ApiVersion = VK_API_VERSION_1_1;
     info.Instance = instance;
-    info.PhysicalDevice = physical;
-    info.Device = device;
-    info.QueueFamily = queue_family;
-    info.Queue = queue;
+    info.PhysicalDevice = gpu.physical;
+    info.Device = gpu.device;
+    info.QueueFamily = gpu.queue_family;
+    info.Queue = gpu.queue;
     info.DescriptorPoolSize = DESCRIPTOR_POOL_SIZE;
     info.MinImageCount = MIN_IMAGE_COUNT;
     info.ImageCount = swapchain.ImageCount;
@@ -284,17 +257,17 @@ void
 Gpu::State::render(ImDrawData* draw_data) {
     const VkSemaphore acquired = semaphores().ImageAcquiredSemaphore;
     const VkSemaphore rendered = semaphores().RenderCompleteSemaphore;
-    const VkResult result =
-        vkAcquireNextImageKHR(device, swapchain.Swapchain, UINT64_MAX, acquired, VK_NULL_HANDLE, &swapchain.FrameIndex);
+    const VkResult result = vkAcquireNextImageKHR(gpu.device, swapchain.Swapchain, UINT64_MAX, acquired, VK_NULL_HANDLE,
+                                                  &swapchain.FrameIndex);
     rebuild |= result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR;
     if (result == VK_ERROR_OUT_OF_DATE_KHR) {
         return;
     }
     check(result);
     const ImGui_ImplVulkanH_Frame& frame = swapchain.Frames[static_cast<int>(swapchain.FrameIndex)];
-    check(vkWaitForFences(device, 1, &frame.Fence, VK_TRUE, UINT64_MAX));
-    check(vkResetFences(device, 1, &frame.Fence));
-    check(vkResetCommandPool(device, frame.CommandPool, 0));
+    check(vkWaitForFences(gpu.device, 1, &frame.Fence, VK_TRUE, UINT64_MAX));
+    check(vkResetFences(gpu.device, 1, &frame.Fence));
+    check(vkResetCommandPool(gpu.device, frame.CommandPool, 0));
     VkCommandBufferBeginInfo begin = {};
     begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -307,6 +280,9 @@ Gpu::State::render(ImDrawData* draw_data) {
     pass.renderArea.extent.height = static_cast<uint32_t>(swapchain.Height);
     pass.clearValueCount = 1;
     pass.pClearValues = &swapchain.ClearValue;
+    for (const std::function<void(VkCommandBuffer)>& draw : ahead) {
+        draw(frame.CommandBuffer);
+    }
     vkCmdBeginRenderPass(frame.CommandBuffer, &pass, VK_SUBPASS_CONTENTS_INLINE);
     ImGui_ImplVulkan_RenderDrawData(draw_data, frame.CommandBuffer);
     vkCmdEndRenderPass(frame.CommandBuffer);
@@ -324,52 +300,16 @@ Gpu::State::render(ImDrawData* draw_data) {
     submit.pCommandBuffers = &frame.CommandBuffer;
     submit.signalSemaphoreCount = 1;
     submit.pSignalSemaphores = &rendered;
-    check(vkQueueSubmit(queue, 1, &submit, frame.Fence));
+    check(vkQueueSubmit(gpu.queue, 1, &submit, frame.Fence));
 }
 
 bool
 Gpu::State::keep_read_buffer(VkDeviceSize size) {
-    if (read_buffer != VK_NULL_HANDLE && read_size == size) {
-        return true;
+    if (read.handle == VK_NULL_HANDLE || read.bytes != size) {
+        read = GpuBuffer(gpu, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     }
-    drop_read_buffer();
-    VkBufferCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-    info.size = size;
-    info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-    info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    if (vkCreateBuffer(device, &info, nullptr, &read_buffer) != VK_SUCCESS) {
-        read_buffer = VK_NULL_HANDLE;
-        return false;
-    }
-    VkMemoryRequirements needs = {};
-    vkGetBufferMemoryRequirements(device, read_buffer, &needs);
-    const std::optional<uint32_t> type = memory_type(
-        physical, needs.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-    VkMemoryAllocateInfo allocate = {};
-    allocate.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    allocate.allocationSize = needs.size;
-    allocate.memoryTypeIndex = type.value_or(0);
-    if (!type || vkAllocateMemory(device, &allocate, nullptr, &read_memory) != VK_SUCCESS
-        || vkBindBufferMemory(device, read_buffer, read_memory, 0) != VK_SUCCESS) {
-        drop_read_buffer();
-        return false;
-    }
-    read_size = size;
-    return true;
-}
-
-void
-Gpu::State::drop_read_buffer() {
-    if (read_buffer != VK_NULL_HANDLE) {
-        vkDestroyBuffer(device, read_buffer, nullptr);
-    }
-    if (read_memory != VK_NULL_HANDLE) {
-        vkFreeMemory(device, read_memory, nullptr);
-    }
-    read_buffer = VK_NULL_HANDLE;
-    read_memory = VK_NULL_HANDLE;
-    read_size = 0;
+    return read.handle != VK_NULL_HANDLE;
 }
 
 void
@@ -391,7 +331,7 @@ Gpu::State::record_read_back(VkCommandBuffer commands, VkImage image) {
     copy.imageSubresource = {
         .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1};
     copy.imageExtent = {.width = width, .height = height, .depth = 1};
-    vkCmdCopyImageToBuffer(commands, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, read_buffer, 1, &copy);
+    vkCmdCopyImageToBuffer(commands, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, read.handle, 1, &copy);
     image_barrier(commands, image,
                   {.layout = {VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR},
                    .access = {VK_ACCESS_TRANSFER_READ_BIT, 0},
@@ -402,7 +342,7 @@ Gpu::State::record_read_back(VkCommandBuffer commands, VkImage image) {
     to_host.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
     to_host.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     to_host.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    to_host.buffer = read_buffer;
+    to_host.buffer = read.handle;
     to_host.size = VK_WHOLE_SIZE;
     vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 0, nullptr, 1,
                          &to_host, 0, nullptr);
@@ -422,7 +362,7 @@ Gpu::State::present() {
     info.swapchainCount = 1;
     info.pSwapchains = &swapchain.Swapchain;
     info.pImageIndices = &swapchain.FrameIndex;
-    const VkResult result = vkQueuePresentKHR(queue, &info);
+    const VkResult result = vkQueuePresentKHR(gpu.queue, &info);
     rebuild |= result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR;
     if (result == VK_ERROR_OUT_OF_DATE_KHR) {
         return;
@@ -458,8 +398,8 @@ Gpu::Gpu(std::unique_ptr<State> state) : state_(std::move(state)) {}
 
 Gpu::~Gpu() {
     State& s = *state_;
-    if (s.device != VK_NULL_HANDLE) {
-        check(vkDeviceWaitIdle(s.device));
+    if (s.gpu.device != VK_NULL_HANDLE) {
+        check(vkDeviceWaitIdle(s.gpu.device));
     }
     if (s.imgui_vulkan) {
         ImGui_ImplVulkan_Shutdown();
@@ -471,16 +411,16 @@ Gpu::~Gpu() {
         ImPlot::DestroyContext();
         ImGui::DestroyContext();
     }
-    s.drop_read_buffer();
+    s.read = {};
     s.textures.clear();
     if (s.swapchain.Swapchain != VK_NULL_HANDLE) {
-        ImGui_ImplVulkanH_DestroyWindow(s.instance, s.device, &s.swapchain, nullptr);
+        ImGui_ImplVulkanH_DestroyWindow(s.instance, s.gpu.device, &s.swapchain, nullptr);
     }
     if (s.surface != VK_NULL_HANDLE) {
         vkDestroySurfaceKHR(s.instance, s.surface, nullptr);
     }
-    if (s.device != VK_NULL_HANDLE) {
-        vkDestroyDevice(s.device, nullptr);
+    if (s.gpu.device != VK_NULL_HANDLE) {
+        vkDestroyDevice(s.gpu.device, nullptr);
     }
     if (s.instance != VK_NULL_HANDLE) {
         vkDestroyInstance(s.instance, nullptr);
@@ -498,6 +438,9 @@ Gpu::begin_frame() {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event);
+            if (event.type == SDL_EVENT_DROP_FILE) {
+                s.dropped = from_utf8(event.drop.data);
+            }
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 return false;
             }
@@ -512,8 +455,9 @@ Gpu::begin_frame() {
     SDL_GetWindowSizeInPixels(s.window, &width, &height);
     if (width > 0 && height > 0 && (s.rebuild || s.swapchain.Width != width || s.swapchain.Height != height)) {
         ImGui_ImplVulkan_SetMinImageCount(MIN_IMAGE_COUNT);
-        ImGui_ImplVulkanH_CreateOrResizeWindow(s.instance, s.physical, s.device, &s.swapchain, s.queue_family, nullptr,
-                                               width, height, MIN_IMAGE_COUNT, s.image_usage);
+        ImGui_ImplVulkanH_CreateOrResizeWindow(s.instance, s.gpu.physical, s.gpu.device, &s.swapchain,
+                                               s.gpu.queue_family, nullptr, width, height, MIN_IMAGE_COUNT,
+                                               s.image_usage);
         s.swapchain.FrameIndex = 0;
         s.rebuild = false;
     }
@@ -531,6 +475,7 @@ Gpu::end_frame() {
         state_->render(draw_data);
         state_->present();
     }
+    state_->ahead.clear();
     // A dropped texture the backend has destroyed leaves ImGui, both its user
     // list and the backend's, before the Gpu frees it.
     std::erase_if(state_->textures, [](const std::unique_ptr<ImTextureData>& texture) {
@@ -563,13 +508,13 @@ Gpu::end_frame_read_back(std::string* why) {
         *why = "the frame was not drawn, or no buffer could hold it";
         return std::nullopt;
     }
-    check(vkDeviceWaitIdle(s.device));
+    check(vkDeviceWaitIdle(s.gpu.device));
     void* mapped = nullptr; // NOLINT(misc-const-correctness): vkMapMemory writes through a void**
-    check(vkMapMemory(s.device, s.read_memory, 0, s.read_size, 0, &mapped));
+    check(vkMapMemory(s.gpu.device, s.read.memory, 0, s.read.bytes, 0, &mapped));
     Picture picture{.width = s.swapchain.Width, .height = s.swapchain.Height, .rgba = {}};
     const auto* bytes = static_cast<const uint8_t*>(mapped);
-    picture.rgba.assign(bytes, bytes + s.read_size);
-    vkUnmapMemory(s.device, s.read_memory);
+    picture.rgba.assign(bytes, bytes + s.read.bytes);
+    vkUnmapMemory(s.gpu.device, s.read.memory);
     // The swapchain is BGRA or RGBA (open_swapchain); the window has no alpha to keep.
     const bool bgra = format == VK_FORMAT_B8G8R8A8_UNORM;
     for (size_t at = 0; at < picture.rgba.size(); at += Picture::CHANNELS) {
@@ -594,6 +539,21 @@ void
 Gpu::drop_texture(ImTextureData& texture) {
     // ImGui asks the backend to destroy it next frame, once no frame in flight draws it.
     texture.WantDestroyNextFrame = true;
+}
+
+const GpuDevice&
+Gpu::device() const {
+    return state_->gpu;
+}
+
+void
+Gpu::before_panels(std::function<void(VkCommandBuffer)> draw) {
+    state_->ahead.push_back(std::move(draw));
+}
+
+std::optional<std::filesystem::path>
+Gpu::take_dropped() {
+    return std::exchange(state_->dropped, std::nullopt);
 }
 
 void

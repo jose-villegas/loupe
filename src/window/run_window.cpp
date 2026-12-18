@@ -48,6 +48,7 @@
 #include "window/packages_panel.hpp"
 #include "window/panels.hpp"
 #include "window/project_panel.hpp"
+#include "window/source_view.hpp"
 #include "window/spinner.hpp"
 
 namespace loupe {
@@ -118,6 +119,10 @@ build_scene(const std::filesystem::path& scene, const std::filesystem::path& che
     built.pack = Frames::build(scene, checkout, &built.refused.why, stop, &built.refused.files);
     return built;
 }
+
+// Why Loupe does not open a .blend.
+constexpr const char BLEND_REFUSED[] =
+    "Loupe does not read .blend files: export it from Blender as .glb or .fbx, and open that";
 
 // `options`' run on `scene`, whose pack is `built`, open on the first frame a
 // seek reaches so every control works from the start; null, with `why` set,
@@ -204,6 +209,7 @@ void
 observe_project(const std::optional<window::ProjectView>& project, const window::DemoProject& demos, Observed& seen) {
     if (project) {
         seen.project_file = utf8(project->work.docs.project.file);
+        seen.project_selected = utf8(project->selected.filename());
     }
     if (demos.opened) {
         seen.demos = project::DEMO_REFRESH_NAMES.at(static_cast<size_t>(demos.opened->refresh));
@@ -693,12 +699,14 @@ draw_project_panel(window::ProjectView& view, window::Editor* editor) {
     return ask.open;
 }
 
-// The Outliner: `editor`'s objects, or why `shown` has none; empty with nothing shown.
+// The Outliner: `source`'s objects, or `editor`'s, or why `shown` has none; empty with nothing shown.
 void
-draw_outliner_panel(const Shown* shown, window::Editor* editor) {
+draw_outliner_panel(const Shown* shown, window::Editor* editor, window::SourceView* source) {
     // A tree row cannot wrap: an object named wider than the panel scrolls sideways.
     if (ImGui::Begin(window::OUTLINER.title.data(), nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
-        if (editor != nullptr) {
+        if (source != nullptr) {
+            window::draw_source_outliner(*source);
+        } else if (editor != nullptr) {
             window::draw_outliner(*editor);
         } else if (shown != nullptr) {
             ImGui::TextWrapped("%s", shown->editor_why.c_str());
@@ -708,16 +716,19 @@ draw_outliner_panel(const Shown* shown, window::Editor* editor) {
 }
 
 // The one Inspector, its mode the selection's: the asset selected in `view`
-// (its import read into `folder`), or `editor`'s object; a live board has no
-// project, so no `view`. The scene a Used by link asked to open, if any.
+// (its import read into `folder`), or `editor`'s or `source`'s object; a live
+// board has no project, so no `view`. The scene a Used by link asked to open, if any.
 std::optional<std::filesystem::path>
-draw_inspector_panel(window::ProjectView* view, window::Editor* editor, const std::filesystem::path& folder) {
+draw_inspector_panel(window::ProjectView* view, window::Editor* editor, const window::SourceView* source,
+                     const std::filesystem::path& folder) {
     std::optional<std::filesystem::path> open;
     if (ImGui::Begin(window::INSPECTOR.title.data())) {
         if (view != nullptr && !view->selected.empty()) {
             open = window::draw_asset_inspector(*view, folder);
         } else if (editor != nullptr) {
             window::draw_inspector(*editor);
+        } else if (source != nullptr) {
+            window::draw_source_inspector(*source);
         }
     }
     ImGui::End();
@@ -759,6 +770,8 @@ class Window {
     bool finish();
     // What the last tick left on screen.
     Observed observe() const;
+    // Which screen the window is on, as Observed::screen names it.
+    const char* screen() const;
     // `line` to the live board's console, as its controls send theirs; false
     // without a live board or once its link is closed.
     bool send_board(const std::string& line);
@@ -790,6 +803,11 @@ class Window {
     void draw_selection_panels(const std::string& object_before);
     // What the menus, the start panel, the panels and the dialogs asked, after the tick.
     void follow(const window::FileMenu& file, const window::Start& start);
+    // The file picked on the start panel, the Project panel or a dialog, or dropped on the window,
+    // which opens with the provider's defaults; the dialogs for other files are followed.
+    std::optional<std::filesystem::path> picked_file(const window::Start& start);
+    // The object selected in the scene's editor, or the source's; empty with none.
+    std::string selected_object() const;
     // Opens the project `file`; false, said on the start panel, when it does not read.
     bool open_project(const std::filesystem::path& file);
     // Opens the demo project in `folder`, made there first when it is no copy,
@@ -817,6 +835,14 @@ class Window {
     // refused for `why` when null.
     void show_opened(const Options& options, std::unique_ptr<Frames> frames, const Refusal& refused,
                      std::chrono::steady_clock::time_point asked_at, bool recording);
+    // Opens `options`' source file in place of the open scene, read off this thread (take_source()).
+    void open_source(const Options& options, std::chrono::steady_clock::time_point asked_at);
+    // Takes the source file once it has been read, and shows it.
+    void take_source();
+    // What the source view asked: it is turned, or read again with its images in the folder picked; both are kept.
+    void follow_source(const window::SourceAsk& ask);
+    void locate_textures(const std::filesystem::path& folder);
+    void keep_source_settings();
     // Stops a scene or a demo project opening, so nothing opens when its work lands.
     void stop_opening();
     // `options` as a scene opens with in this window: its frames written to the scratch folder.
@@ -927,6 +953,10 @@ class Window {
     };
 
     std::optional<Opening> opening_;
+    // A source file being read, or shown: in place of shown_, never beside it.
+    window::BackgroundJob<window::SourceRead> source_job_;
+    std::optional<window::SourceView> source_;
+    window::SourceAsk source_ask_;
     window::BackgroundJob<Built> open_job_;
     // Whether the last open asked for opened, once that is known (take_landed()).
     std::optional<bool> landed_;
@@ -1016,6 +1046,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     ++ticks_;
     take_demos();
     take_open();
+    take_source();
     packages_.opening = open_job_.running();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -1090,7 +1121,18 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
         window::browse(gpu_.sdl_window(), window::Dialog::SaveProject,
                        project_->work.docs.project.roots.front() / project::PROJECT_FILE);
     }
-    // A file picked on the start panel, the Project panel or a dialog opens with the provider's defaults.
+    const std::optional<std::filesystem::path> picked = picked_file(start);
+    follow_source(source_ask_);
+    if (picked) {
+        Options options;
+        options.scene = *picked;
+        options.checkpoint_mb = checkpoint_mb_;
+        open(options);
+    }
+}
+
+std::optional<std::filesystem::path>
+Window::picked_file(const window::Start& start) {
     std::optional<std::filesystem::path> picked =
         start.picked ? start.picked : std::exchange(open_asset_, std::nullopt);
     if (const std::optional<window::Browsed> browsed = window::browsed()) {
@@ -1098,16 +1140,28 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
             save_project_as(browsed->file);
         } else if (browsed->dialog == window::Dialog::DemoFolder) {
             pick_demo_folder(browsed->file);
+        } else if (browsed->dialog == window::Dialog::TextureFolder) {
+            locate_textures(browsed->file);
         } else {
             picked = browsed->file;
         }
     }
-    if (picked) {
-        Options options;
-        options.scene = *picked;
-        options.checkpoint_mb = checkpoint_mb_;
-        open(options);
+    if (std::optional<std::filesystem::path> dropped = gpu_.take_dropped()) {
+        if (project::opens(project::kind_of(*dropped)) || dropped->filename() == project::PROJECT_FILE) {
+            picked = std::move(dropped);
+        } else {
+            log::warn(std::format("{}: not a file Loupe opens", utf8(dropped->filename())));
+        }
     }
+    return picked;
+}
+
+std::string
+Window::selected_object() const {
+    if (source_ && source_->selected) {
+        return std::to_string(*source_->selected); // two of a source's objects may share a name
+    }
+    return shown_ && shown_->editor ? shown_->editor->selected : "";
 }
 
 void
@@ -1140,9 +1194,10 @@ Window::draw_docked(const window::EditMenu& menu) {
     Asked asked;
     const bool was_on = shown_ && shown_->observer.on;
     // Taken before the viewport, whose click may pick an object.
-    const std::string object_before = shown_ && shown_->editor ? shown_->editor->selected : "";
+    const std::string object_before = selected_object();
     const std::optional<window::BoardLink::Status> status =
         shown_ && shown_->link ? std::optional(shown_->link->status()) : std::nullopt;
+    source_ask_ = {};
     const bool back = draw_debugger_panel(status, asked);
     const bool moved = draw_viewport_panel(status);
     draw_selection_panels(object_before);
@@ -1179,9 +1234,13 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
     if (ImGui::Begin(window::VIEWPORT.title.data())) {
         if (shown_) {
             moved = draw_viewport(*shown_, status);
+        } else if (source_) {
+            source_ask_ = window::draw_source(*source_);
         } else if (opening_) {
-            window::hint(std::format("Building {}'s pack... {:.0f} s", utf8(opening_->options.scene.filename()),
-                                     open_job_.elapsed_s())
+            const std::string name = utf8(opening_->options.scene.filename());
+            window::hint((source_job_.running() && !source_job_.cancelled()
+                              ? std::format("Reading {}... {:.0f} s", name, source_job_.elapsed_s())
+                              : std::format("Building {}'s pack... {:.0f} s", name, open_job_.elapsed_s()))
                              .c_str());
             if (ImGui::Button("Cancel")) {
                 stop_opening();
@@ -1217,19 +1276,21 @@ Window::draw_refusal() {
 void
 Window::draw_selection_panels(const std::string& object_before) {
     window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
-    draw_outliner_panel(shown_ ? &*shown_ : nullptr, editor);
+    window::SourceView* source = source_ ? &*source_ : nullptr;
+    draw_outliner_panel(shown_ ? &*shown_ : nullptr, editor, source);
     window::ProjectView* view = project_ ? &*project_ : nullptr;
     if (view != nullptr) {
         open_asset_ = draw_project_panel(*view, editor);
         // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset,
         // and Escape clears an asset's as it clears an object's.
-        const bool picked = editor != nullptr && !editor->selected.empty() && editor->selected != object_before;
+        const std::string object = selected_object();
+        const bool picked = !object.empty() && object != object_before;
         if (picked || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
             view->selected.clear();
         }
     }
     if (std::optional<std::filesystem::path> scene =
-            draw_inspector_panel(view, editor, scratch_.path() / IMPORT_READS)) {
+            draw_inspector_panel(view, editor, source, scratch_.path() / IMPORT_READS)) {
         open_asset_ = std::move(scene);
     }
     if (shown_) {
@@ -1237,10 +1298,21 @@ Window::draw_selection_panels(const std::string& object_before) {
     }
 }
 
+const char*
+Window::screen() const {
+    if (source_) {
+        return "source";
+    }
+    if (!shown_) {
+        return "start";
+    }
+    return shown_->link ? "live" : "scene";
+}
+
 Observed
 Window::observe() const {
     Observed seen;
-    seen.screen = !shown_ ? "start" : shown_->link ? "live" : "scene";
+    seen.screen = screen();
     seen.scene_opens = scene_opens_;
     seen.unsaved = scene_unsaved();
     seen.ticks = ticks_;
@@ -1256,6 +1328,9 @@ Window::observe() const {
     }
     seen.listed_s = listed_s_;
     seen.ready_s = ready_s_;
+    if (source_) {
+        window::observe_source(*source_, seen);
+    }
     if (shown_ && !shown_->link) {
         observe_scene(*shown_, seen);
     }
@@ -1520,6 +1595,7 @@ Window::finish() {
     // A Refresh, listing or pack build ends its program, and is waited for, before an update restarts Loupe.
     packages_.job.stop();
     open_job_.stop();
+    source_job_.stop();
     demos_.job.stop();
     close_project();
     std::string why;
@@ -1584,8 +1660,8 @@ Window::view_asked() {
         const window::Reserved reserved = attach_.reserving.get();
         ready_s_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - attach_.reserving_since).count();
         log::info(std::format("readied {} in {:.3f} s", reserved.board, *ready_s_));
-        if (shown_) {
-            // A scene opened while the live view was readied: it stays.
+        if (shown_ || source_) {
+            // A scene or a source opened while the live view was readied: it stays.
             return;
         }
         if (reserved.packs.empty()) {
@@ -1598,6 +1674,11 @@ Window::view_asked() {
 
 void
 Window::close() {
+    if (source_) {
+        log::info(std::format("closed {}", utf8(source_->file.filename())));
+        source_.reset();
+        gpu_.set_title(TITLE);
+    }
     if (shown_) {
         unfreeze_board(*shown_);
         // A save under way ends with the frames that came; one that saved none leaves no file.
@@ -1824,6 +1905,10 @@ Window::open_scene(const Options& options) {
         show_opened(options, std::move(frames), {.why = why}, asked_at, true);
         return;
     }
+    if (project::kind_of(options.scene) == project::AssetKind::Source) {
+        open_source(options, asked_at);
+        return;
+    }
     const std::filesystem::path& scene = options.scene;
     // The ready-made packs are the bundled autana's work: a project on another checkout builds its own.
     const std::optional<ScenePack> sample =
@@ -1840,8 +1925,9 @@ Window::open_scene(const Options& options) {
 
 void
 Window::take_open() {
+    const bool cancelled = open_job_.cancelled();
     std::optional<Built> built = open_job_.take();
-    if (!built) {
+    if (!built || cancelled) { // `opening_` may be another file's by now
         return;
     }
     // None for a build stopped before it landed.
@@ -1860,10 +1946,97 @@ Window::take_open() {
 }
 
 void
+Window::open_source(const Options& options, std::chrono::steady_clock::time_point asked_at) {
+    if (!source::reads(options.scene)) {
+        say_refusal({.why = std::format("{}: {}", utf8(options.scene), BLEND_REFUSED)});
+        landed_ = false;
+        return;
+    }
+    log::info(std::format("reading {}", utf8(options.scene.filename())));
+    opening_ = Opening{.options = options, .asked_at = asked_at};
+    landed_.reset();
+    source_job_.start([file = options.scene, textures = source::view_settings(folders_.config, options.scene).textures,
+                       unpack = !gpu_.device().block_textures](const std::stop_token& stop) {
+        return window::read_source_picture(file, textures, unpack, stop);
+    });
+}
+
+void
+Window::take_source() {
+    const bool cancelled = source_job_.cancelled();
+    std::optional<window::SourceRead> read = source_job_.take();
+    if (!read || cancelled) { // `opening_` may be another file's by now
+        return;
+    }
+    const std::optional<Opening> opening = std::exchange(opening_, std::nullopt);
+    if (!opening) {
+        return;
+    }
+    const std::filesystem::path& file = opening->options.scene;
+    std::string why;
+    source_ =
+        window::open_source_view(gpu_, file, source::view_settings(folders_.config, file), std::move(*read), &why);
+    landed_ = source_.has_value();
+    if (!source_) {
+        say_refusal({.why = std::format("{}: {}", utf8(file), why)});
+        return;
+    }
+    refusal_ = {};
+    reopen_.reset();
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - opening->asked_at).count();
+    log::info(std::format("opened {} in {:.1f} s: {} objects, {} triangles, {} of {} images missing, {} MB on the GPU",
+                          utf8(file.filename()), seconds, source_->mesh().objects.size(), source_->mesh().row_of.size(),
+                          source_->mesh().images_missing, source_->mesh().images.size(),
+                          source_->view->drawing().memory_bytes() / MIB));
+    if (!scripted_) {
+        (void)remember(folders_, file);
+    }
+    gpu_.set_title(std::format("{}: {}", TITLE, utf8(file.filename())));
+}
+
+void
+Window::follow_source(const window::SourceAsk& ask) {
+    if (!source_) {
+        return;
+    }
+    if (ask.locate) {
+        window::browse(gpu_.sdl_window(), window::Dialog::TextureFolder, source_->file.parent_path());
+    }
+    if (ask.up) {
+        window::turn_source(*source_, *ask.up);
+        keep_source_settings();
+    }
+}
+
+void
+Window::locate_textures(const std::filesystem::path& folder) {
+    if (!source_) {
+        return;
+    }
+    const std::filesystem::path file = source_->file;
+    source_->settings.textures = folder;
+    keep_source_settings();
+    Options again;
+    again.scene = file;
+    again.checkpoint_mb = checkpoint_mb_;
+    open(again);
+}
+
+void
+Window::keep_source_settings() {
+    std::string why;
+    if (source_ && !scripted_ && !folders_.config.empty()
+        && !source::keep_view_settings(folders_.config, source_->file, source_->settings, &why)) {
+        log::error(why);
+    }
+}
+
+void
 Window::stop_opening() {
     if (opening_) {
         log::info(std::format("stopped opening {}", utf8(opening_->options.scene.filename())));
         open_job_.cancel();
+        source_job_.cancel();
         opening_.reset();
         landed_ = false;
     }
