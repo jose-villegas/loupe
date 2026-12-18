@@ -24,6 +24,17 @@ struct SourcePicture {
     std::vector<std::optional<source::Texels>> images; // one a mesh image; none draws as plain colour
 };
 
+// From a source file's axes, its camera looking down -z, to the engine's, down +z (engine/engine_frame.hpp).
+inline constexpr mat4f_t SOURCE_MIRROR = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, -1, 0}, {0, 0, 0, 1}}};
+
+// A run of a mesh's objects, and where it stands in the camera's world: a
+// turn, a mirror, one scale and a shift.
+struct MeshPart {
+    uint32_t first_object = 0;
+    uint32_t objects = 0;
+    mat4f_t to_world = mat4f_identity();
+};
+
 class MeshDrawing {
   public:
     // Null, with `why` set, when the GPU cannot hold or draw it.
@@ -34,9 +45,10 @@ class MeshDrawing {
     MeshDrawing(MeshDrawing&&) = delete;
     MeshDrawing& operator=(MeshDrawing&&) = delete;
 
-    // Where the mesh stands in the camera's world: a turn, a mirror, one scale and a shift.
-    void place(const mat4f_t& to_world);
-    // One sRGB RGBA8 colour a row of the file, every row; empty for the source's own surfaces.
+    // Where the mesh stands: each part drawn, an object named in two of them twice, one in none not at all.
+    // Until placed it stands whole, as its file has it.
+    void place(std::vector<MeshPart> parts);
+    // One sRGB RGBA8 colour a row of the file; empty for the source's own surfaces.
     void tint(std::span<const uint32_t> row_colours);
     // Marks one object of the mesh, or none.
     void highlight(std::optional<uint32_t> object);

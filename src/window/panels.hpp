@@ -224,5 +224,7 @@ struct FrameRect {
 
 // The frame at the largest whole zoom that fits, sampled nearest.
 FrameRect draw_frame(const FrameTexture& texture);
+// `texture` at `zoom`, in the middle of `room` from the cursor on.
+FrameRect draw_frame(const FrameTexture& texture, float zoom, ImVec2 room);
 
 } // namespace loupe::window

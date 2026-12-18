@@ -36,6 +36,7 @@
 #include "window/asset_inspector.hpp"
 #include "window/background_job.hpp"
 #include "window/board_link.hpp"
+#include "window/compare_view.hpp"
 #include "window/console.hpp"
 #include "window/demo_project.hpp"
 #include "window/editor.hpp"
@@ -274,6 +275,9 @@ struct Shown {
     std::optional<float> viewport_needs;
     window::Timeline timeline;
     window::Observer observer;
+    // The scene's reference beside it; none when not comparing.
+    std::optional<window::CompareView> compare;
+    std::string compare_why; // why the last one asked for did not come
     std::vector<DebugView> views;
     // The editor over the scene file; none for a pack, or where the pack tool misses a program, `editor_why` saying why.
     std::optional<window::Editor> editor;
@@ -378,6 +382,10 @@ observe_scene(const Shown& shown, Observed& seen) {
     observe_saved(*shown.frames, seen);
     if (shown.editor) {
         window::observe_timeline(*shown.editor, *shown.frames, seen);
+    }
+    seen.compare_why = shown.compare_why;
+    if (shown.compare) {
+        window::observe_compare(*shown.compare, seen);
     }
     if (shown.open_s) {
         seen.pack_s = shown.frames->built().seconds;
@@ -584,9 +592,15 @@ draw_wait(Shown& shown, const std::optional<window::BoardLink::Status>& status) 
 }
 
 // The viewport: the handle picker, the frame, and over it the observer's
-// steering or the editor's handles. True when the observer moved.
+// steering or the editor's handles. True when the observer moved. `compare`
+// says how long a reference has been read for, and takes what its menu asked.
+struct CompareBar {
+    std::optional<double> reading;
+    window::CompareAsk ask = window::CompareAsk::None;
+};
+
 bool
-draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status) {
+draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare) {
     if (draw_wait(shown, status) != window::Waiting::Shown) {
         return false;
     }
@@ -595,13 +609,19 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         window::draw_handle_bar(*shown.editor);
         ImGui::SameLine();
         (void)window::draw_free_view_toggle(*shown.editor, *shown.frames);
+        compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading);
+        if (!shown.compare_why.empty()) {
+            window::hint(shown.compare_why.c_str());
+        }
         window::draw_path_scrub(*shown.editor, *shown.frames, &shown.timeline.seek_to);
     }
     if (const ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID())) {
         shown.viewport_needs =
             node->Size.y - ImGui::GetContentRegionAvail().y + static_cast<float>(shown.texture.height());
     }
-    const window::FrameRect rect = window::draw_frame(shown.texture);
+    const window::FrameRect rect =
+        shown.compare ? window::draw_compare(*shown.compare, shown.texture, *shown.frames, shown.observer.on)
+                      : window::draw_frame(shown.texture);
     const ImRect seen = ImGui::GetCurrentWindow()->InnerClipRect;
     shown.frame_visible =
         std::max(0.0F, std::min(rect.max.y, seen.Max.y) - std::max(rect.min.y, seen.Min.y)) / (rect.max.y - rect.min.y);
@@ -841,6 +861,10 @@ class Window {
     void take_source();
     // What the source view asked: it is turned, or read again with its images in the folder picked; both are kept.
     void follow_source(const window::SourceAsk& ask);
+    void follow_compare(window::CompareAsk ask);
+    // Reads `other`, or the scene's own sources when empty, off this thread to stand beside it (take_reference()).
+    void compare_with(const std::filesystem::path& other);
+    void take_reference();
     void locate_textures(const std::filesystem::path& folder);
     void keep_source_settings();
     // Stops a scene or a demo project opening, so nothing opens when its work lands.
@@ -957,6 +981,9 @@ class Window {
     window::BackgroundJob<window::SourceRead> source_job_;
     std::optional<window::SourceView> source_;
     window::SourceAsk source_ask_;
+    // The reference being read to stand beside shown_.
+    window::BackgroundJob<window::ReferenceRead> reference_job_;
+    window::CompareAsk compare_ask_ = window::CompareAsk::None;
     window::BackgroundJob<Built> open_job_;
     // Whether the last open asked for opened, once that is known (take_landed()).
     std::optional<bool> landed_;
@@ -1047,6 +1074,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     take_demos();
     take_open();
     take_source();
+    take_reference();
     packages_.opening = open_job_.running();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -1123,6 +1151,7 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
     }
     const std::optional<std::filesystem::path> picked = picked_file(start);
     follow_source(source_ask_);
+    follow_compare(compare_ask_);
     if (picked) {
         Options options;
         options.scene = *picked;
@@ -1142,6 +1171,8 @@ Window::picked_file(const window::Start& start) {
             pick_demo_folder(browsed->file);
         } else if (browsed->dialog == window::Dialog::TextureFolder) {
             locate_textures(browsed->file);
+        } else if (browsed->dialog == window::Dialog::Reference) {
+            compare_with(browsed->file);
         } else {
             picked = browsed->file;
         }
@@ -1198,6 +1229,7 @@ Window::draw_docked(const window::EditMenu& menu) {
     const std::optional<window::BoardLink::Status> status =
         shown_ && shown_->link ? std::optional(shown_->link->status()) : std::nullopt;
     source_ask_ = {};
+    compare_ask_ = window::CompareAsk::None;
     const bool back = draw_debugger_panel(status, asked);
     const bool moved = draw_viewport_panel(status);
     draw_selection_panels(object_before);
@@ -1233,7 +1265,10 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
     bool moved = false;
     if (ImGui::Begin(window::VIEWPORT.title.data())) {
         if (shown_) {
-            moved = draw_viewport(*shown_, status);
+            CompareBar compare = {.reading = reference_job_.running() ? std::optional(reference_job_.elapsed_s())
+                                                                      : std::nullopt};
+            moved = draw_viewport(*shown_, status, compare);
+            compare_ask_ = compare.ask;
         } else if (source_) {
             source_ask_ = window::draw_source(*source_);
         } else if (opening_) {
@@ -1596,6 +1631,7 @@ Window::finish() {
     packages_.job.stop();
     open_job_.stop();
     source_job_.stop();
+    reference_job_.stop();
     demos_.job.stop();
     close_project();
     std::string why;
@@ -1680,6 +1716,7 @@ Window::close() {
         gpu_.set_title(TITLE);
     }
     if (shown_) {
+        reference_job_.stop();
         unfreeze_board(*shown_);
         // A save under way ends with the frames that came; one that saved none leaves no file.
         if (shown_->saver.state() != StreamSaver::State::Off) {
@@ -2006,6 +2043,60 @@ Window::follow_source(const window::SourceAsk& ask) {
         window::turn_source(*source_, *ask.up);
         keep_source_settings();
     }
+}
+
+void
+Window::follow_compare(window::CompareAsk ask) {
+    if (!shown_) {
+        return;
+    }
+    switch (ask) {
+        case window::CompareAsk::None: break;
+        case window::CompareAsk::Sources: compare_with({}); break;
+        case window::CompareAsk::Other: window::browse(gpu_.sdl_window(), window::Dialog::Reference); break;
+        case window::CompareAsk::Stop:
+            shown_->compare.reset();
+            shown_->compare_why.clear();
+            break;
+    }
+}
+
+void
+Window::compare_with(const std::filesystem::path& other) {
+    if (!shown_ || !shown_->editor) {
+        return;
+    }
+    shown_->compare_why.clear();
+    reference_job_.start([ask = window::ReferenceAsk{.scene = shown_->editor->work.docs.scene.toml,
+                                                     .other = other,
+                                                     .config = folders_.config,
+                                                     .unpack = !gpu_.device().block_textures}](
+                             const std::stop_token& stop) { return window::read_reference(ask, stop); });
+}
+
+void
+Window::take_reference() {
+    std::optional<window::ReferenceRead> read = reference_job_.take();
+    if (!read || !shown_) {
+        return;
+    }
+    const auto images = read->picture ? std::span<const std::optional<source::Texels>>(read->picture->images)
+                                      : std::span<const std::optional<source::Texels>>();
+    const auto unread = std::ranges::count_if(images, [](const auto& image) { return !image; });
+    const std::string lacks =
+        unread > 0 ? std::format("; {} of its {} images did not read", unread, images.size()) : "";
+    std::string why;
+    std::optional<window::CompareView> view = window::open_compare(gpu_, std::move(*read), &why);
+    if (!view) {
+        log::error(std::format("no source beside the scene: {}", why));
+        shown_->compare_why = std::move(why);
+        return;
+    }
+    const std::string placed = view->alignment ? std::format("placed by {} shared names, size x{:.4g}",
+                                                             view->alignment->matched, view->alignment->scale)
+                                               : "placed as the scene places it";
+    log::info(std::format("beside the scene: {}, {}{}", view->name, placed, lacks));
+    shown_->compare = std::move(view);
 }
 
 void

@@ -25,7 +25,8 @@ the window goes on, and **Cancel** ends it.
 | stand up a file that lies on its side | pick another axis under **Up** |
 | find textures that are not where the file says | **Locate textures...**, shown while any is missing, then the folder they are in; they are found by name |
 
-Loupe keeps the axis and the folder for each file.
+Loupe keeps the axis and the folder for each file. To see a source beside the
+scene made from it, [compare the two](Compare-with-Source.md).
 
 | Not read | Instead |
 |---|---|

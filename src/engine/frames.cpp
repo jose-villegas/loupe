@@ -809,6 +809,15 @@ Frames::parent_world(const std::string& object) const {
     return transform_world_matrix(entity_parent(entity));
 }
 
+std::optional<mat4f_t>
+Frames::world(const std::string& object) const {
+    const entity_t entity = entity_named(object);
+    if (handle_is_none(entity)) {
+        return std::nullopt;
+    }
+    return transform_world_matrix(entity);
+}
+
 std::optional<ViewCamera>
 Frames::view_camera() const {
     const entity_t camera = camera_active();

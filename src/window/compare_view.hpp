@@ -1,0 +1,77 @@
+// The shown scene beside its reference: its meshes' own sources, or another
+// version of one such as the author's original, drawn by Loupe through the
+// camera the frame was drawn through.
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <stop_token>
+#include <string>
+#include <vector>
+
+#include "engine/frames.hpp"
+#include "source/align.hpp"
+#include "window/mesh_view.hpp"
+#include "window/observed.hpp"
+#include "window/panels.hpp"
+
+namespace loupe::window {
+
+// What to draw beside `scene`, a .scene.toml: `other`, or the sources its
+// imports name when empty.
+struct ReferenceAsk {
+    std::filesystem::path scene;
+    std::filesystem::path other;
+    std::filesystem::path config; // where the folders a source's images are in are kept
+    bool unpack = false;          // the GPU has no block formats
+};
+
+// A scene object's share of the reference: the objects it draws, and what
+// takes their file's axes to the scene object's own.
+struct ReferencePart {
+    std::string object;
+    uint32_t first_object = 0;
+    uint32_t objects = 0;
+    mat4f_t to_object = mat4f_identity();
+};
+
+// The reference as its job read it, or why it did not.
+struct ReferenceRead {
+    std::string name; // the file's, or how many sources
+    std::optional<draw::SourcePicture> picture;
+    std::vector<ReferencePart> parts;
+    std::optional<source::Alignment> alignment; // none for the scene's own sources, placed exactly
+    std::string why;
+};
+
+// Off the window's thread. Another version is laid over the source whose
+// objects it shares the most names with, and refused when it lines up with none.
+ReferenceRead read_reference(const ReferenceAsk& ask, const std::stop_token& stop);
+
+struct CompareView {
+    std::string name;
+    std::unique_ptr<MeshView> reference;
+    std::vector<ReferencePart> parts;
+    std::optional<source::Alignment> alignment;
+    int64_t drawn = -1; // Frames::drawn() at the reference's last draw: it changes as the camera or an object moves
+    int width = 0, height = 0;
+};
+
+// `read` on the GPU; none, with `why` set, when the GPU cannot hold it.
+std::optional<CompareView> open_compare(Gpu& gpu, ReferenceRead read, std::string* why);
+// Draws the reference `width` by `height` through `frames`' camera, its parts where the scene's objects stand now.
+void draw_reference(CompareView& view, const Frames& frames, int width, int height);
+
+// What the Compare menu asked this tick.
+enum class CompareAsk : uint8_t { None, Sources, Other, Stop };
+// The Viewport bar's Compare button and its menu; `reading` seconds into a reference's reading, none when none is read.
+CompareAsk draw_compare_menu(bool comparing, std::optional<double> reading);
+// The frame and the reference side by side, as large as each other; where the
+// frame went. `observed`: the frame is seen from outside its camera, which the reference does not follow.
+FrameRect draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed);
+
+void observe_compare(const CompareView& view, Observed& seen);
+
+} // namespace loupe::window

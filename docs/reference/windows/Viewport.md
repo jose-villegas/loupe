@@ -12,6 +12,10 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Move (W), Rotate (E), Scale (R) | which handles the selected object shows |
 | Local axes | the handles along the object's own axes; off, the world's |
 | Free view | flies the active camera by hand, so a path can be seen from outside |
+| Compare | asks what to show beside the scene, through the same camera ([Compare a scene with its source](../../editor/Compare-with-Source.md)) |
+| Compare with source | the source files the scene's imports name |
+| Compare with... | another version of one, such as the author's original, placed by the objects both name |
+| Stop comparing | the scene alone again |
 | path | the scrub bar over a selected camera's path: the frame at the time picked |
 | Open Packages | under a refusal for a checkout's pack formats: opens [Packages](Packages.md) on that checkout |
 | Use bundled | beside Open Packages, when the open project names a checkout: removes `autana` from its `loupe.project.toml`, one undo step, and opens the scene again on the autana bundled with Loupe |
@@ -21,7 +25,7 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Up | over a source mesh: the axis of the file that points up, kept for that file |
 | Locate textures... | over a source mesh, while images are missing: picks the folder they are in, and reads the file again |
 
-The handles and Free view show only for a `.scene.toml`, and not while the
+The handles, Free view and Compare show only for a `.scene.toml`, and not while the
 Frame debugger's observer is on. A drag of a handle is one undo step.
 
 | On the frame | Does |

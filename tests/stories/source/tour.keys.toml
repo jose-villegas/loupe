@@ -1,0 +1,18 @@
+# Around the two props, low and high.
+node = "camera"
+animation = "tour"
+
+[[keys]]
+t = 0
+eye = [0.5, 0.8, -4.0]
+look_at = [0.0, 0.2, 1.0]
+
+[[keys]]
+t = 2
+eye = [4.0, 2.0, -2.0]
+look_at = [0.0, 0.2, 1.0]
+
+[[keys]]
+t = 4
+eye = [4.5, 0.2, 3.0]
+look_at = [0.0, 0.2, 1.0]

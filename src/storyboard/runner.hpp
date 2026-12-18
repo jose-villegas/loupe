@@ -83,6 +83,8 @@ class Runner final : public Script {
     // Runs Loupe's autana, again until its output matches when asked to.
     Handler autana;
     Handler update_copy;
+    // The file the next dialog is answered with.
+    Handler pick;
     // A line to the live board's console, as its controls send theirs.
     Handler send;
     // Each {NAME: FIELD} given: ${NAME} in later steps is FIELD's value as observed now, and is printed.

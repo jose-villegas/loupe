@@ -122,20 +122,37 @@ import_source(const fs::path& import) {
     return {resolved(import.parent_path(), from_utf8(*path))};
 }
 
-// The imports a scene's mesh and skinned renderers name, from its own folder;
-// none when it does not parse.
-std::vector<fs::path>
-scene_meshes(const fs::path& scene) {
+// A scene object whose renderer names an import.
+struct Rendered {
+    std::string object;
+    fs::path import;
+};
+
+// A scene's mesh and skinned renderers, each import from the scene's own
+// folder; none when it does not parse.
+std::vector<Rendered>
+scene_renderers(const fs::path& scene) {
     std::string why;
     const std::optional<toml::table> table = parse_file(scene, &why);
-    std::vector<fs::path> meshes;
+    std::vector<Rendered> found;
     const toml::array* objects = table ? (*table)[OBJECTS_KEY].as_array() : nullptr;
     for (size_t i = 0; objects != nullptr && i < objects->size(); i++) {
         for (const std::string_view renderer : RENDERERS) {
             if (const auto mesh = (*objects)[i].at_path(renderer)[MESH_KEY].value<std::string>()) {
-                meshes.push_back(resolved(scene.parent_path(), from_utf8(*mesh)));
+                found.push_back({.object = (*objects)[i].at_path("name").value_or(std::string()),
+                                 .import = resolved(scene.parent_path(), from_utf8(*mesh))});
             }
         }
+    }
+    return found;
+}
+
+// The imports a scene names.
+std::vector<fs::path>
+scene_meshes(const fs::path& scene) {
+    std::vector<fs::path> meshes;
+    for (Rendered& each : scene_renderers(scene)) {
+        meshes.push_back(std::move(each.import));
     }
     return meshes;
 }
@@ -369,6 +386,17 @@ scan(const Project& project) {
         make_link(assets, link);
     }
     return assets;
+}
+
+std::vector<DrawnMesh>
+drawn_meshes(const fs::path& scene) {
+    std::vector<DrawnMesh> drawn;
+    for (const Rendered& each : scene_renderers(scene)) {
+        for (fs::path& source : import_source(each.import)) {
+            drawn.push_back({.object = each.object, .source = std::move(source)});
+        }
+    }
+    return drawn;
 }
 
 } // namespace loupe::project

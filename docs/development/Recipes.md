@@ -52,6 +52,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold, the tick that runs past S s included |
 | `loupe.autana: ARGS` or `{args: ARGS, until: REGEX, timeout_s: S}` | runs `autana ARGS`, the pinned autana (`third_party/autana`) that the board list and Record also run, never one on PATH, inside `--lock-token`'s lock when given; with `until`, again each second until what it printed matches, for S s (60 when left out). ARGS split at spaces, or a list of words. Its output goes to `autana-N.log` under `-o`, and a run that does not exit 0 fails the step |
 | `loupe.send: LINE` | sends LINE to the live board's console, as Freeze board sends `FREEZE`; fails without a live board |
+| `loupe.pick: FILE` | answers the next file dialog, such as the one Compare with... opens, with FILE, relative to the recipe; the dialog is not shown |
 | `loupe.include: FILE` | the steps of the recipe FILE, relative to this one, in its place |
 | `loupe.keep: {NAME: FIELD}` | prints what the window shows for each `loupe.FIELD`, and makes it `${NAME}` in the steps after |
 | `loupe.clipboard: TEXT` | fails unless the clipboard contains TEXT, as the Console's Copy leaves it |
@@ -123,6 +124,10 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `source_images_missing` | its images that are not where the file says |
 | `source_up` | the axis its Up menu stands it on, such as `+Y` |
 | `source_selected` | the selected object's name; empty with none |
+| `compare` | the name of the reference beside the scene; empty with none |
+| `compare_why` | why the last reference asked for did not come; empty when it did |
+| `compare_parts` | the scene objects the reference draws |
+| `compare_matched` | the names another version was placed by; 0 for the scene's own sources |
 | `track` | the [Timeline](../reference/windows/Timeline.md)'s selected track, `role[/path].field` |
 | `track_keys` | its keys, or a clip track's blocks |
 | `director_ms`, `director_playing` | the shown director's time, and whether it plays |

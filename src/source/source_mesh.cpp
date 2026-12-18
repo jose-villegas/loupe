@@ -284,7 +284,9 @@ read_source(const fs::path& file, std::string* why, const std::stop_token& stop)
         return std::nullopt;
     }
     if (lfs_pointer(file)) {
-        *why = std::format("{}: only its Git LFS pointer is here; git lfs pull fetches it", utf8(file.filename()));
+        // Excluding nothing: autana's checkout leaves its demos' sources out of a plain pull.
+        *why = std::format("{0}: only its Git LFS pointer is here; git lfs pull -I \"**/{0}\" -X \"\" fetches it",
+                           utf8(file.filename()));
         return std::nullopt;
     }
     std::string reason;

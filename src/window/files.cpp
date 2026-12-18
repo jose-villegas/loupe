@@ -42,6 +42,13 @@ scene_filter() {
     return filter;
 }
 
+// A source mesh, by its extension.
+const SDL_DialogFileFilter&
+source_filter() {
+    static const SDL_DialogFileFilter filter = {.name = "Source meshes", .pattern = "fbx;obj;glb;gltf"};
+    return filter;
+}
+
 // A project file, by its extension: the dialogs' filter for Open Project... and Save Project As....
 const SDL_DialogFileFilter&
 project_filter() {
@@ -53,6 +60,7 @@ project_filter() {
 struct Pending {
     std::mutex lock;
     bool showing = false;
+    std::optional<std::filesystem::path> answer; // answer_next()'s
     std::optional<Browsed> picked;
 };
 
@@ -80,6 +88,10 @@ browse(SDL_Window* window, Dialog dialog, const std::filesystem::path& at) {
         if (pending.showing) {
             return;
         }
+        if (pending.answer) {
+            pending.picked = Browsed{.dialog = dialog, .file = *std::exchange(pending.answer, std::nullopt)};
+            return;
+        }
         pending.showing = true;
     }
     // SDL copies the location before it returns.
@@ -94,12 +106,21 @@ browse(SDL_Window* window, Dialog dialog, const std::filesystem::path& at) {
         case Dialog::Project:
             SDL_ShowOpenFileDialog(on_picked, userdata, window, &project_filter(), 1, start, false);
             break;
+        case Dialog::Reference:
+            SDL_ShowOpenFileDialog(on_picked, userdata, window, &source_filter(), 1, start, false);
+            break;
         case Dialog::SaveProject:
             SDL_ShowSaveFileDialog(on_picked, userdata, window, &project_filter(), 1, start);
             break;
         case Dialog::DemoFolder:
         case Dialog::TextureFolder: SDL_ShowOpenFolderDialog(on_picked, userdata, window, start, false); break;
     }
+}
+
+void
+answer_next(const std::filesystem::path& file) {
+    const std::scoped_lock hold(pending.lock);
+    pending.answer = file;
 }
 
 std::optional<Browsed>

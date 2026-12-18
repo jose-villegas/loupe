@@ -74,6 +74,10 @@ struct Observed {
     // the axis its Up menu stands on, and the selected object's name.
     int source_objects = 0, source_triangles = 0, source_images_missing = 0;
     std::string source_up, source_selected;
+    // The reference beside the scene: its name, empty with none; the scene objects it stands for; and the names
+    // another version was placed by.
+    std::string compare, compare_why; // compare_why: why the last one asked for did not come
+    int compare_parts = 0, compare_matched = 0;
     // Whether the viewport shows the engine's latest frame: none drawn since its last upload.
     bool frame_current = true;
     // The share of the drawn image's height inside the Viewport, 1 with none of it scrolled away; none with no image.

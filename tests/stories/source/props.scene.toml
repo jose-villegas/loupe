@@ -1,0 +1,30 @@
+# autana's stress prop twice, turned, moved and one under the other, seen by a
+# moving camera: the scene compare.yaml and compare_view_test stand beside its
+# source, which is a file of the checkout.
+[[objects]]
+name = "camera"
+[objects.camera]
+half_fov_short_tan = 0.5
+near_z = 0.05
+background = 0x9CC0E6
+[objects.director]
+timeline = "tour"
+wrap = "loop"
+play = true
+bind = { camera = "camera" }
+
+[[objects]]
+name = "near"
+position = [-1.0, 0.0, 0.5]
+rotation = [0.0, 30.0, 0.0]
+[objects.mesh_renderer]
+mesh = "../../../third_party/autana/launcher/demo/stress/prop.import.toml"
+
+[[objects]]
+name = "far"
+parent = "near"
+position = [1.5, 0.4, 2.0]
+rotation = [20.0, 120.0, 10.0]
+scale = [0.6, 0.6, 0.6]
+[objects.mesh_renderer]
+mesh = "../../../third_party/autana/launcher/demo/stress/prop.import.toml"

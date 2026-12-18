@@ -14,9 +14,9 @@ struct SDL_Window;
 namespace loupe::window {
 
 // What a dialog is for: a scene file this build opens, a project file, where
-// Save Project As... writes one, the folder a demo project goes in, or the one
-// a source file's images are in.
-enum class Dialog : uint8_t { Scene, Project, SaveProject, DemoFolder, TextureFolder };
+// Save Project As... writes one, the folder a demo project goes in, the one
+// a source file's images are in, or a source to compare the scene with.
+enum class Dialog : uint8_t { Scene, Project, SaveProject, DemoFolder, TextureFolder, Reference };
 
 // What the viewer picked in a dialog.
 struct Browsed {
@@ -26,6 +26,8 @@ struct Browsed {
 
 // Shows `dialog` over `window`, opening at `at` when given; one at a time.
 void browse(SDL_Window* window, Dialog dialog, const std::filesystem::path& at = {});
+// The next browse() shows nothing and picks `file`: a recipe has no one to pick one.
+void answer_next(const std::filesystem::path& file);
 // The file the viewer picked since the last call, once.
 std::optional<Browsed> browsed();
 // The folder loupe's executable is in, and its settings folder, made if
