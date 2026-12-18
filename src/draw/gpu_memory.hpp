@@ -17,12 +17,14 @@ namespace loupe::draw {
 // A memory type of `bits` with every flag of `wanted`; none when the device has none.
 std::optional<uint32_t> memory_type(VkPhysicalDevice physical, uint32_t bits, VkMemoryPropertyFlags wanted);
 
-// Device memory, freed with it: what a buffer or an image stands in.
+// Device memory, freed with it: what a buffer or an image stands in. Only
+// they make or move one, so none frees memory a buffer or image still uses.
 struct GpuMemory {
     VkDevice device = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
     VkDeviceSize bytes = 0;
 
+  protected:
     GpuMemory() = default;
 
     GpuMemory(VkDevice owner, VkDeviceSize size) : device(owner), bytes(size) {}

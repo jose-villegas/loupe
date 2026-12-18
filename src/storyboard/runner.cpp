@@ -196,9 +196,12 @@ scroll_to_item(ImGuiTestContext* ctx, const std::string& ref) {
         return;
     }
     ctx->ScrollToTop(panel->ID);
+    // The target rises a page each step whatever the panel's rounded scroll
+    // does, so the loop ends at the panel's foot even where a step moves less than a pixel.
     const float page = std::max(1.0F, panel->InnerRect.GetHeight() * PAGE_SCROLLED);
-    while (!ctx->ItemExists(ref.c_str()) && panel->Scroll.y < panel->ScrollMax.y) {
-        ctx->ScrollToY(panel->ID, std::min(panel->Scroll.y + page, panel->ScrollMax.y));
+    for (float y = 0.0F; !ctx->IsError() && !ctx->ItemExists(ref.c_str()) && y < panel->ScrollMax.y;) {
+        y = std::min(y + page, panel->ScrollMax.y);
+        ctx->ScrollToY(panel->ID, y);
     }
 }
 

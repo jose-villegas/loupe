@@ -16,17 +16,11 @@
 
 namespace fs = std::filesystem;
 using namespace loupe::source;
-using loupe::test::Checks;
+using loupe::test::Tally;
 
 namespace {
 
-// Whether every check held.
-bool passed = true;
-
-void
-check(bool ok, const std::string& what) {
-    passed &= Checks{"source view"}(ok, what);
-}
+Tally check{.test = "source view"};
 
 std::vector<std::byte>
 bytes_of(const std::string& text) {
@@ -192,5 +186,5 @@ main(int argc, char** argv) {
     named_images(*out);
     kept_settings(*out);
     uprights();
-    return passed ? 0 : 1;
+    return check.passed ? 0 : 1;
 }

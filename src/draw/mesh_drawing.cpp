@@ -168,21 +168,25 @@ struct ImageUpload {
     const GpuImage* image;
 };
 
-// Where each image of the next batch starts in its staging buffer, the
-// batch's first images that fit STAGING_BYTES, and in `bytes` its size; one
-// larger than a batch goes alone.
-std::vector<VkDeviceSize>
-batch_offsets(std::span<const ImageUpload> uploads, VkDeviceSize* bytes) {
+// The next batch of images: where each starts in its staging buffer, and the buffer's size.
+struct Batch {
     std::vector<VkDeviceSize> offsets;
+    VkDeviceSize bytes = 0;
+};
+
+// The first images of `uploads` that fit STAGING_BYTES; one larger than a batch goes alone.
+Batch
+next_batch(std::span<const ImageUpload> uploads) {
+    Batch batch;
     for (const ImageUpload& upload : uploads) {
         const VkDeviceSize size = (upload.texels->bytes.size() + COPY_ALIGN - 1) / COPY_ALIGN * COPY_ALIGN;
-        if (!offsets.empty() && *bytes + size > STAGING_BYTES) {
+        if (!batch.offsets.empty() && batch.bytes + size > STAGING_BYTES) {
             break;
         }
-        offsets.push_back(*bytes);
-        *bytes += size;
+        batch.offsets.push_back(batch.bytes);
+        batch.bytes += size;
     }
-    return offsets;
+    return batch;
 }
 
 // Copies every image of `uploads` in batches of up to STAGING_BYTES, one submission and wait a batch,
@@ -190,8 +194,7 @@ batch_offsets(std::span<const ImageUpload> uploads, VkDeviceSize* bytes) {
 bool
 upload_images(const GpuDevice& gpu, std::span<const ImageUpload> uploads) {
     for (size_t first = 0; first < uploads.size();) {
-        VkDeviceSize bytes = 0;
-        const std::vector<VkDeviceSize> offsets = batch_offsets(uploads.subspan(first), &bytes);
+        const auto [offsets, bytes] = next_batch(uploads.subspan(first));
         const std::span<const ImageUpload> batch = uploads.subspan(first, offsets.size());
         const GpuBuffer staging(gpu, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
                                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
