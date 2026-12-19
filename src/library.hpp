@@ -36,10 +36,11 @@ struct Folders {
 std::filesystem::path samples_dir(const Folders& folders);
 // Where an install keeps the firmware packs of its pin (firmware_packs(), pack.hpp).
 std::filesystem::path firmware_dir(const Folders& folders);
-// The ready-made pack of `scene`, a .scene.toml, in samples_dir(): its own, or
-// its folder's NAME.pack.toml's; none when none is installed. By name alone:
+// The ready-made pack of `scene`, a .scene.toml, in samples_dir() or the
+// firmware packs for `commit`: its own or its folder's NAME.pack.toml's.
 // whether `scene` is still what it was made from is the caller's to ask.
-std::optional<ScenePack> sample_for(const Folders& folders, const std::filesystem::path& scene);
+std::optional<ScenePack> sample_for(const Folders& folders, const std::filesystem::path& scene,
+                                    const std::string& commit);
 // The recent lists in <config>/recent.txt and <config>/projects.txt without the files gone since.
 Library library(const Folders& folders);
 // Puts `scene` first in <config>/recent.txt, RECENT_KEPT kept; false when it

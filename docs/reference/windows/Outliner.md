@@ -7,7 +7,7 @@ over the Project panel.
 
 | Row | Shows |
 |---|---|
-| name | the object's path in the scene; a click selects it, the arrow folds its children |
+| name | a click selects the object, a double-click frames it in [Scene](Scene.md), the arrow folds its children |
 | kind | after the name, dimmed: its components as autana's `scene_edit.py read` names them, and `baked` for a baked renderer |
 
 The selection is the window's one selection: an object picked here or in the

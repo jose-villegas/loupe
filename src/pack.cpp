@@ -118,11 +118,19 @@ resolve_scene(const fs::path& path, const fs::path& checkout, std::string* why, 
 }
 
 std::optional<fs::path>
-firmware_packs(const std::string& commit, const fs::path& shipped, std::string* why) {
+ready_firmware(const std::string& commit, const fs::path& shipped) {
     for (const fs::path& made : {shipped, fs::path(FIRMWARE_BUILT)}) {
-        if (built_for(made, commit)) {
+        if (!commit.empty() && built_for(made, commit)) {
             return made;
         }
+    }
+    return std::nullopt;
+}
+
+std::optional<fs::path>
+firmware_packs(const std::string& commit, const fs::path& shipped, std::string* why) {
+    if (auto ready = ready_firmware(commit, shipped)) {
+        return ready;
     }
     if (!pinned_tools()) {
         *why = "this loupe carries no packs for autana " + commit + " and pins no autana checkout to build them";

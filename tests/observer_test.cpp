@@ -9,6 +9,7 @@
 
 #include "imgui.h"
 #include "window/observer.hpp"
+#include "window/view_flight.hpp"
 
 namespace {
 
@@ -45,7 +46,7 @@ is_zero(vec3f_t v) {
 // `before` runs after NewFrame, as the window's own reads of io would see it.
 // Returns what observer_steer() read just after the item.
 fly_motion_steer_t
-tick(const std::function<void()>& before = {}) {
+tick(const std::function<void()>& before = {}, loupe::window::ViewFlight* flight = nullptr) {
     ImGui::NewFrame();
     if (before) {
         before();
@@ -56,6 +57,9 @@ tick(const std::function<void()>& before = {}) {
     ImGui::SetCursorScreenPos({0.0F, 0.0F});
     ImGui::InvisibleButton("frame", {FRAME_SIDE, FRAME_SIDE});
     const fly_motion_steer_t steer = observer_steer();
+    if (flight != nullptr) {
+        loupe::window::navigate(*flight, true);
+    }
     ImGui::End();
     ImGui::Render();
     return steer;
@@ -136,6 +140,61 @@ wheel() {
     expect(wheel_at(PAST) == 0.0F, "the wheel past the frame does not");
 }
 
+void
+navigation() {
+    using loupe::window::ViewFlight;
+    ViewFlight flight;
+    constexpr float DISTANCE = 10.0F;
+    const box3f_t box{.lo = {}, .hi = {100, 1, 0}};
+    start_flight(flight, transformf_identity(), box, DISTANCE);
+    expect(flight.fly.speed < 0.25F, "a broad ground plane keeps a walking pace");
+    const float speed = flight.fly.speed;
+    flight.camera.forward = vec3f_forward();
+    flight.camera.right = vec3f_right();
+    flight.camera.up = vec3f_up();
+    flight.camera.fx = flight.camera.fy = FRAME_SIDE;
+    ImGuiIO& io = ImGui::GetIO();
+    const auto step = [&flight] { (void)tick({}, &flight); };
+    io.AddMousePosEvent(OVER.x, OVER.y);
+    step();
+    io.AddMouseWheelEvent(0, NOTCHES);
+    step();
+    expect(flight.distance < DISTANCE && flight.fly.pose.position.z > 0 && flight.fly.speed == speed,
+           "wheel zooms toward the pivot without changing flight speed");
+    flight.camera.eye = flight.fly.pose.position;
+    io.AddMouseButtonEvent(ImGuiMouseButton_Right, true);
+    step();
+    io.AddMouseWheelEvent(0, NOTCHES);
+    step();
+    expect(flight.fly.speed > speed && flight.fly.pose.position.z == flight.camera.eye.z,
+           "wheel in flight adjusts speed without zooming");
+    io.AddMouseButtonEvent(ImGuiMouseButton_Right, false);
+    step();
+    io.AddMouseButtonEvent(ImGuiMouseButton_Middle, true);
+    step();
+    io.AddMousePosEvent(OVER.x + DRAG.x, OVER.y + DRAG.y);
+    step();
+    expect(flight.fly.pose.position.x < 0 && flight.fly.pose.position.y < 0, "middle drag pans the picture");
+    io.AddMouseButtonEvent(ImGuiMouseButton_Middle, false);
+    step();
+    flight.camera.eye = flight.fly.pose.position;
+    const vec3f_t pivot = vec3f_add(flight.camera.eye, vec3f_scale(flight.camera.forward, flight.distance));
+    io.AddKeyEvent(ImGuiMod_Alt, true);
+    step();
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+    step();
+    io.AddMousePosEvent(OVER.x, OVER.y);
+    step();
+    const vec3f_t after = quatf_rotate(flight.fly.pose.rotation, vec3f_forward());
+    const vec3f_t target = vec3f_add(flight.fly.pose.position, vec3f_scale(after, flight.distance));
+    expect(after.x != 0 && vec3f_length(vec3f_sub(target, pivot)) < TOLERANCE, "Alt drag orbits around the same point");
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+    io.AddKeyEvent(ImGuiMod_Alt, false);
+    step();
+    start_flight(flight, transformf_identity(), box, DISTANCE);
+    expect(flight.fly.speed > speed, "framing keeps the wheel adjustment");
+}
+
 } // namespace
 
 int
@@ -150,6 +209,7 @@ main() {
     keys();
     drags();
     wheel();
+    navigation();
     ImGui::DestroyContext();
     return failures == 0 ? 0 : 1;
 }

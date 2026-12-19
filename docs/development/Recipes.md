@@ -45,7 +45,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |
-| `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks; the camera's move is measured from its 4th tick to its last, while the key is down, so the ticks a key takes to reach the frame are not counted |
+| `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks; optional `fly: PANEL` holds the right mouse button over that panel during the step. The camera's move is measured from the 4th tick to the last while the key is down |
 | `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; the camera's turn from here is the step's |
 | `loupe.wait: N` | lets N ticks pass |
 | `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock; a tick that runs past S s, such as one that builds a scene's pack, is judged by what it ended with first |
@@ -127,6 +127,9 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `compare` | the name of the reference beside the scene; empty with none |
 | `compare_why` | why the last reference asked for did not come; empty when it did |
 | `compare_parts` | the scene objects the reference draws |
+| `scene_ready` | Scene is open and has drawn its sources |
+| `scene_eye_z` | the Scene camera's world Z coordinate |
+| `scene_selected` | the editor's selected object, empty when none is selected |
 | `compare_matched` | the names another version was placed by; 0 for the scene's own sources |
 | `track` | the [Timeline](../reference/windows/Timeline.md)'s selected track, `role[/path].field` |
 | `track_keys` | its keys, or a clip track's blocks |

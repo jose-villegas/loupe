@@ -21,6 +21,8 @@
 #include "source/align.hpp"
 #include "source/mesh_builder.hpp"
 #include "source/source_mesh.hpp"
+#include "tools.hpp"
+#include "update/sha256.hpp"
 
 namespace fs = std::filesystem;
 using namespace loupe::source;
@@ -450,6 +452,31 @@ bare_gltf(const std::string& accessor, const std::string& more = "") {
 }
 
 bool
+demo_pointer(const fs::path& out) {
+    if (!loupe::pinned_tools()) {
+        return true;
+    }
+    const fs::path demo = out / "demo-copy";
+    const fs::path relative = "launcher/demo/stress/prop.obj";
+    const fs::path original = loupe::autana_dir() / relative;
+    const fs::path file = demo / relative;
+    fs::create_directories(file.parent_path());
+    loupe::test::write_file(demo / ".loupe-demos", "demo\n");
+    const auto pointer = [&](const std::string& hash) {
+        loupe::test::write_file(file,
+                                std::format("version https://git-lfs.github.com/spec/v1\noid sha256:{}\nsize {}\n",
+                                            hash, fs::file_size(original)));
+    };
+    std::string why;
+    pointer(loupe::update::sha256_file(original));
+    const auto before = loupe::update::sha256_file(file);
+    const bool ok = check(read_source(file, &why).has_value() && loupe::update::sha256_file(file) == before,
+                          "the demo reads its matching local mesh without changing the pointer");
+    pointer(std::string(before.size(), '0'));
+    return check(!read_source(file, &why), "a different mesh at the same path is refused") && ok;
+}
+
+bool
 refusals(const fs::path& out) {
     loupe::test::write_file(out / "corner.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n");
     loupe::test::write_file(out / "empty.obj", "v 0 0 0\n");
@@ -696,6 +723,7 @@ main(int argc, char** argv) {
     ok = gltf_parts(*out) && ok;
     ok = latin_names(*out) && ok;
     ok = refusals(*out) && ok;
+    ok = demo_pointer(*out) && ok;
     ok = nothing_lost() && ok;
     ok = alignment() && ok;
     ok = appended() && ok;

@@ -16,7 +16,10 @@
 #include <ufbx.h>
 
 #include "paths.hpp"
+#include "project/demos.hpp"
 #include "source/mesh_builder.hpp"
+#include "tools.hpp"
+#include "update/sha256.hpp"
 
 namespace fs = std::filesystem;
 
@@ -48,6 +51,37 @@ lfs_pointer(const fs::path& file) {
     std::string head(POINTER.size(), '\0');
     std::ifstream(file, std::ios::binary).read(head.data(), static_cast<std::streamsize>(head.size()));
     return head == POINTER;
+}
+
+// A bundled demo is a copy without Git. Its source may already be in the
+// checkout this build uses. Keep the pointer intact for demo refreshes.
+fs::path
+demo_source(const fs::path& file, std::string* why) {
+    const fs::path folder = project::demos_around(file);
+    if (folder.empty()) {
+        *why = std::format("{0}: only its Git LFS pointer is here; git lfs pull -I \"**/{0}\" -X \"\" fetches it",
+                           utf8(file.filename()));
+        return {};
+    }
+    const fs::path checkout = autana_dir();
+    const fs::path relative = fs::absolute(file).lexically_normal().lexically_relative(folder);
+    *why = std::format(
+        "{}: this demo contains only a Git LFS pointer. Open the source in a checkout with the art fetched.",
+        utf8(file.filename()));
+    if (checkout.empty() || !relative.generic_string().starts_with("launcher/demo/")) {
+        return {};
+    }
+    fs::path candidate = checkout / relative;
+    std::ifstream pointer(file);
+    std::string version, oid;
+    std::getline(pointer, version);
+    std::getline(pointer, oid);
+    const std::string hash = update::sha256_file(candidate);
+    if (hash.empty() || oid != "oid sha256:" + hash) {
+        return {};
+    }
+    why->clear();
+    return candidate;
 }
 
 // How many bytes the UTF-8 letter `text` starts with takes; 0 when it starts with none.
@@ -319,16 +353,14 @@ read_source(const fs::path& file, std::string* why, const std::stop_token& stop)
         *why = std::format("{}: not a .fbx, .obj, .glb or .gltf", utf8(file.filename()));
         return std::nullopt;
     }
-    if (lfs_pointer(file)) {
-        // Excluding nothing: autana's checkout leaves its demos' sources out of a plain pull.
-        *why = std::format("{0}: only its Git LFS pointer is here; git lfs pull -I \"**/{0}\" -X \"\" fetches it",
-                           utf8(file.filename()));
-        return std::nullopt;
-    }
     std::string reason;
     std::optional<SourceMesh> mesh;
     try {
-        mesh = format->read(file, &reason, stop);
+        const fs::path source = lfs_pointer(file) ? demo_source(file, why) : file;
+        if (source.empty()) {
+            return std::nullopt;
+        }
+        mesh = format->read(source, &reason, stop);
     } catch (const std::bad_alloc&) {
         reason = "not enough memory to read it";
     } catch (const std::exception& failed) {

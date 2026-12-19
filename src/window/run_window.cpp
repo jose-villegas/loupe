@@ -49,6 +49,7 @@
 #include "window/packages_panel.hpp"
 #include "window/panels.hpp"
 #include "window/project_panel.hpp"
+#include "window/scene_view.hpp"
 #include "window/source_view.hpp"
 #include "window/spinner.hpp"
 
@@ -277,6 +278,7 @@ struct Shown {
     window::Observer observer;
     // The scene's reference beside it; none when not comparing.
     std::optional<window::CompareView> compare;
+    window::SceneView scene;
     std::string compare_why; // why the last one asked for did not come
     std::vector<DebugView> views;
     // The editor over the scene file; none for a pack, or where the pack tool misses a program, `editor_why` saying why.
@@ -381,6 +383,9 @@ observe_scene(const Shown& shown, Observed& seen) {
     seen.ready_made = shown.ready_made;
     observe_saved(*shown.frames, seen);
     if (shown.editor) {
+        seen.scene_ready = shown.scene.open && shown.scene.flight.camera.width > 0;
+        seen.scene_eye_z = static_cast<double>(shown.scene.flight.fly.pose.position.z);
+        seen.scene_selected = shown.editor->selected;
         window::observe_timeline(*shown.editor, *shown.frames, seen);
     }
     seen.compare_why = shown.compare_why;
@@ -611,6 +616,9 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         ImGui::SameLine();
         (void)window::draw_free_view_toggle(*shown.editor, *shown.frames);
         compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading);
+        window::flow(window::button_width("Scene"));
+        shown.scene.focus |= ImGui::Button("Scene");
+        ImGui::SetItemTooltip("Fly over the scene's source meshes in a separate tab");
         if (!shown.compare_why.empty()) {
             window::hint(shown.compare_why.c_str());
         }
@@ -635,9 +643,11 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         shown.meter.saw(static_cast<int>(shown.frames->drawn()), now, now);
     }
     const float dt = ImGui::GetIO().DeltaTime;
-    const bool moved = shown.observer.on && window::drive_observer(shown.observer, dt);
+    const bool moved = shown.observer.on && !shown.scene.focused && window::drive_observer(shown.observer, dt);
     if (editing) {
-        (void)window::drive_free_view(*shown.editor, dt);
+        if (!shown.scene.focused) {
+            (void)window::drive_free_view(*shown.editor, dt);
+        }
         window::draw_handles(*shown.editor, *shown.frames, rect);
     }
     return moved;
@@ -648,7 +658,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
 void
 edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bool* ok) {
     // WASD flies the observer or the free view; W, E and R pick the handle otherwise.
-    window::EditAsk ask = window::edit_keys(editor, !shown.observer.on && !editor.path.free.on);
+    window::EditAsk ask = window::edit_keys(editor, !shown.observer.on && !editor.path.free.on && !shown.scene.focused);
     ask.save |= menu.save;
     window::apply(editor, ask);
     if (!shown.observer.on) {
@@ -1234,6 +1244,9 @@ Window::draw_docked(const window::EditMenu& menu) {
     source_ask_ = {};
     compare_ask_ = window::CompareAsk::None;
     const bool back = draw_debugger_panel(status, asked);
+    if (shown_ && shown_->editor) {
+        window::draw_scene_view(shown_->scene, *shown_->editor, *shown_->frames, gpu_, folders_.config);
+    }
     const bool moved = draw_viewport_panel(status);
     draw_selection_panels(object_before);
     if (shown_) {
@@ -1268,6 +1281,7 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
     bool moved = false;
     if (ImGui::Begin(window::VIEWPORT.title.data())) {
         if (shown_) {
+            shown_->scene.dock = ImGui::GetWindowDockID();
             CompareBar compare = {.reading = reference_job_.running() ? std::optional(reference_job_.elapsed_s())
                                                                       : std::nullopt};
             moved = draw_viewport(*shown_, status, compare);
@@ -1958,7 +1972,7 @@ Window::open_scene(const Options& options) {
     // The ready-made packs are the bundled autana's work: a project on another checkout builds its own.
     const std::optional<ScenePack> sample =
         utf8(scene.filename()).ends_with(SCENE_SUFFIX) && packages::is_bundled(tool_checkout())
-            ? sample_for(folders_, scene)
+            ? sample_for(folders_, scene, copy_.id.autana_commit)
             : std::nullopt;
     opening_ = Opening{.options = options, .asked_at = asked_at};
     landed_.reset();

@@ -127,7 +127,7 @@ open_compare(Gpu& gpu, ReferenceRead read, std::string* why) {
         return std::nullopt;
     }
     CompareView view;
-    view.reference = MeshView::make(gpu, *read.picture, why);
+    view.reference = MeshView::make(gpu, std::move(*read.picture), why);
     if (view.reference == nullptr) {
         return std::nullopt;
     }
@@ -135,6 +135,23 @@ open_compare(Gpu& gpu, ReferenceRead read, std::string* why) {
     view.parts = std::move(read.parts);
     view.alignment = read.alignment;
     return view;
+}
+
+std::vector<draw::MeshPart>
+placed_parts(const std::vector<ReferencePart>& parts, const Frames& frames, const std::string* selected) {
+    std::vector<draw::MeshPart> standing;
+    uint32_t id = 0;
+    for (const ReferencePart& part : parts) {
+        ++id;
+        if (const std::optional<mat4f_t> world = frames.world(part.object)) {
+            standing.push_back({.first_object = part.first_object,
+                                .objects = part.objects,
+                                .to_world = mat4f_mul(*world, part.to_object),
+                                .instance_id = selected == nullptr ? 0U : id,
+                                .selected = selected != nullptr && part.object == *selected});
+        }
+    }
+    return standing;
 }
 
 void
@@ -145,15 +162,7 @@ draw_reference(CompareView& view, const Frames& frames,
     if (!camera) {
         return;
     }
-    std::vector<draw::MeshPart> standing;
-    for (const ReferencePart& part : view.parts) {
-        if (const std::optional<mat4f_t> world = frames.world(part.object)) {
-            standing.push_back({.first_object = part.first_object,
-                                .objects = part.objects,
-                                .to_world = mat4f_mul(*world, part.to_object)});
-        }
-    }
-    view.reference->drawing().place(std::move(standing));
+    view.reference->drawing().place(placed_parts(view.parts, frames));
     const float across = static_cast<float>(width) / static_cast<float>(camera->width);
     const float down = static_cast<float>(height) / static_cast<float>(camera->height);
     camera->fx *= across;

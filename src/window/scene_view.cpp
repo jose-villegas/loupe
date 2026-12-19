@@ -1,0 +1,157 @@
+#include "window/scene_view.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "window/flow.hpp"
+#include "window/icons.hpp"
+
+namespace loupe::window {
+namespace {
+
+bool
+same_placement(const draw::MeshPart& a, const draw::MeshPart& b) {
+    if (a.instance_id != b.instance_id || a.selected != b.selected) {
+        return false;
+    }
+    for (size_t row = 0; row < 4; ++row) {
+        if (!std::ranges::equal(a.to_world.m[row], b.to_world.m[row])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+box3f_t
+placed_box(const SceneView& scene, const std::string& object) {
+    const CompareView& sources = *scene.sources;
+    const auto& objects = sources.reference->drawing().mesh().objects;
+    box3f_t box = box3f_empty();
+    for (const draw::MeshPart& part : scene.placed) {
+        if (!object.empty() && sources.parts.at(part.instance_id - 1).object != object) {
+            continue;
+        }
+        for (uint32_t i = 0; i < part.objects; ++i) {
+            const box3f_t local = objects.at(part.first_object + i).box;
+            if (!box3f_is_empty(local)) {
+                for (int corner = 0; corner < BOX3_CORNERS; ++corner) {
+                    box = box3f_extend(box, mat4f_apply(&part.to_world, box3f_corner(local, corner)));
+                }
+            }
+        }
+    }
+    return box;
+}
+
+void
+frame(SceneView& scene, const Frames& frames, const std::string& object) {
+    box3f_t box = placed_box(scene, object);
+    if (box3f_is_empty(box) && !object.empty()) {
+        if (const auto world = frames.world(object)) {
+            box = box3f_extend(box, mat4f_apply(&*world, {}));
+        }
+    }
+    if (box3f_is_empty(box)) {
+        return;
+    }
+    if (vec3f_length(vec3f_sub(box.hi, box.lo)) == 0) {
+        // A camera or light has only an origin. Show a little of the scene around it.
+        constexpr float SHARE = 0.05F;
+        const box3f_t whole = placed_box(scene, {});
+        const float radius = box3f_is_empty(whole) ? 1.0F : SHARE * vec3f_length(vec3f_sub(whole.hi, whole.lo));
+        const float extent = radius > 0 ? radius : 1.0F;
+        const vec3f_t half{extent, extent, extent};
+        box.lo = vec3f_sub(box.lo, half);
+        box.hi = vec3f_add(box.hi, half);
+    }
+    frame_box(scene.flight, box);
+}
+
+void
+draw_placed(SceneView& scene, Editor& editor, const Frames& frames) {
+    CompareView& sources = *scene.sources;
+    auto placed = placed_parts(sources.parts, frames, &editor.selected);
+    if (!std::ranges::equal(placed, scene.placed, same_placement)) {
+        scene.placed = std::move(placed);
+        sources.reference->drawing().place(scene.placed);
+        scene.flight.changed = true;
+    }
+    if (scene.flight.diagonal == 0 || !scene.frame_object.empty()) {
+        frame(scene, frames, std::exchange(scene.frame_object, {}));
+    }
+    if (scene.flight.diagonal == 0) {
+        hint("No source objects to frame");
+        return;
+    }
+    if (const auto click = draw_flight(scene.flight, *sources.reference, scene.focused)) {
+        const uint32_t id = sources.reference->drawing().instance_at(click->x, click->y);
+        editor.selected = id == 0 ? "" : sources.parts.at(id - 1).object;
+        editor.path.key.reset();
+    }
+    if (std::exchange(scene.flight.frame_selected, false) && !editor.selected.empty()) {
+        scene.frame_object = editor.selected;
+    }
+}
+
+void
+prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::filesystem::path& config) {
+    if (!scene.open && scene.sources) {
+        // The last frame may still have the drawing queued until end_frame.
+        scene.sources.reset();
+        scene.placed.clear();
+        scene.flight = {};
+    }
+    if (scene.focus) {
+        scene.open = true;
+        if (!scene.sources && (!scene.job.running() || scene.job.cancelled())) {
+            scene.why.clear();
+            scene.job.start([ask = ReferenceAsk{.scene = editor.work.docs.scene.toml,
+                                                .other = {},
+                                                .config = config,
+                                                .unpack = !gpu.device().block_textures}](const std::stop_token& stop) {
+                return read_reference(ask, stop);
+            });
+        }
+    }
+    if (!scene.open) {
+        (void)scene.job.take();
+        return;
+    }
+    if (auto read = scene.job.take()) {
+        scene.sources = open_compare(gpu, std::move(*read), &scene.why);
+    }
+}
+
+} // namespace
+
+void
+draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu, const std::filesystem::path& config) {
+    scene.focused = false;
+    if (!editor.frame_object.empty()) {
+        scene.focus = true;
+        scene.frame_object = std::exchange(editor.frame_object, {});
+    }
+    prepare_sources(scene, editor, gpu, config);
+    if (!scene.open) {
+        return;
+    }
+    if (std::exchange(scene.focus, false)) {
+        ImGui::SetNextWindowFocus();
+    }
+    ImGui::SetNextWindowDockID(scene.dock, ImGuiCond_FirstUseEver);
+    if (ImGui::Begin(SCENE.title.data(), &scene.open)) {
+        scene.focused = ImGui::IsWindowFocused();
+        if (scene.sources) {
+            draw_placed(scene, editor, frames);
+        } else {
+            hint(scene.job.running() ? "Reading the scene's sources..." : scene.why.c_str());
+        }
+    }
+    ImGui::End();
+    if (!scene.open) {
+        scene.job.cancel();
+        scene.frame_object.clear();
+    }
+}
+
+} // namespace loupe::window

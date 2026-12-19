@@ -50,6 +50,10 @@ struct ReferenceRead {
 // objects it shares the most names with, and refused when it lines up with none.
 ReferenceRead read_reference(const ReferenceAsk& ask, const std::stop_token& stop);
 
+// Place the reference in the live scene. For Scene, tag each placement for picking and mark the selection.
+std::vector<draw::MeshPart> placed_parts(const std::vector<ReferencePart>& parts, const Frames& frames,
+                                         const std::string* selected = nullptr);
+
 struct CompareView {
     std::string name;
     std::unique_ptr<MeshView> reference;
