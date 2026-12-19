@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <utility>
@@ -101,11 +102,46 @@ caption(const char* text) {
     ImGui::SetItemTooltip("%s", text);
 }
 
+// Compare the decoded inputs across the GPU upload and the optional CPU reload.
+// Both reads use the same texture format, even on a GPU with block compression.
+size_t
+signature(const draw::SourcePicture& picture) {
+    size_t result = 0;
+    const auto mix = [&](size_t value) { result = result * 16777619U + value; };
+    const auto buffer = [&](const auto& values) {
+        const auto bytes = std::as_bytes(std::span(values));
+        mix(std::hash<std::string_view>{}({reinterpret_cast<const char*>(bytes.data()), bytes.size()}));
+    };
+    const auto& mesh = picture.mesh;
+    buffer(mesh.vertices);
+    buffer(mesh.indices);
+    buffer(mesh.ranges);
+    mix(mesh.objects.size());
+    for (const auto& material : mesh.materials) {
+        buffer(material.colour);
+        mix(static_cast<size_t>(material.base_colour));
+        mix(static_cast<size_t>(material.opacity));
+        mix(material.cut_out);
+    }
+    for (const auto& image : picture.images) {
+        mix(image.has_value());
+        if (image) {
+            mix(image->width);
+            mix(image->height);
+            mix(static_cast<size_t>(image->format));
+            buffer(image->bytes);
+        }
+    }
+    return result;
+}
+
 } // namespace
 
 ReferenceRead
 read_reference(const ReferenceAsk& ask, const std::stop_token& stop) {
     ReferenceRead read;
+    read.ask = ask;
+    read.lighting = project::read_lighting(ask.scene);
     const std::vector<project::DrawnMesh> drawn = project::drawn_meshes(ask.scene);
     if (drawn.empty()) {
         read.why = std::format("{} draws no mesh made from a source file", utf8(ask.scene.filename()));
@@ -117,12 +153,18 @@ read_reference(const ReferenceAsk& ask, const std::stop_token& stop) {
     }
     std::vector<std::optional<source::Texels>> images = source::read_images(all, ask.unpack, stop);
     read.picture = draw::SourcePicture{.mesh = std::move(all), .images = std::move(images)};
+    if (!stop.stop_requested()) {
+        read.signature = signature(*read.picture);
+    }
     return read;
 }
 
 std::optional<CompareView>
 open_compare(Gpu& gpu, ReferenceRead read, std::string* why) {
     CompareView view;
+    view.signature = read.signature;
+    view.ask = std::move(read.ask);
+    view.lighting = std::move(read.lighting);
     view.name = std::move(read.name);
     view.parts = std::move(read.parts);
     view.alignment = read.alignment;
@@ -218,23 +260,27 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
     const FrameRect rect = draw_frame(board, zoom, room);
 
     const float right = at.x + half + gap;
-    ImGui::SetCursorPos({right, at.y});
-    caption(std::format("{}, under Loupe's own light", view.name).c_str());
     const ImVec2 size = {rect.max.x - rect.min.x, rect.max.y - rect.min.y};
+    const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
+    const int width = std::max(1, static_cast<int>(size.x * pixels.x));
+    const int height = std::max(1, static_cast<int>(size.y * pixels.y));
+    if (!observed) {
+        if (view.drawn != frames.drawn() || view.width != width || view.height != height || view.reference->waiting()) {
+            draw_reference(view, frames, width, height);
+        }
+        draw_sample_count(view);
+    }
+    ImGui::SetCursorPos({right, at.y});
+    caption(std::format("{}, {}", view.name, view.reference->samples() ? "path traced" : "under Loupe's own light")
+                .c_str());
     ImGui::SetCursorPos(
         {right + std::max(0.0F, (room.x - size.x) / 2.0F), top + std::max(0.0F, (room.y - size.y) / 2.0F)});
     if (observed) {
         hint("The frame is seen from outside its camera. Turn Observe off to see the source beside it.");
         return rect;
     }
-    const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
-    const int width = std::max(1, static_cast<int>(size.x * pixels.x));
-    const int height = std::max(1, static_cast<int>(size.y * pixels.y));
-    if (view.drawn != frames.drawn() || view.width != width || view.height != height || view.reference->waiting()) {
-        draw_reference(view, frames, width, height);
-    }
     const ImTextureRef picture = view.reference->picture();
-    if (picture.GetTexID() == ImTextureID_Invalid) {
+    if (!view.reference->samples() && picture.GetTexID() == ImTextureID_Invalid) {
         hint("The graphics card has no room for the picture");
         return rect;
     }
@@ -245,6 +291,7 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
 void
 observe_compare(const CompareView& view, Observed& seen) {
     seen.compare = view.name;
+    seen.compare_samples = view.reference->samples();
     seen.compare_parts = static_cast<int>(view.parts.size());
     seen.compare_matched = view.alignment ? view.alignment->matched : 0;
 }

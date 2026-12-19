@@ -243,7 +243,7 @@ draw_flight(ViewFlight& shown, MeshView& view, Navigation navigation) {
         shown.changed = false;
     }
     const ImTextureRef picture = view.picture();
-    if (picture.GetTexID() == ImTextureID_Invalid) {
+    if (!view.samples() && picture.GetTexID() == ImTextureID_Invalid) {
         hint("The graphics card has no room for the picture");
         return std::nullopt;
     }

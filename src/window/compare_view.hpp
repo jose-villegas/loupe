@@ -12,10 +12,12 @@
 #include <vector>
 
 #include "engine/frames.hpp"
+#include "project/lighting.hpp"
 #include "source/align.hpp"
 #include "window/mesh_view.hpp"
 #include "window/observed.hpp"
 #include "window/panels.hpp"
+#include "window/progressive.hpp"
 
 namespace loupe::window {
 
@@ -39,6 +41,9 @@ struct ReferencePart {
 
 // The reference as its job read it, or why it did not.
 struct ReferenceRead : SourceRead {
+    size_t signature = 0;
+    ReferenceAsk ask;
+    project::Lighting lighting;
     std::string name; // the file's, or how many sources
     std::vector<ReferencePart> parts;
     std::optional<source::Alignment> alignment; // none for the scene's own sources, placed exactly
@@ -53,6 +58,10 @@ std::vector<draw::MeshPart> placed_parts(const std::vector<ReferencePart>& parts
                                          const std::string* selected = nullptr);
 
 struct CompareView {
+    size_t signature = 0;
+    ReferenceAsk ask;
+    project::Lighting lighting;
+    std::unique_ptr<Progressive> trace;
     std::string name;
     std::unique_ptr<MeshView> reference;
     std::vector<ReferencePart> parts;
@@ -60,6 +69,10 @@ struct CompareView {
     int64_t drawn = -1; // Frames::drawn() at the reference's last draw: it changes as the camera or an object moves
     int width = 0, height = 0;
 };
+
+// The optional lighting control shared by Scene and the Compare reference.
+void draw_lighting(CompareView& view, const Frames& frames);
+void draw_sample_count(const CompareView& view);
 
 // `read` on the GPU; none, with `why` set, when the GPU cannot hold it.
 std::optional<CompareView> open_compare(Gpu& gpu, ReferenceRead read, std::string* why);

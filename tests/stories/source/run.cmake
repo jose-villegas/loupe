@@ -14,7 +14,7 @@ string(REPEAT "f 1 2 3\n" 2000000 rows)
 file(WRITE "${OUT}/slow/long.obj" "v 0 0 0\nv 1 0 0\nv 0 1 0\n${rows}")
 file(WRITE "${OUT}/slow/loupe.project.toml"
      "name = \"slow\"\nroots = [\".\", \"${CMAKE_CURRENT_LIST_DIR}/../timeline/clips\", \"${PACKS}\"]\n")
-foreach(recipe open compare scene shot)
+foreach(recipe open compare scene shot lighting)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${recipe}.yaml" -o "${OUT}/${recipe}"
                             --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"
                     RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)

@@ -86,6 +86,7 @@ add_library(loupe_core OBJECT
     src/project/demos.cpp
     src/project/import_read.cpp
     src/project/project.cpp
+    src/project/lighting.cpp
     src/project/toml_file.cpp
     src/project/watcher.cpp
     src/record/live_meter.cpp
@@ -177,7 +178,8 @@ include(cmake/autana_package.cmake)
 
 # A source mesh drawn on a Vulkan device its caller opened: no window, SDL or
 # ImGui, which this library's includes do not reach.
-add_library(loupe_draw STATIC src/draw/gpu_device.cpp src/draw/gpu_memory.cpp src/draw/mesh_drawing.cpp)
+add_library(loupe_draw STATIC src/draw/gpu_device.cpp src/draw/gpu_memory.cpp src/draw/mesh_drawing.cpp
+                              src/draw/path_trace.cpp src/draw/denoise.cpp)
 target_link_libraries(loupe_draw PUBLIC loupe_core volk::volk)
 
 # The window: SDL3, Vulkan through volk, Dear ImGui (third_party/CMakeLists.txt).
@@ -194,6 +196,7 @@ add_library(loupe_window OBJECT
     src/window/gpu.cpp
     src/window/mesh_view.cpp
     src/window/compare_view.cpp
+    src/window/progressive.cpp
     src/window/observer.cpp
     src/window/packages_panel.cpp
     src/window/panels.cpp

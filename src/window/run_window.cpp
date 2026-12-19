@@ -384,6 +384,9 @@ observe_scene(const Shown& shown, Observed& seen) {
     observe_saved(*shown.frames, seen);
     if (shown.editor) {
         seen.scene_ready = shown.scene.open && shown.scene.flight.camera.width > 0;
+        if (shown.scene.sources) {
+            seen.scene_samples = shown.scene.sources->reference->samples();
+        }
         seen.scene_eye_z = static_cast<double>(shown.scene.flight.fly.pose.position.z);
         seen.scene_selected = shown.editor->selected;
         window::observe_timeline(*shown.editor, *shown.frames, seen);
@@ -607,6 +610,9 @@ draw_scene_controls(Shown& shown, bool free_view) {
     window::flow(window::button_width("Scene"));
     shown.scene.focus |= ImGui::Button("Scene");
     ImGui::SetItemTooltip("Fly over the scene's source meshes in a separate tab");
+    if (shown.compare) {
+        window::draw_lighting(*shown.compare, *shown.frames);
+    }
     if (free_view) {
         window::flow(window::button_width("Copy Shot"));
         window::draw_shot(shown.scene.shot, *shown.frames);

@@ -39,6 +39,13 @@ class MeshView {
     bool waiting() const;
     // The last picture drawn, for ImGui::Image.
     ImTextureRef picture() const;
+    // A refinement replaces only the colour picture. Picking keeps its raster IDs.
+    void refine(const std::vector<uint8_t>& rgba, int samples);
+    void clear_refinement();
+    int samples() const;
+    std::vector<uint8_t> read_picture() const;
+    const ViewCamera& camera() const;
+    uint64_t revision() const;
 
   private:
     MeshView(Gpu& gpu, std::unique_ptr<draw::MeshDrawing> drawing);
@@ -49,6 +56,10 @@ class MeshView {
     VkDescriptorSet shown_ = VK_NULL_HANDLE; // the drawing's picture, as ImGui draws it
     int width_ = 0, height_ = 0;             // its size
     bool waiting_ = false;
+    ViewCamera camera_;
+    uint64_t revision_ = 0;
+    ImTextureData* refined_ = nullptr;
+    int samples_ = 0;
 };
 
 } // namespace loupe::window

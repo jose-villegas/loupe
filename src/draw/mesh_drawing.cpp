@@ -765,6 +765,11 @@ MeshDrawing::place(std::vector<MeshPart> parts) {
     state_->parts = std::move(parts);
 }
 
+std::span<const MeshPart>
+MeshDrawing::parts() const {
+    return state_->parts;
+}
+
 void
 MeshDrawing::tint(std::span<const uint32_t> row_colours) {
     State& s = *state_;

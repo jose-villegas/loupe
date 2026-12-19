@@ -72,6 +72,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
     // already have moved the flight beyond the camera used to draw it.
     const ScenePicture picture{.mesh = *sources.reference, .camera = scene.flight.camera, .frame = scene.picture_frame};
     draw_shot(scene.shot, frames, &picture);
+    draw_lighting(sources, frames);
     if (sources.drawn != frames.drawn() || scene.selection != editor.selected) {
         sources.drawn = frames.drawn();
         scene.selection = editor.selected;
@@ -95,6 +96,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         editor.selected = id == 0 ? "" : sources.parts.at(id - 1).object;
         editor.path.key.reset();
     }
+    draw_sample_count(sources);
     if (std::exchange(scene.flight.frame_selected, false) && !editor.selected.empty()) {
         scene.frame_object = editor.selected;
     }

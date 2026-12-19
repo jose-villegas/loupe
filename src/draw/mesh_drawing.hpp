@@ -47,6 +47,7 @@ class MeshDrawing {
     // Where the mesh stands: each part drawn, an object named in two of them twice, one in none not at all.
     // Until placed it stands whole, as its file has it.
     void place(std::vector<MeshPart> parts);
+    std::span<const MeshPart> parts() const;
     // One sRGB RGBA8 colour a row of the file; empty for the source's own surfaces.
     void tint(std::span<const uint32_t> row_colours);
     // Marks one object of the mesh, or none.
