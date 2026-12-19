@@ -844,6 +844,15 @@ Frames::view_camera() const {
                       .height = shown.height};
 }
 
+Frames::Raster
+Frames::raster() const {
+    const int quarter = render_host_frame()->quarter;
+    const render_context_t* drawing = context();
+    const int width = drawing ? drawing->raster.width : 0;
+    const int height = drawing ? drawing->raster.height : 0;
+    return {.quarter = quarter, .width = quarter % 2 ? height : width, .height = quarter % 2 ? width : height};
+}
+
 int64_t
 Frames::drawn() const {
     return state_->drawn;

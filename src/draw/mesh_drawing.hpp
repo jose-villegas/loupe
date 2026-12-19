@@ -58,6 +58,8 @@ class MeshDrawing {
     void record(VkCommandBuffer commands, const ViewCamera& camera);
     // The picture: sRGB RGBA8, left for a shader to read; null when there is none.
     VkImageView picture() const;
+    // Top-down RGBA8 from the last draw, empty on failure.
+    std::vector<uint8_t> read_picture() const;
     // The file's row of the triangle under a pixel of the last picture drawn; none over the background.
     std::optional<uint32_t> row_at(int x, int y);
     // For a drawing placed with instance ids: the visible placement, zero over the background.

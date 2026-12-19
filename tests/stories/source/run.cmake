@@ -1,6 +1,6 @@
 # Source, Compare and Scene run by loupe-storyboard (STORYBOARD) offscreen (offscreen.cmake), its output in OUT.
 #
-#   cmake -DSTORYBOARD=... -DPACKS=... -DOUT=... -P tests/stories/source/run.cmake
+#   cmake -DSTORYBOARD=... -DPACKS=... -DOUT=... -DPYTHON=... -DTOOLS=... -P tests/stories/source/run.cmake
 #
 # PACKS is the packs fixture's folder, whose water.apak opens with no pack to build.
 cmake_minimum_required(VERSION 3.25)
@@ -14,7 +14,7 @@ string(REPEAT "f 1 2 3\n" 2000000 rows)
 file(WRITE "${OUT}/slow/long.obj" "v 0 0 0\nv 1 0 0\nv 0 1 0\n${rows}")
 file(WRITE "${OUT}/slow/loupe.project.toml"
      "name = \"slow\"\nroots = [\".\", \"${CMAKE_CURRENT_LIST_DIR}/../timeline/clips\", \"${PACKS}\"]\n")
-foreach(recipe open compare scene)
+foreach(recipe open compare scene shot)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${recipe}.yaml" -o "${OUT}/${recipe}"
                             --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"
                     RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
@@ -24,3 +24,5 @@ foreach(recipe open compare scene)
     endif()
     fail_on_validation("${out}")
 endforeach()
+execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/shot.py" "${OUT}/shot" "${TOOLS}"
+                COMMAND_ERROR_IS_FATAL ANY)

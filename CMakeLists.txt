@@ -201,6 +201,7 @@ add_library(loupe_window OBJECT
     src/window/timeline_editor.cpp
     src/window/source_view.cpp
     src/window/scene_view.cpp
+    src/window/shot.cpp
     src/window/view_flight.cpp
     src/window/spinner.cpp
     src/window/board_link.cpp

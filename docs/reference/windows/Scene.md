@@ -17,6 +17,8 @@ Scene opens as a tab beside Viewport. Drag the tab to another dock to see both.
   shown in the corner. Release the button to stop.
 - **Inspect:** Scroll to zoom, middle-drag to pan, Alt+left-drag to orbit
   or Alt+right-drag to zoom.
+- **Copy Shot:** Copy the GPU picture with its own camera and pixel size.
+  See [replaying a shot](Viewport.md#copy-shot) for the pose and size limits.
 
 Flying leaves the scene camera and its path alone. Switch to Viewport for
 handles, Free view and Compare.

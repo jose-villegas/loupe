@@ -650,7 +650,8 @@ MeshDrawing::State::resize(uint32_t width, uint32_t height) {
     const auto target = [&](VkFormat format, VkImageUsageFlags usage) {
         return GpuImage(device, {.format = format, .width = width, .height = height, .mips = 1, .usage = usage});
     };
-    picture = target(PICTURE_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+    picture = target(PICTURE_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
+                                         | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     triangles = target(TRIANGLE_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     depth = target(DEPTH_FORMAT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
     const std::array<VkImageView, 3> views = {picture.view, triangles.view, depth.view};
@@ -842,6 +843,44 @@ MeshDrawing::instance_at(int x, int y) {
     std::memcpy(&triangle, mapped, sizeof triangle);
     vkUnmapMemory(s.device.device, pixel.memory);
     return triangle;
+}
+
+std::vector<uint8_t>
+MeshDrawing::read_picture() const {
+    const State& s = *state_;
+    if (!s.drawn) {
+        return {};
+    }
+    const GpuImage& image = s.picture;
+    const size_t bytes = static_cast<size_t>(image.shape.width) * image.shape.height * 4;
+    const GpuBuffer buffer(s.device, bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                           VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    const bool copied =
+        buffer.handle != VK_NULL_HANDLE && run_once(s.device, [&](VkCommandBuffer commands) {
+            image_barrier(commands, image.handle,
+                          {.layout = {VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL},
+                           .access = {VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT,
+                                      VK_ACCESS_TRANSFER_READ_BIT},
+                           .stage = {VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT}});
+            VkBufferImageCopy copy = {};
+            copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+            copy.imageSubresource.layerCount = 1;
+            copy.imageExtent = {.width = image.shape.width, .height = image.shape.height, .depth = 1};
+            vkCmdCopyImageToBuffer(commands, image.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer.handle, 1,
+                                   &copy);
+            image_barrier(commands, image.handle,
+                          {.layout = {VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+                           .access = {VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_SHADER_READ_BIT},
+                           .stage = {VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT}});
+        });
+    void* mapped = nullptr; // NOLINT(misc-const-correctness): vkMapMemory writes through a void**
+    if (!copied || vkMapMemory(s.device.device, buffer.memory, 0, VK_WHOLE_SIZE, 0, &mapped) != VK_SUCCESS) {
+        return {};
+    }
+    std::vector<uint8_t> pixels(bytes);
+    std::memcpy(pixels.data(), mapped, bytes);
+    vkUnmapMemory(s.device.device, buffer.memory);
+    return pixels;
 }
 
 const source::SourceMesh&
