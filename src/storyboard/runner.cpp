@@ -835,6 +835,14 @@ Runner::drag(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
         return false;
     }
     ctx->MouseMoveToPos(from);
+    if (value.contains("wheel")) {
+        const auto wheel = number_of(value.at("wheel"));
+        if (!wheel) {
+            *why = "loupe.drag wheel must be a number";
+            return false;
+        }
+        ctx->MouseWheelY(static_cast<float>(*wheel));
+    }
     ctx->MouseDown(button->second);
     ctx->MouseMoveToPos(from + ImVec2(static_cast<float>(*dx), static_cast<float>(*dy)));
     ctx->MouseUp(button->second);
