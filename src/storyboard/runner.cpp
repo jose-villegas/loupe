@@ -824,7 +824,14 @@ Runner::drag(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
         return false;
     }
     motion_ = {.eye = observed_.eye, .forward = observed_.forward, .dragged_px = std::hypot(*dx, *dy)};
-    const ImVec2 from = panel->InnerRect.GetCenter();
+    ImVec2 from = panel->InnerRect.GetCenter();
+    const std::string side = member(value, "side");
+    if (side == "left" || side == "right") {
+        from.x += panel->InnerRect.GetWidth() * (side == "left" ? -0.25F : 0.25F);
+    } else if (!side.empty()) {
+        *why = "loupe.drag side must be left or right";
+        return false;
+    }
     ctx->MouseMoveToPos(from);
     ctx->MouseDown(button->second);
     ctx->MouseMoveToPos(from + ImVec2(static_cast<float>(*dx), static_cast<float>(*dy)));

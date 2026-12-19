@@ -39,8 +39,9 @@ float observer_start_speed(box3f_t scene);
 // frame), and the wheel over it.
 fly_motion_steer_t observer_steer();
 
-// fly_motion_update() on observer_steer(). True when the pose changed.
-bool drive_observer(Observer& observer, float dt_seconds);
+// Include another image sharing the same camera. Read immediately after ImGui::Image.
+void include_mouse(fly_motion_steer_t& steer);
+bool drive_observer(Observer& observer, const fly_motion_steer_t& steer, float dt_seconds);
 
 // The observer's checkbox, flowed beside the items before it and shown only
 // when the view can observe; turning it on

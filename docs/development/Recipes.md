@@ -46,7 +46,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |
 | `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks; optional `fly: PANEL` holds the right mouse button over that panel. Motion measures the frame camera from the 4th tick to the last. For `fly: Scene`, compare `scene_eye_z` before and after the hold |
-| `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; the camera's turn from here is the step's |
+| `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; optional `side: left` or `side: right` starts in the middle of that half |
 | `loupe.wait: N` | lets N ticks pass |
 | `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock; a tick that runs past S s, such as one that builds a scene's pack, is judged by what it ended with first |
 | `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold, the tick that runs past S s included |

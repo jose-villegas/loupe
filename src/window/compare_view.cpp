@@ -16,6 +16,7 @@
 #include "source/align.hpp"
 #include "source/view_settings.hpp"
 #include "window/flow.hpp"
+#include "window/observer.hpp"
 
 namespace loupe::window {
 
@@ -248,7 +249,8 @@ draw_compare_menu(bool comparing, std::optional<double> reading) {
 }
 
 FrameRect
-draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed) {
+draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed,
+             fly_motion_steer_t& steer) {
     const ImVec2 at = ImGui::GetCursorPos();
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const ImVec2 whole = ImGui::GetContentRegionAvail();
@@ -258,6 +260,7 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
     const float zoom = fit_zoom(board, room);
     const float top = ImGui::GetCursorPosY();
     const FrameRect rect = draw_frame(board, zoom, room);
+    steer = observer_steer();
 
     const float right = at.x + half + gap;
     const ImVec2 size = {rect.max.x - rect.min.x, rect.max.y - rect.min.y};
@@ -285,6 +288,7 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
         return rect;
     }
     ImGui::Image(picture, size);
+    include_mouse(steer);
     return rect;
 }
 

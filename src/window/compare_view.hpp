@@ -85,7 +85,8 @@ enum class CompareAsk : uint8_t { None, Sources, Other, Stop };
 CompareAsk draw_compare_menu(bool comparing, std::optional<double> reading);
 // The frame and the reference side by side, as large as each other; where the
 // frame went. `observed`: the frame is seen from outside its camera, which the reference does not follow.
-FrameRect draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed);
+FrameRect draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed,
+                       fly_motion_steer_t& steer);
 
 void observe_compare(const CompareView& view, Observed& seen);
 

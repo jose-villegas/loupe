@@ -34,6 +34,13 @@ observer_steer() {
         steer.move = {
             .x = axis(ImGuiKey_D, ImGuiKey_A), .y = axis(ImGuiKey_E, ImGuiKey_Q), .z = axis(ImGuiKey_W, ImGuiKey_S)};
     }
+    include_mouse(steer);
+    return steer;
+}
+
+void
+include_mouse(fly_motion_steer_t& steer) {
+    const ImGuiIO& io = ImGui::GetIO();
     const bool began_over =
         ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()).Contains(io.MouseClickedPos[ImGuiMouseButton_Right]);
     if (ImGui::IsMouseDown(ImGuiMouseButton_Right) && began_over) {
@@ -42,12 +49,10 @@ observer_steer() {
     if (ImGui::IsItemHovered()) {
         steer.wheel = io.MouseWheel;
     }
-    return steer;
 }
 
 bool
-drive_observer(Observer& observer, float dt_seconds) {
-    const fly_motion_steer_t steer = observer_steer();
+drive_observer(Observer& observer, const fly_motion_steer_t& steer, float dt_seconds) {
     return fly_motion_update(&observer.fly, &steer, dt_seconds);
 }
 

@@ -2,6 +2,8 @@
 
 The scene as the board draws it, and beside it the mesh it was made from,
 through the same camera. Playing, seeking and Free view move both.
+In Free view, right-drag on either image to look around. Scroll over either
+image to adjust flight speed.
 
 ![Two bumpy balls, as the board draws them and as their source file has them](../shots/compare.png)
 

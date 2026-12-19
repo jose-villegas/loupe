@@ -643,9 +643,13 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         shown.viewport_needs =
             node->Size.y - ImGui::GetContentRegionAvail().y + static_cast<float>(shown.texture.height());
     }
+    fly_motion_steer_t steer{};
     const window::FrameRect rect =
-        shown.compare ? window::draw_compare(*shown.compare, shown.texture, *shown.frames, shown.observer.on)
+        shown.compare ? window::draw_compare(*shown.compare, shown.texture, *shown.frames, shown.observer.on, steer)
                       : window::draw_frame(shown.texture);
+    if (!shown.compare) {
+        steer = window::observer_steer();
+    }
     const ImRect seen = ImGui::GetCurrentWindow()->InnerClipRect;
     shown.frame_visible =
         std::max(0.0F, std::min(rect.max.y, seen.Max.y) - std::max(rect.min.y, seen.Min.y)) / (rect.max.y - rect.min.y);
@@ -658,10 +662,10 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         shown.meter.saw(static_cast<int>(shown.frames->drawn()), now, now);
     }
     const float dt = ImGui::GetIO().DeltaTime;
-    const bool moved = shown.observer.on && !shown.scene.focused && window::drive_observer(shown.observer, dt);
+    const bool moved = shown.observer.on && !shown.scene.focused && window::drive_observer(shown.observer, steer, dt);
     if (editing) {
         if (!shown.scene.focused) {
-            (void)window::drive_free_view(*shown.editor, dt);
+            (void)window::drive_free_view(*shown.editor, steer, dt);
         }
         window::draw_handles(*shown.editor, *shown.frames, rect);
     }
