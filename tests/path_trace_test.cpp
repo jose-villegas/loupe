@@ -125,7 +125,7 @@ main(int argc, char** argv) {
     }
     check(bounced.at(CENTRE) > 0 && bounced.at(CENTRE + 1) == 0 && trace.samples() == PASSES,
           "the hidden red wall bounces colour onto the visible one");
-    std::stop_source stop;
+    const std::stop_source stop;
     stop.request_stop();
     check(trace.sample(camera(), rig, stop.get_token()).empty() && trace.samples() == 0,
           "cancel discards partial film");
