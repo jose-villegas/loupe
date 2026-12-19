@@ -57,6 +57,7 @@ struct Editor {
     std::vector<std::vector<size_t>> children;
     std::vector<size_t> roots;
     std::string selected;
+    std::string frame_object; // Outliner double-click, consumed by Scene
     Handle handle = Handle::Move;
     bool local_axes = true;
     std::optional<Drag> drag;

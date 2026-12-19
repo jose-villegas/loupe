@@ -74,6 +74,9 @@ struct Observed {
     // the axis its Up menu stands on, and the selected object's name.
     int source_objects = 0, source_triangles = 0, source_images_missing = 0;
     std::string source_up, source_selected;
+    bool scene_ready = false;
+    double scene_eye_z = 0;
+    std::string scene_selected;
     // The reference beside the scene: its name, empty with none; the scene objects it stands for; and the names
     // another version was placed by.
     std::string compare, compare_why; // compare_why: why the last one asked for did not come

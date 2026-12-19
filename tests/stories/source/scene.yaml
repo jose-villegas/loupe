@@ -1,0 +1,31 @@
+# Two placements of one source. Pick the one framed, even when it is the second copy.
+- loupe.open: props.scene.toml
+- loupe.click: //Viewport/Scene
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+- loupe.keep: {BEFORE: scene_eye_z, FRAME: drawn}
+- name: W without the right button leaves Scene still
+  loupe.hold: {key: W, ticks: 30}
+  check: [{loupe.scene_eye_z: ~, eq: "${BEFORE}"}]
+- name: Flying Scene leaves the engine frame alone
+  loupe.hold: {key: W, ticks: 30, fly: Scene}
+  check: [{loupe.scene_eye_z: ~, gt: "${BEFORE}"}, {loupe.drawn: ~, eq: "${FRAME}"}]
+- loupe.double_click: //Outliner/near
+- loupe.key: Escape
+  check: [{loupe.scene_selected: ~, eq: ""}]
+- loupe.drag: {panel: Scene, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, eq: near}]
+- loupe.keep: {FRAMED: scene_eye_z}
+- loupe.hold: {key: shift+w, ticks: 30, fly: Scene}
+  check: [{loupe.scene_eye_z: ~, gt: "${FRAMED}"}]
+- loupe.key: F
+- loupe.wait: 3
+  check: [{loupe.scene_eye_z: ~, near: ["${FRAMED}", 0.001]}]
+- loupe.double_click: //Outliner/near/far
+- loupe.key: Escape
+- loupe.drag: {panel: Scene, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, eq: far}]
+- name: The Inspector moves the picked copy out of the picture
+  loupe.input: {ref: "//Inspector/position/$$0", value: "30"}
+  check: [{loupe.unsaved: ~, eq: true}]
+- loupe.drag: {panel: Scene, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, eq: ""}]

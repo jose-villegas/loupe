@@ -104,6 +104,7 @@ function(run recipe scene given)
     execute_process(
         COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${recipe}.yaml" -o "${OUT}/${recipe}-${name}"
                 --set "SCENE=${given}" --set "FIRST_FRAME_S=${first_frame_s}" --set "MIN_FPS=${MIN_FPS}"
+                --set "EDITED_PROJECT=${OUT}/edited/loupe.project.toml"
                 --set "CROSSING_S=${CROSSING_S}" --set "TURN_RAD_PER_PX=${TURN_RAD_PER_PX}"
                 --set "TOLERANCE=${TOLERANCE}" --set "HOLD_TICKS=${HOLD_TICKS}" --set "DRAG_PX=${DRAG_PX}"
         RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
@@ -228,6 +229,11 @@ endforeach()
 
 list(GET scenes 0 first)
 run(project "${first}" "${first}")
+# Keep the cancellation test on the build path even when Water has a ready-made pack.
+file(COPY "${AUTANA}/launcher/demo/water" DESTINATION "${OUT}/edited/launcher/demo")
+file(COPY "${AUTANA}/launcher/bakes.lock" DESTINATION "${OUT}/edited/launcher")
+file(APPEND "${OUT}/edited/launcher/demo/water/water.scene.toml" "\n# Local edit\n")
+file(WRITE "${OUT}/edited/loupe.project.toml" "name = 'Edited water'\nroots = ['launcher/demo']\n")
 run(open_ticks water/water.scene.toml water/water.scene.toml)
 if(failed)
     message(FATAL_ERROR "failed:${failed}")

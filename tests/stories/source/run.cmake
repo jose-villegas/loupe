@@ -1,4 +1,4 @@
-# open.yaml and compare.yaml run by loupe-storyboard (STORYBOARD) offscreen (offscreen.cmake), its output in OUT.
+# Source, Compare and Scene run by loupe-storyboard (STORYBOARD) offscreen (offscreen.cmake), its output in OUT.
 #
 #   cmake -DSTORYBOARD=... -DPACKS=... -DOUT=... -P tests/stories/source/run.cmake
 #
@@ -14,7 +14,7 @@ string(REPEAT "f 1 2 3\n" 2000000 rows)
 file(WRITE "${OUT}/slow/long.obj" "v 0 0 0\nv 1 0 0\nv 0 1 0\n${rows}")
 file(WRITE "${OUT}/slow/loupe.project.toml"
      "name = \"slow\"\nroots = [\".\", \"${CMAKE_CURRENT_LIST_DIR}/../timeline/clips\", \"${PACKS}\"]\n")
-foreach(recipe open compare)
+foreach(recipe open compare scene)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${recipe}.yaml" -o "${OUT}/${recipe}"
                             --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"
                     RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)

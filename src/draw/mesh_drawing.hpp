@@ -30,6 +30,8 @@ struct MeshPart {
     uint32_t first_object = 0;
     uint32_t objects = 0;
     mat4f_t to_world = mat4f_identity();
+    uint32_t instance_id = 0; // nonzero for picking placements instead of source rows
+    bool selected = false;
 };
 
 class MeshDrawing {
@@ -58,6 +60,8 @@ class MeshDrawing {
     VkImageView picture() const;
     // The file's row of the triangle under a pixel of the last picture drawn; none over the background.
     std::optional<uint32_t> row_at(int x, int y);
+    // For a drawing placed with instance ids: the visible placement, zero over the background.
+    uint32_t instance_at(int x, int y);
     // The mesh's objects, rows and materials; its vertices, indices and image bytes are on the GPU only.
     const source::SourceMesh& mesh() const;
     // What the mesh, its images and the picture take of the GPU's memory.

@@ -66,7 +66,7 @@ class Hasher {
 } // namespace
 
 std::string
-sha256_file(const std::filesystem::path& file) {
+sha256_file(const std::filesystem::path& file, const std::stop_token& stop) {
     std::ifstream in(file, std::ios::binary);
     if (!in) {
         return {};
@@ -74,6 +74,9 @@ sha256_file(const std::filesystem::path& file) {
     Hasher hasher;
     std::string chunk(READ_CHUNK, '\0');
     while (in.read(chunk.data(), static_cast<std::streamsize>(chunk.size())) || in.gcount() > 0) {
+        if (stop.stop_requested()) {
+            return {};
+        }
         hasher.add(std::string_view(chunk.data(), static_cast<size_t>(in.gcount())));
     }
     return in.bad() ? std::string() : hasher.finish();

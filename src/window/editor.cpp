@@ -150,6 +150,9 @@ outliner_node(Editor& editor, size_t index) {
     const bool open = ImGui::TreeNodeEx(object.path.c_str(), flags, "%s", object.path.c_str());
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
         editor.selected = object.path;
+        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+            editor.frame_object = object.path;
+        }
     }
     const std::string kind = object.kind + (object.baked ? ", baked" : "");
     flow(text_width(kind.c_str()));

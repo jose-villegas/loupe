@@ -5,3 +5,6 @@
 - loupe.click: //$FOCUSED/Compare with source
 - loupe.wait: {until: [{loupe.compare: ~, eq: prop.obj}], timeout_s: 60}
 - loupe.screenshot: {out: compare.png, crop: Viewport}
+- loupe.double_click: //Outliner/near
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+- loupe.screenshot: {out: scene.png, crop: Scene}

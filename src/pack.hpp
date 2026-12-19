@@ -52,6 +52,9 @@ std::optional<ScenePack> resolve_scene(const std::filesystem::path& path, const 
                                        std::string* why, const std::stop_token& stop = {},
                                        bool* files_refused = nullptr);
 
+// Installed or build-tree firmware packs stamped for `commit`, without starting a build.
+std::optional<std::filesystem::path> ready_firmware(const std::string& commit, const std::filesystem::path& shipped);
+
 // Every pack a development firmware of autana `commit` carries: the packs a
 // board's recording names. Loupe's build makes them for its pin
 // (cmake/firmware_packs.cmake), so they are found in `shipped`, where an

@@ -12,6 +12,7 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Move (W), Rotate (E), Scale (R) | which handles the selected object shows |
 | Local axes | the handles along the object's own axes; off, the world's |
 | Free view | flies the active camera by hand, so a path can be seen from outside |
+| Scene | opens [Scene](Scene.md) to fly over the placed source meshes with an independent camera |
 | Compare | asks what to show beside the scene, through the same camera ([Compare a scene with its source](../../editor/Compare-with-Source.md)) |
 | Compare with source | the source files the scene's imports name |
 | Compare with... | another version of one, such as the author's original, placed by the objects both name |
@@ -25,8 +26,8 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Up | over a source mesh: the axis of the file that points up, kept for that file |
 | Locate textures... | over a source mesh, while images are missing: picks the folder they are in, and reads the file again |
 
-The handles, Free view and Compare show only for a `.scene.toml`, and not while the
-Frame debugger's observer is on. A drag of a handle is one undo step.
+The handles, Free view, Scene and Compare show only for a `.scene.toml` while
+the Frame debugger's observer is off. A drag of a handle is one undo step.
 
 | On the frame | Does |
 |---|---|

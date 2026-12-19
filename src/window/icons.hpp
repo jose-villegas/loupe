@@ -110,6 +110,7 @@ window_id(const char (&icon)[I], const char (&name)[N]) {
 }
 
 constexpr auto VIEWPORT = window_id(ICON_LC_VIEW, "Viewport");
+constexpr auto SCENE = window_id(ICON_LC_BOX, "Scene");
 constexpr auto OUTLINER = window_id(ICON_LC_LIST_TREE, "Outliner");
 constexpr auto INSPECTOR = window_id(ICON_LC_SLIDERS_HORIZONTAL, "Inspector");
 constexpr auto DEBUGGER = window_id(ICON_LC_BUG, "Frame debugger");

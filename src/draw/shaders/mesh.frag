@@ -15,6 +15,7 @@ layout(push_constant) uniform Draw {
     vec4 colour;
     uint first_triangle;
     uint flags;
+    uint instance_id;
 } draw;
 
 layout(set = 0, binding = 0) uniform sampler2D base_colour;
@@ -49,5 +50,5 @@ void main() {
     }
     float facing = 0.5 + 0.5 * dot(normalize(normal), draw.to_light.xyz);
     picture = vec4(to_srgb(clamp(lit * mix(AMBIENT, 1.0, facing), 0.0, 1.0)), 1.0);
-    triangle = drawn + 1u;
+    triangle = draw.instance_id != 0u ? draw.instance_id : drawn + 1u;
 }

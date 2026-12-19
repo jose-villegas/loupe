@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "draw/mesh_drawing.hpp"
@@ -12,8 +13,16 @@
 
 namespace loupe::window {
 
+// A source picture as its job read it, or why it did not.
+struct SourceRead {
+    std::optional<draw::SourcePicture> picture;
+    std::string why;
+};
+
 class MeshView {
   public:
+    // Take a completed read, reporting either the read error or the GPU error.
+    static std::unique_ptr<MeshView> from_read(Gpu& gpu, SourceRead&& read, std::string* why);
     // Null, with `why` set, when the GPU cannot hold or draw it.
     static std::unique_ptr<MeshView> make(Gpu& gpu, draw::SourcePicture source, std::string* why);
     ~MeshView();

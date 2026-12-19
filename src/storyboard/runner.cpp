@@ -753,6 +753,16 @@ Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
         *why = "loupe.hold needs {key: KEY, ticks: N}: " + *why;
         return false;
     }
+    const std::string fly = member(value, "fly");
+    if (!fly.empty()) {
+        const ImGuiWindow* panel = ImGui::FindWindowByName(fly.c_str());
+        if (panel == nullptr || !panel->WasActive || panel->Hidden) {
+            *why = "loupe.hold needs a visible fly panel: " + fly;
+            return false;
+        }
+        ctx->MouseMoveToPos(panel->InnerRect.GetCenter());
+        ctx->MouseDown(ImGuiMouseButton_Right);
+    }
     // Measured while the key is down, from SETTLE_TICKS in, so the ticks a
     // key takes to reach the frame and to leave it are not counted.
     ctx->KeyDown(*keys);
@@ -764,6 +774,9 @@ Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
     motion_.end_eye = observed_.eye;
     motion_.end_forward = observed_.forward;
     ctx->KeyUp(*keys);
+    if (!fly.empty()) {
+        ctx->MouseUp(ImGuiMouseButton_Right);
+    }
     return true;
 }
 

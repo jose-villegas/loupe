@@ -86,7 +86,7 @@ firmware_dir(const Folders& folders) {
 }
 
 std::optional<ScenePack>
-sample_for(const Folders& folders, const fs::path& scene) {
+sample_for(const Folders& folders, const fs::path& scene, const std::string& commit) {
     const std::string id = scene_id(scene);
     if (id.empty()) {
         return std::nullopt;
@@ -99,6 +99,14 @@ sample_for(const Folders& folders, const fs::path& scene) {
         }
     }
     ScenePack pack = scene_in(samples_dir(folders), name, id);
+    if (fs::is_regular_file(pack_file(pack), error)) {
+        return pack;
+    }
+    const auto firmware = ready_firmware(commit, firmware_dir(folders));
+    if (!firmware) {
+        return std::nullopt;
+    }
+    pack.folder = *firmware;
     return fs::is_regular_file(pack_file(pack), error) ? std::optional(std::move(pack)) : std::nullopt;
 }
 
