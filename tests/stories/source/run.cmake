@@ -1,6 +1,6 @@
 # Source, Compare and Scene run by loupe-storyboard (STORYBOARD) offscreen (offscreen.cmake), its output in OUT.
 #
-#   cmake -DSTORYBOARD=... -DPACKS=... -DOUT=... -P tests/stories/source/run.cmake
+#   cmake -DSTORYBOARD=... -DPACKS=... -DOUT=... -DPYTHON=... -DTOOLS=... -P tests/stories/source/run.cmake
 #
 # PACKS is the packs fixture's folder, whose water.apak opens with no pack to build.
 cmake_minimum_required(VERSION 3.25)
@@ -24,4 +24,5 @@ foreach(recipe open compare scene shot)
     endif()
     fail_on_validation("${out}")
 endforeach()
-execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/shot.py" "${OUT}/shot" COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/shot.py" "${OUT}/shot" "${TOOLS}"
+                COMMAND_ERROR_IS_FATAL ANY)

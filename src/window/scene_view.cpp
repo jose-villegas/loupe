@@ -70,7 +70,7 @@ void
 draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames& frames) {
     // The texture still holds the previous tick's picture. Navigation may
     // already have moved the flight beyond the camera used to draw it.
-    const ScenePicture picture{*sources.reference, scene.flight.camera, scene.picture_frame};
+    const ScenePicture picture{.mesh = *sources.reference, .camera = scene.flight.camera, .frame = scene.picture_frame};
     draw_shot(scene.shot, frames, &picture);
     if (sources.drawn != frames.drawn() || scene.selection != editor.selected) {
         sources.drawn = frames.drawn();

@@ -47,11 +47,18 @@ including chat uploads. If the metadata disappears, **Copy Pose** replaces the
 clipboard with the last successful shot's three lines, even after you move.
 Shifted lenses, roll, vertical views and second views cannot be replayed.
 
-Read `Image.open("shot.png").info["AutanaPose"]` with Pillow and pass the text
-unchanged to `scene_viewer_render --camera-poses -` with the same scene.
+For a Bistro shot rendered at 224×184, paste **Copy Pose** into `pose.txt` or extract it
+from the original PNG with Pillow. With the matching pack available:
+
+```sh
+python -c 'from PIL import Image; print(Image.open("shot.png").info["AutanaPose"], end="")' > pose.txt
+scene_viewer_render --scene bistro --quarter 1 --size 184x224 --camera-poses - -o replay.bmp < pose.txt
+```
+
+Skip the first command if you pasted the text.
 The separate `Loupe` JSON gives the scene, pack, view, time and quarter.
-Free view also records the engine's upright `render_size` before upscaling.
-Rendering at the full PNG size can make the replay sharper.
+The pose uses the upright `render_size` before upscaling. The clipboard keeps
+the full `png_size` (448×368 in this example).
 For upright `size W H`, use `--quarter 0 --size WxH` or `--quarter 1 --size HxW`.
 The default host allows at most 368×448 **before** rotation. For larger Scene
 shots use a build that fits, or scale both dimensions by the same factor to

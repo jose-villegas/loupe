@@ -308,6 +308,23 @@ key(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     return keys.has_value();
 }
 
+bool
+save_clipboard(const std::filesystem::path& out, const char* mime, std::string* why) {
+    size_t size = 0;
+    const std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_GetClipboardData(mime, &size), SDL_free);
+    if (!bytes) {
+        *why = std::format("no {} on the clipboard", mime);
+        return false;
+    }
+    std::error_code error;
+    std::filesystem::create_directories(out.parent_path(), error);
+    if (error || !SDL_SaveFile(utf8(out).c_str(), bytes.get(), size)) {
+        *why = error ? error.message() : SDL_GetError();
+        return false;
+    }
+    return true;
+}
+
 // Whether the clipboard holds `wanted`, `exact`ly or anywhere in it; false,
 // with `why` set, when it does not.
 bool
@@ -638,17 +655,10 @@ Runner::autana(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* 
 // click on its row copies it.
 bool
 Runner::clipboard(ImGuiTestContext* /*ctx*/, const nlohmann::json& value, std::string* why) {
-    if (value.is_object() && value.contains("png")) {
-        const auto out = out_dir_ / from_utf8(member(value, "png"));
-        std::error_code error;
-        std::filesystem::create_directories(out.parent_path(), error);
-        size_t size = 0;
-        const std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_GetClipboardData("image/png", &size), SDL_free);
-        if (!bytes || error || !SDL_SaveFile(utf8(out).c_str(), bytes.get(), size)) {
-            *why = !bytes ? "no image/png on the clipboard" : error ? error.message() : SDL_GetError();
-            return false;
-        }
-        return true;
+    if (value.is_object() && (value.contains("png") || value.contains("text_out"))) {
+        const bool png = value.contains("png");
+        const auto out = out_dir_ / from_utf8(member(value, png ? "png" : "text_out"));
+        return save_clipboard(out, png ? "image/png" : "text/plain;charset=utf-8", why);
     }
     if (value.is_object()) {
         const std::string file = member(value, "toml");

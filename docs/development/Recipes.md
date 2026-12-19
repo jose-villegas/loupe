@@ -57,6 +57,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.keep: {NAME: FIELD}` | prints what the window shows for each `loupe.FIELD`, and makes it `${NAME}` in the steps after |
 | `loupe.clipboard: TEXT` | fails unless the clipboard contains TEXT, as the Console's Copy leaves it |
 | `loupe.clipboard: {png: FILE}` | writes the clipboard's original `image/png` bytes under the output directory |
+| `loupe.clipboard: {text_out: FILE}` | writes the SDL clipboard's UTF-8 bytes under the output directory |
 | `loupe.clipboard: {toml: FILE, key: KEY}` | fails unless the clipboard holds exactly the value at KEY (`variants[0].triangles`) of the TOML file FILE, relative to the recipe, as a click on its Inspector row copies it; a file that changes needs no edit to the recipe |
 | `loupe.screenshot: OUT.png` or `{out: OUT.png, crop: PANEL}` | moves the mouse off the window, lets 4 ticks settle, and writes the window, or the panel PANEL names, under `-o` |
 

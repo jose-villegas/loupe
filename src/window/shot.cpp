@@ -24,7 +24,7 @@ using Bytes = std::vector<uint8_t>;
 // Replay builds a world-up basis from forward alone. Check all three axes
 // against that reconstruction, including the sign of picture-up.
 std::string
-pose_text(const ViewCamera& c) {
+pose_text(const ViewCamera& c, const Frames::Raster& raster) {
     const vec3f_t e = c.eye;
     const vec3f_t f = c.forward;
     if (c.width <= 0 || c.height <= 0 || c.fx <= 0 || c.fx != c.fy || c.cx != static_cast<float>(c.width) / 2
@@ -33,7 +33,7 @@ pose_text(const ViewCamera& c) {
         return {};
     }
     const float lens = static_cast<float>(std::min(c.width, c.height)) / (2.0F * c.fx);
-    if (!std::isfinite(lens) || lens <= 0) {
+    if (!std::isfinite(lens) || lens <= 0 || raster.width <= 0 || raster.height <= 0) {
         return {};
     }
     const quatf_t rotation = quatf_looking(f, vec3f_unit_y());
@@ -44,8 +44,8 @@ pose_text(const ViewCamera& c) {
     if (!matches(vec3f_unit_x(), c.right) || !matches(vec3f_unit_y(), c.up) || !matches(vec3f_unit_z(), f)) {
         return {};
     }
-    return std::format("size {} {}\nlens {:.9g} {:.9g}\npose {:.9g} {:.9g} {:.9g} {:.9g} {:.9g} {:.9g}\n", c.width,
-                       c.height, lens, c.near_z, e.x, e.y, -e.z, f.x, f.y, -f.z);
+    return std::format("size {} {}\nlens {:.9g} {:.9g}\npose {:.9g} {:.9g} {:.9g} {:.9g} {:.9g} {:.9g}\n", raster.width,
+                       raster.height, lens, c.near_z, e.x, e.y, -e.z, f.x, f.y, -f.z);
 }
 
 void
@@ -103,7 +103,7 @@ release(void* data) {
 }
 
 std::string
-description(const Frames& frames, const ScenePicture* scene) {
+description(const Frames& frames, const ScenePicture* scene, const Frames::Raster& raster, const ViewCamera& camera) {
     const ScenePack& pack = frames.built().pack;
     const int index = scene ? scene->frame : frames.index() - 1;
     nlohmann::json context = {{"scene", pack.id},
@@ -111,12 +111,11 @@ description(const Frames& frames, const ScenePicture* scene) {
                               {"frame", index},
                               {"time_ms", frames.time_ms(index)},
                               {"orientation", "upright"},
-                              {"quarter", 0},
+                              {"quarter", raster.quarter},
+                              {"render_size", {raster.width, raster.height}},
+                              {"png_size", {camera.width, camera.height}},
                               {"view", scene ? "Scene" : "Free view"}};
     if (!scene) {
-        const Frames::Raster raster = frames.raster();
-        context["quarter"] = raster.quarter;
-        context["render_size"] = {raster.width, raster.height};
         context["debug_view"] = frames.view();
     }
     return context.dump(-1, ' ', true);
@@ -135,7 +134,11 @@ upright(const Frame& frame) {
 std::string
 copy_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
     const ViewCamera camera = scene ? scene->camera : frames.view_camera().value_or(ViewCamera{});
-    const std::string pose = pose_text(camera);
+    // The host checks pose size against the raster before upscaling. The PNG
+    // keeps every displayed pixel, even when the two sizes differ.
+    const Frames::Raster raster =
+        scene ? Frames::Raster{.quarter = 0, .width = camera.width, .height = camera.height} : frames.raster();
+    const std::string pose = pose_text(camera, raster);
     if (!scene && frames.can_observe()) {
         return "Cannot replay a second view. Switch to shaded.";
     }
@@ -158,7 +161,7 @@ copy_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
     if (!surface) {
         return SDL_GetError();
     }
-    Bytes png = encode(surface.get(), pose, description(frames, scene));
+    Bytes png = encode(surface.get(), pose, description(frames, scene, raster, camera));
     if (png.empty()) {
         return "Cannot encode PNG";
     }
@@ -183,8 +186,7 @@ draw_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
     flow(button_width("Copy Pose"));
     ImGui::BeginDisabled(last.pose.empty());
     if (ImGui::Button("Copy Pose")) {
-        ImGui::SetClipboardText(last.pose.c_str());
-        last.status = "Pose copied";
+        last.status = SDL_SetClipboardText(last.pose.c_str()) ? "Pose copied" : SDL_GetError();
     }
     ImGui::EndDisabled();
     ImGui::SetItemTooltip("Replace the clipboard with the last shot's pose if pasting stripped the PNG metadata");

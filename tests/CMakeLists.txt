@@ -403,7 +403,8 @@ endif()
 if(LOUPE_STORYBOARD)
     add_test(NAME source_open
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DPACKS=${packs}"
-                     "-DPYTHON=${Python3_EXECUTABLE}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/source_open"
+                     "-DPYTHON=${Python3_EXECUTABLE}" "-DTOOLS=${AUTANA_DIR}/launcher/tools"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/source_open"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/source/run.cmake")
     on_packs(source_open)
     set_tests_properties(source_open PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")

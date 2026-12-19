@@ -602,6 +602,17 @@ struct CompareBar {
     window::CompareAsk ask = window::CompareAsk::None;
 };
 
+void
+draw_scene_controls(Shown& shown, bool free_view) {
+    window::flow(window::button_width("Scene"));
+    shown.scene.focus |= ImGui::Button("Scene");
+    ImGui::SetItemTooltip("Fly over the scene's source meshes in a separate tab");
+    if (free_view) {
+        window::flow(window::button_width("Copy Shot"));
+        window::draw_shot(shown.scene.shot, *shown.frames);
+    }
+}
+
 // The viewport: the handle picker, the frame, and over it the observer's
 // steering or the editor's handles. True when the observer moved. `compare`
 // says how long a reference has been read for, and takes what its menu asked.
@@ -616,13 +627,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         ImGui::SameLine();
         (void)window::draw_free_view_toggle(*shown.editor, *shown.frames);
         compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading);
-        window::flow(window::button_width("Scene"));
-        shown.scene.focus |= ImGui::Button("Scene");
-        ImGui::SetItemTooltip("Fly over the scene's source meshes in a separate tab");
-        if (shown.editor->path.free.on) {
-            window::flow(window::button_width("Copy Shot"));
-            window::draw_shot(shown.scene.shot, *shown.frames);
-        }
+        draw_scene_controls(shown, shown.editor->path.free.on);
         if (!shown.compare_why.empty()) {
             window::hint(shown.compare_why.c_str());
         }
