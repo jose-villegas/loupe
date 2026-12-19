@@ -12,6 +12,7 @@ something done and link here for the details.
 | [Start panel](windows/Start-Panel.md) | what the window shows without a project: the demo project, recent projects and files |
 | [Demo project](windows/Demo-Project.md) | where a copy of autana's demo scenes goes |
 | [Viewport](windows/Viewport.md) | the frame, the handles on the selected object, a camera's path |
+| [Scene](windows/Scene.md) | fly over the placed sources, select and frame objects |
 | [Outliner](windows/Outliner.md) | the scene's objects by parent |
 | [Inspector](windows/Inspector.md) | the selected object's placement and path, or the selected file |
 | [Frame debugger](windows/Frame-Debugger.md) | Scenes, the debug view, the observer and the timeline |

@@ -13,14 +13,9 @@
 #include "source/view_settings.hpp"
 #include "window/mesh_view.hpp"
 #include "window/observed.hpp"
+#include "window/view_flight.hpp"
 
 namespace loupe::window {
-
-// A source file as its job read it, or why it did not.
-struct SourceRead {
-    std::optional<draw::SourcePicture> picture;
-    std::string why;
-};
 
 // `file` and its images, those not beside it sought in `textures`, unpacked
 // when the GPU has no block formats. Off the window's thread.
@@ -31,11 +26,8 @@ struct SourceView {
     std::filesystem::path file;
     source::ViewSettings settings;
     std::unique_ptr<MeshView> view;
-    fly_motion_t fly{};
-    float diagonal = 0.0F;          // its box's, corner to corner
+    ViewFlight flight;
     std::optional<size_t> selected; // in mesh.objects
-    bool changed = true;            // the last picture is not of this camera, selection or turn
-    ViewCamera camera;              // the last picture's
 
     // Its objects, rows and materials, as the drawing keeps them.
     const source::SourceMesh&

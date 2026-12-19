@@ -1,0 +1,27 @@
+# Scene
+
+Open a `.scene.toml` and click **Scene** in the [Viewport](Viewport.md),
+or double-click an [Outliner](Outliner.md) row to frame that object.
+Scene opens as a tab beside Viewport. Drag the tab to another dock to see both.
+
+![Scene with the nearer of two copies of one mesh selected](../../shots/scene.png)
+
+- **Select:** Click a mesh to select that copy in the Outliner and Inspector.
+  Escape clears the selection.
+- **Frame:** Double-click an Outliner row, or release the right button and
+  press **F** over Scene to frame the selection. Framing sets the orbit centre
+  and scales flight speed to the object, keeping your viewing direction and
+  wheel adjustment. For lights and cameras, Scene frames the area around their origin.
+- **Fly:** Hold the right button to look around. W/A/S/D move, Q/E descend
+  or climb, and Shift gives five times the speed. Scroll to adjust the speed
+  shown in the corner. Release the button to stop.
+- **Inspect:** Scroll to zoom, middle-drag to pan, Alt+left-drag to orbit
+  or Alt+right-drag to zoom.
+
+Flying leaves the scene camera and its path alone. Switch to Viewport for
+handles, Free view and Compare.
+
+Scene draws the original meshes and textures on the GPU at their current
+placements. Animated meshes appear in their source pose. Use Viewport to
+judge the engine's frame. Packs, recordings and live boards lack the source
+references needed to open Scene.

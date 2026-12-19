@@ -60,15 +60,22 @@ main(int argc, char** argv) {
     const loupe::Library found = loupe::library(folders);
     // The ready-made pack of a scene file: its own, or its folder's NAME.pack.toml's, when installed.
     const auto sample = [&](const std::string& scene, const fs::path& pack, const std::string& id) {
-        const std::optional<loupe::ScenePack> made = loupe::sample_for(folders, out / scene);
+        const std::optional<loupe::ScenePack> made = loupe::sample_for(folders, out / scene, "test-pin");
         return made && fs::equivalent(loupe::pack_file(*made), pack) && made->id == id;
     };
     touch(out / "herds" / "b.pack.toml");
     ok &= check(sample("elsewhere/a.scene.toml", first, "a"), "a scene's own pack");
     ok &= check(sample("herds/b.scene.toml", second, "b"), "a folder pack's scene of its name");
     ok &= check(sample("herds/c.scene.toml", second, "b/c"), "another scene of the folder pack");
-    ok &= check(!loupe::sample_for(folders, out / "c.scene.toml"), "none when none is installed");
-    ok &= check(!loupe::sample_for(folders, out / "notes.txt"), "none for a file that is no scene");
+    ok &= check(!loupe::sample_for(folders, out / "c.scene.toml", "test-pin"), "none when none is installed");
+    ok &= check(!loupe::sample_for(folders, out / "notes.txt", "test-pin"), "none for a file that is no scene");
+    const fs::path firmware = loupe::firmware_dir(folders);
+    touch(firmware / "c.apak");
+    touch(firmware / "a.apak");
+    std::ofstream(firmware / "built-for") << "test-pin";
+    ok &= check(sample("c.scene.toml", firmware / "c.apak", "c"), "reuse a matching firmware pack");
+    ok &= check(sample("a.scene.toml", first, "a"), "installed samples take priority");
+    ok &= check(!loupe::sample_for(folders, out / "c.scene.toml", "other-pin"), "ignore another pin's pack");
     // s2, s1, then s10 down to s4: s0 fell off the end, s3 is gone, and s1 and s2 moved up.
     std::vector<fs::path> expected = {scenes[2], scenes[1]};
     for (size_t i = loupe::RECENT_KEPT; i >= 4; i--) {

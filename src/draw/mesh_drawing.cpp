@@ -55,6 +55,7 @@ struct Draw {
     std::array<float, 4> colour;
     uint32_t first_triangle;
     uint32_t flags;
+    uint32_t instance_id;
 };
 
 // The least every Vulkan device takes.
@@ -710,6 +711,7 @@ MeshDrawing::State::record(VkCommandBuffer commands, const ViewCamera& camera) c
 void
 MeshDrawing::State::record(VkCommandBuffer commands, const ViewCamera& camera, const MeshPart& part) const {
     Draw draw = {};
+    draw.instance_id = part.instance_id;
     const mat4f_t to_clip = mat4f_mul(world_to_clip(camera), part.to_world);
     for (size_t row = 0; row < 4; row++) {
         for (size_t column = 0; column < 4; column++) {
@@ -731,8 +733,8 @@ MeshDrawing::State::record(VkCommandBuffer commands, const ViewCamera& camera, c
         const SourceMaterial& material = mesh.materials.at(range.material);
         draw.colour = material.colour;
         draw.first_triangle = range.first_index / 3;
-        draw.flags =
-            (material.cut_out ? CUT_OUT : 0U) | (tinted ? TINTED : 0U) | (range.object == marked ? MARKED : 0U);
+        draw.flags = (material.cut_out ? CUT_OUT : 0U) | (tinted ? TINTED : 0U)
+                     | (part.selected || range.object == marked ? MARKED : 0U);
         vkCmdPushConstants(commands, layout, BOTH, 0, sizeof draw, &draw);
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &surfaces.at(range.material),
                                 0, nullptr);
@@ -809,10 +811,16 @@ MeshDrawing::picture() const {
 
 std::optional<uint32_t>
 MeshDrawing::row_at(int x, int y) {
+    const uint32_t triangle = instance_at(x, y);
+    return triangle == 0 ? std::nullopt : std::optional(state_->mesh.row_of.at(triangle - 1));
+}
+
+uint32_t
+MeshDrawing::instance_at(int x, int y) {
     const State& s = *state_;
     if (!s.drawn || x < 0 || y < 0 || std::cmp_greater_equal(x, s.picture.shape.width)
         || std::cmp_greater_equal(y, s.picture.shape.height)) {
-        return std::nullopt;
+        return 0;
     }
     const GpuBuffer pixel(s.device, sizeof(uint32_t), VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                           VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
@@ -828,12 +836,12 @@ MeshDrawing::row_at(int x, int y) {
         });
     void* mapped = nullptr; // NOLINT(misc-const-correctness): vkMapMemory writes through a void**
     if (!copied || vkMapMemory(s.device.device, pixel.memory, 0, VK_WHOLE_SIZE, 0, &mapped) != VK_SUCCESS) {
-        return std::nullopt;
+        return 0;
     }
     uint32_t triangle = 0;
     std::memcpy(&triangle, mapped, sizeof triangle);
     vkUnmapMemory(s.device.device, pixel.memory);
-    return triangle == 0 ? std::nullopt : std::optional(s.mesh.row_of.at(triangle - 1));
+    return triangle;
 }
 
 const source::SourceMesh&

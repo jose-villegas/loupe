@@ -98,19 +98,19 @@ seeing_all(const SourceView& shown, quatf_t rotation) {
 void
 see_whole(SourceView& shown) {
     const box3f_t box = standing_box(shown);
-    shown.diagonal = vec3f_length(vec3f_sub(box.hi, box.lo));
     transformf_t pose = transformf_identity();
     pose.rotation = quatf_looking(vec3f_normalize(FIRST_LOOK), {.x = 0.0F, .y = 1.0F, .z = 0.0F});
     pose.position = seeing_all(shown, pose.rotation);
-    shown.fly = fly_motion_start(pose, observer_start_speed(box), OBSERVER_TUNING);
+    shown.flight.diagonal = vec3f_length(vec3f_sub(box.hi, box.lo));
+    shown.flight.fly = fly_motion_start(pose, observer_start_speed(box), OBSERVER_TUNING);
+    shown.flight.changed = true;
     shown.view->drawing().place({{.first_object = 0,
                                   .objects = static_cast<uint32_t>(shown.mesh().objects.size()),
                                   .to_world = placement(shown)}});
-    shown.changed = true;
 }
 
 ViewCamera
-camera_of(const SourceView& shown, int width, int height) {
+camera_of(const ViewFlight& shown, int width, int height) {
     const auto axis = [&shown](vec3f_t unit) { return quatf_rotate(shown.fly.pose.rotation, unit); };
     const float focal = static_cast<float>(height) / 2.0F / std::tan(VIEW_RADIANS / 2.0F);
     return {.eye = shown.fly.pose.position,
@@ -140,7 +140,7 @@ void
 select(SourceView& shown, std::optional<size_t> object) {
     shown.selected = object;
     shown.view->drawing().highlight(object ? std::optional(static_cast<uint32_t>(*object)) : std::nullopt);
-    shown.changed = true;
+    shown.flight.changed = true;
 }
 
 // The Up menu, and what the file lacks with the button that mends it.
@@ -190,12 +190,8 @@ read_source_picture(
 std::optional<SourceView>
 open_source_view(Gpu& gpu, const std::filesystem::path& file, const source::ViewSettings& settings, SourceRead read,
                  std::string* why) {
-    if (!read.picture) {
-        *why = read.why;
-        return std::nullopt;
-    }
     SourceView shown;
-    shown.view = MeshView::make(gpu, std::move(*read.picture), why);
+    shown.view = MeshView::from_read(gpu, std::move(read), why);
     if (shown.view == nullptr) {
         return std::nullopt;
     }
@@ -211,37 +207,72 @@ turn_source(SourceView& shown, Up up) {
     see_whole(shown);
 }
 
-SourceAsk
-draw_source(SourceView& shown) {
-    const SourceAsk ask = draw_bar(shown);
+void
+frame_box(ViewFlight& flight, box3f_t box) {
+    const ImVec2 room = ImGui::GetContentRegionAvail();
+    const float aspect = std::max(room.x, 1.0F) / std::max(room.y, 1.0F);
+    constexpr float FILL = 0.8F;
+    const float slope = std::tan(VIEW_RADIANS / 2.0F) * FILL;
+    transformf_t pose = transformf_identity();
+    pose.rotation = flight.diagonal > 0 ? flight.fly.pose.rotation
+                                        : quatf_looking(vec3f_normalize(FIRST_LOOK), {.x = 0, .y = 1, .z = 0});
+    const vec3f_t right = quatf_rotate(pose.rotation, {1, 0, 0});
+    const vec3f_t up = quatf_rotate(pose.rotation, {0, 1, 0});
+    const vec3f_t forward = quatf_rotate(pose.rotation, {0, 0, 1});
+    const vec3f_t centre = vec3f_scale(vec3f_add(box.lo, box.hi), 0.5F);
+    float back = 0;
+    for (int corner = 0; corner < BOX3_CORNERS; ++corner) {
+        const vec3f_t point = vec3f_sub(box3f_corner(box, corner), centre);
+        const float extent = std::max(std::abs(vec3f_dot(point, right)) / aspect, std::abs(vec3f_dot(point, up)));
+        back = std::max(back, extent / slope - vec3f_dot(point, forward));
+    }
+    pose.position = vec3f_sub(centre, vec3f_scale(forward, back));
+    start_flight(flight, pose, box, back);
+}
+
+std::optional<Pixel>
+draw_flight(ViewFlight& shown, MeshView& view, Navigation navigation) {
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
     const int width = std::max(1, static_cast<int>(room.x * pixels.x));
     const int height = std::max(1, static_cast<int>(room.y * pixels.y));
     // Drawn again only when something moved: a still view costs the GPU nothing.
-    if (shown.changed || shown.view->waiting() || shown.camera.width != width || shown.camera.height != height) {
+    if (shown.changed || view.waiting() || shown.camera.width != width || shown.camera.height != height) {
         shown.camera = camera_of(shown, width, height);
-        shown.view->draw(shown.camera);
+        view.draw(shown.camera);
         shown.changed = false;
     }
-    const ImTextureRef picture = shown.view->picture();
+    const ImTextureRef picture = view.picture();
     if (picture.GetTexID() == ImTextureID_Invalid) {
         hint("The graphics card has no room for the picture");
-        return ask;
+        return std::nullopt;
     }
     ImGui::Image(picture, {static_cast<float>(width) / pixels.x, static_cast<float>(height) / pixels.y});
-    if (ImGui::IsItemClicked()) {
+    if (navigation == Navigation::Scene) {
+        navigate(shown, ImGui::IsWindowFocused());
+    } else {
+        const fly_motion_steer_t steer = observer_steer();
+        shown.changed |= fly_motion_update(&shown.fly, &steer, ImGui::GetIO().DeltaTime);
+    }
+    if (ImGui::IsItemClicked() && (navigation == Navigation::Source || (!ImGui::GetIO().KeyAlt && !shown.flying))) {
         const ImVec2 at = ImGui::GetMousePos();
         const ImVec2 corner = ImGui::GetItemRectMin();
-        const std::optional<uint32_t> row = shown.view->drawing().row_at(
-            static_cast<int>((at.x - corner.x) * pixels.x), static_cast<int>((at.y - corner.y) * pixels.y));
+        return Pixel{.x = static_cast<int>((at.x - corner.x) * pixels.x),
+                     .y = static_cast<int>((at.y - corner.y) * pixels.y)};
+    }
+    return std::nullopt;
+}
+
+SourceAsk
+draw_source(SourceView& shown) {
+    const SourceAsk ask = draw_bar(shown);
+    if (const auto click = draw_flight(shown.flight, *shown.view, Navigation::Source)) {
+        const std::optional<uint32_t> row = shown.view->drawing().row_at(click->x, click->y);
         select(shown, row ? object_of(shown.mesh(), *row) : std::nullopt);
     }
     if (shown.selected && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape)) {
         select(shown, std::nullopt);
     }
-    const fly_motion_steer_t steer = observer_steer();
-    shown.changed |= fly_motion_update(&shown.fly, &steer, ImGui::GetIO().DeltaTime);
     return ask;
 }
 
@@ -301,10 +332,10 @@ observe_source(const SourceView& shown, Observed& seen) {
     seen.source_images_missing = shown.mesh().images_missing;
     seen.source_up = source::UP_NAMES.at(static_cast<size_t>(shown.settings.up));
     seen.source_selected = shown.selected ? shown.mesh().objects[*shown.selected].name : "";
-    seen.eye = shown.fly.pose.position;
-    seen.forward = quatf_rotate(shown.fly.pose.rotation, {.x = 0.0F, .y = 0.0F, .z = 1.0F});
-    seen.scene_diagonal = static_cast<double>(shown.diagonal);
-    seen.fly_speed = static_cast<double>(shown.fly.speed);
+    seen.eye = shown.flight.fly.pose.position;
+    seen.forward = quatf_rotate(shown.flight.fly.pose.rotation, {.x = 0.0F, .y = 0.0F, .z = 1.0F});
+    seen.scene_diagonal = static_cast<double>(shown.flight.diagonal);
+    seen.fly_speed = static_cast<double>(shown.flight.fly.speed);
 }
 
 } // namespace loupe::window

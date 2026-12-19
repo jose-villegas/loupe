@@ -1,0 +1,26 @@
+// The Scene tab belongs to one open scene. Its camera never drives the engine.
+#pragma once
+
+#include "window/background_job.hpp"
+#include "window/compare_view.hpp"
+#include "window/editor.hpp"
+#include "window/view_flight.hpp"
+
+namespace loupe::window {
+
+struct SceneView {
+    bool open = false, focus = false, focused = false;
+    ImGuiID dock = 0;
+    BackgroundJob<ReferenceRead> job;
+    std::optional<CompareView> sources;
+    std::string why;
+    std::string frame_object;
+    ViewFlight flight;
+    std::vector<draw::MeshPart> placed;
+    std::string selection;
+};
+
+void draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,
+                     const std::filesystem::path& config);
+
+} // namespace loupe::window
