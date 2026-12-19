@@ -163,6 +163,13 @@ class Frames {
     // The active camera as the shown frame drew it, its axes the frame's own on
     // a turned panel too; none without a camera.
     std::optional<ViewCamera> view_camera() const;
+
+    struct Raster {
+        int quarter, width, height;
+    };
+
+    // Panel rotation and upright render size before the host upscales it.
+    Raster raster() const;
     // Engine frames drawn since open, replays included: what seeks and observes cost.
     int64_t drawn() const;
     // The wall ms autana took to draw each of the latest DRAW_SPAN engine

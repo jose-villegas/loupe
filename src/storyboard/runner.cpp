@@ -2,7 +2,9 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "storyboard/runner.hpp"
 
+#include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_error.h>
+#include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_surface.h>
 
 #include <algorithm>
@@ -636,6 +638,18 @@ Runner::autana(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* 
 // click on its row copies it.
 bool
 Runner::clipboard(ImGuiTestContext* /*ctx*/, const nlohmann::json& value, std::string* why) {
+    if (value.is_object() && value.contains("png")) {
+        const auto out = out_dir_ / from_utf8(member(value, "png"));
+        std::error_code error;
+        std::filesystem::create_directories(out.parent_path(), error);
+        size_t size = 0;
+        const std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_GetClipboardData("image/png", &size), SDL_free);
+        if (!bytes || error || !SDL_SaveFile(utf8(out).c_str(), bytes.get(), size)) {
+            *why = !bytes ? "no image/png on the clipboard" : error ? error.message() : SDL_GetError();
+            return false;
+        }
+        return true;
+    }
     if (value.is_object()) {
         const std::string file = member(value, "toml");
         const std::string key = member(value, "key");

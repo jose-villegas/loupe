@@ -4,6 +4,7 @@
 #include "window/background_job.hpp"
 #include "window/compare_view.hpp"
 #include "window/editor.hpp"
+#include "window/shot.hpp"
 #include "window/view_flight.hpp"
 
 namespace loupe::window {
@@ -16,6 +17,8 @@ struct SceneView {
     std::string why;
     std::string frame_object;
     ViewFlight flight;
+    Shot shot;
+    int picture_frame = -1;
     std::vector<draw::MeshPart> placed;
     std::string selection;
 };

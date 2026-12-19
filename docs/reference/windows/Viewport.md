@@ -12,6 +12,8 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Move (W), Rotate (E), Scale (R) | which handles the selected object shows |
 | Local axes | the handles along the object's own axes; off, the world's |
 | Free view | flies the active camera by hand, so a path can be seen from outside |
+| Copy Shot | copies the rendered PNG with camera metadata in Free view or Scene |
+| Copy Pose | copies the last successful shot's replay text |
 | Scene | opens [Scene](Scene.md) to fly over the placed source meshes with an independent camera |
 | Compare | asks what to show beside the scene, through the same camera ([Compare a scene with its source](../../editor/Compare-with-Source.md)) |
 | Compare with source | the source files the scene's imports name |
@@ -35,5 +37,26 @@ the Frame debugger's observer is off. A drag of a handle is one undo step.
 | drag a handle | moves, turns or scales the object, or a key's eye or look_at |
 
 The keys that fly the observer and Free view are in [Shortcuts](../Shortcuts.md).
+
+## Copy Shot
+
+In Free view or Scene, **Copy Shot** puts the rendered picture on the clipboard
+as `image/png` (registered `PNG` on Windows), without the window controls.
+Paste it first. Some apps accept only bitmaps or re-encode pasted images,
+including chat uploads. If the metadata disappears, **Copy Pose** replaces the
+clipboard with the last successful shot's three lines, even after you move.
+Shifted lenses, roll, vertical views and second views cannot be replayed.
+
+Read `Image.open("shot.png").info["AutanaPose"]` with Pillow and pass the text
+unchanged to `scene_viewer_render --camera-poses -` with the same scene.
+The separate `Loupe` JSON gives the scene, pack, view, time and quarter.
+Free view also records the engine's upright `render_size` before upscaling.
+Rendering at the full PNG size can make the replay sharper.
+For upright `size W H`, use `--quarter 0 --size WxH` or `--quarter 1 --size HxW`.
+The default host allows at most 368×448 **before** rotation. For larger Scene
+shots use a build that fits, or scale both dimensions by the same factor to
+whole pixels in a copy of the `size` line and the corresponding `--size`.
+Keep lens and pose unchanged. Replay matches the viewpoint; Scene's source
+materials, selection and live edits can look different from the pack.
 
 See also: [Edit a scene](../../editor/Edit-a-Scene.md), [Camera paths](../../editor/Camera-Paths.md).

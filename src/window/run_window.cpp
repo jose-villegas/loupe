@@ -619,6 +619,10 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         window::flow(window::button_width("Scene"));
         shown.scene.focus |= ImGui::Button("Scene");
         ImGui::SetItemTooltip("Fly over the scene's source meshes in a separate tab");
+        if (shown.editor->path.free.on) {
+            window::flow(window::button_width("Copy Shot"));
+            window::draw_shot(shown.scene.shot, *shown.frames);
+        }
         if (!shown.compare_why.empty()) {
             window::hint(shown.compare_why.c_str());
         }

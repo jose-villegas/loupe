@@ -1,0 +1,197 @@
+// Pair the displayed pixels and camera in a PNG, with the last pose available separately.
+#include "window/shot.hpp"
+
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_surface.h>
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "imgui.h"
+#include "nlohmann/json.hpp"
+#include "window/flow.hpp"
+#include "window/mesh_view.hpp"
+
+namespace loupe::window {
+namespace {
+
+using Bytes = std::vector<uint8_t>;
+
+// Replay builds a world-up basis from forward alone. Check all three axes
+// against that reconstruction, including the sign of picture-up.
+std::string
+pose_text(const ViewCamera& c) {
+    const vec3f_t e = c.eye;
+    const vec3f_t f = c.forward;
+    if (c.width <= 0 || c.height <= 0 || c.fx <= 0 || c.fx != c.fy || c.cx != static_cast<float>(c.width) / 2
+        || c.cy != static_cast<float>(c.height) / 2 || !std::isfinite(c.near_z) || c.near_z <= 0 || !std::isfinite(e.x)
+        || !std::isfinite(e.y) || !std::isfinite(e.z) || !std::isfinite(vec3f_length(f)) || (f.x == 0 && f.z == 0)) {
+        return {};
+    }
+    const float lens = static_cast<float>(std::min(c.width, c.height)) / (2.0F * c.fx);
+    if (!std::isfinite(lens) || lens <= 0) {
+        return {};
+    }
+    const quatf_t rotation = quatf_looking(f, vec3f_unit_y());
+    const auto matches = [rotation](vec3f_t axis, vec3f_t actual) {
+        constexpr float ROUND_OFF = 1e-5F;
+        return vec3f_length(vec3f_sub(quatf_rotate(rotation, axis), actual)) <= ROUND_OFF;
+    };
+    if (!matches(vec3f_unit_x(), c.right) || !matches(vec3f_unit_y(), c.up) || !matches(vec3f_unit_z(), f)) {
+        return {};
+    }
+    return std::format("size {} {}\nlens {:.9g} {:.9g}\npose {:.9g} {:.9g} {:.9g} {:.9g} {:.9g} {:.9g}\n", c.width,
+                       c.height, lens, c.near_z, e.x, e.y, -e.z, f.x, f.y, -f.z);
+}
+
+void
+append_word(Bytes& bytes, uint32_t word) {
+    for (const int shift : {24, 16, 8, 0}) {
+        bytes.push_back(static_cast<uint8_t>(word >> shift));
+    }
+}
+
+void
+append_text(Bytes& bytes, const std::string& key, const std::string& text) {
+    append_word(bytes, static_cast<uint32_t>(key.size() + 1 + text.size()));
+    const size_t start = bytes.size();
+    bytes.insert(bytes.end(), {'t', 'E', 'X', 't'});
+    bytes.insert(bytes.end(), key.begin(), key.end());
+    bytes.push_back(0);
+    bytes.insert(bytes.end(), text.begin(), text.end());
+    append_word(bytes, SDL_crc32(0, bytes.data() + start, bytes.size() - start));
+}
+
+// SDL owns the encoding. Insert the two ASCII chunks after its fixed-size IHDR.
+Bytes
+encode(SDL_Surface* surface, const std::string& pose, const std::string& context) {
+    const std::unique_ptr<SDL_IOStream, decltype(&SDL_CloseIO)> io(SDL_IOFromDynamicMem(), SDL_CloseIO);
+    constexpr size_t HEADER = 8 + 12 + 13;
+    if (!io || !SDL_SavePNG_IO(surface, io.get(), false) || SDL_SeekIO(io.get(), 0, SDL_IO_SEEK_SET) < 0) {
+        return {};
+    }
+    const auto size = SDL_GetIOSize(io.get());
+    Bytes png(HEADER);
+    if (std::cmp_less_equal(size, HEADER) || SDL_ReadIO(io.get(), png.data(), HEADER) != HEADER) {
+        return {};
+    }
+    append_text(png, "AutanaPose", pose);
+    append_text(png, "Loupe", context);
+    const size_t offset = png.size();
+    const size_t rest = static_cast<size_t>(size) - HEADER;
+    png.resize(offset + rest);
+    if (SDL_ReadIO(io.get(), png.data() + offset, rest) != rest) {
+        return {};
+    }
+    return png;
+}
+
+const void* SDLCALL
+provide(void* data, const char* /*mime*/, size_t* length) {
+    const auto& png = *static_cast<const Bytes*>(data);
+    *length = png.size();
+    return png.data();
+}
+
+void SDLCALL
+release(void* data) {
+    const std::unique_ptr<Bytes> owned(static_cast<Bytes*>(data));
+}
+
+std::string
+description(const Frames& frames, const ScenePicture* scene) {
+    const ScenePack& pack = frames.built().pack;
+    const int index = scene ? scene->frame : frames.index() - 1;
+    nlohmann::json context = {{"scene", pack.id},
+                              {"pack", pack.name},
+                              {"frame", index},
+                              {"time_ms", frames.time_ms(index)},
+                              {"orientation", "upright"},
+                              {"quarter", 0},
+                              {"view", scene ? "Scene" : "Free view"}};
+    if (!scene) {
+        const Frames::Raster raster = frames.raster();
+        context["quarter"] = raster.quarter;
+        context["render_size"] = {raster.width, raster.height};
+        context["debug_view"] = frames.view();
+    }
+    return context.dump(-1, ' ', true);
+}
+
+Bytes
+upright(const Frame& frame) {
+    Bytes pixels(frame.bgr.size());
+    for (int y = 0; y < frame.height; ++y) {
+        std::copy_n(frame.bgr.data() + (frame.height - y - 1) * frame.stride, frame.stride,
+                    pixels.data() + y * frame.stride);
+    }
+    return pixels;
+}
+
+std::string
+copy_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
+    const ViewCamera camera = scene ? scene->camera : frames.view_camera().value_or(ViewCamera{});
+    const std::string pose = pose_text(camera);
+    if (!scene && frames.can_observe()) {
+        return "Cannot replay a second view. Switch to shaded.";
+    }
+    if (pose.empty()) {
+        return "Cannot replay this projection, roll or vertical direction. Try turning with right drag.";
+    }
+    if (scene && scene->mesh.waiting()) {
+        return "Scene is still drawing";
+    }
+    const Frame frame = scene ? Frame{} : frames.frame();
+    Bytes pixels = scene ? scene->mesh.drawing().read_picture() : upright(frame);
+    const int pitch = scene ? camera.width * Picture::CHANNELS : static_cast<int>(frame.stride);
+    if (pixels.size() != static_cast<size_t>(pitch) * camera.height) {
+        return "Cannot read the picture";
+    }
+    const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(
+        SDL_CreateSurfaceFrom(camera.width, camera.height, scene ? SDL_PIXELFORMAT_RGBA32 : SDL_PIXELFORMAT_BGR24,
+                              pixels.data(), pitch),
+        SDL_DestroySurface);
+    if (!surface) {
+        return SDL_GetError();
+    }
+    Bytes png = encode(surface.get(), pose, description(frames, scene));
+    if (png.empty()) {
+        return "Cannot encode PNG";
+    }
+    // SDL can request bytes after the scene has closed. Its cleanup callback
+    // releases this copy when the clipboard is replaced or SDL shuts down.
+    constexpr const char* types[] = {"image/png"};
+    if (!SDL_SetClipboardData(provide, release, std::make_unique<Bytes>(std::move(png)).release(), types, 1)) {
+        return SDL_GetError();
+    }
+    last.pose = pose;
+    return "PNG copied";
+}
+
+} // namespace
+
+void
+draw_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
+    if (ImGui::Button("Copy Shot")) {
+        last.status = copy_shot(last, frames, scene);
+    }
+    ImGui::SetItemTooltip("Copy the rendered PNG with its Autana camera pose");
+    flow(button_width("Copy Pose"));
+    ImGui::BeginDisabled(last.pose.empty());
+    if (ImGui::Button("Copy Pose")) {
+        ImGui::SetClipboardText(last.pose.c_str());
+        last.status = "Pose copied";
+    }
+    ImGui::EndDisabled();
+    ImGui::SetItemTooltip("Replace the clipboard with the last shot's pose if pasting stripped the PNG metadata");
+    if (!last.status.empty()) {
+        flow(text_width(last.status.c_str()));
+        hint(last.status.c_str());
+    }
+}
+
+} // namespace loupe::window

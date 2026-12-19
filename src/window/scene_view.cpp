@@ -68,6 +68,10 @@ frame(SceneView& scene, const CompareView& sources, const Frames& frames, const 
 
 void
 draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames& frames) {
+    // The texture still holds the previous tick's picture. Navigation may
+    // already have moved the flight beyond the camera used to draw it.
+    const ScenePicture picture{*sources.reference, scene.flight.camera, scene.picture_frame};
+    draw_shot(scene.shot, frames, &picture);
     if (sources.drawn != frames.drawn() || scene.selection != editor.selected) {
         sources.drawn = frames.drawn();
         scene.selection = editor.selected;
@@ -85,6 +89,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         hint("No source objects to frame");
         return;
     }
+    scene.picture_frame = frames.index() - 1;
     if (const auto click = draw_flight(scene.flight, *sources.reference, Navigation::Scene)) {
         const uint32_t id = sources.reference->drawing().instance_at(click->x, click->y);
         editor.selected = id == 0 ? "" : sources.parts.at(id - 1).object;

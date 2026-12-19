@@ -1,0 +1,19 @@
+# Read the PNG bytes from SDL's offscreen clipboard after flying each camera.
+- loupe.open: props.scene.toml
+- loupe.check: //Viewport/Free view
+- loupe.drag: {panel: Viewport, button: right, by: [12, 0]}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: start.png}
+- loupe.hold: {key: W, ticks: 20}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: flown.png}
+- loupe.click: //Viewport/Scene
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+- loupe.keep: {FRAME: drawn}
+- loupe.hold: {key: W, ticks: 30, fly: Scene}
+- loupe.click: //Scene/Copy Shot
+  check: [{loupe.drawn: ~, eq: "${FRAME}"}, {loupe.unsaved: ~, eq: false}]
+- loupe.clipboard: {png: scene.png}
+- loupe.hold: {key: S, ticks: 30, fly: Scene}
+- loupe.click: //Scene/Copy Pose
+- loupe.clipboard: "pose "
