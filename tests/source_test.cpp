@@ -451,6 +451,13 @@ bare_gltf(const std::string& accessor, const std::string& more = "") {
            + accessor + "}]}";
 }
 
+std::stop_token
+cancelled_token() {
+    const std::stop_source stop;
+    stop.request_stop();
+    return stop.get_token();
+}
+
 bool
 demo_pointer(const fs::path& out) {
     if (!loupe::pinned_tools()) {
@@ -472,9 +479,7 @@ demo_pointer(const fs::path& out) {
     const auto before = loupe::update::sha256_file(file);
     const bool ok = check(read_source(file, &why).has_value() && loupe::update::sha256_file(file) == before,
                           "the demo reads its matching local mesh without changing the pointer");
-    std::stop_source stop;
-    stop.request_stop();
-    const bool cancelled = check(!read_source(file, &why, stop.get_token()) && why == "cancelled",
+    const bool cancelled = check(!read_source(file, &why, cancelled_token()) && why == "cancelled",
                                  "a cancelled demo read stops during mesh verification");
     pointer(std::string(before.size(), '0'));
     return check(!read_source(file, &why), "a different mesh at the same path is refused") && cancelled && ok;
@@ -518,11 +523,7 @@ refusals(const fs::path& out) {
     }
     refused("packed.gltf", "compressed (KHR_draco_mesh_compression)");
     refused("scene.blend", "not a .fbx, .obj, .glb or .gltf");
-    const std::stop_token stopped = [] {
-        const std::stop_source stop;
-        stop.request_stop();
-        return stop.get_token();
-    }();
+    const std::stop_token stopped = cancelled_token();
     for (const char* const name : {"shape.fbx", "shape.obj", "shape.gltf"}) {
         refused(name, "cancelled", stopped);
     }
