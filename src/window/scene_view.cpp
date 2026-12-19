@@ -23,11 +23,10 @@ same_placement(const draw::MeshPart& a, const draw::MeshPart& b) {
 }
 
 box3f_t
-placed_box(const SceneView& scene, const std::string& object) {
-    const CompareView& sources = *scene.sources;
+placed_box(const CompareView& sources, const std::vector<draw::MeshPart>& placed, const std::string& object) {
     const auto& objects = sources.reference->drawing().mesh().objects;
     box3f_t box = box3f_empty();
-    for (const draw::MeshPart& part : scene.placed) {
+    for (const draw::MeshPart& part : placed) {
         if (!object.empty() && sources.parts.at(part.instance_id - 1).object != object) {
             continue;
         }
@@ -44,8 +43,8 @@ placed_box(const SceneView& scene, const std::string& object) {
 }
 
 void
-frame(SceneView& scene, const Frames& frames, const std::string& object) {
-    box3f_t box = placed_box(scene, object);
+frame(SceneView& scene, const CompareView& sources, const Frames& frames, const std::string& object) {
+    box3f_t box = placed_box(sources, scene.placed, object);
     if (box3f_is_empty(box) && !object.empty()) {
         if (const auto world = frames.world(object)) {
             box = box3f_extend(box, mat4f_apply(&*world, {}));
@@ -57,7 +56,7 @@ frame(SceneView& scene, const Frames& frames, const std::string& object) {
     if (vec3f_length(vec3f_sub(box.hi, box.lo)) == 0) {
         // A camera or light has only an origin. Show a little of the scene around it.
         constexpr float SHARE = 0.05F;
-        const box3f_t whole = placed_box(scene, {});
+        const box3f_t whole = placed_box(sources, scene.placed, {});
         const float radius = box3f_is_empty(whole) ? 1.0F : SHARE * vec3f_length(vec3f_sub(whole.hi, whole.lo));
         const float extent = radius > 0 ? radius : 1.0F;
         const vec3f_t half{extent, extent, extent};
@@ -68,8 +67,7 @@ frame(SceneView& scene, const Frames& frames, const std::string& object) {
 }
 
 void
-draw_placed(SceneView& scene, Editor& editor, const Frames& frames) {
-    CompareView& sources = *scene.sources;
+draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames& frames) {
     if (sources.drawn != frames.drawn() || scene.selection != editor.selected) {
         sources.drawn = frames.drawn();
         scene.selection = editor.selected;
@@ -81,7 +79,7 @@ draw_placed(SceneView& scene, Editor& editor, const Frames& frames) {
         }
     }
     if (scene.flight.diagonal == 0 || !scene.frame_object.empty()) {
-        frame(scene, frames, std::exchange(scene.frame_object, {}));
+        frame(scene, sources, frames, std::exchange(scene.frame_object, {}));
     }
     if (scene.flight.diagonal == 0) {
         hint("No source objects to frame");
@@ -143,7 +141,7 @@ draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu
     if (ImGui::Begin(SCENE.title.data(), &scene.open)) {
         scene.focused = ImGui::IsWindowFocused();
         if (scene.sources) {
-            draw_placed(scene, editor, frames);
+            draw_placed(scene, *scene.sources, editor, frames);
         } else {
             hint(scene.job.running() ? "Reading the scene's sources..." : scene.why.c_str());
         }

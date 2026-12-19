@@ -1,6 +1,7 @@
 // The camera Loupe flies over a source file or a scene's placed sources.
 #pragma once
 
+#include <cstdint>
 #include <optional>
 
 #include "window/mesh_view.hpp"
@@ -28,7 +29,7 @@ struct Pixel {
 
 // Keep the heading and fit the box to the available picture.
 void frame_box(ViewFlight& flight, box3f_t box);
-enum class Navigation { Source, Scene };
+enum class Navigation : std::uint8_t { Source, Scene };
 // Draw in the remaining room and return the pixel clicked, if any.
 std::optional<Pixel> draw_flight(ViewFlight& flight, MeshView& view, Navigation navigation);
 
