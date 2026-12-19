@@ -70,11 +70,15 @@ frame(SceneView& scene, const Frames& frames, const std::string& object) {
 void
 draw_placed(SceneView& scene, Editor& editor, const Frames& frames) {
     CompareView& sources = *scene.sources;
-    auto placed = placed_parts(sources.parts, frames, &editor.selected);
-    if (!std::ranges::equal(placed, scene.placed, same_placement)) {
-        scene.placed = std::move(placed);
-        sources.reference->drawing().place(scene.placed);
-        scene.flight.changed = true;
+    if (sources.drawn != frames.drawn() || scene.selection != editor.selected) {
+        sources.drawn = frames.drawn();
+        scene.selection = editor.selected;
+        auto placed = placed_parts(sources.parts, frames, &editor.selected);
+        if (!std::ranges::equal(placed, scene.placed, same_placement)) {
+            scene.placed = std::move(placed);
+            sources.reference->drawing().place(scene.placed);
+            scene.flight.changed = true;
+        }
     }
     if (scene.flight.diagonal == 0 || !scene.frame_object.empty()) {
         frame(scene, frames, std::exchange(scene.frame_object, {}));
@@ -83,7 +87,7 @@ draw_placed(SceneView& scene, Editor& editor, const Frames& frames) {
         hint("No source objects to frame");
         return;
     }
-    if (const auto click = draw_flight(scene.flight, *sources.reference, scene.focused)) {
+    if (const auto click = draw_flight(scene.flight, *sources.reference, Navigation::Scene)) {
         const uint32_t id = sources.reference->drawing().instance_at(click->x, click->y);
         editor.selected = id == 0 ? "" : sources.parts.at(id - 1).object;
         editor.path.key.reset();
@@ -103,22 +107,19 @@ prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::fil
     }
     if (scene.focus) {
         scene.open = true;
-        if (!scene.sources && (!scene.job.running() || scene.job.cancelled())) {
-            scene.why.clear();
-            scene.job.start([ask = ReferenceAsk{.scene = editor.work.docs.scene.toml,
-                                                .other = {},
-                                                .config = config,
-                                                .unpack = !gpu.device().block_textures}](const std::stop_token& stop) {
-                return read_reference(ask, stop);
-            });
-        }
+        scene.why.clear();
     }
-    if (!scene.open) {
-        (void)scene.job.take();
-        return;
-    }
-    if (auto read = scene.job.take()) {
+    // Drain a cancelled read before starting another: start() waits for a running job.
+    if (auto read = scene.job.take(); read && scene.open && !scene.job.cancelled()) {
         scene.sources = open_compare(gpu, std::move(*read), &scene.why);
+    }
+    if (scene.open && !scene.sources && scene.why.empty() && !scene.job.running()) {
+        scene.job.start([ask = ReferenceAsk{.scene = editor.work.docs.scene.toml,
+                                            .other = {},
+                                            .config = config,
+                                            .unpack = !gpu.device().block_textures}](const std::stop_token& stop) {
+            return read_reference(ask, stop);
+        });
     }
 }
 

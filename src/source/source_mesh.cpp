@@ -56,7 +56,7 @@ lfs_pointer(const fs::path& file) {
 // A bundled demo is a copy without Git. Its source may already be in the
 // checkout this build uses. Keep the pointer intact for demo refreshes.
 fs::path
-demo_source(const fs::path& file, std::string* why) {
+demo_source(const fs::path& file, std::string* why, const std::stop_token& stop) {
     const fs::path folder = project::demos_around(file);
     if (folder.empty()) {
         *why = std::format("{0}: only its Git LFS pointer is here; git lfs pull -I \"**/{0}\" -X \"\" fetches it",
@@ -76,7 +76,11 @@ demo_source(const fs::path& file, std::string* why) {
     std::string version, oid;
     std::getline(pointer, version);
     std::getline(pointer, oid);
-    const std::string hash = update::sha256_file(candidate);
+    const std::string hash = update::sha256_file(candidate, stop);
+    if (stop.stop_requested()) {
+        *why = "cancelled";
+        return {};
+    }
     if (hash.empty() || oid != "oid sha256:" + hash) {
         return {};
     }
@@ -356,7 +360,7 @@ read_source(const fs::path& file, std::string* why, const std::stop_token& stop)
     std::string reason;
     std::optional<SourceMesh> mesh;
     try {
-        const fs::path source = lfs_pointer(file) ? demo_source(file, why) : file;
+        const fs::path source = lfs_pointer(file) ? demo_source(file, why, stop) : file;
         if (source.empty()) {
             return std::nullopt;
         }

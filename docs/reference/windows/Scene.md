@@ -6,19 +6,18 @@ Scene opens as a tab beside Viewport. Drag the tab to another dock to see both.
 
 ![Scene with the nearer of two copies of one mesh selected](../../shots/scene.png)
 
-Click a mesh to select that copy in the Outliner and Inspector. Escape clears
-the selection. Double-clicking an object keeps your viewing direction and
-adjusts the flight speed to its size. For lights and cameras, Scene frames
-the area around their origin.
+- **Select:** Click a mesh to select that copy in the Outliner and Inspector.
+  Escape clears the selection.
+- **Frame:** Double-click an Outliner row, or release the right button and
+  press **F** over Scene to frame the selection. Framing sets the orbit centre
+  and scales flight speed to the object, keeping your viewing direction and
+  wheel adjustment. For lights and cameras, Scene frames the area around their origin.
+- **Fly:** Hold the right button to look around. W/A/S/D move, Q/E descend
+  or climb, and Shift gives five times the speed. Scroll to adjust the speed
+  shown in the corner. Release the button to stop.
+- **Inspect:** Scroll to zoom, middle-drag to pan, Alt+left-drag to orbit
+  or Alt+right-drag to zoom.
 
-Hold the **right mouse button** over the picture to look around and fly.
-Use W/A/S/D to move, Q/E to descend or climb, and Shift for five times
-the speed. Scroll while flying to change the speed shown in the corner.
-Release the button to stop. Framing keeps your speed adjustment.
-
-Scroll without a button to zoom. Middle-drag to pan, Alt+left-drag to
-orbit around the point in the middle of the view, or Alt+right-drag to zoom.
-Press **F** over the picture to frame the selection and set the orbit centre.
 Flying leaves the scene camera and its path alone. Switch to Viewport for
 handles, Free view and Compare.
 

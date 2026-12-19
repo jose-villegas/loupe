@@ -472,8 +472,12 @@ demo_pointer(const fs::path& out) {
     const auto before = loupe::update::sha256_file(file);
     const bool ok = check(read_source(file, &why).has_value() && loupe::update::sha256_file(file) == before,
                           "the demo reads its matching local mesh without changing the pointer");
+    std::stop_source stop;
+    stop.request_stop();
+    const bool cancelled = check(!read_source(file, &why, stop.get_token()) && why == "cancelled",
+                                 "a cancelled demo read stops during mesh verification");
     pointer(std::string(before.size(), '0'));
-    return check(!read_source(file, &why), "a different mesh at the same path is refused") && ok;
+    return check(!read_source(file, &why), "a different mesh at the same path is refused") && cancelled && ok;
 }
 
 bool

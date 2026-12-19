@@ -20,8 +20,7 @@ the window goes on, and **Cancel** ends it.
 
 | To | Do |
 |---|---|
-| fly | hold the right button to look around and use W/A/S/D and Q/E, Shift to boost, wheel to adjust speed |
-| frame and inspect | F frames the selection, Alt+left-drag orbits, middle-drag pans and the wheel zooms, as in [Scene](../reference/windows/Scene.md) |
+| fly | W, A, S, D, Q and E; a right drag looks round, the wheel scales the speed |
 | pick an object | click it, or its name in the [Outliner](../reference/windows/Outliner.md); the [Inspector](../reference/windows/Inspector.md) says what it is made of |
 | stand up a file that lies on its side | pick another axis under **Up** |
 | find textures that are not where the file says | **Locate textures...**, shown while any is missing, then the folder they are in; they are found by name |

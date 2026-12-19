@@ -16,11 +16,8 @@
 - name: Escape clears it
   loupe.key: Escape
   check: [{loupe.source_selected: ~, eq: ""}]
-- name: Forward at the slower editing pace
-  loupe.hold: {key: W, ticks: 30, fly: Viewport}
-  check: [{loupe.crossing_s: ~, near: [100, 0.1]}]
-- name: Shift speeds up the same flight
-  loupe.hold: {key: shift+w, ticks: 30, fly: Viewport}
+- name: Forward, at the pace that crosses the courtyard in 20 s
+  loupe.hold: {key: W, ticks: 30}
   check: [{loupe.crossing_s: ~, near: [20, 0.05]}]
 - name: The fence, by its name
   loupe.click: "//Outliner/$$12/Fence"

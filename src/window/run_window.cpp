@@ -286,7 +286,7 @@ struct Shown {
     std::string editor_why;
     // What opened a scene or a recording, which Refresh opens again after moving its checkout; none for a board.
     std::optional<Options> source;
-    bool ready_made = false; // its pack is the one this Loupe ships
+    bool ready_made = false; // opened from an existing sample or matching firmware pack
     // The bottom dock's height as last fitted to its shown tab's rows; none
     // once the person sized it, so it is theirs from then on.
     std::optional<float> bottom_fitted = 0.0F;

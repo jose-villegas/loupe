@@ -28,7 +28,8 @@ struct Pixel {
 
 // Keep the heading and fit the box to the available picture.
 void frame_box(ViewFlight& flight, box3f_t box);
-// Draw in the remaining room, steer when enabled and return the pixel clicked, if any.
-std::optional<Pixel> draw_flight(ViewFlight& flight, MeshView& view, bool steer);
+enum class Navigation { Source, Scene };
+// Draw in the remaining room and return the pixel clicked, if any.
+std::optional<Pixel> draw_flight(ViewFlight& flight, MeshView& view, Navigation navigation);
 
 } // namespace loupe::window

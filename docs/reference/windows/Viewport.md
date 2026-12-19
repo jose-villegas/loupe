@@ -26,8 +26,8 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Up | over a source mesh: the axis of the file that points up, kept for that file |
 | Locate textures... | over a source mesh, while images are missing: picks the folder they are in, and reads the file again |
 
-The handles, Free view and Compare show only for a `.scene.toml`, and not while the
-Frame debugger's observer is on. A drag of a handle is one undo step.
+The handles, Free view, Scene and Compare show only for a `.scene.toml` while
+the Frame debugger's observer is off. A drag of a handle is one undo step.
 
 | On the frame | Does |
 |---|---|

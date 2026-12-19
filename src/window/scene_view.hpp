@@ -17,6 +17,7 @@ struct SceneView {
     std::string frame_object;
     ViewFlight flight;
     std::vector<draw::MeshPart> placed;
+    std::string selection;
 };
 
 void draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,

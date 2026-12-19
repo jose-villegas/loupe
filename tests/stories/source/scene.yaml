@@ -14,6 +14,12 @@
   check: [{loupe.scene_selected: ~, eq: ""}]
 - loupe.drag: {panel: Scene, button: left, by: [0, 0]}
   check: [{loupe.scene_selected: ~, eq: near}]
+- loupe.keep: {FRAMED: scene_eye_z}
+- loupe.hold: {key: shift+w, ticks: 30, fly: Scene}
+  check: [{loupe.scene_eye_z: ~, gt: "${FRAMED}"}]
+- loupe.key: F
+- loupe.wait: 3
+  check: [{loupe.scene_eye_z: ~, near: ["${FRAMED}", 0.001]}]
 - loupe.double_click: //Outliner/near/far
 - loupe.key: Escape
 - loupe.drag: {panel: Scene, button: left, by: [0, 0]}
