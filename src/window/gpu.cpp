@@ -6,12 +6,14 @@
 #include <SDL3/SDL_vulkan.h>
 #include <volk.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <format>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -32,6 +34,68 @@ namespace {
 using draw::GpuBuffer;
 using draw::GpuDevice;
 using draw::image_barrier;
+
+// Keep the Vulkan 1.1 raster path on older devices. Software Vulkan is useful
+// for validating the shaders but should not replace native CPU tracing by default.
+struct RayFeatures {
+    VkPhysicalDeviceVulkan12Features core{};
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR structures{};
+    VkPhysicalDeviceRayQueryFeaturesKHR queries{};
+
+    bool enable(VkPhysicalDevice physical, uint32_t family, std::vector<const char*>& extensions);
+};
+
+bool
+RayFeatures::enable(VkPhysicalDevice physical, uint32_t family, std::vector<const char*>& extensions) {
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(physical, &properties);
+    const char* override_mode = SDL_getenv("LOUPE_RAY_QUERY");
+    const bool requested =
+        override_mode ? std::string_view(override_mode) == "1" : properties.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU;
+    if (!requested || properties.apiVersion < VK_API_VERSION_1_2 || volkGetInstanceVersion() < VK_API_VERSION_1_2) {
+        return false;
+    }
+    uint32_t count = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(physical, &count, nullptr);
+    std::vector<VkQueueFamilyProperties> families(count);
+    vkGetPhysicalDeviceQueueFamilyProperties(physical, &count, families.data());
+    if ((families.at(family).queueFlags & VK_QUEUE_COMPUTE_BIT) == 0) {
+        return false;
+    }
+    constexpr std::array required{VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME,
+                                  VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME, VK_KHR_RAY_QUERY_EXTENSION_NAME};
+    vkEnumerateDeviceExtensionProperties(physical, nullptr, &count, nullptr);
+    std::vector<VkExtensionProperties> available(count);
+    vkEnumerateDeviceExtensionProperties(physical, nullptr, &count, available.data());
+    for (const std::string_view name : required) {
+        if (std::ranges::none_of(available, [name](const auto& entry) { return entry.extensionName == name; })) {
+            return false;
+        }
+    }
+    core.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    core.pNext = &structures;
+    structures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
+    structures.pNext = &queries;
+    queries.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR;
+    VkPhysicalDeviceFeatures2 features{};
+    features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+    features.pNext = &core;
+    vkGetPhysicalDeviceFeatures2(physical, &features);
+    if (!queries.rayQuery || !structures.accelerationStructure || !core.bufferDeviceAddress
+        || !core.runtimeDescriptorArray || !core.shaderSampledImageArrayNonUniformIndexing) {
+        return false;
+    }
+    core = {};
+    core.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    core.pNext = &structures;
+    core.runtimeDescriptorArray = core.shaderSampledImageArrayNonUniformIndexing = core.bufferDeviceAddress = VK_TRUE;
+    structures = {};
+    structures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
+    structures.pNext = &queries;
+    structures.accelerationStructure = VK_TRUE;
+    extensions.insert(extensions.end(), required.begin(), required.end());
+    return true;
+}
 
 constexpr int WINDOW_WIDTH = 1280;
 constexpr int WINDOW_HEIGHT = 800;
@@ -123,7 +187,7 @@ Gpu::State::open_instance(std::string* why) {
     VkApplicationInfo app = {};
     app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     app.pApplicationName = "loupe";
-    app.apiVersion = VK_API_VERSION_1_1;
+    app.apiVersion = volkGetInstanceVersion() >= VK_API_VERSION_1_2 ? VK_API_VERSION_1_2 : VK_API_VERSION_1_1;
     VkInstanceCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     info.pApplicationInfo = &app;
@@ -152,7 +216,9 @@ Gpu::State::open_device(std::string* why) {
     queue_info.queueFamilyIndex = family;
     queue_info.queueCount = 1;
     queue_info.pQueuePriorities = &priority;
-    const std::array<const char*, 1> extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+    std::vector<const char*> extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+    RayFeatures rays;
+    bool enabled = rays.enable(physical, family, extensions);
     VkPhysicalDeviceFeatures has = {};
     vkGetPhysicalDeviceFeatures(physical, &has);
     VkPhysicalDeviceFeatures wanted = {};
@@ -167,7 +233,14 @@ Gpu::State::open_device(std::string* why) {
     info.ppEnabledExtensionNames = extensions.data();
     info.pEnabledFeatures = &wanted;
     VkDevice device = VK_NULL_HANDLE;
-    const VkResult result = vkCreateDevice(physical, &info, nullptr, &device);
+    info.pNext = enabled ? &rays.core : nullptr;
+    VkResult result = vkCreateDevice(physical, &info, nullptr, &device);
+    if (enabled && result != VK_SUCCESS) {
+        info.pNext = nullptr;
+        info.enabledExtensionCount = 1;
+        enabled = false;
+        result = vkCreateDevice(physical, &info, nullptr, &device);
+    }
     if (result != VK_SUCCESS) {
         *why = std::format("no Vulkan device with a swapchain (VkResult {})", static_cast<int>(result));
         return false;
@@ -176,6 +249,7 @@ Gpu::State::open_device(std::string* why) {
     VkQueue queue = VK_NULL_HANDLE;
     vkGetDeviceQueue(device, family, 0, &queue);
     gpu = draw::describe(physical, device, queue, family, wanted);
+    gpu.ray_query = enabled;
     return true;
 }
 

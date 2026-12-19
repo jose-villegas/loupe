@@ -274,7 +274,9 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
         draw_sample_count(view);
     }
     ImGui::SetCursorPos({right, at.y});
-    caption(std::format("{}, {}", view.name, view.reference->samples() ? "path traced" : "under Loupe's own light")
+    caption(std::format("{}, {}", view.name,
+                        view.reference->samples() || (view.trace && view.trace->gpu) ? "path traced"
+                                                                                     : "under Loupe's own light")
                 .c_str());
     ImGui::SetCursorPos(
         {right + std::max(0.0F, (room.x - size.x) / 2.0F), top + std::max(0.0F, (room.y - size.y) / 2.0F)});

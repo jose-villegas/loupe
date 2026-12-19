@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "draw/gpu_memory.hpp"
+#include "draw/ray_drawing.hpp"
 
 namespace loupe::draw {
 
@@ -276,6 +277,7 @@ struct MeshDrawing::State {
     bool drawn = false; // `triangles` holds a picture's
 
     std::vector<MeshPart> parts;
+    std::unique_ptr<RayDrawing> rays;
     bool tinted = false;
     std::optional<uint32_t> marked; // the object highlight() named
 
@@ -303,6 +305,7 @@ struct MeshDrawing::State {
 
 MeshDrawing::State::~State() {
     (void)vkDeviceWaitIdle(device.device);
+    rays.reset();
     drop_targets();
     vkDestroyPipeline(device.device, pipeline, nullptr);
     vkDestroyPipelineLayout(device.device, layout, nullptr);
@@ -315,6 +318,9 @@ MeshDrawing::State::~State() {
 
 void
 MeshDrawing::State::drop_targets() {
+    if (rays) {
+        rays->drop_target();
+    }
     vkDestroyFramebuffer(device.device, framebuffer, nullptr);
     framebuffer = VK_NULL_HANDLE;
     picture = {};
@@ -325,8 +331,13 @@ MeshDrawing::State::drop_targets() {
 
 bool
 MeshDrawing::State::load(std::span<const std::optional<Texels>> sources, std::string* why) {
-    vertices = upload(device, bytes_of(mesh.vertices), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
-    indices = upload(device, bytes_of(mesh.indices), VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
+    const VkBufferUsageFlags inputs = device.ray_query
+                                          ? VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT
+                                                | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR
+                                                | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
+                                          : 0U;
+    vertices = upload(device, bytes_of(mesh.vertices), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | inputs);
+    indices = upload(device, bytes_of(mesh.indices), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | inputs);
     source::drop_geometry(mesh);
     tints = upload(device, bytes_of(std::vector<uint32_t>{0}), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     if (vertices.handle == VK_NULL_HANDLE || indices.handle == VK_NULL_HANDLE || tints.handle == VK_NULL_HANDLE
@@ -651,7 +662,8 @@ MeshDrawing::State::resize(uint32_t width, uint32_t height) {
         return GpuImage(device, {.format = format, .width = width, .height = height, .mips = 1, .usage = usage});
     };
     picture = target(PICTURE_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
-                                         | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+                                         | VK_IMAGE_USAGE_TRANSFER_SRC_BIT
+                                         | (device.ray_query ? VkImageUsageFlags{VK_IMAGE_USAGE_STORAGE_BIT} : 0U));
     triangles = target(TRIANGLE_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     depth = target(DEPTH_FORMAT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
     const std::array<VkImageView, 3> views = {picture.view, triangles.view, depth.view};
@@ -770,6 +782,47 @@ MeshDrawing::parts() const {
     return state_->parts;
 }
 
+bool
+same_geometry(const MeshPart& a, const MeshPart& b) {
+    if (a.first_object != b.first_object || a.objects != b.objects) {
+        return false;
+    }
+    for (size_t row = 0; row < 4; ++row) {
+        if (!std::ranges::equal(a.to_world.m[row], b.to_world.m[row])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool
+MeshDrawing::prepare_rays() {
+    auto& s = *state_;
+    if (!s.device.ray_query || !s.picture.handle) {
+        return false;
+    }
+    if (!s.rays) {
+        s.rays = RayDrawing::make(s.device, {.mesh = s.mesh,
+                                             .vertices = s.vertices,
+                                             .indices = s.indices,
+                                             .images = s.images,
+                                             .white = s.white.view,
+                                             .sampler = s.sampler});
+    }
+    return s.rays && s.rays->prepare(s.parts, s.picture);
+}
+
+void
+MeshDrawing::trace(VkCommandBuffer commands, const ViewCamera& camera, const project::Lighting& rig, int sample,
+                   bool moving) {
+    state_->rays->record(commands, camera, rig, sample, moving);
+}
+
+void
+MeshDrawing::drop_rays() {
+    state_->rays.reset();
+}
+
 void
 MeshDrawing::tint(std::span<const uint32_t> row_colours) {
     State& s = *state_;
@@ -862,11 +915,11 @@ MeshDrawing::read_picture() const {
                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     const bool copied =
         buffer.handle != VK_NULL_HANDLE && run_once(s.device, [&](VkCommandBuffer commands) {
-            image_barrier(commands, image.handle,
-                          {.layout = {VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL},
-                           .access = {VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT,
-                                      VK_ACCESS_TRANSFER_READ_BIT},
-                           .stage = {VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT}});
+            image_barrier(
+                commands, image.handle,
+                {.layout = {VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL},
+                 .access = {VK_ACCESS_MEMORY_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_TRANSFER_READ_BIT},
+                 .stage = {VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT}});
             VkBufferImageCopy copy = {};
             copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
             copy.imageSubresource.layerCount = 1;

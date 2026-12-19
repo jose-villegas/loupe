@@ -117,8 +117,12 @@ description(const Frames& frames, const ScenePicture* scene, const Frames::Raste
                               {"view", scene ? "Scene" : "Free view"}};
     if (scene) {
         context["samples"] = scene->mesh.samples();
-        context["denoised"] = scene->mesh.samples() > 0;
-        context["lighting"] = scene->mesh.samples() ? "path traced" : "preview";
+        const bool traced = scene->mesh.tracing() || scene->mesh.samples() > 0;
+        context["denoised"] = traced;
+        context["lighting"] = traced ? "path traced" : "preview";
+        if (traced) {
+            context["backend"] = scene->mesh.tracing() ? "Vulkan" : "CPU";
+        }
     } else {
         context["debug_view"] = frames.view();
     }

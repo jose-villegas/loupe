@@ -203,6 +203,7 @@ add_motion(const Observed& observed, const StepMotion& motion, nlohmann::json& f
         turned = turn(*motion.forward, *motion.end_forward);
     }
     fields["moved_diag"] = known(moved);
+    fields["held_samples"] = motion.held_samples;
     fields["turned_rad"] = known(turned);
     fields["crossing_s"] =
         known(moved && *moved > 0.0 && motion.held_s > 0.0 ? std::optional(motion.held_s / *moved) : std::nullopt);

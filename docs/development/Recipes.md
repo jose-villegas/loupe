@@ -131,6 +131,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `compare_parts` | the scene objects the reference draws |
 | `scene_ready` | Scene is open and has drawn its sources |
 | `scene_samples`, `compare_samples` | accumulated samples per pixel in that reference, zero while showing the preview |
+| `held_samples` | samples just before the last `loupe.hold` released its key, in Scene for `fly: Scene` and Compare otherwise |
 | `scene_eye_z` | the Scene camera's world Z coordinate |
 | `scene_selected` | the editor's selected object, empty when none is selected |
 | `compare_matched` | the names another version was placed by; 0 for the scene's own sources |

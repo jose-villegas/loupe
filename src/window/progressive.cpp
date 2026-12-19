@@ -1,4 +1,4 @@
-// Schedule only settled reference views. Workers never touch the engine, window or Vulkan.
+// Vulkan traces each moving frame. CPU fallback workers only trace a settled view.
 #include "window/compare_view.hpp"
 
 #include <format>
@@ -84,13 +84,16 @@ advance(CompareView& view, const Frames& frames) {
     MeshView& mesh = *view.reference;
     const bool lights = trace.frame != frames.drawn() && place_lights(view.lighting, frames);
     trace.frame = frames.drawn();
+    if (lights) {
+        mesh.clear_refinement();
+    }
+    if (trace.gpu) {
+        return;
+    }
     if (trace.revision != mesh.revision() || lights) {
         trace.revision = mesh.revision();
         trace.changed = ImGui::GetTime();
         trace.restart = true;
-        if (lights) {
-            mesh.clear_refinement();
-        }
         // Keep a pending source read across motion. Cancel only work for an old camera.
         if (!trace.loading) {
             trace.job.cancel();
@@ -112,6 +115,9 @@ advance(CompareView& view, const Frames& frames) {
 
 void
 disable(CompareView& view) {
+    if (view.trace->gpu) {
+        view.reference->stop_tracing();
+    }
     view.reference->clear_refinement();
     view.trace->enabled = false;
     view.trace->job.cancel();
@@ -129,7 +135,7 @@ draw_lighting(CompareView& view, const Frames& frames) {
     ImGui::BeginDisabled(view.trace && !enabled);
     ImGui::Checkbox("Path trace", &enabled);
     ImGui::EndDisabled();
-    ImGui::SetItemTooltip("Trace soft shadows and diffuse bounces on the CPU when the camera stops");
+    ImGui::SetItemTooltip("Trace soft shadows and diffuse bounces with Vulkan, or on the CPU when stationary");
     if (!enabled) {
         if (view.trace) {
             disable(view);
@@ -138,26 +144,40 @@ draw_lighting(CompareView& view, const Frames& frames) {
     }
     if (!view.trace) {
         view.trace = std::make_unique<Progressive>();
-        load(view);
+        view.trace->gpu = view.reference->supports_rays();
+        if (!view.trace->gpu) {
+            load(view);
+        }
     }
     advance(view, frames);
     const std::string& why = view.trace->ready.why;
-    flow(text_width("Studio 64/64"));
+    flow(text_width("GPU Studio 64/64"));
     if (!why.empty()) {
         hint(why.c_str());
         return;
     }
     // Reserve a stable width. Only the image layout below knows if a resize
     // or a new camera will put this frame back on the preview.
-    ImGui::Dummy(ImGui::CalcTextSize("Studio 64/64"));
+    ImGui::Dummy(ImGui::CalcTextSize("GPU Studio 64/64"));
     view.trace->counter = ImGui::GetItemRectMin();
 }
 
 void
-draw_sample_count(const CompareView& view) {
+draw_sample_count(CompareView& view) {
     if (view.trace && view.trace->enabled && view.trace->ready.why.empty()) {
-        const auto text =
-            std::format("{} {}/{}", view.lighting.fallback ? "Studio" : "Scene", view.reference->samples(), TARGET);
+        MeshView& mesh = *view.reference;
+        auto& trace = *view.trace;
+        if (trace.gpu && mesh.samples() < TARGET) {
+            const bool moving = std::exchange(trace.revision, mesh.revision()) != mesh.revision();
+            if (!mesh.trace(view.lighting, moving)) {
+                mesh.stop_tracing();
+                trace.gpu = false;
+                trace.changed = ImGui::GetTime();
+                load(view);
+            }
+        }
+        const auto text = std::format("{} {} {}/{}", trace.gpu ? "GPU" : "CPU",
+                                      view.lighting.fallback ? "Studio" : "Scene", mesh.samples(), TARGET);
         ImGui::GetWindowDrawList()->AddText(view.trace->counter, ImGui::GetColorU32(ImGuiCol_TextDisabled),
                                             text.c_str());
     }

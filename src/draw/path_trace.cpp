@@ -126,10 +126,14 @@ using Texel = std::array<float, 4>;
 
 Texel
 lookup(const SourcePicture& source, int index, vec2f_t uv) {
-    if (index < 0 || !source.images.at(static_cast<size_t>(index))) {
+    if (index < 0) {
         return {1, 1, 1, 1};
     }
-    const auto& image = *source.images.at(static_cast<size_t>(index));
+    const auto& slot = source.images.at(static_cast<size_t>(index));
+    if (!slot) {
+        return {1, 1, 1, 1};
+    }
+    const auto& image = *slot;
     const auto wrap = [](float coord, uint32_t size) {
         return std::min(static_cast<uint32_t>((coord - std::floor(coord)) * static_cast<float>(size)), size - 1);
     };
@@ -428,19 +432,6 @@ primary(const ViewCamera& c, vec2f_t pixel) {
     const Vec right = vec3f_scale(c.right, (pixel.x - c.cx) / c.fx);
     const Vec up = vec3f_scale(c.up, (c.cy - pixel.y) / c.fy);
     return {.start = c.eye, .direction = vec3f_add(c.forward, vec3f_add(right, up)), .minimum = c.near_z};
-}
-
-bool
-same_geometry(const MeshPart& a, const MeshPart& b) {
-    if (a.first_object != b.first_object || a.objects != b.objects) {
-        return false;
-    }
-    for (size_t row = 0; row < 4; ++row) {
-        if (!std::ranges::equal(a.to_world.m[row], b.to_world.m[row])) {
-            return false;
-        }
-    }
-    return true;
 }
 
 template <typename Work>

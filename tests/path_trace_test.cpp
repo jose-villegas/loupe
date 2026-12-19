@@ -67,8 +67,12 @@ contrast(Tally& check) {
     draw::SourcePicture picture;
     picture.mesh.materials.resize(2);
     picture.mesh.materials[1].colour = {0, 0, 0, 1};
-    add(picture.mesh, {.x0 = -4, .y0 = -4, .x1 = 0, .y1 = 4, .z = 2, .material = 1});
-    add(picture.mesh, {.x0 = 0, .y0 = -4, .x1 = 4, .y1 = 4, .z = 2, .material = 0});
+    Square half{.x0 = -4, .y0 = -4, .x1 = 0, .y1 = 4, .z = 2, .material = 1};
+    add(picture.mesh, half);
+    half.x0 = 0;
+    half.x1 = 4;
+    half.material = 0;
+    add(picture.mesh, half);
     draw::PathTrace trace(std::move(picture));
     trace.reset({{.first_object = 0, .objects = 2}}, {});
     project::Lighting sky;

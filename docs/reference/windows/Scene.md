@@ -20,7 +20,7 @@ Scene opens as a tab beside Viewport. Drag the tab to another dock to see both.
 - **Copy Shot:** Copy the displayed picture with its own camera and pixel size.
   See [replaying a shot](Viewport.md#copy-shot) for the pose and size limits.
 - **Path trace:** [Refine the lighting](../../editor/Compare-with-Source.md#path-trace)
-  after a move. Copy Shot includes the current result and its sample count.
+  while flying on supported GPUs. Copy Shot includes the current result and its sample count.
 
 Flying leaves the scene camera and its path alone. Switch to Viewport for
 handles, Free view and Compare.

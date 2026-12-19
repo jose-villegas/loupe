@@ -46,6 +46,10 @@ class MeshView {
     std::vector<uint8_t> read_picture() const;
     const ViewCamera& camera() const;
     uint64_t revision() const;
+    bool supports_rays() const;
+    bool trace(const project::Lighting& rig, bool moving);
+    bool tracing() const;
+    void stop_tracing();
 
   private:
     MeshView(Gpu& gpu, std::unique_ptr<draw::MeshDrawing> drawing);
@@ -60,6 +64,7 @@ class MeshView {
     uint64_t revision_ = 0;
     ImTextureData* refined_ = nullptr;
     int samples_ = 0;
+    bool tracing_ = false;
 };
 
 } // namespace loupe::window

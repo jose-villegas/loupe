@@ -31,11 +31,19 @@ compare lighting as well.
 
 ## Path trace
 
-Pause playback and turn on **Path trace** above Compare or in the
+Turn on **Path trace** above Compare or in the
 [Scene](../reference/windows/Scene.md) tab. Each view has its own switch.
-While you move, Loupe shows the fast preview. Stop to let the reference
-accumulate up to 64 samples per pixel. The counter restarts after a move,
-resize or placement change.
+The label beside it shows which renderer is active:
+
+- **GPU** uses Vulkan ray queries. During flight and playback it traces
+  one bounce at half width and height. When the view settles, it switches
+  to full resolution and two bounces.
+- **CPU** is the fallback when the device lacks ray queries or the scene
+  exceeds its limits. It shows the raster preview during movement and traces
+  in the background once the view settles.
+
+Stop moving and pause playback to accumulate up to 64 samples per pixel.
+The counter restarts after a move, resize or placement change.
 
 **Scene** beside the count means the reference uses the scene's lights,
 including lights marked for baking. **Studio** means the file has no light rig,
@@ -46,6 +54,6 @@ texture detail and direct shadows intact. It fades as samples accumulate.
 The engine's baked mesh and the source can differ in shape, material and
 brightness.
 
-Tracing loads a CPU copy of the sources and runs in the background. The first
-sample can take longer on large meshes. Switch it off to release that copy.
-No bake files, scene edits or hardware ray tracing support are required.
+The GPU reuses the loaded mesh and textures. The CPU loads its own copy.
+The first sample can take longer while Loupe prepares the scene. Switch off
+tracing to release its extra memory. Neither mode edits the scene or needs a bake.

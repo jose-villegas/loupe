@@ -797,6 +797,8 @@ Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
     ctx->Yield(*ticks - settle);
     motion_.end_eye = observed_.eye;
     motion_.end_forward = observed_.forward;
+    // KeyUp can advance several frames of a fast GPU's accumulation.
+    motion_.held_samples = fly == "Scene" ? observed_.scene_samples : observed_.compare_samples;
     ctx->KeyUp(*keys);
     if (!fly.empty()) {
         ctx->MouseUp(ImGuiMouseButton_Right);

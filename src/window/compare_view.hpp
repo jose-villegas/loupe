@@ -72,7 +72,7 @@ struct CompareView {
 
 // The optional lighting control shared by Scene and the Compare reference.
 void draw_lighting(CompareView& view, const Frames& frames);
-void draw_sample_count(const CompareView& view);
+void draw_sample_count(CompareView& view);
 
 // `read` on the GPU; none, with `why` set, when the GPU cannot hold it.
 std::optional<CompareView> open_compare(Gpu& gpu, ReferenceRead read, std::string* why);

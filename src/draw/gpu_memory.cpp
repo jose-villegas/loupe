@@ -9,12 +9,16 @@ namespace {
 
 // `needs` bytes of a type with `where`; null when there is none.
 VkDeviceMemory
-allocate(const GpuDevice& gpu, const VkMemoryRequirements& needs, VkMemoryPropertyFlags where) {
+allocate(const GpuDevice& gpu, const VkMemoryRequirements& needs, VkMemoryPropertyFlags where, bool address = false) {
     const std::optional<uint32_t> type = memory_type(gpu.physical, needs.memoryTypeBits, where);
     if (!type) {
         return VK_NULL_HANDLE;
     }
     VkMemoryAllocateInfo info = {};
+    VkMemoryAllocateFlagsInfo flags = {};
+    flags.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO;
+    flags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+    info.pNext = address ? &flags : nullptr;
     info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     info.allocationSize = needs.size;
     info.memoryTypeIndex = *type;
@@ -51,7 +55,7 @@ GpuBuffer::GpuBuffer(const GpuDevice& gpu,
     }
     VkMemoryRequirements needs = {};
     vkGetBufferMemoryRequirements(device, handle, &needs);
-    memory = allocate(gpu, needs, where);
+    memory = allocate(gpu, needs, where, (usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) != 0);
     if (memory == VK_NULL_HANDLE || vkBindBufferMemory(device, handle, memory, 0) != VK_SUCCESS) {
         vkDestroyBuffer(device, handle, nullptr);
         handle = VK_NULL_HANDLE;

@@ -11,15 +11,7 @@ namespace {
 
 bool
 same_placement(const draw::MeshPart& a, const draw::MeshPart& b) {
-    if (a.instance_id != b.instance_id || a.selected != b.selected) {
-        return false;
-    }
-    for (size_t row = 0; row < 4; ++row) {
-        if (!std::ranges::equal(a.to_world.m[row], b.to_world.m[row])) {
-            return false;
-        }
-    }
-    return true;
+    return a.instance_id == b.instance_id && a.selected == b.selected && draw::same_geometry(a, b);
 }
 
 box3f_t

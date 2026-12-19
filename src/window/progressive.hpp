@@ -22,6 +22,7 @@ struct Progressive {
     bool restart = true;
     bool loading = true;
     bool enabled = true;
+    bool gpu = false;
     ImVec2 counter;
 };
 

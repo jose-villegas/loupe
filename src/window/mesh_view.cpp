@@ -4,6 +4,7 @@
 #include <cstring>
 #include <utility>
 
+#include "draw/ray_drawing.hpp"
 #include "imgui_impl_vulkan.h"
 #include "imgui_internal.h"
 
@@ -46,6 +47,7 @@ MeshView::drawing() const {
 void
 MeshView::draw(const ViewCamera& camera) {
     samples_ = 0;
+    tracing_ = false;
     ++revision_;
     camera_ = camera;
     if (shown_ == VK_NULL_HANDLE || camera.width != width_ || camera.height != height_) {
@@ -71,7 +73,7 @@ MeshView::waiting() const {
 
 ImTextureRef
 MeshView::picture() const {
-    if (samples_ > 0) {
+    if (samples_ > 0 && refined_) {
         return refined_->GetTexRef();
     }
     return {std::bit_cast<ImTextureID>(shown_)};
@@ -106,7 +108,7 @@ MeshView::samples() const {
 
 std::vector<uint8_t>
 MeshView::read_picture() const {
-    if (samples_ == 0) {
+    if (samples_ == 0 || !refined_) {
         return drawing_->read_picture();
     }
     const auto* pixels = static_cast<const uint8_t*>(refined_->GetPixels());
@@ -121,6 +123,42 @@ MeshView::camera() const {
 uint64_t
 MeshView::revision() const {
     return revision_;
+}
+
+bool
+MeshView::supports_rays() const {
+    return gpu_.device().ray_query;
+}
+
+bool
+MeshView::trace(const project::Lighting& rig, bool moving) {
+    if (!shown_ || rig.lights.size() > draw::RayDrawing::MAX_LIGHTS || !drawing_->prepare_rays()) {
+        return false;
+    }
+    // Recorded after the raster pass (which keeps its picking attachment).
+    // Count only passes actually recorded; a skipped swapchain frame drops its callback.
+    gpu_.before_panels([this, rig, moving](VkCommandBuffer commands) {
+        drawing_->trace(commands, camera_, rig, moving ? 0 : samples_, moving);
+        samples_ = moving ? 0 : samples_ + 1;
+        tracing_ = true;
+    });
+    return true;
+}
+
+bool
+MeshView::tracing() const {
+    return tracing_;
+}
+
+void
+MeshView::stop_tracing() {
+    drawing_->drop_rays();
+    if (tracing_) {
+        // Let the view schedule one raster draw at its final layout size.
+        waiting_ = true;
+        tracing_ = false;
+        samples_ = 0;
+    }
 }
 
 } // namespace loupe::window
