@@ -17,12 +17,6 @@
 
 namespace loupe::window {
 
-// A source file as its job read it, or why it did not.
-struct SourceRead {
-    std::optional<draw::SourcePicture> picture;
-    std::string why;
-};
-
 // `file` and its images, those not beside it sought in `textures`, unpacked
 // when the GPU has no block formats. Off the window's thread.
 SourceRead read_source_picture(const std::filesystem::path& file, const std::filesystem::path& textures, bool unpack,

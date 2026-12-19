@@ -190,12 +190,8 @@ read_source_picture(
 std::optional<SourceView>
 open_source_view(Gpu& gpu, const std::filesystem::path& file, const source::ViewSettings& settings, SourceRead read,
                  std::string* why) {
-    if (!read.picture) {
-        *why = read.why;
-        return std::nullopt;
-    }
     SourceView shown;
-    shown.view = MeshView::make(gpu, std::move(*read.picture), why);
+    shown.view = MeshView::from_read(gpu, std::move(read), why);
     if (shown.view == nullptr) {
         return std::nullopt;
     }

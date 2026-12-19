@@ -122,18 +122,14 @@ read_reference(const ReferenceAsk& ask, const std::stop_token& stop) {
 
 std::optional<CompareView>
 open_compare(Gpu& gpu, ReferenceRead read, std::string* why) {
-    if (!read.picture) {
-        *why = read.why;
-        return std::nullopt;
-    }
     CompareView view;
-    view.reference = MeshView::make(gpu, std::move(*read.picture), why);
-    if (view.reference == nullptr) {
-        return std::nullopt;
-    }
     view.name = std::move(read.name);
     view.parts = std::move(read.parts);
     view.alignment = read.alignment;
+    view.reference = MeshView::from_read(gpu, std::move(read), why);
+    if (view.reference == nullptr) {
+        return std::nullopt;
+    }
     return view;
 }
 

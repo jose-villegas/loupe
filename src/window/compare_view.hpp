@@ -38,12 +38,10 @@ struct ReferencePart {
 };
 
 // The reference as its job read it, or why it did not.
-struct ReferenceRead {
+struct ReferenceRead : SourceRead {
     std::string name; // the file's, or how many sources
-    std::optional<draw::SourcePicture> picture;
     std::vector<ReferencePart> parts;
     std::optional<source::Alignment> alignment; // none for the scene's own sources, placed exactly
-    std::string why;
 };
 
 // Off the window's thread. Another version is laid over the source whose
