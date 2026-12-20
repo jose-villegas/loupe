@@ -14,8 +14,15 @@ list(REMOVE_ITEM others "${archive}" "${demos}")
 if(others)
     file(REMOVE ${others})
 endif()
-execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${archive}"
-                COMMAND_ERROR_IS_FATAL ANY)
+# Remove this backport when the pin includes autana #1853. Other checkouts
+# (including the nightly) keep their own exporter and FFmpeg version.
+if(commit STREQUAL "6981b0bc1")
+    execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/export_6981b0bc1.py" "${AUTANA_DIR}" "${archive}"
+                    COMMAND_ERROR_IS_FATAL ANY)
+else()
+    execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${archive}"
+                    COMMAND_ERROR_IS_FATAL ANY)
+endif()
 # Read the git blobs so an LFS checkout and a pointer checkout ship identical demos.
 execute_process(COMMAND "${GIT}" -C "${AUTANA_DIR}" -c filter.lfs.smudge= -c filter.lfs.process=
                         -c filter.lfs.required=false -c core.autocrlf=false -c core.eol=lf
