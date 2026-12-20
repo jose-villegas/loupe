@@ -511,6 +511,7 @@ graph TB
     LoupeLoupeC_window.M_compare_view@{ shape: rectangle, label: "compare_view" }
     LoupeLoupeC_window.M_editor@{ shape: rectangle, label: "editor" }
     LoupeLoupeC_window.M_icons@{ shape: rectangle, label: "icons" }
+    LoupeLoupeC_window.M_shot@{ shape: rectangle, label: "shot" }
     LoupeLoupeC_window.M_view_flight@{ shape: rectangle, label: "view_flight" }
     LoupeLoupeC_window.M_path_editor@{ shape: rectangle, label: "path_editor" }
     LoupeLoupeC_window.M_timeline_editor@{ shape: rectangle, label: "timeline_editor" }
@@ -557,6 +558,7 @@ graph TB
   LoupeLoupeC_window.M_mesh_view -.-> LoupeLoupeC_window.M_gpu
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_icons
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_key_colours
+  LoupeLoupeC_window.M_shot -.-> LoupeLoupeC_window.M_mesh_view
   LoupeLoupeC_window.M_view_flight -.-> LoupeLoupeC_window.M_mesh_view
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_observed
   LoupeLoupeC_window.M_view_flight -.-> LoupeLoupeC_window.M_observer
@@ -568,6 +570,7 @@ graph TB
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_scene_view
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_source_view
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_spinner
+  LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_shot
   LoupeLoupeC_window.M_source_view -.-> LoupeLoupeC_window.M_view_flight
   LoupeLoupeC_window.M_board_link -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_demo_project -.-> LoupeLoupeC_src

@@ -888,6 +888,9 @@ LoupeLoupeC_window: {
   M_icons: {
     label: "icons"
   }
+  M_shot: {
+    label: "shot"
+  }
   M_view_flight: {
     label: "view_flight"
   }
@@ -979,6 +982,7 @@ LoupeLoupeC_window.M_panels -> LoupeLoupeC_window.M_frame_texture
 LoupeLoupeC_window.M_mesh_view -> LoupeLoupeC_window.M_gpu
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_icons
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_key_colours
+LoupeLoupeC_window.M_shot -> LoupeLoupeC_window.M_mesh_view
 LoupeLoupeC_window.M_view_flight -> LoupeLoupeC_window.M_mesh_view
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_observed
 LoupeLoupeC_window.M_view_flight -> LoupeLoupeC_window.M_observer
@@ -990,6 +994,7 @@ LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_scene_view
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_source_view
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_spinner
+LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_shot
 LoupeLoupeC_window.M_source_view -> LoupeLoupeC_window.M_view_flight
 LoupeLoupeC_window.M_board_link -> LoupeLoupeC_src
 LoupeLoupeC_window.M_demo_project -> LoupeLoupeC_src
