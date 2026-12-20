@@ -16,8 +16,12 @@ Where a copy of autana's demo scenes goes, and what makes it. The start panel's
 
 A folder holding other files is refused, with the reason, and left as it is.
 
-After opening the project, choose **Capybara in Sponza** in the Viewport
-to [edit the walk in Timeline and Curves](../../editor/Timeline.md), or
-choose **Sponza** or **Bistro** to explore the camera paths.
+After opening the project, choose a scene in the Viewport.
+
+| Control | Does |
+|---|---|
+| Capybara in Sponza | opens a six-second walk to [edit in Timeline and Curves](../../editor/Timeline.md) |
+| Sponza | opens the atrium with its camera paths |
+| Bistro | opens the street scene with its camera path |
 
 See also: [The demo project](../../editor/Projects.md#the-demo-project).
