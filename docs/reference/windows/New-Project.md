@@ -15,7 +15,8 @@ Names a project and makes it. **New Project...** on the
 
 A folder that holds a project already is refused and left as it is. One that
 holds only assets becomes a project with them in it; when there is a scene
-among them, no `main.scene.toml` is added.
+among them, no `main.scene.toml` is added. While the open scene has changes not
+saved, Create makes nothing and says so.
 
 The first scene holds a camera and no mesh: the [Outliner](Outliner.md) lists
 the camera, and the Viewport says the scene is empty. Drag a mesh from the Project

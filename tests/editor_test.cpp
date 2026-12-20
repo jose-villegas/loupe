@@ -296,9 +296,34 @@ closing_a_scene_keeps_the_projects_edits() {
     return ok;
 }
 
+// The Project panel's dialog waits for the open scene: it is not renamed or
+// deleted, and a new one does not close it over changes not saved.
+bool
+the_open_scene_holds_the_dialog() {
+    using loupe::window::FileTask;
+    const loupe::window::OpenScene saved = {.file = "/p/levels/first.scene.toml", .unsaved = false};
+    const loupe::window::OpenScene moved = {.file = saved.file, .unsaved = true};
+    const auto held = [](FileTask task, const char* target, const loupe::window::OpenScene& open) {
+        loupe::window::ProjectMenu menu;
+        menu.task = task;
+        menu.target = target;
+        return !loupe::window::held_by_open(menu, open).empty();
+    };
+    bool ok = check(held(FileTask::NewScene, "/p", moved) && !held(FileTask::NewScene, "/p", saved),
+                    "a new scene waits for the open one's changes");
+    ok &= check(!held(FileTask::NewFolder, "/p/levels", moved), "a new folder closes nothing");
+    ok &=
+        check(held(FileTask::Rename, "/p/levels", saved) && held(FileTask::Delete, "/p/levels/first.scene.toml", saved),
+              "the open scene and its folder stay");
+    ok &= check(!held(FileTask::Delete, "/p/level", saved) && !held(FileTask::Delete, "/p/levels", {}),
+                "a folder beside it does not, nor any with none open");
+    return ok;
+}
+
 int
 main() {
     bool ok = undo_is_one_stack();
+    ok &= the_open_scene_holds_the_dialog();
     ok &= closing_a_scene_keeps_the_projects_edits();
     ok &= what_autana_locks_stays();
     ok &= placement_round_trips();

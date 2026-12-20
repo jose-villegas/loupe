@@ -14,7 +14,7 @@ over the Project panel.
 |---|---|---|
 | Duplicate | an object's right-click menu | adds a copy right after it, with the same parent, its name numbered |
 | Rename... | the same | asks for another name ([Rename object](Rename-Object.md)) |
-| Delete | the same | takes it out, with every object under it. One a director binds, and a scene's last object, stay, and the panel says why |
+| Delete | the same | takes it out, with every object under it. One that a director, a track or a constraint names stays, as does a scene's last object, and the panel says why |
 | Add Camera | the menu below the rows | adds a camera at the scene's origin |
 | Add Light | the same | adds a directional light; greyed until a baked or skinned mesh is in the scene, as autana refuses a light no mesh reads |
 
@@ -25,7 +25,9 @@ needs its `.mtl` beside it, and faces that name a material. The import runs on
 [Python](../../start/Download.md) with `numpy`, `scipy` and `pillow`.
 
 Each of these is written to the scene's file at once, after any moves not saved
-yet, and the scene opens again. Undo takes it back, one change at a time.
+yet, and the scene opens again. Undo takes it back, one change at a time; moves
+saved this way are one change of their own. A file edited in another program
+since is left as it is, and the panel says so.
 
 The selection is the window's one selection: an object picked here or in the
 Viewport takes it from a file picked in the Project panel, and Escape clears

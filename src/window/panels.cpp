@@ -220,7 +220,7 @@ struct EditKeys {
 
 // The menus' chords this tick, none while a text field has the keys, whose
 // Ctrl+Z is its own: the Console and Packages toggle at once; Undo and Redo,
-// with the Edit menu shown, are returned.
+// with the Edit menu shown and no dialog or menu open over it, are returned.
 EditKeys
 read_shortcuts(const EditMenu& edit, WindowMenu& windows) {
     if (ImGui::GetIO().WantTextInput) {
@@ -232,7 +232,7 @@ read_shortcuts(const EditMenu& edit, WindowMenu& windows) {
     if (ImGui::Shortcut(PACKAGES_KEYS, ImGuiInputFlags_RouteGlobal)) {
         windows.packages = !windows.packages;
     }
-    if (!edit.shown) {
+    if (!edit.shown || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
         return {};
     }
     return {.undo = ImGui::Shortcut(UNDO_KEYS, ImGuiInputFlags_RouteGlobal),

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "editor/file_edit.hpp"
 #include "editor/placement.hpp"
 #include "engine/engine_frame.hpp"
 #include "log/log.hpp"
@@ -285,17 +286,14 @@ edit_keys(Editor& editor, bool letters) {
     return ask;
 }
 
-void
+bool
 undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo) {
     if (editor != nullptr && dragging(*editor)) {
-        return;
+        return false;
     }
-    if (undo) {
-        (void)work.undo();
-    }
-    if (redo) {
-        (void)work.redo();
-    }
+    const bool undone = undo && work.undo();
+    const bool redone = redo && work.redo();
+    return undone || redone;
 }
 
 void
@@ -308,12 +306,20 @@ apply(Editor& editor, const EditAsk& ask) {
     editor.checking.stop();
     std::string why;
     const std::filesystem::path folder = editor.scratch->path();
+    const std::filesystem::path& toml = editor.work.docs.scene.toml;
+    const std::string before = read_text(toml);
     if (!editor::save_scene(editor.work.docs.scene, folder, &why)) {
         editor.status = "Not saved: " + why;
         log::error(editor.status);
         return;
     }
-    editor.status = "Saved " + utf8(editor.work.docs.scene.toml.filename());
+    const std::string after = read_text(toml);
+    if (!ask.as_step) {
+        editor.work.edits.saved(toml, before, after);
+    } else if (after != before) {
+        editor.work.push(std::make_unique<editor::SetFileText>(toml, before, after));
+    }
+    editor.status = "Saved " + utf8(toml.filename());
     if (!editor::save_each(editor.work.docs.paths, editor::save_path, folder, &why)) {
         // The scene is written: its bake check runs, and the paths left unsaved say why.
         editor.status += "; a camera path not saved: " + why;
@@ -324,9 +330,7 @@ apply(Editor& editor, const EditAsk& ask) {
         log::error(editor.status);
     }
     editor.checked.reset();
-    editor.checking.start([toml = editor.work.docs.scene.toml, folder](const std::stop_token& stop) {
-        return editor::rebuild(toml, folder, stop);
-    });
+    editor.checking.start([toml, folder](const std::stop_token& stop) { return editor::rebuild(toml, folder, stop); });
 }
 
 void

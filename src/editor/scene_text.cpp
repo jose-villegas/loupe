@@ -1,7 +1,9 @@
 #include "editor/scene_text.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
+#include <map>
 #include <set>
 #include <toml++/toml.hpp>
 #include <utility>
@@ -16,12 +18,18 @@ namespace {
 constexpr std::string_view OBJECTS = "objects";
 constexpr std::string_view NAME = "name";
 constexpr std::string_view PARENT = "parent";
+// The components that follow other objects, by the target of each of their sources.
+constexpr std::array<std::string_view, 2> CONSTRAINTS = {"position_constraint", "aim_constraint"};
+
+// The line, from 0, of each table's header, to the object it is in; null for a table of the scene's own.
+using Headers = std::map<size_t, const toml::table*>;
 
 // A scene's text by line, each with its end, and as parsed.
 struct Scene {
     std::vector<std::string> lines;
     toml::table table;
     const toml::array* objects = nullptr;
+    Headers headers;
 };
 
 // Lines [first, last) of a scene.
@@ -55,6 +63,50 @@ line_end(const std::string& text) {
     return text.find("\r\n") == std::string::npos ? "\n" : "\r\n";
 }
 
+// Adds the headers of `node` and of the tables in it, all in `owner`.
+void
+add_headers(const toml::node& node, const toml::table* owner, Headers& headers) {
+    if (const toml::array* array = node.as_array()) {
+        for (const toml::node& each : *array) {
+            add_headers(each, owner, headers);
+        }
+    } else if (const toml::table* table = node.as_table(); table != nullptr && !table->is_inline()) {
+        headers.emplace(table->source().begin.line - 1, owner);
+        for (const auto& [key, value] : *table) {
+            add_headers(value, owner, headers);
+        }
+    }
+}
+
+Headers
+headers_of(const Scene& scene) {
+    Headers headers;
+    for (const auto& [key, node] : scene.table) {
+        if (&node != scene.objects) {
+            add_headers(node, nullptr, headers);
+        }
+    }
+    for (const toml::node& object : *scene.objects) {
+        add_headers(object, object.as_table(), headers);
+    }
+    return headers;
+}
+
+// Why an object's lines are not one block: a table of it comes after another's. Empty when all are.
+std::string
+apart(const Headers& headers) {
+    std::set<const toml::table*> seen;
+    const toml::table* last = nullptr;
+    for (const auto& [line, owner] : headers) {
+        if (owner != nullptr && owner != last && !seen.insert(owner).second) {
+            return std::format("line {}: a table of {} is apart from its others: put it with them", line + 1,
+                               (*owner)[NAME].value_or(std::string()));
+        }
+        last = owner;
+    }
+    return "";
+}
+
 std::optional<Scene>
 parsed(const std::string& text, std::string* why) {
     toml::parse_result result = toml::parse(text);
@@ -62,13 +114,23 @@ parsed(const std::string& text, std::string* why) {
         *why = std::format("line {}: {}", result.error().source().begin.line, result.error().description());
         return std::nullopt;
     }
-    Scene scene{.lines = split(text), .table = std::move(result).table()};
+    Scene scene{.lines = split(text), .table = std::move(result).table(), .objects = nullptr, .headers = {}};
     scene.objects = scene.table[OBJECTS].as_array();
     const bool tables = scene.objects != nullptr && std::ranges::all_of(*scene.objects, [](const toml::node& node) {
                             return node.is_table() && !node.as_table()->is_inline();
                         });
     if (!tables) {
         *why = "its objects are not [[objects]] tables";
+        return std::nullopt;
+    }
+    if (!std::ranges::all_of(*scene.objects,
+                             [](const toml::node& node) { return (*node.as_table())[NAME].is_string(); })) {
+        *why = "an object of it has no name";
+        return std::nullopt;
+    }
+    scene.headers = headers_of(scene);
+    if (std::string split_up = apart(scene.headers); !split_up.empty()) {
+        *why = std::move(split_up);
         return std::nullopt;
     }
     return scene;
@@ -140,28 +202,14 @@ begins(const Scene& scene, size_t header) {
     return first == 0 ? header : first;
 }
 
-// Adds the lines, from 0, of the headers of `node`, a value at the scene's top.
-void
-add_headers(const toml::node& node, std::set<size_t>& headers) {
-    if (const toml::array* array = node.as_array(); array != nullptr && array->is_array_of_tables()) {
-        for (const toml::node& each : *array) {
-            headers.insert(each.source().begin.line - 1);
-        }
-    } else if (node.is_table()) {
-        headers.insert(node.source().begin.line - 1);
-    }
-}
-
-// `object`'s lines: its comment, its header and all up to the next table's.
+// `object`'s lines: its comment, its header and all up to the next table that is not its own.
 Span
 span_of(const Scene& scene, const toml::table& object) {
-    std::set<size_t> headers;
-    for (const auto& [key, node] : scene.table) {
-        add_headers(node, headers);
-    }
     const size_t header = object.source().begin.line - 1;
-    const auto next = headers.upper_bound(header);
-    return {.first = begins(scene, header), .last = next == headers.end() ? scene.lines.size() : begins(scene, *next)};
+    const auto next = std::find_if(scene.headers.upper_bound(header), scene.headers.end(),
+                                   [&object](const auto& each) { return each.second != &object; });
+    return {.first = begins(scene, header),
+            .last = next == scene.headers.end() ? scene.lines.size() : begins(scene, next->first)};
 }
 
 // The byte `column`, counted from 1 in characters, is at in `line`.
@@ -187,10 +235,32 @@ write_over(std::vector<std::string>& lines, const toml::node& value, const std::
     line.replace(first, byte_at(line, at.end.column) - first, std::format("\"{}\"", to));
 }
 
-// The roles of `object`'s director, by name, to the objects they bind; null without one.
-const toml::table*
-bound(const toml::table& object) {
-    return object["director"]["bind"].as_table();
+// A string of an object that names another, and what the object does with it.
+struct Naming {
+    const toml::node* value;
+    std::string_view does;
+};
+
+// Every string of `object` that names another but its parent: the objects its
+// director binds, and those its constraints follow.
+std::vector<Naming>
+names_others(const toml::table& object) {
+    std::vector<Naming> found;
+    if (const toml::table* bind = object["director"]["bind"].as_table()) {
+        for (const auto& [role, target] : *bind) {
+            found.push_back({.value = &target, .does = "binds"});
+        }
+    }
+    for (const std::string_view constraint : CONSTRAINTS) {
+        const auto held = object[constraint];
+        const toml::array* sources = held["sources"].as_array();
+        for (size_t i = 0; sources != nullptr && i < sources->size(); i++) {
+            found.push_back({.value = (*sources)[i].at_path("target").node(), .does = "follows"});
+        }
+        found.push_back({.value = held["world_up_object"].node(), .does = "follows"});
+    }
+    std::erase_if(found, [](const Naming& each) { return each.value == nullptr; });
+    return found;
 }
 
 // `name` and every object under it.
@@ -209,19 +279,18 @@ family(const Scene& scene, const std::string& name) {
     return found;
 }
 
-// The director outside `leaving` that binds one of them, and which; empty for none.
+// The object outside `leaving` that names one of them, and which; empty for none.
 std::string
-binder(const Scene& scene, const std::set<std::string>& leaving) {
+still_named(const Scene& scene, const std::set<std::string>& leaving) {
     for (const toml::node& node : *scene.objects) {
         const toml::table& object = *node.as_table();
         const std::string name = object[NAME].value_or(std::string());
-        const toml::table* bind = leaving.contains(name) ? nullptr : bound(object);
-        if (bind == nullptr) {
+        if (leaving.contains(name)) {
             continue;
         }
-        for (const auto& [role, target] : *bind) {
-            if (const std::string held = target.value_or(std::string()); leaving.contains(held)) {
-                return std::format("the director {} binds {}", name, held);
+        for (const Naming& each : names_others(object)) {
+            if (const std::string held = each.value->value_or(std::string()); leaving.contains(held)) {
+                return std::format("{} {} {}", name, each.does, held);
             }
         }
     }
@@ -280,7 +349,7 @@ without_object(const std::string& text, const std::string& name, std::string* wh
         return std::nullopt;
     }
     const std::set<std::string> leaving = family(*scene, name);
-    if (*why = binder(*scene, leaving); !why->empty()) {
+    if (*why = still_named(*scene, leaving); !why->empty()) {
         return std::nullopt;
     }
     if (leaving.size() == scene->objects->size()) {
@@ -349,10 +418,8 @@ with_renamed(const std::string& text, const std::string& name, const std::string
     };
     for (const toml::node& node : *scene->objects) {
         add(node.as_table()->get(PARENT));
-        if (const toml::table* bind = bound(*node.as_table())) {
-            for (const auto& [role, target] : *bind) {
-                add(&target);
-            }
+        for (const Naming& each : names_others(*node.as_table())) {
+            add(each.value);
         }
     }
     const auto place = [](const toml::node* node) {

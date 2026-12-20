@@ -9,13 +9,15 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "project/project.hpp"
 
 namespace loupe::window {
 
-// The longest name the dialog's field holds, in UTF-8 bytes.
-constexpr size_t FILE_NAME_SIZE = 128;
+// The longest name the dialog's field holds, in UTF-8 bytes: the 255 characters
+// a file's name may have, each of up to three bytes, and the end.
+constexpr size_t FILE_NAME_SIZE = 766;
 
 enum class FileTask : uint8_t { NewScene, NewFolder, Rename, Delete };
 
@@ -31,6 +33,12 @@ struct ProjectMenu {
     std::string why; // why its last try failed
 };
 
+// The scene file the window shows or is opening, empty for none, and whether it has changes not saved.
+struct OpenScene {
+    std::filesystem::path file;
+    bool unsaved = false;
+};
+
 // What the dialog did this tick: whether it changed a file, the scene it made,
 // to be opened, and where its target went by a rename.
 struct FileTaskDone {
@@ -44,7 +52,13 @@ void folder_menu(ProjectMenu& menu, const std::filesystem::path& folder, bool ro
 void background_menu(ProjectMenu& menu, const std::filesystem::path& root);
 // The last item's menu, as `asset`'s row; whether Open was picked.
 bool file_menu(ProjectMenu& menu, const project::Asset& asset);
-// The dialog while it is open. `open_scene`, empty for none, and the folders it is in are not renamed or deleted.
-FileTaskDone draw_file_dialog(ProjectMenu& menu, const std::filesystem::path& open_scene);
+// Why `open`, with changes not saved, is not closed for another file.
+std::string unsaved_refused(const std::filesystem::path& open);
+// Why the dialog's task waits for `open`; empty when it can be done: the open
+// scene and the folders it is in are not renamed or deleted, and a new scene,
+// which opens, does not close one with changes not saved.
+std::string held_by_open(const ProjectMenu& menu, const OpenScene& open);
+// The dialog while it is open, over the project's `assets`.
+FileTaskDone draw_file_dialog(ProjectMenu& menu, const std::vector<project::Asset>& assets, const OpenScene& open);
 
 } // namespace loupe::window

@@ -77,7 +77,7 @@ void open_view(ProjectView& view, project::Project opened);
 // Scans again when the watch heard changes, dropping a selection that went;
 // true when it did.
 bool refresh(ProjectView& view);
-// The panel's contents, inside its window. `open_scene` is the scene file the window shows, empty for none.
-ProjectAsk draw_project(ProjectView& view, const std::filesystem::path& open_scene);
+// The panel's contents, inside its window. `open_scene` is the scene the window shows.
+ProjectAsk draw_project(ProjectView& view, const OpenScene& open_scene);
 
 } // namespace loupe::window

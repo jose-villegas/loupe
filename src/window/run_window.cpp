@@ -742,9 +742,9 @@ end_frame(window::Gpu& gpu, std::optional<window::Picture>* picture) {
 }
 
 // The Project panel over `view`: an asset picked takes the selection from
-// `editor`'s object; the asset asked to open, if any. `open_scene` is the scene file shown.
+// `editor`'s object; the asset asked to open, if any. `open_scene` is the scene shown.
 std::optional<std::filesystem::path>
-draw_project_panel(window::ProjectView& view, window::Editor* editor, const std::filesystem::path& open_scene) {
+draw_project_panel(window::ProjectView& view, window::Editor* editor, const window::OpenScene& open_scene) {
     window::ProjectAsk ask;
     if (ImGui::Begin(window::PROJECT.title.data())) {
         ask = window::draw_project(view, open_scene);
@@ -875,6 +875,31 @@ changed_scene(const SceneText& scene, const window::ObjectAsk& ask, const std::v
     return editor::with_object(text, project::mesh_object(name, *import, scene.file.parent_path()), why);
 }
 
+// Whether `refused` is about `file`, empty for none: a refusal begins with the file it names.
+bool
+is_about(const Refusal& refused, const std::filesystem::path& file) {
+    return !file.empty() && refused.why.starts_with(utf8(file));
+}
+
+// Why `ask` cannot take its object's name from the scene: a track of one of
+// `timelines` moves it, or one under it, by that name below a role's object.
+// Empty when none does.
+std::string
+timeline_naming(const std::map<std::string, editor::Timeline>& timelines, const window::ObjectAsk& ask) {
+    if (ask.task != window::ObjectTask::Rename && ask.task != window::ObjectTask::Delete) {
+        return "";
+    }
+    for (const auto& [director, timeline] : timelines) {
+        for (const editor::Track& track : timeline.tracks) {
+            if (("/" + track.path + "/").find("/" + ask.object + "/") != std::string::npos) {
+                return std::format("{} moves {} by its name, in {}", director, ask.object,
+                                   utf8(timeline.keys_toml.filename()));
+            }
+        }
+    }
+    return "";
+}
+
 // The window's state between ticks: the open project and its scene, a live
 // board, or the start panel's.
 class Window {
@@ -982,6 +1007,8 @@ class Window {
     void follow_empty();
     // The scene file the window shows; empty for none, as over a live view.
     std::filesystem::path open_scene_file() const;
+    // What the open scene was opened with; none with none open.
+    std::optional<Options> opened_options() const;
     // Puts the folder the dialog's Browse... picked in its field.
     void pick_demo_folder(const std::filesystem::path& picked);
     // Makes `opened` the open one, its roots scanned and watched, and its checkout the tools'.
@@ -1097,7 +1124,6 @@ class Window {
     window::DemoProject demos_;
     window::NewProject new_project_;
     window::OutlinerMenu outliner_;
-    std::optional<Options> changed_; // the scene the Outliner last changed, which an undo opens again
     // Before shown_: the open scene's editor holds references into the project's work.
     std::optional<window::ProjectView> project_;
     std::optional<Shown> shown_;
@@ -1374,6 +1400,10 @@ Window::follow_new_project(bool ask) {
 
 void
 Window::make_project() {
+    if (scene_unsaved()) { // it closes with its project
+        new_project_.why = window::unsaved_refused(open_scene_file());
+        return;
+    }
     const std::filesystem::path folder = window::new_project_folder(new_project_);
     const std::optional<std::filesystem::path> file =
         project::create_project(folder, new_project_.name.data(), &new_project_.why);
@@ -1405,7 +1435,7 @@ Window::save_moves() {
     if (!shown_ || !shown_->editor || !window::unsaved(*shown_->editor)) {
         return true;
     }
-    window::apply(*shown_->editor, {.save = true});
+    window::apply(*shown_->editor, {.save = true, .as_step = true});
     if (window::unsaved(*shown_->editor)) {
         outliner_.why = shown_->editor->status;
         return false;
@@ -1416,16 +1446,18 @@ Window::save_moves() {
 void
 Window::follow_outliner() {
     const std::optional<window::ObjectAsk> ask = std::exchange(outliner_.asked, std::nullopt);
-    std::optional<Options> opened;
-    if (empty_) {
-        opened = empty_->options;
-    } else if (shown_) {
-        opened = shown_->source;
-    }
+    const std::optional<Options> opened = opened_options();
     if (!ask || !project_ || !opened) {
         return;
     }
     outliner_.why.clear();
+    if (packages_.refreshing) { // the scene could not be opened again
+        outliner_.why = "Packages is refreshing: change the scene once that is done";
+        return;
+    }
+    if (outliner_.why = timeline_naming(project_->work.docs.timelines, *ask); !outliner_.why.empty()) {
+        return;
+    }
     // The file is changed as it stands: moves not saved yet are saved into it first.
     if (!save_moves() || !project_) {
         return;
@@ -1433,12 +1465,11 @@ Window::follow_outliner() {
     const std::string before = read_text(opened->scene);
     std::optional<std::string> after =
         changed_scene({.file = opened->scene, .text = before}, *ask, project_->assets, &outliner_.why);
-    if (!after) {
+    if (!after || !editor::write_text(opened->scene, *after, &outliner_.why)) {
         log::error(outliner_.why);
         return;
     }
     outliner_.renamed = ask->task == window::ObjectTask::Rename;
-    changed_ = opened;
     push_edit(std::make_unique<editor::SetFileText>(opened->scene, before, std::move(*after)));
     open_scene(*opened);
 }
@@ -1472,6 +1503,14 @@ Window::follow_files() {
     if (project_ && window::refresh(*project_)) {
         follow_empty();
     }
+}
+
+std::optional<Options>
+Window::opened_options() const {
+    if (empty_) {
+        return empty_->options;
+    }
+    return shown_ ? shown_->source : std::nullopt;
 }
 
 std::filesystem::path
@@ -1616,6 +1655,9 @@ Window::draw_refusal() {
         return;
     }
     window::hint(refusal_.why.c_str());
+    if (project_ && is_about(refusal_, project_->work.edits.undo_file())) {
+        window::hint("Edit > Undo takes back the last change to it");
+    }
     if (refusal_.files && (demos_.opened ? ImGui::Button("Open a fresh copy") : ImGui::Button("Open demo project"))) {
         ask_demos();
     }
@@ -1632,7 +1674,9 @@ Window::draw_refusal() {
 
 void
 Window::draw_assets(window::ProjectView& view, window::Editor* editor, const std::string& object_before) {
-    if (auto asset = draw_project_panel(view, editor, open_scene_file())) {
+    const window::OpenScene open = {.file = opening_ ? opening_->options.scene : open_scene_file(),
+                                    .unsaved = scene_unsaved()};
+    if (auto asset = draw_project_panel(view, editor, open)) {
         open_asset_ = std::move(asset);
     }
     // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset,
@@ -1751,13 +1795,29 @@ Window::undo_redo(const window::EditMenu& menu) {
         return;
     }
     const std::filesystem::path before = project_->work.docs.project.autana;
-    const std::optional<Options> scene = changed_;
-    const std::string text = scene ? read_text(scene->scene) : std::string();
-    window::undo_redo(project_->work, shown_ && shown_->editor ? &*shown_->editor : nullptr, menu.undo, menu.redo);
+    const editor::EditStack& edits = project_->work.edits;
+    const std::filesystem::path file = menu.undo ? edits.undo_file() : edits.redo_file();
+    const std::string text = file.empty() ? std::string() : read_text(file);
+    const bool did = window::undo_redo(project_->work, shown_ && shown_->editor ? &*shown_->editor : nullptr, menu.undo,
+                                       menu.redo && !menu.undo);
     follow_checkout(before);
-    if (scene && read_text(scene->scene) != text) {
-        open_scene(*scene);
+    if (!did || file.empty()) {
+        return;
     }
+    outliner_.why.clear();
+    if (read_text(file) == text) {
+        outliner_.why =
+            std::format("{} is as it was: it was changed elsewhere, or cannot be written", utf8(file.filename()));
+        return;
+    }
+    // Its scene, whichever is open: what the step changed is what is shown.
+    Options scene = opened_options().value_or(Options{});
+    if (scene.scene != file) {
+        scene = {};
+        scene.scene = file;
+        scene.checkpoint_mb = checkpoint_mb_;
+    }
+    open_scene(scene);
 }
 
 void
@@ -2082,6 +2142,7 @@ Window::close() {
             project_->work.edits.drop_scene();
             project_->work.docs.scene = {};
             project_->work.docs.paths.clear();
+            project_->work.docs.timelines.clear();
         }
         gpu_.set_title(TITLE);
     }
@@ -2092,7 +2153,6 @@ Window::close_project() {
     close();
     stop_opening();
     reopen_.reset();
-    changed_.reset();
     outliner_ = {};
     demos_.opened.reset();
     if (project_) {

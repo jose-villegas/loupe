@@ -53,6 +53,13 @@ const std::string DIRECTOR = "[[objects]]\n"
                              "[objects.director]\n"
                              "bind = { \"h\xC3\xA9ro\" = \"dog\", eye = \"yard\" }\n"
                              "\n";
+const std::string WATCHER = "[[objects]]\n"
+                            "name = \"watcher\"\n"
+                            "[objects.aim_constraint]\n"
+                            "world_up_object = \"yard\"\n"
+                            "[[objects.aim_constraint.sources]]\n"
+                            "target = \"dog\"\n"
+                            "\n";
 const std::string SKY = "# Its light\n"
                         "[ambient]\n"
                         "intensity = 1.0\n";
@@ -91,8 +98,21 @@ removed() {
     std::string why;
     is(without_object(YARD + DOG + COLLAR + SKY, "collar", &why), YARD + DOG + SKY, "one taken out", why);
     is(without_object(YARD + DOG + COLLAR + SKY, "dog", &why), YARD + SKY, "one taken out with those under it", why);
-    refused(without_object(YARD + DOG + DIRECTOR, "dog", &why), "one a director binds", "the director cut binds dog",
+    refused(without_object(YARD + DOG + DIRECTOR, "dog", &why), "one a director binds", "cut binds dog", why);
+    refused(without_object(YARD + DOG + WATCHER, "dog", &why), "one a constraint follows", "watcher follows dog", why);
+    refused(without_object(YARD + DOG + WATCHER, "yard", &why), "one a constraint turns by", "watcher follows", why);
+    is(without_object(YARD + DOG + WATCHER + SKY, "watcher", &why), YARD + DOG + SKY, "its own tables go with it", why);
+    const std::string bake = "[bake]\nsamples = 4\n\n";
+    const std::string more = "[bake.ao]\nrays = 8\n";
+    is(without_object(bake + YARD + DOG + more, "dog", &why), bake + YARD + more,
+       "a table of the scene's after the object, begun above it, stays", why);
+    const std::string late = "[objects.camera]\nnear_z = 0.1\n";
+    refused(without_object(YARD + DOG + SKY + late, "dog", &why), "one with a table after another's", "dog is apart",
             why);
+    refused(with_object(YARD + DOG + SKY + late, {"[[objects]]", "name = \"cat\""}, &why),
+            "one added before a table of the last", "dog is apart", why);
+    refused(without_object(YARD + DOG + "[[objects]]\nparent = \"dog\"\n", "dog", &why), "one over a nameless",
+            "has no name", why);
     refused(without_object(YARD + DOG, "yard", &why), "the last of a scene", "keeps one object", why);
     refused(without_object(YARD + DOG, "cat", &why), "one not there", "no object cat", why);
 }
@@ -119,6 +139,16 @@ renamed() {
     }
     is(with_renamed(YARD + DOG + COLLAR + DIRECTOR, "dog", "hound", &why), after,
        "renamed in its object, its child and its director, its mesh left alone", why);
+    std::string watcher = WATCHER;
+    watcher.replace(watcher.find("\"dog\""), 5, "\"hound\"");
+    std::string hound = DOG;
+    hound.replace(hound.find("\"dog\""), 5, "\"hound\"");
+    is(with_renamed(YARD + DOG + WATCHER, "dog", "hound", &why), YARD + hound + watcher,
+       "renamed in a constraint's sources", why);
+    watcher = WATCHER;
+    watcher.replace(watcher.find("\"yard\""), 6, "\"lawn\"");
+    is(with_renamed("[[objects]]\nname = \"yard\"\n" + WATCHER, "yard", "lawn", &why),
+       "[[objects]]\nname = \"lawn\"\n" + watcher, "renamed where a constraint turns by it", why);
     refused(with_renamed(YARD + DOG, "dog", "yard", &why), "a name taken", "has a yard already", why);
     refused(with_renamed(YARD + DOG, "dog", "two words", &why), "a name autana refuses", "cannot name an object", why);
 }

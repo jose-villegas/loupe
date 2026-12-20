@@ -15,7 +15,9 @@ namespace loupe::editor {
 bool write_text(const std::filesystem::path& file, const std::string& text, std::string* why);
 
 // Sets `file`'s text from `before` to `after`. A file that holds neither, as
-// after an edit in another program, is left as it is, and said in the log.
+// after an edit in another program, is left as it is, and said in the log. A
+// save of the scene it holds moves `after` along, as that save's own edits are
+// undone before this one.
 class SetFileText final : public Edit {
   public:
     SetFileText(std::filesystem::path file, std::string before, std::string after);
@@ -27,6 +29,13 @@ class SetFileText final : public Edit {
     on_scene() const override {
         return false;
     }
+
+    std::filesystem::path
+    file() const override {
+        return file_;
+    }
+
+    void saved(const std::string& from, const std::string& to) override;
 
   private:
     void set(const std::string& from, const std::string& to) const;

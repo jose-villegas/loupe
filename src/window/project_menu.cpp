@@ -74,16 +74,6 @@ names_of(const std::vector<fs::path>& files) {
     return out;
 }
 
-// Whether `file` is `target`, or under it.
-bool
-within(const fs::path& target, const fs::path& file) {
-    if (file.empty()) {
-        return false;
-    }
-    const fs::path relative = file.lexically_normal().lexically_relative(target.lexically_normal());
-    return !relative.empty() && *relative.begin() != "..";
-}
-
 // What the dialog says it will do, above its field.
 std::string
 says(const ProjectMenu& menu) {
@@ -125,16 +115,34 @@ run(ProjectMenu& menu, FileTaskDone& done) {
     return false;
 }
 
-// Why the task cannot be done to the open scene; empty when it can.
-std::string
-held_by_open(const ProjectMenu& menu, const fs::path& open_scene) {
-    const bool changes = menu.task == FileTask::Rename || menu.task == FileTask::Delete;
-    return changes && within(menu.target, open_scene)
-               ? std::format("{} is open: open another scene first", utf8(open_scene.filename()))
-               : std::string();
+// Opens the dialog when `menu` asks for it, with what names the file or folder it is to rename or delete.
+void
+open_asked(ProjectMenu& menu, const std::vector<project::Asset>& assets) {
+    if (!std::exchange(menu.ask, false)) {
+        return;
+    }
+    if (menu.task == FileTask::Rename || menu.task == FileTask::Delete) {
+        menu.named_by = names_of(project::users(assets, menu.target));
+    }
+    ImGui::OpenPopup(PROJECT_FILES.title.data());
 }
 
 } // namespace
+
+std::string
+unsaved_refused(const fs::path& open) {
+    return std::format("{} has changes not saved: save or undo them first", utf8(open.filename()));
+}
+
+std::string
+held_by_open(const ProjectMenu& menu, const OpenScene& open) {
+    if (menu.task == FileTask::NewScene) {
+        return open.unsaved ? unsaved_refused(open.file) : std::string();
+    }
+    return menu.task != FileTask::NewFolder && project::within(menu.target, open.file)
+               ? std::format("{} is open: open another scene first", utf8(open.file.filename()))
+               : std::string();
+}
 
 void
 folder_menu(ProjectMenu& menu, const fs::path& folder, bool root) {
@@ -163,11 +171,9 @@ file_menu(ProjectMenu& menu, const project::Asset& asset) {
     const std::string name = utf8(asset.path.filename());
     if (ImGui::MenuItem("Rename...")) {
         ask(menu, FileTask::Rename, asset.path, name.substr(0, name.size() - project::kept_suffix(asset.path).size()));
-        menu.named_by = names_of(asset.imports.empty() ? asset.used_by : asset.imports);
     }
     if (ImGui::MenuItem("Delete...")) {
         ask(menu, FileTask::Delete, asset.path);
-        menu.named_by = names_of(asset.imports.empty() ? asset.used_by : asset.imports);
     }
     ImGui::EndDisabled();
     ImGui::Separator();
@@ -179,15 +185,13 @@ file_menu(ProjectMenu& menu, const project::Asset& asset) {
 }
 
 FileTaskDone
-draw_file_dialog(ProjectMenu& menu, const fs::path& open_scene) {
-    if (std::exchange(menu.ask, false)) {
-        ImGui::OpenPopup(PROJECT_FILES.title.data());
-    }
+draw_file_dialog(ProjectMenu& menu, const std::vector<project::Asset>& assets, const OpenScene& open) {
+    open_asked(menu, assets);
     FileTaskDone done;
     if (!ImGui::BeginPopupModal(PROJECT_FILES.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         return done;
     }
-    const std::string held = held_by_open(menu, open_scene);
+    const std::string held = held_by_open(menu, open);
     ImGui::PushTextWrapPos(ImGui::GetFontSize() * DIALOG_WIDTH);
     ImGui::TextUnformatted(says(menu).c_str());
     if (!menu.named_by.empty()) {

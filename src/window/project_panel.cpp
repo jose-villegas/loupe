@@ -208,7 +208,7 @@ refresh(ProjectView& view) {
 }
 
 ProjectAsk
-draw_project(ProjectView& view, const fs::path& open_scene) {
+draw_project(ProjectView& view, const OpenScene& open_scene) {
     ImGui::TextDisabled("%s", view.work.docs.project.name.c_str());
     if (!view.work.docs.project.file.empty()) {
         ImGui::SetItemTooltip("%s", utf8(view.work.docs.project.file).c_str());
@@ -230,7 +230,7 @@ draw_project(ProjectView& view, const fs::path& open_scene) {
         ImGui::PopID();
     }
     background_menu(view.menu, view.roots.front().path);
-    FileTaskDone done = draw_file_dialog(view.menu, open_scene);
+    FileTaskDone done = draw_file_dialog(view.menu, view.assets, open_scene);
     if (done.made_scene) {
         ask.open = std::move(done.made_scene);
     }

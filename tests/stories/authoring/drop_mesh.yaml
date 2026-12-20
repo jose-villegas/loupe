@@ -1,7 +1,8 @@
 # A mesh dropped from the Project panel on the Outliner of ${PROJECT}'s empty
 # scene, main.scene.toml in its root "files": Loupe writes shape.obj's import,
-# imports it, and the scene opens drawing it. It is then copied and renamed,
-# and undone step by step back to the empty scene.
+# imports it, and the scene opens drawing it. It is then copied, the copy moved
+# and, the move not saved, no new scene is made over it; a rename saves the move
+# first. Each is undone on its own, back to the empty scene.
 - name: An empty scene
   loupe.open: ${PROJECT}
 - loupe.double_click: "//Project/$$0/files/main.scene.toml"
@@ -20,20 +21,38 @@
 - loupe.click: "//$FOCUSED/Duplicate"
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}], timeout_s: 240}
 - loupe.click: //Outliner/shape_2
+- name: Moved, not saved
+  loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+  check: [{loupe.unsaved: ~, eq: true}]
+- name: A new scene waits for it
+  loupe.right_click: "//Project/$$0/files"
+- loupe.click: "//$FOCUSED/New Scene..."
+- loupe.input: {ref: "//Project files/Name", value: other}
+- loupe.screenshot: new-scene-held.png
+- loupe.click: "//Project files/Cancel"
+  check:
+  - {loupe.unsaved: ~, eq: true}
+  - {loupe.scene_opens: ~, eq: 3}
 - name: Renamed
   loupe.right_click: //Outliner/shape_2
 - loupe.click: "//$FOCUSED/Rename..."
 - loupe.input: {ref: "//Rename object/Name", value: pyramid}
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 4}], timeout_s: 240}
+  check: [{loupe.unsaved: ~, eq: false}]
 - loupe.click: //Outliner/pyramid
 - loupe.screenshot: renamed.png
 - name: The rename undone
   loupe.key: ctrl+z
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 5}], timeout_s: 240}
 - loupe.click: //Outliner/shape_2
-- name: The copy undone
+- name: The move undone
   loupe.key: ctrl+z
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 6}], timeout_s: 240}
+- loupe.click: //Outliner/shape_2
+- loupe.screenshot: move-undone.png
+- name: The copy undone
+  loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 7}], timeout_s: 240}
 - name: The drop undone
   loupe.key: ctrl+z
 - loupe.wait: {until: [{loupe.screen: ~, eq: empty}], timeout_s: 30}

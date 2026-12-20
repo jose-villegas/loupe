@@ -47,8 +47,20 @@ SetFileText::undo(Docs& /*docs*/) {
 
 void
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): from, then to.
+SetFileText::saved(const std::string& from, const std::string& to) {
+    if (after_ == from) {
+        after_ = to;
+    }
+}
+
+void
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): from, then to.
 SetFileText::set(const std::string& from, const std::string& to) const {
-    if (read_text(file_) != from) {
+    const std::string held = read_text(file_);
+    if (held == to) {
+        return;
+    }
+    if (held != from) {
         log::warn(std::format("{} was changed elsewhere: it is left as it is", utf8(file_)));
         return;
     }

@@ -22,9 +22,11 @@ The button beside Cancel is named after the task:
 Nothing is written over: a name already there is refused, as is a scene's name
 autana does not take (letters, digits and `_`, at most 31, not starting with a
 digit). The open scene, and the folders it is in, are neither renamed nor
-deleted.
+deleted, and no scene is made while the open one has changes not saved, as the
+new one opens in its place.
 
-A file others name, such as an import a scene draws, is listed with them: they
-will not find it by its old name.
+What names the file, or one in the folder, is listed: the scenes that draw an
+import or play a timeline, the imports of a mesh, and the timelines made from a
+keys file. They will not find it by its old name. Textures are not looked up.
 
 See also: [Projects](../../editor/Projects.md).

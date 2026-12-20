@@ -8,11 +8,14 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "checks.hpp"
+#include "editor/doc.hpp"
+#include "editor/file_edit.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "project/authoring.hpp"
@@ -373,6 +376,57 @@ new_scene(const fs::path& out) {
 
 // A folder made is in the scan while empty; a rename keeps the ending and
 // writes over nothing; the trash (Linux's, in a folder of its own) keeps the file.
+// What loses a file or a folder renamed or deleted: what names it from outside.
+bool
+users(const fs::path& out) {
+    const fs::path root = out / "users" / "root";
+    put(root / "town.scene.toml",
+        "[[objects]]\nname = \"m\"\n[objects.mesh_renderer]\nmesh = \"meshes/a.import.toml\"\n"
+        "[[objects]]\nname = \"d\"\n[objects.director]\ntimeline = \"moves/walk\"\n");
+    put(root / "meshes" / "a.import.toml", "[source]\npath = \"a.obj\"\n");
+    put(root / "meshes" / "a.obj", "");
+    put(root / "moves" / "walk.anim.toml", "source = \"walk.keys.toml\"\n");
+    put(root / "moves" / "walk.keys.toml", "");
+    const loupe::project::Project project{.file = {}, .name = "users", .roots = {root}, .autana = {}};
+    const std::vector<loupe::project::Asset> assets = loupe::project::scan(project);
+    const auto only = [&assets](const fs::path& target, const fs::path& user) {
+        const std::vector<fs::path> found = loupe::project::users(assets, target);
+        return found.size() == 1 && same(found[0], user);
+    };
+    const fs::path scene = root / "town.scene.toml";
+    bool ok = check(only(root / "meshes" / "a.obj", root / "meshes" / "a.import.toml"), "a source's import");
+    ok &= check(only(root / "meshes", scene), "a folder of meshes is named by the scene, not by the import in it");
+    ok &= check(only(root / "moves" / "walk.anim.toml", scene), "a timeline is named by the scene that plays it");
+    ok &= check(only(root / "moves" / "walk.keys.toml", root / "moves" / "walk.anim.toml"), "keys by their timeline");
+    ok &= check(loupe::project::users(assets, scene).empty(), "nothing names a scene");
+    return ok;
+}
+
+// The history of a scene's file: an object change, a move saved over it and
+// another change are undone one by one, and a file changed elsewhere stays.
+bool
+file_edits(const fs::path& out) {
+    const fs::path file = out / "file_edits" / "a.scene.toml";
+    put(file, "one");
+    const auto holds = [&file](const std::string& text) { return loupe::test::read_file(file) == text; };
+    const auto change = [&file](const char* before, const char* after) {
+        return std::make_unique<loupe::editor::SetFileText>(file, before, after);
+    };
+    loupe::editor::Docs docs;
+    loupe::editor::EditStack edits;
+    edits.push(change("one", "two"), docs);
+    bool ok = check(holds("two") && edits.undo_file() == file && edits.redo_file().empty(), "a change is written");
+    put(file, "two, moved");
+    edits.saved(file, "two", "two, moved");
+    edits.push(change("two, moved", "three"), docs);
+    ok &= check(holds("three") && edits.undo(docs) && holds("two, moved"), "the change after the save is undone");
+    ok &= check(edits.redo_file() == file && edits.undo(docs) && holds("one"), "and the one the save was over");
+    ok &= check(edits.redo(docs) && holds("two, moved"), "which is done again with what was saved");
+    put(file, "elsewhere");
+    ok &= check(edits.undo(docs) && holds("elsewhere"), "a file changed elsewhere is left as it is");
+    return ok;
+}
+
 bool
 file_ops(const fs::path& out) {
     const fs::path root = out / "file_ops" / "root";
@@ -398,6 +452,11 @@ file_ops(const fs::path& out) {
     const std::optional<fs::path> scene = loupe::project::rename_in_place(root / "a.scene.toml", "c", &why);
     ok &= check(scene && same(*scene, root / "c.scene.toml") && !fs::exists(root / "a.scene.toml"),
                 "a scene renamed keeps .scene.toml: " + why);
+    const std::optional<fs::path> cased = loupe::project::rename_in_place(root / "c.scene.toml", "C", &why);
+    const bool listed = std::ranges::any_of(fs::directory_iterator(root), [](const fs::directory_entry& each) {
+        return each.path().filename() == "C.scene.toml";
+    });
+    ok &= check(cased && listed, "a rename that changes the case alone: " + why);
     const std::optional<fs::path> picture = loupe::project::rename_in_place(root / "v1.2.png", "v1.3", &why);
     ok &= check(picture && picture->filename() == "v1.3.png", "a picture renamed keeps .png alone: " + why);
     const std::optional<fs::path> folder = loupe::project::rename_in_place(root / "new one", "other.d", &why);
@@ -478,6 +537,8 @@ main(int argc, char** argv) {
     ok &= new_project(out);
     ok &= new_scene(out);
     ok &= file_ops(out);
+    ok &= users(out);
+    ok &= file_edits(out);
     ok &= new_import(out);
     return ok ? 0 : 1;
 }
