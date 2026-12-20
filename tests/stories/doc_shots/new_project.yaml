@@ -1,0 +1,20 @@
+# A new project: its dialog over the start panel, then, in the project made
+# under ${OUT}, the dialogs that name a new scene and rename an object.
+- name: New Project
+  loupe.click: "//loupe/Start panel/New Project..."
+- name: A folder that reads the same on every machine
+  loupe.input: {ref: "//New project/Location", value: "Documents/Loupe"}
+- loupe.input: {ref: "//New project/Name", value: "My project"}
+- loupe.screenshot: new-project.png
+- loupe.input: {ref: "//New project/Location", value: "${OUT}/new-project"}
+- loupe.click: "//New project/Create"
+- loupe.wait: {until: [{loupe.screen: ~, eq: empty}], timeout_s: 30}
+- name: New Scene
+  loupe.right_click: "//Project/$$0/My project"
+- loupe.click: "//$FOCUSED/New Scene..."
+- loupe.screenshot: project-files.png
+- loupe.click: "//Project files/Cancel"
+- name: Rename an object
+  loupe.right_click: "//Outliner/$$0/camera"
+- loupe.click: "//$FOCUSED/Rename..."
+- loupe.screenshot: rename-object.png

@@ -85,8 +85,12 @@ bool contains(const Project& project, const std::filesystem::path& file);
 // Every file under the project's roots but the hidden ones, root by root, each root's sorted by
 // folder then name. A source's imports come from each .import.toml's
 // [source].path, relative to the import, and an import's scenes from each
-// scene's renderers; a file that does not parse links nothing.
-std::vector<Asset> scan(const Project& project);
+// scene's renderers; a file that does not parse links nothing. `folders`, when
+// given, gets each root's folders but the hidden ones, sorted, empty ones too.
+std::vector<Asset> scan(const Project& project, std::vector<std::vector<std::filesystem::path>>* folders = nullptr);
+
+// The imports `scene`'s renderers name, in the file's order; none for a file that does not parse.
+std::vector<std::filesystem::path> scene_imports(const std::filesystem::path& scene);
 
 // A scene object that draws a mesh: its name, and the source its import was made from.
 struct DrawnMesh {

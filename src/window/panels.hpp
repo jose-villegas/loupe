@@ -39,8 +39,8 @@ struct Start {
     std::optional<std::filesystem::path> picked;
     // Open... or Open Project... was pressed: show the open-file dialog for one.
     bool browse = false, browse_project = false;
-    // Open demo project was pressed: show its dialog.
-    bool demos = false;
+    // New Project... or Open demo project was pressed: show its dialog.
+    bool new_project = false, demos = false;
     // Open Packages, under a refusal for a checkout's pack formats.
     bool packages = false;
 };
@@ -114,7 +114,7 @@ struct EditMenu {
 // Close Project need an open project (`project`).
 struct FileMenu {
     bool project = false;
-    bool open = false, open_project = false, save_project_as = false, close_project = false;
+    bool new_project = false, open = false, open_project = false, save_project_as = false, close_project = false;
 };
 
 // The menu bar's Window menu: which windows are shown, which its items and
@@ -128,7 +128,7 @@ struct WindowMenu {
 // an update is ready. True when the viewer picked another `about.follow`.
 bool draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows);
 
-// The window without a project: Open demo project, Open Project... and the
+// The window without a project: New Project..., Open Project..., Open demo project and the
 // recent projects, then Open... and the recent files; `refusal` says why the
 // last file picked did not open, with Open Packages under it when `packages`.
 void draw_start(const Library& library, const std::string& refusal, bool packages, Start& start);

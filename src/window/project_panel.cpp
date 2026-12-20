@@ -8,6 +8,7 @@
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "window/icons.hpp"
+#include "window/outliner_menu.hpp"
 #include "window/panels.hpp"
 
 namespace fs = std::filesystem;
@@ -23,7 +24,8 @@ subfolder(Folder& parent, const std::string& name) {
     if (found != parent.folders.end()) {
         return *found;
     }
-    return parent.folders.emplace_back(Folder{.name = name, .folders = {}, .files = {}, .shown = true});
+    return parent.folders.emplace_back(
+        Folder{.name = name, .path = parent.path / from_utf8(name), .folders = {}, .files = {}, .shown = true});
 }
 
 // The display name of a root folder: its last part.
@@ -32,24 +34,33 @@ root_name(const fs::path& root) {
     return utf8(root.filename());
 }
 
-// Each root's tree of the assets under it.
+// The folder `path` in `root`'s tree, it and those on the way made when missing.
+Folder&
+folder_at(Folder& root, const fs::path& path) {
+    Folder* folder = &root;
+    for (const fs::path& part : path.lexically_relative(root.path)) {
+        if (part != ".") {
+            folder = &subfolder(*folder, utf8(part));
+        }
+    }
+    return *folder;
+}
+
+// Each root's tree of its `folders` and the assets under it.
 std::vector<Folder>
-build_tree(const project::Project& project, const std::vector<project::Asset>& assets) {
+build_tree(const project::Project& project, const std::vector<project::Asset>& assets,
+           const std::vector<std::vector<fs::path>>& folders) {
     std::vector<Folder> roots;
     roots.reserve(project.roots.size());
-    for (const fs::path& root : project.roots) {
-        roots.push_back({.name = root_name(root), .folders = {}, .files = {}, .shown = true});
+    for (size_t i = 0; i < project.roots.size(); i++) {
+        const fs::path& root = project.roots[i];
+        roots.push_back({.name = root_name(root), .path = root, .folders = {}, .files = {}, .shown = true});
+        for (const fs::path& folder : folders[i]) {
+            (void)folder_at(roots.back(), folder);
+        }
     }
     for (size_t i = 0; i < assets.size(); i++) {
-        const project::Asset& asset = assets[i];
-        Folder* folder = &roots[asset.root];
-        const fs::path relative = asset.path.parent_path().lexically_relative(project.roots[asset.root]);
-        for (const fs::path& part : relative) {
-            if (part != ".") {
-                folder = &subfolder(*folder, utf8(part));
-            }
-        }
-        folder->files.push_back(i);
+        folder_at(roots[assets[i].root], assets[i].path.parent_path()).files.push_back(i);
     }
     return roots;
 }
@@ -61,29 +72,33 @@ filter_text(const project::Project& project, const project::Asset& asset) {
     return {text.begin(), text.end()};
 }
 
-// Marks `folder` and those under it shown when they hold a file `kept`; whether it does.
+// Marks `folder` and those under it shown when they hold a file `kept`, or `all` of them; whether it is.
 bool
-mark_shown(Folder& folder, const std::vector<bool>& kept) {
-    bool shown = std::ranges::any_of(folder.files, [&kept](size_t file) { return kept[file]; });
+mark_shown(Folder& folder, const std::vector<bool>& kept, bool all) {
+    bool shown = all || std::ranges::any_of(folder.files, [&kept](size_t file) { return kept[file]; });
     for (Folder& sub : folder.folders) {
-        shown |= mark_shown(sub, kept);
+        shown |= mark_shown(sub, kept, all);
     }
     folder.shown = shown;
     return shown;
 }
 
-// The view's assets, their texts and tree from a fresh scan.
+// The view's assets, their texts and tree from a fresh scan, a selection that went dropped.
 void
 scan_into(ProjectView& view) {
-    view.assets = project::scan(view.work.docs.project);
+    std::vector<std::vector<fs::path>> folders;
+    view.assets = project::scan(view.work.docs.project, &folders);
     view.texts.clear();
     view.texts.reserve(view.assets.size());
     for (const project::Asset& asset : view.assets) {
         view.texts.push_back(filter_text(view.work.docs.project, asset));
     }
-    view.roots = build_tree(view.work.docs.project, view.assets);
+    view.roots = build_tree(view.work.docs.project, view.assets, folders);
     view.filtered_for.reset();
     view.imports.clear();
+    if (std::ranges::find(view.assets, view.selected, &project::Asset::path) == view.assets.end()) {
+        view.selected.clear();
+    }
 }
 
 // Which files and folders the filter keeps, worked out again only when the filter or the files changed.
@@ -97,7 +112,7 @@ apply_filter(ProjectView& view) {
         view.kept[i] = view.filter.PassFilter(view.texts[i].c_str());
     }
     for (Folder& root : view.roots) {
-        mark_shown(root, view.kept);
+        mark_shown(root, view.kept, !view.filter.IsActive());
     }
     view.filtered_for = view.filter.InputBuf;
 }
@@ -140,6 +155,10 @@ draw_file(ProjectView& view, size_t index, ProjectAsk& ask) {
     if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && project::opens(asset.kind)) {
         ask.open = asset.path;
     }
+    drag_asset(asset.path);
+    if (file_menu(view.menu, asset)) {
+        ask.open = asset.path;
+    }
     if (!other) {
         ImGui::SameLine();
         ImGui::TextDisabled("%s", project::kind_name(asset.kind));
@@ -154,7 +173,10 @@ draw_folder(ProjectView& view, const Folder& folder, ProjectAsk& ask) {
         if (!sub.shown) {
             continue;
         }
-        if (folder_node(sub.name, ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth, filtering)) {
+        const bool open =
+            folder_node(sub.name, ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth, filtering);
+        folder_menu(view.menu, sub.path, false);
+        if (open) {
             draw_folder(view, sub, ask);
             ImGui::TreePop();
         }
@@ -181,15 +203,12 @@ refresh(ProjectView& view) {
         return false;
     }
     scan_into(view);
-    if (std::ranges::find(view.assets, view.selected, &project::Asset::path) == view.assets.end()) {
-        view.selected.clear();
-    }
     log::info(std::format("{}: {} files", view.work.docs.project.name, view.assets.size()));
     return true;
 }
 
 ProjectAsk
-draw_project(ProjectView& view) {
+draw_project(ProjectView& view, const fs::path& open_scene) {
     ImGui::TextDisabled("%s", view.work.docs.project.name.c_str());
     if (!view.work.docs.project.file.empty()) {
         ImGui::SetItemTooltip("%s", utf8(view.work.docs.project.file).c_str());
@@ -201,12 +220,25 @@ draw_project(ProjectView& view) {
         const Folder& root = view.roots[i];
         // Two roots may share a folder name: each keeps its own IDs and open state.
         ImGui::PushID(static_cast<int>(i));
-        if (folder_node(root.name, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
-                        view.filter.IsActive())) {
+        const bool open = folder_node(root.name, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
+                                      view.filter.IsActive());
+        folder_menu(view.menu, root.path, true);
+        if (open) {
             draw_folder(view, root, ask);
             ImGui::TreePop();
         }
         ImGui::PopID();
+    }
+    background_menu(view.menu, view.roots.front().path);
+    FileTaskDone done = draw_file_dialog(view.menu, open_scene);
+    if (done.made_scene) {
+        ask.open = std::move(done.made_scene);
+    }
+    if (done.renamed && view.selected == view.menu.target) {
+        view.selected = *done.renamed;
+    }
+    if (done.changed) { // shown at once: the watch hears it a moment later
+        scan_into(view);
     }
     return ask;
 }

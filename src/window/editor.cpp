@@ -135,7 +135,7 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
 }
 
 void
-outliner_node(Editor& editor, size_t index) {
+outliner_node(Editor& editor, OutlinerMenu& menu, size_t index) {
     const editor::Object& object = editor.work.docs.scene.objects[index];
     const std::vector<size_t>& children = editor.children[index];
     ImGuiTreeNodeFlags flags =
@@ -154,12 +154,13 @@ outliner_node(Editor& editor, size_t index) {
             editor.frame_object = object.path;
         }
     }
+    object_menu(menu, object.path);
     const std::string kind = object.kind + (object.baked ? ", baked" : "");
     flow(text_width(kind.c_str()));
     hint(kind.c_str());
     if (open) {
         for (const size_t child : children) {
-            outliner_node(editor, child);
+            outliner_node(editor, menu, child);
         }
         ImGui::TreePop();
     }
@@ -329,10 +330,13 @@ apply(Editor& editor, const EditAsk& ask) {
 }
 
 void
-draw_outliner(Editor& editor) {
+draw_outliner(Editor& editor, OutlinerMenu& menu) {
     for (const size_t root : editor.roots) {
-        outliner_node(editor, root);
+        outliner_node(editor, menu, root);
     }
+    outliner_background(menu, std::ranges::any_of(editor.work.docs.scene.objects, [](const editor::Object& object) {
+                            return object.baked || object.kind.find("skinned_renderer") != std::string::npos;
+                        }));
 }
 
 void

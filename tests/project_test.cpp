@@ -3,7 +3,8 @@
 // type); every kind from its file name; a scan's order, a source linked to
 // the imports that name it, and an import to the scenes that use it; an
 // untitled project kept in the settings folder; Save Project As; and the
-// checkout a project names running autana's tools.
+// checkout a project names running autana's tools; a new project and a new scene
+// made, and neither written over.
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -14,6 +15,9 @@
 #include "checks.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
+#include "project/authoring.hpp"
+#include "project/file_ops.hpp"
+#include "project/new_import.hpp"
 #include "project/project.hpp"
 #include "tools.hpp"
 
@@ -296,6 +300,165 @@ checkout(const fs::path& out) {
     return ok;
 }
 
+// A new project reads back, its folder its root, and is never written over.
+bool
+new_project(const fs::path& out) {
+    const fs::path folder = out / "authoring" / "My project";
+    std::string why;
+    const std::optional<fs::path> file = loupe::project::create_project(folder, "My project", &why);
+    bool ok = check(file && same(*file, folder / loupe::project::PROJECT_FILE), "a new project is made: " + why);
+    if (!ok) {
+        return false;
+    }
+    const std::optional<loupe::project::Project> read = loupe::project::read_project(*file, &why);
+    ok &= check(read && read->name == "My project" && read->roots.size() == 1 && same(read->roots[0], folder),
+                "it reads back, its folder its one root: " + why);
+
+    why.clear();
+    ok &= check(!loupe::project::create_project(folder, "Other", &why)
+                    && why.find("already holds a project") != std::string::npos,
+                "a folder that holds a project is refused: " + why);
+    const std::optional<loupe::project::Project> kept = loupe::project::read_project(*file, &why);
+    ok &= check(kept && kept->name == "My project", "and its project is kept: " + why);
+
+    const fs::path in_the_way = out / "authoring" / "a file";
+    put(in_the_way, "kept");
+    why.clear();
+    ok &= check(!loupe::project::create_project(in_the_way, "a file", &why) && !why.empty(),
+                "a file where the folder goes is refused: " + why);
+
+    ok &= check(loupe::project::folder_name_refused("My project").empty(), "a name with a space is taken");
+    for (const char* name : {"", "a/b", "a\\b", "a:b", "a\tb", ".hidden", "ends.", " lead", "trail "}) {
+        ok &= check(!loupe::project::folder_name_refused(name).empty(), std::string("refused as a folder: ") + name);
+    }
+    return ok;
+}
+
+// A new scene holds one camera, draws nothing, and is never written over; a
+// scene with a renderer draws.
+bool
+new_scene(const fs::path& out) {
+    const fs::path folder = out / "authoring" / "scenes";
+    std::string why;
+    const std::optional<fs::path> file = loupe::project::create_scene(folder, "main", &why);
+    bool ok = check(file && same(*file, folder / "main.scene.toml"), "a new scene is made: " + why);
+    if (!ok) {
+        return false;
+    }
+    std::optional<loupe::project::Outline> outline = loupe::project::read_outline(*file, &why);
+    ok &= check(outline && !outline->draws && outline->objects.size() == 1 && outline->objects[0].name == "camera"
+                    && outline->objects[0].kind == "camera",
+                "it holds one camera and draws no mesh: " + why);
+    why.clear();
+    ok &=
+        check(!loupe::project::create_scene(folder, "main", &why) && why.find("is there already") != std::string::npos,
+              "a scene there already is refused: " + why);
+    for (const char* name : {"", "2nd", "two words", "a-b", "abcdefghijklmnopqrstuvwxyz_12345"}) {
+        ok &= check(!loupe::project::create_scene(folder, name, &why), std::string("refused as a scene: ") + name);
+    }
+    ok &= check(loupe::project::is_identifier("abcdefghijklmnopqrstuvwxyz_1234"), "31 characters name a scene");
+
+    const fs::path drawn = folder / "drawn.scene.toml";
+    put(drawn, "[[objects]]\nname = 'room'\n[[objects]]\nname = 'box'\nparent = 'room'\n"
+               "[objects.mesh_renderer]\nmesh = 'box.import.toml'\n");
+    outline = loupe::project::read_outline(drawn, &why);
+    ok &= check(outline && outline->draws && outline->objects.size() == 2 && outline->objects[1].parent == "room",
+                "a scene with a renderer draws, its objects in order: " + why);
+    const fs::path broken = folder / "broken.scene.toml";
+    put(broken, "[[objects]\n");
+    why.clear();
+    ok &= check(!loupe::project::read_outline(broken, &why) && !why.empty(), "one that does not parse says why");
+    return ok;
+}
+
+// A folder made is in the scan while empty; a rename keeps the ending and
+// writes over nothing; the trash (Linux's, in a folder of its own) keeps the file.
+bool
+file_ops(const fs::path& out) {
+    const fs::path root = out / "file_ops" / "root";
+    put(root / "a.scene.toml", "first");
+    put(root / "b.scene.toml", "second");
+    put(root / "v1.2.png", "picture");
+    std::string why;
+    const std::optional<fs::path> made = loupe::project::make_folder(root, "new one", &why);
+    bool ok = check(made && fs::is_directory(*made), "a folder is made: " + why);
+    ok &= check(!loupe::project::make_folder(root, "new one", &why), "one there already is refused: " + why);
+    ok &= check(!loupe::project::make_folder(root, "a/b", &why), "one no folder can be named is refused: " + why);
+    std::vector<std::vector<fs::path>> folders;
+    const loupe::project::Project project{.file = {}, .name = "ops", .roots = {root}, .autana = {}};
+    (void)loupe::project::scan(project, &folders);
+    ok &= check(folders.size() == 1 && folders[0].size() == 1 && same(folders[0][0], root / "new one"),
+                "the scan lists a folder with nothing in it");
+
+    ok &= check(!loupe::project::rename_in_place(root / "a.scene.toml", "b", &why)
+                    && loupe::test::read_file(root / "b.scene.toml") == "second",
+                "a rename onto another file is refused: " + why);
+    ok &= check(!loupe::project::rename_in_place(root / "a.scene.toml", "two words", &why),
+                "a scene takes only a scene's name: " + why);
+    const std::optional<fs::path> scene = loupe::project::rename_in_place(root / "a.scene.toml", "c", &why);
+    ok &= check(scene && same(*scene, root / "c.scene.toml") && !fs::exists(root / "a.scene.toml"),
+                "a scene renamed keeps .scene.toml: " + why);
+    const std::optional<fs::path> picture = loupe::project::rename_in_place(root / "v1.2.png", "v1.3", &why);
+    ok &= check(picture && picture->filename() == "v1.3.png", "a picture renamed keeps .png alone: " + why);
+    const std::optional<fs::path> folder = loupe::project::rename_in_place(root / "new one", "other.d", &why);
+    ok &= check(folder && folder->filename() == "other.d", "a folder renamed takes the whole name: " + why);
+    ok &= check(loupe::project::file_url(loupe::from_utf8("/a b/\xC3\xA9#.png")) == "file:///a%20b/%C3%A9%23.png",
+                "a file's URL");
+
+    ok &= check(!loupe::project::move_to_trash(root / "gone", &why) && !why.empty(), "nothing to delete: " + why);
+#ifndef _WIN32 // Windows has one Recycle Bin, the user's
+    setenv("XDG_DATA_HOME", (out / "file_ops" / "data").c_str(), 1);
+    const fs::path trash = out / "file_ops" / "data" / "Trash";
+    for (const char* kept : {"b.scene.toml", "b.scene.toml.2"}) {
+        put(root / "b.scene.toml", "second");
+        ok &= check(loupe::project::move_to_trash(root / "b.scene.toml", &why) && !fs::exists(root / "b.scene.toml")
+                        && loupe::test::read_file(trash / "files" / kept) == "second"
+                        && fs::exists(trash / "info" / (std::string(kept) + ".trashinfo")),
+                    std::string("moved to the trash as ") + kept + ": " + why);
+    }
+#endif
+    return ok;
+}
+
+// A source's new import names it and reads back linked to it; one autana would
+// draw nothing of is refused, saying why; a scene's object names the import.
+bool
+new_import(const fs::path& out) {
+    const fs::path folder = out / "new_import" / "meshes";
+    std::string why;
+    const auto refused = [&](const char* file, const char* wanted) {
+        why.clear();
+        return check(!loupe::project::create_import(folder / file, &why) && why.find(wanted) != std::string::npos,
+                     std::string(file) + " refused: " + why);
+    };
+    put(folder / "old one.obj", "v 0 0 0\nusemtl clay\n");
+    bool ok = refused("old one.obj", "old one.mtl");
+    put(folder / "bare.obj", "v 0 0 0\nf 1 1 1\n");
+    put(folder / "bare.mtl", "newmtl clay\n");
+    ok &= refused("bare.obj", "no usemtl line");
+    put(folder / "model.gltf", "{}");
+    ok &= refused("model.gltf", "does not import");
+
+    put(folder / "old one.mtl", "newmtl clay\n");
+    const std::optional<fs::path> made = loupe::project::create_import(folder / "old one.obj", &why);
+    ok &= check(made && made->filename() == "old_one.import.toml", "an import is made by a name autana takes: " + why);
+    put(folder / "old one.GLB", "");
+    const std::optional<fs::path> second = loupe::project::create_import(folder / "old one.GLB", &why);
+    ok &= check(second && second->filename() == "old_one_2.import.toml", "a name taken is numbered: " + why);
+    const loupe::project::Project project{.file = {}, .name = "imports", .roots = {folder}, .autana = {}};
+    const std::vector<loupe::project::Asset> assets = loupe::project::scan(project);
+    const auto source = std::ranges::find(assets, folder / "old one.obj", &loupe::project::Asset::path);
+    ok &= check(made && source != assets.end() && source->imports.size() == 1 && same(source->imports[0], *made),
+                "the scan links the source to its import");
+
+    const std::vector<std::string> object =
+        loupe::project::mesh_object("box", folder / "old_one.import.toml", out / "new_import" / "scenes");
+    ok &= check(object.size() == 5 && object[0] == "[[objects]]"
+                    && object[4].find("../meshes/old_one.import.toml") != std::string::npos,
+                "an object names its import from the scene's folder: " + object.back());
+    return ok;
+}
+
 } // namespace
 
 int
@@ -312,5 +475,9 @@ main(int argc, char** argv) {
     ok &= untitled(out);
     ok &= untitled_kept_before(out);
     ok &= checkout(out);
+    ok &= new_project(out);
+    ok &= new_scene(out);
+    ok &= file_ops(out);
+    ok &= new_import(out);
     return ok ? 0 : 1;
 }

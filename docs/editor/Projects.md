@@ -49,7 +49,14 @@ Loupe tells an edit by each file's content, against the list in the copy's
 
 ## Make a project
 
-Write a `loupe.project.toml` beside or above the assets; its keys are in
+**New Project...**, on the start panel and in the File menu, asks for a name and
+a folder and makes the project there, with an empty scene in it
+([New project](../reference/windows/New-Project.md)). Put assets in its folder and
+the Project panel lists them; a right-click there makes scenes and folders, and
+renames and deletes them ([Project](../reference/windows/Project.md)).
+
+For assets kept elsewhere, or another autana checkout, write the
+`loupe.project.toml` beside or above the assets; its keys are in
 [Settings](../reference/Settings.md#loupeprojecttoml):
 
 ```toml

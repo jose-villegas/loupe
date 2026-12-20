@@ -1,0 +1,137 @@
+#include "project/new_import.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <fstream>
+#include <sstream>
+#include <system_error>
+#include <toml++/toml.hpp>
+
+#include "paths.hpp"
+#include "project/authoring.hpp"
+
+namespace fs = std::filesystem;
+
+namespace loupe::project {
+
+namespace {
+
+constexpr std::string_view IMPORT_SUFFIX = ".import.toml";
+// What a mesh is called when its file's name holds nothing autana takes.
+constexpr std::string_view NAMELESS = "object";
+// The longest name autana takes, less room for the number that tells two apart.
+constexpr size_t NAME_ROOM = 27;
+// What autana's importer reads without another program.
+constexpr std::array<std::string_view, 3> IMPORTED = {".obj", ".glb", ".fbx"};
+// The importer asks who made a source; only the person adding it knows.
+constexpr std::string_view CREDIT = "Not given: say who made this mesh, and its licence.";
+
+// `text` as TOML writes a string.
+std::string
+toml_string(const std::string& text) {
+    std::ostringstream out;
+    out << toml::value<std::string>(text);
+    return out.str();
+}
+
+std::string
+slashed(const fs::path& path) {
+    const std::u8string text = path.generic_u8string();
+    return {text.begin(), text.end()};
+}
+
+// `source`'s extension, in lower case.
+std::string
+extension(const fs::path& source) {
+    std::string out = utf8(source.extension());
+    std::ranges::transform(out, out.begin(),
+                           [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
+    return out;
+}
+
+// Whether a line of the .obj `source` puts its faces on a material.
+bool
+names_material(const fs::path& source) {
+    std::ifstream in(source, std::ios::binary);
+    for (std::string line; std::getline(in, line);) {
+        if (line.starts_with("usemtl ")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+std::string
+identifier_from(std::string_view wanted) {
+    std::string name;
+    for (const char c : wanted.substr(0, NAME_ROOM)) {
+        name += is_identifier(std::string("_") + c) ? c : '_';
+    }
+    if (name.empty()) {
+        return std::string(NAMELESS);
+    }
+    return is_identifier(name) ? name : "_" + name; // it starts with a digit
+}
+
+std::string
+import_refused(const fs::path& source) {
+    const std::string name = utf8(source.filename());
+    const std::string kind = extension(source);
+    if (std::ranges::find(IMPORTED, kind) == IMPORTED.end()) {
+        return std::format("autana does not import {}: export it as .glb, .fbx or .obj", name);
+    }
+    if (kind != ".obj") {
+        return "";
+    }
+    std::error_code error;
+    const fs::path materials = fs::path(source).replace_extension(".mtl");
+    if (!fs::is_regular_file(materials, error)) {
+        return std::format("{} needs its materials beside it, in {}", name, utf8(materials.filename()));
+    }
+    return names_material(source) ? std::string()
+                                  : std::format("{} has no usemtl line: autana draws only faces with a material", name);
+}
+
+std::optional<fs::path>
+create_import(const fs::path& source, std::string* why) {
+    if (*why = import_refused(source); !why->empty()) {
+        return std::nullopt;
+    }
+    const std::string base = identifier_from(utf8(source.stem()));
+    const fs::path folder = source.parent_path();
+    std::string name = base;
+    std::error_code error;
+    for (int i = 2; fs::exists(folder / (name + std::string(IMPORT_SUFFIX)), error); i++) {
+        name = std::format("{}_{}", base, i);
+    }
+    fs::path file = folder / (name + std::string(IMPORT_SUFFIX));
+    if (!write_lines(file, {
+                               "[source]",
+                               "path = " + toml_string(slashed(source.filename())),
+                               "credit = " + toml_string(std::string(CREDIT)),
+                               "",
+                               "[output]",
+                               "name = " + toml_string(name),
+                           })) {
+        *why = std::format("cannot write {}", utf8(file));
+        return std::nullopt;
+    }
+    return file;
+}
+
+std::vector<std::string>
+mesh_object(const std::string& name, const fs::path& import, const fs::path& folder) {
+    const fs::path relative = import.lexically_normal().lexically_relative(folder.lexically_normal());
+    return {
+        "[[objects]]",
+        "name = " + toml_string(name),
+        "",
+        "[objects.mesh_renderer]",
+        "mesh = " + toml_string(slashed(relative.empty() ? import : relative)), // another drive has no relative path
+    };
+}
+
+} // namespace loupe::project

@@ -22,6 +22,7 @@
 #include "imgui.h"
 #include "scratch.hpp"
 #include "window/background_job.hpp"
+#include "window/outliner_menu.hpp"
 #include "window/panels.hpp"
 #include "window/path_editor.hpp"
 #include "window/timeline_editor.hpp"
@@ -95,8 +96,8 @@ void undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo);
 // check (bake.py list --missing) in the background.
 void apply(Editor& editor, const EditAsk& ask);
 
-// The scene's objects by parent; a click selects.
-void draw_outliner(Editor& editor);
+// The scene's objects by parent; a click selects, a right-click opens `menu`.
+void draw_outliner(Editor& editor, OutlinerMenu& menu);
 // The selected object's placement as numbers. An object autana's tool will not
 // place shows why and is read-only; a baked renderer shows a locked badge.
 // Below it, the last save and which bakes it re-keys.

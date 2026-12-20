@@ -6,6 +6,7 @@ The window's menu bar, on the start panel and over a project alike.
 
 | Item | Keys | Shown or enabled | Does |
 |---|---|---|---|
+| File > New Project... | | always | asks for a name and a folder, and makes a project there ([New project](windows/New-Project.md)) |
 | File > Open... | | always | picks a `.scene.toml`, an `.apak`, a recording or a [source mesh](../editor/Open-a-Source.md) and opens it, in the open project when it lies under its roots, else in an untitled one ([Projects](../editor/Projects.md)) |
 | File > Open Project... | | always | picks a `loupe.project.toml` and opens it |
 | File > Save Project As... | | with a project | writes the project's `loupe.project.toml` into the folder picked, its roots rewritten relative to it |

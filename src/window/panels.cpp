@@ -137,6 +137,8 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_r
         return false;
     }
     if (ImGui::BeginMenu("File")) {
+        file.new_project = ImGui::MenuItemEx("New Project...", NEW_PROJECT.icon);
+        ImGui::Separator();
         file.open = ImGui::MenuItemEx("Open...", icon::OPEN);
         file.open_project = ImGui::MenuItemEx("Open Project...", PROJECT.icon);
         ImGui::Separator();
@@ -286,9 +288,11 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
 void
 draw_start(const Library& library, const std::string& refusal, bool packages, Start& start) {
     ImGui::PushID(START_PANEL);
-    start.demos = ImGui::Button(titled(icon::DEMOS, "Open demo project").data());
+    start.new_project = ImGui::Button(titled(icon::NEW, "New Project...").data());
     ImGui::SameLine();
     start.browse_project = ImGui::Button(labeled(PROJECT.icon, "Open Project...").data());
+    ImGui::SameLine();
+    start.demos = ImGui::Button(titled(icon::DEMOS, "Open demo project").data());
     if (!refusal.empty()) {
         ImGui::TextWrapped("%s", refusal.c_str());
         start.packages = packages && ImGui::Button(titled(PACKAGES.icon, "Open Packages").data());

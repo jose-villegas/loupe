@@ -502,6 +502,12 @@ autana_read(const AutanaRead& read, std::string* why) {
 }
 
 bool
+import_mesh(const fs::path& tools, const fs::path& import, const fs::path& log, std::string* why,
+            const std::stop_token& stop) {
+    return run_tool(tools, fs::path("r3d") / "mesh_import.py", {utf8(import)}, log, why, stop).has_value();
+}
+
+bool
 render_compare(const fs::path& tools, const std::vector<std::string>& args, const fs::path& log, std::string* why) {
     return run_tool(tools, fs::path("render") / "render_compare.py", args, log, why).has_value();
 }

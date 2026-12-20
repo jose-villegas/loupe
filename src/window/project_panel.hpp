@@ -1,7 +1,8 @@
 // The Project panel: the open project's roots as a folder tree, each file with
 // its kind, a filter in the Console's syntax, and a watch that keeps the tree
 // as the files on disk are. A click selects an asset; a double-click opens a
-// scene, a pack or a recording (project::opens).
+// scene, a pack or a recording (project::opens); a right-click has the file's
+// or folder's menu (project_menu.hpp).
 #pragma once
 
 #include <filesystem>
@@ -16,13 +17,15 @@
 #include "project/import_read.hpp"
 #include "project/project.hpp"
 #include "project/watcher.hpp"
+#include "window/project_menu.hpp"
 
 namespace loupe::window {
 
-// A folder of the tree: its subfolders, then its files (indices into the
+// A folder of the tree: its path, its subfolders, then its files (indices into the
 // assets), each by name; and whether it holds a file the filter keeps.
 struct Folder {
     std::string name;
+    std::filesystem::path path;
     std::vector<Folder> folders;
     std::vector<size_t> files;
     bool shown = true;
@@ -53,6 +56,7 @@ struct ProjectView {
     std::filesystem::path selected;
     std::map<std::filesystem::path, ImportShown> imports;
     std::filesystem::path picked_import;
+    ProjectMenu menu;
 
     ProjectView() = default;
     ProjectView(const ProjectView&) = delete;
@@ -73,7 +77,7 @@ void open_view(ProjectView& view, project::Project opened);
 // Scans again when the watch heard changes, dropping a selection that went;
 // true when it did.
 bool refresh(ProjectView& view);
-// The panel's contents, inside its window.
-ProjectAsk draw_project(ProjectView& view);
+// The panel's contents, inside its window. `open_scene` is the scene file the window shows, empty for none.
+ProjectAsk draw_project(ProjectView& view, const std::filesystem::path& open_scene);
 
 } // namespace loupe::window

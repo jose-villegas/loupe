@@ -297,6 +297,9 @@ add_test(NAME library COMMAND library_test "${CMAKE_CURRENT_BINARY_DIR}/library"
 
 # Projects: the file, the scan, untitled projects and the checkout; and the
 # watch on the roots, on the system's own file events.
+add_executable(scene_text_test scene_text_test.cpp)
+target_link_libraries(scene_text_test PRIVATE loupe_core)
+add_test(NAME scene_text COMMAND scene_text_test)
 add_executable(project_test project_test.cpp)
 target_link_libraries(project_test PRIVATE loupe_core)
 add_test(NAME project COMMAND project_test "${CMAKE_CURRENT_BINARY_DIR}/project")
@@ -425,6 +428,14 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/timeline" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/timeline/run.cmake")
     on_packs(timeline)
     set_tests_properties(timeline PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
+# A project made from the start panel, and the Project panel's right-click
+# menus (stories/authoring/run.cmake).
+if(LOUPE_STORYBOARD)
+    add_test(NAME authoring
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/authoring" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/authoring/run.cmake")
+    set_tests_properties(authoring PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # The demo project, from a copy of the storyboard laid out as the downloads
 # are: copied, opened, edited, refreshed (stories/demos/run.cmake).

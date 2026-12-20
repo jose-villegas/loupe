@@ -202,20 +202,23 @@ make_link(std::vector<Asset>& assets, const Link& link) {
     }
 }
 
-// Every file under `root`, by folder then name.
+// Every file under `root`, by folder then name; its folders in `folders`, sorted.
 std::vector<Asset>
-files_under(const fs::path& root, size_t index) {
+files_under(const fs::path& root, size_t index, std::vector<fs::path>& folders) {
     std::vector<Asset> found;
     std::error_code error;
     for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, error), end;
          !error && it != end; it.increment(error)) {
         if (hidden(it->path())) {
             it.disable_recursion_pending();
+        } else if (it->is_directory(error)) {
+            folders.push_back(it->path().lexically_normal());
         } else if (it->is_regular_file(error)) {
             const fs::path path = it->path().lexically_normal();
             found.push_back({.path = path, .root = index, .kind = kind_of(path), .imports = {}, .used_by = {}});
         }
     }
+    std::ranges::sort(folders);
     std::ranges::sort(found, [](const Asset& a, const Asset& b) {
         return std::pair(a.path.parent_path(), a.path.filename()) < std::pair(b.path.parent_path(), b.path.filename());
     });
@@ -376,16 +379,25 @@ contains(const Project& project, const fs::path& file) {
 }
 
 std::vector<Asset>
-scan(const Project& project) {
+scan(const Project& project, std::vector<std::vector<fs::path>>* folders) {
     std::vector<Asset> assets;
+    std::vector<std::vector<fs::path>> under(project.roots.size());
     for (size_t i = 0; i < project.roots.size(); i++) {
-        std::vector<Asset> found = files_under(project.roots[i], i);
+        std::vector<Asset> found = files_under(project.roots[i], i, under[i]);
         assets.insert(assets.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
     }
     for (const Link& link : LINKS) {
         make_link(assets, link);
     }
+    if (folders != nullptr) {
+        *folders = std::move(under);
+    }
     return assets;
+}
+
+std::vector<fs::path>
+scene_imports(const fs::path& scene) {
+    return scene_meshes(scene);
 }
 
 std::vector<DrawnMesh>
