@@ -42,7 +42,9 @@
 - loupe.click: "//$FOCUSED/Rename"
 - loupe.input: {ref: "//Project/##Name", value: rooms}
 - loupe.screenshot: rename-refused.png
-- loupe.key: Escape
+- name: Left for another file, the reason stays and the name does not
+  loupe.click: "//Project/$$0/files/notes.txt"
+- loupe.screenshot: rename-refused-left.png
 - name: The open scene's folder, its Delete greyed, its name left as it is
   loupe.right_click: "//Project/$$0/files/rooms"
 - loupe.screenshot: delete-held.png

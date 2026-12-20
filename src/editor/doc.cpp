@@ -61,10 +61,36 @@ SetCheckout::undo(Docs& docs) {
 
 void
 EditStack::drop_scene() {
-    const auto done = std::ranges::count_if(edits_.begin(), edits_.begin() + static_cast<std::ptrdiff_t>(done_),
-                                            [](const std::unique_ptr<Edit>& edit) { return !edit->on_scene(); });
-    std::erase_if(edits_, [](const std::unique_ptr<Edit>& edit) { return edit->on_scene(); });
-    done_ = static_cast<size_t>(done);
+    std::vector<std::unique_ptr<Edit>> kept;
+    std::unique_ptr<Edit> saves; // of the file's last edit, until its place comes
+    const auto place = [&kept, &saves] {
+        if (saves != nullptr) {
+            kept.push_back(std::exchange(saves, nullptr));
+        }
+    };
+    size_t done = 0;
+    for (size_t i = 0; i < edits_.size(); i++) {
+        if (i == done_) { // the file holds what was saved, whether or not its edits are undone since
+            place();
+            done = kept.size();
+        }
+        std::unique_ptr<Edit> edit = std::move(edits_[i]);
+        // The save's place: where the scene's own edits were, and before the file's next.
+        if (edit->on_scene() || (saves != nullptr && edit->file() == saves->file())) {
+            place();
+        }
+        if (!edit->on_scene()) {
+            std::unique_ptr<Edit> taken = edit->take_saves();
+            kept.push_back(std::move(edit));
+            if (taken != nullptr) {
+                place();
+                saves = std::move(taken);
+            }
+        }
+    }
+    place();
+    done_ = done_ == edits_.size() ? kept.size() : done;
+    edits_ = std::move(kept);
 }
 
 void

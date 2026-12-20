@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <format>
 #include <utility>
 
@@ -154,7 +155,13 @@ held_by_open(FileTask task, const fs::path& target, const OpenScene& open) {
         return open.busy;
     }
     if (!project::within(target, open.file)) {
-        return "";
+        // scene_edit.py gives their real paths; the panel's are as its roots are spelled.
+        const fs::path real = project::resolved(target);
+        const auto edited = std::ranges::find_if(
+            open.edited, [&real](const fs::path& file) { return project::within(real, project::resolved(file)); });
+        return edited == open.edited.end() ? ""
+                                           : std::format("{} is open with {}: open another scene first",
+                                                         utf8(edited->filename()), utf8(open.file.filename()));
     }
     return task == FileTask::Rename ? open.busy
                                     : std::format("{} is open: open another scene first", utf8(open.file.filename()));

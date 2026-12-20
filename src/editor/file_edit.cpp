@@ -33,7 +33,7 @@ write_text(const fs::path& file, const std::string& text, std::string* why) {
 
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): before, then after, as every Edit's
 SetFileText::SetFileText(fs::path file, std::string before, std::string after)
-    : file_(std::move(file)), before_(std::move(before)), after_(std::move(after)) {}
+    : file_(std::move(file)), before_(std::move(before)), after_(std::move(after)), made_(after_) {}
 
 void
 SetFileText::apply(Docs& /*docs*/) {
@@ -51,6 +51,14 @@ SetFileText::saved(const std::string& from, const std::string& to) {
     if (after_ == from) {
         after_ = to;
     }
+}
+
+std::unique_ptr<Edit>
+SetFileText::take_saves() {
+    if (after_ == made_) {
+        return nullptr;
+    }
+    return std::make_unique<SetFileText>(file_, made_, std::exchange(after_, made_));
 }
 
 void

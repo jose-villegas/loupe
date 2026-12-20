@@ -1,0 +1,150 @@
+// A name edited in its row, drawn headless: what ends the editing is the
+// person, not a panel that opens over it; and a row hidden lets go of its name.
+#include <cstdio>
+#include <format>
+#include <string>
+
+#include "checks.hpp"
+#include "imgui.h"
+#include "window/name_field.hpp"
+#include "window/outliner_menu.hpp"
+
+namespace {
+
+using loupe::window::NameDone;
+using loupe::window::NameField;
+
+constexpr const char TEST[] = "name_field_test";
+constexpr loupe::test::Checks check{TEST};
+constexpr float DISPLAY = 512.0F;
+constexpr float FRAME_S = 1.0F / 60;
+constexpr ImVec2 ROWS(256.0F, 256.0F);
+constexpr ImVec2 OTHER(300.0F, 0.0F); // beside the rows
+constexpr ImVec2 ON_OTHER(400.0F, 100.0F);
+constexpr ImVec2 UNDER_IT(100.0F, 200.0F); // in the rows' panel
+// The ticks ImGui may spread typed keys and a change of focus over.
+constexpr int SETTLES = 8;
+
+// One tick of a panel with `field` in it, and under it its right-click menu, and of
+// the panel beside it when `other`.
+NameDone
+tick(NameField& field, bool other) {
+    ImGui::NewFrame();
+    ImGui::SetNextWindowPos(ImVec2(0.0F, 0.0F));
+    ImGui::SetNextWindowSize(ROWS);
+    ImGui::Begin("Rows");
+    const NameDone done = loupe::window::draw_name_field(field, "was", "");
+    if (ImGui::BeginPopupContextWindow()) {
+        ImGui::MenuItem("New Folder");
+        ImGui::EndPopup();
+    }
+    ImGui::End();
+    if (other) {
+        ImGui::SetNextWindowPos(OTHER);
+        ImGui::SetNextWindowSize(ROWS);
+        ImGui::Begin("Other");
+        ImGui::End();
+    }
+    ImGui::EndFrame();
+    return done;
+}
+
+// How the field is left within SETTLES ticks; No when it is not.
+NameDone
+settle(NameField& field, bool other) {
+    for (int i = 0; i < SETTLES; i++) {
+        if (const NameDone done = tick(field, other); done != NameDone::No) {
+            return done;
+        }
+    }
+    return NameDone::No;
+}
+
+NameDone
+press(NameField& field, ImGuiKey key) {
+    ImGui::GetIO().AddKeyEvent(key, true);
+    ImGui::GetIO().AddKeyEvent(key, false);
+    return settle(field, false);
+}
+
+// A field on "was" with `text` typed over it.
+NameField
+typed(const char* text) {
+    for (int i = 0; i < SETTLES; i++) { // the last one's row is drawn as a name again
+        ImGui::NewFrame();
+        ImGui::EndFrame();
+    }
+    NameField field;
+    loupe::window::edit_name(field, "was");
+    (void)settle(field, false);
+    ImGui::GetIO().AddInputCharactersUTF8(text);
+    (void)settle(field, false);
+    return field;
+}
+
+bool
+only_a_person_ends_it() {
+    NameField field = typed("lev");
+    bool ok = check(std::string(field.text.data()) == "lev", "what is typed replaces the name");
+    ok &= check(settle(field, true) == NameDone::No && std::string(field.text.data()) == "lev",
+                "a panel that opens gives no name");
+    ok &= check(ImGui::GetIO().WantTextInput, "and the field has the keyboard again");
+    ImGui::GetIO().AddMousePosEvent(ON_OTHER.x, ON_OTHER.y);
+    ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+    ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+    ok &= check(settle(field, true) == NameDone::Left, "a click elsewhere gives it");
+    field = typed("lev");
+    ok &= check(press(field, ImGuiKey_Enter) == NameDone::Entered, "as does Enter");
+    field = typed("lev");
+    ok &= check(press(field, ImGuiKey_Tab) == NameDone::Entered, "and Tab, with nowhere else to go");
+    field = typed("lev");
+    ImGui::GetIO().AddMousePosEvent(UNDER_IT.x, UNDER_IT.y);
+    ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Right, true);
+    ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Right, false);
+    const NameDone clicked = settle(field, false);
+    ok &= check(clicked == NameDone::Left, std::format("a right-click under it gives {} too, ended {}",
+                                                       field.text.data(), static_cast<int>(clicked)));
+    ok &= check(ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup), "and its menu stays open");
+    (void)press(field, ImGuiKey_Escape);
+    field = typed("lev");
+    ok &= check(press(field, ImGuiKey_Escape) == NameDone::Dropped, "Escape drops it");
+    field = typed("was");
+    ok &= check(press(field, ImGuiKey_Enter) == NameDone::Dropped, "as does the name it had");
+    return ok;
+}
+
+// The Outliner's name for SETTLES ticks, its row drawn or not.
+std::string
+outlined(bool row) {
+    loupe::window::OutlinerMenu menu;
+    menu.renaming = "lamp";
+    loupe::window::edit_name(menu.field, "lamp");
+    for (int i = 0; i < SETTLES; i++) {
+        ImGui::NewFrame();
+        ImGui::Begin("Outliner");
+        if (row) {
+            draw_object_name(menu);
+        }
+        outliner_background(menu, "", false);
+        ImGui::End();
+        ImGui::EndFrame();
+    }
+    return menu.renaming;
+}
+
+} // namespace
+
+int
+main() {
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    io.IniFilename = nullptr;
+    io.DisplaySize = ImVec2(DISPLAY, DISPLAY);
+    io.DeltaTime = FRAME_S;
+    bool ok = only_a_person_ends_it();
+    ok &= check(outlined(true) == "lamp", "a row drawn keeps its field");
+    ok &= check(outlined(false).empty(), "one folded away lets it go");
+    ImGui::DestroyContext();
+    return ok ? 0 : 1;
+}

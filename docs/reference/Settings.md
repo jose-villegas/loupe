@@ -32,7 +32,7 @@ Each scene has a folder there, `<scene>-<id>`, with its pack and
 
 | File | Holds |
 |---|---|
-| `imports/` | for each import of a project's own, `imports/<id>/`: what its mesh was last made from, so it is made again only when that changes, and `mesh_import.log`, what importing it said |
+| `imports/` | for each mesh a project's own imports make, `imports/<id>/`: what it was last made from, so it is made again only when that or the mesh changes, and `mesh_import.log`, what importing it said |
 
 ## settings.txt
 

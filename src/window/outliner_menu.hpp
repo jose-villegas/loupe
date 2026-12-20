@@ -25,11 +25,12 @@ struct ObjectAsk {
 };
 
 // What the menus keep between ticks: the object whose row edits its name,
-// empty for none, and that field; why the last change was not made; and the
-// change asked this tick, taken by the window.
+// empty for none, that field, and whether its row was drawn this tick; why the
+// last change was not made; and the change asked this tick, taken by the window.
 struct OutlinerMenu {
     std::string renaming;
     NameField field;
+    bool drawn = false;
     std::string why;
     std::optional<ObjectAsk> asked;
 };

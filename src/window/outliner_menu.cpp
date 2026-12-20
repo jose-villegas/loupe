@@ -1,6 +1,7 @@
 #include "window/outliner_menu.hpp"
 
 #include <string_view>
+#include <utility>
 
 #include "imgui.h"
 // After imgui.h, whose types its header uses without including it.
@@ -32,6 +33,7 @@ ask(OutlinerMenu& menu, ObjectTask task, const std::string& object = {}) {
 void
 rename_object(OutlinerMenu& menu, const std::string& object) {
     menu.renaming = object;
+    menu.drawn = true; // its row is, from the next tick
     menu.why.clear();
     edit_name(menu.field, object);
 }
@@ -83,6 +85,7 @@ object_menu(OutlinerMenu& menu, const std::string& object) {
 
 void
 draw_object_name(OutlinerMenu& menu) {
+    menu.drawn = true;
     const NameDone done = draw_name_field(menu.field, menu.renaming, "");
     if (done == NameDone::Entered || done == NameDone::Left) {
         menu.asked =
@@ -100,6 +103,9 @@ draw_object_name(OutlinerMenu& menu) {
 void
 outliner_background(OutlinerMenu& menu, const std::string& selected, bool lit) {
     take_drop(menu);
+    if (!std::exchange(menu.drawn, false)) { // its row went: folded away, or its object gone
+        menu.renaming.clear();
+    }
     if (!selected.empty() && rename_key()) {
         rename_object(menu, selected);
     }

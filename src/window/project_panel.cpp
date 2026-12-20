@@ -269,9 +269,6 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
     filter_box(view.filter);
     apply_filter(view);
     ProjectMenu& menu = view.menu;
-    if (menu.renaming.empty() && !menu.why.empty()) {
-        hint(menu.why.c_str());
-    }
     ProjectAsk ask;
     const Rows rows = {.view = view, .open = open_scene, .ask = ask};
     const bool editing = !menu.renaming.empty();
@@ -296,8 +293,13 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
         menu.renaming.clear();
     }
     menu.reveal = menu.reveal && !editing;
-    if (ask.selected) {
+    if (ask.selected && menu.told) { // one not shown yet is this click's own
         menu.why.clear();
+    }
+    // Under the rows: above them it would move them between a double-click's two.
+    menu.told = menu.renaming.empty() && !menu.why.empty();
+    if (menu.told) {
+        hint(menu.why.c_str());
     }
     draw_delete_dialog(menu, open_scene);
     take_changes(view, ask);

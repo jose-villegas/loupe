@@ -253,6 +253,9 @@ add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AU
 add_executable(editor_test editor_test.cpp)
 target_link_libraries(editor_test PRIVATE loupe_core loupe_window)
 add_test(NAME editor_docs COMMAND editor_test)
+add_executable(name_field_test name_field_test.cpp)
+target_link_libraries(name_field_test PRIVATE loupe_core loupe_window)
+add_test(NAME name_field COMMAND name_field_test)
 # Camera paths: the curve against autana's camera_keys.py, the key edits, and
 # scene_edit.py's path arguments and parses.
 add_executable(camera_path_test camera_path_test.cpp)

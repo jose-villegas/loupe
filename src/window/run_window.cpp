@@ -368,7 +368,15 @@ draw_timeline_panels(Shown& shown) {
     window::follow_clock(shown.editor->timeline, *shown.frames);
     // A hidden panel drew nothing: none of its marks are read back.
     window::TimelineDrawn& drawn = shown.editor->timeline.drawn;
+    // It opens in front and takes the keyboard, so it waits for a name being typed.
+    const ImGuiWindow* before = ImGui::FindWindowByName(window::TIMELINE.title.data());
+    if (ImGui::GetIO().WantTextInput && (before == nullptr || !before->WasActive)) {
+        drawn.forget_timeline();
+        drawn.curves = {};
+        return;
+    }
     if (ImGui::Begin(window::TIMELINE.title.data())) {
+
         window::draw_timeline(*shown.editor, *shown.frames, shown.timeline);
         fit_dock(shown, window::content_height());
     } else {
@@ -1004,6 +1012,8 @@ class Window {
     void change_object(const window::ObjectAsk& ask, const Options& opened);
     // Follows the open scene's file, and the history's, where a rename in the Project panel took them.
     void follow_rename(const project::Renamed& renamed);
+    // What the Project panel's menus wait for.
+    window::OpenScene held_scene() const;
     // Saves the open scene's unsaved changes; false, the Outliner saying why, when they were not.
     bool save_moves();
     // Makes the dialog's project and opens it, on a first scene when its folder has none.
@@ -1474,11 +1484,14 @@ Window::change_object(const window::ObjectAsk& ask, const Options& opened) {
         outliner_.why = REFRESHING;
         return;
     }
+    if (!project_) {
+        return;
+    }
     if (outliner_.why = timeline_naming(project_->work.docs.timelines, ask); !outliner_.why.empty()) {
         return;
     }
     // The file is changed as it stands: moves not saved yet are saved into it first.
-    if (!save_moves()) {
+    if (!save_moves() || !project_) {
         return;
     }
     const std::string before = read_text(opened.scene);
@@ -1494,11 +1507,47 @@ Window::change_object(const window::ObjectAsk& ask, const Options& opened) {
 
 void
 Window::follow_rename(const project::Renamed& renamed) {
+    if (!project_) {
+        return;
+    }
     project_->work.edits.moved(renamed);
+    if (reopen_) {
+        reopen_->options.scene = project::moved(reopen_->options.scene, renamed);
+    }
+    if (source_ && project::within(renamed.from, source_->file)) { // it is held whole: nothing is read again
+        source_->file = project::moved(source_->file, renamed);
+        source_->settings.textures = project::moved(source_->settings.textures, renamed);
+        gpu_.set_title(std::format("{}: {}", TITLE, utf8(source_->file.filename())));
+        keep_source_settings();
+    }
     const std::filesystem::path open = opening_ ? opening_->options.scene : open_scene_file();
-    if (!open.empty() && project::within(renamed.from, open)) {
+    if (project::within(renamed.from, open)) {
         open_asset_ = project::moved(open, renamed);
     }
+}
+
+window::OpenScene
+Window::held_scene() const {
+    window::OpenScene held = {.file = open_scene_file(), .busy = packages_.refreshing ? REFRESHING : "", .edited = {}};
+    if (scene_unsaved()) {
+        held.busy = window::unsaved_refused(held.file);
+    }
+    if (opening_) {
+        held.file = opening_->options.scene;
+    } else if (source_) {
+        held.file = source_->file;
+    } else if (packages_.refreshing && reopen_) { // closed until Refresh is done
+        held.file = reopen_->options.scene;
+    }
+    if (project_) {
+        for (const auto& [camera, path] : project_->work.docs.paths) {
+            held.edited.push_back(path.keys_toml);
+        }
+        for (const auto& [director, timeline] : project_->work.docs.timelines) {
+            held.edited.push_back(timeline.keys_toml);
+        }
+    }
+    return held;
 }
 
 bool
@@ -1701,12 +1750,7 @@ Window::draw_refusal() {
 
 void
 Window::draw_assets(window::ProjectView& view, window::Editor* editor, const std::string& object_before) {
-    const std::filesystem::path scene = opening_ ? opening_->options.scene : open_scene_file();
-    std::string busy = packages_.refreshing ? REFRESHING : "";
-    if (scene_unsaved()) {
-        busy = window::unsaved_refused(scene);
-    }
-    window::ProjectAsk ask = draw_project_panel(view, editor, {.file = scene, .busy = std::move(busy)});
+    window::ProjectAsk ask = draw_project_panel(view, editor, held_scene());
     if (ask.open) {
         open_asset_ = std::move(ask.open);
     }
@@ -2177,10 +2221,12 @@ Window::close() {
             project_->work.docs.scene = {};
             project_->work.docs.paths.clear();
             project_->work.docs.timelines.clear();
-            outliner_.renaming.clear();
         }
         gpu_.set_title(TITLE);
     }
+    // A name being edited, and why one was refused, were of what closed.
+    outliner_.renaming.clear();
+    outliner_.why.clear();
 }
 
 void

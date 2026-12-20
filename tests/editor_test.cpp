@@ -301,8 +301,9 @@ closing_a_scene_keeps_the_projects_edits() {
 bool
 the_open_scene_holds_the_menus() {
     using loupe::window::FileTask;
-    const loupe::window::OpenScene saved = {.file = "/p/levels/first.scene.toml", .busy = ""};
-    const loupe::window::OpenScene moved = {.file = saved.file, .busy = "changes not saved"};
+    const loupe::window::OpenScene saved = {
+        .file = "/p/levels/first.scene.toml", .busy = "", .edited = {"/p/moves/walk.keys.toml"}};
+    const loupe::window::OpenScene moved = {.file = saved.file, .busy = "changes not saved", .edited = {}};
     const auto held = [](FileTask task, const char* target, const loupe::window::OpenScene& open) {
         return !loupe::window::held_by_open(task, target, open).empty();
     };
@@ -318,6 +319,9 @@ the_open_scene_holds_the_menus() {
               "neither is deleted");
     ok &= check(!held(FileTask::Delete, "/p/level", saved) && !held(FileTask::Delete, "/p/levels", {}),
                 "a folder beside it is, as is any with none open");
+    ok &= check(held(FileTask::Rename, "/p/moves/walk.keys.toml", saved) && held(FileTask::Delete, "/p/moves", saved)
+                    && !held(FileTask::Rename, "/p", saved),
+                "the keys it edits stay where it finds them, but for a folder they are both in");
     return ok;
 }
 

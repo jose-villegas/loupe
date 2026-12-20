@@ -128,6 +128,12 @@ struct Edit {
     virtual void
     saved(const std::string& /*from*/, const std::string& /*to*/) {}
 
+    // Gives up what saves changed after it, as the step that follows it; none when none did.
+    virtual std::unique_ptr<Edit>
+    take_saves() {
+        return nullptr;
+    }
+
     // Hears where a file or a folder went by a rename.
     virtual void
     moved(const project::Renamed& /*renamed*/) {}
@@ -230,7 +236,8 @@ class EditStack {
   public:
     void push(std::unique_ptr<Edit> edit, Docs& docs);
     // Forgets every edit on the scene, which is closing; the others keep
-    // their order, done or undone.
+    // their order, done or undone. What of them was saved stays, as a step
+    // where they were.
     void drop_scene();
     // False when there is nothing to undo or redo.
     bool undo(Docs& docs);

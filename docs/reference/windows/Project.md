@@ -38,7 +38,8 @@ looked up.
 
 The open scene can be renamed, as can the folders it is in: it opens again under
 its new name and keeps its Undo. While it has changes not saved, it is not
-renamed and no new scene takes its place; the menu's tooltip says so.
+renamed and no new scene takes its place; the menu's tooltip says so. The keys
+files it edits elsewhere are neither renamed nor deleted while it is open.
 
 Files of no kind show dimmed ([Asset kinds](../Asset-Kinds.md)); names starting
 with a dot are left out. The panel follows the disk as files are added, renamed

@@ -518,7 +518,7 @@ autana_read(const AutanaRead& read, std::string* why) {
 }
 
 bool
-import_mesh(const fs::path& tools, const fs::path& import, const fs::path& log, std::string* why,
+import_mesh(const fs::path& tools, const MeshImport& asked, const fs::path& log, std::string* why,
             const std::stop_token& stop) {
     const fs::path python = python_for(tools);
     if (!python.empty() && run(python, {"-c", LACKING}, log, stop)) {
@@ -528,13 +528,18 @@ import_mesh(const fs::path& tools, const fs::path& import, const fs::path& log, 
             *why = std::format("autana imports a mesh with Python packages this Python lacks. Install them with:\n"
                                "{} -m pip install {}",
                                program.find(' ') == std::string::npos ? program : "\"" + program + "\"", lacking);
-#if !defined(_WIN32)
+#if defined(_WIN32)
+            if (program.find(' ') != std::string::npos) {
+                *why += "\nIn PowerShell, put & and a space before it.";
+            }
+#else
             *why += "\nor, where the system manages its Python, as the system's packages of them";
 #endif
             return false;
         }
     }
-    return run_tool(tools, fs::path("r3d") / "mesh_import.py", {utf8(import)}, log, why, stop,
+    return run_tool(tools, fs::path("r3d") / "mesh_import.py",
+                    {utf8(asked.import), "--mesh=" + asked.mesh, "--out", utf8(asked.out)}, log, why, stop,
                     packages::is_bundled(tools) ? WITHOUT_COMPILER : nullptr)
         .has_value();
 }

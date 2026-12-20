@@ -5,6 +5,7 @@
 #pragma once
 
 #include <filesystem>
+#include <memory>
 #include <string>
 
 #include "editor/doc.hpp"
@@ -17,7 +18,8 @@ bool write_text(const std::filesystem::path& file, const std::string& text, std:
 // Sets `file`'s text from `before` to `after`. A file that holds neither, as
 // after an edit in another program, is left as it is, and said in the log. A
 // save of the scene it holds moves `after` along, as that save's own edits are
-// undone before this one.
+// undone before this one; they go as the scene closes, and the save is then a
+// step of its own.
 class SetFileText final : public Edit {
   public:
     SetFileText(std::filesystem::path file, std::string before, std::string after);
@@ -36,12 +38,14 @@ class SetFileText final : public Edit {
     }
 
     void saved(const std::string& from, const std::string& to) override;
+    std::unique_ptr<Edit> take_saves() override;
     void moved(const project::Renamed& renamed) override;
 
   private:
     void set(const std::string& from, const std::string& to) const;
     std::filesystem::path file_;
     std::string before_, after_;
+    std::string made_; // what the edit itself made of the file: `after_` but for saves
 };
 
 } // namespace loupe::editor

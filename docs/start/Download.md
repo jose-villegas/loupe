@@ -12,6 +12,7 @@ download carries, on Python on `PATH`
 ([Render a scene](../render/Render-a-Scene.md)); without it, Loupe says so.
 Adding [a mesh of your own](../reference/windows/Outliner.md) also needs the Python
 packages `numpy`, `scipy` and `pillow`, and no compiler; Loupe names the ones missing.
+A mesh whose import sets `alpha_mask` needs Mitsuba too, and autana makes none on Windows.
 
 | Download | Holds | To run it |
 |---|---|---|

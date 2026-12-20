@@ -406,6 +406,13 @@ contains(const Project& project, const fs::path& file) {
     return std::ranges::any_of(project.roots, [&path](const fs::path& root) { return within(root, path); });
 }
 
+fs::path
+resolved(const fs::path& file) {
+    std::error_code error;
+    const fs::path found = fs::weakly_canonical(file, error);
+    return error ? file.lexically_normal() : found;
+}
+
 bool
 within(const fs::path& target, const fs::path& file) {
     if (file.empty()) {

@@ -82,6 +82,8 @@ Project untitled(const std::filesystem::path& config, const std::filesystem::pat
 bool hidden(const std::filesystem::path& path);
 // Whether `file` lies under one of `project`'s roots.
 bool contains(const Project& project, const std::filesystem::path& file);
+// `file` as autana finds it, through any link to it or to a folder it is in.
+std::filesystem::path resolved(const std::filesystem::path& file);
 // Whether `file` is `target`, or under it.
 bool within(const std::filesystem::path& target, const std::filesystem::path& file);
 

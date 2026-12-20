@@ -374,8 +374,6 @@ new_scene(const fs::path& out) {
     return ok;
 }
 
-// A folder made is in the scan while empty; a rename keeps the ending and
-// writes over nothing; the trash (Linux's, in a folder of its own) keeps the file.
 // What loses a file or a folder renamed or deleted: what names it from outside.
 bool
 users(const fs::path& out) {
@@ -443,6 +441,65 @@ file_edits(const fs::path& out) {
     return ok;
 }
 
+// A move saved over an object change is undone by itself once its scene has
+// closed, and done again after the change it was over.
+bool
+saves_outlive_their_scene(const fs::path& out) {
+    const fs::path file = out / "saves" / "a.scene.toml";
+    put(file, "one");
+    const auto holds = [&file](const std::string& text) { return loupe::test::read_file(file) == text; };
+    loupe::editor::Docs docs;
+    loupe::editor::EditStack edits;
+    edits.push(std::make_unique<loupe::editor::SetFileText>(file, "one", "two"), docs);
+    put(file, "two, moved");
+    edits.saved(file, "two", "two, moved");
+    edits.push(std::make_unique<loupe::editor::SetFileText>(file, "two, moved", "three"), docs);
+    edits.drop_scene();
+    bool ok = check(edits.undo(docs) && holds("two, moved"), "the change after the save is undone");
+    edits.drop_scene();
+    ok &= check(edits.undo(docs) && holds("two"), "then the save, alone");
+    edits.drop_scene();
+    ok &= check(edits.undo(docs) && holds("one") && !edits.can_undo(), "then the change it was over");
+    edits.drop_scene();
+    ok &= check(edits.redo(docs) && edits.redo(docs) && edits.redo(docs) && holds("three") && !edits.can_redo(),
+                "and all three are done again");
+    return ok;
+}
+
+// A save over an older change is undone before a later one to another scene,
+// as it was made after it; and one whose moves were undone since is still done.
+bool
+saves_keep_their_order(const fs::path& out) {
+    const fs::path file = out / "order" / "a.scene.toml";
+    const fs::path other = out / "order" / "b.scene.toml";
+    put(file, "one");
+    put(other, "x");
+    const auto hold = [&](const std::string& a, const std::string& b) {
+        return loupe::test::read_file(file) == a && loupe::test::read_file(other) == b;
+    };
+    loupe::editor::Docs docs;
+    loupe::editor::EditStack edits;
+    edits.push(std::make_unique<loupe::editor::SetFileText>(file, "one", "two"), docs);
+    edits.push(std::make_unique<loupe::editor::SetFileText>(other, "x", "y"), docs);
+    edits.push(std::make_unique<loupe::editor::Place>("lamp", loupe::editor::Move{}), docs);
+    put(file, "two, moved");
+    edits.saved(file, "two", "two, moved");
+    edits.drop_scene();
+    bool ok = check(edits.undo(docs) && hold("two", "y"), "the save goes first");
+    ok &= check(edits.undo(docs) && hold("two", "x") && edits.undo(docs) && hold("one", "x"), "then the older changes");
+    ok &= check(edits.redo(docs) && edits.redo(docs) && edits.redo(docs) && hold("two, moved", "y"), "and back");
+    edits.push(std::make_unique<loupe::editor::Place>("lamp", loupe::editor::Move{}), docs);
+    put(file, "two, moved on");
+    edits.saved(file, "two, moved", "two, moved on");
+    (void)edits.undo(docs);
+    edits.drop_scene();
+    ok &= check(!edits.can_redo() && edits.undo(docs) && hold("two, moved", "y"),
+                "a move undone since: its save is done");
+    return ok;
+}
+
+// A folder made is in the scan while empty; a rename keeps the ending and
+// writes over nothing; the trash (Linux's, in a folder of its own) keeps the file.
 bool
 file_ops(const fs::path& out) {
     const fs::path root = out / "file_ops" / "root";
@@ -555,6 +612,8 @@ main(int argc, char** argv) {
     ok &= file_ops(out);
     ok &= users(out);
     ok &= file_edits(out);
+    ok &= saves_outlive_their_scene(out);
+    ok &= saves_keep_their_order(out);
     ok &= new_import(out);
     return ok ? 0 : 1;
 }

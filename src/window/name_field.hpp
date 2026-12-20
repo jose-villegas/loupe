@@ -15,11 +15,13 @@ constexpr size_t NAME_SIZE = 766;
 
 struct NameField {
     bool take_keys = false; // it gets the keyboard, all its text selected, as it is next drawn
+    bool active = false;    // it had the keyboard as it was last drawn
     std::array<char, NAME_SIZE> text = {};
 };
 
-// How a tick left the field: still edited; Enter pressed; left for something
-// else with the name changed; or dropped, by Escape or with the name as it was.
+// How a tick left the field: still edited, as when a panel that opened took the
+// keyboard, which it takes back; Enter or Tab pressed; left by a click with the
+// name changed; or dropped, by Escape or with the name as it was.
 enum class NameDone : uint8_t { No, Entered, Left, Dropped };
 
 // Starts editing `name`.

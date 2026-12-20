@@ -9,11 +9,12 @@
 
 namespace loupe::project {
 
-// Makes the meshes of each import `scene` draws that lies outside the demos
-// and any autana checkout, with `checkout`'s importer, unless they were last
-// made from the same files by the same autana. Its log, and what they were
-// made from, are kept in `folder`, in a folder for each import. False, with
-// `why` set, when one cannot be made and none is there from before. A request
+// Makes each mesh `scene` draws of an import outside the demos and any autana
+// checkout, with `checkout`'s importer, unless it is the one last made from the
+// same files by the same autana. One that cannot be made leaves the last as it
+// was. `folder` keeps, for each mesh, its log and what it was made from. False,
+// with `why` set, when one cannot be made and none is there from before, when a
+// baked one is missing, or when two imports would write the same one. A request
 // on `stop` ends it.
 bool make_meshes(const std::filesystem::path& scene, const std::filesystem::path& checkout,
                  const std::filesystem::path& folder, std::string* why, const std::stop_token& stop = {});
