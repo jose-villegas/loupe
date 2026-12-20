@@ -107,7 +107,6 @@ struct About {
 // (`can_*`), and what was picked this tick, from the menu or its keys.
 struct EditMenu {
     bool shown = false, can_undo = false, can_redo = false, can_save = false;
-    bool save_as_step = false; // the scene opens again once saved (EditAsk::as_step)
     bool undo = false, redo = false, save = false;
 };
 

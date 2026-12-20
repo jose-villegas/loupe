@@ -230,6 +230,40 @@ settles(const fs::path& root) {
         run.now += ImportQueue::SETTLE / 2;
     }
     ok &= check(run.runs(still) && run.runs(grown), "one that grows runs once it no longer does");
+    const fs::path copied = root / "copied.glb";
+    put(copied, "a");
+    run.hears({copied});
+    put(copied, "a longer part");
+    ok &= check(!run.next() && run.stands(copied, ImportStage::Waiting), "one that grew unheard waits again");
+    ok &= check(run.runs(copied), "and runs once it stays");
+    return ok;
+}
+
+// What comes to a source while it runs.
+bool
+meanwhile(const fs::path& root) {
+    const fs::path twice = root / "twice.glb";
+    put(twice, "twice");
+    Run run = opened(root, true);
+    run.queue.want(twice);
+    bool ok = check(run.next() == twice, "one asked for runs");
+    run.queue.want(twice);
+    run.lands(twice);
+    ok &= check(run.stands(twice, ImportStage::Imported) && !run.queue.busy(), "asked for again as it runs: once does");
+    fs::remove(root / "twice.import.toml");
+    run.hears({root / "twice.import.toml", root});
+    ok &= check(!run.next(), "its import deleted since is not written again");
+
+    const fs::path bare = root / "bare.obj";
+    put(bare, "v 0 0 0\n");
+    put(root / "bare.mtl", MTL);
+    run.hears({bare});
+    ok &= check(run.next() == bare, "one without a material is read");
+    const std::string began = loupe::project::import_stamps(bare, {});
+    put(bare, OBJ);
+    run.hears({bare});
+    run.queue.landed({.made_from = began, .no_import = true, .why = "no usemtl line"}, run.scanned());
+    ok &= check(run.runs(bare) && run.stands(bare, ImportStage::Imported), "mended meanwhile, it is imported");
     return ok;
 }
 
@@ -315,6 +349,7 @@ main(int argc, char** argv) {
     ok &= textures(*out / "textures");
     ok &= made_before(*out / "before");
     ok &= settles(*out / "settles");
+    ok &= meanwhile(*out / "meanwhile");
     ok &= stopped(*out / "stopped");
     return ok ? 0 : 1;
 }

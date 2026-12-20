@@ -131,6 +131,11 @@ EditStack::can_redo() const {
     return done_ < edits_.size();
 }
 
+bool
+EditStack::redo_on_scene() const {
+    return can_redo() && edits_[done_]->on_scene();
+}
+
 std::filesystem::path
 EditStack::undo_file() const {
     return can_undo() ? edits_[done_ - 1]->file() : std::filesystem::path();
@@ -148,15 +153,16 @@ EditStack::moved(const project::Renamed& renamed) {
     }
 }
 
-void
+bool
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): from, then to.
 EditStack::saved(const std::filesystem::path& file, const std::string& from, const std::string& to) {
     for (size_t i = done_; i > 0; i--) {
         if (edits_[i - 1]->file() == file) {
             edits_[i - 1]->saved(from, to);
-            return;
+            return true;
         }
     }
+    return false;
 }
 
 } // namespace loupe::editor

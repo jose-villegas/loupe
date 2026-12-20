@@ -82,15 +82,16 @@ ImportRun
 run_import(const fs::path& source, std::vector<fs::path> imports, const fs::path& checkout,
            const std::stop_token& stop) {
     ImportRun run;
+    run.end.made_from = project::import_stamps(source, imports);
     if (imports.empty()) {
         const std::optional<fs::path> made = project::create_import(source, &run.end.why, stop);
         if (made) {
             imports.push_back(*made);
             run.wrote = true;
+            run.end.made_from = project::import_stamps(source, imports);
         }
     }
     run.end.no_import = imports.empty();
-    run.end.made_from = project::import_stamps(source, imports);
     for (const fs::path& import : imports) {
         const project::Imported one = project::make_import(import, checkout, imports_folder(), stop);
         run.made |= one.made;

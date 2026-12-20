@@ -112,7 +112,8 @@ ImportQueue::take_new() {
 
 void
 ImportQueue::follow_source(const Asset& asset, bool fresh, Clock::time_point now) {
-    if (asset.imports.empty() && !fresh) {
+    // One with no import is followed only while it waits or runs: its change times its wait anew.
+    if (asset.imports.empty() && !fresh && !settling_.contains(asset.path)) {
         return;
     }
     // Windows reports a folder for any change in it, an import's own too.
@@ -126,7 +127,7 @@ ImportQueue::follow_source(const Asset& asset, bool fresh, Clock::time_point now
         return;
     }
     if (Settling& settling = settling_[asset.path]; settling.stamps != stamps) {
-        settling = {.stamps = std::move(stamps), .since = now};
+        settling = {.stamps = std::move(stamps), .imports = asset.imports, .since = now};
     }
     queue(asset.path);
 }
@@ -196,13 +197,31 @@ ImportQueue::queue(const fs::path& source) {
     }
 }
 
+bool
+ImportQueue::settled(const fs::path& source, Clock::time_point now) {
+    const auto settling = settling_.find(source);
+    if (settling == settling_.end()) {
+        return true;
+    }
+    if (now - settling->second.since < SETTLE) {
+        return false;
+    }
+    std::string stamps = import_stamps(source, settling->second.imports);
+    if (stamps == settling->second.stamps) {
+        return true;
+    }
+    settling->second.stamps = std::move(stamps);
+    settling->second.since = now;
+    return false;
+}
+
 std::optional<fs::path>
 ImportQueue::next(Clock::time_point now) {
-    const auto next = std::ranges::find_if(waiting_, [&](const fs::path& source) {
-        const auto settling = settling_.find(source);
-        return settling == settling_.end() || now - settling->second.since >= SETTLE;
-    });
-    if (running_ || next == waiting_.end()) {
+    if (running_) {
+        return std::nullopt;
+    }
+    const auto next = std::ranges::find_if(waiting_, [&](const fs::path& source) { return settled(source, now); });
+    if (next == waiting_.end()) {
         return std::nullopt;
     }
     running_ = *next;
@@ -223,18 +242,24 @@ ImportQueue::landed(const ImportEnd& end, const std::vector<Asset>& assets) {
         return;
     }
     made_from_[*source] = end.made_from;
-    if (end.no_import) {
+    // One with no import is not followed while it runs: whether it changed is asked here.
+    const auto again = std::ranges::find(waiting_, *source);
+    const auto asset = std::ranges::find(assets, *source, &Asset::path);
+    const bool changed = asset == assets.end() || import_stamps(*source, asset->imports) != end.made_from;
+    if (changed && (again != waiting_.end() || end.no_import)) {
         fresh_.insert(*source);
+        queue(*source);
+        return;
     }
-    if (const auto again = std::ranges::find(waiting_, *source); again != waiting_.end()) {
-        const auto asset = std::ranges::find(assets, *source, &Asset::path);
-        if (asset == assets.end() || import_stamps(*source, asset->imports) != end.made_from) {
-            states_[*source] = {.stage = ImportStage::Waiting, .why = {}};
-            return;
-        }
+    if (again != waiting_.end()) {
         waiting_.erase(again);
     }
     settling_.erase(*source);
+    if (end.no_import) {
+        fresh_.insert(*source);
+    } else {
+        fresh_.erase(*source);
+    }
     const ImportStage failed = end.no_import ? ImportStage::Refused : ImportStage::Failed;
     states_[*source] = {.stage = end.why.empty() ? ImportStage::Imported : failed, .why = end.why};
 }

@@ -703,7 +703,6 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
     // WASD flies the observer or the free view; W, E and R pick the handle otherwise.
     window::EditAsk ask = window::edit_keys(editor, !shown.observer.on && !editor.path.free.on && !shown.scene.focused);
     ask.save |= menu.save;
-    ask.as_step = menu.save_as_step;
     window::apply(editor, ask);
     if (!shown.observer.on) {
         *ok &= window::sync(editor, [&shown](const std::string& object, const transformf_t& local) {
@@ -1042,8 +1041,10 @@ class Window {
     // Copies what was dropped and imports what came or changed; the open scene opens again when it draws one made anew.
     void follow_imports();
     // Whether opening the open scene again now would take something from the
-    // person editing it: a drag, or a move undone that can be done again.
+    // person editing it: a drag, a name being typed, or a move undone that can be done again.
     bool in_hand() const;
+    // Takes `scene`, the open one, as outdated when it draws one of the imports `made` anew.
+    void outdate(const std::vector<std::filesystem::path>& made, const std::filesystem::path& scene);
     // Takes what is held over the window or was dropped on it, for the Project panel to say which folder it is over.
     void take_held();
     // What was dropped on the window this tick: into the project, on the folder it is over; else the file to open, if any.
@@ -1560,6 +1561,7 @@ Window::follow_rename(const project::Renamed& renamed) {
         return;
     }
     project_->work.edits.moved(renamed);
+    reselect_.scene = project::moved(reselect_.scene, renamed);
     if (reopen_) {
         reopen_->options.scene = project::moved(reopen_->options.scene, renamed);
     }
@@ -1649,19 +1651,33 @@ Window::follow_imports() {
     if (!opened || opening_) {
         return;
     }
-    if (!made.empty() && outdated_.empty()) {
-        const std::vector<std::filesystem::path> drawn = project::scene_imports(opened->scene);
-        if (std::ranges::find_first_of(drawn, made) != drawn.end()) {
-            outdated_ = opened->scene;
-            if (scene_unsaved()) {
-                log::info(std::format("{} shows its new mesh once it is saved", utf8(outdated_.filename())));
-            }
-        }
-    }
+    outdate(made, opened->scene);
     if (!outdated_.empty() && !scene_unsaved() && !packages_.refreshing && !in_hand()) {
         outdated_.clear();
         reselect_ = {.scene = opened->scene, .object = selected_object()};
+        if (shown_ && shown_->editor) {
+            window::keep_saves(*shown_->editor);
+        }
         open_scene(*opened);
+    } else if (shown_ && shown_->editor) {
+        shown_->editor->reopens = !outdated_.empty();
+    }
+}
+
+void
+Window::outdate(const std::vector<std::filesystem::path>& made, const std::filesystem::path& scene) {
+    if (made.empty() || !outdated_.empty()) {
+        return;
+    }
+    const std::vector<std::filesystem::path> drawn = project::scene_imports(scene);
+    if (std::ranges::find_first_of(drawn, made) == drawn.end()) {
+        return;
+    }
+    outdated_ = scene;
+    if (scene_unsaved()) {
+        log::info(std::format("{} shows its new mesh once it is saved", utf8(scene.filename())));
+    } else if (in_hand()) {
+        log::info(std::format("{} shows its new mesh once its edit is done", utf8(scene.filename())));
     }
 }
 
@@ -1671,7 +1687,7 @@ Window::in_hand() const {
         return false;
     }
     const editor::EditStack& edits = project_->work.edits;
-    return window::dragging(*shown_->editor) || (edits.can_redo() && edits.redo_file().empty());
+    return window::dragging(*shown_->editor) || edits.redo_on_scene() || !outliner_.renaming.empty();
 }
 
 void
@@ -2065,8 +2081,7 @@ Window::edit_menu() const {
     return {.shown = true,
             .can_undo = !packages_.refreshing && !open_job_.running() && project_->work.edits.can_undo(),
             .can_redo = !packages_.refreshing && !open_job_.running() && project_->work.edits.can_redo(),
-            .can_save = shown_ && shown_->editor && !window::dragging(*shown_->editor),
-            .save_as_step = !outdated_.empty()};
+            .can_save = shown_ && shown_->editor && !window::dragging(*shown_->editor)};
 }
 
 bool

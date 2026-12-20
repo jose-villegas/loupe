@@ -13,6 +13,7 @@
 #include "editor/placement.hpp"
 #include "editor/scene_tool.hpp"
 #include "engine/engine_frame.hpp"
+#include "scratch.hpp"
 #include "window/editor.hpp"
 #include "window/project_panel.hpp"
 
@@ -288,11 +289,15 @@ closing_a_scene_keeps_the_projects_edits() {
     edits.push(std::make_unique<loupe::editor::SetCheckout>("newer", "newest"), docs);
     (void)edits.undo(docs);
     edits.drop_scene();
-    bool ok = check(docs.project.autana == "newer" && edits.can_redo() && edits.redo(docs)
-                        && docs.project.autana == "newest" && !edits.can_redo(),
-                    "the undone checkout edit is still the one to redo");
+    bool ok = check(edits.can_redo() && !edits.redo_on_scene(), "a checkout's redo outlives the scene");
+    ok &= check(docs.project.autana == "newer" && edits.can_redo() && edits.redo(docs)
+                    && docs.project.autana == "newest" && !edits.can_redo(),
+                "the undone checkout edit is still the one to redo");
     ok &= check(edits.undo(docs) && edits.undo(docs) && docs.project.autana == "older" && !edits.can_undo(),
                 "the scene's places are gone: two undos reach the first checkout");
+    ok &= check(!edits.saved("a.scene.toml", "one", "two"), "a save no step can hold says so");
+    edits.push(place("capybara", at(0), at(1)), docs);
+    ok &= check(edits.undo(docs) && edits.redo_on_scene(), "a place's redo does not");
     return ok;
 }
 
@@ -356,9 +361,33 @@ a_step_drops_no_unsaved_change() {
     return ok;
 }
 
+// Moves saved over no step of the scene's file are one step once kept, which outlives the scene.
+bool
+kept_saves_outlive_the_scene() {
+    const loupe::Scratch folder("loupe-editor-test-");
+    const std::filesystem::path scene = folder.path() / "a.scene.toml";
+    loupe::test::write_file(scene, "moved twice");
+    loupe::editor::Work project;
+    loupe::editor::SceneDoc doc = two_objects().scene;
+    doc.toml = scene;
+    loupe::window::Editor editor = loupe::window::editor_over(project, std::move(doc));
+    loupe::window::keep_saves(editor);
+    bool ok = check(!project.edits.can_undo(), "nothing saved: no step");
+    project.push(place("capybara", at(0), at(1)));
+    editor.saved_from = "as opened";
+    loupe::window::keep_saves(editor);
+    project.edits.drop_scene();
+    ok &= check(!editor.saved_from && project.edits.undo_file() == scene && project.undo()
+                    && loupe::test::read_file(scene) == "as opened" && !project.edits.can_undo(),
+                "what was saved is undone, all at once");
+    ok &= check(project.redo() && loupe::test::read_file(scene) == "moved twice", "and done again");
+    return ok;
+}
+
 int
 main() {
     bool ok = undo_is_one_stack();
+    ok &= kept_saves_outlive_the_scene();
     ok &= a_step_drops_no_unsaved_change();
     ok &= the_open_scene_holds_the_menus();
     ok &= closing_a_scene_keeps_the_projects_edits();

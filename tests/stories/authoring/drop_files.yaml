@@ -48,6 +48,17 @@
   loupe.key: ctrl+z
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 5}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
   check: [{loupe.unsaved: ~, eq: false}, {loupe.refusal: ~, eq: ""}]
+- name: A move saved before its mesh is made anew, undone after
+  loupe.click: //Outliner/shape
+- loupe.input: {ref: "//Inspector/position/$$0", value: "2"}
+- loupe.key: ctrl+s
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.scene_opens: ~, eq: 5}]
+- loupe.copy_file: {from: "${OUTSIDE}/blue.mtl", to: "${FILES}/props/shape.mtl"}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 6}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
+  check: [{loupe.scene_selected: ~, eq: shape}]
+- loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 7}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.refusal: ~, eq: ""}]
 - name: A file Loupe does not import, dropped beside the folders
   loupe.drop_files: {files: ["${OUTSIDE}/model.blend"], to: "//Project/$$0/files"}
 - loupe.wait: {until: [{loupe.imports: ~, match: "model.blend refused"}], timeout_s: 60}
@@ -61,5 +72,5 @@
 - name: The mesh the scene draws, broken
   loupe.copy_file: {from: "${OUTSIDE}/broken.obj", to: "${FILES}/props/shape.obj"}
 - loupe.wait: {until: [{loupe.imports: ~, match: "shape.obj failed"}], timeout_s: 240}
-  check: [{loupe.scene_opens: ~, eq: 5}, {loupe.screen: ~, eq: scene}]
+  check: [{loupe.scene_opens: ~, eq: 7}, {loupe.screen: ~, eq: scene}]
 - loupe.screenshot: failed.png

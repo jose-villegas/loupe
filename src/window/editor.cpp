@@ -326,6 +326,20 @@ save_keys(editor::Docs& docs, const std::filesystem::path& folder) {
     return left;
 }
 
+// keep_saves(), the last of them having left the scene's text at `to`.
+static void
+keep_saves(Editor& editor, const std::string& to) {
+    const std::optional<std::string> from = std::exchange(editor.saved_from, std::nullopt);
+    if (from && *from != to) {
+        editor.work.push(std::make_unique<editor::SetFileText>(editor.work.docs.scene.toml, *from, to));
+    }
+}
+
+void
+keep_saves(Editor& editor) {
+    keep_saves(editor, read_text(editor.work.docs.scene.toml));
+}
+
 void
 apply(Editor& editor, const EditAsk& ask) {
     // A drag in progress ends first.
@@ -338,7 +352,8 @@ apply(Editor& editor, const EditAsk& ask) {
     const std::filesystem::path folder = editor.scratch->path();
     const std::filesystem::path& toml = editor.work.docs.scene.toml;
     // Before the scene when that is a step: one over keys that cannot be saved would hide the steps that made them.
-    std::string left = ask.as_step ? save_keys(editor.work.docs, folder) : std::string();
+    const bool as_step = ask.as_step || editor.reopens;
+    std::string left = as_step ? save_keys(editor.work.docs, folder) : std::string();
     if (!left.empty()) {
         editor.status = "Not saved: " + left;
         log::error(editor.status);
@@ -351,9 +366,12 @@ apply(Editor& editor, const EditAsk& ask) {
         return;
     }
     const std::string after = read_text(toml);
-    if (!ask.as_step) {
-        editor.work.edits.saved(toml, before, after);
+    if (!as_step) {
+        if (!editor.work.edits.saved(toml, before, after) && !editor.saved_from) {
+            editor.saved_from = before;
+        }
     } else if (after != before) {
+        keep_saves(editor, before);
         editor.work.push(std::make_unique<editor::SetFileText>(toml, before, after));
     }
     editor.status = "Saved " + utf8(toml.filename());

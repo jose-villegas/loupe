@@ -60,7 +60,8 @@ the system's file manager. It gets an `.import.toml` beside it
 ([Import settings](../Import-Settings.md)), and can then be dragged onto the
 [Outliner](Outliner.md). It is imported again when it, its materials or its
 import change, and the open scene shows the new mesh; one with changes not saved
-shows it once it is saved.
+shows it once it is saved. Undo then still takes back objects moved and saved
+before, all at once, but not a camera path's or a timeline's keys.
 
 An icon after a mesh's name shows how its import stands, and hovering it says why.
 An imported mesh has none.

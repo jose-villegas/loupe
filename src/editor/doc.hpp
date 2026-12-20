@@ -244,12 +244,14 @@ class EditStack {
     bool redo(Docs& docs);
     bool can_undo() const;
     bool can_redo() const;
+    // Whether the next redo is the open scene's own, which drop_scene() drops.
+    bool redo_on_scene() const;
     // The file the next undo, or redo, writes; empty for none.
     std::filesystem::path undo_file() const;
     std::filesystem::path redo_file() const;
     // Tells the last edit done to `file` that a save took its text from
     // `from` to `to`, so undoing that edit finds the text it knows.
-    void saved(const std::filesystem::path& file, const std::string& from, const std::string& to);
+    bool saved(const std::filesystem::path& file, const std::string& from, const std::string& to);
     // Tells every edit where a file or a folder went by a rename.
     void moved(const project::Renamed& renamed);
 

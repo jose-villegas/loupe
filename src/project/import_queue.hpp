@@ -79,11 +79,16 @@ class ImportQueue {
     const std::map<std::filesystem::path, State>& states() const;
 
   private:
-    // What a source's files were, and since when.
+    // What a source's files were, by these imports of it, and since when.
     struct Settling {
         std::string stamps;
+        std::vector<std::filesystem::path> imports;
         Clock::time_point since;
     };
+
+    // Whether the files of the waiting `source` are as they were a while ago. Looked
+    // at again, as a long copy may be heard only as it begins and ends.
+    bool settled(const std::filesystem::path& source, Clock::time_point now);
 
     // `asset`, a source, as scanned after a change to its files, or `fresh`: come since, with no import yet.
     void follow_source(const Asset& asset, bool fresh, Clock::time_point now);
