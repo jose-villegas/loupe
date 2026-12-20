@@ -8,8 +8,13 @@
 - loupe.click: //Timeline/capybara.clip
   check: [{loupe.block_clips: ~, eq: [idle, walk, idle]}]
 - loupe.click: //Timeline/capybara.position
+- loupe.click: //Timeline/Play
+- loupe.wait: {until: [{loupe.playhead_ms: ~, ge: 300}], timeout_s: 30}
+- loupe.click: //Timeline/Pause
+  check: [{loupe.director_playing: ~, eq: false}]
+- loupe.click: //Timeline/Play
 - loupe.input: {ref: //Timeline/Time, value: "3"}
-  check: [{loupe.track_keys: ~, eq: 5}, {loupe.frame_visible: ~, eq: 1}]
+  check: [{loupe.track_keys: ~, eq: 5}, {loupe.frame_visible: ~, eq: 1}, {loupe.director_ms: ~, eq: 3000}]
 - loupe.screenshot: timeline.png
 - loupe.click: //Curves
 - loupe.input: {ref: //Curves/Key, value: "2"}

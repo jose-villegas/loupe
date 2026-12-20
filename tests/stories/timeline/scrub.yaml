@@ -43,7 +43,5 @@
 - name: Played with Curves in front, whose playhead follows
   loupe.input: {ref: //Timeline/Time, value: "0"}
 - loupe.click: //Timeline/Play
-- loupe.click: //Frame debugger
-- loupe.click: //Frame debugger/play
 - loupe.click: //Curves
 - loupe.wait: {until: [{loupe.curve_playhead_ms: ~, ge: 2000}], timeout_s: 60}

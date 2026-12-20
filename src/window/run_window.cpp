@@ -360,7 +360,7 @@ draw_timeline_panels(Shown& shown) {
     // A hidden panel drew nothing: none of its marks are read back.
     window::TimelineDrawn& drawn = shown.editor->timeline.drawn;
     if (ImGui::Begin(window::TIMELINE.title.data())) {
-        window::draw_timeline(*shown.editor, *shown.frames);
+        window::draw_timeline(*shown.editor, *shown.frames, shown.timeline);
         fit_dock(shown, window::content_height());
     } else {
         drawn.forget_timeline();
@@ -368,7 +368,7 @@ draw_timeline_panels(Shown& shown) {
     ImGui::End();
     // The Timeline, not this, is in front of the tabs a scene opens with.
     if (ImGui::Begin(window::CURVES.title.data(), nullptr, ImGuiWindowFlags_NoFocusOnAppearing)) {
-        window::draw_curves(*shown.editor, *shown.frames);
+        window::draw_curves(*shown.editor, *shown.frames, shown.timeline);
         fit_dock(shown, window::curves_height());
     } else {
         drawn.curves = {};

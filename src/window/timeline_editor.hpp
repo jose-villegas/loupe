@@ -24,6 +24,7 @@
 namespace loupe::window {
 
 struct Editor;
+struct Timeline;
 
 // The seconds a panel shows across [x0, x1] on screen.
 struct TimeAxis {
@@ -111,10 +112,10 @@ void follow_clock(TimelineEdit& edit, const Frames& frames);
 // The height the Curves panel asks of its dock; its graph takes what it gets.
 float curves_height();
 
-// The Timeline panel's body: false when there is no timeline to show.
-void draw_timeline(Editor& editor, Frames& frames);
+// Both panels share frame playback with the Frame debugger.
+void draw_timeline(Editor& editor, Frames& frames, Timeline& playback);
 // The Curves panel's body.
-void draw_curves(Editor& editor, Frames& frames);
+void draw_curves(Editor& editor, Frames& frames, Timeline& playback);
 
 // The selected track, its key, the director's clock and, for a placement's
 // field, the engine's pose against the curve, into `seen`.

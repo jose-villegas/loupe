@@ -584,7 +584,8 @@ pick_director(Editor& editor, const Frames& frames) {
 
 // Holds the shown director at the time field's time, on the millisecond and within its length.
 void
-seek_to(Editor& editor, Frames& frames, float seconds, float duration_s) {
+seek_to(Editor& editor, Frames& frames, Timeline& playback, float seconds, float duration_s) {
+    playback.playing = false;
     TimelineEdit& edit = editor.timeline;
     edit.time_s = std::clamp(editor::rounded(seconds, editor::TIME_STEP_S), 0.0F, duration_s);
     (void)frames.seek_director(edit.director, static_cast<uint32_t>(std::lround(edit.time_s * MS_PER_S)));
@@ -592,21 +593,22 @@ seek_to(Editor& editor, Frames& frames, float seconds, float duration_s) {
 
 // Play or Pause, the time field, Key here and Save, and the last refusal to play.
 void
-draw_transport(Editor& editor, Frames& frames, const std::optional<Frames::DirectorClock>& clock) {
+draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::optional<Frames::DirectorClock>& clock) {
     const TimelineEdit& edit = editor.timeline;
-    const bool playing = clock && clock->playing;
+    const bool playing = playback.playing && clock && clock->playing;
     const float duration_s = clock ? static_cast<float>(clock->duration_ms) / MS_PER_S : 0.0F;
     if (ImGui::Button(playing ? "Pause" : "Play")) {
-        if (playing) {
+        if (playing && clock) {
+            playback.playing = false;
             (void)frames.seek_director(edit.director, clock->t_ms);
         } else {
-            (void)frames.play_director(edit.director);
+            playback.playing = frames.play_director(edit.director);
         }
     }
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7.0F);
     if (float typed = edit.time_s; ImGui::InputFloat("Time", &typed, 0.05F, 0.5F, "%.3f")) {
-        seek_to(editor, frames, typed, duration_s);
+        seek_to(editor, frames, playback, typed, duration_s);
     }
     ImGui::SameLine();
     ImGui::TextDisabled("/ %.3f s", static_cast<double>(duration_s));
@@ -677,7 +679,7 @@ draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
 // time: a press or drag on the ruler moves it and holds the director there.
 // Under them ImZoomSlider sets the seconds both panels show.
 void
-draw_track_rows(Editor& editor, Frames& frames, const std::optional<Frames::DirectorClock>& clock) {
+draw_track_rows(Editor& editor, Frames& frames, Timeline& playback, const std::optional<Frames::DirectorClock>& clock) {
     TimelineEdit& edit = editor.timeline;
     const size_t count = editor.timeline.drag.shown(editor.work, edit.director).size();
     const float duration_s = clock ? static_cast<float>(clock->duration_ms) / MS_PER_S : 0.0F;
@@ -688,7 +690,7 @@ draw_track_rows(Editor& editor, Frames& frames, const std::optional<Frames::Dire
     ImGui::TextDisabled("s");
     ImGui::SetCursorScreenPos(origin);
     if (float t_s = 0.0F; draw_ruler(axis, height, &t_s)) {
-        seek_to(editor, frames, t_s, duration_s);
+        seek_to(editor, frames, playback, t_s, duration_s);
     }
     for (size_t i = 0; i < count; i++) {
         draw_track_row(editor, i, axis, origin.y + (height * static_cast<float>(i + 1)));
@@ -833,7 +835,7 @@ curves_height() {
 }
 
 void
-draw_timeline(Editor& editor, Frames& frames) {
+draw_timeline(Editor& editor, Frames& frames, Timeline& playback) {
     editor.timeline.drawn.forget_timeline();
     if (shown_timeline(editor) == nullptr) {
         hint("The scene has no track-form timeline");
@@ -841,12 +843,12 @@ draw_timeline(Editor& editor, Frames& frames) {
     }
     pick_director(editor, frames);
     const std::optional<Frames::DirectorClock> clock = frames.director_clock(editor.timeline.director);
-    draw_transport(editor, frames, clock);
-    draw_track_rows(editor, frames, clock);
+    draw_transport(editor, frames, playback, clock);
+    draw_track_rows(editor, frames, playback, clock);
 }
 
 void
-draw_curves(Editor& editor, Frames& frames) {
+draw_curves(Editor& editor, Frames& frames, Timeline& playback) {
     editor.timeline.drawn.curves = {};
     const editor::Timeline* timeline = shown_timeline(editor);
     if (timeline == nullptr) {
@@ -892,7 +894,7 @@ draw_curves(Editor& editor, Frames& frames) {
     draw_key_fields(editor, curves.track());
     ImGui::NextColumn();
     if (float t_s = 0.0F; draw_ruler(axis, ImGui::GetFrameHeight(), &t_s)) {
-        seek_to(editor, frames, t_s, duration_s);
+        seek_to(editor, frames, playback, t_s, duration_s);
     }
     const bool position = curves.track().member() == "position";
     // All the height the panel has, the speed match a scroll below.

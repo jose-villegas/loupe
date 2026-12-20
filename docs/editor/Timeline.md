@@ -22,8 +22,8 @@ binds one field of a role's object (`prop.position`) and holds keys, or clip
 blocks for an animator. A camera-form keys file is a [camera path](Camera-Paths.md).
 
 The Timeline's time field, or a click or drag on its ruler, holds the
-director paused at that time, so the frame shows the scene there; Play lets
-it run on as the frames play. Each track is a row, a diamond at each key; a
+director paused at that time, so the frame shows the scene there. **Play**
+starts both the director and the scene from that time. Each track is a row, a diamond at each key; a
 name or a click on the row picks the track Curves shows.
 
 The zoom slider under the rows sets the seconds both panels show, and a

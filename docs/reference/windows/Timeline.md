@@ -9,7 +9,7 @@ under the Viewport, a tab beside the [Frame debugger](Frame-Debugger.md) and
 | Control | Does |
 |---|---|
 | Director | with more than one track-form director: which one shows |
-| Play, Pause | lets the director play on as the frames play (the Frame debugger), or holds it where it stands |
+| Play, Pause | starts or pauses both the selected director and scene playback |
 | Time | holds the director paused at this time, in seconds, on the millisecond |
 | Key here | keys the picked track at Time from where the Inspector places its object, less the track's offset; K does it too |
 | Save | saves the scene, its paths and its timelines, as Ctrl+S does |
