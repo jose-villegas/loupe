@@ -16,15 +16,19 @@ set(autana_packages "${CMAKE_BINARY_DIR}/carried")
 set(upstream "${AUTANA_DIR}/third_party/upstream")
 set(importer "")
 set(importer_libraries "")
-if(EXISTS "${upstream}/meshoptimizer/src/meshoptimizer.h" AND EXISTS "${upstream}/ufbx/ufbx.c")
+set(tools "${AUTANA_DIR}/launcher/tools")
+if(EXISTS "${upstream}/meshoptimizer/src/meshoptimizer.h" AND EXISTS "${upstream}/meshoptimizer/demo/clusterlod.h"
+   AND EXISTS "${upstream}/ufbx/ufbx.c" AND EXISTS "${tools}/r3d/lod/clusterlod.cpp" AND EXISTS "${tools}/fbx/ufbx_glue.c")
     set(importer "${CMAKE_BINARY_DIR}/importer")
     if(WIN32)
-        # Undated, so the same sources give the same archive.
-        set(importer_flags -static -Wl,--no-insert-timestamp)
+        # With no date, nor a base address taken from its path.
+        set(importer_flags -static -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base)
     else()
         set(importer_flags -fPIC -static-libgcc)
         set(importer_cxx_flags -static-libstdc++)
     endif()
+    # The same sources give the same archive in every build: one of another is unpacked again.
+    list(APPEND importer_flags "-ffile-prefix-map=${AUTANA_DIR}=.")
     # Builds FILE, a path under autana without its suffix, from the sources and flags after it with COMPILER.
     function(importer_library file compiler)
         set(library "${importer}/${file}${CMAKE_SHARED_LIBRARY_SUFFIX}")
@@ -43,7 +47,6 @@ if(EXISTS "${upstream}/meshoptimizer/src/meshoptimizer.h" AND EXISTS "${upstream
     if(WIN32)
         set(meshopt_flags "-DMESHOPTIMIZER_API=__declspec(dllexport)")
     endif()
-    set(tools "${AUTANA_DIR}/launcher/tools")
     importer_library(launcher/tools/r3d/.cache/meshopt "${CMAKE_CXX_COMPILER}" ${importer_cxx_flags} ${meshopt_flags}
                      ${meshoptimizer})
     importer_library(launcher/tools/r3d/.cache/clusterlod "${CMAKE_CXX_COMPILER}" ${importer_cxx_flags}

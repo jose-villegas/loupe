@@ -92,6 +92,11 @@ if command -v cygpath >/dev/null 2>&1; then
     scene=$(cygpath -m "$scene")
 fi
 image="$out/renders/own.scene.bmp"
-env PATH="$(dirname "$(command -v python3 || command -v python)")" "$loupe" "$scene" -o "$image"
+python_only=$(dirname "$(command -v python3 || command -v python)")
+for compiler in cc c++ gcc g++ clang; do
+    [ ! -e "$python_only/$compiler" ] && [ ! -e "$python_only/$compiler.exe" ] ||
+        { echo "package_smoke: $compiler is beside Python in $python_only, so this would not show it is not needed" >&2; exit 1; }
+done
+env PATH="$python_only" "$loupe" "$scene" -o "$image"
 [ "$(head -c 2 "$image")" = BM ] || { echo "package_smoke: $image is not a BMP" >&2; exit 1; }
 echo "package_smoke: a scene's own mesh imported and rendered"

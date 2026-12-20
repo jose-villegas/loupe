@@ -7,7 +7,7 @@
 // A mesh of a project's own is imported with the libraries the bundled autana
 // carries, so with no compiler.
 //
-// usage: tools_test OUT_DIR AUTANA_DIR MESH_DIR
+// usage: tools_test OUT_DIR AUTANA_DIR [MESH_DIR]
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -125,30 +125,65 @@ formats(const fs::path& autana) {
     return ok;
 }
 
-// `meshes`' shape.obj, in a scene outside any checkout, is imported by the
-// bundled autana, which compiles none of its libraries: they came built.
+// `import`'s meshes made by the bundled autana for a scene beside it that
+// draws it, what the importer logs going in `logs` there.
 bool
-imports(const fs::path& out, const fs::path& meshes) {
-    const fs::path folder = out / "own";
-    fs::create_directories(folder);
-    for (const char* file : {"shape.obj", "shape.mtl"}) {
-        fs::copy_file(meshes / file, folder / file, fs::copy_options::overwrite_existing);
-    }
-    std::string why;
-    const std::optional<fs::path> import = loupe::project::create_import(folder / "shape.obj", &why);
-    if (!check(import.has_value(), "shape.obj gets an import: " + why)) {
-        return false;
-    }
+makes(const fs::path& import, std::string* why) {
+    const fs::path folder = import.parent_path();
     std::string text;
-    for (const std::string& line : loupe::project::mesh_object("shape", *import, folder)) {
+    for (const std::string& line : loupe::project::mesh_object("shape", import, folder)) {
         text += line + "\n";
     }
     const fs::path scene = folder / "main.scene.toml";
     loupe::test::write_file(scene, text);
-    const fs::path autana = loupe::packages::bundled_folder();
-    bool ok = check(loupe::project::make_meshes(scene, autana, out, &why), "its mesh is made: " + why);
-    ok &= check(fs::is_regular_file(folder / "shape.bundle"), "beside its import");
-    ok &= check(!contains(loupe::test::read_file(out / "mesh_import.log"), "building "), "with no library compiled");
+    return loupe::project::make_meshes(scene, loupe::packages::bundled_folder(), folder / "logs", why);
+}
+
+// `meshes`' shape`kind`, in a project outside any checkout, is imported, and
+// the importer compiles none of its libraries: they came built.
+bool
+imports(const fs::path& out, const fs::path& meshes, const std::string& kind) {
+    const fs::path folder = out / ("own" + kind);
+    fs::create_directories(folder);
+    for (const std::string& file : {"shape" + kind, std::string("shape.mtl")}) {
+        fs::copy_file(meshes / file, folder / file, fs::copy_options::overwrite_existing);
+    }
+    std::string why;
+    const std::optional<fs::path> import = loupe::project::create_import(folder / ("shape" + kind), &why);
+    if (!check(import.has_value(), kind + " gets an import: " + why)) {
+        return false;
+    }
+    bool ok = check(makes(*import, &why) && fs::is_regular_file(folder / "shape.bundle"),
+                    kind + "'s mesh is made, beside its import: " + why);
+    std::string logged;
+    for (const fs::directory_entry& entry : fs::recursive_directory_iterator(folder / "logs")) {
+        logged += entry.is_regular_file() ? loupe::test::read_file(entry.path()) : "";
+    }
+    ok &= check(contains(logged, "emitted ") && !contains(logged, "building "), kind + ": no library is compiled");
+    return ok;
+}
+
+// A mesh is made again when what it is made from changes, its materials too,
+// and only then.
+bool
+follows_files(const fs::path& out) {
+    const fs::path folder = out / "own.obj";
+    const fs::path import = folder / "shape.import.toml";
+    const fs::path mesh = folder / "shape.bundle";
+    std::string why;
+    const std::string made = loupe::test::read_file(mesh);
+    loupe::test::write_file(mesh, "kept");
+    bool ok = check(makes(import, &why) && loupe::test::read_file(mesh) == "kept",
+                    "nothing changed: the mesh is kept: " + why);
+    loupe::test::write_file(folder / "shape.mtl", "newmtl clay\nKd 0.1 0.2 0.9\n");
+    ok &= check(makes(import, &why), "new materials: it is made again: " + why);
+    const std::string recoloured = loupe::test::read_file(mesh);
+    ok &= check(recoloured != "kept" && recoloured != made, "in their colours");
+    // One mesh a variant, each under its own name.
+    loupe::test::write_file(import, "[source]\npath = \"shape.obj\"\ncredit = \"Loupe\"\n\n[output]\n\n"
+                                    "[[variants]]\nname = \"only\"\n");
+    ok &= check(makes(import, &why) && fs::is_regular_file(folder / "only.bundle"),
+                "an import's variant is made: " + why);
     return ok;
 }
 
@@ -156,8 +191,8 @@ imports(const fs::path& out, const fs::path& meshes) {
 
 int
 main(int argc, char** argv) {
-    if (argc != 4) {
-        std::fprintf(stderr, "usage: %s OUT_DIR AUTANA_DIR MESH_DIR\n", TEST);
+    if (argc != 3 && argc != 4) {
+        std::fprintf(stderr, "usage: %s OUT_DIR AUTANA_DIR [MESH_DIR]\n", TEST);
         return 2;
     }
     char* args[] = {argv[0], argv[1]};
@@ -169,6 +204,9 @@ main(int argc, char** argv) {
     bool ok = versions();
     ok &= bundled(*out, autana);
     ok &= formats(autana);
-    ok &= imports(*out, argv[3]);
+    if (argc == 4) {
+        ok &= imports(*out, argv[3], ".fbx");
+        ok &= imports(*out, argv[3], ".obj") && follows_files(*out);
+    }
     return ok ? 0 : 1;
 }

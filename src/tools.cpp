@@ -60,10 +60,12 @@ constexpr const char LACKING[] = "import importlib.util as u; print(*[p for m, p
                                  "('scipy', 'scipy'), ('PIL', 'pillow')) if not u.find_spec(m)])";
 // Runs the script after it, as Python alone does, where no compiler need be:
 // autana's importer looks for one even when the libraries it would compile
-// are built, as the bundled autana's are, and Python stands in for it.
+// are built, as the bundled autana's are, and Python stands in for one it
+// would not find.
 constexpr const char WITHOUT_COMPILER[] =
-    "import os, runpy, sys; del sys.argv[0]; sys.path[0] = os.path.dirname(sys.argv[0]); "
-    "[os.environ.setdefault(v, sys.executable) for v in ('CC', 'CXX')]; "
+    "import os, runpy, shutil, sys; del sys.argv[0]; sys.path[0] = os.path.dirname(sys.argv[0]); "
+    "[os.environ.update({v: sys.executable}) for v, names in (('CC', ('cc', 'gcc', 'clang')), "
+    "('CXX', ('c++', 'g++', 'clang++'))) if not any(n and shutil.which(n) for n in (os.environ.get(v), *names))]; "
     "runpy.run_path(sys.argv[0], run_name='__main__')";
 
 // The open project's checkout, read by the tools' threads too; empty for the pinned one.
@@ -521,9 +523,14 @@ import_mesh(const fs::path& tools, const fs::path& import, const fs::path& log, 
     const fs::path python = python_for(tools);
     if (!python.empty() && run(python, {"-c", LACKING}, log, stop)) {
         if (const std::string lacking = read_trimmed(log); !lacking.empty()) {
+            // Quoted only when it must be: PowerShell does not run a quoted program.
+            const std::string program = utf8(python);
             *why = std::format("autana imports a mesh with Python packages this Python lacks. Install them with:\n"
-                               "\"{}\" -m pip install {}",
-                               utf8(python), lacking);
+                               "{} -m pip install {}",
+                               program.find(' ') == std::string::npos ? program : "\"" + program + "\"", lacking);
+#if !defined(_WIN32)
+            *why += "\nor, where the system manages its Python, as the system's packages of them";
+#endif
             return false;
         }
     }

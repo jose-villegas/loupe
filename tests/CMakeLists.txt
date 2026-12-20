@@ -240,8 +240,12 @@ add_test(NAME run_logged COMMAND process_test "${CMAKE_CURRENT_BINARY_DIR}/run_l
 # The pack tool's programs: the pinned ones, or found at run time by a download.
 add_executable(tools_test tools_test.cpp)
 target_link_libraries(tools_test PRIVATE loupe_core)
-add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AUTANA_DIR}"
-                            "${CMAKE_CURRENT_SOURCE_DIR}/stories/authoring/mesh")
+# It imports meshes too, where the importer was built (cmake/autana_package.cmake).
+set(importer_meshes "")
+if(importer_libraries)
+    set(importer_meshes "${CMAKE_CURRENT_SOURCE_DIR}/stories/authoring/mesh")
+endif()
+add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AUTANA_DIR}" ${importer_meshes})
 
 # The editor: its documents, undo and matrices; Frames::place on the sponza
 # pack; and a save through autana's scene_edit.py on a copy of the capybara
