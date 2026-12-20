@@ -57,9 +57,21 @@ trash_folder() {
 }
 #endif
 
+// Whether the names `a` and `b` differ in case alone.
+bool
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): either way round.
+only_case(const fs::path& a, const fs::path& b) {
+#ifdef _WIN32
+    return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_EQUAL;
+#else
+    return lowered(utf8(a)) == lowered(utf8(b));
+#endif
+}
+
 // Whether something else than `path` has the name `to`, in the same folder. Where
 // case tells no files apart, `path` itself is there under any spelling of its
-// name, though its folder lists one alone. A link that leads nowhere is there too.
+// name, though its folder lists one alone. Asked of names only: a link and the
+// file it leads to are two, and one that leads nowhere is there too.
 bool
 taken(const fs::path& path, const fs::path& to) {
     std::error_code error;
@@ -71,7 +83,7 @@ taken(const fs::path& path, const fs::path& to) {
             return true;
         }
     }
-    return error || !fs::equivalent(path, to, error);
+    return error || !only_case(path.filename(), to.filename());
 }
 
 } // namespace

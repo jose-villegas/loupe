@@ -70,6 +70,8 @@ constexpr const char TITLE[] = "loupe";
 constexpr const char FRAME_BMP[] = "frame.bmp";
 constexpr const char ENGINE_OUT_SUFFIX[] = ".console";
 // Why a scene is not changed or opened while Git moves a checkout.
+// What stands for an import not written yet, as a change is tried.
+constexpr const char NEW_IMPORT[] = "new.import.toml";
 constexpr const char REFRESHING[] = "Packages is refreshing: try again once that is done";
 constexpr const char ENGINE[] = "autana";
 // Where the Inspector reads imports, under the scratch folder: import_edit.py's log and JSON.
@@ -842,26 +844,14 @@ draw_inspector_panel(window::ProjectView* view, window::Editor* editor, const wi
     return open;
 }
 
-// The import a `mesh` dropped on `scene` is drawn from: itself, its source's
-// first among `assets`, or a new one; none, with `why` set, when none can be made.
-std::optional<std::filesystem::path>
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the mesh, then the scene it goes in.
-import_of(const std::filesystem::path& mesh, const std::filesystem::path& scene,
-          const std::vector<project::Asset>& assets, std::string* why) {
-    // Their pack tool takes every mesh from the list autana made, which has what their own scenes draw, as they draw it.
-    if (!project::demos_around(mesh).empty() || !project::demos_around(scene).empty()) {
-        *why = std::format("the demo project's scenes take no more meshes: add {} to a project of your own",
-                           utf8(mesh.filename()));
-        return std::nullopt;
-    }
+// The import `mesh` is drawn from already: itself, or its source's first among `assets`; empty for none.
+std::filesystem::path
+known_import(const std::filesystem::path& mesh, const std::vector<project::Asset>& assets) {
     if (project::kind_of(mesh) == project::AssetKind::Import) {
         return mesh;
     }
     const auto source = std::ranges::find(assets, mesh, &project::Asset::path);
-    if (source != assets.end() && !source->imports.empty()) {
-        return source->imports.front();
-    }
-    return project::create_import(mesh, why);
+    return source == assets.end() || source->imports.empty() ? std::filesystem::path() : source->imports.front();
 }
 
 // A scene file and its text.
@@ -892,6 +882,23 @@ changed_scene(const SceneText& scene, const window::ObjectAsk& ask, const std::f
     }
     const std::string name = editor::free_object_name(text, utf8(ask.mesh.stem().stem()));
     return editor::with_object(text, project::mesh_object(name, import, scene.file.parent_path()), why);
+}
+
+// Why `ask` is not made to `scene`, a mesh added drawn from `import`, empty for
+// one still to be written; empty when it can be. Nothing is written.
+std::string
+change_refused(const SceneText& scene, const window::ObjectAsk& ask, const std::filesystem::path& import) {
+    const bool adds = ask.task == window::ObjectTask::AddMesh;
+    // Their pack tool takes every mesh from the list autana made, which has what their own scenes draw, as they draw it.
+    if (adds && (!project::demos_around(ask.mesh).empty() || !project::demos_around(scene.file).empty())) {
+        return std::format("the demo project's scenes take no more meshes: add {} to a project of your own",
+                           utf8(ask.mesh.filename()));
+    }
+    std::string why = adds && import.empty() ? project::import_refused(ask.mesh) : "";
+    if (why.empty()) {
+        (void)changed_scene(scene, ask, import.empty() ? scene.file.parent_path() / NEW_IMPORT : import, &why);
+    }
+    return why;
 }
 
 // Whether `refused` is about `file`, empty for none: a refusal begins with the file it names.
@@ -1499,13 +1506,10 @@ Window::change_object(const window::ObjectAsk& ask, const Options& opened) {
     if (outliner_.why = timeline_naming(project_->work.docs.timelines, ask); !outliner_.why.empty()) {
         return;
     }
-    std::optional<std::filesystem::path> import = std::filesystem::path();
-    if (ask.task == window::ObjectTask::AddMesh) {
-        import = import_of(ask.mesh, opened.scene, project_->assets, &outliner_.why);
-    }
-    // Tried first: a change refused saves nothing.
-    if (!import
-        || !changed_scene({.file = opened.scene, .text = read_text(opened.scene)}, ask, *import, &outliner_.why)) {
+    std::filesystem::path import = known_import(ask.mesh, project_->assets);
+    // Asked first: a change refused saves nothing, and writes no import.
+    outliner_.why = change_refused({.file = opened.scene, .text = read_text(opened.scene)}, ask, import);
+    if (!outliner_.why.empty()) {
         log::error(outliner_.why);
         return;
     }
@@ -1513,9 +1517,16 @@ Window::change_object(const window::ObjectAsk& ask, const Options& opened) {
     if (!save_moves() || !project_) {
         return;
     }
+    if (ask.task == window::ObjectTask::AddMesh && import.empty()) {
+        import = project::create_import(ask.mesh, &outliner_.why).value_or(std::filesystem::path());
+        if (import.empty()) {
+            log::error(outliner_.why);
+            return;
+        }
+    }
     const std::string before = read_text(opened.scene);
     std::optional<std::string> after =
-        changed_scene({.file = opened.scene, .text = before}, ask, *import, &outliner_.why);
+        changed_scene({.file = opened.scene, .text = before}, ask, import, &outliner_.why);
     if (!after || !editor::write_text(opened.scene, *after, &outliner_.why)) {
         log::error(outliner_.why);
         return;
@@ -2213,7 +2224,7 @@ Window::view_asked() {
         const window::Reserved reserved = attach_.reserving.get();
         ready_s_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - attach_.reserving_since).count();
         log::info(std::format("readied {} in {:.3f} s", reserved.board, *ready_s_));
-        if (shown_ || source_ || empty_ || opening_ || demos_.job.running()) {
+        if (shown_ || source_ || empty_ || opening_ || (demos_.job.running() && !demos_.job.cancelled())) {
             // A scene or a source opened while the live view was readied, or on its way: it stays.
             return;
         }
