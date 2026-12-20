@@ -123,7 +123,7 @@ jobs:
         run: |
           cmake --preset release -DLOUPE_CHANNEL="$CHANNEL"
           cmake --workflow --preset release
-      - name: Every sample renders from the unpacked download with nothing on PATH, and a scene file with Python
+      - name: Every sample renders from the unpacked download with nothing on PATH, a scene file and a mesh of its own too
         if: ${{ !matrix.sanitizers }}
         run: |
           for archive in build/release/loupe-*.zip build/release/loupe-*.tar.gz; do

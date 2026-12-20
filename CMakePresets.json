@@ -27,9 +27,9 @@
     },
     {
       "name": "release",
-      "displayName": "The downloads: optimized, the pack tool found at run time, every demo scene as a sample",
+      "displayName": "The downloads: optimized, the pack tool on a Python of their own, every demo scene as a sample",
       "inherits": "default",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "LOUPE_PINNED_TOOLS": "OFF", "LOUPE_SAMPLES": "ON", "LOUPE_STORYBOARD": "OFF" }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "LOUPE_PINNED_TOOLS": "OFF", "LOUPE_SAMPLES": "ON", "LOUPE_CARRIED_PYTHON": "ON", "LOUPE_STORYBOARD": "OFF" }
     }
   ],
   "buildPresets": [

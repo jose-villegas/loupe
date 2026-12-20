@@ -6,19 +6,19 @@ Sponza, Bistro and Capybara in Sponza, to edit and as ready-made packs: the star
 **Open demo project** copies them to a folder you pick
 ([the demo project](../editor/Projects.md#the-demo-project)).
 
-Opening and playing the demos needs no Python and no compiler; the window needs
-a Vulkan driver. Editing a scene and building a `.scene.toml` run the autana tools each
-download carries, on Python on `PATH`
-([Render a scene](../render/Render-a-Scene.md)); without it, Loupe says so.
-Adding [a mesh of your own](../reference/windows/Outliner.md) also needs the Python
-packages `numpy`, `scipy` and `pillow`, and no compiler; Loupe names the ones missing.
-A mesh whose import sets `alpha_mask` needs Mitsuba too, and autana makes none on Windows.
+Nothing else needs installing but a Vulkan driver, for the window. Each download
+carries the autana tools that build scenes and import
+[meshes of your own](../reference/windows/Project.md#what-comes-in-is-imported), and the
+Python they run on, which is Loupe's alone: it is not put on `PATH`, and one
+installed here is left as it is ([Render a scene](../render/Render-a-Scene.md)).
+A mesh whose import sets `alpha_mask` needs Mitsuba, which is not carried, and
+autana makes none on Windows.
 
 | Download | Holds | To run it |
 |---|---|---|
-| `loupe-<version>-windows-portable.zip` | `loupe.exe`, `scenes/`, `packages/` (the autana and the demo scenes it carries), `LICENSE` and the licences of what it is built with | unzip anywhere and run `loupe.exe` |
+| `loupe-<version>-windows-portable.zip` | `loupe.exe`, `scenes/`, `packages/` (the autana, its Python and the demo scenes it carries), `LICENSE` and the licences of what it is built with | unzip anywhere and run `loupe.exe` |
 | `loupe-<version>-windows-setup.exe` | the same files, installed into Program Files with a Start menu entry and a desktop shortcut; `.apak` files then open in Loupe | run it; uninstall from Windows' installed apps, which removes the shortcuts and the `.apak` association too |
-| `loupe-<version>-linux-x86_64.tar.gz` | `bin/loupe`, and in `share/` the samples, the autana and the demo scenes it carries, `applications/loupe.desktop` and the icon | run `bin/loupe` where it lands, or copy `bin/` and `share/` into `~/.local` to list Loupe among the desktop's applications |
+| `loupe-<version>-linux-x86_64.tar.gz` | `bin/loupe`, and in `share/` the samples, the autana, its Python and the demo scenes it carries, `applications/loupe.desktop` and the icon | run `bin/loupe` where it lands, or copy `bin/` and `share/` into `~/.local` to list Loupe among the desktop's applications |
 
 The Linux build is made on Ubuntu 24.04 with GCC's runtime linked in, so it
 needs only glibc 2.39 or newer, X11 or Wayland, and a Vulkan driver.

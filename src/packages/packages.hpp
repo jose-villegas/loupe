@@ -86,6 +86,9 @@ Version bundled();
 // autana's demo scenes at that same commit, carried as an archive of their
 // own: what a demo project is a copy of (project/demos.hpp).
 Version bundled_demos();
+// The Python the downloads carry for that autana's tools (cmake/carried_python.cmake);
+// a Loupe that carries none has no archive() of it.
+Version carried_python();
 // Where unpacked packages are kept, one folder per version:
 // %LOCALAPPDATA%\Loupe\packages on Windows, $XDG_DATA_HOME/loupe/packages
 // (~/.local/share) elsewhere; a source build's packages-cache in its build tree.

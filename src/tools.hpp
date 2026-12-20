@@ -3,9 +3,11 @@
 // git. The tools are the autana bundled with Loupe, unpacked in the package
 // cache (packages/packages.hpp), or the checkout a project names. A source
 // build (LOUPE_PINNED_TOOLS) runs them on the Python and git it was configured
-// with; the downloads find Python of the tools' scripts/lib/python-min-version
-// and git on PATH. A call that misses one refuses, saying what is missing and
-// how to get it.
+// with. The downloads carry a Python (cmake/carried_python.cmake), unpacked in
+// the package cache on first use, which runs the bundled autana's; a checkout's
+// run on one of its scripts/lib/python-min-version on PATH, else on the carried
+// one. Git is found on PATH. A call that misses one refuses, saying what is
+// missing and how to get it.
 #pragma once
 
 #include <filesystem>
