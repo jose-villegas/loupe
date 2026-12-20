@@ -1,0 +1,9 @@
+# Exhaust a short scene run, then resume from a different director time.
+- loupe.open: ["${SCENE}", "--frames", "6", "--dt", "100"]
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+- loupe.input: {ref: //Timeline/Time, value: "0"}
+- loupe.click: //Timeline/Play
+- loupe.wait: {until: [{loupe.director_ms: ~, eq: 400}], timeout_s: 10}
+- loupe.input: {ref: //Timeline/Time, value: "1"}
+- loupe.click: //Timeline/Play
+- loupe.wait: {until: [{loupe.director_ms: ~, eq: 1400}], timeout_s: 10}

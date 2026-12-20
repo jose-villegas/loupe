@@ -91,8 +91,8 @@ draw_demo_dialog(DemoProject& demos) {
     }
     const float width = ImGui::GetFontSize() * DIALOG_WIDTH;
     ImGui::PushTextWrapPos(width);
-    ImGui::TextUnformatted("Loupe puts a copy of autana's demo scenes in this folder and opens it as a project. The "
-                           "copy is yours to edit and save.");
+    ImGui::TextUnformatted("Open Sponza, Bistro and Capybara in Sponza as a project. "
+                           "The copy in this folder is yours to edit and save.");
     ImGui::TextDisabled("Opening and playing a demo needs nothing more. Editing it needs Python.");
     ImGui::PopTextWrapPos();
     const bool copying = demos.job.running() && demos.from_dialog && !demos.job.cancelled();
@@ -146,6 +146,24 @@ draw_demo_notice(const project::DemosOpened& opened) {
         case project::DemoRefresh::Refreshed: return false;
     }
     return ImGui::Button("Open a fresh copy");
+}
+
+std::optional<fs::path>
+draw_demo_scenes(const fs::path& root) {
+    ImGui::SeparatorText("Demo scenes");
+    if (ImGui::Button("Capybara in Sponza")) {
+        return root / project::WALK_FOLDER / "sponza.scene.toml";
+    }
+    ImGui::TextWrapped("Scrub the walk in Timeline. Select capybara.position and open Curves to edit the motion.");
+    ImGui::Spacing();
+    if (ImGui::Button("Sponza")) {
+        return root / "sponza" / "sponza.scene.toml";
+    }
+    flow(button_width("Bistro"));
+    if (ImGui::Button("Bistro")) {
+        return root / "bistro" / "bistro.scene.toml";
+    }
+    return std::nullopt;
 }
 
 } // namespace loupe::window

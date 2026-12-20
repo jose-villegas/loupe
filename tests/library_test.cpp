@@ -75,6 +75,13 @@ main(int argc, char** argv) {
     std::ofstream(firmware / "built-for") << "test-pin";
     ok &= check(sample("c.scene.toml", firmware / "c.apak", "c"), "reuse a matching firmware pack");
     ok &= check(sample("a.scene.toml", first, "a"), "installed samples take priority");
+    touch(firmware / "sponza.apak");
+    ok &= check(!loupe::sample_for(folders, out / "capybara_sponza/sponza.scene.toml", "test-pin"),
+                "plain Sponza cannot substitute for the walk");
+    const auto walk = loupe::samples_dir(folders) / "capybara_sponza/sponza.apak";
+    touch(walk);
+    ok &= check(sample("capybara_sponza/sponza.scene.toml", walk, "sponza"), "the walk uses its own pack");
+    ok &= check(sample("capybara_sponza/./sponza.scene.toml", walk, "sponza"), "dot segments keep the walk pack");
     ok &= check(!loupe::sample_for(folders, out / "c.scene.toml", "other-pin"), "ignore another pin's pack");
     // s2, s1, then s10 down to s4: s0 fell off the end, s3 is gone, and s1 and s2 moved up.
     std::vector<fs::path> expected = {scenes[2], scenes[1]};

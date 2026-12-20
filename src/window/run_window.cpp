@@ -360,7 +360,7 @@ draw_timeline_panels(Shown& shown) {
     // A hidden panel drew nothing: none of its marks are read back.
     window::TimelineDrawn& drawn = shown.editor->timeline.drawn;
     if (ImGui::Begin(window::TIMELINE.title.data())) {
-        window::draw_timeline(*shown.editor, *shown.frames);
+        window::draw_timeline(*shown.editor, *shown.frames, shown.timeline);
         fit_dock(shown, window::content_height());
     } else {
         drawn.forget_timeline();
@@ -368,7 +368,7 @@ draw_timeline_panels(Shown& shown) {
     ImGui::End();
     // The Timeline, not this, is in front of the tabs a scene opens with.
     if (ImGui::Begin(window::CURVES.title.data(), nullptr, ImGuiWindowFlags_NoFocusOnAppearing)) {
-        window::draw_curves(*shown.editor, *shown.frames);
+        window::draw_curves(*shown.editor, *shown.frames, shown.timeline);
         fit_dock(shown, window::curves_height());
     } else {
         drawn.curves = {};
@@ -850,6 +850,7 @@ class Window {
     // The Viewport with no scene: the refusal, what kept a demo project from
     // its refresh, or a hint, each with the buttons that mend it.
     void draw_refusal();
+    void draw_demo_choices(const project::DemosOpened& opened, const project::Project& project);
     // The Outliner, the Project panel and the Inspector, one selection across
     // them; `object_before` is the object selected before this tick's panels.
     void draw_selection_panels(const std::string& object_before);
@@ -1330,11 +1331,26 @@ Window::draw_opening(const std::filesystem::path& scene) {
 }
 
 void
-Window::draw_refusal() {
-    if (refusal_.why.empty() && demos_.opened && window::draw_demo_notice(*demos_.opened)) {
+Window::draw_demo_choices(const project::DemosOpened& opened, const project::Project& demo) {
+    if (opened.refresh == project::DemoRefresh::Current || opened.refresh == project::DemoRefresh::Refreshed) {
+        // Save Project As moves the project file and keeps its asset roots.
+        open_asset_ = window::draw_demo_scenes(demo.roots.front());
+    } else if (window::draw_demo_notice(opened)) {
         ask_demos();
     }
-    window::hint(refusal_.why.empty() ? "Double-click a scene or a pack in the Project panel" : refusal_.why.c_str());
+}
+
+void
+Window::draw_refusal() {
+    if (refusal_.why.empty()) {
+        if (demos_.opened && project_) {
+            draw_demo_choices(*demos_.opened, project_->work.docs.project);
+        } else {
+            window::hint("Double-click a scene or a pack in the Project panel");
+        }
+        return;
+    }
+    window::hint(refusal_.why.c_str());
     if (refusal_.files && (demos_.opened ? ImGui::Button("Open a fresh copy") : ImGui::Button("Open demo project"))) {
         ask_demos();
     }
@@ -1356,7 +1372,9 @@ Window::draw_selection_panels(const std::string& object_before) {
     draw_outliner_panel(shown_ ? &*shown_ : nullptr, editor, source);
     window::ProjectView* view = project_ ? &*project_ : nullptr;
     if (view != nullptr) {
-        open_asset_ = draw_project_panel(*view, editor);
+        if (auto asset = draw_project_panel(*view, editor)) {
+            open_asset_ = std::move(asset);
+        }
         // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset,
         // and Escape clears an asset's as it clears an object's.
         const std::string object = selected_object();
@@ -1888,7 +1906,12 @@ Window::take_demos() {
     log::info(std::format("the demo project's copy of autana {}: {}{}", landed->opened.commit,
                           project::DEMO_REFRESH_NAMES.at(static_cast<size_t>(landed->opened.refresh)),
                           landed->opened.why.empty() ? "" : " (" + landed->opened.why + ")"));
-    if (scene) {
+    // A recent file can belong to a demo retired by this refresh. Leave
+    // the refreshed project open at its scene choices in that case.
+    std::error_code error;
+    if (scene
+        && (landed->opened.refresh != project::DemoRefresh::Refreshed
+            || std::filesystem::is_regular_file(scene->scene, error))) {
         open_scene(*scene);
     }
 }

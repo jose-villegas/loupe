@@ -1,6 +1,6 @@
 # Writes OUT/autana-<commit>.tar.gz with the checkout AUTANA_DIR's own
 # `build_pack.py --export` on PYTHON, the commit as git (GIT) gives it, and
-# OUT/autana-demos-<commit>.tar.gz, its launcher/demo as committed, and
+# OUT/autana-demos-<commit>.tar.gz, Loupe's three editable demos, and
 # removes any other autana-* archive there, so the folder holds the ones the
 # build compiles in. Run by the autana_package target
 # (cmake/autana_package.cmake) on every build; an unchanged archive is left as
@@ -14,14 +14,23 @@ list(REMOVE_ITEM others "${archive}" "${demos}")
 if(others)
     file(REMOVE ${others})
 endif()
-execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${archive}"
-                COMMAND_ERROR_IS_FATAL ANY)
-# The files as git holds them, on any machine: source art stays its Git LFS
-# pointer (1.3 MB of demos instead of 168), where one has it or not, and no
-# line end is converted.
+# Remove this backport when the pin includes autana #1853. Other checkouts
+# (including the nightly) keep their own exporter and FFmpeg version.
+if(commit STREQUAL "6981b0bc1")
+    execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/export_6981b0bc1.py" "${AUTANA_DIR}" "${archive}"
+                    COMMAND_ERROR_IS_FATAL ANY)
+else()
+    execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${archive}"
+                    COMMAND_ERROR_IS_FATAL ANY)
+endif()
+# Read the git blobs so an LFS checkout and a pointer checkout ship identical demos.
 execute_process(COMMAND "${GIT}" -C "${AUTANA_DIR}" -c filter.lfs.smudge= -c filter.lfs.process=
                         -c filter.lfs.required=false -c core.autocrlf=false -c core.eol=lf
-                        archive --format=tar.gz -o "${demos}.new" HEAD launcher/demo
+                        archive --format=tar -o "${OUT}/inputs.tar" HEAD launcher/demo/bistro launcher/demo/sponza
+                        launcher/demo/capybara/capybara.blend launcher/demo/capybara/capybara.import.toml
                 COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/demo_archive.py" "${OUT}/inputs.tar" "${demos}.new"
+                COMMAND_ERROR_IS_FATAL ANY)
+file(REMOVE "${OUT}/inputs.tar")
 file(COPY_FILE "${demos}.new" "${demos}" ONLY_IF_DIFFERENT)
 file(REMOVE "${demos}.new")

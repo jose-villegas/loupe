@@ -280,11 +280,14 @@ as_shipped(const fs::path& scene, const std::stop_token& stop) {
                               error ? error.message() : why));
         return false;
     }
-    const fs::path original = from / DEMOS / folder.filename();
-    const std::optional<std::vector<std::string>> files = files_in(original);
-    return files && files == files_in(folder) && std::ranges::all_of(*files, [&](const std::string& file) {
-               return read_text(original / from_utf8(file)) == read_text(folder / from_utf8(file));
-           });
+    const auto matches = [&from](const fs::path& copy) {
+        const fs::path original = from / DEMOS / copy.filename();
+        const auto files = files_in(original);
+        return files && files == files_in(copy) && std::ranges::all_of(*files, [&](const std::string& file) {
+                   return read_text(original / from_utf8(file)) == read_text(copy / from_utf8(file));
+               });
+    };
+    return matches(folder) && (folder.filename() != WALK_FOLDER || matches(folder.parent_path() / "sponza"));
 }
 
 } // namespace loupe::project

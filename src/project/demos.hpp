@@ -23,6 +23,7 @@ namespace loupe::project {
 inline constexpr std::string_view DEMOS_FILE = ".loupe-demos";
 // The folder a copy is offered as, and the name of its project.
 inline constexpr std::string_view DEMOS_NAME = "Autana demos";
+inline constexpr char WALK_FOLDER[] = "capybara_sponza";
 
 // A copy as DEMOS_FILE lists it: its autana commit, and each file's SHA-256 by path.
 struct DemoCopy {
@@ -67,7 +68,7 @@ std::filesystem::path demos_around(const std::filesystem::path& file);
 std::filesystem::path free_folder(const std::filesystem::path& folder);
 // Whether `scene`, a demo's .scene.toml, is as this Loupe carries it: its
 // folder holds the files of the demo of that folder's name, byte for byte. A
-// demo names no file outside its folder, so its ready-made pack is then its own.
+// walk also checks the neighbouring Sponza folder it imports its atrium from.
 bool as_shipped(const std::filesystem::path& scene, const std::stop_token& stop = {});
 
 } // namespace loupe::project

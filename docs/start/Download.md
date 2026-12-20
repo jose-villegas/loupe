@@ -2,7 +2,7 @@
 
 Each [release](https://github.com/jose-villegas/loupe/releases) has three
 downloads, unsigned, so Windows SmartScreen warns on their first run. Each holds
-autana's demo scenes, to edit and as ready-made packs: the start panel's
+Sponza, Bistro and Capybara in Sponza, to edit and as ready-made packs: the start panel's
 **Open demo project** copies them to a folder you pick
 ([the demo project](../editor/Projects.md#the-demo-project)).
 

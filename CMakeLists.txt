@@ -13,8 +13,8 @@ endif()
 # finds the checkout around the scene, and Python and git on PATH, when it
 # runs (src/tools.cpp).
 option(LOUPE_PINNED_TOOLS "Run the pinned checkout's pack tool on this build's Python and git; OFF finds them at run time" ON)
-# The release's samples: every autana demo scene's pack, installed (cmake/package.cmake).
-option(LOUPE_SAMPLES "Install every autana demo scene's pack as a sample" OFF)
+# The release's samples: the demo project's ready-made packs (cmake/package.cmake).
+option(LOUPE_SAMPLES "Install the three demo scenes' ready-made packs" OFF)
 # loupe-storyboard, which runs a recipe through the real window: Dear ImGui's
 # test engine drives it (third_party/CMakeLists.txt). Off, as its licence is not
 # the GPL's; the development presets turn it on, the downloads never do.

@@ -1,18 +1,34 @@
-# An object of a demo moved: the capybara of the demo project ${PROJECT},
-# saved, and the scene opened again, built from the edited file. run.cmake
-# reads the moved position from it.
-- name: The demo project
-  loupe.open: ["${PROJECT}"]
-- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
-- loupe.double_click: //Project/$$0/demo/capybara/capybara.scene.toml
+# Start with the shortcut, scrub the walk, edit its midpoint in Curves and
+# reopen the saved file. The ordinary Sponza pack has no such tracks.
+- loupe.open: ["${PROJECT}"]
+- loupe.screenshot: choices.png
+- loupe.click: "//Viewport/Capybara in Sponza"
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
   check: [{loupe.ready_made: ~, eq: true}]
-- name: The capybara moved
-  loupe.click: //Outliner/capybara
-- loupe.input: {ref: "//Inspector/position/$$0", value: "${EDITED_X}"}
+- loupe.click: //Timeline/capybara.clip
+  check: [{loupe.block_clips: ~, eq: [idle, walk, idle]}]
+- loupe.click: //Timeline/capybara.position
+- loupe.click: //Timeline/Play
+- loupe.wait: {until: [{loupe.playhead_ms: ~, ge: 300}], timeout_s: 30}
+- loupe.click: //Timeline/Pause
+  check: [{loupe.director_playing: ~, eq: false}]
+- loupe.click: //Timeline/Play
+- loupe.input: {ref: //Timeline/Time, value: "3"}
+  check: [{loupe.track_keys: ~, eq: 5}, {loupe.frame_visible: ~, eq: 1}, {loupe.director_ms: ~, eq: 3000}]
+- loupe.screenshot: timeline.png
+- loupe.click: //Curves
+- loupe.input: {ref: //Curves/Key, value: "2"}
+  check: [{loupe.key_ms: ~, eq: 3000}]
+- loupe.screenshot: curves.png
+- loupe.input: {ref: "//Curves/Value/$$1", value: "25"}
+  check: [{loupe.unsaved: ~, eq: true}]
 - loupe.key: ctrl+s
   check: [{loupe.unsaved: ~, eq: false}]
-- name: Opened again
-  loupe.double_click: //Project/$$0/demo/capybara/capybara.scene.toml
-- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 600}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.double_click: //Project/$$0/demo/capybara_sponza/sponza.scene.toml
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
   check: [{loupe.refusal: ~, eq: ""}, {loupe.ready_made: ~, eq: false}]
+- loupe.click: //Timeline/capybara.position
+- loupe.click: //Curves
+- loupe.input: {ref: //Curves/Key, value: "2"}
+  check: [{loupe.key_v: ~, near: [[0, 25, -155], 0.001]}]

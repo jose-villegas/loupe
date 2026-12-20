@@ -3,7 +3,7 @@
 # and the same files in an installer (NSIS) that adds shortcuts and opens .apak
 # files in Loupe. Linux: a tarball in the prefix layout, bin/loupe and share/
 # with its samples, packages, .desktop file and icon, to copy into ~/.local or
-# /usr/local or run where it lands. LOUPE_SAMPLES adds every autana demo
+# /usr/local or run where it lands. LOUPE_SAMPLES adds every Loupe demo
 # scene's pack.
 # A Main build's files are named main in place of the version, so the rolling
 # release's links stay the same from one push to the next.
@@ -95,22 +95,26 @@ set_property(SOURCE src/packages/cache.cpp APPEND PROPERTY COMPILE_DEFINITIONS
              "LOUPE_PACKAGES_DIR=\"${packages_from_exe}\"")
 install(DIRECTORY "${autana_packages}/" DESTINATION "${packages_dir}" FILES_MATCHING PATTERN "autana-*")
 if(firmware_packs)
+    # Board recordings may name any firmware asset. These stay separate
+    # from the three scenes in the editable project and sample directory.
     install(DIRECTORY "${firmware_packs}/" DESTINATION "${firmware_dir}" FILES_MATCHING PATTERN "*.apak" PATTERN built-for)
-endif()
-
-if(LOUPE_SAMPLES)
-    # By glob, so a scene autana adds ships without a change here.
-    file(GLOB scenes CONFIGURE_DEPENDS "${AUTANA_DIR}/launcher/demo/*/*.scene.toml")
-    if(NOT scenes)
-        message(FATAL_ERROR "LOUPE_SAMPLES: no .scene.toml under ${AUTANA_DIR}/launcher/demo")
-    endif()
-    # On every build: only build_pack.py knows a pack's inputs. It rewrites
-    # only the packs that changed and removes those of scenes gone.
-    set(samples "${CMAKE_BINARY_DIR}/samples")
-    add_custom_target(samples ALL
-        COMMAND "${Python3_EXECUTABLE}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" -o "${samples}" ${scenes}
+    # The atrium's locked renderer includes its scene id. Keep the two sponza.apak
+    # files in separate folders, just as their editable scenes are.
+    set(walk "${CMAKE_BINARY_DIR}/scenes/capybara_sponza")
+    add_custom_target(walk_pack ALL
+        COMMAND "${CMAKE_COMMAND}" "-DAUTANA=${AUTANA_DIR}" "-DPYTHON=${Python3_EXECUTABLE}"
+                "-DCARRIED=${autana_packages}" "-DOUT=${walk}" -P "${PROJECT_SOURCE_DIR}/cmake/walk_pack.cmake"
         VERBATIM)
-    install(DIRECTORY "${samples}/" DESTINATION "${scenes_dir}" FILES_MATCHING PATTERN "*.apak")
+    add_dependencies(walk_pack autana_package)
+    add_dependencies(loupe walk_pack)
+    if(TARGET loupe-storyboard)
+        add_dependencies(loupe-storyboard walk_pack)
+    endif()
+    # Pinned builds can use firmware packs for the other two scenes.
+    install(FILES "${walk}/sponza.apak" DESTINATION "${scenes_dir}/capybara_sponza")
+    if(LOUPE_SAMPLES)
+        install(FILES "${firmware_packs}/bistro.apak" "${firmware_packs}/sponza.apak" DESTINATION "${scenes_dir}")
+    endif()
 endif()
 
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "A frame debugger for the autana engine")

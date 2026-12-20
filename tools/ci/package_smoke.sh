@@ -26,7 +26,7 @@ fi
 loupe=$(find "$root" -type f \( -name loupe -o -name loupe.exe \))
 [ -n "$loupe" ] || { echo "package_smoke: no loupe in $1" >&2; exit 1; }
 samples=$(find "$root" -type f -path '*/scenes/*.apak' | sort)
-[ -n "$samples" ] || { echo "package_smoke: no sample in $1" >&2; exit 1; }
+[ "$(echo "$samples" | wc -l)" -eq 3 ] || { echo "package_smoke: expected three samples in $1" >&2; exit 1; }
 # The autana it carries, whose tools build a .scene.toml's pack.
 [ -n "$(find "$root" -type f -path '*/packages/autana-*.tar.gz' ! -name 'autana-demos-*')" ] ||
     { echo "package_smoke: no autana package in $1" >&2; exit 1; }
@@ -51,7 +51,7 @@ if [ ! -d "$1" ]; then
     case "$version" in *", portable), "*) ;; *) echo "package_smoke: an unpacked $1 is not portable" >&2; exit 1 ;; esac
 fi
 for sample in $samples; do
-    image="$out/renders/$(basename "$sample" .apak).bmp"
+    image="$out/renders/$(basename "$(dirname "$sample")")-$(basename "$sample" .apak).bmp"
     env PATH="$out/empty-path" "$loupe" "$sample" -o "$image"
     [ "$(head -c 2 "$image")" = BM ] || { echo "package_smoke: $image is not a BMP" >&2; exit 1; }
     echo "package_smoke: $(basename "$sample") rendered"

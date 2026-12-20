@@ -1,0 +1,24 @@
+# Select capybara.position in Timeline, then open Curves to change the walk.
+animation = "stroll"
+duration = 6
+
+[[tracks]]
+track = "capybara"
+field = "position"
+interp = "cubic"
+keys = [
+    { t = 0, v = [-80, 0, -155], in = [0, 0, 0], out = [0, 0, 0] },
+    { t = 1, v = [-80, 0, -155], in = [0, 0, 0], out = [20, 0, 0] },
+    { t = 3, v = [0, 0, -155], in = [45, 0, 0], out = [45, 0, 0] },
+    { t = 5, v = [80, 0, -155], in = [20, 0, 0], out = [0, 0, 0] },
+    { t = 6, v = [80, 0, -155], in = [0, 0, 0], out = [0, 0, 0] },
+]
+
+[[tracks]]
+track = "capybara"
+field = "clip"
+blocks = [
+    { t = 0, clip = "idle" },
+    { t = 1, clip = "walk", speed = 1.25, blend_ms = 250 },
+    { t = 5, clip = "idle", blend_ms = 250 },
+]

@@ -1,0 +1,6 @@
+# A recent file retired during refresh lands on the three current choices.
+- loupe.open: ["${FILE}"]
+  check: [{loupe.demos: ~, eq: refreshed}, {loupe.refusal: ~, eq: ""}]
+- loupe.click: //Viewport/Sponza
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 120}
+  check: [{loupe.ready_made: ~, eq: true}]
