@@ -24,19 +24,18 @@
 - name: Moved, not saved
   loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
   check: [{loupe.unsaved: ~, eq: true}]
-- name: A new scene waits for it
+- name: A new scene waits for it, greyed in the menu; a new folder does not
   loupe.right_click: "//Project/$$0/files"
-- loupe.click: "//$FOCUSED/New Scene..."
-- loupe.input: {ref: "//Project files/Name", value: other}
 - loupe.screenshot: new-scene-held.png
-- loupe.click: "//Project files/Cancel"
+- loupe.click: "//$FOCUSED/New Folder"
+- loupe.input: {ref: "//Project/##Name", value: extra}
   check:
   - {loupe.unsaved: ~, eq: true}
   - {loupe.scene_opens: ~, eq: 3}
 - name: Renamed
   loupe.right_click: //Outliner/shape_2
-- loupe.click: "//$FOCUSED/Rename..."
-- loupe.input: {ref: "//Rename object/Name", value: pyramid}
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.input: {ref: "//Outliner/##Name", value: pyramid}
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 4}], timeout_s: 240}
   check: [{loupe.unsaved: ~, eq: false}]
 - loupe.click: //Outliner/pyramid

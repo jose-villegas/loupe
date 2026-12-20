@@ -90,6 +90,16 @@ folder_name_refused(std::string_view name) {
     return "";
 }
 
+std::string
+free_name(const fs::path& folder, const std::string& name, std::string_view suffix) {
+    std::string free = name;
+    std::error_code error;
+    for (int i = 2; fs::exists(folder / from_utf8(free + std::string(suffix)), error); i++) {
+        free = std::format("{}_{}", name, i);
+    }
+    return free;
+}
+
 std::optional<fs::path>
 create_project(const fs::path& folder, const std::string& name, std::string* why) {
     std::error_code error;

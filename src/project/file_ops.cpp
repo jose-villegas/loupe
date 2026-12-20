@@ -80,7 +80,7 @@ make_folder(const fs::path& parent, const std::string& name, std::string* why) {
     fs::path folder = parent / from_utf8(name);
     std::error_code error;
     if (fs::exists(folder, error)) {
-        *why = std::format("{} is there already", utf8(folder));
+        *why = std::format("{} is there already", name);
         return std::nullopt;
     }
     if (!fs::create_directory(folder, error)) {
@@ -105,12 +105,12 @@ rename_in_place(const fs::path& path, const std::string& name, std::string* why)
     }
     // On Windows a name that changes only its case is the same file, not one in the way.
     if (fs::exists(to, error) && !fs::equivalent(path, to, error)) {
-        *why = std::format("{} is there already", utf8(to));
+        *why = std::format("{} is there already", utf8(to.filename()));
         return std::nullopt;
     }
     fs::rename(path, to, error);
     if (error) {
-        *why = std::format("cannot rename {}: {}", utf8(path), error.message());
+        *why = std::format("cannot rename {}: {}", utf8(path.filename()), error.message());
         return std::nullopt;
     }
     return to;

@@ -84,6 +84,14 @@ bool hidden(const std::filesystem::path& path);
 bool contains(const Project& project, const std::filesystem::path& file);
 // Whether `file` is `target`, or under it.
 bool within(const std::filesystem::path& target, const std::filesystem::path& file);
+
+// Where a file or a folder went by a rename.
+struct Renamed {
+    std::filesystem::path from, to;
+};
+
+// Where `file` is after `renamed`: the same place when it was not that one, nor under it.
+std::filesystem::path moved(const std::filesystem::path& file, const Renamed& renamed);
 // The files outside `target`, a file or a folder, that name it or one under
 // it, as a scan linked `assets`: those that lose it when it is renamed or deleted.
 std::vector<std::filesystem::path> users(const std::vector<Asset>& assets, const std::filesystem::path& target);

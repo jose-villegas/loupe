@@ -1,10 +1,9 @@
-// The Project panel's right-click menus, a folder's and a file's, and the
-// dialog their New Scene..., New Folder..., Rename... and Delete... open. The
-// files are project/authoring.hpp's and project/file_ops.hpp's.
+// The Project panel's right-click menus, a folder's and a file's: a scene or a
+// folder made under a name of its own, which its row then edits; a name edited
+// in its row; and the dialog that asks before a delete. The files are
+// project/authoring.hpp's and project/file_ops.hpp's.
 #pragma once
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -12,53 +11,66 @@
 #include <vector>
 
 #include "project/project.hpp"
+#include "window/name_field.hpp"
 
 namespace loupe::window {
 
-// The longest name the dialog's field holds, in UTF-8 bytes: the 255 characters
-// a file's name may have, each of up to three bytes, and the end.
-constexpr size_t FILE_NAME_SIZE = 766;
+// What waits for the open scene.
+enum class FileTask : uint8_t { NewScene, Rename, Delete };
 
-enum class FileTask : uint8_t { NewScene, NewFolder, Rename, Delete };
-
-// What the dialog is for: its task, the folder it makes something in or the
-// file or folder it changes, and what names that file, which a rename or a
-// delete leaves without it.
-struct ProjectMenu {
-    bool ask = false; // to be opened this tick
-    FileTask task = FileTask::NewScene;
-    std::filesystem::path target;
-    std::string named_by;
-    std::array<char, FILE_NAME_SIZE> name = {};
-    std::string why; // why its last try failed
-};
-
-// The scene file the window shows or is opening, empty for none, and whether it has changes not saved.
+// The scene file the window shows or is opening, empty for none, and why it
+// cannot be closed now, as with changes not saved; empty when it can.
 struct OpenScene {
     std::filesystem::path file;
-    bool unsaved = false;
+    std::string busy;
 };
 
-// What the dialog did this tick: whether it changed a file, the scene it made,
-// to be opened, and where its target went by a rename.
-struct FileTaskDone {
-    bool changed = false;
-    std::optional<std::filesystem::path> made_scene, renamed;
+// What the menus did to the disk this tick: whether anything, the scene made,
+// to be opened, and where a file or folder went by a rename.
+struct FilesChanged {
+    bool any = false;
+    std::optional<std::filesystem::path> made_scene;
+    std::optional<project::Renamed> renamed;
+};
+
+// What the menus keep between ticks.
+struct ProjectMenu {
+    std::filesystem::path renaming; // the file or folder whose row edits its name; empty for none
+    std::string was, suffix;        // that name, and the ending its file keeps
+    NameField field;
+    bool reveal = false; // the folders it is in open, to show it
+    bool drawn = false;  // its row was drawn this tick
+    bool ask = false;    // the delete dialog is to be opened this tick
+    std::filesystem::path deleting;
+    std::string named_by; // what will not find the file or folder renamed or deleted
+    std::string why;      // why the last task was not done
+    FilesChanged done;
 };
 
 // The last item's menu, as the row of the folder `folder`, a root of the project or under one.
-void folder_menu(ProjectMenu& menu, const std::filesystem::path& folder, bool root);
+void folder_menu(ProjectMenu& menu, const std::filesystem::path& folder, bool root,
+                 const std::vector<project::Asset>& assets, const OpenScene& open);
 // The panel's, where no row is: the folder `root`'s.
-void background_menu(ProjectMenu& menu, const std::filesystem::path& root);
+void background_menu(ProjectMenu& menu, const std::filesystem::path& root, const std::vector<project::Asset>& assets,
+                     const OpenScene& open);
 // The last item's menu, as `asset`'s row; whether Open was picked.
-bool file_menu(ProjectMenu& menu, const project::Asset& asset);
+bool file_menu(ProjectMenu& menu, const project::Asset& asset, const std::vector<project::Asset>& assets,
+               const OpenScene& open);
+
+// Starts editing the name of `target` in its row; the project's own file keeps its name, as that is what opens it.
+void rename_file(ProjectMenu& menu, const std::filesystem::path& target, const std::vector<project::Asset>& assets,
+                 const OpenScene& open);
+// The field of `menu.renaming`, beside its row's icon; under it, what names
+// the file and why the last name given was refused.
+void draw_file_name(ProjectMenu& menu, const OpenScene& open);
+
 // Why `open`, with changes not saved, is not closed for another file.
 std::string unsaved_refused(const std::filesystem::path& open);
-// Why the dialog's task waits for `open`; empty when it can be done: the open
-// scene and the folders it is in are not renamed or deleted, and a new scene,
-// which opens, does not close one with changes not saved.
-std::string held_by_open(const ProjectMenu& menu, const OpenScene& open);
-// The dialog while it is open, over the project's `assets`.
-FileTaskDone draw_file_dialog(ProjectMenu& menu, const std::vector<project::Asset>& assets, const OpenScene& open);
+// Why `task` on `target` waits for `open`; empty when it can be done. A new
+// scene opens in its place and a renamed one opens again, so both wait while
+// it is busy; the open scene and the folders it is in are not deleted.
+std::string held_by_open(FileTask task, const std::filesystem::path& target, const OpenScene& open);
+// The dialog that asks before a delete, while it is open.
+void draw_delete_dialog(ProjectMenu& menu, const OpenScene& open);
 
 } // namespace loupe::window

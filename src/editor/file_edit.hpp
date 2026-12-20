@@ -36,6 +36,7 @@ class SetFileText final : public Edit {
     }
 
     void saved(const std::string& from, const std::string& to) override;
+    void moved(const project::Renamed& renamed) override;
 
   private:
     void set(const std::string& from, const std::string& to) const;

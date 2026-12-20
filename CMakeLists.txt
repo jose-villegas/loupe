@@ -202,6 +202,7 @@ add_library(loupe_window OBJECT
     src/window/gpu.cpp
     src/window/new_project.cpp
     src/window/mesh_view.cpp
+    src/window/name_field.cpp
     src/window/compare_view.cpp
     src/window/progressive.cpp
     src/window/observer.cpp

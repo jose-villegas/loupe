@@ -123,7 +123,6 @@ constexpr auto PROJECT = window_id(ICON_LC_FOLDER_TREE, "Project");
 constexpr auto ABOUT = window_id(ICON_LC_INFO, "About");
 constexpr auto DEMO_PROJECT = window_id(ICON_LC_CLAPPERBOARD, "Demo project");
 constexpr auto NEW_PROJECT = window_id(ICON_LC_FOLDER_PLUS, "New project");
-constexpr auto PROJECT_FILES = window_id(ICON_LC_FILE, "Project files");
-constexpr auto RENAME_OBJECT = window_id(ICON_LC_PENCIL, "Rename object");
+constexpr auto DELETE_FILE = window_id(ICON_LC_TRASH_2, "Delete file");
 
 } // namespace loupe::window

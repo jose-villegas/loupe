@@ -127,6 +127,10 @@ struct Edit {
     // Hears that a save took its file from the text `from` to `to`.
     virtual void
     saved(const std::string& /*from*/, const std::string& /*to*/) {}
+
+    // Hears where a file or a folder went by a rename.
+    virtual void
+    moved(const project::Renamed& /*renamed*/) {}
 };
 
 // Where a Place takes an object from and to.
@@ -239,6 +243,8 @@ class EditStack {
     // Tells the last edit done to `file` that a save took its text from
     // `from` to `to`, so undoing that edit finds the text it knows.
     void saved(const std::filesystem::path& file, const std::string& from, const std::string& to);
+    // Tells every edit where a file or a folder went by a rename.
+    void moved(const project::Renamed& renamed);
 
   private:
     std::vector<std::unique_ptr<Edit>> edits_;

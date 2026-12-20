@@ -13,7 +13,7 @@ over the Project panel.
 | Control | Where | Does |
 |---|---|---|
 | Duplicate | an object's right-click menu | adds a copy right after it, with the same parent, its name numbered |
-| Rename... | the same | asks for another name ([Rename object](Rename-Object.md)) |
+| Rename | the same | edits its name in its row, as F2 does for the selected object. Enter, or a click elsewhere, gives it, everywhere the scene names it; Escape leaves it as it was |
 | Delete | the same | takes it out, with every object under it. One that a director, a track or a constraint names stays, as does a scene's last object, and the panel says why |
 | Add Camera | the menu below the rows | adds a camera at the scene's origin |
 | Add Light | the same | adds a directional light; greyed until a baked or skinned mesh is in the scene, as autana refuses a light no mesh reads |
@@ -23,6 +23,9 @@ Drag a mesh from the [Project](Project.md) panel onto the Outliner to add it: an
 when it has none. Say who made the mesh in that import's `credit`. An `.obj`
 needs its `.mtl` beside it, and faces that name a material. The import runs on
 [Python](../../start/Download.md) with `numpy`, `scipy` and `pillow`.
+
+An object's name is letters, digits and `_`, at most 31, not starting with a
+digit. One that another object has is refused, and the panel says why.
 
 Each of these is written to the scene's file at once, after any moves not saved
 yet, and the scene opens again. Undo takes it back, one change at a time; moves

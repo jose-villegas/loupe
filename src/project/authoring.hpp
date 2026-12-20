@@ -23,6 +23,10 @@ std::string object_name_refused(std::string_view name);
 // Why `name` cannot name a file or folder on Windows or Linux; empty when it can.
 std::string folder_name_refused(std::string_view name);
 
+// `name`, numbered while `folder` holds a file or a folder of that name and
+// `suffix`: what a new one is called until it is given a name.
+std::string free_name(const std::filesystem::path& folder, const std::string& name, std::string_view suffix);
+
 // A new project in `folder`, made when missing, which is its one root: the
 // loupe.project.toml written. A folder that holds assets already keeps them.
 // None, with `why` set and nothing written over, when it holds a project or

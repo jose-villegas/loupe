@@ -135,6 +135,21 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
     }
 }
 
+// The last item as the row of `object`: its clicks, its menu and, after it, its kind.
+void
+outliner_row(Editor& editor, OutlinerMenu& menu, const editor::Object& object) {
+    if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
+        editor.selected = object.path;
+        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+            editor.frame_object = object.path;
+        }
+    }
+    object_menu(menu, object.path);
+    const std::string kind = object.kind + (object.baked ? ", baked" : "");
+    flow(text_width(kind.c_str()));
+    hint(kind.c_str());
+}
+
 void
 outliner_node(Editor& editor, OutlinerMenu& menu, size_t index) {
     const editor::Object& object = editor.work.docs.scene.objects[index];
@@ -147,18 +162,18 @@ outliner_node(Editor& editor, OutlinerMenu& menu, size_t index) {
     if (editor.selected == object.path) {
         flags |= ImGuiTreeNodeFlags_Selected;
     }
-    // manual: data, the scene's objects
-    const bool open = ImGui::TreeNodeEx(object.path.c_str(), flags, "%s", object.path.c_str());
-    if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
-        editor.selected = object.path;
-        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-            editor.frame_object = object.path;
-        }
+    const bool edited = menu.renaming == object.path;
+    if (edited) {
+        flags &= ~ImGuiTreeNodeFlags_SpanAvailWidth; // the field has the rest of the row
     }
-    object_menu(menu, object.path);
-    const std::string kind = object.kind + (object.baked ? ", baked" : "");
-    flow(text_width(kind.c_str()));
-    hint(kind.c_str());
+    // manual: data, the scene's objects
+    const bool open = ImGui::TreeNodeEx(object.path.c_str(), flags, "%s", edited ? "" : object.path.c_str());
+    if (edited) {
+        ImGui::SameLine(0.0F, 0.0F);
+        draw_object_name(menu);
+    } else {
+        outliner_row(editor, menu, object);
+    }
     if (open) {
         for (const size_t child : children) {
             outliner_node(editor, menu, child);
@@ -338,7 +353,8 @@ draw_outliner(Editor& editor, OutlinerMenu& menu) {
     for (const size_t root : editor.roots) {
         outliner_node(editor, menu, root);
     }
-    outliner_background(menu, std::ranges::any_of(editor.work.docs.scene.objects, [](const editor::Object& object) {
+    outliner_background(menu, editor.selected,
+                        std::ranges::any_of(editor.work.docs.scene.objects, [](const editor::Object& object) {
                             return object.baked || object.kind.find("skinned_renderer") != std::string::npos;
                         }));
 }

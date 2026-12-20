@@ -18,12 +18,27 @@ icon. It docks under the Outliner.
 
 | Control | On | Does |
 |---|---|---|
-| New Scene... | a folder | makes an empty scene there and opens it ([Project files](Project-Files.md)) |
-| New Folder... | a folder | makes a folder there |
+| New Scene | a folder | makes an empty scene there, opens it and edits its name |
+| New Folder | a folder | makes a folder there and edits its name |
 | Open | a file a double-click opens | opens it |
-| Rename... | a file or a folder, but a root and the project's own file | renames it where it is |
-| Delete... | the same | moves it to the system's trash |
+| Rename | a file or a folder, but a root and the project's own file | edits its name in its row; F2 does so for the selected file |
+| Delete... | the same | moves it to the system's trash, asking first ([Delete file](Delete-File.md)) |
 | Show in file manager | any | shows the folder, or the file's, in the system's file manager |
+
+![A new scene's name edited in its row, the scene already open](../../shots/new-scene.png)
+
+A name is edited in its row, without the ending a file keeps, such as
+`.scene.toml`. Enter, or a click elsewhere, gives it; Escape leaves it as it
+was. A name already there is refused, as is a scene's name autana does not take
+(letters, digits and `_`, at most 31, not starting with a digit); the reason
+shows under the row. What names the file, and will not find it under its new
+name, shows there too: the scenes that draw an import or play a timeline, the
+imports of a mesh, and the timelines made from a keys file. Textures are not
+looked up.
+
+The open scene can be renamed, as can the folders it is in: it opens again under
+its new name and keeps its Undo. While it has changes not saved, it is not
+renamed and no new scene takes its place; the menu's tooltip says so.
 
 Files of no kind show dimmed ([Asset kinds](../Asset-Kinds.md)); names starting
 with a dot are left out. The panel follows the disk as files are added, renamed

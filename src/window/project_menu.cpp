@@ -3,15 +3,15 @@
 #include <SDL3/SDL.h>
 
 #include <format>
-#include <string>
 #include <utility>
-#include <vector>
 
 #include "imgui.h"
 #include "log/log.hpp"
+#include "pack.hpp"
 #include "paths.hpp"
 #include "project/authoring.hpp"
 #include "project/file_ops.hpp"
+#include "window/flow.hpp"
 #include "window/icons.hpp"
 
 namespace fs = std::filesystem;
@@ -22,16 +22,9 @@ namespace {
 
 // The dialog's text wraps at this many of the font's heights.
 constexpr float DIALOG_WIDTH = 26.0F;
-
-// The dialog for `task` on `target`, its field holding `name`.
-void
-ask(ProjectMenu& menu, FileTask task, const fs::path& target, const std::string& name = {}) {
-    menu = {};
-    menu.ask = true;
-    menu.task = task;
-    menu.target = target;
-    name.copy(menu.name.data(), menu.name.size() - 1);
-}
+// What a new scene and a new folder are called until they are given a name.
+constexpr const char NEW_SCENE[] = "scene";
+constexpr const char NEW_FOLDER[] = "folder";
 
 // Shows `folder` in the system's file manager.
 void
@@ -41,22 +34,91 @@ show_folder(const fs::path& folder) {
     }
 }
 
+// The last menu item's tooltip, when it is greyed: why it is `held`.
 void
-folder_items(ProjectMenu& menu, const fs::path& folder, bool root) {
-    if (ImGui::MenuItem("New Scene...")) {
-        ask(menu, FileTask::NewScene, folder);
+say_held(const std::string& held) {
+    if (!held.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("%s", held.c_str());
     }
-    if (ImGui::MenuItem("New Folder...")) {
-        ask(menu, FileTask::NewFolder, folder);
+}
+
+// What names `target`, or a file under it, from outside: their names, comma-separated.
+std::string
+names_of_users(const std::vector<project::Asset>& assets, const fs::path& target) {
+    std::string out;
+    for (const fs::path& file : project::users(assets, target)) {
+        out += (out.empty() ? "" : ", ") + utf8(file.filename());
+    }
+    return out;
+}
+
+// Says that `named_by` will lose the file; nothing when no file names it.
+void
+say_named(const std::string& named_by) {
+    if (!named_by.empty()) {
+        hint(std::format("Named by {}, which will not find it", named_by).c_str());
+    }
+}
+
+// Edits the name of `made`, new and named by nothing, in its row.
+void
+name_made(ProjectMenu& menu, const fs::path& made) {
+    menu.done.any = true;
+    menu.reveal = true;
+    rename_file(menu, made, {}, {});
+}
+
+void
+make_scene(ProjectMenu& menu, const fs::path& folder) {
+    menu.why.clear();
+    const std::string name = project::free_name(folder, NEW_SCENE, SCENE_SUFFIX);
+    menu.done.made_scene = project::create_scene(folder, name, &menu.why);
+    if (menu.done.made_scene) {
+        name_made(menu, *menu.done.made_scene);
+    }
+}
+
+void
+make_folder(ProjectMenu& menu, const fs::path& folder) {
+    menu.why.clear();
+    if (const auto made = project::make_folder(folder, project::free_name(folder, NEW_FOLDER, ""), &menu.why)) {
+        name_made(menu, *made);
+    }
+}
+
+// Rename and Delete, of a file or a folder.
+void
+change_items(ProjectMenu& menu, const fs::path& target, const std::vector<project::Asset>& assets,
+             const OpenScene& open) {
+    const std::string kept = held_by_open(FileTask::Rename, target, open);
+    if (ImGui::MenuItem("Rename", nullptr, false, kept.empty())) {
+        rename_file(menu, target, assets, open);
+    }
+    say_held(kept);
+    const std::string held = held_by_open(FileTask::Delete, target, open);
+    if (ImGui::MenuItem("Delete...", nullptr, false, held.empty())) {
+        menu.ask = true;
+        menu.deleting = target;
+        menu.named_by = names_of_users(assets, target);
+        menu.why.clear();
+    }
+    say_held(held);
+}
+
+void
+folder_items(ProjectMenu& menu, const fs::path& folder, bool root, const std::vector<project::Asset>& assets,
+             const OpenScene& open) {
+    const std::string held = held_by_open(FileTask::NewScene, folder, open);
+    if (ImGui::MenuItem("New Scene", nullptr, false, held.empty())) {
+        make_scene(menu, folder);
+    }
+    say_held(held);
+    if (ImGui::MenuItem("New Folder")) {
+        make_folder(menu, folder);
     }
     ImGui::Separator();
     if (!root) {
-        if (ImGui::MenuItem("Rename...")) {
-            ask(menu, FileTask::Rename, folder, utf8(folder.filename()));
-        }
-        if (ImGui::MenuItem("Delete...")) {
-            ask(menu, FileTask::Delete, folder);
-        }
+        change_items(menu, folder, assets, open);
         ImGui::Separator();
     }
     if (ImGui::MenuItem("Show in file manager")) {
@@ -64,67 +126,19 @@ folder_items(ProjectMenu& menu, const fs::path& folder, bool root) {
     }
 }
 
-// The files' names, comma-separated.
-std::string
-names_of(const std::vector<fs::path>& files) {
-    std::string out;
-    for (const fs::path& file : files) {
-        out += (out.empty() ? "" : ", ") + utf8(file.filename());
-    }
-    return out;
-}
-
-// What the dialog says it will do, above its field.
-std::string
-says(const ProjectMenu& menu) {
-    std::string name = utf8(menu.target.filename());
-    switch (menu.task) {
-        case FileTask::NewScene: return std::format("New scene in {}", name);
-        case FileTask::NewFolder: return std::format("New folder in {}", name);
-        case FileTask::Rename: return std::format("Rename {}", name);
-        case FileTask::Delete: return std::format("Delete {}? It goes to the system's trash.", name);
-    }
-    return name;
-}
-
-const char*
-button(FileTask task) {
-    switch (task) {
-        case FileTask::NewScene:
-        case FileTask::NewFolder: return "Create";
-        case FileTask::Rename: return "Rename";
-        case FileTask::Delete: return "Delete";
-    }
-    return "Create";
-}
-
-// Does the dialog's task, what it made or moved in `done`; false, with `why` set, when it did not.
+// Renames `menu.renaming` to what its field holds; false, with `menu.why` set, when it keeps its name.
 bool
-run(ProjectMenu& menu, FileTaskDone& done) {
-    const std::string name = menu.name.data();
-    switch (menu.task) {
-        case FileTask::NewScene:
-            done.made_scene = project::create_scene(menu.target, name, &menu.why);
-            return done.made_scene.has_value();
-        case FileTask::NewFolder: return project::make_folder(menu.target, name, &menu.why).has_value();
-        case FileTask::Rename:
-            done.renamed = project::rename_in_place(menu.target, name, &menu.why);
-            return done.renamed.has_value();
-        case FileTask::Delete: return project::move_to_trash(menu.target, &menu.why);
+give_name(ProjectMenu& menu, const OpenScene& open) {
+    menu.why = held_by_open(FileTask::Rename, menu.renaming, open);
+    if (!menu.why.empty()) {
+        return false;
     }
-    return false;
-}
-
-// Opens the dialog when `menu` asks for it, with what names the file or folder it is to rename or delete.
-void
-open_asked(ProjectMenu& menu, const std::vector<project::Asset>& assets) {
-    if (!std::exchange(menu.ask, false)) {
-        return;
+    const std::optional<fs::path> to = project::rename_in_place(menu.renaming, menu.field.text.data(), &menu.why);
+    if (to) {
+        menu.done.any = true;
+        menu.done.renamed = {.from = menu.renaming, .to = *to};
     }
-    if (menu.task == FileTask::Rename || menu.task == FileTask::Delete) {
-        menu.named_by = names_of(project::users(assets, menu.target));
-    }
-    ImGui::OpenPopup(PROJECT_FILES.title.data());
+    return to.has_value();
 }
 
 } // namespace
@@ -135,97 +149,120 @@ unsaved_refused(const fs::path& open) {
 }
 
 std::string
-held_by_open(const ProjectMenu& menu, const OpenScene& open) {
-    if (menu.task == FileTask::NewScene) {
-        return open.unsaved ? unsaved_refused(open.file) : std::string();
+held_by_open(FileTask task, const fs::path& target, const OpenScene& open) {
+    if (task == FileTask::NewScene) {
+        return open.busy;
     }
-    return menu.task != FileTask::NewFolder && project::within(menu.target, open.file)
-               ? std::format("{} is open: open another scene first", utf8(open.file.filename()))
-               : std::string();
+    if (!project::within(target, open.file)) {
+        return "";
+    }
+    return task == FileTask::Rename ? open.busy
+                                    : std::format("{} is open: open another scene first", utf8(open.file.filename()));
 }
 
 void
-folder_menu(ProjectMenu& menu, const fs::path& folder, bool root) {
+folder_menu(ProjectMenu& menu, const fs::path& folder, bool root, const std::vector<project::Asset>& assets,
+            const OpenScene& open) {
     if (ImGui::BeginPopupContextItem()) {
-        folder_items(menu, folder, root);
+        folder_items(menu, folder, root, assets, open);
         ImGui::EndPopup();
     }
 }
 
 void
-background_menu(ProjectMenu& menu, const fs::path& root) {
+background_menu(ProjectMenu& menu, const fs::path& root, const std::vector<project::Asset>& assets,
+                const OpenScene& open) {
     if (ImGui::BeginPopupContextWindow("files", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
-        folder_items(menu, root, true);
+        folder_items(menu, root, true, assets, open);
         ImGui::EndPopup();
     }
 }
 
 bool
-file_menu(ProjectMenu& menu, const project::Asset& asset) {
+file_menu(ProjectMenu& menu, const project::Asset& asset, const std::vector<project::Asset>& assets,
+          const OpenScene& open) {
     if (!ImGui::BeginPopupContextItem()) {
         return false;
     }
-    const bool open = project::opens(asset.kind) && ImGui::MenuItem("Open");
-    // The project's own file stays by its name: that is what opens it.
+    const bool picked = project::opens(asset.kind) && ImGui::MenuItem("Open");
     ImGui::BeginDisabled(asset.path.filename() == project::PROJECT_FILE);
-    const std::string name = utf8(asset.path.filename());
-    if (ImGui::MenuItem("Rename...")) {
-        ask(menu, FileTask::Rename, asset.path, name.substr(0, name.size() - project::kept_suffix(asset.path).size()));
-    }
-    if (ImGui::MenuItem("Delete...")) {
-        ask(menu, FileTask::Delete, asset.path);
-    }
+    change_items(menu, asset.path, assets, open);
     ImGui::EndDisabled();
     ImGui::Separator();
     if (ImGui::MenuItem("Show in file manager")) {
         show_folder(asset.path.parent_path());
     }
     ImGui::EndPopup();
-    return open;
+    return picked;
 }
 
-FileTaskDone
-draw_file_dialog(ProjectMenu& menu, const std::vector<project::Asset>& assets, const OpenScene& open) {
-    open_asked(menu, assets);
-    FileTaskDone done;
-    if (!ImGui::BeginPopupModal(PROJECT_FILES.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        return done;
+void
+rename_file(ProjectMenu& menu, const fs::path& target, const std::vector<project::Asset>& assets,
+            const OpenScene& open) {
+    menu.why = held_by_open(FileTask::Rename, target, open);
+    if (!menu.why.empty() || target.filename() == project::PROJECT_FILE) {
+        return;
     }
-    const std::string held = held_by_open(menu, open);
+    std::error_code error;
+    const std::string name = utf8(target.filename());
+    menu.renaming = target;
+    menu.suffix = fs::is_directory(target, error) ? std::string() : project::kept_suffix(target);
+    menu.was = name.substr(0, name.size() - menu.suffix.size());
+    menu.named_by = names_of_users(assets, target);
+    edit_name(menu.field, menu.was);
+}
+
+void
+draw_file_name(ProjectMenu& menu, const OpenScene& open) {
+    menu.drawn = true;
+    const NameDone done = draw_name_field(menu.field, menu.was, menu.suffix);
+    say_named(menu.named_by);
+    if (!menu.why.empty()) {
+        hint(menu.why.c_str());
+    }
+    if (done == NameDone::No) {
+        return;
+    }
+    if (done == NameDone::Dropped) {
+        menu.why.clear();
+    } else if (!give_name(menu, open) && done == NameDone::Entered) {
+        menu.field.take_keys = true; // to be tried again
+        return;
+    }
+    menu.renaming.clear();
+}
+
+void
+draw_delete_dialog(ProjectMenu& menu, const OpenScene& open) {
+    if (std::exchange(menu.ask, false)) {
+        ImGui::OpenPopup(DELETE_FILE.title.data());
+    }
+    if (!ImGui::BeginPopupModal(DELETE_FILE.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return;
+    }
     ImGui::PushTextWrapPos(ImGui::GetFontSize() * DIALOG_WIDTH);
-    ImGui::TextUnformatted(says(menu).c_str());
+    ImGui::TextUnformatted(
+        std::format("Delete {}? It goes to the system's trash.", utf8(menu.deleting.filename())).c_str());
     if (!menu.named_by.empty()) {
         ImGui::TextDisabled("%s", std::format("Named by {}, which will not find it", menu.named_by).c_str());
     }
+    if (!menu.why.empty()) {
+        ImGui::TextUnformatted(menu.why.c_str());
+    }
     ImGui::PopTextWrapPos();
-    bool go = false;
-    if (menu.task != FileTask::Delete) {
-        if (ImGui::IsWindowAppearing()) {
-            ImGui::SetKeyboardFocusHere();
-        }
-        go = ImGui::InputText("Name", menu.name.data(), menu.name.size(), ImGuiInputTextFlags_EnterReturnsTrue);
-        if (ImGui::IsItemEdited()) {
-            menu.why.clear();
-        }
+    bool gone = false;
+    if (ImGui::Button("Delete")) {
+        menu.why = held_by_open(FileTask::Delete, menu.deleting, open);
+        gone = menu.why.empty() && project::move_to_trash(menu.deleting, &menu.why);
+        menu.done.any |= gone;
     }
-    const std::string& why = held.empty() ? menu.why : held;
-    if (!why.empty()) {
-        ImGui::PushTextWrapPos(ImGui::GetFontSize() * DIALOG_WIDTH);
-        ImGui::TextUnformatted(why.c_str());
-        ImGui::PopTextWrapPos();
-    }
-    ImGui::BeginDisabled(!held.empty());
-    // manual: data, Create, Rename or Delete, by the task
-    go |= ImGui::Button(button(menu.task));
-    ImGui::EndDisabled();
     ImGui::SameLine();
     const bool cancelled = ImGui::Button("Cancel");
-    done.changed = !cancelled && go && held.empty() && run(menu, done);
-    if (cancelled || done.changed) {
+    if (gone || cancelled) {
+        menu.why.clear();
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
-    return done;
 }
 
 } // namespace loupe::window

@@ -1,5 +1,5 @@
 # A new project: its dialog over the start panel, then, in the project made
-# under ${OUT}, the dialogs that name a new scene and rename an object.
+# under ${OUT}, a new scene's name edited in its row, and the delete dialog.
 - name: New Project
   loupe.click: "//loupe/Start panel/New Project..."
 - name: A folder that reads the same on every machine
@@ -9,12 +9,15 @@
 - loupe.input: {ref: "//New project/Location", value: "${OUT}/new-project"}
 - loupe.click: "//New project/Create"
 - loupe.wait: {until: [{loupe.screen: ~, eq: empty}], timeout_s: 30}
-- name: New Scene
+- name: New Scene, its name edited in its row
   loupe.right_click: "//Project/$$0/My project"
-- loupe.click: "//$FOCUSED/New Scene..."
-- loupe.screenshot: project-files.png
-- loupe.click: "//Project files/Cancel"
-- name: Rename an object
-  loupe.right_click: "//Outliner/$$0/camera"
-- loupe.click: "//$FOCUSED/Rename..."
-- loupe.screenshot: rename-object.png
+- loupe.click: "//$FOCUSED/New Scene"
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 30}
+- loupe.screenshot: new-scene.png
+- loupe.input: {ref: "//Project/##Name", value: yard}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}], timeout_s: 30}
+- name: Delete, asked first
+  loupe.right_click: "//Project/$$0/My project/main.scene.toml"
+- loupe.click: "//$FOCUSED/Delete..."
+- loupe.screenshot: delete-file.png
+- loupe.click: "//Delete file/Cancel"

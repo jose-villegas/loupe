@@ -1,44 +1,57 @@
 # The Project panel's right-click menus over ${PROJECT}, whose one root is the
-# folder "files": a folder made, a scene made in it, which opens, a folder
-# renamed, and neither done to the folder of the open scene. A delete is asked
-# and cancelled: Windows has one Recycle Bin, the user's.
+# folder "files": a folder and a scene made, each named in its row, the scene
+# open under its default name until then; a folder renamed, also the open
+# scene's, which opens again; a name that is taken refused; and Delete greyed
+# for the open scene's folder. A delete is asked and cancelled: Windows has one Recycle
+# Bin, the user's.
 - name: A project with no scene
   loupe.open: ${PROJECT}
   check: [{loupe.refusal: ~, eq: ""}]
 - name: New Folder
   loupe.right_click: "//Project/$$0/files"
 - loupe.screenshot: folder-menu.png
-- loupe.click: "//$FOCUSED/New Folder..."
-- loupe.input: {ref: "//Project files/Name", value: levels}
+- loupe.click: "//$FOCUSED/New Folder"
+- loupe.input: {ref: "//Project/##Name", value: levels}
 - name: New Scene, in it
   loupe.right_click: "//Project/$$0/files/levels"
-- loupe.click: "//$FOCUSED/New Scene..."
-- loupe.input: {ref: "//Project files/Name", value: first}
+- loupe.click: "//$FOCUSED/New Scene"
 - loupe.wait: {until: [{loupe.screen: ~, eq: empty}], timeout_s: 30}
+  check: [{loupe.scene_opens: ~, eq: 1}]
+- loupe.screenshot: scene-named.png
+- name: The open scene, given its name
+  loupe.input: {ref: "//Project/##Name", value: first}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 30}
   check:
-  - {loupe.scene_opens: ~, eq: 1}
+  - {loupe.screen: ~, eq: empty}
   - {loupe.refusal: ~, eq: ""}
+- name: The open scene's folder, renamed
+  loupe.right_click: "//Project/$$0/files/levels"
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.input: {ref: "//Project/##Name", value: rooms}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}], timeout_s: 30}
+  check: [{loupe.screen: ~, eq: empty}]
 - name: Another folder, renamed
   loupe.right_click: "//Project/$$0/files"
-- loupe.click: "//$FOCUSED/New Folder..."
-- loupe.input: {ref: "//Project files/Name", value: spare}
+- loupe.click: "//$FOCUSED/New Folder"
+- loupe.input: {ref: "//Project/##Name", value: spare}
 - loupe.right_click: "//Project/$$0/files/spare"
-- loupe.click: "//$FOCUSED/Rename..."
-- loupe.input: {ref: "//Project files/Name", value: props}
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.input: {ref: "//Project/##Name", value: props}
 - name: A name already there is refused
   loupe.right_click: "//Project/$$0/files/props"
-- loupe.click: "//$FOCUSED/Rename..."
-- loupe.input: {ref: "//Project files/Name", value: levels}
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.input: {ref: "//Project/##Name", value: rooms}
 - loupe.screenshot: rename-refused.png
-- loupe.click: "//Project files/Cancel"
-- name: The open scene's folder is not deleted
-  loupe.right_click: "//Project/$$0/files/levels"
-- loupe.click: "//$FOCUSED/Delete..."
+- loupe.key: Escape
+- name: The open scene's folder, its Delete greyed, its name left as it is
+  loupe.right_click: "//Project/$$0/files/rooms"
 - loupe.screenshot: delete-held.png
-- loupe.click: "//Project files/Cancel"
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.key: Escape
 - name: A delete cancelled
   loupe.right_click: "//Project/$$0/files/props"
 - loupe.click: "//$FOCUSED/Delete..."
-- loupe.click: "//Project files/Cancel"
+- loupe.click: "//Delete file/Cancel"
 - loupe.right_click: "//Project/$$0/files/props"
 - loupe.key: Escape
+  check: [{loupe.scene_opens: ~, eq: 3}]

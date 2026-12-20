@@ -415,6 +415,15 @@ within(const fs::path& target, const fs::path& file) {
     return !relative.empty() && *relative.begin() != "..";
 }
 
+fs::path
+moved(const fs::path& file, const Renamed& renamed) {
+    if (!within(renamed.from, file)) {
+        return file;
+    }
+    const fs::path rest = file.lexically_normal().lexically_relative(renamed.from.lexically_normal());
+    return rest == "." ? renamed.to : renamed.to / rest;
+}
+
 std::vector<fs::path>
 users(const std::vector<Asset>& assets, const fs::path& target) {
     std::set<fs::path> found;

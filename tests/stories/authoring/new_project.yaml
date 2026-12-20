@@ -1,6 +1,7 @@
 # New Project... on the start panel: the dialog takes ${NAME} in ${LOCATION},
-# makes the project and opens its first scene, which draws no mesh yet. The same
-# name again is refused in the dialog, and the project stays open.
+# makes the project and opens its first scene, which draws no mesh yet. That
+# scene is renamed in the Project panel while it is open. The same name again is
+# refused in the dialog, and the project stays open.
 - name: The start panel
   loupe.wait: 2
 - name: New Project
@@ -18,6 +19,25 @@
 - name: Its camera
   loupe.click: "//Outliner/$$0/camera"
 - loupe.screenshot: empty.png
+- name: Its scene, renamed where it is
+  loupe.right_click: "//Project/$$0/${NAME}/main.scene.toml"
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.screenshot: renaming.png
+- loupe.input: {ref: "//Project/##Name", value: yard}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 30}
+  check:
+  - {loupe.screen: ~, eq: empty}
+  - {loupe.refusal: ~, eq: ""}
+- name: Its camera, renamed in the Outliner
+  loupe.right_click: "//Outliner/$$0/camera"
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.input: {ref: "//Outliner/##Name", value: eye}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}], timeout_s: 30}
+- loupe.click: "//Outliner/$$0/eye"
+- name: Undone, in the scene as it is now called
+  loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 4}], timeout_s: 30}
+- loupe.click: "//Outliner/$$0/camera"
 - name: The same name again
   loupe.click: "//loupe/##MenuBar/File"
 - loupe.click: "//$FOCUSED/New Project..."

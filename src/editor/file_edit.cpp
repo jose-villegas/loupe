@@ -54,6 +54,11 @@ SetFileText::saved(const std::string& from, const std::string& to) {
 }
 
 void
+SetFileText::moved(const project::Renamed& renamed) {
+    file_ = project::moved(file_, renamed);
+}
+
+void
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): from, then to.
 SetFileText::set(const std::string& from, const std::string& to) const {
     const std::string held = read_text(file_);

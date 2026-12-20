@@ -69,6 +69,8 @@ constexpr const char TITLE[] = "loupe";
 // of the engine's stdout beside it, which the log reads as ENGINE's lines.
 constexpr const char FRAME_BMP[] = "frame.bmp";
 constexpr const char ENGINE_OUT_SUFFIX[] = ".console";
+// Why a scene is not changed or opened while Git moves a checkout.
+constexpr const char REFRESHING[] = "Packages is refreshing: try again once that is done";
 constexpr const char ENGINE[] = "autana";
 // Where the Inspector reads imports, under the scratch folder: import_edit.py's log and JSON.
 constexpr const char IMPORT_READS[] = "imports";
@@ -742,8 +744,8 @@ end_frame(window::Gpu& gpu, std::optional<window::Picture>* picture) {
 }
 
 // The Project panel over `view`: an asset picked takes the selection from
-// `editor`'s object; the asset asked to open, if any. `open_scene` is the scene shown.
-std::optional<std::filesystem::path>
+// `editor`'s object; what it asked. `open_scene` is the scene shown.
+window::ProjectAsk
 draw_project_panel(window::ProjectView& view, window::Editor* editor, const window::OpenScene& open_scene) {
     window::ProjectAsk ask;
     if (ImGui::Begin(window::PROJECT.title.data())) {
@@ -753,7 +755,7 @@ draw_project_panel(window::ProjectView& view, window::Editor* editor, const wind
         }
     }
     ImGui::End();
-    return ask.open;
+    return ask;
 }
 
 // A scene file that draws no mesh yet, open without autana, whose pack tool
@@ -770,17 +772,21 @@ draw_empty_outliner(EmptyScene& scene, window::OutlinerMenu& menu) {
     for (size_t i = 0; i < scene.objects.size(); i++) {
         const project::OutlineRow& row = scene.objects[i];
         ImGui::PushID(static_cast<int>(i));
-        // manual: data, the scene's objects
-        if (ImGui::Selectable(row.name.c_str(), scene.selected == row.name, ImGuiSelectableFlags_None,
-                              ImGui::CalcTextSize(row.name.c_str()))) {
-            scene.selected = row.name;
+        if (menu.renaming == row.name) {
+            draw_object_name(menu);
+        } else {
+            // manual: data, the scene's objects
+            if (ImGui::Selectable(row.name.c_str(), scene.selected == row.name, ImGuiSelectableFlags_None,
+                                  ImGui::CalcTextSize(row.name.c_str()))) {
+                scene.selected = row.name;
+            }
+            object_menu(menu, row.name);
+            ImGui::SameLine();
+            window::hint(row.kind.c_str());
         }
-        object_menu(menu, row.name);
         ImGui::PopID();
-        ImGui::SameLine();
-        window::hint(row.kind.c_str());
     }
-    window::outliner_background(menu, false);
+    window::outliner_background(menu, scene.selected, false);
 }
 
 // The Outliner: `source`'s objects, or `editor`'s, or `empty`'s, or why `shown` has none; empty with nothing
@@ -802,7 +808,6 @@ draw_outliner_panel(const Shown* shown, window::Editor* editor, window::SourceVi
         if (!menu.why.empty()) {
             ImGui::TextWrapped("%s", menu.why.c_str());
         }
-        window::draw_rename_dialog(menu);
     }
     ImGui::End();
 }
@@ -995,6 +1000,10 @@ class Window {
     void follow_new_project(bool ask);
     // Makes the change the Outliner asked for this tick in the open scene's file, as one undo step, and opens it again.
     void follow_outliner();
+    // Makes `ask` in the scene `opened` was opened with, and opens it again; why not goes in the Outliner.
+    void change_object(const window::ObjectAsk& ask, const Options& opened);
+    // Follows the open scene's file, and the history's, where a rename in the Project panel took them.
+    void follow_rename(const project::Renamed& renamed);
     // Saves the open scene's unsaved changes; false, the Outliner saying why, when they were not.
     bool save_moves();
     // Makes the dialog's project and opens it, on a first scene when its folder has none.
@@ -1451,27 +1460,45 @@ Window::follow_outliner() {
         return;
     }
     outliner_.why.clear();
+    change_object(*ask, *opened);
+    if (outliner_.why.empty()) {
+        outliner_.renaming.clear();
+    } else {
+        outliner_.field.take_keys = true; // a name refused is tried again
+    }
+}
+
+void
+Window::change_object(const window::ObjectAsk& ask, const Options& opened) {
     if (packages_.refreshing) { // the scene could not be opened again
-        outliner_.why = "Packages is refreshing: change the scene once that is done";
+        outliner_.why = REFRESHING;
         return;
     }
-    if (outliner_.why = timeline_naming(project_->work.docs.timelines, *ask); !outliner_.why.empty()) {
+    if (outliner_.why = timeline_naming(project_->work.docs.timelines, ask); !outliner_.why.empty()) {
         return;
     }
     // The file is changed as it stands: moves not saved yet are saved into it first.
-    if (!save_moves() || !project_) {
+    if (!save_moves()) {
         return;
     }
-    const std::string before = read_text(opened->scene);
+    const std::string before = read_text(opened.scene);
     std::optional<std::string> after =
-        changed_scene({.file = opened->scene, .text = before}, *ask, project_->assets, &outliner_.why);
-    if (!after || !editor::write_text(opened->scene, *after, &outliner_.why)) {
+        changed_scene({.file = opened.scene, .text = before}, ask, project_->assets, &outliner_.why);
+    if (!after || !editor::write_text(opened.scene, *after, &outliner_.why)) {
         log::error(outliner_.why);
         return;
     }
-    outliner_.renamed = ask->task == window::ObjectTask::Rename;
-    push_edit(std::make_unique<editor::SetFileText>(opened->scene, before, std::move(*after)));
-    open_scene(*opened);
+    push_edit(std::make_unique<editor::SetFileText>(opened.scene, before, std::move(*after)));
+    open_scene(opened);
+}
+
+void
+Window::follow_rename(const project::Renamed& renamed) {
+    project_->work.edits.moved(renamed);
+    const std::filesystem::path open = opening_ ? opening_->options.scene : open_scene_file();
+    if (!open.empty() && project::within(renamed.from, open)) {
+        open_asset_ = project::moved(open, renamed);
+    }
 }
 
 bool
@@ -1674,10 +1701,17 @@ Window::draw_refusal() {
 
 void
 Window::draw_assets(window::ProjectView& view, window::Editor* editor, const std::string& object_before) {
-    const window::OpenScene open = {.file = opening_ ? opening_->options.scene : open_scene_file(),
-                                    .unsaved = scene_unsaved()};
-    if (auto asset = draw_project_panel(view, editor, open)) {
-        open_asset_ = std::move(asset);
+    const std::filesystem::path scene = opening_ ? opening_->options.scene : open_scene_file();
+    std::string busy = packages_.refreshing ? REFRESHING : "";
+    if (scene_unsaved()) {
+        busy = window::unsaved_refused(scene);
+    }
+    window::ProjectAsk ask = draw_project_panel(view, editor, {.file = scene, .busy = std::move(busy)});
+    if (ask.open) {
+        open_asset_ = std::move(ask.open);
+    }
+    if (ask.renamed) {
+        follow_rename(*ask.renamed);
     }
     // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset,
     // and Escape clears an asset's as it clears an object's.
@@ -2143,6 +2177,7 @@ Window::close() {
             project_->work.docs.scene = {};
             project_->work.docs.paths.clear();
             project_->work.docs.timelines.clear();
+            outliner_.renaming.clear();
         }
         gpu_.set_title(TITLE);
     }

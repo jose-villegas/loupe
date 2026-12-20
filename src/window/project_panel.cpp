@@ -7,6 +7,7 @@
 #include "imgui_internal.h"
 #include "log/log.hpp"
 #include "paths.hpp"
+#include "window/flow.hpp"
 #include "window/icons.hpp"
 #include "window/outliner_menu.hpp"
 #include "window/panels.hpp"
@@ -118,25 +119,57 @@ apply_filter(ProjectView& view) {
 }
 
 // A folder's row, `name` its ID, open when `force_open`; its icon open or
-// closed as the node is, read as TreeNodeEx reads it; whether it is open.
+// closed as the node is, read as TreeNodeEx reads it; the icon alone while its
+// name is `edited`. Whether it is open.
 bool
-folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open) {
+folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open, bool edited) {
     if (force_open) {
         ImGui::SetNextItemOpen(true);
     }
     const bool open = ImGui::TreeNodeUpdateNextOpen(ImGui::GetID(name.c_str()), flags);
     // manual: data, the project's folders
-    return ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", open ? icon::FOLDER_OPEN : icon::FOLDER, name.c_str());
+    return ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", open ? icon::FOLDER_OPEN : icon::FOLDER,
+                             edited ? "" : name.c_str());
 }
 
-// One file's row: its name, dimmed for a kind Loupe does not use, then its kind.
+// What the rows read and ask as they are drawn.
+struct Rows {
+    ProjectView& view;
+    const OpenScene& open;
+    ProjectAsk& ask;
+};
+
+// A file's clicks, drag and menu, on the last item, and its kind after it.
 void
-draw_file(ProjectView& view, size_t index, ProjectAsk& ask) {
-    const project::Asset& asset = view.assets[index];
+file_row(const Rows& rows, const project::Asset& asset) {
+    if (ImGui::IsItemClicked()) {
+        rows.view.selected = asset.path;
+        rows.ask.selected = true;
+    }
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && project::opens(asset.kind)) {
+        rows.ask.open = asset.path;
+    }
+    drag_asset(asset.path);
+    if (file_menu(rows.view.menu, asset, rows.view.assets, rows.open)) {
+        rows.ask.open = asset.path;
+    }
+    if (asset.kind != project::AssetKind::Other) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", project::kind_name(asset.kind));
+    }
+}
+
+// One file's row: its name, or the field that edits it, dimmed for a kind Loupe does not use, then its kind.
+void
+draw_file(const Rows& rows, size_t index) {
+    const project::Asset& asset = rows.view.assets[index];
     const std::string name = utf8(asset.path.filename());
-    ImGuiTreeNodeFlags flags =
-        ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
-    if (view.selected == asset.path) {
+    const bool edited = rows.view.menu.renaming == asset.path;
+    ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+    if (!edited) {
+        flags |= ImGuiTreeNodeFlags_SpanAvailWidth;
+    }
+    if (rows.view.selected == asset.path) {
         flags |= ImGuiTreeNodeFlags_Selected;
     }
     const bool other = asset.kind == project::AssetKind::Other;
@@ -144,47 +177,67 @@ draw_file(ProjectView& view, size_t index, ProjectAsk& ask) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     }
     // manual: data, the project's files
-    ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", icon::of(asset.kind), name.c_str());
+    ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", icon::of(asset.kind), edited ? "" : name.c_str());
     if (other) {
         ImGui::PopStyleColor();
     }
-    if (ImGui::IsItemClicked()) {
-        view.selected = asset.path;
-        ask.selected = true;
+    if (edited) {
+        ImGui::SameLine(0.0F, 0.0F);
+        draw_file_name(rows.view.menu, rows.open);
+    } else {
+        file_row(rows, asset);
     }
-    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && project::opens(asset.kind)) {
-        ask.open = asset.path;
-    }
-    drag_asset(asset.path);
-    if (file_menu(view.menu, asset)) {
-        ask.open = asset.path;
-    }
-    if (!other) {
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", project::kind_name(asset.kind));
-    }
+}
+
+// Whether the folder `path` is to open for the name edited under it to be seen.
+bool
+reveals(const ProjectMenu& menu, const fs::path& path) {
+    return menu.reveal && menu.renaming != path && project::within(path, menu.renaming);
 }
 
 // `folder`'s subfolders, then its files, those the filter keeps; every folder open while it filters.
 void
-draw_folder(ProjectView& view, const Folder& folder, ProjectAsk& ask) {
-    const bool filtering = view.filter.IsActive();
+draw_folder(const Rows& rows, const Folder& folder) {
+    ProjectMenu& menu = rows.view.menu;
     for (const Folder& sub : folder.folders) {
         if (!sub.shown) {
             continue;
         }
-        const bool open =
-            folder_node(sub.name, ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth, filtering);
-        folder_menu(view.menu, sub.path, false);
+        const bool edited = menu.renaming == sub.path;
+        const ImGuiTreeNodeFlags span = edited ? ImGuiTreeNodeFlags_None : ImGuiTreeNodeFlags_SpanAvailWidth;
+        const bool open = folder_node(sub.name, ImGuiTreeNodeFlags_OpenOnArrow | span,
+                                      rows.view.filter.IsActive() || reveals(menu, sub.path), edited);
+        if (edited) {
+            ImGui::SameLine(0.0F, 0.0F);
+            draw_file_name(menu, rows.open);
+        } else {
+            folder_menu(menu, sub.path, false, rows.view.assets, rows.open);
+        }
         if (open) {
-            draw_folder(view, sub, ask);
+            draw_folder(rows, sub);
             ImGui::TreePop();
         }
     }
     for (const size_t file : folder.files) {
-        if (view.kept[file]) {
-            draw_file(view, file, ask);
+        if (rows.view.kept[file]) {
+            draw_file(rows, file);
         }
+    }
+}
+
+// What the menus and the dialog did this tick, taken into `ask` and the view.
+void
+take_changes(ProjectView& view, ProjectAsk& ask) {
+    FilesChanged done = std::exchange(view.menu.done, {});
+    if (done.made_scene) {
+        ask.open = std::move(done.made_scene);
+    }
+    if (done.renamed) {
+        view.selected = project::moved(view.selected, *done.renamed);
+        ask.renamed = std::move(done.renamed);
+    }
+    if (done.any) { // shown at once: the watch hears it a moment later
+        scan_into(view);
     }
 }
 
@@ -215,31 +268,39 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
     }
     filter_box(view.filter);
     apply_filter(view);
+    ProjectMenu& menu = view.menu;
+    if (menu.renaming.empty() && !menu.why.empty()) {
+        hint(menu.why.c_str());
+    }
     ProjectAsk ask;
+    const Rows rows = {.view = view, .open = open_scene, .ask = ask};
+    const bool editing = !menu.renaming.empty();
+    menu.drawn = false;
     for (size_t i = 0; i < view.roots.size(); i++) {
         const Folder& root = view.roots[i];
         // Two roots may share a folder name: each keeps its own IDs and open state.
         ImGui::PushID(static_cast<int>(i));
         const bool open = folder_node(root.name, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
-                                      view.filter.IsActive());
-        folder_menu(view.menu, root.path, true);
+                                      view.filter.IsActive() || reveals(menu, root.path), false);
+        folder_menu(menu, root.path, true, view.assets, open_scene);
         if (open) {
-            draw_folder(view, root, ask);
+            draw_folder(rows, root);
             ImGui::TreePop();
         }
         ImGui::PopID();
     }
-    background_menu(view.menu, view.roots.front().path);
-    FileTaskDone done = draw_file_dialog(view.menu, view.assets, open_scene);
-    if (done.made_scene) {
-        ask.open = std::move(done.made_scene);
+    background_menu(menu, view.roots.front().path, view.assets, open_scene);
+    if (!view.selected.empty() && rename_key()) {
+        rename_file(menu, view.selected, view.assets, open_scene);
+    } else if (editing && !menu.drawn) { // its row went: filtered out, folded away or deleted
+        menu.renaming.clear();
     }
-    if (done.renamed && view.selected == view.menu.target) {
-        view.selected = *done.renamed;
+    menu.reveal = menu.reveal && !editing;
+    if (ask.selected) {
+        menu.why.clear();
     }
-    if (done.changed) { // shown at once: the watch hears it a moment later
-        scan_into(view);
-    }
+    draw_delete_dialog(menu, open_scene);
+    take_changes(view, ask);
     return ask;
 }
 

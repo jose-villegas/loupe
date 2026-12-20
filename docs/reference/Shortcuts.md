@@ -12,6 +12,7 @@ Ctrl+Shift+Z and the letters do nothing; Ctrl+S is read whatever has it.
 | Ctrl+Shift+C | anywhere | shows or hides the [Console](windows/Console.md) |
 | Ctrl+Shift+P | anywhere | shows or hides [Packages](windows/Packages.md) |
 | Escape | a project open | clears the selection: the object, the picked key, or the file |
+| F2 | the [Outliner](windows/Outliner.md) or the [Project](windows/Project.md) panel focused | edits the selected object's or file's name |
 | W, E, R | the [Viewport](windows/Viewport.md)'s handles | Move, Rotate, Scale |
 | W, S | the observer, Free view, a source mesh, or holding right mouse in Scene | forward, back; in Scene hold Shift for five times the speed |
 | A, D | the same | left, right |

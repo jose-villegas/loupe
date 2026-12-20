@@ -116,6 +116,13 @@ EditStack::redo_file() const {
 }
 
 void
+EditStack::moved(const project::Renamed& renamed) {
+    for (const std::unique_ptr<Edit>& edit : edits_) {
+        edit->moved(renamed);
+    }
+}
+
+void
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): from, then to.
 EditStack::saved(const std::filesystem::path& file, const std::string& from, const std::string& to) {
     for (size_t i = done_; i > 0; i--) {

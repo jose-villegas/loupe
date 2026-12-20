@@ -66,9 +66,10 @@ struct ProjectView {
     ~ProjectView() = default;
 };
 
-// What the panel asked this tick: an asset to open, and whether one was selected.
+// What the panel asked this tick: an asset to open, what was renamed, and whether an asset was selected.
 struct ProjectAsk {
     std::optional<std::filesystem::path> open;
+    std::optional<project::Renamed> renamed;
     bool selected = false;
 };
 

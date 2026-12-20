@@ -399,6 +399,15 @@ users(const fs::path& out) {
     ok &= check(only(root / "moves" / "walk.anim.toml", scene), "a timeline is named by the scene that plays it");
     ok &= check(only(root / "moves" / "walk.keys.toml", root / "moves" / "walk.anim.toml"), "keys by their timeline");
     ok &= check(loupe::project::users(assets, scene).empty(), "nothing names a scene");
+    const loupe::project::Renamed renamed = {.from = root / "moves", .to = root / "walks"};
+    ok &= check(loupe::project::moved(root / "moves" / "walk.keys.toml", renamed) == root / "walks" / "walk.keys.toml"
+                    && loupe::project::moved(root / "moves", renamed) == renamed.to
+                    && loupe::project::moved(scene, renamed) == scene,
+                "a renamed folder takes what is under it, and nothing else");
+    ok &= check(loupe::project::free_name(root, "city", ".scene.toml") == "city"
+                    && loupe::project::free_name(root, "town", ".scene.toml") == "town_2"
+                    && loupe::project::free_name(root, "moves", "") == "moves_2",
+                "a name that is taken is numbered");
     return ok;
 }
 
@@ -422,6 +431,13 @@ file_edits(const fs::path& out) {
     ok &= check(holds("three") && edits.undo(docs) && holds("two, moved"), "the change after the save is undone");
     ok &= check(edits.redo_file() == file && edits.undo(docs) && holds("one"), "and the one the save was over");
     ok &= check(edits.redo(docs) && holds("two, moved"), "which is done again with what was saved");
+    const fs::path to = file.parent_path() / "b.scene.toml";
+    fs::rename(file, to);
+    edits.moved({.from = file, .to = to});
+    ok &= check(edits.undo(docs) && loupe::test::read_file(to) == "one" && !fs::exists(file) && edits.redo(docs),
+                "a scene renamed keeps its history");
+    fs::rename(to, file);
+    edits.moved({.from = to, .to = file});
     put(file, "elsewhere");
     ok &= check(edits.undo(docs) && holds("elsewhere"), "a file changed elsewhere is left as it is");
     return ok;

@@ -1,14 +1,12 @@
 #include "window/outliner_menu.hpp"
 
 #include <string_view>
-#include <utility>
 
 #include "imgui.h"
 // After imgui.h, whose types its header uses without including it.
 #include "imgui_internal.h"
 #include "paths.hpp"
 #include "project/project.hpp"
-#include "window/icons.hpp"
 
 namespace fs = std::filesystem;
 
@@ -18,8 +16,6 @@ namespace {
 
 // The drag's payload: a file's path, as UTF-8.
 constexpr const char ASSET[] = "asset";
-// The dialog's text wraps at this many of the font's heights.
-constexpr float DIALOG_WIDTH = 26.0F;
 
 // Whether `asset` can be dropped in a scene: an import, or a source one is made of.
 bool
@@ -31,6 +27,13 @@ draws(const fs::path& asset) {
 void
 ask(OutlinerMenu& menu, ObjectTask task, const std::string& object = {}) {
     menu.asked = ObjectAsk{.task = task, .object = object, .name = {}, .mesh = {}};
+}
+
+void
+rename_object(OutlinerMenu& menu, const std::string& object) {
+    menu.renaming = object;
+    menu.why.clear();
+    edit_name(menu.field, object);
 }
 
 // The mesh dropped on the panel this tick, if any.
@@ -69,12 +72,8 @@ object_menu(OutlinerMenu& menu, const std::string& object) {
     if (ImGui::MenuItem("Duplicate")) {
         ask(menu, ObjectTask::Duplicate, object);
     }
-    if (ImGui::MenuItem("Rename...")) {
-        menu.ask_rename = true;
-        menu.object = object;
-        menu.why.clear();
-        menu.name = {};
-        object.copy(menu.name.data(), menu.name.size() - 1);
+    if (ImGui::MenuItem("Rename")) {
+        rename_object(menu, object);
     }
     if (ImGui::MenuItem("Delete")) {
         ask(menu, ObjectTask::Delete, object);
@@ -83,8 +82,27 @@ object_menu(OutlinerMenu& menu, const std::string& object) {
 }
 
 void
-outliner_background(OutlinerMenu& menu, bool lit) {
+draw_object_name(OutlinerMenu& menu) {
+    const NameDone done = draw_name_field(menu.field, menu.renaming, "");
+    if (done == NameDone::Entered || done == NameDone::Left) {
+        menu.asked =
+            ObjectAsk{.task = ObjectTask::Rename, .object = menu.renaming, .name = menu.field.text.data(), .mesh = {}};
+    }
+    if (done == NameDone::Dropped) {
+        menu.why.clear();
+    }
+    // One entered stays in its field until the window has taken it: a name refused is edited again.
+    if (done == NameDone::Dropped || done == NameDone::Left) {
+        menu.renaming.clear();
+    }
+}
+
+void
+outliner_background(OutlinerMenu& menu, const std::string& selected, bool lit) {
     take_drop(menu);
+    if (!selected.empty() && rename_key()) {
+        rename_object(menu, selected);
+    }
     if (!ImGui::BeginPopupContextWindow("objects",
                                         ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
         return;
@@ -97,35 +115,6 @@ outliner_background(OutlinerMenu& menu, bool lit) {
     }
     if (!lit && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
         ImGui::SetTooltip("autana takes a light once a baked or skinned mesh is in the scene to read it");
-    }
-    ImGui::EndPopup();
-}
-
-void
-draw_rename_dialog(OutlinerMenu& menu) {
-    if (std::exchange(menu.ask_rename, false)) {
-        ImGui::OpenPopup(RENAME_OBJECT.title.data());
-    }
-    if (!ImGui::BeginPopupModal(RENAME_OBJECT.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        return;
-    }
-    if (ImGui::IsWindowAppearing()) {
-        ImGui::SetKeyboardFocusHere();
-    }
-    bool go = ImGui::InputText("Name", menu.name.data(), menu.name.size(), ImGuiInputTextFlags_EnterReturnsTrue);
-    if (!menu.why.empty()) {
-        ImGui::PushTextWrapPos(ImGui::GetFontSize() * DIALOG_WIDTH);
-        ImGui::TextUnformatted(menu.why.c_str());
-        ImGui::PopTextWrapPos();
-    }
-    go |= ImGui::Button("Rename");
-    ImGui::SameLine();
-    const bool cancelled = ImGui::Button("Cancel");
-    if (go) {
-        menu.asked = ObjectAsk{.task = ObjectTask::Rename, .object = menu.object, .name = menu.name.data(), .mesh = {}};
-    }
-    if (std::exchange(menu.renamed, false) || cancelled) {
-        ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
 }
