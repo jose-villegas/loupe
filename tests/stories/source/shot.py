@@ -44,3 +44,13 @@ flown, after = shot("flown.png")
 assert start[2] < flown[2] < 0 and flown[5] > 0 and before != after
 assert (folder / "preserved.png").read_bytes() == (folder / "flown.png").read_bytes()
 shot("scene.png", True)
+
+lighting = folder.parent / "lighting"
+with Image.open(lighting / "lit.png") as lit, Image.open(lighting / "moved.png") as moved:
+    for image in (lit, moved):
+        context = json.loads(image.info["Loupe"])
+        assert context["lighting"] == "path traced" and context["samples"] >= 2
+        assert context["denoised"] is True
+        assert image.size == parse_pose_rows(image.info["AutanaPose"])[:2]
+    assert lit.info["AutanaPose"] != moved.info["AutanaPose"]
+    assert lit.tobytes() != moved.tobytes()

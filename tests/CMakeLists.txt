@@ -339,6 +339,13 @@ window_smoke(window_smoke "${sponza}")
 window_smoke(window_start "")
 # A source mesh drawn on a device of its own, the drawing library alone: 2.16
 # million triangles counted by the GPU.
+add_executable(path_trace_test path_trace_test.cpp)
+target_link_libraries(path_trace_test PRIVATE loupe_draw)
+# The CPU-only test has no engine calls to pull render_watch from loupe_core
+# before the static C++ runtime makes its first wrapped allocation.
+target_link_options(path_trace_test PRIVATE "-Wl,-u,__wrap_malloc")
+add_test(NAME path_trace COMMAND path_trace_test "${AUTANA_DIR}/launcher/demo/bistro/bistro.scene.toml")
+
 add_executable(mesh_drawing_test mesh_drawing_test.cpp)
 target_link_libraries(mesh_drawing_test PRIVATE loupe_draw)
 add_test(NAME mesh_drawing COMMAND "${CMAKE_COMMAND}" "-DTEST=$<TARGET_FILE:mesh_drawing_test>"

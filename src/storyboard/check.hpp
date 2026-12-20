@@ -22,6 +22,7 @@ constexpr const char CHECK_KEY[] = "check";
 struct StepMotion {
     std::optional<vec3f_t> eye{}, forward{}, end_eye{}, end_forward{};
     double held_s = 0.0, dragged_px = 0.0;
+    int held_samples = 0;
 };
 
 // `value` as a number: itself, or a string that is one whole; none for anything else.

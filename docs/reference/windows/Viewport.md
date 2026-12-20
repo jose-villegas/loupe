@@ -17,6 +17,7 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Scene | opens [Scene](Scene.md) to fly over the placed source meshes with an independent camera |
 | Compare | asks what to show beside the scene, through the same camera ([Compare a scene with its source](../../editor/Compare-with-Source.md)) |
 | Compare with source | the source files the scene's imports name |
+| Path trace | traces lighting in Compare or Scene while moving on supported GPUs and refines it when still |
 | Compare with... | another version of one, such as the author's original, placed by the objects both name |
 | Stop comparing | the scene alone again |
 | path | the scrub bar over a selected camera's path: the frame at the time picked |

@@ -17,6 +17,7 @@ struct GpuDevice {
     float anisotropy = 1.0F;     // the sharpest a slanted texture is sampled; 1 when it cannot
     bool triangle_ids = false;   // a fragment knows its triangle (geometryShader)
     bool block_textures = false; // samples DirectX's block formats
+    bool ray_query = false;      // Vulkan 1.2 with ray queries, buffer addresses and indexed textures
 };
 
 // A device as its owner made it: `enabled` the features it turned on.

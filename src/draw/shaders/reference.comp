@@ -1,0 +1,190 @@
+// Ray queries against the same indices, vertices and sampled images as mesh.vert.
+#version 460
+#extension GL_EXT_ray_query : require
+#extension GL_EXT_nonuniform_qualifier : require
+layout(local_size_x=8, local_size_y=8) in;
+
+layout(binding=0) uniform accelerationStructureEXT scene;
+layout(binding=1, std430) readonly buffer Vertices { uint vertex[]; };
+layout(binding=2, std430) readonly buffer Indices { uint indexOf[]; };
+layout(binding=3, std430) readonly buffer Faces { uint materialOf[]; };
+struct Material { vec4 colour; uvec4 maps; };
+layout(binding=4, std430) readonly buffer Materials { Material materials[]; };
+struct Light { vec4 power, position, toward, cone; };
+layout(binding=5, std430) readonly buffer Lights { Light lights[]; };
+struct Pixel { vec4 direct, albedo, incident, indirect; };
+layout(binding=6, std430) buffer Film { Pixel film[]; };
+layout(binding=7, rgba8) writeonly uniform image2D picture;
+layout(binding=8) uniform sampler2D maps[];
+
+layout(push_constant) uniform View {
+    vec4 eye, forward, right, up; // near, unused, fx, fy in w
+    vec4 sky, ambient; // white, indirect in w
+    vec2 centre;
+    uint count, pass, stepSize, resolve;
+} view;
+
+uint seed;
+float random01() {
+    seed = seed * 747796405u + 2891336453u;
+    uint word = ((seed >> ((seed >> 28u) + 4u)) ^ seed) * 277803737u;
+    return float(((word >> 22u) ^ word) >> 8u) / 16777216.0;
+}
+vec3 sphere() {
+    float z = 2.0 * random01() - 1.0;
+    float angle = 6.2831853 * random01();
+    return vec3(sqrt(max(0.0, 1.0 - z*z)) * vec2(cos(angle), sin(angle)), z);
+}
+vec3 triple(uint i) {
+    return uintBitsToFloat(uvec3(vertex[i], vertex[i+1], vertex[i+2]));
+}
+vec2 uv(uint i) {
+    return uintBitsToFloat(uvec2(vertex[i+6], vertex[i+7]));
+}
+vec4 surface(uint face, vec2 bary) {
+    Material m = materials[materialOf[face]];
+    uint a = indexOf[3*face]*9, b = indexOf[3*face+1]*9, c = indexOf[3*face+2]*9;
+    vec3 w = vec3(1.0 - bary.x - bary.y, bary);
+    vec2 st = w.x * uv(a) + w.y * uv(b) + w.z * uv(c);
+    vec4 tint = w.x * unpackUnorm4x8(vertex[a+8]) + w.y * unpackUnorm4x8(vertex[b+8])
+              + w.z * unpackUnorm4x8(vertex[c+8]);
+    vec4 colour = m.colour * tint * textureLod(maps[nonuniformEXT(m.maps.x)], st, 0.0);
+    colour.a *= textureLod(maps[nonuniformEXT(m.maps.y)], st, 0.0).r;
+    return colour;
+}
+
+struct Hit { vec3 start, normal, colour; float depth; };
+bool trace(vec3 origin, vec3 dir, float nearZ, float limit, bool shadow, bool primary, out Hit hit) {
+    rayQueryEXT q;
+    uint flags = shadow ? gl_RayFlagsTerminateOnFirstHitEXT : 0u;
+    rayQueryInitializeEXT(q, scene, flags, 255, origin, nearZ, dir, limit);
+    while (rayQueryProceedEXT(q)) {
+        uint face = rayQueryGetIntersectionInstanceCustomIndexEXT(q, false)
+                  + rayQueryGetIntersectionPrimitiveIndexEXT(q, false);
+        if (materials[materialOf[face]].maps.z == 0 ||
+            surface(face, rayQueryGetIntersectionBarycentricsEXT(q, false)).a >= 0.5)
+            rayQueryConfirmIntersectionEXT(q);
+    }
+    if (rayQueryGetIntersectionTypeEXT(q, true) == gl_RayQueryCommittedIntersectionNoneEXT) return false;
+    if (shadow) return true;
+    uint face = rayQueryGetIntersectionInstanceCustomIndexEXT(q, true) + rayQueryGetIntersectionPrimitiveIndexEXT(q, true);
+    vec2 bary = rayQueryGetIntersectionBarycentricsEXT(q, true);
+    vec3 w = vec3(1.0 - bary.x - bary.y, bary);
+    uint a = indexOf[3*face]*9, b = indexOf[3*face+1]*9, c = indexOf[3*face+2]*9;
+    mat4x3 world = rayQueryGetIntersectionObjectToWorldEXT(q, true);
+    vec3 n = normalize(mat3(world) * (w.x * triple(a+3) + w.y * triple(b+3) + w.z * triple(c+3)));
+    hit.normal = dot(n,dir) > 0.0 ? -n : n;
+    vec3 p = triple(a), ab = triple(b)-p, ac = triple(c)-p;
+    vec3 plane = normalize(mat3(world) * cross(ab,ac));
+    vec3 point = world * vec4(p + bary.x*ab + bary.y*ac, 1.0);
+    float offset = max(1.0, max(abs(point.x), max(abs(point.y), abs(point.z)))) * 0.000001;
+    hit.start = point + (dot(plane, dir) > 0.0 ? -plane : plane) * offset;
+    hit.depth = rayQueryGetIntersectionTEXT(q, true);
+    hit.colour = surface(face, bary).rgb;
+    if (primary && rayQueryGetIntersectionInstanceShaderBindingTableRecordOffsetEXT(q, true) != 0)
+        hit.colour = mix(hit.colour, vec3(1.0,0.35,0.02), 0.55);
+    return true;
+}
+const float FAR = 1e30;
+vec3 direct(Hit hit) {
+    vec3 sum = view.ambient.rgb;
+    for (uint i=0; i<view.count; ++i) {
+        Light light = lights[i];
+        vec3 dir;
+        float distanceToLight = FAR, weight = 1.0;
+        if (light.power.w == 0.0) {
+            dir = normalize(light.toward.xyz + 0.00465 * sphere());
+        } else {
+            vec3 delta = light.position.xyz - hit.start;
+            distanceToLight = length(delta);
+            if (distanceToLight <= 0.0 || distanceToLight >= light.position.w) continue;
+            dir = delta / distanceToLight;
+            float r = distanceToLight / light.position.w;
+            weight = (1.0 - r*r*r*r) / distanceToLight;
+            if (light.power.w == 2.0)
+                weight *= clamp((dot(dir,light.toward.xyz)-light.cone.y) / (light.cone.x-light.cone.y),0.0,1.0);
+            weight *= weight;
+        }
+        float cosine = dot(hit.normal, dir);
+        Hit blocker;
+        if (cosine > 0.0 && !trace(hit.start, dir, 0.0, distanceToLight, true, false, blocker))
+            sum += light.power.rgb * cosine * weight;
+    }
+    return sum;
+}
+void samplePath(ivec2 pixel, uint i) {
+    seed = i ^ (view.pass * 2654435761u);
+    vec2 jitter = view.stepSize > 1 ? vec2(0.5) : vec2(random01(),random01());
+    vec2 delta = (vec2(pixel)+jitter)*float(view.stepSize) - view.centre;
+    vec3 dir = view.forward.xyz + view.right.xyz * (delta.x / view.right.w) - view.up.xyz * (delta.y / view.up.w);
+    Hit hit;
+    Pixel p;
+    p.direct = vec4(view.sky.rgb,0.0);
+    p.albedo = p.incident = p.indirect = vec4(0.0);
+    if (trace(view.eye.xyz,dir,view.eye.w,FAR,false,true,hit)) {
+        p.direct = vec4(hit.colour * direct(hit),hit.depth);
+        p.albedo = vec4(hit.colour,hit.normal.x);
+        p.incident.w = hit.normal.y;
+        p.indirect.w = hit.normal.z;
+        vec3 throughput = vec3(1.0);
+        int bounces = view.stepSize > 1 ? 1 : 2;
+        for (int j=0;j<bounces;++j) {
+            vec3 origin = hit.start;
+            vec3 bounce = normalize(hit.normal + sphere());
+            if (!trace(origin,bounce,0.0,FAR,false,false,hit)) {
+                p.incident.rgb += throughput * view.sky.rgb;
+                break;
+            }
+            throughput *= hit.colour * (j == 0 ? view.ambient.w : 1.0);
+            p.incident.rgb += throughput * direct(hit);
+        }
+        p.indirect.rgb = p.incident.rgb * p.albedo.rgb;
+    }
+    if (view.pass > 0) {
+        Pixel old = film[i];
+        float k = 1.0 / float(view.pass+1);
+        p.direct.rgb = mix(old.direct.rgb,p.direct.rgb,k);
+        p.albedo.rgb = mix(old.albedo.rgb,p.albedo.rgb,k);
+        p.incident.rgb = mix(old.incident.rgb,p.incident.rgb,k);
+        p.indirect.rgb = mix(old.indirect.rgb,p.indirect.rgb,k);
+        if (abs(old.direct.w-p.direct.w) > p.direct.w * 0.05 || old.direct.w == 0.0) p.direct.w = 0.0;
+    }
+    film[i] = p;
+}
+vec3 normalOf(Pixel p) { return vec3(p.albedo.w,p.incident.w,p.indirect.w); }
+void display(ivec2 xy, ivec2 size, uint i) {
+    Pixel p = film[i];
+    vec3 indirect = p.indirect.rgb;
+    if (p.direct.w > 0.0) {
+        vec3 sum = p.incident.rgb;
+        float total = 1.0;
+        float scale = view.right.w / (4.0 * float(view.stepSize) * p.direct.w);
+        for (int y=-2;y<=2;y++) for (int x=-2;x<=2;x++) {
+            ivec2 at = xy + ivec2(x,y);
+            if ((x==0 && y==0) || any(lessThan(at,ivec2(0))) || any(greaterThanEqual(at,size))) continue;
+            Pixel q = film[at.y*size.x+at.x];
+            if (q.direct.w <= 0.0) continue;
+            float a = max(0.0, dot(normalOf(p),normalOf(q)));
+            float weight = max(0.0,1.0 - abs(p.direct.w-q.direct.w)*scale) * (a*a*a*a) / (1.0+0.4*float(x*x+y*y));
+            sum += q.incident.rgb * weight;
+            total += weight;
+        }
+        indirect = mix(indirect, p.albedo.rgb * sum/total, 16.0 / (16.0+float(view.pass)));
+    }
+    vec3 rgb = p.direct.rgb + indirect;
+    rgb /= 1.0 + rgb * view.sky.w;
+    rgb = mix(1.055*pow(rgb,vec3(1.0/2.4))-0.055,12.92*rgb,lessThanEqual(rgb,vec3(0.0031308)));
+    for (int y=0;y<int(view.stepSize);y++) for (int x=0;x<int(view.stepSize);x++) {
+        ivec2 dest = xy*int(view.stepSize)+ivec2(x,y);
+        if (all(lessThan(dest,imageSize(picture)))) imageStore(picture,dest,vec4(rgb,1.0));
+    }
+}
+void main() {
+    ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+    int stepSize = int(view.stepSize);
+    ivec2 size = (imageSize(picture)+stepSize-1)/stepSize;
+    if (any(greaterThanEqual(xy,size))) return;
+    uint i = xy.y*size.x+xy.x;
+    if (view.resolve == 0) samplePath(xy,i);
+    else display(xy,size,i);
+}

@@ -75,6 +75,7 @@ struct Observed {
     int source_objects = 0, source_triangles = 0, source_images_missing = 0;
     std::string source_up, source_selected;
     bool scene_ready = false;
+    int scene_samples = 0, compare_samples = 0;
     double scene_eye_z = 0;
     std::string scene_selected;
     // The reference beside the scene: its name, empty with none; the scene objects it stands for; and the names

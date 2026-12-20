@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 
 SHADERS = Path(__file__).resolve().parents[2] / "src" / "draw" / "shaders"
-STAGES = {".vert", ".frag"}
+STAGES = {".vert", ".frag", ".comp"}
 COMPILERS = ("glslang", "glslangValidator")
 # SPIR-V's third word names the compiler and its version, which two machines need not share.
 GENERATOR = 2
@@ -31,7 +31,8 @@ WORDS_A_LINE = 8
 def compiled(compiler: str, shader: Path) -> list[int]:
     with tempfile.TemporaryDirectory() as folder:
         out = Path(folder) / "out.spv"
-        subprocess.run([compiler, "-V", "-g0", "--target-env", "vulkan1.1", "-o", str(out), str(shader)],
+        target = "vulkan1.2" if shader.suffix == ".comp" else "vulkan1.1"
+        subprocess.run([compiler, "-V", "-g0", "--target-env", target, "-o", str(out), str(shader)],
                        check=True, stdout=subprocess.DEVNULL)
         data = out.read_bytes()
     words = list(struct.unpack(f"<{len(data) // 4}I", data))

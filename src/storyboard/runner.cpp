@@ -797,6 +797,8 @@ Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
     ctx->Yield(*ticks - settle);
     motion_.end_eye = observed_.eye;
     motion_.end_forward = observed_.forward;
+    // KeyUp can advance several frames of a fast GPU's accumulation.
+    motion_.held_samples = fly == "Scene" ? observed_.scene_samples : observed_.compare_samples;
     ctx->KeyUp(*keys);
     if (!fly.empty()) {
         ctx->MouseUp(ImGuiMouseButton_Right);
@@ -824,8 +826,23 @@ Runner::drag(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
         return false;
     }
     motion_ = {.eye = observed_.eye, .forward = observed_.forward, .dragged_px = std::hypot(*dx, *dy)};
-    const ImVec2 from = panel->InnerRect.GetCenter();
+    ImVec2 from = panel->InnerRect.GetCenter();
+    const std::string side = member(value, "side");
+    if (side == "left" || side == "right") {
+        from.x += panel->InnerRect.GetWidth() * (side == "left" ? -0.25F : 0.25F);
+    } else if (!side.empty()) {
+        *why = "loupe.drag side must be left or right";
+        return false;
+    }
     ctx->MouseMoveToPos(from);
+    if (value.contains("wheel")) {
+        const auto wheel = number_of(value.at("wheel"));
+        if (!wheel) {
+            *why = "loupe.drag wheel must be a number";
+            return false;
+        }
+        ctx->MouseWheelY(static_cast<float>(*wheel));
+    }
     ctx->MouseDown(button->second);
     ctx->MouseMoveToPos(from + ImVec2(static_cast<float>(*dx), static_cast<float>(*dy)));
     ctx->MouseUp(button->second);

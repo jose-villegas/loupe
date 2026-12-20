@@ -14,6 +14,14 @@
   loupe.check: //Viewport/Free view
 - loupe.hold: {key: W, ticks: 30}
 - loupe.screenshot: {out: flown.png, crop: Viewport}
+- loupe.drag: {panel: Viewport, side: left, wheel: 1, button: right, by: [24, 0]}
+  check: [{loupe.turned_rad: ~, gt: 0}]
+- loupe.hold: {key: W, ticks: 15}
+  check: [{loupe.crossing_s: ~, lt: 19}]
+- loupe.drag: {panel: Viewport, side: right, wheel: -1, button: right, by: [-24, 0]}
+  check: [{loupe.turned_rad: ~, gt: 0}]
+- loupe.hold: {key: S, ticks: 15}
+  check: [{loupe.crossing_s: ~, near: [20, 0.05]}]
 - loupe.uncheck: //Viewport/Free view
 - name: A file that shares no names is refused, and the reference stays
   loupe.pick: courtyard.gltf

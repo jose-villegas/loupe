@@ -108,6 +108,6 @@ void draw_path_scrub(Editor& editor, const Frames& frames, std::optional<int>* s
 // outside. True when it was turned on or off.
 bool draw_free_view_toggle(Editor& editor, const Frames& frames);
 // Flies the free view on this tick's steering; true when it moved.
-bool drive_free_view(Editor& editor, float dt_seconds);
+bool drive_free_view(Editor& editor, const fly_motion_steer_t& steer, float dt_seconds);
 
 } // namespace loupe::window

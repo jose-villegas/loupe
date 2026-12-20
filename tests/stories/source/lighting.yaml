@@ -1,0 +1,34 @@
+# Each reference accumulates independently. Movement resets full-resolution accumulation.
+- loupe.open: props.scene.toml
+- loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Compare with source
+- loupe.wait: {until: [{loupe.compare: ~, eq: prop.obj}], timeout_s: 60}
+- loupe.check: //Viewport/Path trace
+- loupe.wait: {until: [{loupe.compare_samples: ~, gt: 1}], timeout_s: 60}
+- loupe.screenshot: {out: compare.png, crop: Viewport}
+- loupe.check: //Viewport/Free view
+- loupe.hold: {key: W, ticks: 15}
+  check: [{loupe.held_samples: ~, eq: 0}]
+- loupe.uncheck: //Viewport/Free view
+- loupe.wait: {until: [{loupe.compare_samples: ~, gt: 1}], timeout_s: 60}
+- loupe.uncheck: //Viewport/Path trace
+  check: [{loupe.compare_samples: ~, eq: 0}]
+- loupe.click: //Viewport/Scene
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+- loupe.keep: {FRAME: drawn}
+- loupe.check: //Scene/Path trace
+- loupe.wait: {until: [{loupe.scene_samples: ~, gt: 1}], timeout_s: 60}
+- loupe.click: //Scene/Copy Shot
+- loupe.clipboard: {png: lit.png}
+- loupe.hold: {key: W, ticks: 10, fly: Scene}
+  check: [{loupe.held_samples: ~, eq: 0}]
+- loupe.wait: {until: [{loupe.scene_samples: ~, gt: 1}], timeout_s: 60}
+- loupe.click: //Scene/Copy Shot
+- loupe.clipboard: {png: moved.png}
+- loupe.double_click: //Outliner/near
+- loupe.key: Escape
+- loupe.wait: {until: [{loupe.scene_samples: ~, gt: 1}], timeout_s: 60}
+- loupe.drag: {panel: Scene, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, eq: near}]
+- loupe.uncheck: //Scene/Path trace
+  check: [{loupe.scene_samples: ~, eq: 0}, {loupe.drawn: ~, eq: "${FRAME}"}, {loupe.unsaved: ~, eq: false}]

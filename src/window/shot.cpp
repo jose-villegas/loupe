@@ -115,7 +115,15 @@ description(const Frames& frames, const ScenePicture* scene, const Frames::Raste
                               {"render_size", {raster.width, raster.height}},
                               {"png_size", {camera.width, camera.height}},
                               {"view", scene ? "Scene" : "Free view"}};
-    if (!scene) {
+    if (scene) {
+        context["samples"] = scene->mesh.samples();
+        const bool traced = scene->mesh.tracing() || scene->mesh.samples() > 0;
+        context["denoised"] = traced;
+        context["lighting"] = traced ? "path traced" : "preview";
+        if (traced) {
+            context["backend"] = scene->mesh.tracing() ? "Vulkan" : "CPU";
+        }
+    } else {
         context["debug_view"] = frames.view();
     }
     return context.dump(-1, ' ', true);
@@ -149,7 +157,7 @@ copy_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
         return "Scene is still drawing";
     }
     const Frame frame = scene ? Frame{} : frames.frame();
-    Bytes pixels = scene ? scene->mesh.drawing().read_picture() : upright(frame);
+    Bytes pixels = scene ? scene->mesh.read_picture() : upright(frame);
     const int pitch = scene ? camera.width * Picture::CHANNELS : static_cast<int>(frame.stride);
     if (pixels.size() != static_cast<size_t>(pitch) * camera.height) {
         return "Cannot read the picture";

@@ -46,7 +46,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |
 | `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks; optional `fly: PANEL` holds the right mouse button over that panel. Motion measures the frame camera from the 4th tick to the last. For `fly: Scene`, compare `scene_eye_z` before and after the hold |
-| `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; the camera's turn from here is the step's |
+| `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; optional `side: left` or `side: right` starts in the middle of that half; `wheel: N` scrolls there before pressing |
 | `loupe.wait: N` | lets N ticks pass |
 | `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock; a tick that runs past S s, such as one that builds a scene's pack, is judged by what it ended with first |
 | `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold, the tick that runs past S s included |
@@ -130,6 +130,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `compare_why` | why the last reference asked for did not come; empty when it did |
 | `compare_parts` | the scene objects the reference draws |
 | `scene_ready` | Scene is open and has drawn its sources |
+| `scene_samples`, `compare_samples` | accumulated samples per pixel in that reference, zero while showing the preview |
+| `held_samples` | samples just before the last `loupe.hold` released its key, in Scene for `fly: Scene` and Compare otherwise |
 | `scene_eye_z` | the Scene camera's world Z coordinate |
 | `scene_selected` | the editor's selected object, empty when none is selected |
 | `compare_matched` | the names another version was placed by; 0 for the scene's own sources |

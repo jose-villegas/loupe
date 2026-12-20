@@ -522,8 +522,8 @@ draw_free_view_toggle(Editor& editor, const Frames& frames) {
 }
 
 bool
-drive_free_view(Editor& editor, float dt_seconds) {
-    if (!editor.path.free.on || !drive_observer(editor.path.free, dt_seconds)) {
+drive_free_view(Editor& editor, const fly_motion_steer_t& steer, float dt_seconds) {
+    if (!editor.path.free.on || !drive_observer(editor.path.free, steer, dt_seconds)) {
         return false;
     }
     editor.path.free_moved = true;

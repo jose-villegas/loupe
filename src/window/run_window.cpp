@@ -384,6 +384,9 @@ observe_scene(const Shown& shown, Observed& seen) {
     observe_saved(*shown.frames, seen);
     if (shown.editor) {
         seen.scene_ready = shown.scene.open && shown.scene.flight.camera.width > 0;
+        if (shown.scene.sources) {
+            seen.scene_samples = shown.scene.sources->reference->samples();
+        }
         seen.scene_eye_z = static_cast<double>(shown.scene.flight.fly.pose.position.z);
         seen.scene_selected = shown.editor->selected;
         window::observe_timeline(*shown.editor, *shown.frames, seen);
@@ -607,6 +610,9 @@ draw_scene_controls(Shown& shown, bool free_view) {
     window::flow(window::button_width("Scene"));
     shown.scene.focus |= ImGui::Button("Scene");
     ImGui::SetItemTooltip("Fly over the scene's source meshes in a separate tab");
+    if (shown.compare) {
+        window::draw_lighting(*shown.compare, *shown.frames);
+    }
     if (free_view) {
         window::flow(window::button_width("Copy Shot"));
         window::draw_shot(shown.scene.shot, *shown.frames);
@@ -637,9 +643,13 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         shown.viewport_needs =
             node->Size.y - ImGui::GetContentRegionAvail().y + static_cast<float>(shown.texture.height());
     }
+    fly_motion_steer_t steer{};
     const window::FrameRect rect =
-        shown.compare ? window::draw_compare(*shown.compare, shown.texture, *shown.frames, shown.observer.on)
+        shown.compare ? window::draw_compare(*shown.compare, shown.texture, *shown.frames, shown.observer.on, steer)
                       : window::draw_frame(shown.texture);
+    if (!shown.compare) {
+        steer = window::observer_steer();
+    }
     const ImRect seen = ImGui::GetCurrentWindow()->InnerClipRect;
     shown.frame_visible =
         std::max(0.0F, std::min(rect.max.y, seen.Max.y) - std::max(rect.min.y, seen.Min.y)) / (rect.max.y - rect.min.y);
@@ -652,10 +662,10 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         shown.meter.saw(static_cast<int>(shown.frames->drawn()), now, now);
     }
     const float dt = ImGui::GetIO().DeltaTime;
-    const bool moved = shown.observer.on && !shown.scene.focused && window::drive_observer(shown.observer, dt);
+    const bool moved = shown.observer.on && !shown.scene.focused && window::drive_observer(shown.observer, steer, dt);
     if (editing) {
         if (!shown.scene.focused) {
-            (void)window::drive_free_view(*shown.editor, dt);
+            (void)window::drive_free_view(*shown.editor, steer, dt);
         }
         window::draw_handles(*shown.editor, *shown.frames, rect);
     }

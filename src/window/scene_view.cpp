@@ -11,15 +11,7 @@ namespace {
 
 bool
 same_placement(const draw::MeshPart& a, const draw::MeshPart& b) {
-    if (a.instance_id != b.instance_id || a.selected != b.selected) {
-        return false;
-    }
-    for (size_t row = 0; row < 4; ++row) {
-        if (!std::ranges::equal(a.to_world.m[row], b.to_world.m[row])) {
-            return false;
-        }
-    }
-    return true;
+    return a.instance_id == b.instance_id && a.selected == b.selected && draw::same_geometry(a, b);
 }
 
 box3f_t
@@ -72,6 +64,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
     // already have moved the flight beyond the camera used to draw it.
     const ScenePicture picture{.mesh = *sources.reference, .camera = scene.flight.camera, .frame = scene.picture_frame};
     draw_shot(scene.shot, frames, &picture);
+    draw_lighting(sources, frames);
     if (sources.drawn != frames.drawn() || scene.selection != editor.selected) {
         sources.drawn = frames.drawn();
         scene.selection = editor.selected;
@@ -95,6 +88,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         editor.selected = id == 0 ? "" : sources.parts.at(id - 1).object;
         editor.path.key.reset();
     }
+    draw_sample_count(sources);
     if (std::exchange(scene.flight.frame_selected, false) && !editor.selected.empty()) {
         scene.frame_object = editor.selected;
     }

@@ -13,6 +13,7 @@
 
 #include "draw/gpu_device.hpp"
 #include "engine/pose.hpp"
+#include "project/lighting.hpp"
 #include "source/source_mesh.hpp"
 #include "source/texels.hpp"
 
@@ -34,6 +35,8 @@ struct MeshPart {
     bool selected = false;
 };
 
+bool same_geometry(const MeshPart& a, const MeshPart& b);
+
 class MeshDrawing {
   public:
     // Null, with `why` set, when the GPU cannot hold or draw it.
@@ -47,6 +50,7 @@ class MeshDrawing {
     // Where the mesh stands: each part drawn, an object named in two of them twice, one in none not at all.
     // Until placed it stands whole, as its file has it.
     void place(std::vector<MeshPart> parts);
+    std::span<const MeshPart> parts() const;
     // One sRGB RGBA8 colour a row of the file; empty for the source's own surfaces.
     void tint(std::span<const uint32_t> row_colours);
     // Marks one object of the mesh, or none.
@@ -56,6 +60,10 @@ class MeshDrawing {
     bool resize(int width, int height);
     // Records a draw through `camera`, which is as large as the picture.
     void record(VkCommandBuffer commands, const ViewCamera& camera);
+    bool prepare_rays();
+    void trace(VkCommandBuffer commands, const ViewCamera& camera, const project::Lighting& rig, int sample,
+               bool moving);
+    void drop_rays();
     // The picture: sRGB RGBA8, left for a shader to read; null when there is none.
     VkImageView picture() const;
     // Top-down RGBA8 from the last draw, empty on failure.
