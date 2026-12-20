@@ -174,13 +174,17 @@ wanted_object(const Scene& scene, const std::string& name, std::string* why) {
     return object;
 }
 
-// wanted_object(), to be called `to` or copied as it: none, too, with `why` set, for a name no object can have.
+// wanted_object(), to be called `to` or copied as it: none, too, with `why` set, for a name no object can have,
+// and for one baked: its baked mesh goes by its name, and the pack tool refuses a scene without it.
 const toml::table*
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the object, then the name it is to have.
 object_to_name(const Scene& scene, const std::string& name, const std::string& to, std::string* why) {
     const toml::table* object = wanted_object(scene, name, why);
     if (object != nullptr) {
         *why = project::object_name_refused(to);
+    }
+    if (object != nullptr && why->empty() && (*object)["mesh_renderer"]["bake"].value_or(false)) {
+        *why = std::format("{} has bake = true, and its baked lighting goes by its name alone", name);
     }
     return why->empty() ? object : nullptr;
 }

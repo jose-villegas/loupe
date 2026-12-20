@@ -18,7 +18,8 @@ std::string free_object_name(const std::string& text, std::string_view wanted);
 
 // Each gives the scene's text after the edit; none, with `why` set, when
 // `text` does not parse, lists its objects inline, has one without a name or
-// with its tables apart, or the edit is refused.
+// with its tables apart, or the edit is refused, as is a copy or another name
+// for an object with bake = true.
 
 // With the object `lines` after its last; they begin with [[objects]].
 std::optional<std::string> with_object(const std::string& text, const std::vector<std::string>& lines,

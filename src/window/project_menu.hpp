@@ -19,12 +19,14 @@ namespace loupe::window {
 enum class FileTask : uint8_t { NewScene, Rename, Delete };
 
 // The scene or source file the window shows or is opening, empty for none; why
-// it cannot be closed now, as with changes not saved, empty when it can; and
-// the keys files its Timeline and its cameras' paths are saved to.
+// it cannot be closed now, as with changes not saved, empty when it can; the
+// keys files its Timeline and its cameras' paths are saved to; and the open
+// project's roots and file.
 struct OpenScene {
     std::filesystem::path file;
     std::string busy;
     std::vector<std::filesystem::path> edited;
+    std::vector<std::filesystem::path> project;
 };
 
 // What the menus did to the disk this tick: whether anything, the scene made,
@@ -72,7 +74,8 @@ std::string unsaved_refused(const std::filesystem::path& open);
 // Why `task` on `target` waits for `open`; empty when it can be done. A new
 // scene opens in its place and a renamed one opens again, so both wait while
 // it is busy; the open scene and the folders it is in are not deleted, and what
-// it edits beside it is neither renamed nor deleted.
+// it edits beside it is neither renamed nor deleted, nor is a folder the project's
+// file or a root of it is in.
 std::string held_by_open(FileTask task, const std::filesystem::path& target, const OpenScene& open);
 // The dialog that asks before a delete, while it is open.
 void draw_delete_dialog(ProjectMenu& menu, const OpenScene& open);

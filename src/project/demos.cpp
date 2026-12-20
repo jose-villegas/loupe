@@ -259,6 +259,15 @@ demos_around(const fs::path& file) {
     return folder;
 }
 
+bool
+added_to_demos(const fs::path& file) {
+    const fs::path folder = demos_around(file);
+    const std::optional<DemoCopy> copy = folder.empty() ? std::nullopt : read_demos(folder);
+    std::error_code error;
+    return copy
+           && !copy->files.contains(slashed(fs::absolute(file, error).lexically_normal().lexically_relative(folder)));
+}
+
 fs::path
 free_folder(const fs::path& folder) {
     fs::path free = folder;

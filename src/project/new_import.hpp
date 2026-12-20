@@ -23,7 +23,8 @@ std::string import_refused(const std::filesystem::path& source);
 // cannot be written.
 std::optional<std::filesystem::path> create_import(const std::filesystem::path& source, std::string* why);
 
-// The lines of a scene object `name` that draws the mesh of `import`, in a scene in `folder`.
+// The lines of a scene object `name` that draws the mesh of `import`, its first
+// variant when it has any, in a scene in `folder`.
 std::vector<std::string> mesh_object(const std::string& name, const std::filesystem::path& import,
                                      const std::filesystem::path& folder);
 

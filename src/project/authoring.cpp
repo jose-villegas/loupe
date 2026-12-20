@@ -46,6 +46,10 @@ read_components(const toml::table& object, OutlineRow& row) {
     return draws;
 }
 
+constexpr std::array<std::string_view, 22> DEVICES = {"con",  "prn",  "aux",  "nul",  "com1", "com2", "com3", "com4",
+                                                      "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3",
+                                                      "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"};
+
 // Why autana takes no `name` for `what`; empty when it does.
 std::string
 identifier_refused(std::string_view name, std::string_view what) {
@@ -65,7 +69,8 @@ is_identifier(std::string_view name) {
 
 std::string
 scene_name_refused(std::string_view name) {
-    return identifier_refused(name, "a scene");
+    const std::string refused = identifier_refused(name, "a scene");
+    return refused.empty() ? folder_name_refused(name) : refused; // its file's name too
 }
 
 std::string
@@ -86,6 +91,10 @@ folder_name_refused(std::string_view name) {
     }
     if (name.front() == ' ' || name.front() == '.' || name.back() == ' ' || name.back() == '.') {
         return "A name cannot start or end with a dot or a space";
+    }
+    // Windows opens the device, whatever ending the name has.
+    if (std::ranges::find(DEVICES, lowered(name.substr(0, name.find('.')))) != DEVICES.end()) {
+        return std::format("{} is the name of a device on Windows", name);
     }
     return "";
 }
@@ -166,6 +175,19 @@ read_outline(const fs::path& scene, std::string* why) {
         }
     }
     return outline;
+}
+
+std::string
+baked_object(const fs::path& scene) {
+    std::string unread;
+    const std::optional<toml::table> table = parse_file(scene, &unread);
+    const toml::array* objects = table ? (*table)["objects"].as_array() : nullptr;
+    for (size_t i = 0; objects != nullptr && i < objects->size(); i++) {
+        if ((*objects)[i].at_path("mesh_renderer.bake").value_or(false)) {
+            return (*objects)[i].at_path("name").value_or(std::string());
+        }
+    }
+    return "";
 }
 
 } // namespace loupe::project

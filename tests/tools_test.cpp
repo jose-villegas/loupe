@@ -249,10 +249,10 @@ keeps_the_last(const fs::path& out) {
     }
     loupe::test::write_file(import, "[source]\npath = \"shape.obj\"\ncredit = \"Loupe\"\n\n[output]\n\n"
                                     "[[variants]]\nname = \"only\"\n\n[[variants]]\nname = \"other\"\nceiling = 4\n");
-    ok &= check(makes(import, &why, "variant = \"only\"\n") && fs::is_regular_file(folder / "only.bundle")
+    ok &= check(makes(import, &why) && fs::is_regular_file(folder / "only.bundle")
                     && !fs::exists(folder / "other.bundle"),
                 "the variant drawn is made, and no other: " + why);
-    ok &= check(!makes(import, &why, "variant = \"only\"\nbake = true\n") && contains(why, "shape has bake = true"),
+    ok &= check(!makes(import, &why, "bake = true\n") && contains(why, "shape has bake = true"),
                 "a baked one is refused: " + why);
     ok &= check(std::ranges::none_of(fs::directory_iterator(folder),
                                      [](const fs::directory_entry& entry) {

@@ -302,8 +302,11 @@ bool
 the_open_scene_holds_the_menus() {
     using loupe::window::FileTask;
     const loupe::window::OpenScene saved = {
-        .file = "/p/levels/first.scene.toml", .busy = "", .edited = {"/p/moves/walk.keys.toml"}};
-    const loupe::window::OpenScene moved = {.file = saved.file, .busy = "changes not saved", .edited = {}};
+        .file = "/p/levels/first.scene.toml", .busy = "", .edited = {"/p/moves/walk.keys.toml"}, .project = {}};
+    const loupe::window::OpenScene moved = {
+        .file = saved.file, .busy = "changes not saved", .edited = {}, .project = {}};
+    const loupe::window::OpenScene rooted = {
+        .file = {}, .busy = "", .edited = {}, .project = {"/p", "/p/more/models", "/p/config/loupe.project.toml", ""}};
     const auto held = [](FileTask task, const char* target, const loupe::window::OpenScene& open) {
         return !loupe::window::held_by_open(task, target, open).empty();
     };
@@ -322,12 +325,36 @@ the_open_scene_holds_the_menus() {
     ok &= check(held(FileTask::Rename, "/p/moves/walk.keys.toml", saved) && held(FileTask::Delete, "/p/moves", saved)
                     && !held(FileTask::Rename, "/p", saved),
                 "the keys it edits stay where it finds them, but for a folder they are both in");
+    ok &= check(held(FileTask::Rename, "/p/config", rooted) && held(FileTask::Delete, "/p/more", rooted)
+                    && !held(FileTask::Delete, "/p/levels", rooted) && !held(FileTask::NewScene, "/p/config", rooted),
+                "a folder the project's file or another root is in stays");
+    return ok;
+}
+
+// A step that opens its scene again waits for changes it would drop without a word.
+bool
+a_step_drops_no_unsaved_change() {
+    using loupe::window::step_refused;
+    const std::filesystem::path scene = "/p/a.scene.toml";
+    loupe::editor::Docs docs = two_objects();
+    loupe::editor::EditStack edits;
+    bool ok = check(step_refused(docs, scene, scene).empty(), "nothing unsaved: it is taken");
+    edits.push(place("capybara", at(0), at(1)), docs);
+    ok &= check(docs.scene.unsaved() && step_refused(docs, scene, scene).empty(),
+                "the scene's own moves are the step's to take back");
+    ok &= check(!step_refused(docs, "/p/b.scene.toml", scene).empty(), "but not another scene's");
+    ok &= check(step_refused(docs, {}, scene).empty(), "a step that writes no file opens none again");
+    (void)edits.undo(docs);
+    loupe::editor::CameraPath& path = docs.paths["camera"];
+    path.keys.emplace_back();
+    ok &= check(path.unsaved() && !step_refused(docs, scene, scene).empty(), "a camera's path not saved holds it");
     return ok;
 }
 
 int
 main() {
     bool ok = undo_is_one_stack();
+    ok &= a_step_drops_no_unsaved_change();
     ok &= the_open_scene_holds_the_menus();
     ok &= closing_a_scene_keeps_the_projects_edits();
     ok &= what_autana_locks_stays();

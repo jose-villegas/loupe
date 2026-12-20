@@ -60,6 +60,11 @@ const std::string WATCHER = "[[objects]]\n"
                             "[[objects.aim_constraint.sources]]\n"
                             "target = \"dog\"\n"
                             "\n";
+const std::string BAKED = "[[objects]]\n"
+                          "name = \"wall\"\n"
+                          "[objects.mesh_renderer]\n"
+                          "mesh = \"wall.import.toml\"\n"
+                          "bake = true\n";
 const std::string SKY = "# Its light\n"
                         "[ambient]\n"
                         "intensity = 1.0\n";
@@ -126,6 +131,7 @@ copied() {
     is(with_copy("[[objects]]\nname = \"a\"", "a", "b", &why), "[[objects]]\nname = \"a\"\n\n[[objects]]\nname = \"b\"",
        "copied at the end of the file", why);
     refused(with_copy(YARD + DOG, "dog", "yard", &why), "a copy by a name taken", "has a yard already", why);
+    refused(with_copy(YARD + BAKED, "wall", "wall_2", &why), "a baked one's copy", "wall has bake = true", why);
 }
 
 void
@@ -151,6 +157,10 @@ renamed() {
        "[[objects]]\nname = \"lawn\"\n" + watcher, "renamed where a constraint turns by it", why);
     refused(with_renamed(YARD + DOG, "dog", "yard", &why), "a name taken", "has a yard already", why);
     refused(with_renamed(YARD + DOG, "dog", "two words", &why), "a name autana refuses", "cannot name an object", why);
+    refused(with_renamed(YARD + BAKED, "wall", "fence", &why), "a baked one's name", "wall has bake = true", why);
+    is(with_renamed(YARD + BAKED, "yard", "lawn", &why),
+       "# The yard. [not a header]\n[[objects]]\nname = \"lawn\" # its ground\n\n" + BAKED, "one beside it renamed",
+       why);
 }
 
 void

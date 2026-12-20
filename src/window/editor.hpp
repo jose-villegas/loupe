@@ -121,6 +121,12 @@ bool sync(Editor& editor, const PlaceFn& place);
 std::optional<ImVec2> screen_origin(const mat4f_t& world, const mat4f_t& clip_from_world, const FrameRect& frame);
 // Whether anything is edited past the files: a placement, a path or a timeline.
 bool unsaved(const Editor& editor);
+// Why a step that writes `file`, and opens that scene again in place of `open`,
+// waits: it would drop changes in `docs` not saved, to a camera's path or a
+// timeline, or to another scene than `file`. Those to `file` itself are the
+// step's own to take back. Empty when it can be taken, or writes no file.
+std::string step_refused(const editor::Docs& docs, const std::filesystem::path& file,
+                         const std::filesystem::path& open);
 // Whether a drag, of a handle or a field, is in progress.
 bool dragging(const Editor& editor);
 

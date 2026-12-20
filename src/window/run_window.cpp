@@ -846,14 +846,20 @@ draw_inspector_panel(window::ProjectView* view, window::Editor* editor, const wi
 // `assets`, or a new one; none, with `why` set, when none can be made.
 std::optional<std::filesystem::path>
 import_of(const std::filesystem::path& mesh, const std::vector<project::Asset>& assets, std::string* why) {
-    if (project::kind_of(mesh) == project::AssetKind::Import) {
-        return mesh;
-    }
+    std::filesystem::path import;
     const auto source = std::ranges::find(assets, mesh, &project::Asset::path);
-    if (source != assets.end() && !source->imports.empty()) {
-        return source->imports.front();
+    if (project::kind_of(mesh) == project::AssetKind::Import) {
+        import = mesh;
+    } else if (source != assets.end() && !source->imports.empty()) {
+        import = source->imports.front();
     }
-    return project::create_import(mesh, why);
+    // Its pack tool takes every mesh from the list autana made of them.
+    if (!project::demos_around(mesh).empty() && (import.empty() || project::added_to_demos(import))) {
+        *why = std::format("the demo project draws only the meshes it came with: add {} to a project of your own",
+                           utf8(mesh.filename()));
+        return std::nullopt;
+    }
+    return import.empty() ? project::create_import(mesh, why) : std::optional(import);
 }
 
 // A scene file and its text.
@@ -1530,7 +1536,8 @@ Window::follow_rename(const project::Renamed& renamed) {
 
 window::OpenScene
 Window::held_scene() const {
-    window::OpenScene held = {.file = open_scene_file(), .busy = packages_.refreshing ? REFRESHING : "", .edited = {}};
+    window::OpenScene held = {
+        .file = open_scene_file(), .busy = packages_.refreshing ? REFRESHING : "", .edited = {}, .project = {}};
     if (scene_unsaved()) {
         held.busy = window::unsaved_refused(held.file);
     }
@@ -1542,6 +1549,8 @@ Window::held_scene() const {
         held.file = reopen_->options.scene;
     }
     if (project_) {
+        held.project = project_->work.docs.project.roots;
+        held.project.push_back(project_->work.docs.project.file);
         for (const auto& [camera, path] : project_->work.docs.paths) {
             held.edited.push_back(path.keys_toml);
         }
@@ -1877,6 +1886,10 @@ Window::undo_redo(const window::EditMenu& menu) {
     const std::filesystem::path before = project_->work.docs.project.autana;
     const editor::EditStack& edits = project_->work.edits;
     const std::filesystem::path file = menu.undo ? edits.undo_file() : edits.redo_file();
+    if (std::string held = window::step_refused(project_->work.docs, file, open_scene_file()); !held.empty()) {
+        outliner_.why = std::move(held);
+        return;
+    }
     const std::string text = file.empty() ? std::string() : read_text(file);
     const bool did = window::undo_redo(project_->work, shown_ && shown_->editor ? &*shown_->editor : nullptr, menu.undo,
                                        menu.redo && !menu.undo);
@@ -2176,7 +2189,7 @@ Window::view_asked() {
         const window::Reserved reserved = attach_.reserving.get();
         ready_s_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - attach_.reserving_since).count();
         log::info(std::format("readied {} in {:.3f} s", reserved.board, *ready_s_));
-        if (shown_ || source_) {
+        if (shown_ || source_ || empty_) {
             // A scene or a source opened while the live view was readied: it stays.
             return;
         }
@@ -2373,7 +2386,10 @@ Window::save_project_as(const std::filesystem::path& picked) {
 }
 
 void
-Window::open(const Options& options) {
+Window::open(const Options& asked) {
+    // As the Project panel spells its files: one named as typed is known for the same.
+    Options options = asked;
+    options.scene = std::filesystem::absolute(asked.scene).lexically_normal();
     if (options.scene.filename() == project::PROJECT_FILE) {
         if (project::read_demos(options.scene.parent_path())) {
             open_demos(options.scene.parent_path(), false);

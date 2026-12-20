@@ -51,6 +51,10 @@ struct Outline {
     bool draws = false;
 };
 
+// The first object of `scene` whose lighting is baked, into meshes named after
+// the scene and the object; empty for none, or a scene that does not parse.
+std::string baked_object(const std::filesystem::path& scene);
+
 // `scene`'s outline, read without autana's tools; none, with `why` set, when it does not parse.
 std::optional<Outline> read_outline(const std::filesystem::path& scene, std::string* why);
 

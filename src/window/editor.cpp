@@ -4,6 +4,7 @@
 #include <array>
 #include <cfloat>
 #include <chrono>
+#include <format>
 #include <memory>
 #include <string>
 #include <utility>
@@ -311,6 +312,20 @@ undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo) {
     return undone || redone;
 }
 
+// Saves each camera path and timeline changed, its logs in `folder`: what was not saved and why, empty for nothing.
+std::string
+save_keys(editor::Docs& docs, const std::filesystem::path& folder) {
+    std::string left;
+    std::string why;
+    if (!editor::save_each(docs.paths, editor::save_path, folder, &why)) {
+        left = "a camera path not saved: " + why;
+    }
+    if (!editor::save_each(docs.timelines, editor::save_timeline, folder, &why)) {
+        left += (left.empty() ? "" : "; ") + ("a timeline not saved: " + why);
+    }
+    return left;
+}
+
 void
 apply(Editor& editor, const EditAsk& ask) {
     // A drag in progress ends first.
@@ -322,6 +337,13 @@ apply(Editor& editor, const EditAsk& ask) {
     std::string why;
     const std::filesystem::path folder = editor.scratch->path();
     const std::filesystem::path& toml = editor.work.docs.scene.toml;
+    // Before the scene when that is a step: one over keys that cannot be saved would hide the steps that made them.
+    std::string left = ask.as_step ? save_keys(editor.work.docs, folder) : std::string();
+    if (!left.empty()) {
+        editor.status = "Not saved: " + left;
+        log::error(editor.status);
+        return;
+    }
     const std::string before = read_text(toml);
     if (!editor::save_scene(editor.work.docs.scene, folder, &why)) {
         editor.status = "Not saved: " + why;
@@ -335,13 +357,9 @@ apply(Editor& editor, const EditAsk& ask) {
         editor.work.push(std::make_unique<editor::SetFileText>(toml, before, after));
     }
     editor.status = "Saved " + utf8(toml.filename());
-    if (!editor::save_each(editor.work.docs.paths, editor::save_path, folder, &why)) {
-        // The scene is written: its bake check runs, and the paths left unsaved say why.
-        editor.status += "; a camera path not saved: " + why;
-        log::error(editor.status);
-    }
-    if (!editor::save_each(editor.work.docs.timelines, editor::save_timeline, folder, &why)) {
-        editor.status += "; a timeline not saved: " + why;
+    // The scene is written: its bake check runs, and the keys left unsaved say why.
+    if (left = save_keys(editor.work.docs, folder); !left.empty()) {
+        editor.status += "; " + left;
         log::error(editor.status);
     }
     editor.checked.reset();
@@ -471,6 +489,17 @@ screen_origin(const mat4f_t& world, const mat4f_t& clip_from_world, const FrameR
 bool
 unsaved(const Editor& editor) {
     return editor.work.docs.unsaved();
+}
+
+std::string
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the step's file, then the open one.
+step_refused(const editor::Docs& docs, const std::filesystem::path& file, const std::filesystem::path& open) {
+    const auto differs = [](const auto& entry) { return entry.second.unsaved(); };
+    const bool dropped = std::ranges::any_of(docs.paths, differs) || std::ranges::any_of(docs.timelines, differs)
+                         || (file != open && docs.scene.unsaved());
+    return !file.empty() && dropped
+               ? std::format("{} has changes not saved, which this would drop: save them first", utf8(open.filename()))
+               : "";
 }
 
 bool

@@ -11,6 +11,7 @@
 #include "pack.hpp"
 #include "paths.hpp"
 #include "project/authoring.hpp"
+#include "project/demos.hpp"
 #include "project/file_ops.hpp"
 #include "window/flow.hpp"
 #include "window/icons.hpp"
@@ -59,6 +60,23 @@ say_named(const std::string& named_by) {
     if (!named_by.empty()) {
         hint(std::format("Named by {}, which will not find it", named_by).c_str());
     }
+}
+
+// Why `target`, a scene or a folder of `assets`, keeps its name: a scene's baked
+// meshes go by it, and in the demos by its folder's too. Empty when it can have another.
+std::string
+bakes_kept(const fs::path& target, const std::vector<project::Asset>& assets) {
+    for (const project::Asset& asset : assets) {
+        const bool named = asset.path == target || !project::demos_around(target).empty();
+        if (asset.kind != project::AssetKind::Scene || !named || !project::within(target, asset.path)) {
+            continue;
+        }
+        if (const std::string baked = project::baked_object(asset.path); !baked.empty()) {
+            return std::format("{} keeps its name: the baked lighting of {} goes by it", utf8(target.filename()),
+                               baked);
+        }
+    }
+    return "";
 }
 
 // Edits the name of `made`, new and named by nothing, in its row.
@@ -154,11 +172,16 @@ held_by_open(FileTask task, const fs::path& target, const OpenScene& open) {
     if (task == FileTask::NewScene) {
         return open.busy;
     }
+    // scene_edit.py gives real paths; the panel's are as its roots are spelled.
+    const fs::path real = project::resolved(target);
+    const auto holds = [&real](const fs::path& file) {
+        return !file.empty() && project::within(real, project::resolved(file));
+    };
+    if (const auto at = std::ranges::find_if(open.project, holds); at != open.project.end()) {
+        return std::format("the project is opened from {}: it stays as it is", utf8(at->filename()));
+    }
     if (!project::within(target, open.file)) {
-        // scene_edit.py gives their real paths; the panel's are as its roots are spelled.
-        const fs::path real = project::resolved(target);
-        const auto edited = std::ranges::find_if(
-            open.edited, [&real](const fs::path& file) { return project::within(real, project::resolved(file)); });
+        const auto edited = std::ranges::find_if(open.edited, holds);
         return edited == open.edited.end() ? ""
                                            : std::format("{} is open with {}: open another scene first",
                                                          utf8(edited->filename()), utf8(open.file.filename()));
@@ -208,6 +231,9 @@ rename_file(ProjectMenu& menu, const fs::path& target, const std::vector<project
             const OpenScene& open) {
     menu.why = held_by_open(FileTask::Rename, target, open);
     if (!menu.why.empty() || target.filename() == project::PROJECT_FILE) {
+        return;
+    }
+    if (menu.why = bakes_kept(target, assets); !menu.why.empty()) {
         return;
     }
     std::error_code error;

@@ -333,7 +333,8 @@ new_project(const fs::path& out) {
                 "a file where the folder goes is refused: " + why);
 
     ok &= check(loupe::project::folder_name_refused("My project").empty(), "a name with a space is taken");
-    for (const char* name : {"", "a/b", "a\\b", "a:b", "a\tb", ".hidden", "ends.", " lead", "trail "}) {
+    for (const char* name :
+         {"", "a/b", "a\\b", "a:b", "a\tb", ".hidden", "ends.", " lead", "trail ", "nul", "COM1.old"}) {
         ok &= check(!loupe::project::folder_name_refused(name).empty(), std::string("refused as a folder: ") + name);
     }
     return ok;
@@ -358,7 +359,7 @@ new_scene(const fs::path& out) {
     ok &=
         check(!loupe::project::create_scene(folder, "main", &why) && why.find("is there already") != std::string::npos,
               "a scene there already is refused: " + why);
-    for (const char* name : {"", "2nd", "two words", "a-b", "abcdefghijklmnopqrstuvwxyz_12345"}) {
+    for (const char* name : {"", "2nd", "two words", "a-b", "abcdefghijklmnopqrstuvwxyz_12345", "con"}) {
         ok &= check(!loupe::project::create_scene(folder, name, &why), std::string("refused as a scene: ") + name);
     }
     ok &= check(loupe::project::is_identifier("abcdefghijklmnopqrstuvwxyz_1234"), "31 characters name a scene");
@@ -369,6 +370,10 @@ new_scene(const fs::path& out) {
     outline = loupe::project::read_outline(drawn, &why);
     ok &= check(outline && outline->draws && outline->objects.size() == 2 && outline->objects[1].parent == "room",
                 "a scene with a renderer draws, its objects in order: " + why);
+    ok &= check(loupe::project::baked_object(drawn).empty(), "none of it baked");
+    put(folder / "baked.scene.toml", "[[objects]]\nname = 'a'\n[[objects]]\nname = 'wall'\n"
+                                     "[objects.mesh_renderer]\nmesh = 'b.import.toml'\nbake = true\n");
+    ok &= check(loupe::project::baked_object(folder / "baked.scene.toml") == "wall", "a baked object is named");
     const fs::path broken = folder / "broken.scene.toml";
     put(broken, "[[objects]\n");
     why.clear();
@@ -546,6 +551,19 @@ file_ops(const fs::path& out) {
         return each.path().filename() == "C.scene.toml";
     });
     ok &= check(cased && listed, "a rename that changes the case alone: " + why);
+    std::error_code unlinked;
+    fs::create_symlink(root / "b.scene.toml", root / "link.scene.toml", unlinked);
+    if (!unlinked) { // Windows makes links only for some users
+        ok &= check(!loupe::project::rename_in_place(root / "link.scene.toml", "b", &why)
+                        && !fs::is_symlink(root / "b.scene.toml")
+                        && loupe::test::read_file(root / "b.scene.toml") == "second",
+                    "a link does not take the place of the file it leads to: " + why);
+        fs::create_symlink(root / "nowhere", root / "lost.scene.toml", unlinked);
+        ok &= check(!loupe::project::rename_in_place(root / "link.scene.toml", "lost", &why),
+                    "nor of a link that leads nowhere: " + why);
+        fs::remove(root / "link.scene.toml");
+        fs::remove(root / "lost.scene.toml");
+    }
     const std::optional<fs::path> picture = loupe::project::rename_in_place(root / "v1.2.png", "v1.3", &why);
     ok &= check(picture && picture->filename() == "v1.3.png", "a picture renamed keeps .png alone: " + why);
     const std::optional<fs::path> folder = loupe::project::rename_in_place(root / "new one", "other.d", &why);
@@ -604,6 +622,12 @@ new_import(const fs::path& out) {
     ok &= check(object.size() == 5 && object[0] == "[[objects]]"
                     && object[4].find("../meshes/old_one.import.toml") != std::string::npos,
                 "an object names its import from the scene's folder: " + object.back());
+    put(folder / "kinds.import.toml", "[source]\npath = 'old one.obj'\n[output]\n[[variants]]\nname = 'near'\n"
+                                      "[[variants]]\nname = 'far'\n");
+    const std::vector<std::string> varied = loupe::project::mesh_object("box", folder / "kinds.import.toml", folder);
+    ok &=
+        check(varied.size() == 6 && varied[5].starts_with("variant = ") && varied[5].find("near") != std::string::npos,
+              "one of variants is drawn as its first: " + varied.back());
     return ok;
 }
 

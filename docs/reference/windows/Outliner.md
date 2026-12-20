@@ -24,12 +24,17 @@ when it has none. Say who made the mesh in that import's `credit`. An `.obj`
 needs its `.mtl` beside it, and faces that name a material. The import runs on
 [Python](../../start/Download.md) with `numpy`, `scipy` and `pillow`.
 
+An import with `[[variants]]` is drawn as its first. The demo project draws only
+the meshes it came with: add your own to a project of your own. An object with
+`bake = true` is neither copied nor renamed, as its baked lighting goes by its name.
+
 An object's name is letters, digits and `_`, at most 31, not starting with a
 digit. One that another object has is refused, and the panel says why.
 
 Each of these is written to the scene's file at once, after any moves not saved
 yet, and the scene opens again. Undo takes it back, one change at a time; moves
-saved this way are one change of their own. A file edited in another program
+saved this way are one change of their own. While a camera path or a timeline has
+changes not saved, Undo of one of these waits until you save them. A file edited in another program
 since is left as it is, and the panel says so.
 
 The selection is the window's one selection: an object picked here or in the

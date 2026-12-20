@@ -10,6 +10,7 @@
 
 #include "paths.hpp"
 #include "project/authoring.hpp"
+#include "project/toml_file.hpp"
 
 namespace fs = std::filesystem;
 
@@ -60,6 +61,14 @@ names_material(const fs::path& source) {
         }
     }
     return false;
+}
+
+// The first variant the import `file` names; empty for one of none.
+std::string
+first_variant(const fs::path& file) {
+    std::string unread; // the pack tool's to refuse
+    const std::optional<toml::table> table = parse_file(file, &unread);
+    return table ? table->at_path("variants[0].name").value_or(std::string()) : std::string();
 }
 
 } // namespace
@@ -125,13 +134,17 @@ create_import(const fs::path& source, std::string* why) {
 std::vector<std::string>
 mesh_object(const std::string& name, const fs::path& import, const fs::path& folder) {
     const fs::path relative = import.lexically_normal().lexically_relative(folder.lexically_normal());
-    return {
+    std::vector<std::string> lines = {
         "[[objects]]",
         "name = " + toml_string(name),
         "",
         "[objects.mesh_renderer]",
         "mesh = " + toml_string(slashed(relative.empty() ? import : relative)), // another drive has no relative path
     };
+    if (const std::string variant = first_variant(import); !variant.empty()) {
+        lines.push_back("variant = " + toml_string(variant));
+    }
+    return lines;
 }
 
 } // namespace loupe::project
