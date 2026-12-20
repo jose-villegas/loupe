@@ -25,9 +25,9 @@ the atrium by itself is `sponza/sponza.scene.toml`.
 
 | Doing | Takes |
 |---|---|
-| opening and playing a demo nobody edited | a moment: Loupe ships its pack ready-made, and needs no Python |
-| picking and editing its objects | [Python](../render/Render-a-Scene.md) on `PATH`: without it the Outliner says what is missing |
-| saving an edit, or opening a demo after one | Python, and for the large scenes up to about a minute to build the pack again; the first time, Loupe also downloads the scene's bakes |
+| opening and playing a demo nobody edited | a moment: Loupe ships its pack ready-made |
+| picking and editing its objects | a moment |
+| saving an edit, or opening a demo after one | for the large scenes up to about a minute to build the pack again; the first time, Loupe also downloads the scene's bakes |
 
 What can be changed depends on the object. Bistro's street is baked, so it
 stays where it is, but its camera's path can be edited; the capybara can be
@@ -51,9 +51,10 @@ Loupe tells an edit by each file's content, against the list in the copy's
 
 **New Project...**, on the start panel and in the File menu, asks for a name and
 a folder and makes the project there, with an empty scene in it
-([New project](../reference/windows/New-Project.md)). Put assets in its folder and
-the Project panel lists them; a right-click there makes scenes and folders, and
-renames and deletes them ([Project](../reference/windows/Project.md)).
+([New project](../reference/windows/New-Project.md)). Drop assets on the window, or
+put them in its folder: the Project panel lists them and imports the meshes
+([What comes in is imported](../reference/windows/Project.md#what-comes-in-is-imported)).
+A right-click there makes scenes and folders, and renames and deletes them.
 
 For assets kept elsewhere, or another autana checkout, write the
 `loupe.project.toml` beside or above the assets; its keys are in
@@ -73,7 +74,7 @@ or on the command line.
 ## Find and open a file
 
 The Project panel shows each root as a folder tree, each file with its
-[kind](../reference/Asset-Kinds.md). Type in its filter to narrow it
+[kind](../reference/Asset-Kinds.md)'s icon. Type in its filter to narrow it
 ([Project](../reference/windows/Project.md)).
 
 ![The Project panel filtered to the scene files but the stress ones](../shots/project-filtered.png)

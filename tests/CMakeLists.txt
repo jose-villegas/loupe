@@ -311,6 +311,13 @@ add_test(NAME scene_text COMMAND scene_text_test)
 add_executable(project_test project_test.cpp)
 target_link_libraries(project_test PRIVATE loupe_core)
 add_test(NAME project COMMAND project_test "${CMAKE_CURRENT_BINARY_DIR}/project")
+# What comes into a project: files dropped on it, and which sources are imported when.
+add_executable(take_in_test take_in_test.cpp)
+target_link_libraries(take_in_test PRIVATE loupe_core)
+add_test(NAME project_take_in COMMAND take_in_test "${CMAKE_CURRENT_BINARY_DIR}/take_in")
+add_executable(import_queue_test import_queue_test.cpp)
+target_link_libraries(import_queue_test PRIVATE loupe_core)
+add_test(NAME import_queue COMMAND import_queue_test "${CMAKE_CURRENT_BINARY_DIR}/import_queue")
 
 # Demo projects: the copy, its edits, and its refresh.
 add_executable(demos_test demos_test.cpp)
@@ -438,7 +445,8 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     set_tests_properties(timeline PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # A project made from the start panel, the Project panel's right-click menus,
-# and a mesh dropped on the Outliner (stories/authoring/run.cmake).
+# a mesh dropped on the Outliner, and files dropped on the window from outside
+# and copied in by another program (stories/authoring/run.cmake).
 if(LOUPE_STORYBOARD)
     add_test(NAME authoring
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"

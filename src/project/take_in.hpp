@@ -1,0 +1,27 @@
+// Files and folders from anywhere on disk, copied into a project's folder as
+// they are dropped on it. Nothing is written over, and each comes whole: it is
+// copied into a hidden folder first, then renamed into place.
+#pragma once
+
+#include <filesystem>
+#include <stop_token>
+#include <string>
+#include <vector>
+
+namespace loupe::project {
+
+// What came of a drop: every file now in the project, those that were there
+// already among them, and a line for each thing that was not taken.
+struct TakenIn {
+    std::vector<std::filesystem::path> files;
+    std::vector<std::string> left;
+};
+
+// Copies `dropped`, files and folders, into `folder`. An .obj brings the .mtl
+// beside it and the textures that names. A file whose name is taken by another
+// is numbered; one that brings others gets a folder of its own, as they find
+// each other by name. A request on `stop` ends it with what is in place by then.
+TakenIn take_in(const std::vector<std::filesystem::path>& dropped, const std::filesystem::path& folder,
+                const std::stop_token& stop = {});
+
+} // namespace loupe::project

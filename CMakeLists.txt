@@ -90,11 +90,13 @@ add_library(loupe_core OBJECT
     src/project/authoring.cpp
     src/project/demos.cpp
     src/project/file_ops.cpp
+    src/project/import_queue.cpp
     src/project/import_read.cpp
     src/project/project.cpp
     src/project/lighting.cpp
     src/project/mesh_bake.cpp
     src/project/new_import.cpp
+    src/project/take_in.cpp
     src/project/toml_file.cpp
     src/project/watcher.cpp
     src/record/live_meter.cpp
@@ -203,6 +205,7 @@ add_library(loupe_window OBJECT
     src/window/fonts.cpp
     src/window/frame_texture.cpp
     src/window/gpu.cpp
+    src/window/imports.cpp
     src/window/new_project.cpp
     src/window/mesh_view.cpp
     src/window/name_field.cpp

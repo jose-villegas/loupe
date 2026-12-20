@@ -31,7 +31,7 @@ built_for(const fs::path& folder, const std::string& commit) {
            && read_text(folder / FIRMWARE_STAMP) == commit;
 }
 
-// The folder of the cache where the importer's logs are, and what each import's meshes were made from.
+// imports_folder()'s name.
 constexpr const char IMPORTS_DIR[] = "imports";
 
 // `path`'s file name without `suffix`, or empty when it does not end in it.
@@ -55,7 +55,7 @@ built_pack(const fs::path& scene_toml, const std::string& id, const fs::path& ch
     }
     // One cache folder per scene file and checkout building it, wherever two scenes share a name.
     const fs::path folder = pack_cache() / (id + "-" + path_tag(utf8(scene) + '\n' + utf8(checkout)));
-    if (!project::make_meshes(scene, checkout, pack_cache() / IMPORTS_DIR, why, stop)) {
+    if (!project::make_meshes(scene, checkout, imports_folder(), why, stop)) {
         return std::nullopt;
     }
     return build_scene_pack({.checkout = checkout, .scene = scene, .folder = folder}, id, why, stop, files_refused);
@@ -93,6 +93,11 @@ build_scene_pack(const PackBuild& build, const std::string& id, std::string* why
         return std::nullopt;
     }
     return scene_in(build.folder, *name, id);
+}
+
+fs::path
+imports_folder() {
+    return pack_cache() / IMPORTS_DIR;
 }
 
 std::string

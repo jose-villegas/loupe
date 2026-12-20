@@ -71,6 +71,22 @@ first_variant(const fs::path& file) {
     return table ? table->at_path("variants[0].name").value_or(std::string()) : std::string();
 }
 
+// `name` as autana reads a material file: each byte a character, \ a /.
+fs::path
+texture_path(const std::string& name) {
+    std::string text;
+    for (const char c : name) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (byte < 0x80) {
+            text += c == '\\' ? '/' : c;
+        } else {
+            text += static_cast<char>(0xC0 | (byte >> 6));
+            text += static_cast<char>(0x80 | (byte & 0x3F));
+        }
+    }
+    return from_utf8(text);
+}
+
 } // namespace
 
 std::string
@@ -102,6 +118,23 @@ import_refused(const fs::path& source) {
     }
     return names_material(source) ? std::string()
                                   : std::format("{} has no usemtl line: autana draws only faces with a material", name);
+}
+
+std::vector<fs::path>
+materials_of(const fs::path& source) {
+    if (extension(source) != ".obj") {
+        return {};
+    }
+    std::vector<fs::path> found = {fs::path(source).replace_extension(".mtl")};
+    for (const std::string& line : read_lines(found.front())) {
+        std::istringstream words(line);
+        std::string key;
+        std::string name;
+        if (words >> key >> name && (key == "map_Kd" || key == "map_d")) {
+            found.push_back(source.parent_path() / texture_path(name));
+        }
+    }
+    return found;
 }
 
 std::optional<fs::path>

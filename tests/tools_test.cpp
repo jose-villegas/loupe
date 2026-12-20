@@ -187,6 +187,27 @@ follows_files(const fs::path& out) {
     return ok;
 }
 
+// An import made on its own says whether a mesh was made anew, and why one was not.
+bool
+made_alone(const fs::path& out) {
+    const fs::path folder = out / "own.obj";
+    const fs::path import = folder / "shape.import.toml";
+    const auto run = [&] {
+        return loupe::project::make_import(import, loupe::packages::bundled_folder(), folder / "alone");
+    };
+    const loupe::project::Imported first = run();
+    bool ok = check(first.made && first.why.empty(), "an import is made for no scene: " + first.why);
+    const loupe::project::Imported again = run();
+    ok &= check(!again.made && again.why.empty(), "and not again while its files stay: " + again.why);
+    const std::string text = loupe::test::read_file(folder / "shape.obj");
+    loupe::test::write_file(folder / "shape.obj", "v 0 0 0\nusemtl clay\nf 1 2 3\n");
+    const loupe::project::Imported broken = run();
+    ok &= check(!broken.made && !broken.why.empty() && fs::is_regular_file(folder / "shape.bundle"),
+                "a broken source says why, and the last mesh stays: " + broken.why);
+    loupe::test::write_file(folder / "shape.obj", text);
+    return ok;
+}
+
 // Two imports of one mesh's name are refused, both named; and one drawn through
 // a link to it, where links can be made, has its mesh beside the file itself.
 bool
@@ -281,7 +302,8 @@ main(int argc, char** argv) {
     ok &= formats(autana);
     if (argc == 4) {
         ok &= imports(*out, argv[3], ".fbx");
-        ok &= imports(*out, argv[3], ".obj") && follows_files(*out) && one_import_each(*out) && keeps_the_last(*out);
+        ok &= imports(*out, argv[3], ".obj") && follows_files(*out) && made_alone(*out) && one_import_each(*out)
+              && keeps_the_last(*out);
     }
     return ok ? 0 : 1;
 }

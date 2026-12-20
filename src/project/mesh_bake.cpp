@@ -7,9 +7,9 @@
 #include <map>
 #include <optional>
 #include <set>
-#include <sstream>
 #include <system_error>
 #include <toml++/toml.hpp>
+#include <utility>
 #include <vector>
 
 #include "log/log.hpp"
@@ -17,6 +17,7 @@
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "project/demos.hpp"
+#include "project/new_import.hpp"
 #include "project/project.hpp"
 #include "project/toml_file.hpp"
 #include "scratch.hpp"
@@ -32,8 +33,6 @@ constexpr std::string_view BUNDLE_SUFFIX = ".bundle";
 // What a mesh was last made from, and as what, in its folder of the logs.
 constexpr const char MADE_FROM[] = "made-from";
 constexpr const char IMPORT_LOG[] = "mesh_import.log";
-// A mesh being made is in a hidden folder beside its import, which no scan or watch reads.
-constexpr const char MAKING[] = ".loupe-import-";
 // One this old is no import still running.
 constexpr auto LEFT_AFTER = std::chrono::hours(24);
 constexpr std::array<std::string_view, 2> RENDERERS = {"mesh_renderer", "skinned_renderer"};
@@ -65,43 +64,6 @@ in_checkout(const fs::path& file) {
             return false;
         }
     }
-}
-
-// `name` as autana reads a material file: each byte a character, \ a /.
-fs::path
-texture_path(const std::string& name) {
-    std::string text;
-    for (const char c : name) {
-        const auto byte = static_cast<unsigned char>(c);
-        if (byte < 0x80) {
-            text += c == '\\' ? '/' : c;
-        } else {
-            text += static_cast<char>(0xC0 | (byte >> 6));
-            text += static_cast<char>(0x80 | (byte & 0x3F));
-        }
-    }
-    return from_utf8(text);
-}
-
-// Adds what the .obj `source` is drawn with: the .mtl beside it, and the textures that names.
-void
-add_materials(const fs::path& source, std::vector<fs::path>& inputs) {
-    const fs::path materials = fs::path(source).replace_extension(".mtl");
-    inputs.push_back(materials);
-    for (const std::string& line : read_lines(materials)) {
-        std::istringstream words(line);
-        std::string key;
-        std::string name;
-        if (words >> key >> name && (key == "map_Kd" || key == "map_d")) {
-            inputs.push_back(source.parent_path() / texture_path(name));
-        }
-    }
-}
-
-// Whether the lock of an autana checkout, or of the demos, gives the meshes of `file`.
-bool
-locked(const fs::path& file) {
-    return in_checkout(file) || !demos_around(file).empty();
 }
 
 // The meshes `scene` draws that its project's own imports make, each once.
@@ -160,8 +122,8 @@ made_by(const Drawn& drawn) {
     Made made = {.name = *name,
                  .mesh = folder / from_utf8(*name + std::string(BUNDLE_SUFFIX)),
                  .inputs = {drawn.import, source}};
-    if (lowered(utf8(source.extension())) == ".obj") {
-        add_materials(source, made.inputs);
+    for (fs::path& each : materials_of(source)) {
+        made.inputs.push_back(std::move(each));
     }
     return made;
 }
@@ -287,12 +249,17 @@ make(const Made& made, const Importer& importer, const fs::path& kept, std::stri
     return line;
 }
 
+// What came of one mesh, and whether one is there to draw, made before or now.
+struct Followed {
+    bool there = false;
+    Imported imported;
+};
+
 // Makes `made` unless it is the one last made from the same files by the same
-// importer, as `kept` says. False, with `why` set, when it cannot be made and
-// none is there from before.
-bool
-follow(const Made& made, const Importer& importer, const fs::path& kept, std::string* why,
-       const std::stop_token& stop) {
+// importer, as `folder` keeps for each mesh.
+Followed
+follow(const Made& made, const Importer& importer, const fs::path& folder, const std::stop_token& stop) {
+    const fs::path kept = folder / path_tag(told_apart(made.inputs.front()) + '\n' + made.name);
     std::vector<std::string> now = {importer.line};
     for (const fs::path& input : made.inputs) {
         now.push_back(file_stamp(input) + " " + told_apart(input));
@@ -301,25 +268,40 @@ follow(const Made& made, const Importer& importer, const fs::path& kept, std::st
     std::error_code error;
     const bool there = fs::is_regular_file(made.mesh, error);
     if (there && read_lines(kept / MADE_FROM) == now) {
-        return true;
+        return {.there = true, .imported = {}};
     }
-    const std::string source = utf8(made.inputs[1].filename());
-    log::info(std::format("importing {}", source));
-    std::string failed;
-    if (const std::optional<std::string> line = make(made, importer, kept, &failed, stop)) {
+    log::info(std::format("importing {}", utf8(made.inputs[1].filename())));
+    std::string why;
+    if (const std::optional<std::string> line = make(made, importer, kept, &why, stop)) {
         now.back() = *line;
         write_lines(kept / MADE_FROM, now);
-        return true;
+        return {.there = true, .imported = {.made = true, .why = {}}};
     }
-    if (stop.stop_requested() || !there) {
-        *why = failed;
-        return false;
+    return {.there = there && !stop.stop_requested(), .imported = {.made = false, .why = why}};
+}
+
+// The variants of `import`, as its file names them; one without a name for an
+// import of none. None, with `why` set, when it does not parse.
+std::optional<std::vector<std::string>>
+variants_of(const fs::path& import, std::string* why) {
+    const std::optional<toml::table> table = parse_file(import, why);
+    if (!table) {
+        return std::nullopt;
     }
-    log::warn(std::format("{} is as it was last imported: {}", source, failed));
-    return true;
+    std::vector<std::string> names;
+    const toml::array* variants = (*table)["variants"].as_array();
+    for (size_t i = 0; variants != nullptr && i < variants->size(); i++) {
+        names.push_back((*variants)[i].at_path("name").value_or(std::string()));
+    }
+    return names.empty() ? std::vector{std::string()} : names;
 }
 
 } // namespace
+
+bool
+locked(const fs::path& file) {
+    return in_checkout(file) || !demos_around(file).empty();
+}
 
 bool
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the scene, the checkout, then the logs' folder.
@@ -334,9 +316,43 @@ make_meshes(const fs::path& scene, const fs::path& checkout, const fs::path& fol
     }
     const Importer importer = importer_of(checkout, folder);
     return std::ranges::all_of(*all, [&](const Made& made) {
-        const fs::path kept = folder / path_tag(told_apart(made.inputs.front()) + '\n' + made.name);
-        return follow(made, importer, kept, why, stop);
+        const Followed done = follow(made, importer, folder, stop);
+        if (!done.there) {
+            *why = done.imported.why;
+        } else if (!done.imported.why.empty()) {
+            log::warn(
+                std::format("{} is as it was last imported: {}", utf8(made.inputs[1].filename()), done.imported.why));
+        }
+        return done.there;
     });
+}
+
+Imported
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the import, the checkout, then the logs' folder.
+make_import(const fs::path& import, const fs::path& checkout, const fs::path& folder, const std::stop_token& stop) {
+    Imported all;
+    const std::optional<std::vector<std::string>> variants = variants_of(import, &all.why);
+    if (!variants) {
+        return all;
+    }
+    const Importer importer = importer_of(checkout, folder);
+    for (const std::string& variant : *variants) {
+        const std::optional<Made> made = made_by({.import = resolved(import), .variant = variant});
+        if (!made) {
+            all.why = std::format("{} names no source, or no mesh to make of it", utf8(import.filename()));
+            return all;
+        }
+        std::error_code error;
+        if (!variant.empty() && !fs::is_regular_file(made->mesh, error)) {
+            continue;
+        }
+        const Imported one = follow(*made, importer, folder, stop).imported;
+        all.made |= one.made;
+        if (!one.why.empty()) {
+            all.why = one.why;
+        }
+    }
+    return all;
 }
 
 } // namespace loupe::project

@@ -1,0 +1,40 @@
+// What comes into the open project while its window is open: files dropped on
+// it, copied into its folders, and its source meshes, imported one at a time as
+// project/import_queue.hpp says. Both run off the window's thread.
+#pragma once
+
+#include <deque>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "project/import_queue.hpp"
+#include "project/mesh_bake.hpp"
+#include "project/take_in.hpp"
+#include "window/background_job.hpp"
+
+namespace loupe::window {
+
+struct ProjectView;
+
+// A drop waiting to be copied: its files and folders, and the folder they go in.
+struct Drop {
+    std::vector<std::filesystem::path> files;
+    std::filesystem::path into;
+};
+
+// The open project's, stopped with it.
+struct Imports {
+    project::ImportQueue queue;
+    std::deque<Drop> drops;
+    BackgroundJob<project::TakenIn> taking;
+    BackgroundJob<project::Imported> job;
+    std::vector<std::filesystem::path> running; // the imports `job` makes
+};
+
+// Takes what landed and starts what is next: a drop's copy, and, unless `held`,
+// an import with `checkout`'s tools. A source without an import gets one first.
+// The imports whose meshes were made anew this tick.
+std::vector<std::filesystem::path> run_imports(ProjectView& view, const std::filesystem::path& checkout, bool held);
+
+} // namespace loupe::window

@@ -18,6 +18,10 @@ std::string identifier_from(std::string_view wanted);
 // when it can. An .obj needs its .mtl beside it and faces that name a material:
 // without either the import fails, or makes a mesh of no triangles.
 std::string import_refused(const std::filesystem::path& source);
+// What the .obj `source` is drawn with: the .mtl beside it, and the textures
+// that names, whether or not they are there; none for another source, which
+// holds its own.
+std::vector<std::filesystem::path> materials_of(const std::filesystem::path& source);
 // The new import of `source`, beside it and named after it, numbered when that
 // name is taken. None, with `why` set, when import_refused() says why, or it
 // cannot be written.

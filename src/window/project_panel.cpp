@@ -7,10 +7,12 @@
 #include "imgui_internal.h"
 #include "log/log.hpp"
 #include "paths.hpp"
+#include "project/mesh_bake.hpp"
 #include "window/flow.hpp"
 #include "window/icons.hpp"
 #include "window/outliner_menu.hpp"
 #include "window/panels.hpp"
+#include "window/spinner.hpp"
 
 namespace fs = std::filesystem;
 
@@ -96,7 +98,13 @@ scan_into(ProjectView& view) {
     }
     view.roots = build_tree(view.work.docs.project, view.assets, folders);
     view.filtered_for.reset();
-    view.imports.clear();
+    view.read_imports.clear();
+    view.unimported.clear();
+    for (const project::Asset& asset : view.assets) {
+        if (asset.kind == project::AssetKind::Source && asset.imports.empty() && !project::locked(asset.path)) {
+            view.unimported.insert(asset.path);
+        }
+    }
     if (std::ranges::find(view.assets, view.selected, &project::Asset::path) == view.assets.end()) {
         view.selected.clear();
     }
@@ -139,7 +147,74 @@ struct Rows {
     ProjectAsk& ask;
 };
 
-// A file's clicks, drag and menu, on the last item, and its kind after it.
+// Takes `folder` as where files held over the last item's row go, and lights the row.
+void
+drop_row(ProjectView& view, const fs::path& folder) {
+    const ImGuiWindow* panel = ImGui::GetCurrentWindow();
+    if (!view.held_over) {
+        return;
+    }
+    const ImVec2 at(view.held_over->x, view.held_over->y);
+    // The whole width of the panel, and the gap below it.
+    const ImRect row(panel->InnerRect.Min.x, ImGui::GetItemRectMin().y, panel->InnerRect.Max.x,
+                     ImGui::GetItemRectMax().y + ImGui::GetStyle().ItemSpacing.y);
+    if (panel->InnerRect.Contains(at) && row.Contains(at)) {
+        view.drop_into = folder;
+        panel->DrawList->AddRect(row.Min, row.Max, ImGui::GetColorU32(ImGuiCol_DragDropTarget));
+    }
+}
+
+// `why` as a tooltip holds it: of a program that broke, its last line, which says what went wrong.
+std::string
+briefly(const std::string& why) {
+    if (why.find("Traceback (most recent call last)") == std::string::npos) {
+        return why;
+    }
+    const size_t end = why.find_last_not_of("\r\n");
+    return why.substr(why.rfind('\n', end) + 1, end - why.rfind('\n', end)) + "\nThe Console has the rest.";
+}
+
+// How the import of `asset` stands, as an icon after its name, its tooltip
+// saying it in words and why; nothing once it is imported.
+void
+draw_import_state(const ProjectView& view, const project::Asset& asset) {
+    const project::ImportQueue::State state = view.imports.queue.state(asset.path);
+    std::string shown = view.unimported.contains(asset.path) ? icon::NOT_IMPORTED : "";
+    std::string said = "Not imported: " + (state.why.empty() ? "Import, in its menu, makes its mesh" : state.why);
+    switch (state.stage) {
+        case project::ImportStage::Waiting:
+            shown = icon::WAITING;
+            said = "Waiting to import";
+            break;
+        case project::ImportStage::Importing:
+            shown = spinning("");
+            said = "Importing";
+            break;
+        case project::ImportStage::Failed:
+            shown = icon::INVALID;
+            said = "Import failed: " + briefly(state.why);
+            break;
+        default: break;
+    }
+    if (shown.empty()) {
+        return;
+    }
+    const bool failed = state.stage == project::ImportStage::Failed;
+    ImGui::SameLine();
+    ImGui::PushStyleColor(ImGuiCol_Text, failed ? ERROR_COLOUR : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextUnformatted(shown.c_str());
+    ImGui::PopStyleColor();
+    ImGui::SetItemTooltip("%s", said.c_str());
+}
+
+// Whether the menu of `asset` offers Import: a source that has none, or whose last one failed.
+bool
+to_import(const ProjectView& view, const project::Asset& asset) {
+    return view.unimported.contains(asset.path)
+           || view.imports.queue.state(asset.path).stage == project::ImportStage::Failed;
+}
+
+// A file's clicks, drag, menu and tooltip, its kind, on the last item; then how a source's import stands.
 void
 file_row(const Rows& rows, const project::Asset& asset) {
     if (ImGui::IsItemClicked()) {
@@ -149,17 +224,20 @@ file_row(const Rows& rows, const project::Asset& asset) {
     if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && project::opens(asset.kind)) {
         rows.ask.open = asset.path;
     }
+    drop_row(rows.view, asset.path.parent_path());
     drag_asset(asset.path);
-    if (file_menu(rows.view.menu, asset, rows.view.assets, rows.open)) {
+    if (file_menu(rows.view.menu, asset, rows.view.assets, rows.open, to_import(rows.view, asset))) {
         rows.ask.open = asset.path;
     }
     if (asset.kind != project::AssetKind::Other) {
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", project::kind_name(asset.kind));
+        ImGui::SetItemTooltip("%s", project::kind_name(asset.kind)); // the icon alone shows it
+    }
+    if (asset.kind == project::AssetKind::Source) {
+        draw_import_state(rows.view, asset);
     }
 }
 
-// One file's row: its name, or the field that edits it, dimmed for a kind Loupe does not use, then its kind.
+// One file's row: its name, or the field that edits it, dimmed for a kind Loupe does not use.
 void
 draw_file(const Rows& rows, size_t index) {
     const project::Asset& asset = rows.view.assets[index];
@@ -187,12 +265,19 @@ draw_file(const Rows& rows, size_t index) {
     } else {
         file_row(rows, asset);
     }
+    if (rows.view.reveal == asset.path) {
+        ImGui::SetScrollHereY();
+        rows.view.selected = asset.path;
+        rows.ask.selected = true;
+    }
 }
 
-// Whether the folder `path` is to open for the name edited under it to be seen.
+// Whether the folder `path` is to open for the name edited under it, or the file to bring into sight, to be seen.
 bool
-reveals(const ProjectMenu& menu, const fs::path& path) {
-    return menu.reveal && menu.renaming != path && project::within(path, menu.renaming);
+reveals(const ProjectView& view, const fs::path& path) {
+    const ProjectMenu& menu = view.menu;
+    return (menu.reveal && menu.renaming != path && project::within(path, menu.renaming))
+           || (!view.reveal.empty() && project::within(path, view.reveal));
 }
 
 // `folder`'s subfolders, then its files, those the filter keeps; every folder open while it filters.
@@ -206,11 +291,12 @@ draw_folder(const Rows& rows, const Folder& folder) {
         const bool edited = menu.renaming == sub.path;
         const ImGuiTreeNodeFlags span = edited ? ImGuiTreeNodeFlags_None : ImGuiTreeNodeFlags_SpanAvailWidth;
         const bool open = folder_node(sub.name, ImGuiTreeNodeFlags_OpenOnArrow | span,
-                                      rows.view.filter.IsActive() || reveals(menu, sub.path), edited);
+                                      rows.view.filter.IsActive() || reveals(rows.view, sub.path), edited);
         if (edited) {
             ImGui::SameLine(0.0F, 0.0F);
             draw_file_name(menu, rows.open);
         } else {
+            drop_row(rows.view, sub.path);
             folder_menu(menu, sub.path, false, rows.view.assets, rows.open);
         }
         if (open) {
@@ -225,15 +311,29 @@ draw_folder(const Rows& rows, const Folder& folder) {
     }
 }
 
+// Takes the first root as where files held over the panel, but over no row, go.
+void
+drop_below(ProjectView& view) {
+    if (view.held_over && view.drop_into.empty()
+        && ImGui::GetCurrentWindow()->InnerRect.Contains(ImVec2(view.held_over->x, view.held_over->y))) {
+        view.drop_into = view.roots.front().path;
+    }
+}
+
 // What the menus and the dialog did this tick, taken into `ask` and the view.
 void
 take_changes(ProjectView& view, ProjectAsk& ask) {
+    if (const std::optional<fs::path> source = std::exchange(view.menu.import, std::nullopt)) {
+        view.menu.why.clear();
+        view.imports.queue.want(*source);
+    }
     FilesChanged done = std::exchange(view.menu.done, {});
     if (done.made_scene) {
         ask.open = std::move(done.made_scene);
     }
     if (done.renamed) {
         view.selected = project::moved(view.selected, *done.renamed);
+        view.imports.queue.renamed(*done.renamed);
         ask.renamed = std::move(done.renamed);
     }
     if (done.any) { // shown at once: the watch hears it a moment later
@@ -244,18 +344,26 @@ take_changes(ProjectView& view, ProjectAsk& ask) {
 } // namespace
 
 void
-open_view(ProjectView& view, project::Project opened) {
+open_view(ProjectView& view, project::Project opened, bool takes_new) {
     view.watcher = std::make_unique<project::Watcher>(opened.roots);
     view.work.docs.project = std::move(opened);
+    scan_into(view);
+    view.imports.queue.open(view.assets, takes_new);
+}
+
+void
+rescan(ProjectView& view) {
     scan_into(view);
 }
 
 bool
 refresh(ProjectView& view) {
-    if (view.watcher->take().empty()) {
+    const std::vector<fs::path> changed = view.watcher->take();
+    if (changed.empty()) {
         return false;
     }
     scan_into(view);
+    view.imports.queue.follow(view.assets, changed, project::ImportQueue::Clock::now());
     log::info(std::format("{}: {} files", view.work.docs.project.name, view.assets.size()));
     return true;
 }
@@ -278,7 +386,8 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
         // Two roots may share a folder name: each keeps its own IDs and open state.
         ImGui::PushID(static_cast<int>(i));
         const bool open = folder_node(root.name, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
-                                      view.filter.IsActive() || reveals(menu, root.path), false);
+                                      view.filter.IsActive() || reveals(view, root.path), false);
+        drop_row(view, root.path);
         folder_menu(menu, root.path, true, view.assets, open_scene);
         if (open) {
             draw_folder(rows, root);
@@ -286,7 +395,9 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
         }
         ImGui::PopID();
     }
+    view.reveal.clear(); // gone from sight when the filter leaves it out
     background_menu(menu, view.roots.front().path, view.assets, open_scene);
+    drop_below(view);
     if (!view.selected.empty() && rename_key()) {
         rename_file(menu, view.selected, view.assets, open_scene);
     } else if (editing && !menu.drawn) { // its row went: filtered out, folded away or deleted

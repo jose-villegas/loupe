@@ -37,6 +37,10 @@ constexpr const char VIEW_LIVE[] = ICON_LC_MONITOR_PLAY;
 constexpr const char RECORD[] = ICON_LC_CIRCLE_DOT;
 constexpr const char STOP[] = ICON_LC_SQUARE;
 constexpr const char FREEZE[] = ICON_LC_SNOWFLAKE;
+// Beside a mesh in the Project panel: its import waits its turn, or it has none.
+// A spinner is one being made, INVALID one that failed.
+constexpr const char WAITING[] = ICON_LC_CLOCK;
+constexpr const char NOT_IMPORTED[] = ICON_LC_CIRCLE_DASHED;
 // The Inspector's validity line for an import: accepted, or refused.
 constexpr const char VALID[] = ICON_LC_CIRCLE_CHECK;
 constexpr const char INVALID[] = ICON_LC_CIRCLE_ALERT;
