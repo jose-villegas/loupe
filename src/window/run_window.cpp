@@ -368,9 +368,11 @@ draw_timeline_panels(Shown& shown) {
     window::follow_clock(shown.editor->timeline, *shown.frames);
     // A hidden panel drew nothing: none of its marks are read back.
     window::TimelineDrawn& drawn = shown.editor->timeline.drawn;
-    // It opens in front and takes the keyboard, so it waits for a name being typed.
+    // It opens in front and takes the keyboard, so it waits for a name being typed, a click and a menu.
     const ImGuiWindow* before = ImGui::FindWindowByName(window::TIMELINE.title.data());
-    if (ImGui::GetIO().WantTextInput && (before == nullptr || !before->WasActive)) {
+    const bool busy = ImGui::GetIO().WantTextInput || ImGui::IsAnyMouseDown()
+                      || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
+    if (busy && (before == nullptr || !before->WasActive)) {
         drawn.forget_timeline();
         drawn.curves = {};
         return;

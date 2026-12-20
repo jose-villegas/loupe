@@ -1,5 +1,6 @@
 // A name edited in its row, drawn headless: what ends the editing is the
 // person, not a panel that opens over it; and a row hidden lets go of its name.
+#include <array>
 #include <cstdio>
 #include <format>
 #include <string>
@@ -25,6 +26,25 @@ constexpr ImVec2 UNDER_IT(100.0F, 200.0F); // in the rows' panel
 // The ticks ImGui may spread typed keys and a change of focus over.
 constexpr int SETTLES = 8;
 
+// The panel's other field, as the Project panel has its filter.
+void
+filter_box() {
+    static std::array<char, 8> filter = {};
+    ImGui::InputText("Filter", filter.data(), filter.size());
+}
+
+// The panel for SETTLES ticks with its name drawn as a name again.
+void
+rest() {
+    for (int i = 0; i < SETTLES; i++) {
+        ImGui::NewFrame();
+        ImGui::Begin("Rows");
+        filter_box();
+        ImGui::End();
+        ImGui::EndFrame();
+    }
+}
+
 // One tick of a panel with `field` in it, and under it its right-click menu, and of
 // the panel beside it when `other`.
 NameDone
@@ -33,6 +53,7 @@ tick(NameField& field, bool other) {
     ImGui::SetNextWindowPos(ImVec2(0.0F, 0.0F));
     ImGui::SetNextWindowSize(ROWS);
     ImGui::Begin("Rows");
+    filter_box();
     const NameDone done = loupe::window::draw_name_field(field, "was", "");
     if (ImGui::BeginPopupContextWindow()) {
         ImGui::MenuItem("New Folder");
@@ -70,10 +91,7 @@ press(NameField& field, ImGuiKey key) {
 // A field on "was" with `text` typed over it.
 NameField
 typed(const char* text) {
-    for (int i = 0; i < SETTLES; i++) { // the last one's row is drawn as a name again
-        ImGui::NewFrame();
-        ImGui::EndFrame();
-    }
+    rest();
     NameField field;
     loupe::window::edit_name(field, "was");
     (void)settle(field, false);
@@ -96,7 +114,9 @@ only_a_person_ends_it() {
     field = typed("lev");
     ok &= check(press(field, ImGuiKey_Enter) == NameDone::Entered, "as does Enter");
     field = typed("lev");
-    ok &= check(press(field, ImGuiKey_Tab) == NameDone::Entered, "and Tab, with nowhere else to go");
+    ok &= check(press(field, ImGuiKey_Tab) == NameDone::Entered, "and Tab");
+    rest();
+    ok &= check(!ImGui::GetIO().WantTextInput, "which goes to no other field");
     field = typed("lev");
     ImGui::GetIO().AddMousePosEvent(UNDER_IT.x, UNDER_IT.y);
     ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Right, true);

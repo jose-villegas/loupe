@@ -156,7 +156,7 @@ made_by(const Drawn& drawn) {
         return std::nullopt;
     }
     const fs::path folder = drawn.import.parent_path();
-    const fs::path source = folder / from_utf8(*path);
+    const fs::path source = resolved(folder / from_utf8(*path)); // its materials lie beside the file itself
     Made made = {.name = *name,
                  .mesh = folder / from_utf8(*name + std::string(BUNDLE_SUFFIX)),
                  .inputs = {drawn.import, source}};
@@ -176,6 +176,19 @@ told_apart(const fs::path& file) {
 #endif
 }
 
+// Why `a` and `b`, which write the same mesh, are not both made: two imports,
+// or two variants of one; empty for one drawn twice.
+std::string
+clash(const Made& a, const Made& b) {
+    const bool same = told_apart(a.inputs.front()) == told_apart(b.inputs.front());
+    if (same && a.name == b.name) {
+        return "";
+    }
+    return std::format("{} and {} both make {}: give one of them another name",
+                       same ? a.name : utf8(a.inputs.front().filename()),
+                       same ? b.name : utf8(b.inputs.front().filename()), utf8(b.mesh.filename()));
+}
+
 // What `scene` draws is made by, each mesh once; none, with `why` set, for a
 // baked mesh that is missing, or two imports that would write the same one.
 std::optional<std::vector<Made>>
@@ -185,18 +198,18 @@ all_made(const fs::path& scene, std::string* why) {
         return std::nullopt;
     }
     std::vector<Made> all;
-    std::map<std::string, fs::path> importing; // by the mesh written
+    std::map<std::string, size_t> writing; // in `all`, by the mesh written
     for (const Drawn& each : *drawn) {
         std::optional<Made> made = locked(each.import) ? std::nullopt : made_by(each);
         if (!made) {
             continue;
         }
-        const auto [other, first] = importing.try_emplace(told_apart(made->mesh), each.import);
+        const auto [at, first] = writing.try_emplace(told_apart(made->mesh), all.size());
         if (first) {
             all.push_back(std::move(*made));
-        } else if (told_apart(other->second) != told_apart(each.import)) {
-            *why = std::format("{} and {} both make {}: give one of them another name", utf8(other->second.filename()),
-                               utf8(each.import.filename()), utf8(made->mesh.filename()));
+            continue;
+        }
+        if (*why = clash(all[at->second], *made); !why->empty()) {
             return std::nullopt;
         }
     }
@@ -292,7 +305,7 @@ follow(const Made& made, const Importer& importer, const fs::path& kept, std::st
        const std::stop_token& stop) {
     std::vector<std::string> now = {importer.line};
     for (const fs::path& input : made.inputs) {
-        now.push_back(stands(input) + " " + utf8(input));
+        now.push_back(stands(input) + " " + told_apart(input));
     }
     now.push_back(stands(made.mesh));
     std::error_code error;
@@ -331,7 +344,7 @@ make_meshes(const fs::path& scene, const fs::path& checkout, const fs::path& fol
     }
     const Importer importer = importer_of(checkout, folder);
     return std::ranges::all_of(*all, [&](const Made& made) {
-        const fs::path kept = folder / path_tag(utf8(made.inputs.front()) + '\n' + made.name);
+        const fs::path kept = folder / path_tag(told_apart(made.inputs.front()) + '\n' + made.name);
         return follow(made, importer, kept, why, stop);
     });
 }

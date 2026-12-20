@@ -210,6 +210,16 @@ one_import_each(const fs::path& out) {
     if (!error) {
         ok &= check(makes(linked / import.filename(), &why) && !fs::exists(linked / "shape.bundle"),
                     "a linked import's mesh is beside the import: " + why);
+        const fs::path away = folder / "away";
+        fs::create_directories(away);
+        fs::copy_file(import, away / import.filename(), fs::copy_options::overwrite_existing);
+        fs::remove(away / "shape.obj");
+        fs::create_symlink(folder / "shape.obj", away / "shape.obj");
+        ok &= check(makes(away / import.filename(), &why), "a linked source is imported: " + why);
+        const std::string made = loupe::test::read_file(away / "shape.bundle");
+        loupe::test::write_file(folder / "shape.mtl", "newmtl clay\nKd 0.9 0.1 0.1\n");
+        ok &= check(makes(away / import.filename(), &why) && loupe::test::read_file(away / "shape.bundle") != made,
+                    "and again when the materials beside the source change: " + why);
     }
     return ok;
 }

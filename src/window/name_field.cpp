@@ -52,7 +52,10 @@ draw_name_field(NameField& field, const std::string& was, const std::string& aft
     // ImGui does not say it was left when a menu opens with no item between the two.
     const bool active = ImGui::IsItemActive();
     const bool left = (std::exchange(field.active, active) && !active) || ImGui::IsItemDeactivated();
-    entered |= (left || active) && ImGui::IsKeyPressed(ImGuiKey_Tab, false);
+    if ((left || active) && ImGui::IsKeyChordPressed(ImGuiKey_Tab)) {
+        ImGui::NavMoveRequestCancel(); // it gives the name, and goes to no other field
+        entered = true;
+    }
     const bool ended = entered || left;
     if (!after.empty()) {
         ImGui::SameLine(0.0F, style.ItemInnerSpacing.x);
