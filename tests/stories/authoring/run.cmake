@@ -10,6 +10,9 @@ include("${CMAKE_CURRENT_LIST_DIR}/../../offscreen.cmake")
 
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
+# Drawing after a checkpoint is restored leaks in autana (tests/stories/demos/run.cmake).
+file(WRITE "${OUT}/lsan.supp" "leak:render_settle_age\n")
+set(ENV{LSAN_OPTIONS} "suppressions=${OUT}/lsan.supp:print_suppressions=0")
 set(failed "")
 
 # Runs RECIPE with the further arguments' --set NAME=VALUE.

@@ -6,10 +6,12 @@
 // checkout a project names running autana's tools; a new project and a new scene
 // made, and neither written over.
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -498,6 +500,20 @@ saves_keep_their_order(const fs::path& out) {
     return ok;
 }
 
+// A file rewritten at the same size moments later stands by another text.
+bool
+stamps(const fs::path& out) {
+    const fs::path file = out / "stamps" / "a.mtl";
+    put(file, "Kd 0.1");
+    const std::string first = loupe::file_stamp(file);
+    bool ok = check(first != "none" && loupe::file_stamp(file) == first, "a file left alone keeps its stamp");
+    std::this_thread::sleep_for(std::chrono::milliseconds(50)); // within one second
+    put(file, "Kd 0.9");
+    ok &= check(loupe::file_stamp(file) != first, "one written again has another, though its size is the same");
+    ok &= check(loupe::file_stamp(out / "stamps" / "no.mtl") == "none", "one that is not there has none");
+    return ok;
+}
+
 // A folder made is in the scan while empty; a rename keeps the ending and
 // writes over nothing; the trash (Linux's, in a folder of its own) keeps the file.
 bool
@@ -614,6 +630,7 @@ main(int argc, char** argv) {
     ok &= file_edits(out);
     ok &= saves_outlive_their_scene(out);
     ok &= saves_keep_their_order(out);
+    ok &= stamps(out);
     ok &= new_import(out);
     return ok ? 0 : 1;
 }

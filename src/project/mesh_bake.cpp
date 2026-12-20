@@ -216,16 +216,6 @@ all_made(const fs::path& scene, std::string* why) {
     return all;
 }
 
-// `file` as it stands: its size and time, which change with it, as when an
-// older file is copied over a newer.
-std::string
-stands(const fs::path& file) {
-    std::error_code error;
-    const auto size = fs::file_size(file, error);
-    const fs::file_time_type at = fs::last_write_time(file, error);
-    return error ? "none" : std::format("{} {}", size, static_cast<long long>(at.time_since_epoch().count()));
-}
-
 // What makes the meshes: a checkout, and the line it stands by.
 struct Importer {
     fs::path checkout;
@@ -289,7 +279,7 @@ make(const Made& made, const Importer& importer, const fs::path& kept, std::stri
         return std::nullopt;
     }
     const fs::path mesh = making.path() / made.mesh.filename();
-    std::string line = stands(mesh);
+    std::string line = file_stamp(mesh);
     if (!rename_retried(mesh, made.mesh, error)) {
         *why = std::format("cannot write {}: {}", utf8(made.mesh), error.message());
         return std::nullopt;
@@ -305,9 +295,9 @@ follow(const Made& made, const Importer& importer, const fs::path& kept, std::st
        const std::stop_token& stop) {
     std::vector<std::string> now = {importer.line};
     for (const fs::path& input : made.inputs) {
-        now.push_back(stands(input) + " " + told_apart(input));
+        now.push_back(file_stamp(input) + " " + told_apart(input));
     }
-    now.push_back(stands(made.mesh));
+    now.push_back(file_stamp(made.mesh));
     std::error_code error;
     const bool there = fs::is_regular_file(made.mesh, error);
     if (there && read_lines(kept / MADE_FROM) == now) {

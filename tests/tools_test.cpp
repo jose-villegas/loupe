@@ -152,8 +152,8 @@ imports(const fs::path& out, const fs::path& meshes, const std::string& kind) {
     }
     std::string why;
     const std::optional<fs::path> import = loupe::project::create_import(folder / ("shape" + kind), &why);
-    if (!check(import.has_value(), kind + " gets an import: " + why)) {
-        return false;
+    if (!import) {
+        return check(false, kind + " gets an import: " + why);
     }
     bool ok = check(makes(*import, &why) && fs::is_regular_file(folder / "shape.bundle"),
                     kind + "'s mesh is made, beside its import: " + why);
