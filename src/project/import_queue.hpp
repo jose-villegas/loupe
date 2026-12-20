@@ -25,6 +25,17 @@ enum class ImportStage : uint8_t { None, Waiting, Importing, Imported, Failed, R
 // `stage` as a recipe reads it: waiting, importing, imported, failed, refused; empty for None.
 const char* stage_name(ImportStage stage);
 
+// What `source` is made from by `imports`, as the files stand now: the same for
+// files moved together, and other for any that changed, came or went.
+std::string import_stamps(const std::filesystem::path& source, std::vector<std::filesystem::path> imports);
+
+// How a run ended. One with no import got none, and waits for its files to change.
+struct ImportEnd {
+    std::string made_from; // import_stamps() as it began
+    bool no_import = false;
+    std::string why; // why it failed, empty when it did not
+};
+
 class ImportQueue {
   public:
     using Clock = std::chrono::steady_clock;
@@ -48,16 +59,19 @@ class ImportQueue {
                 Clock::time_point now);
     // Asks for `source` whatever it was before.
     void want(const std::filesystem::path& source);
-    // Follows a source renamed in Loupe: it is not a new one.
-    void renamed(const Renamed& renamed);
-    // The next source to import, taken as running until landed(); none while
-    // one is, or until the files have settled.
+    // Follows sources renamed in Loupe: they stand as they did, and are not new
+    // ones. Whether the running one moved, whose run then misses its files.
+    bool renamed(const Renamed& renamed);
+    // The next source to import, taken as running until landed() or put_back();
+    // none while one is, or until the files have settled.
     std::optional<std::filesystem::path> next(Clock::time_point now);
-    // The running one is made by `imports`, from its files as they are now: it
-    // is not run again for a change that leaves them so, such as its own writes.
-    void began(const std::vector<std::filesystem::path>& imports);
-    // The running one is done; `why` says why it failed, empty when it did not.
-    void landed(const std::string& why);
+    // The running one is done. Heard to change meanwhile, it runs again, but not
+    // for a change that leaves its files as they were, such as its own writes;
+    // `assets` as last scanned.
+    void landed(const ImportEnd& end, const std::vector<Asset>& assets);
+    // The running one was stopped before it was done: it is the next again.
+    void put_back();
+    const std::optional<std::filesystem::path>& running() const;
     // Whether one is waiting or running.
     bool busy() const;
     State state(const std::filesystem::path& source) const;
@@ -72,10 +86,12 @@ class ImportQueue {
     bool takes_new_ = false;
     std::set<std::filesystem::path> known_; // the sources of the last scan
     std::set<std::filesystem::path> fresh_; // those that came since and have no import yet
+    std::set<std::filesystem::path> asked_; // those wanted, followed with no `takes_new` too
     std::deque<std::filesystem::path> waiting_;
     std::optional<std::filesystem::path> running_;
     std::map<std::filesystem::path, State> states_;
-    std::map<std::filesystem::path, std::string> made_from_; // the stamps of each one's files when it last ran
+    // import_stamps() of each as it last ran, or as the project opened.
+    std::map<std::filesystem::path, std::string> made_from_;
     Clock::time_point changed_at_;
 };
 

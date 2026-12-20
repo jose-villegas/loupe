@@ -2,10 +2,13 @@
 // its materials and their textures; a taken name numbered, or a set given a
 // folder of its own; a folder copied with all in it; and nothing written over.
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <system_error>
+#include <thread>
 #include <vector>
 
 #include "checks.hpp"
@@ -116,19 +119,81 @@ folders(const fs::path& from, const fs::path& into) {
     return ok;
 }
 
+// An import comes with its source, and a folder dropped beside what names its files is not made twice.
+bool
+together(const fs::path& from, const fs::path& into) {
+    const std::string import = "[source]\npath = 'seat.glb'\n[output]\nname = 'seat'\n";
+    put(into / "seat.glb", "the first seat");
+    put(into / "seat.import.toml", import);
+    put(from / "seat.glb", "another seat");
+    put(from / "seat.import.toml", import + "# another\n");
+    TakenIn taken = take_in({from / "seat.glb", from / "seat.import.toml"}, into);
+    bool ok = check(taken.left.empty() && taken.files.size() == 2
+                        && taken.files[0].parent_path() == taken.files[1].parent_path()
+                        && taken.files[0].parent_path() != into && taken.files[1].filename() == "seat.import.toml"
+                        && holds(into / "seat.glb", "the first seat") && holds(into / "seat.import.toml", import),
+                    "an import stays with its own source: " + said(taken));
+    put(from / "stool.obj", "usemtl oak\n");
+    put(from / "stool.mtl", "newmtl oak\nmap_Kd grain/fine.png\nmap_d ../shared.png\n");
+    put(from / "grain" / "fine.png", "fine");
+    put(from.parent_path() / "shared.png", "shared");
+    taken = take_in({from / "stool.obj", from / "grain", from.parent_path() / "shared.png"}, into);
+    ok &= check(holds(into / "stool.obj", "usemtl oak\n") && holds(into / "grain" / "fine.png", "fine")
+                    && !fs::exists(into / "grain (2)") && !fs::exists(into / "grain_2"),
+                "a folder dropped with the .obj that names its files comes once: " + said(taken));
+    ok &= check(holds(into / "shared.png", "shared"), "one the .obj could not bring is still taken on its own");
+    return ok;
+}
+
+// What of a folder is not copied is said. Links are made only where the system lets this user.
+bool
+left_out(const fs::path& from, const fs::path& into) {
+    put(from / "set" / "one.glb", "one");
+    put(from / "far" / "two.glb", "two");
+    std::error_code error;
+    fs::create_directory_symlink(from / "far", from / "set" / "far", error);
+    if (error) {
+        return true;
+    }
+    const TakenIn taken = take_in({from / "set"}, into);
+    return check(holds(into / "set" / "one.glb", "one") && !fs::exists(into / "set" / "far") && taken.left.size() == 1,
+                 "a link to a folder is not followed, which is said: " + said(taken));
+}
+
+// Whether a folder something is copied in is in `folder`.
+bool
+copying(const fs::path& folder) {
+    std::error_code error;
+    return std::ranges::any_of(fs::directory_iterator(folder, error), [](const fs::directory_entry& entry) {
+        return loupe::utf8(entry.path().filename()).starts_with(loupe::project::MAKING);
+    });
+}
+
 bool
 stopped(const fs::path& from, const fs::path& into) {
     std::stop_source stop;
     stop.request_stop();
     put(from / "late.glb", "late");
-    const TakenIn taken = take_in({from / "late.glb"}, into, stop.get_token());
+    TakenIn taken = take_in({from / "late.glb"}, into, stop.get_token());
     bool ok = check(taken.files.empty() && !fs::exists(into / "late.glb"), "one stopped takes nothing more");
-    ok &=
-        check(std::ranges::none_of(fs::recursive_directory_iterator(into),
-                                   [](const fs::directory_entry& entry) {
-                                       return loupe::utf8(entry.path().filename()).starts_with(loupe::project::MAKING);
-                                   }),
-              "no folder a copy was made in is left");
+    // Stopped once its copy has begun; its size, all zeros, is far more than is copied by then.
+    constexpr std::uintmax_t LARGE = std::uintmax_t{1} << 30U;
+    put(from / "large.glb", "");
+    fs::resize_file(from / "large.glb", LARGE);
+    std::stop_source midway;
+    std::jthread watcher([&into, &midway](const std::stop_token& done) {
+        while (!copying(into) && !done.stop_requested()) {
+            std::this_thread::yield();
+        }
+        midway.request_stop();
+    });
+    taken = take_in({from / "large.glb"}, into, midway.get_token());
+    watcher.request_stop();
+    watcher.join();
+    ok &= check(taken.files.empty() && taken.left.size() == 1 && taken.left[0].ends_with("stopped")
+                    && !fs::exists(into / "large.glb") && !copying(into),
+                "one stopped within a file leaves nothing of it: " + said(taken));
+    fs::remove(from / "large.glb");
     return ok;
 }
 
@@ -145,6 +210,8 @@ main(int argc, char** argv) {
     bool ok = single(*out / "single", into);
     ok &= materials(*out / "materials", into);
     ok &= folders(*out / "folders", into);
+    ok &= together(*out / "together" / "deep", into);
+    ok &= left_out(*out / "left", into);
     ok &= stopped(*out / "stopped", into);
     return ok ? 0 : 1;
 }

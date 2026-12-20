@@ -333,7 +333,9 @@ take_changes(ProjectView& view, ProjectAsk& ask) {
     }
     if (done.renamed) {
         view.selected = project::moved(view.selected, *done.renamed);
-        view.imports.queue.renamed(*done.renamed);
+        if (view.imports.queue.renamed(*done.renamed)) {
+            view.imports.job.cancel(); // its files are elsewhere now: it runs again from there
+        }
         ask.renamed = std::move(done.renamed);
     }
     if (done.any) { // shown at once: the watch hears it a moment later

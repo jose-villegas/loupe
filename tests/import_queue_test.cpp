@@ -54,6 +54,13 @@ struct Run {
         if (next() != source) {
             return false;
         }
+        lands(source, why);
+        return true;
+    }
+
+    // Ends the running `source` as it would, its import made when it has none.
+    void
+    lands(const fs::path& source, const std::string& why = {}) {
         const std::vector<loupe::project::Asset> assets = scanned();
         const auto asset = std::ranges::find(assets, source, &loupe::project::Asset::path);
         std::vector<fs::path> imports = asset == assets.end() ? std::vector<fs::path>{} : asset->imports;
@@ -63,11 +70,10 @@ struct Run {
                 imports.push_back(*made);
             }
         }
-        if (!imports.empty()) {
-            queue.began(imports);
-        }
-        queue.landed(refused + why);
-        return true;
+        queue.landed({.made_from = loupe::project::import_stamps(source, imports),
+                      .no_import = imports.empty(),
+                      .why = refused + why},
+                     scanned());
     }
 
     bool
@@ -139,11 +145,88 @@ changes(const fs::path& root) {
     put(source, std::string(OBJ) + "# mended\n");
     run.hears({source});
     ok &= check(run.next() == source, "its source's does");
-    put(source, std::string(OBJ) + "# mended again\n");
+    const std::string before = loupe::project::import_stamps(source, {root / "kit" / "shape.import.toml"});
+    put(source, std::string(OBJ) + "# and while it ran\n");
     run.hears({source});
-    run.queue.landed("");
+    run.queue.landed({.made_from = before, .no_import = false, .why = {}}, run.scanned());
     ok &= check(run.stands(source, ImportStage::Waiting) && run.runs(source),
                 "one that changes while it runs runs again");
+    put(source, std::string(OBJ) + "# the last\n");
+    run.hears({source});
+    ok &= check(run.next() == source, "once more");
+    run.hears({root / "kit"});
+    run.lands(source);
+    ok &= check(run.stands(source, ImportStage::Imported) && !run.queue.busy(),
+                "but not for what it writes itself while it runs");
+    return ok;
+}
+
+// A texture its materials name outside its folder, and one of a kind Loupe does not show.
+bool
+textures(const fs::path& root) {
+    const fs::path source = root / "models" / "chair.obj";
+    const fs::path oak = root / "textures" / "oak.png";
+    const fs::path pine = root / "models" / "pine.tga";
+    put(source, OBJ);
+    put(root / "models" / "chair.mtl", std::string(MTL) + "map_Kd ../textures/oak.png\nmap_d pine.tga\n");
+    put(oak, "oak");
+    put(pine, "pine");
+    Run run = opened(root, true);
+    run.queue.want(source);
+    bool ok = check(run.runs(source), "an .obj is imported");
+    put(oak, "darker oak");
+    run.hears({oak});
+    ok &= check(run.runs(source), "and again for a texture beside its folder");
+    put(pine, "darker pine");
+    run.hears({pine});
+    ok &= check(run.runs(source), "and for one of another kind");
+    put(root / "textures" / "other.png", "other");
+    run.hears({root / "textures" / "other.png", root / "textures"});
+    ok &= check(!run.next(), "but not for one it does not name");
+    return ok;
+}
+
+// What was imported before the project opened is made again only when it changes.
+bool
+made_before(const fs::path& root) {
+    const fs::path source = root / "models" / "rock.glb";
+    put(source, "rock");
+    put(root / "models" / "rock.import.toml", "[source]\npath = 'rock.glb'\n[output]\nname = 'rock'\n");
+    Run run = opened(root, true);
+    put(root / "models" / "other.txt", "note");
+    run.hears({root / "models", root / "models" / "other.txt"});
+    bool ok = check(!run.next(), "a change beside it leaves it");
+    put(source, "a larger rock");
+    run.hears({source});
+    ok &= check(run.runs(source), "its own does not");
+    Run alone = opened(root, false);
+    put(source, "a rock larger still");
+    alone.hears({source});
+    ok &= check(!alone.next(), "where none are taken on their own, not even that");
+    alone.queue.want(source);
+    ok &= check(alone.runs(source), "until it is asked for");
+    put(source, "the largest rock there is");
+    alone.hears({source});
+    ok &= check(alone.runs(source), "and followed from then on");
+    return ok;
+}
+
+bool
+stopped(const fs::path& root) {
+    const fs::path first = root / "first.glb";
+    Run run = opened(root, true);
+    put(first, "first");
+    put(root / "second.glb", "second");
+    run.hears({first, root / "second.glb"});
+    bool ok = check(run.next() == first, "one runs");
+    run.queue.put_back();
+    ok &= check(run.stands(first, ImportStage::Waiting) && run.runs(first), "stopped, it is the next again");
+    ok &= check(run.next() == root / "second.glb", "then the other");
+    fs::remove(root / "second.glb");
+    run.hears({root / "second.glb"});
+    run.queue.put_back();
+    ok &= check(!run.queue.busy() && run.queue.state(root / "second.glb").stage == ImportStage::None,
+                "one that went while it ran is not run again");
     return ok;
 }
 
@@ -173,7 +256,26 @@ renames(const fs::path& root) {
     fs::rename(from, to);
     run.queue.renamed({.from = from, .to = to});
     run.hears({from, to});
-    return check(!run.next(), "one renamed in Loupe is not a new one");
+    bool ok = check(!run.next(), "one renamed in Loupe is not a new one");
+    const fs::path kit = root / "kit";
+    const fs::path moved = root / "set";
+    for (const char* name : {"1.glb", "2.glb", "bare.obj"}) {
+        put(kit / name, name);
+    }
+    run.hears({kit});
+    ok &= check(run.runs(kit / "1.glb") && run.next() == kit / "2.glb", "some of a folder's are imported");
+    fs::rename(kit, moved);
+    ok &= check(run.queue.renamed({.from = kit, .to = moved}), "the running one is told to have moved");
+    run.queue.put_back();
+    run.hears({kit, moved});
+    ok &= check(run.stands(moved / "1.glb", ImportStage::Imported) && run.runs(moved / "2.glb") && !run.next(),
+                "the rest are where the folder went, and those done are not done again");
+    put(moved / "bare.mtl", MTL);
+    put(moved / "bare.obj", OBJ);
+    run.hears({moved});
+    ok &= check(run.runs(moved / "bare.obj"), "one refused before is taken up there once it can be");
+    ok &= check(!run.queue.renamed({.from = to, .to = from}), "none runs, so none moved");
+    return ok;
 }
 
 } // namespace
@@ -188,5 +290,8 @@ main(int argc, char** argv) {
     ok &= changes(*out / "changes");
     ok &= asked_too_soon(*out / "asked");
     ok &= renames(*out / "renames");
+    ok &= textures(*out / "textures");
+    ok &= made_before(*out / "before");
+    ok &= stopped(*out / "stopped");
     return ok ? 0 : 1;
 }

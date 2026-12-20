@@ -1212,6 +1212,7 @@ class Window {
 
     std::optional<Reopen> reopen_;
     std::string undo_held_; // why the last Undo or Redo waits for a save; empty for none
+    std::filesystem::path outdated_; // the open scene, when a mesh it draws was made since it opened; empty for none
     bool ok_ = true;
 };
 
@@ -1631,20 +1632,25 @@ Window::follow_imports() {
     const std::vector<std::filesystem::path> made =
         window::run_imports(*project_, tool_checkout(), opening_ || packages_.refreshing);
     const std::optional<Options> opened = opened_options();
-    if (made.empty() || !opened || opening_) {
+    if (!opened || opened->scene != outdated_) {
+        outdated_.clear(); // one opened since has the new mesh
+    }
+    if (!opened || opening_) {
         return;
     }
-    const std::vector<std::filesystem::path> drawn = project::scene_imports(opened->scene);
-    const bool draws = std::ranges::any_of(
-        drawn, [&made](const std::filesystem::path& import) { return std::ranges::find(made, import) != made.end(); });
-    if (!draws) {
-        return;
+    if (!made.empty() && outdated_.empty()) {
+        const std::vector<std::filesystem::path> drawn = project::scene_imports(opened->scene);
+        if (std::ranges::find_first_of(drawn, made) != drawn.end()) {
+            outdated_ = opened->scene;
+            if (scene_unsaved()) {
+                log::info(std::format("{} shows its new mesh once it is saved", utf8(outdated_.filename())));
+            }
+        }
     }
-    if (scene_unsaved()) {
-        log::info(std::format("{} shows its new mesh once it is saved", utf8(opened->scene.filename())));
-        return;
+    if (!outdated_.empty() && !scene_unsaved() && !packages_.refreshing) {
+        outdated_.clear();
+        open_scene(*opened);
     }
-    open_scene(*opened);
 }
 
 void
@@ -2190,6 +2196,9 @@ Window::refresh_package(const packages::Copy& copy) {
         reopen_ = Reopen{.options = *source, .checkout = copy.folder};
         close();
     }
+    if (project_ && same_folder(tool_checkout(), copy.folder)) {
+        project_->imports.job.cancel(); // it runs from there too, and starts again after
+    }
     window::start_listing(
         packages_,
         [copy, uses = package_uses(), scratch = scratch_.path() / "packages"](const std::stop_token& stop) {
@@ -2578,6 +2587,9 @@ Window::open_scene(const Options& options) {
             : std::nullopt;
     opening_ = Opening{.options = options, .asked_at = asked_at};
     landed_.reset();
+    if (project_) {
+        window::give_way(*project_, scene);
+    }
     // The checkouts are taken here, so the build reads nothing this thread sets.
     open_job_.start([scene, checkout = tool_checkout(), sample](const std::stop_token& stop) {
         return build_scene(scene, checkout, sample, stop);

@@ -249,6 +249,25 @@ make(const Made& made, const Importer& importer, const fs::path& kept, std::stri
     return line;
 }
 
+// Why `made` is not made unasked: another import in its folder writes the same
+// mesh, which would go over that one's. Empty for none.
+std::string
+contested(const Made& made) {
+    const fs::path& import = made.inputs.front();
+    for (const fs::path& other : imports_in(import.parent_path())) {
+        if (told_apart(other) == told_apart(import)) {
+            continue;
+        }
+        for (const std::string& name : mesh_names(other)) {
+            const fs::path mesh = import.parent_path() / from_utf8(name + std::string(BUNDLE_SUFFIX));
+            if (told_apart(mesh) == told_apart(made.mesh)) {
+                return clash(made, {.name = name, .mesh = mesh, .inputs = {other}});
+            }
+        }
+    }
+    return "";
+}
+
 // What came of one mesh, and whether one is there to draw, made before or now.
 struct Followed {
     bool there = false;
@@ -344,6 +363,10 @@ make_import(const fs::path& import, const fs::path& checkout, const fs::path& fo
         }
         std::error_code error;
         if (!variant.empty() && !fs::is_regular_file(made->mesh, error)) {
+            continue;
+        }
+        if (std::string both = contested(*made); !both.empty()) {
+            all.why = std::move(both);
             continue;
         }
         const Imported one = follow(*made, importer, folder, stop).imported;

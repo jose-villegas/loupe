@@ -18,9 +18,10 @@ struct TakenIn {
 };
 
 // Copies `dropped`, files and folders, into `folder`. An .obj brings the .mtl
-// beside it and the textures that names. A file whose name is taken by another
-// is numbered; one that brings others gets a folder of its own, as they find
-// each other by name. A request on `stop` ends it with what is in place by then.
+// beside it and the textures that names, an import its source. A file whose name
+// is taken by another is numbered; one that brings others gets a folder of its
+// own, as they find each other by name. A request on `stop` ends it, within a
+// file too, with what is in place by then.
 TakenIn take_in(const std::vector<std::filesystem::path>& dropped, const std::filesystem::path& folder,
                 const std::stop_token& stop = {});
 

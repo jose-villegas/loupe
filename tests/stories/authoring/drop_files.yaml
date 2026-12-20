@@ -2,7 +2,7 @@
 # Project panel: shape.obj goes in the folder it is dropped on, with its
 # materials, is shown there and is imported; a file Loupe does not import is taken, its row
 # saying so. A scene draws the mesh, and shows it anew when another program
-# writes its materials. One another program copies into ${FILES} is imported too,
+# writes its materials, once it has no changes to save. One another program copies into ${FILES} is imported too,
 # once its materials have come. A mesh broken since shows that its import failed,
 # and the scene keeps the last one made.
 - name: A project with nothing to draw
@@ -27,6 +27,21 @@
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
   check: [{loupe.imports: ~, eq: ["shape.obj imported"]}]
 - loupe.screenshot: recoloured.png
+- name: Written again while a move is not saved, which the scene keeps
+  loupe.click: //Outliner/shape
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+  check: [{loupe.unsaved: ~, eq: true}]
+- loupe.copy_file: {from: "${OUTSIDE}/shape.mtl", to: "${FILES}/props/shape.mtl"}
+- loupe.wait: {until: [{loupe.imports: ~, eq: ["shape.obj waiting"]}], timeout_s: 60}
+- loupe.wait: {until: [{loupe.imports: ~, eq: ["shape.obj imported"]}], timeout_s: 240}
+  check:
+  - {loupe.unsaved: ~, eq: true}
+  - {loupe.scene_opens: ~, eq: 3}
+- name: Saved, it shows the new mesh
+  loupe.key: ctrl+s
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 4}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
+  check: [{loupe.unsaved: ~, eq: false}]
+- loupe.screenshot: saved.png
 - name: A file Loupe does not import, dropped beside the folders
   loupe.drop_files: {files: ["${OUTSIDE}/model.blend"], to: "//Project/$$0/files"}
 - loupe.wait: {until: [{loupe.imports: ~, match: "model.blend refused"}], timeout_s: 60}
@@ -40,5 +55,5 @@
 - name: The mesh the scene draws, broken
   loupe.copy_file: {from: "${OUTSIDE}/broken.obj", to: "${FILES}/props/shape.obj"}
 - loupe.wait: {until: [{loupe.imports: ~, match: "shape.obj failed"}], timeout_s: 240}
-  check: [{loupe.scene_opens: ~, eq: 3}, {loupe.screen: ~, eq: scene}]
+  check: [{loupe.scene_opens: ~, eq: 4}, {loupe.screen: ~, eq: scene}]
 - loupe.screenshot: failed.png

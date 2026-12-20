@@ -14,17 +14,26 @@ namespace loupe::project {
 // for a number after it; "object" for nothing.
 std::string identifier_from(std::string_view wanted);
 
-// Why autana's importer draws nothing of `source`, or cannot read it; empty
-// when it can. An .obj needs its .mtl beside it and faces that name a material:
-// without either the import fails, or makes a mesh of no triangles.
+// Why autana's importer cannot take `source`, told from the files there: a kind
+// it does not read, or an .obj without its .mtl beside it. Empty when it can.
+std::string import_lacks(const std::filesystem::path& source);
+// import_lacks(), or why an .obj draws nothing: no face of it names a material.
+// Reads the .obj to the first that does, so a large one off the window's thread.
 std::string import_refused(const std::filesystem::path& source);
 // What the .obj `source` is drawn with: the .mtl beside it, and the textures
 // that names, whether or not they are there; none for another source, which
 // holds its own.
 std::vector<std::filesystem::path> materials_of(const std::filesystem::path& source);
-// The new import of `source`, beside it and named after it, numbered when that
-// name is taken. None, with `why` set, when import_refused() says why, or it
-// cannot be written.
+// The imports in `folder`, sorted.
+std::vector<std::filesystem::path> imports_in(const std::filesystem::path& folder);
+// The source `import` names; none for a file that does not parse, or names none.
+std::optional<std::filesystem::path> source_of(const std::filesystem::path& import);
+// The meshes `import` makes, as its file names them: its variants, or its one
+// output; none for a file that does not parse.
+std::vector<std::string> mesh_names(const std::filesystem::path& import);
+// The import of `source` beside it, made when there is none: named after it,
+// numbered when that names another import or a mesh of one. None, with `why`
+// set, when import_refused() says why, or it cannot be written.
 std::optional<std::filesystem::path> create_import(const std::filesystem::path& source, std::string* why);
 
 // The lines of a scene object `name` that draws the mesh of `import`, its first

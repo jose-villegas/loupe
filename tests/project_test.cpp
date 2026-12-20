@@ -633,6 +633,14 @@ new_import(const fs::path& out) {
     const std::optional<fs::path> made = loupe::project::create_import(folder / "old one.obj", &why);
     ok &= check(made && made->filename() == "old_one.import.toml", "an import is made by a name autana takes: " + why);
     put(folder / "old one.GLB", "");
+    ok &= check(made && loupe::project::create_import(folder / "old one.obj", &why) == made,
+                "one that has an import keeps it");
+    const fs::path rocks = folder / "rocks";
+    put(rocks / "rock.import.toml", "[source]\npath = 'rock.glb'\n[output]\nname = 'rock'\n"
+                                    "[[variants]]\nname = 'Rock_small'\n");
+    put(rocks / "rock_small.glb", "");
+    const std::optional<fs::path> apart = loupe::project::create_import(rocks / "rock_small.glb", &why);
+    ok &= check(apart && *apart == rocks / "rock_small_2.import.toml", "a name another import's mesh has is numbered");
     const std::optional<fs::path> second = loupe::project::create_import(folder / "old one.GLB", &why);
     ok &= check(second && second->filename() == "old_one_2.import.toml", "a name taken is numbered: " + why);
     const loupe::project::Project project{.file = {}, .name = "imports", .roots = {folder}, .autana = {}};

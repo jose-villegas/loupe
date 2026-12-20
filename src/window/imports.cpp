@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <utility>
 
@@ -26,18 +27,14 @@ take_copied(ProjectView& view) {
         return;
     }
     rescan(view);
-    std::vector<std::string> lines = taken->left;
     for (const fs::path& file : taken->files) {
         if (project::kind_of(file) != project::AssetKind::Source || project::locked(file)) {
             continue;
         }
         view.imports.queue.want(file);
-        if (std::string why = project::import_refused(file); !why.empty()) {
-            lines.push_back(std::move(why));
-        }
     }
     std::string left;
-    for (const std::string& line : lines) {
+    for (const std::string& line : taken->left) {
         log::warn(line);
         left += (left.empty() ? "" : "\n") + line;
     }
@@ -56,24 +53,42 @@ start_copy(ProjectView& view) {
         return;
     }
     imports.taking.start([drop = std::move(imports.drops.front())](const std::stop_token& stop) {
-        return project::take_in(drop.files, drop.into, stop);
+        project::TakenIn taken = project::take_in(drop.files, drop.into, stop);
+        std::vector<std::string> refused;
+        for (const fs::path& file : taken.files) {
+            if (project::kind_of(file) != project::AssetKind::Source || project::locked(file)) {
+                continue;
+            }
+            if (std::string why = project::import_refused(file); !why.empty()) {
+                refused.push_back(std::move(why));
+            }
+        }
+        std::ranges::move(refused, std::back_inserter(taken.left));
+        return taken;
     });
     imports.drops.pop_front();
 }
 
-// The imports of `source`, a new one when it has none; none, with `why` set, when that cannot be made.
-std::vector<fs::path>
-imports_of(ProjectView& view, const fs::path& source, std::string* why) {
-    const auto asset = std::ranges::find(view.assets, source, &project::Asset::path);
-    if (asset != view.assets.end() && !asset->imports.empty()) {
-        return asset->imports;
+// Makes `source`'s meshes by `imports`, or by a new import when it has none.
+ImportRun
+run_import(const fs::path& source, std::vector<fs::path> imports, const fs::path& checkout,
+           const std::stop_token& stop) {
+    ImportRun run;
+    if (imports.empty()) {
+        const std::optional<fs::path> made = project::create_import(source, &run.end.why);
+        if (made) {
+            imports.push_back(*made);
+        }
     }
-    const std::optional<fs::path> made = project::create_import(source, why);
-    if (!made) {
-        return {};
+    run.end.no_import = imports.empty();
+    run.end.made_from = project::import_stamps(source, imports);
+    for (const fs::path& import : imports) {
+        const project::Imported one = project::make_import(import, checkout, imports_folder(), stop);
+        run.made |= one.made;
+        run.end.why += (run.end.why.empty() || one.why.empty() ? "" : "\n") + one.why;
     }
-    rescan(view); // shown at once: the watch hears it a moment later
-    return {*made};
+    run.imports = std::move(imports);
+    return run;
 }
 
 void
@@ -83,49 +98,59 @@ start_import(ProjectView& view, const fs::path& checkout) {
     if (!source) {
         return;
     }
-    std::string why;
-    imports.running = imports_of(view, *source, &why);
-    if (imports.running.empty()) {
-        log::error(why);
-        imports.queue.landed(why);
-        return;
+    const auto asset = std::ranges::find(view.assets, *source, &project::Asset::path);
+    imports.job.start(
+        [source = *source, checkout, known = asset == view.assets.end() ? std::vector<fs::path>() : asset->imports](
+            const std::stop_token& stop) { return run_import(source, known, checkout, stop); });
+}
+
+// Takes the import that landed: what it made anew.
+std::vector<fs::path>
+take_import(ProjectView& view) {
+    Imports& imports = view.imports;
+    const bool cancelled = imports.job.cancelled();
+    std::optional<ImportRun> run = imports.job.take();
+    if (!run) {
+        return {};
     }
-    imports.queue.began(imports.running);
-    imports.job.start([files = imports.running, checkout, folder = imports_folder()](const std::stop_token& stop) {
-        project::Imported all;
-        for (const fs::path& import : files) {
-            const project::Imported one = project::make_import(import, checkout, folder, stop);
-            all.made |= one.made;
-            all.why += (all.why.empty() || one.why.empty() ? "" : "\n") + one.why;
+    rescan(view); // an import written is shown at once: the watch hears it a moment later
+    if (cancelled) {
+        imports.queue.put_back();
+    } else {
+        imports.queue.landed(run->end, view.assets);
+        if (!run->end.why.empty()) {
+            log::error(run->end.why);
+        } else if (run->made) {
+            log::info(std::format("imported {}", utf8(run->imports.front().filename())));
         }
-        return all;
-    });
+    }
+    return run->made ? std::move(run->imports) : std::vector<fs::path>();
 }
 
 } // namespace
 
 std::vector<fs::path>
 run_imports(ProjectView& view, const fs::path& checkout, bool held) {
-    Imports& imports = view.imports;
     take_copied(view);
     start_copy(view);
-    std::vector<fs::path> made;
-    if (const std::optional<project::Imported> landed = imports.job.take()) {
-        std::vector<fs::path> files = std::exchange(imports.running, {});
-        imports.queue.landed(landed->why);
-        if (!landed->why.empty()) {
-            log::error(landed->why);
-        } else if (landed->made) {
-            log::info(std::format("imported {}", utf8(files.front().filename())));
-        }
-        if (landed->made) {
-            made = std::move(files);
-        }
-    }
-    if (!held && !imports.taking.running()) {
+    std::vector<fs::path> made = take_import(view);
+    if (!held && !view.imports.taking.running()) {
         start_import(view, checkout);
     }
     return made;
+}
+
+void
+give_way(ProjectView& view, const fs::path& scene) {
+    const std::optional<fs::path>& running = view.imports.queue.running();
+    const auto asset = running ? std::ranges::find(view.assets, *running, &project::Asset::path) : view.assets.end();
+    if (asset == view.assets.end()) {
+        return;
+    }
+    const std::vector<fs::path> drawn = project::scene_imports(scene);
+    if (std::ranges::find_first_of(asset->imports, drawn) != asset->imports.end()) {
+        view.imports.job.cancel();
+    }
 }
 
 } // namespace loupe::window

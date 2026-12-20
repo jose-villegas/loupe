@@ -23,18 +23,27 @@ struct Drop {
     std::filesystem::path into;
 };
 
+// What a run of a source came to: the imports it was made by, one of them
+// written for it when it had none, and whether a mesh was made anew.
+struct ImportRun {
+    std::vector<std::filesystem::path> imports;
+    bool made = false;
+    project::ImportEnd end;
+};
+
 // The open project's, stopped with it.
 struct Imports {
     project::ImportQueue queue;
     std::deque<Drop> drops;
     BackgroundJob<project::TakenIn> taking;
-    BackgroundJob<project::Imported> job;
-    std::vector<std::filesystem::path> running; // the imports `job` makes
+    BackgroundJob<ImportRun> job; // the queue's running source; one cancelled runs again
 };
 
 // Takes what landed and starts what is next: a drop's copy, and, unless `held`,
 // an import with `checkout`'s tools. A source without an import gets one first.
 // The imports whose meshes were made anew this tick.
 std::vector<std::filesystem::path> run_imports(ProjectView& view, const std::filesystem::path& checkout, bool held);
+// Puts off the import that runs when `scene` draws its mesh: opening it makes that too.
+void give_way(ProjectView& view, const std::filesystem::path& scene);
 
 } // namespace loupe::window

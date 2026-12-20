@@ -48,9 +48,10 @@ baked lighting keeps its name.
 
 ## What comes in is imported
 
-Any file can be dropped on the window, and is then selected in its folder. An `.obj` brings the `.mtl` beside it and
-the textures that names. Nothing is written over: a file whose name is taken is
-numbered, and an `.obj` whose name is gets a folder of its own. With no row under
+Any file can be dropped on the window, and is then selected in its folder. An
+`.obj` brings the `.mtl` beside it and the textures that names, and an
+`.import.toml` its mesh. Nothing is written over: a file whose name is taken is
+numbered, and one that brings others gets a folder of its own. With no row under
 it, one scene, pack, recording or mesh is opened, not copied.
 
 Once its files have been still for a second, a mesh that came into the project is

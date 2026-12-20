@@ -57,7 +57,7 @@ endfunction()
 # The scene file renders as the viewer renders it: on the pinned checkout's
 # tools in a source build, on the ones found at run time in the downloads.
 parity(scene_toml "${sponza_toml}" "")
-if(NOT LOUPE_PINNED_TOOLS)
+if(NOT LOUPE_PINNED_TOOLS AND NOT LOUPE_CARRIED_PYTHON)
     string(REPLACE "." "\." python_min_regex "${python_min}")
     # With no Python on PATH: refused, saying what is missing and how to get it.
     refused(scene_toml_missing "${sponza_toml}|-o|out.bmp" 1 "Python ${python_min_regex} or newer on PATH" EMPTY_PATH)

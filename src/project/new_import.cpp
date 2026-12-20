@@ -4,12 +4,14 @@
 #include <array>
 #include <format>
 #include <fstream>
+#include <set>
 #include <sstream>
 #include <system_error>
 #include <toml++/toml.hpp>
 
 #include "paths.hpp"
 #include "project/authoring.hpp"
+#include "project/project.hpp"
 #include "project/toml_file.hpp"
 
 namespace fs = std::filesystem;
@@ -102,7 +104,7 @@ identifier_from(std::string_view wanted) {
 }
 
 std::string
-import_refused(const fs::path& source) {
+import_lacks(const fs::path& source) {
     const std::string name = utf8(source.filename());
     const std::string kind = extension(source);
     if (std::ranges::find(IMPORTED, kind) == IMPORTED.end()) {
@@ -116,8 +118,17 @@ import_refused(const fs::path& source) {
     if (!fs::is_regular_file(materials, error)) {
         return std::format("{} needs its materials beside it, in {}", name, utf8(materials.filename()));
     }
-    return names_material(source) ? std::string()
-                                  : std::format("{} has no usemtl line: autana draws only faces with a material", name);
+    return "";
+}
+
+std::string
+import_refused(const fs::path& source) {
+    if (std::string why = import_lacks(source); !why.empty() || extension(source) != ".obj") {
+        return why;
+    }
+    return names_material(source)
+               ? std::string()
+               : std::format("{} has no usemtl line: autana draws only faces with a material", utf8(source.filename()));
 }
 
 std::vector<fs::path>
@@ -137,6 +148,45 @@ materials_of(const fs::path& source) {
     return found;
 }
 
+std::vector<fs::path>
+imports_in(const fs::path& folder) {
+    std::vector<fs::path> found;
+    std::error_code error;
+    for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+        if (kind_of(it->path()) == AssetKind::Import && !hidden(it->path())) {
+            found.push_back(it->path());
+        }
+    }
+    std::ranges::sort(found);
+    return found;
+}
+
+std::optional<fs::path>
+source_of(const fs::path& import) {
+    std::string unread; // the pack tool's to refuse
+    const std::optional<toml::table> table = parse_file(import, &unread);
+    const auto path = table ? (*table)["source"]["path"].value<std::string>() : std::nullopt;
+    return path ? std::optional((import.parent_path() / from_utf8(*path)).lexically_normal()) : std::nullopt;
+}
+
+std::vector<std::string>
+mesh_names(const fs::path& import) {
+    std::string unread;
+    const std::optional<toml::table> table = parse_file(import, &unread);
+    if (!table) {
+        return {};
+    }
+    std::vector<std::string> names;
+    const toml::array* variants = (*table)["variants"].as_array();
+    for (size_t i = 0; variants != nullptr && i < variants->size(); i++) {
+        names.push_back((*variants)[i].at_path("name").value_or(std::string()));
+    }
+    if (names.empty()) {
+        names.push_back((*table)["output"]["name"].value_or(std::string()));
+    }
+    return names;
+}
+
 std::optional<fs::path>
 create_import(const fs::path& source, std::string* why) {
     if (*why = import_refused(source); !why->empty()) {
@@ -144,9 +194,19 @@ create_import(const fs::path& source, std::string* why) {
     }
     const std::string base = identifier_from(utf8(source.stem()));
     const fs::path folder = source.parent_path();
+    std::set<std::string> taken; // in lower case, as Windows tells files apart
+    for (const fs::path& import : imports_in(folder)) {
+        if (source_of(import) == source.lexically_normal()) {
+            return import;
+        }
+        for (const std::string& mesh : mesh_names(import)) {
+            taken.insert(lowered(mesh));
+        }
+    }
     std::string name = base;
     std::error_code error;
-    for (int i = 2; fs::exists(folder / (name + std::string(IMPORT_SUFFIX)), error); i++) {
+    for (int i = 2; taken.contains(lowered(name)) || fs::exists(folder / (name + std::string(IMPORT_SUFFIX)), error);
+         i++) {
         name = std::format("{}_{}", base, i);
     }
     fs::path file = folder / (name + std::string(IMPORT_SUFFIX));
