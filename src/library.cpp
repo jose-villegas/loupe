@@ -2,6 +2,7 @@
 
 #include "pack.hpp"
 #include "paths.hpp"
+#include "project/demos.hpp"
 #include "project/project.hpp"
 
 #include <algorithm>
@@ -93,7 +94,22 @@ sample_for(const Folders& folders, const fs::path& scene, const std::string& com
     }
     std::string name = id;
     std::error_code error;
-    for (const fs::directory_entry& entry : fs::directory_iterator(scene.parent_path(), error)) {
+    // The walk and the empty atrium have the same locked scene id. Never
+    // substitute the firmware's plain Sponza pack when the walk is missing.
+    const auto resolved = fs::weakly_canonical(scene, error);
+    if (error) {
+        return std::nullopt;
+    }
+    if (resolved.parent_path().filename() == project::WALK_FOLDER) {
+        for (const auto& root : {samples_dir(folders), folders.exe_dir / "scenes"}) {
+            ScenePack walk = scene_in(root / project::WALK_FOLDER, name, id);
+            if (fs::is_regular_file(pack_file(walk), error)) {
+                return walk;
+            }
+        }
+        return std::nullopt;
+    }
+    for (const fs::directory_entry& entry : fs::directory_iterator(resolved.parent_path(), error)) {
         if (const std::string file = utf8(entry.path().filename()); file.ends_with(FOLDER_PACK_SUFFIX)) {
             name = file.substr(0, file.size() - FOLDER_PACK_SUFFIX.size());
         }

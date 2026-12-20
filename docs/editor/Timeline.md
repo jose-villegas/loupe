@@ -1,5 +1,20 @@
 # Timelines
 
+To try both panels, choose **Open demo project** on the start panel, open
+the copy, then click **Capybara in Sponza** in the Viewport. Editing
+requires [Python](../render/Render-a-Scene.md).
+
+1. In **Timeline**, click **capybara.position** and set **Time** to `3`.
+   The capybara is halfway across the atrium. The **capybara.clip** row
+   shows where it switches from idle to walking and back.
+2. Open **Curves** beside Timeline and set **Key** to `2` (the third key).
+   Change the middle **Value** field, Y, from `0` to `25` to lift the capybara.
+3. Scrub the ruler to see the change. Press **Ctrl+Z** to undo or **Ctrl+S**
+   to save it in the project's `capybara_sponza/stroll.keys.toml`.
+
+The regular Sponza and Bistro demos use camera paths. Their camera keys
+open in the Inspector, and the Timeline and Curves tabs stay hidden.
+
 A director whose `.keys.toml` is in track form (a `[[tracks]]` list) opens in
 the Timeline, docked under the Viewport across the window's width, Curves a
 tab beside it. Each track

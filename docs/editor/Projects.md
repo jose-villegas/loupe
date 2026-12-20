@@ -13,10 +13,15 @@ tour selected](../shots/project.png)
 
 ## The demo project
 
-autana's demo scenes come with Loupe, to open, edit and save. On the start
+Loupe comes with **Sponza**, **Bistro** and **Capybara in Sponza**. On the start
 panel, **Open demo project** copies them to a folder you pick
 ([Demo project](../reference/windows/Demo-Project.md)) and opens that as a
 project. It names no `autana`, so Loupe's own tools build it.
+
+Choose a scene in the Viewport. **Capybara in Sponza** opens with an
+editable six-second walk. [Try Timeline and Curves](Timeline.md) to
+change its motion. In the Project panel the walk is `capybara_sponza/sponza.scene.toml`;
+the atrium by itself is `sponza/sponza.scene.toml`.
 
 | Doing | Takes |
 |---|---|

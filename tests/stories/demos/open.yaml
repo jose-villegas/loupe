@@ -11,6 +11,7 @@
   check: [{loupe.refusal: ~, eq: ""}, {loupe.ready_made: ~, eq: true}]
 - name: ${OBJECT} selected
   loupe.click: //Outliner/${OBJECT}
+- loupe.click: "//Frame debugger"
 - loupe.keep: {OPENED: drawn}
 - name: Played
   loupe.click: "//Frame debugger/###play"

@@ -6,10 +6,10 @@
 # folder of its own in OUT:
 #
 #   copy.yaml, open.yaml  a copy made, then each demo opened, played and closed:
-#                 every file stays as git holds it in AUTANA, and DEMOS_TEST --edited finds none edited
+#                 the two pinned scenes keep git's bytes, and DEMOS_TEST --edited finds none edited
 #   play.yaml     the copy made and each demo opened and played on a bare PATH
 #                 (bare_path()); only where the pack tool is found at run time (not PINNED)
-#   bistro.yaml, capybara.yaml  a copy edited, saved and opened again: a camera's key, an object's place
+#   bistro.yaml, capybara.yaml  a copy edited, saved and opened again: camera and position keys
 #   refreshed.yaml, edited.yaml  a copy from older demos: refreshed; left alone once edited, a fresh one put beside it
 #   older.yaml    a project whose scene has a setting this autana does not know
 #   no_python.yaml  a copy with one scene edited, on a bare PATH; only when not PINNED
@@ -21,13 +21,17 @@ include("${CMAKE_CURRENT_LIST_DIR}/../../offscreen.cmake")
 # The folder name a person is offered: a space in it is part of the test.
 set(NAME "Autana demos")
 set(DEMO launcher/demo)
-set(WATER ${DEMO}/water/water.scene.toml)
+set(SPONZA ${DEMO}/sponza/sponza.scene.toml)
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
 set(samples "${OUT}/bin/${SAMPLES}")
-file(GLOB scenes "${AUTANA}/${DEMO}/*/*.scene.toml")
-execute_process(COMMAND "${PYTHON}" "${AUTANA}/launcher/tools/r3d/build_pack.py" -o "${samples}" ${scenes}
+execute_process(COMMAND "${PYTHON}" "${AUTANA}/launcher/tools/r3d/build_pack.py" -o "${samples}"
+                        "${AUTANA}/${SPONZA}" "${AUTANA}/${DEMO}/bistro/bistro.scene.toml"
                 COMMAND_ERROR_IS_FATAL ANY)
+block()
+    set(OUT "${samples}/capybara_sponza")
+    include("${CMAKE_CURRENT_LIST_DIR}/../../../cmake/walk_pack.cmake")
+endblock()
 file(COPY "${CARRIED}/" DESTINATION "${OUT}/bin/${PACKAGES}")
 file(COPY "${STORYBOARD}" DESTINATION "${OUT}/bin")
 get_filename_component(storyboard "${STORYBOARD}" NAME)
@@ -68,11 +72,11 @@ function(edit folder file text)
     file(APPEND "${folder}/${file}" "${text}")
 endfunction()
 
-# Makes the copy FOLDER one of older demos: its WATER and that file's line in the list differ.
+# Make the copy look older by changing Sponza and its line in the list.
 function(age folder)
-    file(SHA256 "${folder}/${WATER}" now)
-    file(WRITE "${folder}/${WATER}" "# an older water\n")
-    file(SHA256 "${folder}/${WATER}" then)
+    file(SHA256 "${folder}/${SPONZA}" now)
+    file(WRITE "${folder}/${SPONZA}" "# older\n")
+    file(SHA256 "${folder}/${SPONZA}" then)
     file(READ "${folder}/.loupe-demos" list)
     string(REPLACE "${now}" "${then}" list "${list}")
     file(WRITE "${folder}/.loupe-demos" "${list}")
@@ -81,18 +85,23 @@ endfunction()
 # A copy made and every demo looked at: it holds git's own bytes after.
 set(untouched "${OUT}/untouched/${NAME}")
 story(copy.yaml copy "FOLDER=${untouched}" "NAME=${NAME}")
+file(GLOB scenes "${untouched}/${DEMO}/*/*.scene.toml")
+list(LENGTH scenes count)
+if(NOT count EQUAL 3)
+    message(FATAL_ERROR "expected three demos, got ${scenes}")
+endif()
 foreach(scene IN LISTS scenes)
     file(STRINGS "${scene}" objects REGEX "^name = ")
     list(GET objects 0 object)
     string(REGEX REPLACE "^name = \"([^\"]*)\".*" "\\1" object "${object}")
-    file(RELATIVE_PATH scene "${AUTANA}/${DEMO}" "${scene}")
-    get_filename_component(name "${scene}" NAME_WE)
+    file(RELATIVE_PATH scene "${untouched}/${DEMO}" "${scene}")
+    get_filename_component(name "${scene}" DIRECTORY)
     story(open.yaml "open-${name}" "PROJECT=${untouched}/loupe.project.toml" "SCENE=${scene}" "OBJECT=${object}")
 endforeach()
 edited("${untouched}" "")
-execute_process(COMMAND "${GIT}" -C "${AUTANA}" ls-tree -r --format=%\(objectname\) HEAD ${DEMO}
+execute_process(COMMAND "${GIT}" -C "${AUTANA}" ls-tree -r --format=%\(objectname\) HEAD ${DEMO}/sponza ${DEMO}/bistro
                 OUTPUT_VARIABLE blobs COMMAND_ERROR_IS_FATAL ANY)
-execute_process(COMMAND "${GIT}" -C "${AUTANA}" ls-tree -r --name-only HEAD ${DEMO} OUTPUT_VARIABLE files
+execute_process(COMMAND "${GIT}" -C "${AUTANA}" ls-tree -r --name-only HEAD ${DEMO}/sponza ${DEMO}/bistro OUTPUT_VARIABLE files
                 COMMAND_ERROR_IS_FATAL ANY)
 # Whole paths: inside a repository git takes relative ones from its top.
 string(REGEX REPLACE "([^\n]+)" "${untouched}/\\1" files "${files}")
@@ -107,18 +116,25 @@ endif()
 set(worked "${OUT}/worked/${NAME}")
 story(bistro.yaml bistro "FOLDER=${worked}" "NAME=${NAME}")
 edited("${worked}" "${DEMO}/bistro/street.keys.toml")
-story(capybara.yaml capybara "PROJECT=${worked}/loupe.project.toml" "EDITED_X=0.5")
-edited("${worked}" "${DEMO}/bistro/street.keys.toml\n${DEMO}/capybara/capybara.scene.toml")
-file(STRINGS "${worked}/${DEMO}/capybara/capybara.scene.toml" moved REGEX "^position = \\[ *0\\.5,")
-if(NOT moved)
-    message(FATAL_ERROR "${worked}'s capybara was not saved where it was moved")
-endif()
+story(capybara.yaml capybara "PROJECT=${worked}/loupe.project.toml")
+edited("${worked}" "${DEMO}/bistro/street.keys.toml\n${DEMO}/capybara_sponza/stroll.keys.toml")
 
 # Copies of older demos, with and without an edit.
 file(COPY "${untouched}" DESTINATION "${OUT}/refreshed")
 age("${OUT}/refreshed/${NAME}")
-story(refreshed.yaml refreshed "PROJECT=${OUT}/refreshed/${NAME}/loupe.project.toml" "SCENE=water/water.scene.toml")
+story(refreshed.yaml refreshed "PROJECT=${OUT}/refreshed/${NAME}/loupe.project.toml" "SCENE=sponza/sponza.scene.toml")
 edited("${OUT}/refreshed/${NAME}" "")
+
+# A recent scene from the old collection disappears during a clean refresh.
+set(retired "${OUT}/retired/${NAME}")
+file(COPY "${untouched}" DESTINATION "${OUT}/retired")
+set(old "${DEMO}/water/water.scene.toml")
+file(MAKE_DIRECTORY "${retired}/${DEMO}/water")
+file(WRITE "${retired}/${old}" "# retired\n")
+file(SHA256 "${retired}/${old}" digest)
+file(APPEND "${retired}/.loupe-demos" "${digest}  ${old}\n")
+story(retired.yaml retired "FILE=${retired}/${old}")
+edited("${retired}" "")
 
 set(mine "${OUT}/edited/${NAME}")
 file(COPY "${untouched}" DESTINATION "${OUT}/edited")
@@ -139,15 +155,15 @@ story(older.yaml older "PROJECT=${OUT}/older/loupe.project.toml" "SCENE=water/wa
 if(NOT PINNED)
     set(no_python "${OUT}/no-python/${NAME}")
     file(COPY "${untouched}" DESTINATION "${OUT}/no-python")
-    edit("${no_python}" ${WATER} "# mine\n")
+    edit("${no_python}" ${SPONZA} "# mine\n")
     bare_path("${OUT}/path")
     set(bare "${OUT}/bare/${NAME}")
     story(copy.yaml bare "FOLDER=${bare}" "NAME=${NAME}")
     foreach(scene IN LISTS scenes)
-        file(RELATIVE_PATH scene "${AUTANA}/${DEMO}" "${scene}")
-        get_filename_component(name "${scene}" NAME_WE)
+        file(RELATIVE_PATH scene "${untouched}/${DEMO}" "${scene}")
+        get_filename_component(name "${scene}" DIRECTORY)
         story(play.yaml "bare-${name}" "PROJECT=${bare}/loupe.project.toml" "SCENE=${scene}")
     endforeach()
-    story(no_python.yaml no_python "PROJECT=${no_python}/loupe.project.toml" "SCENE=water/water.scene.toml"
+    story(no_python.yaml no_python "PROJECT=${no_python}/loupe.project.toml" "SCENE=sponza/sponza.scene.toml"
           "OTHER=bistro/bistro.scene.toml")
 endif()

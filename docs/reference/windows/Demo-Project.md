@@ -16,4 +16,8 @@ Where a copy of autana's demo scenes goes, and what makes it. The start panel's
 
 A folder holding other files is refused, with the reason, and left as it is.
 
+After opening the project, choose **Capybara in Sponza** in the Viewport
+to [edit the walk in Timeline and Curves](../../editor/Timeline.md), or
+choose **Sponza** or **Bistro** to explore the camera paths.
+
 See also: [The demo project](../../editor/Projects.md#the-demo-project).

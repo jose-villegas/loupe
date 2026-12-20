@@ -59,5 +59,7 @@ void draw_demo_dialog(DemoProject& demos);
 // it, or what refused its refresh; nothing for one that is. True when Open a
 // fresh copy was pressed.
 bool draw_demo_notice(const project::DemosOpened& opened);
+// The three scene shortcuts in an open demo project, before choosing a scene.
+std::optional<std::filesystem::path> draw_demo_scenes(const std::filesystem::path& root);
 
 } // namespace loupe::window

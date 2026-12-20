@@ -33,7 +33,8 @@ namespace {
 constexpr const char TEST[] = "demos_test";
 constexpr loupe::test::Checks check{TEST};
 const fs::path DEMOS = fs::path("launcher") / "demo";
-const fs::path WATER = DEMOS / "water" / "water.scene.toml";
+const fs::path SPONZA = DEMOS / "sponza" / "sponza.scene.toml";
+const fs::path WALK = DEMOS / "capybara_sponza" / "sponza.scene.toml";
 const fs::path BISTRO = DEMOS / "bistro" / "street.keys.toml";
 
 // The copy in `folder`'s edited files; one nothing lists for a folder that is no copy.
@@ -54,13 +55,13 @@ copied(const fs::path& folder) {
 }
 
 // Makes the copy in `folder` the unedited copy of an older autana, whose
-// WATER read differently: the file and its line in the list.
+// Sponza read differently: the file and its line in the list.
 void
 age(const fs::path& folder) {
-    const std::string now = loupe::update::sha256_file(folder / WATER);
-    write_file(folder / WATER, "# an older water\n");
+    const std::string now = loupe::update::sha256_file(folder / SPONZA);
+    write_file(folder / SPONZA, "# older\n");
     std::string list = read_file(folder / project::DEMOS_FILE);
-    list.replace(list.find(now), now.size(), loupe::update::sha256_file(folder / WATER));
+    list.replace(list.find(now), now.size(), loupe::update::sha256_file(folder / SPONZA));
     write_file(folder / project::DEMOS_FILE, list);
 }
 
@@ -75,7 +76,7 @@ beside(const fs::path& folder) {
 // open file in it on Windows; elsewhere, a parent that takes no change.
 class Held {
   public:
-    explicit Held(const fs::path& folder) : parent_(folder.parent_path()), open_(folder / WATER) {
+    explicit Held(const fs::path& folder) : parent_(folder.parent_path()), open_(folder / SPONZA) {
 #if !defined(_WIN32)
         fs::permissions(parent_, fs::perms::owner_write, fs::perm_options::remove);
 #endif
@@ -108,30 +109,36 @@ copies(const fs::path& out) {
                 "its project names its own demos and no autana: " + why);
     // The archive's files, as git keeps them: no line end made the system's.
     const fs::path from = loupe::packages::cached(loupe::packages::bundled_demos());
-    size_t files = 0;
+    size_t files = 0, scenes = 0;
     bool same = true;
     for (const fs::directory_entry& entry : fs::recursive_directory_iterator(from / DEMOS)) {
         if (entry.is_regular_file()) {
             files++;
+            if (entry.path().filename().string().ends_with(".scene.toml")) {
+                ++scenes;
+            }
             same &= read_file(entry.path()) == read_file(folder / entry.path().lexically_relative(from));
         }
     }
     ok &= check(files > 0 && same, "every demo file byte for byte");
-    ok &= check(read_file(folder / WATER).find('\r') == std::string::npos, "a text file's lines end in LF");
-    ok &= check(project::as_shipped(folder / WATER), "its scenes are as shipped");
-    ok &= check(project::demos_around(folder / WATER) == folder && project::demos_around(out / "x").empty(),
+    ok &= check(read_file(folder / WALK).find('\r') == std::string::npos, "a text file's lines end in LF");
+    ok &= check(scenes == 3 && project::as_shipped(folder / SPONZA) && project::as_shipped(folder / WALK)
+                    && project::as_shipped(folder / DEMOS / "bistro" / "bistro.scene.toml"),
+                "three shipped scenes");
+    ok &= check(project::demos_around(folder / SPONZA) == folder && project::demos_around(out / "x").empty(),
                 "a file's copy found from under it, none outside");
     ok &= check(project::free_folder(folder) == folder.parent_path() / "Autana demos (2)", "a free folder beside it");
 
-    write_file(folder / WATER, read_file(folder / WATER) + "# mine\n");
+    write_file(folder / SPONZA, read_file(folder / SPONZA) + "# mine\n");
+    ok &= check(!project::as_shipped(folder / WALK), "a change in the shared atrium invalidates the walk pack");
+    ok &= check(project::as_shipped(folder / DEMOS / "bistro" / "bistro.scene.toml"), "another still is");
     fs::remove(folder / BISTRO);
     write_file(folder / DEMOS / "mine.txt", "mine\n");
     ok &= check(edited(folder)
                     == std::vector<std::string>{"launcher/demo/bistro/street.keys.toml", "launcher/demo/mine.txt",
-                                                "launcher/demo/water/water.scene.toml"},
+                                                "launcher/demo/sponza/sponza.scene.toml"},
                 "a removed, an added and a changed file are its edits");
-    ok &= check(!project::as_shipped(folder / WATER), "the changed scene is not as shipped");
-    ok &= check(project::as_shipped(folder / DEMOS / "sponza" / "sponza.scene.toml"), "another still is");
+    ok &= check(!project::as_shipped(folder / SPONZA), "the changed scene is not as shipped");
 
     write_file(out / "a file", "");
     ok &= check(!project::copy_demos(out / "a file", &why) && fs::is_regular_file(out / "a file"),
@@ -152,7 +159,7 @@ bool
 refreshes(const fs::path& out) {
     const fs::path folder = out / "refresh" / project::DEMOS_NAME;
     bool ok = copied(folder);
-    const std::string water = read_file(folder / WATER);
+    const std::string original = read_file(folder / SPONZA);
     ok &= check(project::refresh_demos(folder).refresh == project::DemoRefresh::Current, "a current copy stays");
 
     age(folder);
@@ -162,11 +169,11 @@ refreshes(const fs::path& out) {
         const project::DemosOpened opened = project::refresh_demos(folder);
         ok &= check(opened.refresh == project::DemoRefresh::Failed && !opened.why.empty(),
                     "a held copy is not refreshed: " + opened.why);
-        ok &= check(edited(folder).empty() && read_file(folder / WATER) == "# an older water\n" && beside(folder) == 0,
+        ok &= check(edited(folder).empty() && read_file(folder / SPONZA) == "# older\n" && beside(folder) == 0,
                     "it is whole, as it was, with nothing left beside it");
     }
     ok &= check(project::refresh_demos(folder).refresh == project::DemoRefresh::Refreshed, "let go, it is refreshed");
-    ok &= check(edited(folder).empty() && read_file(folder / WATER) == water && beside(folder) == 0,
+    ok &= check(edited(folder).empty() && read_file(folder / SPONZA) == original && beside(folder) == 0,
                 "to this Loupe's demos, the old ones gone");
 
     age(folder);
@@ -176,8 +183,7 @@ refreshes(const fs::path& out) {
     ok &= check(opened.refresh == project::DemoRefresh::Edited
                     && opened.edited == std::vector<std::string>{"launcher/demo/bistro/street.keys.toml"},
                 "an edited copy is not refreshed, its edited file named");
-    ok &= check(read_file(folder / BISTRO) == mine && read_file(folder / WATER) == "# an older water\n"
-                    && beside(folder) == 0,
+    ok &= check(read_file(folder / BISTRO) == mine && read_file(folder / SPONZA) == "# older\n" && beside(folder) == 0,
                 "every file of it as it was");
 
     const std::stop_source stop;
