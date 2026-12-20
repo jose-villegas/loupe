@@ -24,8 +24,8 @@ when it has none. Say who made the mesh in that import's `credit`. An `.obj`
 needs its `.mtl` beside it, and faces that name a material. The import runs on
 [Python](../../start/Download.md) with `numpy`, `scipy` and `pillow`.
 
-An import with `[[variants]]` is drawn as its first. The demo project draws only
-the meshes it came with: add your own to a project of your own. An object with
+An import with `[[variants]]` is drawn as its first. The demo project's
+scenes take no more meshes: add them to a project of your own. An object with
 `bake = true` is neither copied nor renamed, as its baked lighting goes by its name.
 
 An object's name is letters, digits and `_`, at most 31, not starting with a

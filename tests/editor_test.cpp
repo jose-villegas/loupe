@@ -328,6 +328,11 @@ the_open_scene_holds_the_menus() {
     ok &= check(held(FileTask::Rename, "/p/config", rooted) && held(FileTask::Delete, "/p/more", rooted)
                     && !held(FileTask::Delete, "/p/levels", rooted) && !held(FileTask::NewScene, "/p/config", rooted),
                 "a folder the project's file or another root is in stays");
+#if defined(_WIN32)
+    ok &=
+        check(held(FileTask::Delete, "/P/Levels/FIRST.scene.toml", saved) && held(FileTask::Rename, "/p/LEVELS", moved),
+              "nor does the case it was typed in let go of it");
+#endif
     return ok;
 }
 

@@ -842,24 +842,26 @@ draw_inspector_panel(window::ProjectView* view, window::Editor* editor, const wi
     return open;
 }
 
-// The import a dropped `mesh` is drawn from: itself, its source's first among
-// `assets`, or a new one; none, with `why` set, when none can be made.
+// The import a `mesh` dropped on `scene` is drawn from: itself, its source's
+// first among `assets`, or a new one; none, with `why` set, when none can be made.
 std::optional<std::filesystem::path>
-import_of(const std::filesystem::path& mesh, const std::vector<project::Asset>& assets, std::string* why) {
-    std::filesystem::path import;
-    const auto source = std::ranges::find(assets, mesh, &project::Asset::path);
-    if (project::kind_of(mesh) == project::AssetKind::Import) {
-        import = mesh;
-    } else if (source != assets.end() && !source->imports.empty()) {
-        import = source->imports.front();
-    }
-    // Its pack tool takes every mesh from the list autana made of them.
-    if (!project::demos_around(mesh).empty() && (import.empty() || project::added_to_demos(import))) {
-        *why = std::format("the demo project draws only the meshes it came with: add {} to a project of your own",
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the mesh, then the scene it goes in.
+import_of(const std::filesystem::path& mesh, const std::filesystem::path& scene,
+          const std::vector<project::Asset>& assets, std::string* why) {
+    // Their pack tool takes every mesh from the list autana made, which has what their own scenes draw, as they draw it.
+    if (!project::demos_around(mesh).empty() || !project::demos_around(scene).empty()) {
+        *why = std::format("the demo project's scenes take no more meshes: add {} to a project of your own",
                            utf8(mesh.filename()));
         return std::nullopt;
     }
-    return import.empty() ? project::create_import(mesh, why) : std::optional(import);
+    if (project::kind_of(mesh) == project::AssetKind::Import) {
+        return mesh;
+    }
+    const auto source = std::ranges::find(assets, mesh, &project::Asset::path);
+    if (source != assets.end() && !source->imports.empty()) {
+        return source->imports.front();
+    }
+    return project::create_import(mesh, why);
 }
 
 // A scene file and its text.
@@ -868,9 +870,9 @@ struct SceneText {
     std::string text;
 };
 
-// `scene`'s text with `ask` made, in a project of `assets`; none, with `why` set, when it is refused.
+// `scene`'s text with `ask` made, a mesh added drawn from `import`; none, with `why` set, when it is refused.
 std::optional<std::string>
-changed_scene(const SceneText& scene, const window::ObjectAsk& ask, const std::vector<project::Asset>& assets,
+changed_scene(const SceneText& scene, const window::ObjectAsk& ask, const std::filesystem::path& import,
               std::string* why) {
     const std::string& text = scene.text;
     const auto added = [&](std::string_view wanted, const std::vector<std::string>& component) {
@@ -888,12 +890,8 @@ changed_scene(const SceneText& scene, const window::ObjectAsk& ask, const std::v
         case window::ObjectTask::Delete: return editor::without_object(text, ask.object, why);
         case window::ObjectTask::AddMesh: break;
     }
-    const std::optional<std::filesystem::path> import = import_of(ask.mesh, assets, why);
-    if (!import) {
-        return std::nullopt;
-    }
     const std::string name = editor::free_object_name(text, utf8(ask.mesh.stem().stem()));
-    return editor::with_object(text, project::mesh_object(name, *import, scene.file.parent_path()), why);
+    return editor::with_object(text, project::mesh_object(name, import, scene.file.parent_path()), why);
 }
 
 // Whether `refused` is about `file`, empty for none: a refusal begins with the file it names.
@@ -1090,6 +1088,8 @@ class Window {
     // The project's undo and redo, from the Edit menu or Ctrl+Z, Ctrl+Y and
     // Ctrl+Shift+Z, with a scene open or none; not while a drag is under way.
     void undo_redo(const window::EditMenu& menu);
+    // Takes back why the last Undo or Redo waited for a save, once there is nothing to save.
+    void let_undo_go();
     // Pushes `edit` on the project's history; then, as for an undo or redo,
     // follows a checkout it changed.
     void push_edit(std::unique_ptr<editor::Edit> edit);
@@ -1194,6 +1194,7 @@ class Window {
     };
 
     std::optional<Reopen> reopen_;
+    std::string undo_held_; // why the last Undo or Redo waits for a save; empty for none
     bool ok_ = true;
 };
 
@@ -1498,13 +1499,23 @@ Window::change_object(const window::ObjectAsk& ask, const Options& opened) {
     if (outliner_.why = timeline_naming(project_->work.docs.timelines, ask); !outliner_.why.empty()) {
         return;
     }
+    std::optional<std::filesystem::path> import = std::filesystem::path();
+    if (ask.task == window::ObjectTask::AddMesh) {
+        import = import_of(ask.mesh, opened.scene, project_->assets, &outliner_.why);
+    }
+    // Tried first: a change refused saves nothing.
+    if (!import
+        || !changed_scene({.file = opened.scene, .text = read_text(opened.scene)}, ask, *import, &outliner_.why)) {
+        log::error(outliner_.why);
+        return;
+    }
     // The file is changed as it stands: moves not saved yet are saved into it first.
     if (!save_moves() || !project_) {
         return;
     }
     const std::string before = read_text(opened.scene);
     std::optional<std::string> after =
-        changed_scene({.file = opened.scene, .text = before}, ask, project_->assets, &outliner_.why);
+        changed_scene({.file = opened.scene, .text = before}, ask, *import, &outliner_.why);
     if (!after || !editor::write_text(opened.scene, *after, &outliner_.why)) {
         log::error(outliner_.why);
         return;
@@ -1876,7 +1887,19 @@ Window::send_board(const std::string& line) {
 }
 
 void
+Window::let_undo_go() {
+    if (undo_held_.empty() || scene_unsaved()) {
+        return;
+    }
+    if (outliner_.why == undo_held_) {
+        outliner_.why.clear();
+    }
+    undo_held_.clear();
+}
+
+void
 Window::undo_redo(const window::EditMenu& menu) {
+    let_undo_go();
     if (!project_) {
         return;
     }
@@ -1887,6 +1910,7 @@ Window::undo_redo(const window::EditMenu& menu) {
     const editor::EditStack& edits = project_->work.edits;
     const std::filesystem::path file = menu.undo ? edits.undo_file() : edits.redo_file();
     if (std::string held = window::step_refused(project_->work.docs, file, open_scene_file()); !held.empty()) {
+        undo_held_ = held;
         outliner_.why = std::move(held);
         return;
     }
@@ -2189,8 +2213,8 @@ Window::view_asked() {
         const window::Reserved reserved = attach_.reserving.get();
         ready_s_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - attach_.reserving_since).count();
         log::info(std::format("readied {} in {:.3f} s", reserved.board, *ready_s_));
-        if (shown_ || source_ || empty_) {
-            // A scene or a source opened while the live view was readied: it stays.
+        if (shown_ || source_ || empty_ || opening_ || demos_.job.running()) {
+            // A scene or a source opened while the live view was readied, or on its way: it stays.
             return;
         }
         if (reserved.packs.empty()) {

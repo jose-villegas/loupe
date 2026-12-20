@@ -57,16 +57,21 @@ trash_folder() {
 }
 #endif
 
-// Whether `to` is `path` itself under a name that changes only its case, as
-// Windows takes it. A link is another file than the one it leads to.
+// Whether something else than `path` has the name `to`, in the same folder. Where
+// case tells no files apart, `path` itself is there under any spelling of its
+// name, though its folder lists one alone. A link that leads nowhere is there too.
 bool
-same_but_case([[maybe_unused]] const fs::path& path, [[maybe_unused]] const fs::path& to) {
-#ifdef _WIN32
+taken(const fs::path& path, const fs::path& to) {
     std::error_code error;
-    return !fs::is_symlink(path, error) && !fs::is_symlink(to, error) && fs::equivalent(path, to, error);
-#else
-    return false;
-#endif
+    if (!fs::exists(fs::symlink_status(to, error))) {
+        return false;
+    }
+    for (fs::directory_iterator it(to.parent_path(), error), end; !error && it != end; it.increment(error)) {
+        if (it->path().filename() == to.filename()) {
+            return true;
+        }
+    }
+    return error || !fs::equivalent(path, to, error);
 }
 
 } // namespace
@@ -115,8 +120,7 @@ rename_in_place(const fs::path& path, const std::string& name, std::string* why)
     if (to == path) {
         return path;
     }
-    // Asked of the name, as a link that leads nowhere is there too.
-    if (fs::exists(fs::symlink_status(to, error)) && !same_but_case(path, to)) {
+    if (taken(path, to)) {
         *why = std::format("{} is there already", utf8(to.filename()));
         return std::nullopt;
     }

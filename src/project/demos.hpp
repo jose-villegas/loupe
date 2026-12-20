@@ -64,8 +64,6 @@ DemosOpened refresh_demos(const std::filesystem::path& folder, const std::stop_t
 
 // The copy `file` lies in, the nearest folder above it holding DEMOS_FILE; empty when it is in none.
 std::filesystem::path demos_around(const std::filesystem::path& file);
-// Whether `file` lies in a copy of the demos and did not come with it.
-bool added_to_demos(const std::filesystem::path& file);
 // `folder`, or the first of "FOLDER (2)", "FOLDER (3)"... where nothing is.
 std::filesystem::path free_folder(const std::filesystem::path& folder);
 // Whether `scene`, a demo's .scene.toml, is as this Loupe carries it: its

@@ -84,7 +84,7 @@ bool hidden(const std::filesystem::path& path);
 bool contains(const Project& project, const std::filesystem::path& file);
 // `file` as autana finds it, through any link to it or to a folder it is in.
 std::filesystem::path resolved(const std::filesystem::path& file);
-// Whether `file` is `target`, or under it.
+// Whether `file` is `target`, or under it, by their names: on Windows whatever their case.
 bool within(const std::filesystem::path& target, const std::filesystem::path& file);
 
 // Where a file or a folder went by a rename.

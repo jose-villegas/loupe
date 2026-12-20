@@ -102,10 +102,6 @@ copies(const fs::path& out) {
     const fs::path folder = out / "copies" / project::DEMOS_NAME;
     bool ok = check(copied(folder), "the demos copied into a new folder");
     ok &= check(edited(folder).empty() && beside(folder) == 0, "as listed, with nothing left beside it");
-    ok &=
-        check(!project::added_to_demos(folder / SPONZA) && project::added_to_demos(folder / DEMOS / "mine.import.toml")
-                  && !project::added_to_demos(out / "mine.import.toml"),
-              "a file put in it since is told from its own");
 
     std::string why;
     const std::optional<project::Project> read = project::read_project(folder / project::PROJECT_FILE, &why);

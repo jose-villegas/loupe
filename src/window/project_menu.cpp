@@ -172,14 +172,18 @@ held_by_open(FileTask task, const fs::path& target, const OpenScene& open) {
     if (task == FileTask::NewScene) {
         return open.busy;
     }
-    // scene_edit.py gives real paths; the panel's are as its roots are spelled.
-    const fs::path real = project::resolved(target);
-    const auto holds = [&real](const fs::path& file) {
-        return !file.empty() && project::within(real, project::resolved(file));
+    // Through a link too: what it stands in is moved, not what it leads to.
+    const fs::path itself = project::resolved(target.parent_path()) / target.filename();
+    const auto stands = [&](const fs::path& file) {
+        return !file.empty() && (project::within(target, file) || project::within(itself, project::resolved(file)));
     };
-    if (const auto at = std::ranges::find_if(open.project, holds); at != open.project.end()) {
+    if (const auto at = std::ranges::find_if(open.project, stands); at != open.project.end()) {
         return std::format("the project is opened from {}: it stays as it is", utf8(at->filename()));
     }
+    // scene_edit.py gives real paths; the panel's are as its roots are spelled.
+    const auto holds = [real = project::resolved(target)](const fs::path& file) {
+        return project::within(real, project::resolved(file));
+    };
     if (!project::within(target, open.file)) {
         const auto edited = std::ranges::find_if(open.edited, holds);
         return edited == open.edited.end() ? ""

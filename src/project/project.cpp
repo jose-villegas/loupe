@@ -256,6 +256,40 @@ files_under(const fs::path& root, size_t index, std::vector<fs::path>& folders) 
     return found;
 }
 
+// Whether `a` and `b` name one thing in a folder, as its file system tells them apart.
+bool
+same_name(const fs::path& a, const fs::path& b) {
+#if defined(_WIN32)
+    return lowered(utf8(a)) == lowered(utf8(b));
+#else
+    return a == b;
+#endif
+}
+
+// Where `file` is in `target`: empty for itself, none when it is elsewhere.
+std::optional<fs::path>
+under(const fs::path& target, const fs::path& file) {
+    if (file.empty()) {
+        return std::nullopt;
+    }
+    const fs::path whole = file.lexically_normal();
+    auto at = whole.begin();
+    for (const fs::path& part : target.lexically_normal()) {
+        if (part.empty() || part == ".") { // a slash at its end, or the folder itself
+            continue;
+        }
+        if (at == whole.end() || !same_name(part, *at)) {
+            return std::nullopt;
+        }
+        ++at;
+    }
+    fs::path rest;
+    for (; at != whole.end(); ++at) {
+        rest /= *at;
+    }
+    return rest;
+}
+
 } // namespace
 
 bool
@@ -415,20 +449,16 @@ resolved(const fs::path& file) {
 
 bool
 within(const fs::path& target, const fs::path& file) {
-    if (file.empty()) {
-        return false;
-    }
-    const fs::path relative = file.lexically_normal().lexically_relative(target.lexically_normal());
-    return !relative.empty() && *relative.begin() != "..";
+    return under(target, file).has_value();
 }
 
 fs::path
 moved(const fs::path& file, const Renamed& renamed) {
-    if (!within(renamed.from, file)) {
+    const std::optional<fs::path> rest = under(renamed.from, file);
+    if (!rest) {
         return file;
     }
-    const fs::path rest = file.lexically_normal().lexically_relative(renamed.from.lexically_normal());
-    return rest == "." ? renamed.to : renamed.to / rest;
+    return rest->empty() ? renamed.to : renamed.to / *rest;
 }
 
 std::vector<fs::path>

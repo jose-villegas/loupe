@@ -409,6 +409,14 @@ users(const fs::path& out) {
                     && loupe::project::moved(root / "moves", renamed) == renamed.to
                     && loupe::project::moved(scene, renamed) == scene,
                 "a renamed folder takes what is under it, and nothing else");
+#if defined(_WIN32)
+    const std::string shouted = loupe::utf8(root / "moves").replace(0, 1, "c") + "/WALK.keys.toml";
+    const fs::path drive = loupe::from_utf8("C" + loupe::utf8(root / "Moves").substr(1));
+    ok &= check(loupe::project::within(drive, loupe::from_utf8(shouted))
+                    && loupe::project::moved(loupe::from_utf8(shouted), {.from = drive, .to = root / "walks"})
+                           == root / "walks" / "WALK.keys.toml",
+                "whatever case a path was typed in");
+#endif
     ok &= check(loupe::project::free_name(root, "city", ".scene.toml") == "city"
                     && loupe::project::free_name(root, "town", ".scene.toml") == "town_2"
                     && loupe::project::free_name(root, "moves", "") == "moves_2",
@@ -563,6 +571,22 @@ file_ops(const fs::path& out) {
                     "nor of a link that leads nowhere: " + why);
         fs::remove(root / "link.scene.toml");
         fs::remove(root / "lost.scene.toml");
+    }
+    put(root / "kind.txt", "kind");
+    const auto spelled = [&root](const char* name) {
+        return std::ranges::any_of(fs::directory_iterator(root), [name](const fs::directory_entry& entry) {
+            return loupe::utf8(entry.path().filename()) == name;
+        });
+    };
+    ok &= check(loupe::project::rename_in_place(root / "kind.txt", "Kind", &why) == root / "Kind.txt"
+                    && spelled("Kind.txt") && !spelled("kind.txt"),
+                "only the case of a name is changed: " + why);
+    std::error_code apart;
+    fs::create_hard_link(root / "Kind.txt", root / "other.txt", apart);
+    if (!apart) { // not every file system has them
+        ok &= check(!loupe::project::rename_in_place(root / "Kind.txt", "other", &why) && spelled("Kind.txt")
+                        && spelled("other.txt"),
+                    "one file's two names stay two: " + why);
     }
     const std::optional<fs::path> picture = loupe::project::rename_in_place(root / "v1.2.png", "v1.3", &why);
     ok &= check(picture && picture->filename() == "v1.3.png", "a picture renamed keeps .png alone: " + why);
