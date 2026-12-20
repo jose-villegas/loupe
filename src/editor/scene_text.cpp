@@ -112,6 +112,17 @@ wanted_object(const Scene& scene, const std::string& name, std::string* why) {
     return object;
 }
 
+// wanted_object(), to be called `to` or copied as it: none, too, with `why` set, for a name no object can have.
+const toml::table*
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the object, then the name it is to have.
+object_to_name(const Scene& scene, const std::string& name, const std::string& to, std::string* why) {
+    const toml::table* object = wanted_object(scene, name, why);
+    if (object != nullptr) {
+        *why = project::object_name_refused(to);
+    }
+    return why->empty() ? object : nullptr;
+}
+
 bool
 is_comment(const std::string& line) {
     const size_t first = line.find_first_not_of(" \t");
@@ -296,11 +307,8 @@ with_copy(const std::string& text, const std::string& name, const std::string& c
     if (!scene) {
         return std::nullopt;
     }
-    const toml::table* object = wanted_object(*scene, name, why);
+    const toml::table* object = object_to_name(*scene, name, copy, why);
     if (object == nullptr) {
-        return std::nullopt;
-    }
-    if (*why = project::object_name_refused(copy); !why->empty()) {
         return std::nullopt;
     }
     const Span span = span_of(*scene, *object);
@@ -328,11 +336,8 @@ with_renamed(const std::string& text, const std::string& name, const std::string
     if (!scene) {
         return std::nullopt;
     }
-    const toml::table* object = wanted_object(*scene, name, why);
+    const toml::table* object = object_to_name(*scene, name, to, why);
     if (object == nullptr) {
-        return std::nullopt;
-    }
-    if (*why = project::object_name_refused(to); !why->empty()) {
         return std::nullopt;
     }
     // Every string that names it, the last in the text first, so a change moves none still to come.

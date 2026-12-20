@@ -262,14 +262,11 @@ click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     });
 }
 
+// A step that does `Act` alone to its item.
+template <auto Act>
 bool
-double_click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemDoubleClick(ref); });
-}
-
-bool
-right_click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemClick(ref, ImGuiMouseButton_Right); });
+item_step(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    return on_item(ctx, value, why, [ctx](const char* ref) { Act(ctx, ref); });
 }
 
 bool
@@ -282,16 +279,6 @@ drag_item(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) 
     }
     ctx->ItemDragAndDrop(from.c_str(), to.c_str());
     return true;
-}
-
-bool
-check(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemCheck(ref); });
-}
-
-bool
-uncheck(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemUncheck(ref); });
 }
 
 bool
@@ -357,12 +344,17 @@ clipboard_holds(const std::string& wanted, bool exact, std::string* why) {
 
 constexpr std::array INPUT_STEPS = {
     InputStep{.key = "loupe.click", .run = click},
-    InputStep{.key = "loupe.check", .run = check},
-    InputStep{.key = "loupe.uncheck", .run = uncheck},
+    InputStep{.key = "loupe.check",
+              .run = item_step<[](ImGuiTestContext* ctx, const char* ref) { ctx->ItemCheck(ref); }>},
+    InputStep{.key = "loupe.uncheck",
+              .run = item_step<[](ImGuiTestContext* ctx, const char* ref) { ctx->ItemUncheck(ref); }>},
     InputStep{.key = "loupe.input", .run = input},
     InputStep{.key = "loupe.key", .run = key},
-    InputStep{.key = "loupe.double_click", .run = double_click},
-    InputStep{.key = "loupe.right_click", .run = right_click},
+    InputStep{.key = "loupe.double_click",
+              .run = item_step<[](ImGuiTestContext* ctx, const char* ref) { ctx->ItemDoubleClick(ref); }>},
+    InputStep{
+        .key = "loupe.right_click",
+        .run = item_step<[](ImGuiTestContext* ctx, const char* ref) { ctx->ItemClick(ref, ImGuiMouseButton_Right); }>},
     InputStep{.key = "loupe.drag_item", .run = drag_item},
 };
 
