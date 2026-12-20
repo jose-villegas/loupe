@@ -312,7 +312,7 @@ new_project(const fs::path& out) {
     std::string why;
     const std::optional<fs::path> file = loupe::project::create_project(folder, "My project", &why);
     bool ok = check(file && same(*file, folder / loupe::project::PROJECT_FILE), "a new project is made: " + why);
-    if (!ok) {
+    if (!ok || !file) {
         return false;
     }
     const std::optional<loupe::project::Project> read = loupe::project::read_project(*file, &why);
@@ -347,7 +347,7 @@ new_scene(const fs::path& out) {
     std::string why;
     const std::optional<fs::path> file = loupe::project::create_scene(folder, "main", &why);
     bool ok = check(file && same(*file, folder / "main.scene.toml"), "a new scene is made: " + why);
-    if (!ok) {
+    if (!ok || !file) {
         return false;
     }
     std::optional<loupe::project::Outline> outline = loupe::project::read_outline(*file, &why);
