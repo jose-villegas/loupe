@@ -591,6 +591,19 @@ seek_to(Editor& editor, Frames& frames, Timeline& playback, float seconds, float
     (void)frames.seek_director(edit.director, static_cast<uint32_t>(std::lround(edit.time_s * MS_PER_S)));
 }
 
+// The frame run can end independently of the director. Give it room to
+// advance again without losing the time picked on either ruler.
+bool
+resume_director(Frames& frames, const std::string& director) {
+    if (frames.index() >= frames.count()) {
+        const auto clock = frames.director_clock(director);
+        if (!clock || !frames.seek(frames.first_seekable()) || !frames.seek_director(director, clock->t_ms)) {
+            return false;
+        }
+    }
+    return frames.play_director(director);
+}
+
 // Play or Pause, the time field, Key here and Save, and the last refusal to play.
 void
 draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::optional<Frames::DirectorClock>& clock) {
@@ -602,7 +615,7 @@ draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::op
             playback.playing = false;
             (void)frames.seek_director(edit.director, clock->t_ms);
         } else {
-            playback.playing = frames.play_director(edit.director);
+            playback.playing = resume_director(frames, edit.director);
         }
     }
     ImGui::SameLine();
