@@ -63,7 +63,7 @@ class ImportQueue {
     // ones. Whether the running one moved, whose run then misses its files.
     bool renamed(const Renamed& renamed);
     // The next source to import, taken as running until landed() or put_back();
-    // none while one is, or until the files have settled.
+    // none while one is, or until one's own files have settled.
     std::optional<std::filesystem::path> next(Clock::time_point now);
     // The running one is done. Heard to change meanwhile, it runs again, but not
     // for a change that leaves its files as they were, such as its own writes;
@@ -79,8 +79,14 @@ class ImportQueue {
     const std::map<std::filesystem::path, State>& states() const;
 
   private:
+    // What a source's files were, and since when.
+    struct Settling {
+        std::string stamps;
+        Clock::time_point since;
+    };
+
     // `asset`, a source, as scanned after a change to its files, or `fresh`: come since, with no import yet.
-    void follow_source(const Asset& asset, bool fresh);
+    void follow_source(const Asset& asset, bool fresh, Clock::time_point now);
     void queue(const std::filesystem::path& source);
 
     bool takes_new_ = false;
@@ -92,7 +98,7 @@ class ImportQueue {
     std::map<std::filesystem::path, State> states_;
     // import_stamps() of each as it last ran, or as the project opened.
     std::map<std::filesystem::path, std::string> made_from_;
-    Clock::time_point changed_at_;
+    std::map<std::filesystem::path, Settling> settling_; // those waiting whose files were heard to change
 };
 
 } // namespace loupe::project

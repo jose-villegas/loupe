@@ -223,6 +223,12 @@ one_import_each(const fs::path& out) {
     std::string why;
     bool ok = check(!makes(import, &why, second) && contains(why, "shape.import.toml and table.import.toml both make"),
                     "two imports that write one mesh are refused: " + why);
+    const std::string kept = loupe::test::read_file(folder / "shape.bundle");
+    const loupe::project::Imported alone =
+        loupe::project::make_import(other, loupe::packages::bundled_folder(), folder / "alone");
+    ok &= check(!alone.made && contains(alone.why, "both make")
+                    && loupe::test::read_file(folder / "shape.bundle") == kept,
+                "nor does one made on its own go over the other's: " + alone.why);
     fs::remove(other);
     const fs::path linked = folder / "linked";
     fs::create_directories(linked);

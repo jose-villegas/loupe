@@ -22,9 +22,14 @@ namespace {
 // what was not taken, or cannot be imported, is said under the files.
 void
 take_copied(ProjectView& view) {
-    const std::optional<project::TakenIn> taken = view.imports.taking.take();
+    std::optional<project::TakenIn> taken = view.imports.taking.take();
     if (!taken) {
         return;
+    }
+    for (const project::Renamed& renamed : std::exchange(view.imports.renamed, {})) {
+        for (fs::path& file : taken->files) {
+            file = project::moved(file, renamed);
+        }
     }
     rescan(view);
     for (const fs::path& file : taken->files) {
@@ -41,7 +46,10 @@ take_copied(ProjectView& view) {
     view.menu.why = left;
     view.menu.told = false; // another's, if any, was
     if (!taken->files.empty()) {
-        view.reveal = taken->files.back();
+        // A mesh before what came with it, or beside it.
+        const auto mesh = std::ranges::find(taken->files.rbegin(), taken->files.rend(), project::AssetKind::Source,
+                                            [](const fs::path& file) { return project::kind_of(file); });
+        view.reveal = mesh == taken->files.rend() ? taken->files.back() : *mesh;
     }
     log::info(std::format("{} files taken into {}", taken->files.size(), view.work.docs.project.name));
 }
@@ -59,7 +67,7 @@ start_copy(ProjectView& view) {
             if (project::kind_of(file) != project::AssetKind::Source || project::locked(file)) {
                 continue;
             }
-            if (std::string why = project::import_refused(file); !why.empty()) {
+            if (std::string why = project::import_refused(file, stop); !why.empty()) {
                 refused.push_back(std::move(why));
             }
         }
@@ -75,9 +83,10 @@ run_import(const fs::path& source, std::vector<fs::path> imports, const fs::path
            const std::stop_token& stop) {
     ImportRun run;
     if (imports.empty()) {
-        const std::optional<fs::path> made = project::create_import(source, &run.end.why);
+        const std::optional<fs::path> made = project::create_import(source, &run.end.why, stop);
         if (made) {
             imports.push_back(*made);
+            run.wrote = true;
         }
     }
     run.end.no_import = imports.empty();
@@ -113,7 +122,9 @@ take_import(ProjectView& view) {
     if (!run) {
         return {};
     }
-    rescan(view); // an import written is shown at once: the watch hears it a moment later
+    if (run->wrote) { // shown at once: the watch hears it a moment later
+        rescan(view);
+    }
     if (cancelled) {
         imports.queue.put_back();
     } else {
@@ -138,6 +149,20 @@ run_imports(ProjectView& view, const fs::path& checkout, bool held) {
         start_import(view, checkout);
     }
     return made;
+}
+
+void
+follow_rename(ProjectView& view, const project::Renamed& renamed) {
+    Imports& imports = view.imports;
+    for (Drop& drop : imports.drops) {
+        drop.into = project::moved(drop.into, renamed);
+    }
+    if (imports.taking.running()) {
+        imports.renamed.push_back(renamed);
+    }
+    if (imports.queue.renamed(renamed)) {
+        imports.job.cancel(); // its files are elsewhere now: it runs again from there
+    }
 }
 
 void

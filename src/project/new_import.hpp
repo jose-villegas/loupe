@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,11 +16,12 @@ namespace loupe::project {
 std::string identifier_from(std::string_view wanted);
 
 // Why autana's importer cannot take `source`, told from the files there: a kind
-// it does not read, or an .obj without its .mtl beside it. Empty when it can.
+// it does not read, one that is not there, or an .obj without its .mtl beside
+// it. Empty when it can.
 std::string import_lacks(const std::filesystem::path& source);
 // import_lacks(), or why an .obj draws nothing: no face of it names a material.
-// Reads the .obj to the first that does, so a large one off the window's thread.
-std::string import_refused(const std::filesystem::path& source);
+// Reads the .obj to the first that does, unless a request on `stop` ends it.
+std::string import_refused(const std::filesystem::path& source, const std::stop_token& stop = {});
 // What the .obj `source` is drawn with: the .mtl beside it, and the textures
 // that names, whether or not they are there; none for another source, which
 // holds its own.
@@ -33,8 +35,9 @@ std::optional<std::filesystem::path> source_of(const std::filesystem::path& impo
 std::vector<std::string> mesh_names(const std::filesystem::path& import);
 // The import of `source` beside it, made when there is none: named after it,
 // numbered when that names another import or a mesh of one. None, with `why`
-// set, when import_refused() says why, or it cannot be written.
-std::optional<std::filesystem::path> create_import(const std::filesystem::path& source, std::string* why);
+// set, when import_refused() says why, it cannot be written, or `stop` was asked.
+std::optional<std::filesystem::path> create_import(const std::filesystem::path& source, std::string* why,
+                                                   const std::stop_token& stop = {});
 
 // The lines of a scene object `name` that draws the mesh of `import`, its first
 // variant when it has any, in a scene in `folder`.

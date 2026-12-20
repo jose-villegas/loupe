@@ -142,6 +142,13 @@ together(const fs::path& from, const fs::path& into) {
                     && !fs::exists(into / "grain (2)") && !fs::exists(into / "grain_2"),
                 "a folder dropped with the .obj that names its files comes once: " + said(taken));
     ok &= check(holds(into / "shared.png", "shared"), "one the .obj could not bring is still taken on its own");
+    const TakenIn twice = take_in({from / "stool.obj", from / "grain"}, into);
+    ok &= check(gives(twice, into / "stool.obj") && gives(twice, into / "grain" / "fine.png")
+                    && !fs::exists(into / "grain (2)") && !fs::exists(into / "grain_2"),
+                "the same set again is the one there: " + said(twice));
+    const TakenIn nowhere = take_in({from / "grain", from / "stool.obj"}, into / "gone");
+    ok &= check(nowhere.files.empty() && nowhere.left.size() >= 2 && !fs::exists(into / "gone") && !fs::exists("copy"),
+                "a folder that went is not made anew, and nothing is put elsewhere: " + said(nowhere));
     return ok;
 }
 

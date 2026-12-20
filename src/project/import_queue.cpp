@@ -13,24 +13,32 @@ namespace loupe::project {
 
 namespace {
 
-// Whether a change to `file` can change what `source`, made with `materials`,
-// is imported as: itself, an import of it, or one of those. A folder stands for
-// all in it, and case is passed over: the stamps tell what did change.
-bool
-touches(const fs::path& file, const Asset& source, const std::vector<fs::path>& materials) {
-    if (within(file, source.path) || std::ranges::find(source.imports, file) != source.imports.end()) {
-        return true;
-    }
-    const fs::path heard = from_utf8(lowered(utf8(file)));
-    return std::ranges::any_of(materials, [&heard](const fs::path& each) {
-        return within(heard, from_utf8(lowered(utf8(each.lexically_normal()))));
-    });
+// `file` as the changes heard are looked up: in lower case, as a material may
+// name it in any. The stamps tell what did change.
+std::string
+key(const fs::path& file) {
+    return lowered(utf8(file.lexically_normal()));
 }
 
+// Whether `file` is among `changed`, by their keys, or a folder it is in, which stands for all in it.
 bool
-touched(const Asset& source, const std::vector<fs::path>& changed) {
-    const std::vector<fs::path> materials = materials_of(source.path);
-    return std::ranges::any_of(changed, [&](const fs::path& file) { return touches(file, source, materials); });
+heard(const std::set<std::string>& changed, const fs::path& file) {
+    for (fs::path at = from_utf8(key(file));; at = at.parent_path()) {
+        if (changed.contains(utf8(at))) {
+            return true;
+        }
+        if (at == at.parent_path()) {
+            return false;
+        }
+    }
+}
+
+// Whether a change to `changed` can change what `source` is imported as: itself, an import of it, or its materials.
+bool
+touched(const Asset& source, const std::set<std::string>& changed) {
+    const auto hit = [&changed](const fs::path& file) { return heard(changed, file); };
+    return hit(source.path) || std::ranges::any_of(source.imports, hit)
+           || std::ranges::any_of(materials_of(source.path), hit);
 }
 
 // `from`, its sources where they are after `renamed`.
@@ -103,13 +111,13 @@ ImportQueue::take_new() {
 }
 
 void
-ImportQueue::follow_source(const Asset& asset, bool fresh) {
+ImportQueue::follow_source(const Asset& asset, bool fresh, Clock::time_point now) {
     if (asset.imports.empty() && !fresh) {
         return;
     }
     // Windows reports a folder for any change in it, an import's own too.
-    const auto last = made_from_.find(asset.path);
-    if (last != made_from_.end() && last->second == import_stamps(asset.path, asset.imports)) {
+    std::string stamps = import_stamps(asset.path, asset.imports);
+    if (const auto last = made_from_.find(asset.path); last != made_from_.end() && last->second == stamps) {
         return;
     }
     if (const std::string why = asset.imports.empty() ? import_lacks(asset.path) : ""; !why.empty()) {
@@ -117,13 +125,18 @@ ImportQueue::follow_source(const Asset& asset, bool fresh) {
         states_[asset.path] = {.stage = ImportStage::Refused, .why = why};
         return;
     }
-    fresh_.erase(asset.path);
+    if (Settling& settling = settling_[asset.path]; settling.stamps != stamps) {
+        settling = {.stamps = std::move(stamps), .since = now};
+    }
     queue(asset.path);
 }
 
 void
 ImportQueue::follow(const std::vector<Asset>& assets, const std::vector<fs::path>& changed, Clock::time_point now) {
-    changed_at_ = now;
+    std::set<std::string> keys;
+    for (const fs::path& file : changed) {
+        keys.insert(key(file));
+    }
     std::set<fs::path> there;
     for (const Asset& asset : assets) {
         if (asset.kind != AssetKind::Source) {
@@ -133,8 +146,8 @@ ImportQueue::follow(const std::vector<Asset>& assets, const std::vector<fs::path
         const bool came = takes_new_ && !known_.contains(asset.path);
         const bool fresh = came || fresh_.contains(asset.path);
         const bool followed = takes_new_ || asked_.contains(asset.path);
-        if ((fresh || (followed && touched(asset, changed))) && !locked(asset.path)) {
-            follow_source(asset, fresh);
+        if ((fresh || (followed && touched(asset, keys))) && !locked(asset.path)) {
+            follow_source(asset, fresh, now);
         }
     }
     const auto gone = [&there](const fs::path& source) { return !there.contains(source); };
@@ -142,6 +155,7 @@ ImportQueue::follow(const std::vector<Asset>& assets, const std::vector<fs::path
     std::erase_if(asked_, gone);
     std::erase_if(waiting_, gone);
     std::erase_if(made_from_, [&gone](const auto& made) { return gone(made.first); });
+    std::erase_if(settling_, [&gone](const auto& settling) { return gone(settling.first); });
     std::erase_if(states_, [&](const auto& state) { return gone(state.first) && state.first != running_; });
     known_ = std::move(there);
 }
@@ -150,6 +164,7 @@ void
 ImportQueue::want(const fs::path& source) {
     known_.insert(source);
     asked_.insert(source);
+    fresh_.insert(source); // still to settle if its files are heard to change before it runs
     queue(source);
 }
 
@@ -160,6 +175,7 @@ ImportQueue::renamed(const Renamed& renamed) {
     asked_ = moved_all(asked_, renamed);
     states_ = moved_all(states_, renamed);
     made_from_ = moved_all(made_from_, renamed);
+    settling_ = moved_all(settling_, renamed);
     for (fs::path& source : waiting_) {
         source = moved(source, renamed);
     }
@@ -182,11 +198,16 @@ ImportQueue::queue(const fs::path& source) {
 
 std::optional<fs::path>
 ImportQueue::next(Clock::time_point now) {
-    if (running_ || waiting_.empty() || now - changed_at_ < SETTLE) {
+    const auto next = std::ranges::find_if(waiting_, [&](const fs::path& source) {
+        const auto settling = settling_.find(source);
+        return settling == settling_.end() || now - settling->second.since >= SETTLE;
+    });
+    if (running_ || next == waiting_.end()) {
         return std::nullopt;
     }
-    running_ = std::move(waiting_.front());
-    waiting_.pop_front();
+    running_ = *next;
+    waiting_.erase(next);
+    fresh_.erase(*running_);
     states_[*running_] = {.stage = ImportStage::Importing, .why = {}};
     return running_;
 }
@@ -213,6 +234,7 @@ ImportQueue::landed(const ImportEnd& end, const std::vector<Asset>& assets) {
         }
         waiting_.erase(again);
     }
+    settling_.erase(*source);
     const ImportStage failed = end.no_import ? ImportStage::Refused : ImportStage::Failed;
     states_[*source] = {.stage = end.why.empty() ? ImportStage::Imported : failed, .why = end.why};
 }
@@ -229,6 +251,7 @@ ImportQueue::put_back() {
     }
     std::erase(waiting_, *source);
     waiting_.push_front(*source);
+    fresh_.insert(*source);
     states_[*source] = {.stage = ImportStage::Waiting, .why = {}};
 }
 

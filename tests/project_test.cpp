@@ -628,6 +628,10 @@ new_import(const fs::path& out) {
     ok &= refused("bare.obj", "no usemtl line");
     put(folder / "model.gltf", "{}");
     ok &= refused("model.gltf", "does not import");
+    ok &= refused("gone.glb", "is not there");
+    put(folder / "long.mtl", "newmtl clay\n");
+    put(folder / "long.obj", std::string((size_t{1} << 20U) - 4, '\n') + "usemtl clay\n");
+    ok &= check(loupe::project::import_refused(folder / "long.obj").empty(), "a line across two blocks is found");
 
     put(folder / "old one.mtl", "newmtl clay\n");
     const std::optional<fs::path> made = loupe::project::create_import(folder / "old one.obj", &why);

@@ -211,6 +211,28 @@ made_before(const fs::path& root) {
     return ok;
 }
 
+// Each source waits for its own files alone: others that change hold up none.
+bool
+settles(const fs::path& root) {
+    const fs::path grown = root / "grown.glb";
+    const fs::path still = root / "still.glb";
+    Run run = opened(root, true);
+    put(still, "still");
+    run.hears({still});
+    bool ok = true;
+    for (size_t i = 1; i < 5; i++) {
+        put(grown, std::string(i, 'x'));
+        put(root / "log.txt", std::string(i, 'y'));
+        run.hears({root, grown, root / "log.txt"});
+        ok &= check(run.queue.next(run.now) == (i < 3 ? std::optional<fs::path>() : std::optional(still)),
+                    "one still for long enough runs while others change");
+        run.queue.put_back();
+        run.now += ImportQueue::SETTLE / 2;
+    }
+    ok &= check(run.runs(still) && run.runs(grown), "one that grows runs once it no longer does");
+    return ok;
+}
+
 bool
 stopped(const fs::path& root) {
     const fs::path first = root / "first.glb";
@@ -292,6 +314,7 @@ main(int argc, char** argv) {
     ok &= renames(*out / "renames");
     ok &= textures(*out / "textures");
     ok &= made_before(*out / "before");
+    ok &= settles(*out / "settles");
     ok &= stopped(*out / "stopped");
     return ok ? 0 : 1;
 }

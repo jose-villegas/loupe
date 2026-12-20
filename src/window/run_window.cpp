@@ -703,6 +703,7 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
     // WASD flies the observer or the free view; W, E and R pick the handle otherwise.
     window::EditAsk ask = window::edit_keys(editor, !shown.observer.on && !editor.path.free.on && !shown.scene.focused);
     ask.save |= menu.save;
+    ask.as_step = menu.save_as_step;
     window::apply(editor, ask);
     if (!shown.observer.on) {
         *ok &= window::sync(editor, [&shown](const std::string& object, const transformf_t& local) {
@@ -1040,6 +1041,9 @@ class Window {
     void follow_files();
     // Copies what was dropped and imports what came or changed; the open scene opens again when it draws one made anew.
     void follow_imports();
+    // Whether opening the open scene again now would take something from the
+    // person editing it: a drag, or a move undone that can be done again.
+    bool in_hand() const;
     // Takes what is held over the window or was dropped on it, for the Project panel to say which folder it is over.
     void take_held();
     // What was dropped on the window this tick: into the project, on the folder it is over; else the file to open, if any.
@@ -1212,6 +1216,13 @@ class Window {
 
     std::optional<Reopen> reopen_;
     std::string undo_held_; // why the last Undo or Redo waits for a save; empty for none
+
+    // The object to select once `scene` has opened again; another's opening forgets it.
+    struct Reselect {
+        std::filesystem::path scene;
+        std::string object;
+    } reselect_;
+
     std::filesystem::path outdated_; // the open scene, when a mesh it draws was made since it opened; empty for none
     bool ok_ = true;
 };
@@ -1647,10 +1658,20 @@ Window::follow_imports() {
             }
         }
     }
-    if (!outdated_.empty() && !scene_unsaved() && !packages_.refreshing) {
+    if (!outdated_.empty() && !scene_unsaved() && !packages_.refreshing && !in_hand()) {
         outdated_.clear();
+        reselect_ = {.scene = opened->scene, .object = selected_object()};
         open_scene(*opened);
     }
+}
+
+bool
+Window::in_hand() const {
+    if (!project_ || !shown_ || !shown_->editor) {
+        return false;
+    }
+    const editor::EditStack& edits = project_->work.edits;
+    return window::dragging(*shown_->editor) || (edits.can_redo() && edits.redo_file().empty());
 }
 
 void
@@ -2044,7 +2065,8 @@ Window::edit_menu() const {
     return {.shown = true,
             .can_undo = !packages_.refreshing && !open_job_.running() && project_->work.edits.can_undo(),
             .can_redo = !packages_.refreshing && !open_job_.running() && project_->work.edits.can_redo(),
-            .can_save = shown_ && shown_->editor && !window::dragging(*shown_->editor)};
+            .can_save = shown_ && shown_->editor && !window::dragging(*shown_->editor),
+            .save_as_step = !outdated_.empty()};
 }
 
 bool
@@ -2777,6 +2799,7 @@ void
 Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, const Refusal& refused,
                     std::chrono::steady_clock::time_point asked_at, bool recording) {
     landed_ = frames != nullptr;
+    const Reselect again = std::exchange(reselect_, {});
     if (frames == nullptr) {
         refuse(options, refused);
         return;
@@ -2799,6 +2822,9 @@ Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, cons
         if (std::optional<window::Editor> made =
                 window::open_editor(options.scene, project_->work, &shown_->editor_why)) {
             shown_->editor.emplace(std::move(*made));
+            if (again.scene == options.scene && project_->work.docs.scene.find(again.object) != nullptr) {
+                shown_->editor->selected = again.object;
+            }
         }
     }
 }

@@ -40,8 +40,14 @@
 - name: Saved, it shows the new mesh
   loupe.key: ctrl+s
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 4}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
-  check: [{loupe.unsaved: ~, eq: false}]
+  check:
+  - {loupe.unsaved: ~, eq: false}
+  - {loupe.scene_selected: ~, eq: shape}
 - loupe.screenshot: saved.png
+- name: The move undone, though the scene opened again since
+  loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 5}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.refusal: ~, eq: ""}]
 - name: A file Loupe does not import, dropped beside the folders
   loupe.drop_files: {files: ["${OUTSIDE}/model.blend"], to: "//Project/$$0/files"}
 - loupe.wait: {until: [{loupe.imports: ~, match: "model.blend refused"}], timeout_s: 60}
@@ -55,5 +61,5 @@
 - name: The mesh the scene draws, broken
   loupe.copy_file: {from: "${OUTSIDE}/broken.obj", to: "${FILES}/props/shape.obj"}
 - loupe.wait: {until: [{loupe.imports: ~, match: "shape.obj failed"}], timeout_s: 240}
-  check: [{loupe.scene_opens: ~, eq: 4}, {loupe.screen: ~, eq: scene}]
+  check: [{loupe.scene_opens: ~, eq: 5}, {loupe.screen: ~, eq: scene}]
 - loupe.screenshot: failed.png

@@ -1,5 +1,15 @@
 #include "project/take_in.hpp"
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX // MinGW's C++ library defines it
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -32,9 +42,9 @@ struct Part {
     fs::path from, at;
 };
 
-// Whether the files `a` and `b` hold the same bytes.
+// Whether the files `a` and `b` hold the same bytes; not, when a request on `stop` ends the look.
 bool
-same_bytes(const fs::path& a, const fs::path& b) {
+same_bytes(const fs::path& a, const fs::path& b, const std::stop_token& stop) {
     std::error_code error;
     if (fs::file_size(a, error) != fs::file_size(b, error) || error) {
         return false;
@@ -46,19 +56,27 @@ same_bytes(const fs::path& a, const fs::path& b) {
     while (one && other) {
         one.read(left.data(), static_cast<std::streamsize>(left.size()));
         other.read(right.data(), static_cast<std::streamsize>(right.size()));
-        if (one.gcount() != other.gcount() || !std::equal(left.begin(), left.begin() + one.gcount(), right.begin())) {
+        if (stop.stop_requested() || one.gcount() != other.gcount()
+            || !std::equal(left.begin(), left.begin() + one.gcount(), right.begin())) {
             return false;
         }
     }
     return one.eof() && other.eof();
 }
 
-// Whether `part` can go in `folder` under its name: nothing is there, or the same file.
+// Whether `part` is in `folder` already, under its name.
 bool
-fits(const Part& part, const fs::path& folder) {
+there(const Part& part, const fs::path& folder, const std::stop_token& stop) {
     std::error_code error;
     const fs::path to = folder / part.at;
-    return !fs::exists(to, error) || (fs::is_regular_file(to, error) && same_bytes(part.from, to));
+    return fs::is_regular_file(to, error) && same_bytes(part.from, to, stop);
+}
+
+// Whether `part` can go in `folder` under its name: nothing is there, or the same file.
+bool
+fits(const Part& part, const fs::path& folder, const std::stop_token& stop) {
+    std::error_code error;
+    return !fs::exists(folder / part.at, error) || there(part, folder, stop);
 }
 
 // What `file` names and comes with: an .obj its materials and their textures,
@@ -142,6 +160,10 @@ place(const std::vector<Part>& parts, const fs::path& folder, const fs::path& in
         }
     }
     std::error_code error;
+    if (!fs::is_directory(folder, error)) { // renamed since: it is not made anew
+        *why = std::format("{} is not there", utf8(folder));
+        return false;
+    }
     for (size_t i = 0; i < parts.size(); i++) {
         const fs::path to = into / parts[i].at;
         fs::create_directories(to.parent_path(), error);
@@ -159,7 +181,7 @@ std::vector<Part>
 take_file(const fs::path& file, const fs::path& folder, TakenIn& out, const std::stop_token& stop) {
     std::vector<Part> parts = parts_of(file, out.left);
     fs::path into = folder;
-    if (!std::ranges::all_of(parts, [&folder](const Part& part) { return fits(part, folder); })) {
+    if (!std::ranges::all_of(parts, [&](const Part& part) { return fits(part, folder, stop); })) {
         const std::string suffix = kept_suffix(file);
         const std::string name = utf8(file.filename());
         const std::string stem = name.substr(0, name.size() - suffix.size());
@@ -180,6 +202,46 @@ take_file(const fs::path& file, const fs::path& folder, TakenIn& out, const std:
     return parts;
 }
 
+// Whether `folder` is a link to another, which may be one it is in. The C++
+// library of MinGW knows none of Windows' links; a folder only kept in a cloud
+// is marked much as they are, and is none.
+bool
+is_link(const fs::path& folder) {
+#if defined(_WIN32)
+    WIN32_FIND_DATAW found = {};
+    const HANDLE search = FindFirstFileW(folder.c_str(), &found);
+    if (search == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    FindClose(search);
+    return (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+           && (found.dwReserved0 == IO_REPARSE_TAG_SYMLINK || found.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT);
+#else
+    std::error_code error;
+    return fs::is_symlink(folder, error);
+#endif
+}
+
+// Puts `entry`, somewhere in the folder `from`, in `folders`, still to be read, or in
+// `parts`; what is neither, but the hidden, in `left`.
+void
+sort_entry(const fs::directory_entry& entry, const fs::path& from, std::vector<fs::path>& folders,
+           std::vector<Part>& parts, std::vector<std::string>& left) {
+    const fs::path& path = entry.path();
+    if (hidden(path)) {
+        return;
+    }
+    std::error_code unread;
+    const bool folder = entry.is_directory(unread);
+    if (folder && !is_link(path)) {
+        folders.push_back(path);
+    } else if (!folder && entry.is_regular_file(unread)) {
+        parts.push_back({.from = path, .at = path.lexically_relative(from)});
+    } else {
+        left.push_back(std::format("{} is not taken: it is no file, or a link to a folder", utf8(path)));
+    }
+}
+
 // Every file of the folder `from`, but the hidden ones, with its place under
 // it. What else is there, or cannot be read, goes in `left`.
 std::vector<Part>
@@ -191,18 +253,7 @@ files_in(const fs::path& from, std::vector<std::string>& left) {
         folders.pop_back();
         std::error_code error;
         for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
-            const fs::path& path = it->path();
-            std::error_code unread;
-            if (hidden(path)) {
-                continue;
-            }
-            if (it->is_directory(unread) && !it->is_symlink(unread)) {
-                folders.push_back(path);
-            } else if (it->is_regular_file(unread)) {
-                parts.push_back({.from = path, .at = path.lexically_relative(from)});
-            } else {
-                left.push_back(std::format("{} is not taken: it is no file, or a link to a folder", utf8(path)));
-            }
+            sort_entry(*it, from, folders, parts, left);
         }
         if (error) {
             left.push_back(std::format("cannot read all of {}: {}", utf8(folder), error.message()));
@@ -228,13 +279,22 @@ copy_all(const std::vector<Part>& parts, const fs::path& copy, const std::stop_t
 void
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the same.
 take_folder(const fs::path& from, const fs::path& folder, TakenIn& out, const std::stop_token& stop) {
+    const std::vector<Part> parts = files_in(from, out.left);
+    const fs::path same = folder / from.filename();
+    std::error_code none;
+    if (fs::is_directory(same, none)
+        && std::ranges::all_of(parts, [&](const Part& part) { return there(part, same, stop); })) {
+        for (const Part& part : parts) { // as a file that is there already
+            out.files.push_back(same / part.at);
+        }
+        return;
+    }
     const Scratch making(folder, MAKING);
     if (making.path().empty()) {
         out.left.push_back(std::format("cannot write in {}", utf8(folder)));
         return;
     }
     const fs::path copy = making.path() / "copy";
-    const std::vector<Part> parts = files_in(from, out.left);
     std::string why = copy_all(parts, copy, stop);
     const fs::path to = folder / from_utf8(free_name(folder, utf8(from.filename()), ""));
     std::error_code error;
