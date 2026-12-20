@@ -4,7 +4,10 @@
 // minimum version and git on PATH, keeps its packs in a per-user folder, and
 // says what is missing and how to get it.
 //
-// usage: tools_test OUT_DIR AUTANA_DIR
+// A mesh of a project's own is imported with the libraries the bundled autana
+// carries, so with no compiler.
+//
+// usage: tools_test OUT_DIR AUTANA_DIR MESH_DIR
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -14,6 +17,8 @@
 #include "checks.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
+#include "project/mesh_bake.hpp"
+#include "project/new_import.hpp"
 #include "project/project.hpp"
 #include "tools.hpp"
 
@@ -120,12 +125,39 @@ formats(const fs::path& autana) {
     return ok;
 }
 
+// `meshes`' shape.obj, in a scene outside any checkout, is imported by the
+// bundled autana, which compiles none of its libraries: they came built.
+bool
+imports(const fs::path& out, const fs::path& meshes) {
+    const fs::path folder = out / "own";
+    fs::create_directories(folder);
+    for (const char* file : {"shape.obj", "shape.mtl"}) {
+        fs::copy_file(meshes / file, folder / file, fs::copy_options::overwrite_existing);
+    }
+    std::string why;
+    const std::optional<fs::path> import = loupe::project::create_import(folder / "shape.obj", &why);
+    if (!check(import.has_value(), "shape.obj gets an import: " + why)) {
+        return false;
+    }
+    std::string text;
+    for (const std::string& line : loupe::project::mesh_object("shape", *import, folder)) {
+        text += line + "\n";
+    }
+    const fs::path scene = folder / "main.scene.toml";
+    loupe::test::write_file(scene, text);
+    const fs::path autana = loupe::packages::bundled_folder();
+    bool ok = check(loupe::project::make_meshes(scene, autana, out, &why), "its mesh is made: " + why);
+    ok &= check(fs::is_regular_file(folder / "shape.bundle"), "beside its import");
+    ok &= check(!contains(loupe::test::read_file(out / "mesh_import.log"), "building "), "with no library compiled");
+    return ok;
+}
+
 } // namespace
 
 int
 main(int argc, char** argv) {
-    if (argc != 3) {
-        std::fprintf(stderr, "usage: %s OUT_DIR AUTANA_DIR\n", TEST);
+    if (argc != 4) {
+        std::fprintf(stderr, "usage: %s OUT_DIR AUTANA_DIR MESH_DIR\n", TEST);
         return 2;
     }
     char* args[] = {argv[0], argv[1]};
@@ -137,5 +169,6 @@ main(int argc, char** argv) {
     bool ok = versions();
     ok &= bundled(*out, autana);
     ok &= formats(autana);
+    ok &= imports(*out, argv[3]);
     return ok ? 0 : 1;
 }

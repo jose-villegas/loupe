@@ -55,6 +55,17 @@ constexpr std::array<const char*, 2> PYTHON_NAMES = {"python3", "python"};
 constexpr const char GET_GIT[] = "install your system's git package";
 #endif
 
+// Prints what autana's mesh importer imports and this Python lacks, by the names pip knows.
+constexpr const char LACKING[] = "import importlib.util as u; print(*[p for m, p in (('numpy', 'numpy'), "
+                                 "('scipy', 'scipy'), ('PIL', 'pillow')) if not u.find_spec(m)])";
+// Runs the script after it, as Python alone does, where no compiler need be:
+// autana's importer looks for one even when the libraries it would compile
+// are built, as the bundled autana's are, and Python stands in for it.
+constexpr const char WITHOUT_COMPILER[] =
+    "import os, runpy, sys; del sys.argv[0]; sys.path[0] = os.path.dirname(sys.argv[0]); "
+    "[os.environ.setdefault(v, sys.executable) for v in ('CC', 'CXX')]; "
+    "runpy.run_path(sys.argv[0], run_name='__main__')";
+
 // The open project's checkout, read by the tools' threads too; empty for the pinned one.
 std::mutex checkout_lock;
 fs::path checkout;
@@ -189,10 +200,10 @@ unpacked(const fs::path& tools, std::string* why, const std::stop_token& stop) {
 }
 
 // `script` (a path under launcher/tools) of `tools` on its Python with
-// `args`, as autana_tool() runs it.
+// `args`, as autana_tool() runs it; with `launcher`, Python code that runs it.
 std::optional<std::string>
 run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::string>& args, const fs::path& log,
-         std::string* why, const std::stop_token& stop = {}) {
+         std::string* why, const std::stop_token& stop = {}, const char* launcher = nullptr) {
     if (!unpacked(tools, why, stop)) {
         return std::nullopt;
     }
@@ -201,6 +212,9 @@ run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::s
         return std::nullopt;
     }
     std::vector<std::string> line = {utf8(tools / "launcher" / "tools" / script)};
+    if (launcher != nullptr) {
+        line.insert(line.begin(), {"-c", launcher});
+    }
     line.insert(line.end(), args.begin(), args.end());
     const bool ok = run(python_for(tools), line, log, stop);
     std::string out = read_trimmed(log);
@@ -504,7 +518,18 @@ autana_read(const AutanaRead& read, std::string* why) {
 bool
 import_mesh(const fs::path& tools, const fs::path& import, const fs::path& log, std::string* why,
             const std::stop_token& stop) {
-    return run_tool(tools, fs::path("r3d") / "mesh_import.py", {utf8(import)}, log, why, stop).has_value();
+    const fs::path python = python_for(tools);
+    if (!python.empty() && run(python, {"-c", LACKING}, log, stop)) {
+        if (const std::string lacking = read_trimmed(log); !lacking.empty()) {
+            *why = std::format("autana imports a mesh with Python packages this Python lacks. Install them with:\n"
+                               "\"{}\" -m pip install {}",
+                               utf8(python), lacking);
+            return false;
+        }
+    }
+    return run_tool(tools, fs::path("r3d") / "mesh_import.py", {utf8(import)}, log, why, stop,
+                    packages::is_bundled(tools) ? WITHOUT_COMPILER : nullptr)
+        .has_value();
 }
 
 bool

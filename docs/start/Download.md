@@ -10,6 +10,8 @@ Opening and playing the demos needs no Python and no compiler; the window needs
 a Vulkan driver. Editing a scene and building a `.scene.toml` run the autana tools each
 download carries, on Python on `PATH`
 ([Render a scene](../render/Render-a-Scene.md)); without it, Loupe says so.
+Adding [a mesh of your own](../reference/windows/Outliner.md) also needs the Python
+packages `numpy`, `scipy` and `pillow`, and no compiler; Loupe names the ones missing.
 
 | Download | Holds | To run it |
 |---|---|---|

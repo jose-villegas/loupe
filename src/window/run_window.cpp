@@ -31,7 +31,6 @@
 #include "process.hpp"
 #include "project/authoring.hpp"
 #include "project/demos.hpp"
-#include "project/mesh_bake.hpp"
 #include "project/new_import.hpp"
 #include "project/project.hpp"
 #include "record/live_meter.hpp"
@@ -75,8 +74,6 @@ constexpr const char ENGINE[] = "autana";
 constexpr const char IMPORT_READS[] = "imports";
 // Where an unscripted window keeps its log, in the settings folder.
 constexpr const char LOG_FILE[] = "loupe.log";
-// Where the importer logs, under the folder of built packs.
-constexpr const char IMPORT_LOGS[] = "imports";
 // The last board listing, kept in the settings folder to show at once next time.
 constexpr const char BOARDS_FILE[] = "boards.json";
 // Where a board's recordings are kept, in the settings folder.
@@ -128,9 +125,6 @@ build_scene(const std::filesystem::path& scene, const std::filesystem::path& che
         return built;
     }
     log::info(std::format("building the pack of {}", utf8(scene.filename())));
-    if (!project::make_meshes(scene, checkout, pack_cache() / IMPORT_LOGS, &built.refused.why, stop)) {
-        return built;
-    }
     built.pack = Frames::build(scene, checkout, &built.refused.why, stop, &built.refused.files);
     return built;
 }

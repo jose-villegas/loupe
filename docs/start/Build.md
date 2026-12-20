@@ -16,6 +16,9 @@ pip install -r tools/ci/requirements.txt
 cmake --workflow --preset default
 ```
 
+The clone's `--recurse-submodules` also fetches what autana's mesh importer is
+built from. A Loupe built without it imports no mesh, and configuring says what to run.
+
 `cmake --preset default -DAUTANA_DIR=<path>` configures against another autana checkout instead of the submodule.
 
 | Option | Default | Does |

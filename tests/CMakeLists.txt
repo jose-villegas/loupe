@@ -240,7 +240,8 @@ add_test(NAME run_logged COMMAND process_test "${CMAKE_CURRENT_BINARY_DIR}/run_l
 # The pack tool's programs: the pinned ones, or found at run time by a download.
 add_executable(tools_test tools_test.cpp)
 target_link_libraries(tools_test PRIVATE loupe_core)
-add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AUTANA_DIR}")
+add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AUTANA_DIR}"
+                            "${CMAKE_CURRENT_SOURCE_DIR}/stories/authoring/mesh")
 
 # The editor: its documents, undo and matrices; Frames::place on the sponza
 # pack; and a save through autana's scene_edit.py on a copy of the capybara
@@ -429,8 +430,8 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     on_packs(timeline)
     set_tests_properties(timeline PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
-# A project made from the start panel, and the Project panel's right-click
-# menus (stories/authoring/run.cmake).
+# A project made from the start panel, the Project panel's right-click menus,
+# and a mesh dropped on the Outliner (stories/authoring/run.cmake).
 if(LOUPE_STORYBOARD)
     add_test(NAME authoring
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"

@@ -1,7 +1,7 @@
 # The authoring recipes run by loupe-storyboard (STORYBOARD) offscreen
 # (offscreen.cmake), each on files of its own in OUT: new_project makes a
-# project from the start panel, project_files uses the Project panel's menus.
-# No autana tool runs: neither scene draws a mesh. Each run's output goes in
+# project from the start panel, project_files uses the Project panel's menus,
+# drop_mesh drops mesh/shape.obj on an empty scene. Each run's output goes in
 # OUT/<recipe>.log; it fails when any run failed, after running them all.
 #
 #   cmake -DSTORYBOARD=... -DOUT=... -P tests/stories/authoring/run.cmake
@@ -44,6 +44,10 @@ story(new_project "LOCATION=${OUT}/made" "NAME=My project")
 file(WRITE "${OUT}/files/loupe.project.toml" "name = 'files'\nroots = ['files']\n")
 file(WRITE "${OUT}/files/files/notes.txt" "kept\n")
 story(project_files "PROJECT=${OUT}/files/loupe.project.toml")
+file(WRITE "${OUT}/drop/loupe.project.toml" "name = 'files'\nroots = ['files']\n")
+file(COPY "${CMAKE_CURRENT_LIST_DIR}/mesh/shape.obj" "${CMAKE_CURRENT_LIST_DIR}/mesh/shape.mtl" DESTINATION "${OUT}/drop/files")
+file(WRITE "${OUT}/drop/files/main.scene.toml" "[[objects]]\nname = 'camera'\nposition = [0.0, 1.0, 5.0]\n\n[objects.camera]\n")
+story(drop_mesh "PROJECT=${OUT}/drop/loupe.project.toml")
 if(failed)
     message(FATAL_ERROR "authoring recipes failed: ${failed}")
 endif()
@@ -52,3 +56,4 @@ made("${OUT}/made/My project/main.scene.toml")
 made("${OUT}/files/files/levels/first.scene.toml")
 made("${OUT}/files/files/props")
 made("${OUT}/files/files/notes.txt")
+made("${OUT}/drop/files/shape.bundle")

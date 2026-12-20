@@ -83,6 +83,10 @@ foreach(library ufbx fast_obj cgltf stb bcdec)
     string(TOUPPER "${library}" named)
     install(FILES "third_party/${library}/LICENSE" DESTINATION "${doc_dir}" RENAME "${named}-LICENSE.txt")
 endforeach()
+# The mesh importer's libraries hold meshoptimizer (cmake/autana_package.cmake).
+if(importer_libraries)
+    install(FILES "${upstream}/meshoptimizer/LICENSE.md" DESTINATION "${doc_dir}" RENAME MESHOPTIMIZER-LICENSE.txt)
+endif()
 # loupe finds the samples where this installs them (samples_dir(), src/library.hpp).
 file(RELATIVE_PATH samples_from_exe "/prefix/${bin_dir}" "/prefix/${scenes_dir}")
 # A live board's stream finds the firmware's packs where this installs them, stamped with their commit.

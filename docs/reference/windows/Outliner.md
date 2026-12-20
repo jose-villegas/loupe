@@ -21,7 +21,8 @@ over the Project panel.
 Drag a mesh from the [Project](Project.md) panel onto the Outliner to add it: an
 `.import.toml`, or a `.glb`, `.fbx` or `.obj`, which gets an import beside it
 when it has none. Say who made the mesh in that import's `credit`. An `.obj`
-needs its `.mtl` beside it, and faces that name a material.
+needs its `.mtl` beside it, and faces that name a material. The import runs on
+[Python](../../start/Download.md) with `numpy`, `scipy` and `pillow`.
 
 Each of these is written to the scene's file at once, after any moves not saved
 yet, and the scene opens again. Undo takes it back, one change at a time.
