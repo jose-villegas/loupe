@@ -19,17 +19,12 @@
 namespace fs = std::filesystem;
 using loupe::project::take_in;
 using loupe::project::TakenIn;
+using loupe::test::put;
 
 namespace {
 
 constexpr const char TEST[] = "take_in_test";
 constexpr loupe::test::Checks check{TEST};
-
-void
-put(const fs::path& file, const std::string& text) {
-    fs::create_directories(file.parent_path());
-    loupe::test::write_file(file, text);
-}
 
 bool
 holds(const fs::path& file, const std::string& text) {
@@ -178,7 +173,7 @@ copying(const fs::path& folder) {
 
 bool
 stopped(const fs::path& from, const fs::path& into) {
-    std::stop_source stop;
+    const std::stop_source stop;
     stop.request_stop();
     put(from / "late.glb", "late");
     TakenIn taken = take_in({from / "late.glb"}, into, stop.get_token());

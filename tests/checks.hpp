@@ -61,6 +61,13 @@ write_file(const std::filesystem::path& path, const std::string& text) {
     std::ofstream(path, std::ios::binary) << text;
 }
 
+// Writes `text` as the file at `path`, its folders made first.
+inline void
+put(const std::filesystem::path& path, const std::string& text) {
+    std::filesystem::create_directories(path.parent_path());
+    write_file(path, text);
+}
+
 // The folder a test given OUT_DIR as its one argument writes into, absolute,
 // emptied and made; none, with its usage said on stderr, for other arguments.
 inline std::optional<std::filesystem::path>

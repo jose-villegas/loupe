@@ -303,16 +303,11 @@ follow(const Made& made, const Importer& importer, const fs::path& folder, const
 // import of none. None, with `why` set, when it does not parse.
 std::optional<std::vector<std::string>>
 variants_of(const fs::path& import, std::string* why) {
-    const std::optional<toml::table> table = parse_file(import, why);
-    if (!table) {
-        return std::nullopt;
+    std::optional<std::vector<std::string>> names = variant_names(import, why);
+    if (names && names->empty()) {
+        names->emplace_back();
     }
-    std::vector<std::string> names;
-    const toml::array* variants = (*table)["variants"].as_array();
-    for (size_t i = 0; variants != nullptr && i < variants->size(); i++) {
-        names.push_back((*variants)[i].at_path("name").value_or(std::string()));
-    }
-    return names.empty() ? std::vector{std::string()} : names;
+    return names;
 }
 
 } // namespace

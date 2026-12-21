@@ -28,17 +28,12 @@
 
 namespace fs = std::filesystem;
 using loupe::project::AssetKind;
+using loupe::test::put;
 
 namespace {
 
 constexpr const char TEST[] = "project_test";
 constexpr loupe::test::Checks check{TEST};
-
-void
-put(const fs::path& file, const std::string& text) {
-    fs::create_directories(file.parent_path());
-    loupe::test::write_file(file, text);
-}
 
 bool
 same(const fs::path& a, const fs::path& b) {

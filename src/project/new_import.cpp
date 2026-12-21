@@ -96,6 +96,17 @@ texture_path(const std::string& name) {
     return from_utf8(text);
 }
 
+// The names of the variants an import's `table` gives, in its order; none for an import of none.
+std::vector<std::string>
+variants_in(const toml::table& table) {
+    std::vector<std::string> names;
+    const toml::array* variants = table["variants"].as_array();
+    for (size_t i = 0; variants != nullptr && i < variants->size(); i++) {
+        names.push_back((*variants)[i].at_path("name").value_or(std::string()));
+    }
+    return names;
+}
+
 } // namespace
 
 std::string
@@ -179,6 +190,12 @@ source_of(const fs::path& import) {
     return path ? std::optional((import.parent_path() / from_utf8(*path)).lexically_normal()) : std::nullopt;
 }
 
+std::optional<std::vector<std::string>>
+variant_names(const fs::path& import, std::string* why) {
+    const std::optional<toml::table> table = parse_file(import, why);
+    return table ? std::optional(variants_in(*table)) : std::nullopt;
+}
+
 std::vector<std::string>
 mesh_names(const fs::path& import) {
     std::string unread;
@@ -186,11 +203,7 @@ mesh_names(const fs::path& import) {
     if (!table) {
         return {};
     }
-    std::vector<std::string> names;
-    const toml::array* variants = (*table)["variants"].as_array();
-    for (size_t i = 0; variants != nullptr && i < variants->size(); i++) {
-        names.push_back((*variants)[i].at_path("name").value_or(std::string()));
-    }
+    std::vector<std::string> names = variants_in(*table);
     if (names.empty()) {
         names.push_back((*table)["output"]["name"].value_or(std::string()));
     }

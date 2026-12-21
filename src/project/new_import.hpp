@@ -30,6 +30,9 @@ std::vector<std::filesystem::path> materials_of(const std::filesystem::path& sou
 std::vector<std::filesystem::path> imports_in(const std::filesystem::path& folder);
 // The source `import` names; none for a file that does not parse, or names none.
 std::optional<std::filesystem::path> source_of(const std::filesystem::path& import);
+// The names of the variants `import` gives, in its file's order: none for an
+// import of none. None, with `why` set, for a file that does not parse.
+std::optional<std::vector<std::string>> variant_names(const std::filesystem::path& import, std::string* why);
 // The meshes `import` makes, as its file names them: its variants, or its one
 // output; none for a file that does not parse.
 std::vector<std::string> mesh_names(const std::filesystem::path& import);
