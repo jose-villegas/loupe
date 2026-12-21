@@ -366,11 +366,11 @@ take_in(const std::vector<fs::path>& dropped, const fs::path& folder, const std:
         items.push_back(item.has_filename() ? item : item.parent_path());
     }
     std::ranges::stable_sort(items, {}, turn);
-    std::set<fs::path> brought;
+    std::set<std::string> brought; // as told_apart
     TakenIn out;
     for (const fs::path& item : items) {
         std::error_code error;
-        if (stop.stop_requested() || brought.contains(item)) {
+        if (stop.stop_requested() || brought.contains(told_apart(item))) {
             continue;
         }
         if (std::string why = refused(item, folder); !why.empty()) {
@@ -381,7 +381,7 @@ take_in(const std::vector<fs::path>& dropped, const fs::path& folder, const std:
             take_folder(item, folder, out, stop);
         } else {
             for (const Part& part : take_file(item, folder, out, stop)) {
-                brought.insert(part.from.lexically_normal());
+                brought.insert(told_apart(part.from));
             }
         }
     }

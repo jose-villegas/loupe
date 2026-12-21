@@ -4,8 +4,8 @@
 # relative. SCENE is as Loupe ships it, so the window opens that
 # pack, drawing TICKS ticks offscreen (offscreen.cmake). A copy of SCENE's
 # folder with an edit must be built: it is refused for the Python missing, or,
-# with CARRIED_PYTHON, built on the Python carried and refused for its baked
-# lighting, which only an autana checkout makes.
+# with CARRIED_PYTHON, for its baked lighting, which only an autana checkout
+# makes, before any Python runs; package_smoke.sh runs the one carried.
 include("${CMAKE_CURRENT_LIST_DIR}/offscreen.cmake")
 file(REMOVE_RECURSE "${OUT}")
 draw_offscreen("${OUT}/data" TRUE)

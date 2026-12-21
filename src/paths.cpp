@@ -55,6 +55,15 @@ lowered(std::string_view text) {
 }
 
 std::string
+told_apart(const fs::path& file) {
+#if defined(_WIN32)
+    return lowered(utf8(file.lexically_normal()));
+#else
+    return utf8(file.lexically_normal());
+#endif
+}
+
+std::string
 folder_tag(const fs::path& folder) {
     std::error_code error;
     const std::string text = utf8(fs::absolute(folder, error).lexically_normal());

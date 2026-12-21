@@ -1670,7 +1670,7 @@ Window::outdate(const std::vector<std::filesystem::path>& made, const std::files
         return;
     }
     const std::vector<std::filesystem::path> drawn = project::scene_imports(scene);
-    if (std::ranges::find_first_of(drawn, made) == drawn.end()) {
+    if (std::ranges::find_first_of(drawn, made, {}, told_apart, told_apart) == drawn.end()) {
         return;
     }
     outdated_ = scene;

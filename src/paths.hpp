@@ -21,6 +21,9 @@ std::string path_tag(std::string_view text);
 bool is_path_tag(std::string_view name);
 // `text` with its ASCII letters lowered.
 std::string lowered(std::string_view text);
+// `file` as its file system tells it from others: lexically normal and, on
+// Windows, lowered, as its files differ by their letters, not their case.
+std::string told_apart(const std::filesystem::path& file);
 // `folder`'s path_tag: absolute, lexically normal and, on Windows, lowered, so
 // one folder has one tag however it was spelled.
 std::string folder_tag(const std::filesystem::path& folder);

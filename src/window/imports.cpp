@@ -5,6 +5,7 @@
 #include <iterator>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "log/log.hpp"
 #include "pack.hpp"
@@ -17,6 +18,23 @@ namespace fs = std::filesystem;
 namespace loupe::window {
 
 namespace {
+
+// Spells each of a drop's `files` as the scan does, as one taken as there already
+// may be spelled otherwise, and asks for the sources among them to be imported.
+void
+want_taken(ProjectView& view, std::vector<fs::path>& files) {
+    for (fs::path& file : files) {
+        const auto asset = std::ranges::find(view.assets, told_apart(file),
+                                             [](const project::Asset& each) { return told_apart(each.path); });
+        if (asset == view.assets.end()) {
+            continue; // not scanned: nothing to import
+        }
+        file = asset->path;
+        if (project::kind_of(file) == project::AssetKind::Source && !project::locked(file)) {
+            view.imports.queue.want(file);
+        }
+    }
+}
 
 // Takes a drop's copy once it has landed: its sources are to be imported, and
 // what was not taken, or cannot be imported, is said under the files.
@@ -32,12 +50,7 @@ take_copied(ProjectView& view) {
         }
     }
     rescan(view);
-    for (const fs::path& file : taken->files) {
-        if (project::kind_of(file) != project::AssetKind::Source || project::locked(file)) {
-            continue;
-        }
-        view.imports.queue.want(file);
-    }
+    want_taken(view, taken->files);
     std::string left;
     for (const std::string& line : taken->left) {
         log::warn(line);
@@ -174,7 +187,7 @@ give_way(ProjectView& view, const fs::path& scene) {
         return;
     }
     const std::vector<fs::path> drawn = project::scene_imports(scene);
-    if (std::ranges::find_first_of(asset->imports, drawn) != asset->imports.end()) {
+    if (std::ranges::find_first_of(asset->imports, drawn, {}, told_apart, told_apart) != asset->imports.end()) {
         view.imports.job.cancel();
     }
 }

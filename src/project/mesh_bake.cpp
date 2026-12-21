@@ -128,16 +128,6 @@ made_by(const Drawn& drawn) {
     return made;
 }
 
-// `file` as its file system tells it from others: Windows by its letters, not their case.
-std::string
-told_apart(const fs::path& file) {
-#if defined(_WIN32)
-    return lowered(utf8(file.lexically_normal()));
-#else
-    return utf8(file.lexically_normal());
-#endif
-}
-
 // Why `a` and `b`, which write the same mesh, are not both made: two imports,
 // or two variants of one; empty for one drawn twice.
 std::string

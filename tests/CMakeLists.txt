@@ -389,7 +389,7 @@ set_tests_properties(shaders_current PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 if(NOT LOUPE_PINNED_TOOLS)
     # A demo's .scene.toml with no Python on PATH: the window opens the ready-made
     # pack installed beside loupe while the scene is as shipped (run_window.cpp),
-    # and once it is edited names the Python missing, or builds on the one carried.
+    # and once it is edited names the Python missing, or, with one carried, refuses its bakes.
     add_test(NAME window_sample
              COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DSCENE=${sponza_toml}" "-DSAMPLE=${sponza}"
                      "-DSAMPLES=${samples_from_exe}" "-DTICKS=${window_ticks}"

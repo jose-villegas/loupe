@@ -634,6 +634,10 @@ new_import(const fs::path& out) {
     put(folder / "old one.GLB", "");
     ok &= check(made && loupe::project::create_import(folder / "old one.obj", &why) == made,
                 "one that has an import keeps it");
+#if defined(_WIN32)
+    ok &= check(made && loupe::project::create_import(folder / "Old One.OBJ", &why) == made,
+                "however its name is spelled");
+#endif
     const fs::path rocks = folder / "rocks";
     put(rocks / "rock.import.toml", "[source]\npath = 'rock.glb'\n[output]\nname = 'rock'\n"
                                     "[[variants]]\nname = 'Rock_small'\n");

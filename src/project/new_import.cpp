@@ -223,7 +223,7 @@ create_import(const fs::path& source, std::string* why, const std::stop_token& s
     const fs::path folder = source.parent_path();
     std::set<std::string> taken; // in lower case, as Windows tells files apart
     for (const fs::path& import : imports_in(folder)) {
-        if (source_of(import) == source.lexically_normal()) {
+        if (const std::optional<fs::path> from = source_of(import); from && told_apart(*from) == told_apart(source)) {
             return import;
         }
         for (const std::string& mesh : mesh_names(import)) {
