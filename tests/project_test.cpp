@@ -651,6 +651,15 @@ new_import(const fs::path& out) {
     const auto source = std::ranges::find(assets, folder / "old one.obj", &loupe::project::Asset::path);
     ok &= check(made && source != assets.end() && source->imports.size() == 1 && same(source->imports[0], *made),
                 "the scan links the source to its import");
+#if defined(_WIN32)
+    const fs::path letters = out / "new_import_letters";
+    put(letters / "spelled.obj", "usemtl clay\n");
+    put(letters / "spelled.import.toml", "[source]\npath = 'SPELLED.obj'\n[output]\nname = 'spelled'\n");
+    const loupe::project::Project apart_project{.file = {}, .name = "letters", .roots = {letters}, .autana = {}};
+    const std::vector<loupe::project::Asset> spelled = loupe::project::scan(apart_project);
+    const auto other = std::ranges::find(spelled, letters / "spelled.obj", &loupe::project::Asset::path);
+    ok &= check(other != spelled.end() && other->imports.size() == 1, "and one that names it in other letters");
+#endif
 
     const std::vector<std::string> object =
         loupe::project::mesh_object("box", folder / "old_one.import.toml", out / "new_import" / "scenes");

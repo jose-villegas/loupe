@@ -4,6 +4,8 @@
 #include <format>
 #include <iterator>
 #include <optional>
+#include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -23,13 +25,16 @@ namespace {
 // may be spelled otherwise, and asks for the sources among them to be imported.
 void
 want_taken(ProjectView& view, std::vector<fs::path>& files) {
+    std::unordered_map<std::string, const fs::path*> scanned;
+    for (const project::Asset& asset : view.assets) {
+        scanned.emplace(told_apart(asset.path), &asset.path);
+    }
     for (fs::path& file : files) {
-        const auto asset = std::ranges::find(view.assets, told_apart(file),
-                                             [](const project::Asset& each) { return told_apart(each.path); });
-        if (asset == view.assets.end()) {
+        const auto asset = scanned.find(told_apart(file));
+        if (asset == scanned.end()) {
             continue; // not scanned: nothing to import
         }
-        file = asset->path;
+        file = *asset->second;
         if (project::kind_of(file) == project::AssetKind::Source && !project::locked(file)) {
             view.imports.queue.want(file);
         }

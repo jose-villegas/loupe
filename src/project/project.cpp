@@ -203,13 +203,14 @@ constexpr std::array LINKS = {
     Link{.naming = AssetKind::Animation, .named = AssetKind::Animation, .names = &anim_keys, .links = &Asset::used_by},
 };
 
-// Each asset of kind `kind`, by path, to its place in `assets`.
-std::map<fs::path, size_t>
+// Each asset of kind `kind`, by its path as told_apart, to its place in `assets`:
+// a file named in other letters is found where they are one file.
+std::map<std::string, size_t>
 indexed(const std::vector<Asset>& assets, AssetKind kind) {
-    std::map<fs::path, size_t> places;
+    std::map<std::string, size_t> places;
     for (size_t i = 0; i < assets.size(); i++) {
         if (assets[i].kind == kind) {
-            places.emplace(assets[i].path, i);
+            places.emplace(told_apart(assets[i].path), i);
         }
     }
     return places;
@@ -218,13 +219,13 @@ indexed(const std::vector<Asset>& assets, AssetKind kind) {
 // Makes `link` between `assets`, in the assets' order, each asset listed once.
 void
 make_link(std::vector<Asset>& assets, const Link& link) {
-    const std::map<fs::path, size_t> targets = indexed(assets, link.named);
+    const std::map<std::string, size_t> targets = indexed(assets, link.named);
     for (const Asset& asset : assets) {
         if (asset.kind != link.naming) {
             continue;
         }
         for (const fs::path& target : link.names(asset.path)) {
-            const auto found = targets.find(target);
+            const auto found = targets.find(told_apart(target));
             std::vector<fs::path>* links = found == targets.end() ? nullptr : &(assets[found->second].*link.links);
             if (links != nullptr && (links->empty() || links->back() != asset.path)) {
                 links->push_back(asset.path);
