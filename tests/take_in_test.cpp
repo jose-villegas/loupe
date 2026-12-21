@@ -27,14 +27,14 @@ constexpr const char TEST[] = "take_in_test";
 constexpr loupe::test::Checks check{TEST};
 
 bool
-holds(const fs::path& file, const std::string& text) {
-    std::error_code error;
-    return fs::is_regular_file(file, error) && loupe::test::read_file(file) == text;
+gives(const TakenIn& taken, const fs::path& file) {
+    return std::ranges::find(taken.files, file) != taken.files.end();
 }
 
 bool
-gives(const TakenIn& taken, const fs::path& file) {
-    return std::ranges::find(taken.files, file) != taken.files.end();
+holds(const fs::path& file, const std::string& text) {
+    std::error_code error;
+    return fs::is_regular_file(file, error) && loupe::test::read_file(file) == text;
 }
 
 std::string
