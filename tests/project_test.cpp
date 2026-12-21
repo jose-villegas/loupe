@@ -605,6 +605,15 @@ file_ops(const fs::path& out) {
     return ok;
 }
 
+// The imports the scan of a project of `source`'s folder alone links to `source`.
+std::vector<fs::path>
+scanned_imports(const fs::path& source) {
+    const loupe::project::Project project{.file = {}, .name = "imports", .roots = {source.parent_path()}, .autana = {}};
+    const std::vector<loupe::project::Asset> assets = loupe::project::scan(project);
+    const auto found = std::ranges::find(assets, source, &loupe::project::Asset::path);
+    return found == assets.end() ? std::vector<fs::path>() : found->imports;
+}
+
 // A source's new import names it and reads back linked to it; one autana would
 // draw nothing of is refused, saying why; a scene's object names the import.
 bool
@@ -646,19 +655,13 @@ new_import(const fs::path& out) {
     ok &= check(apart && *apart == rocks / "rock_small_2.import.toml", "a name another import's mesh has is numbered");
     const std::optional<fs::path> second = loupe::project::create_import(folder / "old one.GLB", &why);
     ok &= check(second && second->filename() == "old_one_2.import.toml", "a name taken is numbered: " + why);
-    const loupe::project::Project project{.file = {}, .name = "imports", .roots = {folder}, .autana = {}};
-    const std::vector<loupe::project::Asset> assets = loupe::project::scan(project);
-    const auto source = std::ranges::find(assets, folder / "old one.obj", &loupe::project::Asset::path);
-    ok &= check(made && source != assets.end() && source->imports.size() == 1 && same(source->imports[0], *made),
-                "the scan links the source to its import");
+    const std::vector<fs::path> linked = scanned_imports(folder / "old one.obj");
+    ok &= check(made && linked.size() == 1 && same(linked[0], *made), "the scan links the source to its import");
 #if defined(_WIN32)
     const fs::path letters = out / "new_import_letters";
     put(letters / "spelled.obj", "usemtl clay\n");
     put(letters / "spelled.import.toml", "[source]\npath = 'SPELLED.obj'\n[output]\nname = 'spelled'\n");
-    const loupe::project::Project apart_project{.file = {}, .name = "letters", .roots = {letters}, .autana = {}};
-    const std::vector<loupe::project::Asset> spelled = loupe::project::scan(apart_project);
-    const auto other = std::ranges::find(spelled, letters / "spelled.obj", &loupe::project::Asset::path);
-    ok &= check(other != spelled.end() && other->imports.size() == 1, "and one that names it in other letters");
+    ok &= check(scanned_imports(letters / "spelled.obj").size() == 1, "and one that names it in other letters");
 #endif
 
     const std::vector<std::string> object =
