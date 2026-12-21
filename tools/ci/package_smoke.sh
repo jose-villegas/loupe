@@ -1,8 +1,8 @@
 #!/bin/sh
 # Unpacks a download (cpack's .zip or .tar.gz) into an empty folder, or takes a
 # folder it was installed into, and renders every sample in it with -o, on a
-# PATH that holds nothing: no compiler runtime, no Python, only what the
-# download and the system carry. An unpacked archive's loupe says it is portable.
+# PATH that holds nothing but the system's tar and gzip: no compiler runtime,
+# no Python, only what the download and the system carry. An unpacked archive's loupe says it is portable.
 # Then its pack tool, on that PATH too: sponza's .scene.toml from the demo
 # scenes the download carries, laid out as a demo project lays them, renders
 # with the autana and on the Python it carries, both unpacked into the package
@@ -14,6 +14,13 @@ set -eu
 out=$2
 rm -rf "$out"
 mkdir -p "$out/renders" "$out/empty-path"
+# It holds only what unpacks the packages loupe carries, as tests/offscreen.cmake's
+# bare_path does: tar and gzip, except on Windows, whose tar is found by itself.
+if ! command -v cygpath >/dev/null 2>&1; then
+    for tool in tar gzip; do
+        ln -s "$(command -v "$tool")" "$out/empty-path/$tool"
+    done
+fi
 if [ -d "$1" ]; then
     root=$1
 else
