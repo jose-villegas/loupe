@@ -22,6 +22,7 @@
 #include "imgui.h"
 #include "scratch.hpp"
 #include "window/background_job.hpp"
+#include "window/outliner_menu.hpp"
 #include "window/panels.hpp"
 #include "window/path_editor.hpp"
 #include "window/timeline_editor.hpp"
@@ -83,20 +84,23 @@ Editor editor_over(editor::Work& work, editor::SceneDoc doc);
 // are the project's (run_window.cpp), with a scene open or none.
 struct EditAsk {
     bool save = false;
+    // Whether the save is a step of the undo history: the scene is about to be
+    // opened again, which drops the moves it saves.
+    bool as_step = false;
 };
 
 // Ctrl+S; Escape clears the selection, and with `letters`, W, E and R pick
 // the handle, when no text field has the keyboard (the observer flies on WASD).
 EditAsk edit_keys(Editor& editor, bool letters);
 // The project's undo, then redo, as asked; neither while `editor`, the open
-// scene's, if any, has a drag under way, which ends first.
-void undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo);
+// scene's, if any, has a drag under way, which ends first. Whether it did.
+bool undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo);
 // Applies `ask`: a save through autana's tool, which then starts the bake
 // check (bake.py list --missing) in the background.
 void apply(Editor& editor, const EditAsk& ask);
 
-// The scene's objects by parent; a click selects.
-void draw_outliner(Editor& editor);
+// The scene's objects by parent; a click selects, a right-click opens `menu`.
+void draw_outliner(Editor& editor, OutlinerMenu& menu);
 // The selected object's placement as numbers. An object autana's tool will not
 // place shows why and is read-only; a baked renderer shows a locked badge.
 // Below it, the last save and which bakes it re-keys.
@@ -117,6 +121,12 @@ bool sync(Editor& editor, const PlaceFn& place);
 std::optional<ImVec2> screen_origin(const mat4f_t& world, const mat4f_t& clip_from_world, const FrameRect& frame);
 // Whether anything is edited past the files: a placement, a path or a timeline.
 bool unsaved(const Editor& editor);
+// Why a step that writes `file`, and opens that scene again in place of `open`,
+// waits: it would drop changes in `docs` not saved, to a camera's path or a
+// timeline, or to another scene than `file`. Those to `file` itself are the
+// step's own to take back. Empty when it can be taken, or writes no file.
+std::string step_refused(const editor::Docs& docs, const std::filesystem::path& file,
+                         const std::filesystem::path& open);
 // Whether a drag, of a handle or a field, is in progress.
 bool dragging(const Editor& editor);
 

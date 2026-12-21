@@ -1,5 +1,6 @@
 #include "window/run_window.hpp"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <filesystem>
@@ -15,6 +16,8 @@
 #include <vector>
 
 #include "board/boards.hpp"
+#include "editor/file_edit.hpp"
+#include "editor/scene_text.hpp"
 #include "engine/frames.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -26,7 +29,9 @@
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
+#include "project/authoring.hpp"
 #include "project/demos.hpp"
+#include "project/new_import.hpp"
 #include "project/project.hpp"
 #include "record/live_meter.hpp"
 #include "scratch.hpp"
@@ -45,7 +50,9 @@
 #include "window/frame_texture.hpp"
 #include "window/gpu.hpp"
 #include "window/icons.hpp"
+#include "window/new_project.hpp"
 #include "window/observer.hpp"
+#include "window/outliner_menu.hpp"
 #include "window/packages_panel.hpp"
 #include "window/panels.hpp"
 #include "window/project_panel.hpp"
@@ -62,6 +69,10 @@ constexpr const char TITLE[] = "loupe";
 // of the engine's stdout beside it, which the log reads as ENGINE's lines.
 constexpr const char FRAME_BMP[] = "frame.bmp";
 constexpr const char ENGINE_OUT_SUFFIX[] = ".console";
+// Why a scene is not changed or opened while Git moves a checkout.
+// What stands for an import not written yet, as a change is tried.
+constexpr const char NEW_IMPORT[] = "new.import.toml";
+constexpr const char REFRESHING[] = "Packages is refreshing: try again once that is done";
 constexpr const char ENGINE[] = "autana";
 // Where the Inspector reads imports, under the scratch folder: import_edit.py's log and JSON.
 constexpr const char IMPORT_READS[] = "imports";
@@ -359,7 +370,17 @@ draw_timeline_panels(Shown& shown) {
     window::follow_clock(shown.editor->timeline, *shown.frames);
     // A hidden panel drew nothing: none of its marks are read back.
     window::TimelineDrawn& drawn = shown.editor->timeline.drawn;
+    // It opens in front and takes the keyboard, so it waits for a name being typed, a click and a menu.
+    const ImGuiWindow* before = ImGui::FindWindowByName(window::TIMELINE.title.data());
+    const bool busy = ImGui::GetIO().WantTextInput || ImGui::IsAnyMouseDown()
+                      || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
+    if (busy && (before == nullptr || !before->WasActive)) {
+        drawn.forget_timeline();
+        drawn.curves = {};
+        return;
+    }
     if (ImGui::Begin(window::TIMELINE.title.data())) {
+
         window::draw_timeline(*shown.editor, *shown.frames, shown.timeline);
         fit_dock(shown, window::content_height());
     } else {
@@ -735,31 +756,69 @@ end_frame(window::Gpu& gpu, std::optional<window::Picture>* picture) {
 }
 
 // The Project panel over `view`: an asset picked takes the selection from
-// `editor`'s object; the asset a double-click asked to open, if any.
-std::optional<std::filesystem::path>
-draw_project_panel(window::ProjectView& view, window::Editor* editor) {
+// `editor`'s object; what it asked. `open_scene` is the scene shown.
+window::ProjectAsk
+draw_project_panel(window::ProjectView& view, window::Editor* editor, const window::OpenScene& open_scene) {
     window::ProjectAsk ask;
     if (ImGui::Begin(window::PROJECT.title.data())) {
-        ask = window::draw_project(view);
+        ask = window::draw_project(view, open_scene);
         if (ask.selected && editor != nullptr) {
             editor->selected.clear();
         }
     }
     ImGui::End();
-    return ask.open;
+    return ask;
 }
 
-// The Outliner: `source`'s objects, or `editor`'s, or why `shown` has none; empty with nothing shown.
+// A scene file that draws no mesh yet, open without autana, whose pack tool
+// refuses one: what opened it, its objects as its file has them, and the one selected.
+struct EmptyScene {
+    Options options;
+    std::vector<project::OutlineRow> objects;
+    std::string selected;
+};
+
+// The Outliner of `scene`: a row an object; a click selects, a right-click opens `menu`.
 void
-draw_outliner_panel(const Shown* shown, window::Editor* editor, window::SourceView* source) {
+draw_empty_outliner(EmptyScene& scene, window::OutlinerMenu& menu) {
+    for (size_t i = 0; i < scene.objects.size(); i++) {
+        const project::OutlineRow& row = scene.objects[i];
+        ImGui::PushID(static_cast<int>(i));
+        if (menu.renaming == row.name) {
+            draw_object_name(menu);
+        } else {
+            // manual: data, the scene's objects
+            if (ImGui::Selectable(row.name.c_str(), scene.selected == row.name, ImGuiSelectableFlags_None,
+                                  ImGui::CalcTextSize(row.name.c_str()))) {
+                scene.selected = row.name;
+            }
+            object_menu(menu, row.name);
+            ImGui::SameLine();
+            window::hint(row.kind.c_str());
+        }
+        ImGui::PopID();
+    }
+    window::outliner_background(menu, scene.selected, false);
+}
+
+// The Outliner: `source`'s objects, or `editor`'s, or `empty`'s, or why `shown` has none; empty with nothing
+// shown. Under them, why the last change asked of `menu` was not made.
+void
+draw_outliner_panel(const Shown* shown, window::Editor* editor, window::SourceView* source, EmptyScene* empty,
+                    window::OutlinerMenu& menu) {
     // A tree row cannot wrap: an object named wider than the panel scrolls sideways.
     if (ImGui::Begin(window::OUTLINER.title.data(), nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
         if (source != nullptr) {
             window::draw_source_outliner(*source);
         } else if (editor != nullptr) {
-            window::draw_outliner(*editor);
+            window::draw_outliner(*editor, menu);
+        } else if (empty != nullptr) {
+            draw_empty_outliner(*empty, menu);
         } else if (shown != nullptr) {
             ImGui::TextWrapped("%s", shown->editor_why.c_str());
+        }
+        if (!menu.why.empty()) {
+            ImGui::TextWrapped("%s", menu.why.c_str());
         }
     }
     ImGui::End();
@@ -783,6 +842,88 @@ draw_inspector_panel(window::ProjectView* view, window::Editor* editor, const wi
     }
     ImGui::End();
     return open;
+}
+
+// The import `mesh` is drawn from already: itself, or its source's first among `assets`; empty for none.
+std::filesystem::path
+known_import(const std::filesystem::path& mesh, const std::vector<project::Asset>& assets) {
+    if (project::kind_of(mesh) == project::AssetKind::Import) {
+        return mesh;
+    }
+    const auto source = std::ranges::find(assets, mesh, &project::Asset::path);
+    return source == assets.end() || source->imports.empty() ? std::filesystem::path() : source->imports.front();
+}
+
+// A scene file and its text.
+struct SceneText {
+    std::filesystem::path file;
+    std::string text;
+};
+
+// `scene`'s text with `ask` made, a mesh added drawn from `import`; none, with `why` set, when it is refused.
+std::optional<std::string>
+changed_scene(const SceneText& scene, const window::ObjectAsk& ask, const std::filesystem::path& import,
+              std::string* why) {
+    const std::string& text = scene.text;
+    const auto added = [&](std::string_view wanted, const std::vector<std::string>& component) {
+        std::vector<std::string> lines = {"[[objects]]",
+                                          std::format("name = \"{}\"", editor::free_object_name(text, wanted)), ""};
+        lines.insert(lines.end(), component.begin(), component.end());
+        return editor::with_object(text, lines, why);
+    };
+    switch (ask.task) {
+        case window::ObjectTask::AddCamera: return added("camera", {"[objects.camera]"});
+        case window::ObjectTask::AddLight: return added("light", {"[objects.light]", "type = \"directional\""});
+        case window::ObjectTask::Duplicate:
+            return editor::with_copy(text, ask.object, editor::free_object_name(text, ask.object), why);
+        case window::ObjectTask::Rename: return editor::with_renamed(text, ask.object, ask.name, why);
+        case window::ObjectTask::Delete: return editor::without_object(text, ask.object, why);
+        case window::ObjectTask::AddMesh: break;
+    }
+    const std::string name = editor::free_object_name(text, utf8(ask.mesh.stem().stem()));
+    return editor::with_object(text, project::mesh_object(name, import, scene.file.parent_path()), why);
+}
+
+// Why `ask` is not made to `scene`, a mesh added drawn from `import`, empty for
+// one still to be written; empty when it can be. Nothing is written.
+std::string
+change_refused(const SceneText& scene, const window::ObjectAsk& ask, const std::filesystem::path& import) {
+    const bool adds = ask.task == window::ObjectTask::AddMesh;
+    // Their pack tool takes every mesh from the list autana made, which has what their own scenes draw, as they draw it.
+    if (adds && (!project::demos_around(ask.mesh).empty() || !project::demos_around(scene.file).empty())) {
+        return std::format("the demo project's scenes take no more meshes: add {} to a project of your own",
+                           utf8(ask.mesh.filename()));
+    }
+    std::string why = adds && import.empty() ? project::import_refused(ask.mesh) : "";
+    if (why.empty()) {
+        (void)changed_scene(scene, ask, import.empty() ? scene.file.parent_path() / NEW_IMPORT : import, &why);
+    }
+    return why;
+}
+
+// Whether `refused` is about `file`, empty for none: a refusal begins with the file it names.
+bool
+is_about(const Refusal& refused, const std::filesystem::path& file) {
+    return !file.empty() && refused.why.starts_with(utf8(file));
+}
+
+// Why `ask` cannot take its object's name from the scene: a track of one of
+// `timelines` moves it, or one under it, by that name below a role's object.
+// Empty when none does.
+std::string
+timeline_naming(const std::map<std::string, editor::Timeline>& timelines, const window::ObjectAsk& ask) {
+    if (ask.task != window::ObjectTask::Rename && ask.task != window::ObjectTask::Delete) {
+        return "";
+    }
+    for (const auto& [director, timeline] : timelines) {
+        for (const editor::Track& track : timeline.tracks) {
+            if (("/" + track.path + "/").find("/" + ask.object + "/") != std::string::npos) {
+                return std::format("{} moves {} by its name, in {}", director, ask.object,
+                                   utf8(timeline.keys_toml.filename()));
+            }
+        }
+    }
+    return "";
 }
 
 // The window's state between ticks: the open project and its scene, a live
@@ -854,6 +995,8 @@ class Window {
     // The Outliner, the Project panel and the Inspector, one selection across
     // them; `object_before` is the object selected before this tick's panels.
     void draw_selection_panels(const std::string& object_before);
+    // The Project panel over `view`; `object_before` is the object selected as the tick began.
+    void draw_assets(window::ProjectView& view, window::Editor* editor, const std::string& object_before);
     // What the menus, the start panel, the panels and the dialogs asked, after the tick.
     void follow(const window::FileMenu& file, const window::Start& start);
     // The file picked on the start panel, the Project panel or a dialog, or dropped on the window,
@@ -874,6 +1017,30 @@ class Window {
     void ask_demos();
     // What the start panel (`ask`) and the demo project's dialog asked for this tick.
     void follow_demos(bool ask);
+    // What the start panel or the File menu (`ask`) and the New Project dialog asked for this tick.
+    void follow_new_project(bool ask);
+    // Makes the change the Outliner asked for this tick in the open scene's file, as one undo step, and opens it again.
+    void follow_outliner();
+    // Makes `ask` in the scene `opened` was opened with, and opens it again; why not goes in the Outliner.
+    void change_object(const window::ObjectAsk& ask, const Options& opened);
+    // Follows the open scene's file, and the history's, where a rename in the Project panel took them.
+    void follow_rename(const project::Renamed& renamed);
+    // What the Project panel's menus wait for.
+    window::OpenScene held_scene() const;
+    // Saves the open scene's unsaved changes; false, the Outliner saying why, when they were not.
+    bool save_moves();
+    // Makes the dialog's project and opens it, on a first scene when its folder has none.
+    void make_project();
+    // Opens `options`' scene without autana when it draws no mesh yet; false for any other.
+    bool open_empty(const Options& options);
+    // Scans the project again when its files changed, and reads the open empty scene again.
+    void follow_files();
+    // Reads the open empty scene again: opened in full once it draws a mesh.
+    void follow_empty();
+    // The scene file the window shows; empty for none, as over a live view.
+    std::filesystem::path open_scene_file() const;
+    // What the open scene was opened with; none with none open.
+    std::optional<Options> opened_options() const;
     // Puts the folder the dialog's Browse... picked in its field.
     void pick_demo_folder(const std::filesystem::path& picked);
     // Makes `opened` the open one, its roots scanned and watched, and its checkout the tools'.
@@ -928,6 +1095,8 @@ class Window {
     // The project's undo and redo, from the Edit menu or Ctrl+Z, Ctrl+Y and
     // Ctrl+Shift+Z, with a scene open or none; not while a drag is under way.
     void undo_redo(const window::EditMenu& menu);
+    // Takes back why the last Undo or Redo waited for a save, once there is nothing to save.
+    void let_undo_go();
     // Pushes `edit` on the project's history; then, as for an undo or redo,
     // follows a checkout it changed.
     void push_edit(std::unique_ptr<editor::Edit> edit);
@@ -987,12 +1156,15 @@ class Window {
     std::optional<double> listed_s_, ready_s_;
     Refusal refusal_; // said until something opens; none with no `why`
     window::DemoProject demos_;
+    window::NewProject new_project_;
+    window::OutlinerMenu outliner_;
     // Before shown_: the open scene's editor holds references into the project's work.
     std::optional<window::ProjectView> project_;
     std::optional<Shown> shown_;
-    bool leaving_ = false; // leave() waits for a recording to end
-    int scene_opens_ = 0;  // the scenes opened, for a recipe to see one opened again
-    int ticks_ = 0;        // the ticks drawn, for a recipe to see the window go on while a scene opens
+    std::optional<EmptyScene> empty_; // in place of shown_, never beside it
+    bool leaving_ = false;            // leave() waits for a recording to end
+    int scene_opens_ = 0;             // the scenes opened, for a recipe to see one opened again
+    int ticks_ = 0;                   // the ticks drawn, for a recipe to see the window go on while a scene opens
     // The asset the Project panel asked to open, opened after the tick.
     std::optional<std::filesystem::path> open_asset_;
     // The viewport's dock node, which the Console splits when it opens; none before lay_out().
@@ -1029,6 +1201,7 @@ class Window {
     };
 
     std::optional<Reopen> reopen_;
+    std::string undo_held_; // why the last Undo or Redo waits for a save; empty for none
     bool ok_ = true;
 };
 
@@ -1134,9 +1307,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     window::Start start;
     bool back = false;
     if (project_ || shown_) {
-        if (project_) {
-            (void)window::refresh(*project_);
-        }
+        follow_files();
         back = draw_docked(menu);
     } else {
         window::draw_start(library_, refusal_.why, reopen_.has_value(), start);
@@ -1146,6 +1317,7 @@ Window::tick(std::optional<window::Picture>* picture) {
         window::draw_attach(attach_);
     }
     window::draw_demo_dialog(demos_);
+    window::draw_new_project(new_project_);
     ImGui::End();
     draw_console();
     draw_packages();
@@ -1172,6 +1344,8 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
         packages_.open = true;
     }
     follow_demos(start.demos);
+    follow_new_project(start.new_project || file.new_project);
+    follow_outliner();
     if (start.browse || file.open) {
         window::browse(gpu_.sdl_window(), window::Dialog::Scene);
     }
@@ -1200,6 +1374,8 @@ Window::picked_file(const window::Start& start) {
     if (const std::optional<window::Browsed> browsed = window::browsed()) {
         if (browsed->dialog == window::Dialog::SaveProject) {
             save_project_as(browsed->file);
+        } else if (browsed->dialog == window::Dialog::ProjectFolder) {
+            window::set_location(new_project_, browsed->file);
         } else if (browsed->dialog == window::Dialog::DemoFolder) {
             pick_demo_folder(browsed->file);
         } else if (browsed->dialog == window::Dialog::TextureFolder) {
@@ -1225,6 +1401,9 @@ Window::selected_object() const {
     if (source_ && source_->selected) {
         return std::to_string(*source_->selected); // two of a source's objects may share a name
     }
+    if (empty_) {
+        return empty_->selected;
+    }
     return shown_ && shown_->editor ? shown_->editor->selected : "";
 }
 
@@ -1238,6 +1417,238 @@ Window::follow_demos(bool ask) {
     }
     if (demos_.go) {
         open_demos(window::asked_folder(demos_), true);
+    }
+}
+
+void
+Window::follow_new_project(bool ask) {
+    if (ask) {
+        window::ask_new_project(new_project_);
+    }
+    if (new_project_.browse) {
+        window::browse(gpu_.sdl_window(), window::Dialog::ProjectFolder);
+    }
+    if (new_project_.go) {
+        make_project();
+    }
+}
+
+void
+Window::make_project() {
+    if (scene_unsaved()) { // it closes with its project
+        new_project_.why = window::unsaved_refused(open_scene_file());
+        return;
+    }
+    const std::filesystem::path folder = window::new_project_folder(new_project_);
+    const std::optional<std::filesystem::path> file =
+        project::create_project(folder, new_project_.name.data(), &new_project_.why);
+    if (!file) {
+        log::error(new_project_.why);
+        return;
+    }
+    new_project_.close = true;
+    landed_ = open_project(*file);
+    // A folder of assets made a project keeps its own scenes.
+    if (!project_
+        || std::ranges::find(project_->assets, project::AssetKind::Scene, &project::Asset::kind)
+               != project_->assets.end()) {
+        return;
+    }
+    std::string why;
+    Options first;
+    if (const auto scene = project::create_scene(file->parent_path(), std::string(project::FIRST_SCENE), &why)) {
+        first.scene = *scene;
+        first.checkpoint_mb = checkpoint_mb_;
+        open(first);
+    } else {
+        say_refusal({.why = why});
+    }
+}
+
+bool
+Window::save_moves() {
+    if (!shown_ || !shown_->editor || !window::unsaved(*shown_->editor)) {
+        return true;
+    }
+    window::apply(*shown_->editor, {.save = true, .as_step = true});
+    if (window::unsaved(*shown_->editor)) {
+        outliner_.why = shown_->editor->status;
+        return false;
+    }
+    return true;
+}
+
+void
+Window::follow_outliner() {
+    const std::optional<window::ObjectAsk> ask = std::exchange(outliner_.asked, std::nullopt);
+    const std::optional<Options> opened = opened_options();
+    if (!ask || !project_ || !opened) {
+        return;
+    }
+    outliner_.why.clear();
+    change_object(*ask, *opened);
+    if (outliner_.why.empty()) {
+        outliner_.renaming.clear();
+    } else {
+        outliner_.field.take_keys = true; // a name refused is tried again
+    }
+}
+
+void
+Window::change_object(const window::ObjectAsk& ask, const Options& opened) {
+    if (packages_.refreshing) { // the scene could not be opened again
+        outliner_.why = REFRESHING;
+        return;
+    }
+    if (!project_) {
+        return;
+    }
+    if (outliner_.why = timeline_naming(project_->work.docs.timelines, ask); !outliner_.why.empty()) {
+        return;
+    }
+    std::filesystem::path import = known_import(ask.mesh, project_->assets);
+    // Asked first: a change refused saves nothing, and writes no import.
+    outliner_.why = change_refused({.file = opened.scene, .text = read_text(opened.scene)}, ask, import);
+    if (!outliner_.why.empty()) {
+        log::error(outliner_.why);
+        return;
+    }
+    // The file is changed as it stands: moves not saved yet are saved into it first.
+    if (!save_moves() || !project_) {
+        return;
+    }
+    if (ask.task == window::ObjectTask::AddMesh && import.empty()) {
+        import = project::create_import(ask.mesh, &outliner_.why).value_or(std::filesystem::path());
+        if (import.empty()) {
+            log::error(outliner_.why);
+            return;
+        }
+    }
+    const std::string before = read_text(opened.scene);
+    std::optional<std::string> after =
+        changed_scene({.file = opened.scene, .text = before}, ask, import, &outliner_.why);
+    if (!after || !editor::write_text(opened.scene, *after, &outliner_.why)) {
+        log::error(outliner_.why);
+        return;
+    }
+    push_edit(std::make_unique<editor::SetFileText>(opened.scene, before, std::move(*after)));
+    open_scene(opened);
+}
+
+void
+Window::follow_rename(const project::Renamed& renamed) {
+    if (!project_) {
+        return;
+    }
+    project_->work.edits.moved(renamed);
+    if (reopen_) {
+        reopen_->options.scene = project::moved(reopen_->options.scene, renamed);
+    }
+    if (source_ && project::within(renamed.from, source_->file)) { // it is held whole: nothing is read again
+        source_->file = project::moved(source_->file, renamed);
+        source_->settings.textures = project::moved(source_->settings.textures, renamed);
+        gpu_.set_title(std::format("{}: {}", TITLE, utf8(source_->file.filename())));
+        keep_source_settings();
+    }
+    const std::filesystem::path open = opening_ ? opening_->options.scene : open_scene_file();
+    if (project::within(renamed.from, open)) {
+        open_asset_ = project::moved(open, renamed);
+    }
+}
+
+window::OpenScene
+Window::held_scene() const {
+    window::OpenScene held = {
+        .file = open_scene_file(), .busy = packages_.refreshing ? REFRESHING : "", .edited = {}, .project = {}};
+    if (scene_unsaved()) {
+        held.busy = window::unsaved_refused(held.file);
+    }
+    if (opening_) {
+        held.file = opening_->options.scene;
+    } else if (source_) {
+        held.file = source_->file;
+    } else if (packages_.refreshing && reopen_) { // closed until Refresh is done
+        held.file = reopen_->options.scene;
+    }
+    if (project_) {
+        held.project = project_->work.docs.project.roots;
+        held.project.push_back(project_->work.docs.project.file);
+        for (const auto& [camera, path] : project_->work.docs.paths) {
+            held.edited.push_back(path.keys_toml);
+        }
+        for (const auto& [director, timeline] : project_->work.docs.timelines) {
+            held.edited.push_back(timeline.keys_toml);
+        }
+    }
+    return held;
+}
+
+bool
+Window::open_empty(const Options& options) {
+    if (!utf8(options.scene.filename()).ends_with(SCENE_SUFFIX)) {
+        return false;
+    }
+    std::string why;
+    std::optional<project::Outline> outline = project::read_outline(options.scene, &why);
+    // One that does not parse is the pack tool's to refuse, which says where.
+    if (!outline || outline->draws) {
+        return false;
+    }
+    empty_ = EmptyScene{.options = options, .objects = std::move(outline->objects), .selected = {}};
+    refusal_ = {};
+    reopen_.reset();
+    landed_ = true;
+    ++scene_opens_;
+    if (!scripted_) {
+        (void)remember(folders_, options.scene);
+    }
+    gpu_.set_title(std::format("{}: {}", TITLE, utf8(options.scene.filename())));
+    log::info(std::format("opened {}: it draws no mesh yet", utf8(options.scene.filename())));
+    return true;
+}
+
+void
+Window::follow_files() {
+    if (project_ && window::refresh(*project_)) {
+        follow_empty();
+    }
+}
+
+std::optional<Options>
+Window::opened_options() const {
+    if (empty_) {
+        return empty_->options;
+    }
+    return shown_ ? shown_->source : std::nullopt;
+}
+
+std::filesystem::path
+Window::open_scene_file() const {
+    if (empty_) {
+        return empty_->options.scene;
+    }
+    return shown_ && shown_->source ? shown_->source->scene : std::filesystem::path();
+}
+
+void
+Window::follow_empty() {
+    if (!empty_) {
+        return;
+    }
+    const Options options = empty_->options;
+    std::error_code error;
+    if (!std::filesystem::exists(options.scene, error)) {
+        close();
+        return;
+    }
+    std::string why;
+    std::optional<project::Outline> outline = project::read_outline(options.scene, &why);
+    if (!outline) {
+        log::warn(why);
+    } else if (outline->draws) {
+        open_scene(options);
+    } else {
+        empty_->objects = std::move(outline->objects);
     }
 }
 
@@ -1308,6 +1719,8 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
             compare_ask_ = compare.ask;
         } else if (source_) {
             source_ask_ = window::draw_source(*source_);
+        } else if (empty_) {
+            window::hint("This scene is empty: drop a mesh from the Project panel on the Outliner");
         } else if (opening_) {
             draw_opening(opening_->options.scene);
         } else {
@@ -1351,6 +1764,9 @@ Window::draw_refusal() {
         return;
     }
     window::hint(refusal_.why.c_str());
+    if (project_ && is_about(refusal_, project_->work.edits.undo_file())) {
+        window::hint("Edit > Undo takes back the last change to it");
+    }
     if (refusal_.files && (demos_.opened ? ImGui::Button("Open a fresh copy") : ImGui::Button("Open demo project"))) {
         ask_demos();
     }
@@ -1366,22 +1782,31 @@ Window::draw_refusal() {
 }
 
 void
+Window::draw_assets(window::ProjectView& view, window::Editor* editor, const std::string& object_before) {
+    window::ProjectAsk ask = draw_project_panel(view, editor, held_scene());
+    if (ask.open) {
+        open_asset_ = std::move(ask.open);
+    }
+    if (ask.renamed) {
+        follow_rename(*ask.renamed);
+    }
+    // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset,
+    // and Escape clears an asset's as it clears an object's.
+    const std::string object = selected_object();
+    const bool picked = !object.empty() && object != object_before;
+    if (picked || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
+        view.selected.clear();
+    }
+}
+
+void
 Window::draw_selection_panels(const std::string& object_before) {
     window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
     window::SourceView* source = source_ ? &*source_ : nullptr;
-    draw_outliner_panel(shown_ ? &*shown_ : nullptr, editor, source);
+    draw_outliner_panel(shown_ ? &*shown_ : nullptr, editor, source, empty_ ? &*empty_ : nullptr, outliner_);
     window::ProjectView* view = project_ ? &*project_ : nullptr;
     if (view != nullptr) {
-        if (auto asset = draw_project_panel(*view, editor)) {
-            open_asset_ = std::move(asset);
-        }
-        // One selection: an object picked this tick, in the Outliner or the viewport, takes it from the asset,
-        // and Escape clears an asset's as it clears an object's.
-        const std::string object = selected_object();
-        const bool picked = !object.empty() && object != object_before;
-        if (picked || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
-            view->selected.clear();
-        }
+        draw_assets(*view, editor, object_before);
     }
     if (std::optional<std::filesystem::path> scene =
             draw_inspector_panel(view, editor, source, scratch_.path() / IMPORT_READS)) {
@@ -1396,6 +1821,9 @@ const char*
 Window::screen() const {
     if (source_) {
         return "source";
+    }
+    if (empty_) {
+        return "empty";
     }
     if (!shown_) {
         return "start";
@@ -1470,13 +1898,54 @@ Window::send_board(const std::string& line) {
 }
 
 void
+Window::let_undo_go() {
+    if (undo_held_.empty() || scene_unsaved()) {
+        return;
+    }
+    if (outliner_.why == undo_held_) {
+        outliner_.why.clear();
+    }
+    undo_held_.clear();
+}
+
+void
 Window::undo_redo(const window::EditMenu& menu) {
+    let_undo_go();
     if (!project_) {
         return;
     }
+    if (!menu.undo && !menu.redo) {
+        return;
+    }
     const std::filesystem::path before = project_->work.docs.project.autana;
-    window::undo_redo(project_->work, shown_ && shown_->editor ? &*shown_->editor : nullptr, menu.undo, menu.redo);
+    const editor::EditStack& edits = project_->work.edits;
+    const std::filesystem::path file = menu.undo ? edits.undo_file() : edits.redo_file();
+    if (std::string held = window::step_refused(project_->work.docs, file, open_scene_file()); !held.empty()) {
+        undo_held_ = held;
+        outliner_.why = std::move(held);
+        return;
+    }
+    const std::string text = file.empty() ? std::string() : read_text(file);
+    const bool did = window::undo_redo(project_->work, shown_ && shown_->editor ? &*shown_->editor : nullptr, menu.undo,
+                                       menu.redo && !menu.undo);
     follow_checkout(before);
+    if (!did || file.empty()) {
+        return;
+    }
+    outliner_.why.clear();
+    if (read_text(file) == text) {
+        outliner_.why =
+            std::format("{} is as it was: it was changed elsewhere, or cannot be written", utf8(file.filename()));
+        return;
+    }
+    // Its scene, whichever is open: what the step changed is what is shown.
+    Options scene = opened_options().value_or(Options{});
+    if (scene.scene != file) {
+        scene = {};
+        scene.scene = file;
+        scene.checkpoint_mb = checkpoint_mb_;
+    }
+    open_scene(scene);
 }
 
 void
@@ -1755,8 +2224,8 @@ Window::view_asked() {
         const window::Reserved reserved = attach_.reserving.get();
         ready_s_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - attach_.reserving_since).count();
         log::info(std::format("readied {} in {:.3f} s", reserved.board, *ready_s_));
-        if (shown_ || source_) {
-            // A scene or a source opened while the live view was readied: it stays.
+        if (shown_ || source_ || empty_ || opening_ || (demos_.job.running() && !demos_.job.cancelled())) {
+            // A scene or a source opened while the live view was readied, or on its way: it stays.
             return;
         }
         if (reserved.packs.empty()) {
@@ -1772,6 +2241,11 @@ Window::close() {
     if (source_) {
         log::info(std::format("closed {}", utf8(source_->file.filename())));
         source_.reset();
+        gpu_.set_title(TITLE);
+    }
+    if (empty_) {
+        log::info(std::format("closed {}", utf8(empty_->options.scene.filename())));
+        empty_.reset();
         gpu_.set_title(TITLE);
     }
     if (shown_) {
@@ -1796,9 +2270,13 @@ Window::close() {
             project_->work.edits.drop_scene();
             project_->work.docs.scene = {};
             project_->work.docs.paths.clear();
+            project_->work.docs.timelines.clear();
         }
         gpu_.set_title(TITLE);
     }
+    // A name being edited, and why one was refused, were of what closed.
+    outliner_.renaming.clear();
+    outliner_.why.clear();
 }
 
 void
@@ -1806,6 +2284,7 @@ Window::close_project() {
     close();
     stop_opening();
     reopen_.reset();
+    outliner_ = {};
     demos_.opened.reset();
     if (project_) {
         log::info(std::format("closed the project {}", project_->work.docs.project.name));
@@ -1942,7 +2421,10 @@ Window::save_project_as(const std::filesystem::path& picked) {
 }
 
 void
-Window::open(const Options& options) {
+Window::open(const Options& asked) {
+    // As the Project panel spells its files: one named as typed is known for the same.
+    Options options = asked;
+    options.scene = std::filesystem::absolute(asked.scene).lexically_normal();
     if (options.scene.filename() == project::PROJECT_FILE) {
         if (project::read_demos(options.scene.parent_path())) {
             open_demos(options.scene.parent_path(), false);
@@ -2008,6 +2490,9 @@ Window::open_scene(const Options& options) {
     }
     if (project::kind_of(options.scene) == project::AssetKind::Source) {
         open_source(options, asked_at);
+        return;
+    }
+    if (open_empty(options)) {
         return;
     }
     const std::filesystem::path& scene = options.scene;

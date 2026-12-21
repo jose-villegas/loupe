@@ -6,7 +6,9 @@
 # Then its pack tool: sponza's .scene.toml from the demo scenes the download
 # carries, laid out as a demo project lays them, renders with the autana it
 # carries, unpacked into the package cache, on the runner's Python; on the
-# empty PATH, -o refuses it, naming the missing Python.
+# empty PATH, -o refuses it, naming the missing Python. Last, a scene drawing a
+# mesh of its own renders with Python alone on PATH: the importer's libraries
+# came built.
 #
 # usage: tools/ci/package_smoke.sh ARCHIVE|FOLDER OUT_DIR
 set -eu
@@ -79,3 +81,22 @@ if ! grep -q "Python [0-9.]* or newer on PATH" "$out/missing.txt" || [ -e "$imag
     exit 1
 fi
 echo "package_smoke: with no Python, sponza.scene.toml refused, naming it"
+
+mkdir "$out/own"
+cp "$(dirname "$0")/../../tests/stories/authoring/mesh/"shape.* "$out/own"
+printf '[source]\npath = "shape.obj"\ncredit = "Loupe"\n\n[output]\nname = "shape"\n' >"$out/own/shape.import.toml"
+printf '[[objects]]\nname = "camera"\nposition = [0.0, 1.0, 5.0]\n\n[objects.camera]\n\n' >"$out/own/own.scene.toml"
+printf '[[objects]]\nname = "shape"\n\n[objects.mesh_renderer]\nmesh = "shape.import.toml"\n' >>"$out/own/own.scene.toml"
+scene=$(cd "$out/own" && pwd)/own.scene.toml
+if command -v cygpath >/dev/null 2>&1; then
+    scene=$(cygpath -m "$scene")
+fi
+image="$out/renders/own.scene.bmp"
+python_only=$(dirname "$(command -v python3 || command -v python)")
+for compiler in cc c++ gcc g++ clang; do
+    [ ! -e "$python_only/$compiler" ] && [ ! -e "$python_only/$compiler.exe" ] ||
+        { echo "package_smoke: $compiler is beside Python in $python_only, so this would not show it is not needed" >&2; exit 1; }
+done
+env PATH="$python_only" "$loupe" "$scene" -o "$image"
+[ "$(head -c 2 "$image")" = BM ] || { echo "package_smoke: $image is not a BMP" >&2; exit 1; }
+echo "package_smoke: a scene's own mesh imported and rendered"

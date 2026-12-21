@@ -137,6 +137,8 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_r
         return false;
     }
     if (ImGui::BeginMenu("File")) {
+        file.new_project = ImGui::MenuItemEx("New Project...", NEW_PROJECT.icon);
+        ImGui::Separator();
         file.open = ImGui::MenuItemEx("Open...", icon::OPEN);
         file.open_project = ImGui::MenuItemEx("Open Project...", PROJECT.icon);
         ImGui::Separator();
@@ -218,7 +220,7 @@ struct EditKeys {
 
 // The menus' chords this tick, none while a text field has the keys, whose
 // Ctrl+Z is its own: the Console and Packages toggle at once; Undo and Redo,
-// with the Edit menu shown, are returned.
+// with the Edit menu shown and no dialog or menu open over it, are returned.
 EditKeys
 read_shortcuts(const EditMenu& edit, WindowMenu& windows) {
     if (ImGui::GetIO().WantTextInput) {
@@ -230,7 +232,7 @@ read_shortcuts(const EditMenu& edit, WindowMenu& windows) {
     if (ImGui::Shortcut(PACKAGES_KEYS, ImGuiInputFlags_RouteGlobal)) {
         windows.packages = !windows.packages;
     }
-    if (!edit.shown) {
+    if (!edit.shown || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
         return {};
     }
     return {.undo = ImGui::Shortcut(UNDO_KEYS, ImGuiInputFlags_RouteGlobal),
@@ -286,9 +288,11 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
 void
 draw_start(const Library& library, const std::string& refusal, bool packages, Start& start) {
     ImGui::PushID(START_PANEL);
-    start.demos = ImGui::Button(titled(icon::DEMOS, "Open demo project").data());
+    start.new_project = ImGui::Button(titled(icon::NEW, "New Project...").data());
     ImGui::SameLine();
     start.browse_project = ImGui::Button(labeled(PROJECT.icon, "Open Project...").data());
+    ImGui::SameLine();
+    start.demos = ImGui::Button(titled(icon::DEMOS, "Open demo project").data());
     if (!refusal.empty()) {
         ImGui::TextWrapped("%s", refusal.c_str());
         start.packages = packages && ImGui::Button(titled(PACKAGES.icon, "Open Packages").data());

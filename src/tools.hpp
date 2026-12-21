@@ -123,6 +123,18 @@ struct AutanaRead {
 // text, or none with `why` set. A JSON left by an earlier run is removed
 // first, so a failed run never reads it.
 std::optional<std::string> autana_read(const AutanaRead& read, std::string* why);
+
+// One mesh of an .import.toml: its variant's name or its own, written into the folder `out`.
+struct MeshImport {
+    std::filesystem::path import;
+    std::string mesh;
+    std::filesystem::path out;
+};
+
+// `tools`' mesh_import.py making `asked`, its output into `log`; false with
+// `why` set. A request on `stop` ends it.
+bool import_mesh(const std::filesystem::path& tools, const MeshImport& asked, const std::filesystem::path& log,
+                 std::string* why, const std::stop_token& stop = {});
 // `tools`' render_compare.py with `args`, its output into `log`; false with `why` set.
 bool render_compare(const std::filesystem::path& tools, const std::vector<std::string>& args,
                     const std::filesystem::path& log, std::string* why);

@@ -3,10 +3,11 @@
 What the window shows with no project open: at start without a file, and after
 **File > Close Project** or the Frame debugger's **Scenes**.
 
-![The start panel: Open demo project, Open Project... and the recent projects, then Open... and the recent files](../../shots/start-panel.png)
+![The start panel: New Project..., Open Project..., Open demo project and the recent projects, then Open... and the recent files](../../shots/start-panel.png)
 
 | Control | Does |
 |---|---|
+| New Project... | asks for a name and a folder, makes a project there with an empty scene and opens it ([New project](New-Project.md)) |
 | Open demo project | asks for a folder, copies autana's demo scenes there and opens them to edit ([Demo project](Demo-Project.md)) |
 | Open Project... | picks a `loupe.project.toml` to open |
 | Open... | picks a `.scene.toml` or `.apak` to open, in a project around its folder ([Projects](../../editor/Projects.md#untitled-projects)) |

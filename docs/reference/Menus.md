@@ -6,11 +6,12 @@ The window's menu bar, on the start panel and over a project alike.
 
 | Item | Keys | Shown or enabled | Does |
 |---|---|---|---|
+| File > New Project... | | always | asks for a name and a folder, and makes a project there ([New project](windows/New-Project.md)) |
 | File > Open... | | always | picks a `.scene.toml`, an `.apak`, a recording or a [source mesh](../editor/Open-a-Source.md) and opens it, in the open project when it lies under its roots, else in an untitled one ([Projects](../editor/Projects.md)) |
 | File > Open Project... | | always | picks a `loupe.project.toml` and opens it |
 | File > Save Project As... | | with a project | writes the project's `loupe.project.toml` into the folder picked, its roots rewritten relative to it |
 | File > Close Project | | with a project | closes it and goes back to the [Start panel](windows/Start-Panel.md) |
-| Edit > Undo | Ctrl+Z | shown with a project open; enabled with an edit to undo | undoes the last move, field change, key edit or project checkout set; a scene's edits close with it |
+| Edit > Undo | Ctrl+Z | shown with a project open; enabled with an edit to undo | undoes the last move, field change, key edit, object added, copied, renamed or deleted, or project checkout set; a scene's moves, fields and keys close with it, its object changes stay |
 | Edit > Redo | Ctrl+Y, Ctrl+Shift+Z | as Undo, with an undone edit | does it again |
 | Edit > Save | Ctrl+S | with a `.scene.toml` open and unsaved changes | writes the changes back to the `.scene.toml` and `.keys.toml` files ([Edit a scene](../editor/Edit-a-Scene.md)) |
 | Window > Console | Ctrl+Shift+C | always; ticked while shown | shows or hides the [Console](windows/Console.md) |

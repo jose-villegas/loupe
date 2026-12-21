@@ -21,6 +21,7 @@ constexpr const char FOLDER_OPEN[] = ICON_LC_FOLDER_OPEN;
 // The actions'.
 constexpr const char OPEN[] = ICON_LC_FOLDER_OPEN;
 constexpr const char DEMOS[] = ICON_LC_CLAPPERBOARD;
+constexpr const char NEW[] = ICON_LC_FOLDER_PLUS;
 constexpr const char SAVE[] = ICON_LC_SAVE;
 constexpr const char UNDO[] = ICON_LC_UNDO_2;
 constexpr const char REDO[] = ICON_LC_REDO_2;
@@ -121,5 +122,7 @@ constexpr auto PACKAGES = window_id(ICON_LC_PACKAGE, "Packages");
 constexpr auto PROJECT = window_id(ICON_LC_FOLDER_TREE, "Project");
 constexpr auto ABOUT = window_id(ICON_LC_INFO, "About");
 constexpr auto DEMO_PROJECT = window_id(ICON_LC_CLAPPERBOARD, "Demo project");
+constexpr auto NEW_PROJECT = window_id(ICON_LC_FOLDER_PLUS, "New project");
+constexpr auto DELETE_FILE = window_id(ICON_LC_TRASH_2, "Delete file");
 
 } // namespace loupe::window

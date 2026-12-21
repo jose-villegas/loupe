@@ -4,7 +4,12 @@
 // minimum version and git on PATH, keeps its packs in a per-user folder, and
 // says what is missing and how to get it.
 //
-// usage: tools_test OUT_DIR AUTANA_DIR
+// A mesh of a project's own is imported with the libraries the bundled autana
+// carries, so with no compiler.
+//
+// usage: tools_test OUT_DIR AUTANA_DIR [MESH_DIR]
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -14,6 +19,8 @@
 #include "checks.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
+#include "project/mesh_bake.hpp"
+#include "project/new_import.hpp"
 #include "project/project.hpp"
 #include "tools.hpp"
 
@@ -120,12 +127,147 @@ formats(const fs::path& autana) {
     return ok;
 }
 
+// `import`'s meshes made by the bundled autana for a scene beside it that
+// draws it, what the importer logs going in `logs` there. `more` ends its renderer.
+bool
+makes(const fs::path& import, std::string* why, const std::string& more = {}) {
+    const fs::path folder = import.parent_path();
+    std::string text;
+    for (const std::string& line : loupe::project::mesh_object("shape", import, folder)) {
+        text += line + "\n";
+    }
+    const fs::path scene = folder / "main.scene.toml";
+    loupe::test::write_file(scene, text + more);
+    return loupe::project::make_meshes(scene, loupe::packages::bundled_folder(), folder / "logs", why);
+}
+
+// `meshes`' shape`kind`, in a project outside any checkout, is imported, and
+// the importer compiles none of its libraries: they came built.
+bool
+imports(const fs::path& out, const fs::path& meshes, const std::string& kind) {
+    const fs::path folder = out / ("own" + kind);
+    fs::create_directories(folder);
+    for (const std::string& file : {"shape" + kind, std::string("shape.mtl")}) {
+        fs::copy_file(meshes / file, folder / file, fs::copy_options::overwrite_existing);
+    }
+    std::string why;
+    const std::optional<fs::path> import = loupe::project::create_import(folder / ("shape" + kind), &why);
+    if (!import) {
+        return check(false, kind + " gets an import: " + why);
+    }
+    bool ok = check(makes(*import, &why) && fs::is_regular_file(folder / "shape.bundle"),
+                    kind + "'s mesh is made, beside its import: " + why);
+    std::string logged;
+    for (const fs::directory_entry& entry : fs::recursive_directory_iterator(folder / "logs")) {
+        logged += entry.is_regular_file() ? loupe::test::read_file(entry.path()) : "";
+    }
+    ok &= check(contains(logged, "emitted ") && !contains(logged, "building "), kind + ": no library is compiled");
+    return ok;
+}
+
+// A mesh is made again when what it is made from changes, its materials too,
+// or when it is not the one made; and only then.
+bool
+follows_files(const fs::path& out) {
+    const fs::path folder = out / "own.obj";
+    const fs::path import = folder / "shape.import.toml";
+    const fs::path mesh = folder / "shape.bundle";
+    std::string why;
+    const std::string made = loupe::test::read_file(mesh);
+    const fs::file_time_type at = fs::last_write_time(mesh);
+    bool ok =
+        check(makes(import, &why) && fs::last_write_time(mesh) == at, "nothing changed: the mesh is kept: " + why);
+    loupe::test::write_file(mesh, "another");
+    ok &=
+        check(makes(import, &why) && loupe::test::read_file(mesh) == made, "another in its place: it is made: " + why);
+    loupe::test::write_file(folder / "shape.mtl", "newmtl clay\nKd 0.1 0.2 0.9\n");
+    ok &= check(makes(import, &why), "new materials: it is made again: " + why);
+    const std::string recoloured = loupe::test::read_file(mesh);
+    ok &= check(recoloured != "another" && recoloured != made, "in their colours");
+    return ok;
+}
+
+// Two imports of one mesh's name are refused, both named; and one drawn through
+// a link to it, where links can be made, has its mesh beside the file itself.
+bool
+one_import_each(const fs::path& out) {
+    const fs::path folder = out / "own.obj";
+    const fs::path import = folder / "shape.import.toml";
+    const fs::path other = folder / "table.import.toml";
+    fs::copy_file(import, other, fs::copy_options::overwrite_existing);
+    std::string second = "\n";
+    for (const std::string& line : loupe::project::mesh_object("table", other, folder)) {
+        second += line + "\n";
+    }
+    std::string why;
+    bool ok = check(!makes(import, &why, second) && contains(why, "shape.import.toml and table.import.toml both make"),
+                    "two imports that write one mesh are refused: " + why);
+    fs::remove(other);
+    const fs::path linked = folder / "linked";
+    fs::create_directories(linked);
+    std::error_code error;
+    fs::create_symlink(import, linked / import.filename(), error);
+    if (!error) {
+        ok &= check(makes(linked / import.filename(), &why) && !fs::exists(linked / "shape.bundle"),
+                    "a linked import's mesh is beside the import: " + why);
+        const fs::path away = folder / "away";
+        fs::create_directories(away);
+        fs::copy_file(import, away / import.filename(), fs::copy_options::overwrite_existing);
+        fs::remove(away / "shape.obj");
+        fs::create_symlink(folder / "shape.obj", away / "shape.obj");
+        ok &= check(makes(away / import.filename(), &why), "a linked source is imported: " + why);
+        const std::string made = loupe::test::read_file(away / "shape.bundle");
+        loupe::test::write_file(folder / "shape.mtl", "newmtl clay\nKd 0.9 0.1 0.1\n");
+        ok &= check(makes(away / import.filename(), &why) && loupe::test::read_file(away / "shape.bundle") != made,
+                    "and again when the materials beside the source change: " + why);
+    }
+    return ok;
+}
+
+// The last mesh outlives an import that fails; only the variant drawn is made;
+// and a baked one is refused before anything runs.
+bool
+keeps_the_last(const fs::path& out) {
+    const fs::path folder = out / "own.obj";
+    const fs::path import = folder / "shape.import.toml";
+    const fs::path mesh = folder / "shape.bundle";
+    std::string why;
+    const std::string made = loupe::test::read_file(mesh);
+    fs::rename(folder / "shape.obj", folder / "away.obj");
+    bool ok =
+        check(makes(import, &why) && loupe::test::read_file(mesh) == made, "no source: the last mesh stays: " + why);
+    fs::remove(mesh);
+    ok &= check(!makes(import, &why) && !why.empty(), "and with none there it is refused: " + why);
+    fs::rename(folder / "away.obj", folder / "shape.obj");
+    why.clear();
+    const fs::path left = folder / ".loupe-import-left";
+    fs::create_directories(left);
+    std::error_code error;
+    fs::last_write_time(left, fs::file_time_type::clock::now() - std::chrono::hours(48), error);
+    if (error) { // Windows' library sets no folder's time: there it is not left to be found
+        fs::remove(left);
+    }
+    loupe::test::write_file(import, "[source]\npath = \"shape.obj\"\ncredit = \"Loupe\"\n\n[output]\n\n"
+                                    "[[variants]]\nname = \"only\"\n\n[[variants]]\nname = \"other\"\nceiling = 4\n");
+    ok &= check(makes(import, &why) && fs::is_regular_file(folder / "only.bundle")
+                    && !fs::exists(folder / "other.bundle"),
+                "the variant drawn is made, and no other: " + why);
+    ok &= check(!makes(import, &why, "bake = true\n") && contains(why, "shape has bake = true"),
+                "a baked one is refused: " + why);
+    ok &= check(std::ranges::none_of(fs::directory_iterator(folder),
+                                     [](const fs::directory_entry& entry) {
+                                         return loupe::utf8(entry.path().filename()).starts_with(".loupe-import-");
+                                     }),
+                "no folder a mesh was made in is left");
+    return ok;
+}
+
 } // namespace
 
 int
 main(int argc, char** argv) {
-    if (argc != 3) {
-        std::fprintf(stderr, "usage: %s OUT_DIR AUTANA_DIR\n", TEST);
+    if (argc != 3 && argc != 4) {
+        std::fprintf(stderr, "usage: %s OUT_DIR AUTANA_DIR [MESH_DIR]\n", TEST);
         return 2;
     }
     char* args[] = {argv[0], argv[1]};
@@ -137,5 +279,9 @@ main(int argc, char** argv) {
     bool ok = versions();
     ok &= bundled(*out, autana);
     ok &= formats(autana);
+    if (argc == 4) {
+        ok &= imports(*out, argv[3], ".fbx");
+        ok &= imports(*out, argv[3], ".obj") && follows_files(*out) && one_import_each(*out) && keeps_the_last(*out);
+    }
     return ok ? 0 : 1;
 }

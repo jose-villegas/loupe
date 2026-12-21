@@ -23,6 +23,17 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 | `projects/` | each untitled project's `loupe.project.toml`, in `projects/<id>/` ([Projects](../editor/Projects.md#untitled-projects)) |
 | `update/` | for each folder a copy is installed in, `update/<id>/`: the update on its way, the build staged and the record of its swap, so two copies sharing this folder keep their updates apart ([Download](../start/Download.md#updates)) |
 
+## The pack cache
+
+The packs Loupe builds from scene files, kept until removed by hand: in
+`%LOCALAPPDATA%\autana\loupe\packs`, or `~/.cache/autana/loupe/packs` on Linux.
+Each scene has a folder there, `<scene>-<id>`, with its pack and
+`build_pack.log`, what building it said.
+
+| File | Holds |
+|---|---|
+| `imports/` | for each mesh a project's own imports make, `imports/<id>/`: what it was last made from, so it is made again only when that or the mesh changes, and `mesh_import.log`, what importing it said |
+
 ## settings.txt
 
 | Setting | Values | Default | Set by |

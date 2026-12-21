@@ -296,9 +296,71 @@ closing_a_scene_keeps_the_projects_edits() {
     return ok;
 }
 
+// The Project panel's menus wait for the open scene: it is not deleted, and
+// while it has changes not saved it is not renamed and no new one takes its place.
+bool
+the_open_scene_holds_the_menus() {
+    using loupe::window::FileTask;
+    const loupe::window::OpenScene saved = {
+        .file = "/p/levels/first.scene.toml", .busy = "", .edited = {"/p/moves/walk.keys.toml"}, .project = {}};
+    const loupe::window::OpenScene moved = {
+        .file = saved.file, .busy = "changes not saved", .edited = {}, .project = {}};
+    const loupe::window::OpenScene rooted = {
+        .file = {}, .busy = "", .edited = {}, .project = {"/p", "/p/more/models", "/p/config/loupe.project.toml", ""}};
+    const auto held = [](FileTask task, const char* target, const loupe::window::OpenScene& open) {
+        return !loupe::window::held_by_open(task, target, open).empty();
+    };
+    bool ok = check(held(FileTask::NewScene, "/p", moved) && !held(FileTask::NewScene, "/p", saved),
+                    "a new scene waits for the open one's changes");
+    ok &= check(!held(FileTask::Rename, "/p/levels", saved)
+                    && !held(FileTask::Rename, "/p/levels/first.scene.toml", saved),
+                "the open scene and its folder are renamed");
+    ok &= check(held(FileTask::Rename, "/p/levels", moved) && !held(FileTask::Rename, "/p/level", moved),
+                "but not over changes not saved, which hold no other folder");
+    ok &=
+        check(held(FileTask::Delete, "/p/levels", saved) && held(FileTask::Delete, "/p/levels/first.scene.toml", saved),
+              "neither is deleted");
+    ok &= check(!held(FileTask::Delete, "/p/level", saved) && !held(FileTask::Delete, "/p/levels", {}),
+                "a folder beside it is, as is any with none open");
+    ok &= check(held(FileTask::Rename, "/p/moves/walk.keys.toml", saved) && held(FileTask::Delete, "/p/moves", saved)
+                    && !held(FileTask::Rename, "/p", saved),
+                "the keys it edits stay where it finds them, but for a folder they are both in");
+    ok &= check(held(FileTask::Rename, "/p/config", rooted) && held(FileTask::Delete, "/p/more", rooted)
+                    && !held(FileTask::Delete, "/p/levels", rooted) && !held(FileTask::NewScene, "/p/config", rooted),
+                "a folder the project's file or another root is in stays");
+#if defined(_WIN32)
+    ok &=
+        check(held(FileTask::Delete, "/P/Levels/FIRST.scene.toml", saved) && held(FileTask::Rename, "/p/LEVELS", moved),
+              "nor does the case it was typed in let go of it");
+#endif
+    return ok;
+}
+
+// A step that opens its scene again waits for changes it would drop without a word.
+bool
+a_step_drops_no_unsaved_change() {
+    using loupe::window::step_refused;
+    const std::filesystem::path scene = "/p/a.scene.toml";
+    loupe::editor::Docs docs = two_objects();
+    loupe::editor::EditStack edits;
+    bool ok = check(step_refused(docs, scene, scene).empty(), "nothing unsaved: it is taken");
+    edits.push(place("capybara", at(0), at(1)), docs);
+    ok &= check(docs.scene.unsaved() && step_refused(docs, scene, scene).empty(),
+                "the scene's own moves are the step's to take back");
+    ok &= check(!step_refused(docs, "/p/b.scene.toml", scene).empty(), "but not another scene's");
+    ok &= check(step_refused(docs, {}, scene).empty(), "a step that writes no file opens none again");
+    (void)edits.undo(docs);
+    loupe::editor::CameraPath& path = docs.paths["camera"];
+    path.keys.emplace_back();
+    ok &= check(path.unsaved() && !step_refused(docs, scene, scene).empty(), "a camera's path not saved holds it");
+    return ok;
+}
+
 int
 main() {
     bool ok = undo_is_one_stack();
+    ok &= a_step_drops_no_unsaved_change();
+    ok &= the_open_scene_holds_the_menus();
     ok &= closing_a_scene_keeps_the_projects_edits();
     ok &= what_autana_locks_stays();
     ok &= placement_round_trips();

@@ -27,6 +27,10 @@ std::string folder_tag(const std::filesystem::path& folder);
 std::filesystem::path from_utf8(std::string_view text);
 // The whole of `file` as bytes; empty when it cannot be read.
 std::string read_text(const std::filesystem::path& file);
+// `file`'s size and the time it was last written, as finely as its system
+// keeps it, in a text that changes with either, as when an older file is copied
+// over a newer; "none" when it cannot be read.
+std::string file_stamp(const std::filesystem::path& file);
 // `file`'s lines without their line ends, \n or \r\n; none when it cannot be read.
 std::vector<std::string> read_lines(const std::filesystem::path& file);
 // Renames `from` to `to`, again for up to a second while that fails: on

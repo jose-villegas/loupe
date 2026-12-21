@@ -4,11 +4,13 @@
 #include <array>
 #include <cfloat>
 #include <chrono>
+#include <format>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "editor/file_edit.hpp"
 #include "editor/placement.hpp"
 #include "engine/engine_frame.hpp"
 #include "log/log.hpp"
@@ -134,8 +136,23 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
     }
 }
 
+// The last item as the row of `object`: its clicks, its menu and, after it, its kind.
 void
-outliner_node(Editor& editor, size_t index) {
+outliner_row(Editor& editor, OutlinerMenu& menu, const editor::Object& object) {
+    if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
+        editor.selected = object.path;
+        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+            editor.frame_object = object.path;
+        }
+    }
+    object_menu(menu, object.path);
+    const std::string kind = object.kind + (object.baked ? ", baked" : "");
+    flow(text_width(kind.c_str()));
+    hint(kind.c_str());
+}
+
+void
+outliner_node(Editor& editor, OutlinerMenu& menu, size_t index) {
     const editor::Object& object = editor.work.docs.scene.objects[index];
     const std::vector<size_t>& children = editor.children[index];
     ImGuiTreeNodeFlags flags =
@@ -146,20 +163,21 @@ outliner_node(Editor& editor, size_t index) {
     if (editor.selected == object.path) {
         flags |= ImGuiTreeNodeFlags_Selected;
     }
-    // manual: data, the scene's objects
-    const bool open = ImGui::TreeNodeEx(object.path.c_str(), flags, "%s", object.path.c_str());
-    if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
-        editor.selected = object.path;
-        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-            editor.frame_object = object.path;
-        }
+    const bool edited = menu.renaming == object.path;
+    if (edited) {
+        flags &= ~ImGuiTreeNodeFlags_SpanAvailWidth; // the field has the rest of the row
     }
-    const std::string kind = object.kind + (object.baked ? ", baked" : "");
-    flow(text_width(kind.c_str()));
-    hint(kind.c_str());
+    // manual: data, the scene's objects
+    const bool open = ImGui::TreeNodeEx(object.path.c_str(), flags, "%s", edited ? "" : object.path.c_str());
+    if (edited) {
+        ImGui::SameLine(0.0F, 0.0F);
+        draw_object_name(menu);
+    } else {
+        outliner_row(editor, menu, object);
+    }
     if (open) {
         for (const size_t child : children) {
-            outliner_node(editor, child);
+            outliner_node(editor, menu, child);
         }
         ImGui::TreePop();
     }
@@ -284,17 +302,28 @@ edit_keys(Editor& editor, bool letters) {
     return ask;
 }
 
-void
+bool
 undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo) {
     if (editor != nullptr && dragging(*editor)) {
-        return;
+        return false;
     }
-    if (undo) {
-        (void)work.undo();
+    const bool undone = undo && work.undo();
+    const bool redone = redo && work.redo();
+    return undone || redone;
+}
+
+// Saves each camera path and timeline changed, its logs in `folder`: what was not saved and why, empty for nothing.
+std::string
+save_keys(editor::Docs& docs, const std::filesystem::path& folder) {
+    std::string left;
+    std::string why;
+    if (!editor::save_each(docs.paths, editor::save_path, folder, &why)) {
+        left = "a camera path not saved: " + why;
     }
-    if (redo) {
-        (void)work.redo();
+    if (!editor::save_each(docs.timelines, editor::save_timeline, folder, &why)) {
+        left += (left.empty() ? "" : "; ") + ("a timeline not saved: " + why);
     }
+    return left;
 }
 
 void
@@ -307,32 +336,45 @@ apply(Editor& editor, const EditAsk& ask) {
     editor.checking.stop();
     std::string why;
     const std::filesystem::path folder = editor.scratch->path();
+    const std::filesystem::path& toml = editor.work.docs.scene.toml;
+    // Before the scene when that is a step: one over keys that cannot be saved would hide the steps that made them.
+    std::string left = ask.as_step ? save_keys(editor.work.docs, folder) : std::string();
+    if (!left.empty()) {
+        editor.status = "Not saved: " + left;
+        log::error(editor.status);
+        return;
+    }
+    const std::string before = read_text(toml);
     if (!editor::save_scene(editor.work.docs.scene, folder, &why)) {
         editor.status = "Not saved: " + why;
         log::error(editor.status);
         return;
     }
-    editor.status = "Saved " + utf8(editor.work.docs.scene.toml.filename());
-    if (!editor::save_each(editor.work.docs.paths, editor::save_path, folder, &why)) {
-        // The scene is written: its bake check runs, and the paths left unsaved say why.
-        editor.status += "; a camera path not saved: " + why;
-        log::error(editor.status);
+    const std::string after = read_text(toml);
+    if (!ask.as_step) {
+        editor.work.edits.saved(toml, before, after);
+    } else if (after != before) {
+        editor.work.push(std::make_unique<editor::SetFileText>(toml, before, after));
     }
-    if (!editor::save_each(editor.work.docs.timelines, editor::save_timeline, folder, &why)) {
-        editor.status += "; a timeline not saved: " + why;
+    editor.status = "Saved " + utf8(toml.filename());
+    // The scene is written: its bake check runs, and the keys left unsaved say why.
+    if (left = save_keys(editor.work.docs, folder); !left.empty()) {
+        editor.status += "; " + left;
         log::error(editor.status);
     }
     editor.checked.reset();
-    editor.checking.start([toml = editor.work.docs.scene.toml, folder](const std::stop_token& stop) {
-        return editor::rebuild(toml, folder, stop);
-    });
+    editor.checking.start([toml, folder](const std::stop_token& stop) { return editor::rebuild(toml, folder, stop); });
 }
 
 void
-draw_outliner(Editor& editor) {
+draw_outliner(Editor& editor, OutlinerMenu& menu) {
     for (const size_t root : editor.roots) {
-        outliner_node(editor, root);
+        outliner_node(editor, menu, root);
     }
+    outliner_background(menu, editor.selected,
+                        std::ranges::any_of(editor.work.docs.scene.objects, [](const editor::Object& object) {
+                            return object.baked || object.kind.find("skinned_renderer") != std::string::npos;
+                        }));
 }
 
 void
@@ -447,6 +489,17 @@ screen_origin(const mat4f_t& world, const mat4f_t& clip_from_world, const FrameR
 bool
 unsaved(const Editor& editor) {
     return editor.work.docs.unsaved();
+}
+
+std::string
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the step's file, then the open one.
+step_refused(const editor::Docs& docs, const std::filesystem::path& file, const std::filesystem::path& open) {
+    const auto differs = [](const auto& entry) { return entry.second.unsaved(); };
+    const bool dropped = std::ranges::any_of(docs.paths, differs) || std::ranges::any_of(docs.timelines, differs)
+                         || (file != open && docs.scene.unsaved());
+    return !file.empty() && dropped
+               ? std::format("{} has changes not saved, which this would drop: save them first", utf8(open.filename()))
+               : "";
 }
 
 bool

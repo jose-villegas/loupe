@@ -117,6 +117,26 @@ struct Edit {
     virtual void undo(Docs& docs) = 0;
     // Whether it changes the open scene's documents, which close with it.
     virtual bool on_scene() const = 0;
+
+    // The file it writes as it is done and undone; empty for an edit of the documents alone.
+    virtual std::filesystem::path
+    file() const {
+        return {};
+    }
+
+    // Hears that a save took its file from the text `from` to `to`.
+    virtual void
+    saved(const std::string& /*from*/, const std::string& /*to*/) {}
+
+    // Gives up what saves changed after it, as the step that follows it; none when none did.
+    virtual std::unique_ptr<Edit>
+    take_saves() {
+        return nullptr;
+    }
+
+    // Hears where a file or a folder went by a rename.
+    virtual void
+    moved(const project::Renamed& /*renamed*/) {}
 };
 
 // Where a Place takes an object from and to.
@@ -216,13 +236,22 @@ class EditStack {
   public:
     void push(std::unique_ptr<Edit> edit, Docs& docs);
     // Forgets every edit on the scene, which is closing; the others keep
-    // their order, done or undone.
+    // their order, done or undone. What of them was saved stays, as a step
+    // where they were.
     void drop_scene();
     // False when there is nothing to undo or redo.
     bool undo(Docs& docs);
     bool redo(Docs& docs);
     bool can_undo() const;
     bool can_redo() const;
+    // The file the next undo, or redo, writes; empty for none.
+    std::filesystem::path undo_file() const;
+    std::filesystem::path redo_file() const;
+    // Tells the last edit done to `file` that a save took its text from
+    // `from` to `to`, so undoing that edit finds the text it knows.
+    void saved(const std::filesystem::path& file, const std::string& from, const std::string& to);
+    // Tells every edit where a file or a folder went by a rename.
+    void moved(const project::Renamed& renamed);
 
   private:
     std::vector<std::unique_ptr<Edit>> edits_;

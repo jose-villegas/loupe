@@ -70,7 +70,9 @@ add_library(loupe_core OBJECT
     src/editor/camera_path.cpp
     src/editor/tracks.cpp
     src/editor/doc.cpp
+    src/editor/file_edit.cpp
     src/editor/placement.cpp
+    src/editor/scene_text.cpp
     src/editor/scene_tool.cpp
     src/engine/engine_frame.cpp
     src/engine/frames.cpp
@@ -83,10 +85,14 @@ add_library(loupe_core OBJECT
     src/packages/packages.cpp
     src/paths.cpp
     src/process.cpp
+    src/project/authoring.cpp
     src/project/demos.cpp
+    src/project/file_ops.cpp
     src/project/import_read.cpp
     src/project/project.cpp
     src/project/lighting.cpp
+    src/project/mesh_bake.cpp
+    src/project/new_import.cpp
     src/project/toml_file.cpp
     src/project/watcher.cpp
     src/record/live_meter.cpp
@@ -194,11 +200,14 @@ add_library(loupe_window OBJECT
     src/window/fonts.cpp
     src/window/frame_texture.cpp
     src/window/gpu.cpp
+    src/window/new_project.cpp
     src/window/mesh_view.cpp
+    src/window/name_field.cpp
     src/window/compare_view.cpp
     src/window/progressive.cpp
     src/window/observer.cpp
     src/window/packages_panel.cpp
+    src/window/outliner_menu.cpp
     src/window/panels.cpp
     src/window/path_editor.cpp
     src/window/timeline_editor.cpp
@@ -209,6 +218,7 @@ add_library(loupe_window OBJECT
     src/window/spinner.cpp
     src/window/board_link.cpp
     src/window/wide_pipe.cpp
+    src/window/project_menu.cpp
     src/window/project_panel.cpp
     src/window/run_window.cpp)
 target_link_libraries(loupe_window PUBLIC loupe_core loupe_draw imgui imguizmo implot icon_font_headers)

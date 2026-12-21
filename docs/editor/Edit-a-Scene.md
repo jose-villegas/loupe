@@ -23,7 +23,9 @@ Every key is in [Shortcuts](../reference/Shortcuts.md).
 
 The undo stack is the project's: it also holds the project's own edits, such
 as Packages' Use for this project, and works with no scene open. Closing a
-scene drops its edits and keeps the project's.
+scene drops its moves, fields and keys, saved or not. It keeps the project's
+edits and the [Outliner](../reference/windows/Outliner.md)'s changes to
+objects: undoing one opens the scene it was made in.
 
 The frame shows the object where it is now on every frame sought or played;
 each move of a drag draws one engine frame, from a checkpoint held just before

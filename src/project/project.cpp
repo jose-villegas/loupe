@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <iterator>
 #include <map>
+#include <set>
 #include <sstream>
 #include <system_error>
 #include <toml++/toml.hpp>
@@ -23,6 +25,8 @@ namespace loupe::project {
 
 namespace {
 
+constexpr std::string_view ANIM_SUFFIX = ".anim.toml";
+
 struct Suffix {
     std::string_view suffix;
     AssetKind kind;
@@ -33,7 +37,7 @@ constexpr std::array SUFFIXES = {
     Suffix{.suffix = SCENE_SUFFIX, .kind = AssetKind::Scene},
     Suffix{.suffix = ".import.toml", .kind = AssetKind::Import},
     Suffix{.suffix = ".textures.toml", .kind = AssetKind::Texture},
-    Suffix{.suffix = ".anim.toml", .kind = AssetKind::Animation},
+    Suffix{.suffix = ANIM_SUFFIX, .kind = AssetKind::Animation},
     Suffix{.suffix = ".keys.toml", .kind = AssetKind::Animation},
     Suffix{.suffix = ".probes.toml", .kind = AssetKind::Probes},
     Suffix{.suffix = ".blend", .kind = AssetKind::Source},
@@ -157,6 +161,30 @@ scene_meshes(const fs::path& scene) {
     return meshes;
 }
 
+// The .anim.toml files a scene's directors play, each from the scene's own folder.
+std::vector<fs::path>
+scene_timelines(const fs::path& scene) {
+    std::string why;
+    const std::optional<toml::table> table = parse_file(scene, &why);
+    std::vector<fs::path> found;
+    const toml::array* objects = table ? (*table)[OBJECTS_KEY].as_array() : nullptr;
+    for (size_t i = 0; objects != nullptr && i < objects->size(); i++) {
+        if (const auto timeline = (*objects)[i].at_path("director.timeline").value<std::string>()) {
+            found.push_back(resolved(scene.parent_path(), from_utf8(*timeline + std::string(ANIM_SUFFIX))));
+        }
+    }
+    return found;
+}
+
+// The .keys.toml an .anim.toml is made from; none for one made from a clip.
+std::vector<fs::path>
+anim_keys(const fs::path& anim) {
+    std::string why;
+    const std::optional<toml::table> table = parse_file(anim, &why);
+    const std::optional<std::string> keys = table ? (*table)["source"].value<std::string>() : std::nullopt;
+    return keys ? std::vector{resolved(anim.parent_path(), from_utf8(*keys))} : std::vector<fs::path>();
+}
+
 // A link the scan makes: each asset of kind `named` lists, in `links`, the
 // assets of kind `naming` whose files name it, as `names` reads them.
 struct Link {
@@ -166,10 +194,13 @@ struct Link {
     std::vector<fs::path> Asset::* links;
 };
 
-// The scan's links: a source's imports, and an import's scenes.
+// The scan's links: a source's imports, an import's scenes, and a timeline's scenes and its keys'.
 constexpr std::array LINKS = {
     Link{.naming = AssetKind::Import, .named = AssetKind::Source, .names = &import_source, .links = &Asset::imports},
     Link{.naming = AssetKind::Scene, .named = AssetKind::Import, .names = &scene_meshes, .links = &Asset::used_by},
+    Link{
+        .naming = AssetKind::Scene, .named = AssetKind::Animation, .names = &scene_timelines, .links = &Asset::used_by},
+    Link{.naming = AssetKind::Animation, .named = AssetKind::Animation, .names = &anim_keys, .links = &Asset::used_by},
 };
 
 // Each asset of kind `kind`, by path, to its place in `assets`.
@@ -202,24 +233,61 @@ make_link(std::vector<Asset>& assets, const Link& link) {
     }
 }
 
-// Every file under `root`, by folder then name.
+// Every file under `root`, by folder then name; its folders in `folders`, sorted.
 std::vector<Asset>
-files_under(const fs::path& root, size_t index) {
+files_under(const fs::path& root, size_t index, std::vector<fs::path>& folders) {
     std::vector<Asset> found;
     std::error_code error;
     for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, error), end;
          !error && it != end; it.increment(error)) {
         if (hidden(it->path())) {
             it.disable_recursion_pending();
+        } else if (it->is_directory(error)) {
+            folders.push_back(it->path().lexically_normal());
         } else if (it->is_regular_file(error)) {
             const fs::path path = it->path().lexically_normal();
             found.push_back({.path = path, .root = index, .kind = kind_of(path), .imports = {}, .used_by = {}});
         }
     }
+    std::ranges::sort(folders);
     std::ranges::sort(found, [](const Asset& a, const Asset& b) {
         return std::pair(a.path.parent_path(), a.path.filename()) < std::pair(b.path.parent_path(), b.path.filename());
     });
     return found;
+}
+
+// Whether `a` and `b` name one thing in a folder, as its file system tells them apart.
+bool
+same_name(const fs::path& a, const fs::path& b) {
+#if defined(_WIN32)
+    return lowered(utf8(a)) == lowered(utf8(b));
+#else
+    return a == b;
+#endif
+}
+
+// Where `file` is in `target`: empty for itself, none when it is elsewhere.
+std::optional<fs::path>
+under(const fs::path& target, const fs::path& file) {
+    if (file.empty()) {
+        return std::nullopt;
+    }
+    const fs::path whole = file.lexically_normal();
+    auto at = whole.begin();
+    for (const fs::path& part : target.lexically_normal()) {
+        if (part.empty() || part == ".") { // a slash at its end, or the folder itself
+            continue;
+        }
+        if (at == whole.end() || !same_name(part, *at)) {
+            return std::nullopt;
+        }
+        ++at;
+    }
+    fs::path rest;
+    for (; at != whole.end(); ++at) {
+        rest /= *at;
+    }
+    return rest;
 }
 
 } // namespace
@@ -369,23 +437,65 @@ hidden(const fs::path& path) {
 bool
 contains(const Project& project, const fs::path& file) {
     const fs::path path = fs::absolute(file).lexically_normal();
-    return std::ranges::any_of(project.roots, [&path](const fs::path& root) {
-        const fs::path relative = path.lexically_relative(root);
-        return !relative.empty() && *relative.begin() != "..";
-    });
+    return std::ranges::any_of(project.roots, [&path](const fs::path& root) { return within(root, path); });
+}
+
+fs::path
+resolved(const fs::path& file) {
+    std::error_code error;
+    const fs::path found = fs::weakly_canonical(file, error);
+    return error ? file.lexically_normal() : found;
+}
+
+bool
+within(const fs::path& target, const fs::path& file) {
+    return under(target, file).has_value();
+}
+
+fs::path
+moved(const fs::path& file, const Renamed& renamed) {
+    const std::optional<fs::path> rest = under(renamed.from, file);
+    if (!rest) {
+        return file;
+    }
+    return rest->empty() ? renamed.to : renamed.to / *rest;
+}
+
+std::vector<fs::path>
+users(const std::vector<Asset>& assets, const fs::path& target) {
+    std::set<fs::path> found;
+    for (const Asset& asset : assets) {
+        if (!within(target, asset.path)) {
+            continue;
+        }
+        for (const std::vector<fs::path>* naming : {&asset.imports, &asset.used_by}) {
+            std::ranges::copy_if(*naming, std::inserter(found, found.end()),
+                                 [&target](const fs::path& user) { return !within(target, user); });
+        }
+    }
+    return {found.begin(), found.end()};
 }
 
 std::vector<Asset>
-scan(const Project& project) {
+scan(const Project& project, std::vector<std::vector<fs::path>>* folders) {
     std::vector<Asset> assets;
+    std::vector<std::vector<fs::path>> under(project.roots.size());
     for (size_t i = 0; i < project.roots.size(); i++) {
-        std::vector<Asset> found = files_under(project.roots[i], i);
+        std::vector<Asset> found = files_under(project.roots[i], i, under[i]);
         assets.insert(assets.end(), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
     }
     for (const Link& link : LINKS) {
         make_link(assets, link);
     }
+    if (folders != nullptr) {
+        *folders = std::move(under);
+    }
     return assets;
+}
+
+std::vector<fs::path>
+scene_imports(const fs::path& scene) {
+    return scene_meshes(scene);
 }
 
 std::vector<DrawnMesh>

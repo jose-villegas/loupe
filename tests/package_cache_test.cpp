@@ -2,13 +2,17 @@
 // unpacked into a folder of the test's own (OUT): unpacked once and
 // marked done; kept as it is while its archive is the same; unpacked again
 // when the folder is removed and when its done mark is missing or names
-// another archive; and two unpackings at once, as two Loupes or a Loupe's two
-// jobs make them, both end with it whole and leave nothing beside it.
+// another archive; and several unpackings at once, as two Loupes or a Loupe's
+// jobs make them, each end with it whole, whether the folder is missing or
+// another archive's, and leave nothing beside it.
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <filesystem>
 #include <string>
 #include <system_error>
 #include <thread>
+#include <vector>
 
 #include "checks.hpp"
 #include "packages/packages.hpp"
@@ -37,6 +41,21 @@ ensure(const fs::path& archive, const fs::path& folder) {
         std::fprintf(stderr, "%s: %s\n", TEST, why.c_str());
     }
     return ok;
+}
+
+// Whether each of several unpackings of `archive` into `folder` at once finds
+// it whole when done, and it stays so as the others end.
+bool
+at_once(const fs::path& archive, const fs::path& folder) {
+    std::array<bool, 4> whole = {};
+    {
+        std::vector<std::jthread> jobs;
+        jobs.reserve(whole.size());
+        for (bool& one : whole) {
+            jobs.emplace_back([&archive, &folder, &one] { one = ensure(archive, folder) && unpacked(folder); });
+        }
+    }
+    return std::ranges::all_of(whole, [](bool one) { return one; }) && unpacked(folder);
 }
 
 } // namespace
@@ -77,19 +96,15 @@ main(int argc, char** argv) {
                 "unpacked again when done names another archive");
 
     fs::remove_all(folder, error);
-    bool first = false;
-    bool second = false;
-    {
-        const std::jthread a([&] { first = ensure(archive, folder); });
-        const std::jthread b([&] { second = ensure(archive, folder); });
-    }
+    ok &= check(at_once(archive, folder), "several at once all find it whole, the folder missing");
+    loupe::test::write_file(folder / "done", "another archive's\n");
+    ok &= check(at_once(archive, folder), "several at once all find it whole, another archive's there");
     std::string beside;
     for (const fs::directory_entry& entry : fs::directory_iterator(out, error)) {
         if (entry.path() != folder) {
             beside += " " + entry.path().filename().string();
         }
     }
-    ok &= check(first && second && unpacked(folder), "two unpackings at once both end with it whole");
     ok &= check(beside.empty(), "and leave nothing beside it:" + beside);
     return ok ? 0 : 1;
 }

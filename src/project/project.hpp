@@ -45,6 +45,7 @@ struct Asset {
     // A Source's: the .import.toml files whose [source].path names it, by path.
     std::vector<std::filesystem::path> imports;
     // An Import's: the scenes whose mesh or skinned renderers name it, by path.
+    // An .anim.toml's: the scenes whose directors play it; a .keys.toml's: the .anim.toml files made from it.
     std::vector<std::filesystem::path> used_by;
 };
 
@@ -81,12 +82,31 @@ Project untitled(const std::filesystem::path& config, const std::filesystem::pat
 bool hidden(const std::filesystem::path& path);
 // Whether `file` lies under one of `project`'s roots.
 bool contains(const Project& project, const std::filesystem::path& file);
+// `file` as autana finds it, through any link to it or to a folder it is in.
+std::filesystem::path resolved(const std::filesystem::path& file);
+// Whether `file` is `target`, or under it, by their names: on Windows whatever their case.
+bool within(const std::filesystem::path& target, const std::filesystem::path& file);
+
+// Where a file or a folder went by a rename.
+struct Renamed {
+    std::filesystem::path from, to;
+};
+
+// Where `file` is after `renamed`: the same place when it was not that one, nor under it.
+std::filesystem::path moved(const std::filesystem::path& file, const Renamed& renamed);
+// The files outside `target`, a file or a folder, that name it or one under
+// it, as a scan linked `assets`: those that lose it when it is renamed or deleted.
+std::vector<std::filesystem::path> users(const std::vector<Asset>& assets, const std::filesystem::path& target);
 
 // Every file under the project's roots but the hidden ones, root by root, each root's sorted by
 // folder then name. A source's imports come from each .import.toml's
 // [source].path, relative to the import, and an import's scenes from each
-// scene's renderers; a file that does not parse links nothing.
-std::vector<Asset> scan(const Project& project);
+// scene's renderers; a file that does not parse links nothing. `folders`, when
+// given, gets each root's folders but the hidden ones, sorted, empty ones too.
+std::vector<Asset> scan(const Project& project, std::vector<std::vector<std::filesystem::path>>* folders = nullptr);
+
+// The imports `scene`'s renderers name, in the file's order; none for a file that does not parse.
+std::vector<std::filesystem::path> scene_imports(const std::filesystem::path& scene);
 
 // A scene object that draws a mesh: its name, and the source its import was made from.
 struct DrawnMesh {

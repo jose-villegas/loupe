@@ -12,7 +12,7 @@
 
 namespace loupe {
 
-// Which screen (start, scene or live), the start panel's refusal, listed
+// Which screen (start, scene, empty, source or live), the start panel's refusal, listed
 // boards and, for each a command holds, its serial and who holds it; for a live board, where its wait stands (Waiting's names), its
 // stream's frames (a saved recording's, for one opened), how long since the
 // last one came, and Record's state, frames and file.

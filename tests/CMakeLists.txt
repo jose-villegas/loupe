@@ -240,7 +240,12 @@ add_test(NAME run_logged COMMAND process_test "${CMAKE_CURRENT_BINARY_DIR}/run_l
 # The pack tool's programs: the pinned ones, or found at run time by a download.
 add_executable(tools_test tools_test.cpp)
 target_link_libraries(tools_test PRIVATE loupe_core)
-add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AUTANA_DIR}")
+# It imports meshes too, where the importer was built (cmake/autana_package.cmake).
+set(importer_meshes "")
+if(importer_libraries)
+    set(importer_meshes "${CMAKE_CURRENT_SOURCE_DIR}/stories/authoring/mesh")
+endif()
+add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AUTANA_DIR}" ${importer_meshes})
 
 # The editor: its documents, undo and matrices; Frames::place on the sponza
 # pack; and a save through autana's scene_edit.py on a copy of the capybara
@@ -248,6 +253,9 @@ add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AU
 add_executable(editor_test editor_test.cpp)
 target_link_libraries(editor_test PRIVATE loupe_core loupe_window)
 add_test(NAME editor_docs COMMAND editor_test)
+add_executable(name_field_test name_field_test.cpp)
+target_link_libraries(name_field_test PRIVATE loupe_core loupe_window)
+add_test(NAME name_field COMMAND name_field_test)
 # Camera paths: the curve against autana's camera_keys.py, the key edits, and
 # scene_edit.py's path arguments and parses.
 add_executable(camera_path_test camera_path_test.cpp)
@@ -297,6 +305,9 @@ add_test(NAME library COMMAND library_test "${CMAKE_CURRENT_BINARY_DIR}/library"
 
 # Projects: the file, the scan, untitled projects and the checkout; and the
 # watch on the roots, on the system's own file events.
+add_executable(scene_text_test scene_text_test.cpp)
+target_link_libraries(scene_text_test PRIVATE loupe_core)
+add_test(NAME scene_text COMMAND scene_text_test)
 add_executable(project_test project_test.cpp)
 target_link_libraries(project_test PRIVATE loupe_core)
 add_test(NAME project COMMAND project_test "${CMAKE_CURRENT_BINARY_DIR}/project")
@@ -425,6 +436,14 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/timeline" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/timeline/run.cmake")
     on_packs(timeline)
     set_tests_properties(timeline PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
+# A project made from the start panel, the Project panel's right-click menus,
+# and a mesh dropped on the Outliner (stories/authoring/run.cmake).
+if(LOUPE_STORYBOARD)
+    add_test(NAME authoring
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/authoring" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/authoring/run.cmake")
+    set_tests_properties(authoring PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # The demo project, from a copy of the storyboard laid out as the downloads
 # are: copied, opened, edited, refreshed (stories/demos/run.cmake).

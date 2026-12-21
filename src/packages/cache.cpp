@@ -1,14 +1,31 @@
 // The package cache: the autana archive Loupe carries, unpacked once per
-// version into a per-user folder, marked done before it is renamed into place
-// (packages/packages.hpp).
+// version into a per-user folder, marked done before it is renamed into place,
+// by one Loupe at a time (packages/packages.hpp).
+#include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <random>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 #include "commits.inc"
+#include "log/log.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
@@ -34,6 +51,121 @@ constexpr const char INSTALLED[] = LOUPE_PACKAGES_DIR;
 constexpr const char BUILT[] = LOUPE_PACKAGES_BUILT;
 // A source build's own cache, in its build tree; empty in the downloads.
 constexpr const char BUILD_CACHE[] = LOUPE_PACKAGE_CACHE;
+
+// The file beside a folder that the one unpacking into it holds.
+constexpr const char LOCK[] = ".lock";
+// Between two tries at it, and how many of them may fail for another reason
+// than its being held: on Windows its name lingers for a moment once let go.
+constexpr std::chrono::milliseconds RETRY{50};
+constexpr int TRIES = 40;
+
+// Held by one unpacking into `folder` at a time, of any Loupe's: waits for
+// another to end, or a request on `stop`. The system lets go of it when its
+// holder ends, however it ends.
+class UnpackLock {
+  public:
+    UnpackLock(const fs::path& folder, const std::stop_token& stop) : file_(folder) {
+        file_ += LOCK;
+        for (int refused = 0; refused < TRIES; std::this_thread::sleep_for(RETRY)) {
+            if (stop.stop_requested()) {
+                error_.clear();
+                return;
+            }
+            const Try result = take();
+            if (result == Try::Held) {
+                held_ = true;
+                return;
+            }
+            refused += result == Try::Refused ? 1 : 0;
+        }
+    }
+
+    ~UnpackLock() {
+        if (held_) {
+            release();
+        }
+    }
+
+    UnpackLock(const UnpackLock&) = delete;
+    UnpackLock& operator=(const UnpackLock&) = delete;
+    UnpackLock(UnpackLock&&) = delete;
+    UnpackLock& operator=(UnpackLock&&) = delete;
+
+    [[nodiscard]] bool
+    held() const {
+        return held_;
+    }
+
+    // Why it is not held; "stopped" when a request on `stop` ended the wait.
+    [[nodiscard]] std::string
+    why() const {
+        return error_ ? "cannot make " + utf8(file_) + ": " + error_.message() : "stopped";
+    }
+
+  private:
+    enum class Try : std::uint8_t { Held, Taken, Refused };
+#if defined(_WIN32)
+    // Open to no other handle, and gone when this one closes.
+    Try
+    take() {
+        handle_ =
+            CreateFileW(file_.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+        if (handle_ != INVALID_HANDLE_VALUE) {
+            return Try::Held;
+        }
+        const DWORD error = GetLastError();
+        if (error == ERROR_SHARING_VIOLATION) {
+            return Try::Taken;
+        }
+        error_.assign(static_cast<int>(error), std::system_category());
+        return Try::Refused;
+    }
+
+    void
+    release() const {
+        CloseHandle(handle_);
+    }
+
+    HANDLE handle_ = INVALID_HANDLE_VALUE;
+#else
+    Try
+    take() {
+        descriptor_ = open(file_.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+        if (descriptor_ < 0) {
+            error_.assign(errno, std::generic_category());
+            return Try::Refused;
+        }
+        if (flock(descriptor_, LOCK_EX | LOCK_NB) != 0) {
+            const int error = errno;
+            close(descriptor_);
+            if (error == EWOULDBLOCK || error == EINTR) {
+                return Try::Taken;
+            }
+            error_.assign(error, std::generic_category()); // a file system with no locks
+            return Try::Refused;
+        }
+        // Its last holder removed the name: one locked after that is another file than the name's.
+        struct stat locked = {};
+        struct stat named = {};
+        if (fstat(descriptor_, &locked) == 0 && stat(file_.c_str(), &named) == 0 && locked.st_ino == named.st_ino) {
+            return Try::Held;
+        }
+        close(descriptor_);
+        return Try::Taken;
+    }
+
+    void
+    release() const {
+        unlink(file_.c_str());
+        close(descriptor_);
+    }
+
+    int descriptor_ = -1;
+#endif
+    fs::path file_;
+    std::error_code error_;
+    bool held_ = false;
+};
 
 // A folder name no other unpacking picks.
 std::string
@@ -68,6 +200,30 @@ unpack(const fs::path& archive, const fs::path& into, const std::string& sha, st
     }
     fs::remove(log, error);
     return ok && why->empty();
+}
+
+// `partial` renamed `folder`. What was there goes aside whole first, and
+// comes back when the rename fails: one in use is never half removed, nor lost.
+bool
+put_in_place(const fs::path& partial, const fs::path& folder, std::string* why) {
+    std::error_code error;
+    const fs::path old = folder.parent_path() / partial_name(folder);
+    const bool replaces = fs::exists(folder, error);
+    if (replaces && !rename_retried(folder, old, error)) {
+        *why = "cannot replace " + utf8(folder) + ", which something has open: " + error.message();
+        return false;
+    }
+    if (!rename_retried(partial, folder, error)) {
+        *why = "cannot move " + utf8(partial) + " to " + utf8(folder) + ": " + error.message();
+        if (replaces) {
+            rename_retried(old, folder, error);
+        }
+        return false;
+    }
+    if (replaces && (fs::remove_all(old, error), error)) {
+        log::warn("cannot remove " + utf8(old) + ", which no Loupe uses: " + error.message());
+    }
+    return true;
 }
 
 } // namespace
@@ -155,29 +311,24 @@ ensure_unpacked(const fs::path& archive, const fs::path& folder, std::string* wh
     if (holds(folder, sha)) {
         return true;
     }
-    // Unpacked and marked done beside the folder, then renamed into place, so
-    // a folder in place is whole: another unpacking of the same archive, by
-    // another Loupe or another job, finds it done and keeps it.
-    const fs::path partial = folder.parent_path() / partial_name(folder);
     std::error_code error;
-    std::string unpacked_why;
-    if (!unpack(archive, partial, sha, &unpacked_why, stop)) {
-        *why = unpacked_why;
-        fs::remove_all(partial, error);
+    fs::create_directories(folder.parent_path(), error);
+    const UnpackLock lock(folder, stop);
+    if (!lock.held()) {
+        *why = "cannot unpack into " + utf8(folder) + ": " + lock.why();
         return false;
     }
-    for (int attempt = 0; attempt < 2; ++attempt) {
-        if (fs::rename(partial, folder, error); !error) {
-            return true;
-        }
-        if (holds(folder, sha)) {
-            fs::remove_all(partial, error);
-            return true;
-        }
-        // Another archive's, or one from before done marks: replaced.
-        fs::remove_all(folder, error);
+    // Another Loupe, or another job of this one, may have unpacked it meanwhile.
+    if (holds(folder, sha)) {
+        return true;
     }
-    *why = "cannot move " + utf8(partial) + " to " + utf8(folder) + ": " + error.message();
+    // Unpacked and marked done beside the folder, then renamed into place, so a folder in place is whole.
+    const fs::path partial = folder.parent_path() / partial_name(folder);
+    std::string failed;
+    if (unpack(archive, partial, sha, &failed, stop) && put_in_place(partial, folder, &failed)) {
+        return true;
+    }
+    *why = failed;
     fs::remove_all(partial, error);
     return false;
 }

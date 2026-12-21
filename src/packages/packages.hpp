@@ -107,8 +107,8 @@ std::filesystem::path archive(const Version& version);
 bool ensure_cached(const Version& version, std::string* why, const std::stop_token& stop = {});
 // The same for any archive and folder: `folder` holds `archive` once its
 // `done` file names the archive's SHA-256. Otherwise the archive is unpacked
-// beside `folder`, marked done last and renamed into place, so two unpacking
-// at once both end with it whole.
+// beside `folder`, marked done last and renamed into place, by one at a time
+// of any Loupe's: another waits for it, and both end with the folder whole.
 bool ensure_unpacked(const std::filesystem::path& archive, const std::filesystem::path& folder, std::string* why,
                      const std::stop_token& stop = {});
 
