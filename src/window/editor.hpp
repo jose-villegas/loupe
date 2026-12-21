@@ -65,6 +65,8 @@ struct Editor {
     bool handles_held = false;
     std::map<std::string, editor::Placement> sent;
     std::string status;
+    bool reopens = false;                  // the scene opens again once saved: a save is a step (EditAsk::as_step)
+    std::optional<std::string> saved_from; // the scene's text before the first save no step of the history holds
     std::unique_ptr<Scratch> scratch;
     BackgroundJob<editor::Rebuild> checking; // the bake check a save starts (bake.py list --missing)
     std::optional<editor::Rebuild> checked;
@@ -98,6 +100,9 @@ bool undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo);
 // Applies `ask`: a save through autana's tool, which then starts the bake
 // check (bake.py list --missing) in the background.
 void apply(Editor& editor, const EditAsk& ask);
+// Makes the saves no step holds one step, so the undo of their moves outlives
+// the scene's close. The moves' own steps go with it.
+void keep_saves(Editor& editor);
 
 // The scene's objects by parent; a click selects, a right-click opens `menu`.
 void draw_outliner(Editor& editor, OutlinerMenu& menu);

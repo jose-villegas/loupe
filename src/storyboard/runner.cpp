@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_error.h>
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_surface.h>
 
@@ -281,6 +282,60 @@ drag_item(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) 
     return true;
 }
 
+// Drops files on the middle of an item, in the events SDL gives a drop from the system's file manager.
+bool
+drop_files(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const std::string to = member(value, "to");
+    std::vector<std::string> files;
+    for (const nlohmann::json& file : value.value("files", nlohmann::json::array())) {
+        files.push_back(file.is_string() ? file.get<std::string>() : "");
+    }
+    if (to.empty() || files.empty() || std::ranges::find(files, "") != files.end()) {
+        *why = "loupe.drop_files needs {files: [FILE, ...], to: ITEM}";
+        return false;
+    }
+    const ImGuiTestItemInfo item = ctx->ItemInfo(to.c_str());
+    if (item.ID == 0) {
+        return false; // the engine said there is no such item
+    }
+    const ImVec2 at = item.RectClipped.GetCenter();
+    const auto send = [&at](SDL_EventType type, const char* file) {
+        SDL_Event event = {};
+        event.drop.type = type;
+        event.drop.x = at.x;
+        event.drop.y = at.y;
+        event.drop.data = file;
+        SDL_PushEvent(&event);
+    };
+    send(SDL_EVENT_DROP_BEGIN, nullptr);
+    send(SDL_EVENT_DROP_POSITION, nullptr);
+    ctx->Yield(2); // held over it, as a person holds them
+    for (const std::string& file : files) {
+        send(SDL_EVENT_DROP_FILE, file.c_str());
+    }
+    send(SDL_EVENT_DROP_COMPLETE, nullptr);
+    ctx->Yield(2); // the window has read the names, which end with this step
+    return true;
+}
+
+// Copies a file as another program would, over one that is there.
+bool
+copy_file(ImGuiTestContext* /*ctx*/, const nlohmann::json& value, std::string* why) {
+    const std::string from = member(value, "from");
+    const std::string to = member(value, "to");
+    if (from.empty() || to.empty()) {
+        *why = "loupe.copy_file needs {from: FILE, to: FILE}";
+        return false;
+    }
+    std::error_code error;
+    std::filesystem::copy_file(from_utf8(from), from_utf8(to), std::filesystem::copy_options::overwrite_existing,
+                               error);
+    if (error) {
+        *why = std::format("cannot copy {} to {}: {}", from, to, error.message());
+    }
+    return !error;
+}
+
 bool
 input(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     const std::string ref = member(value, "ref");
@@ -356,6 +411,8 @@ constexpr std::array INPUT_STEPS = {
         .key = "loupe.right_click",
         .run = item_step<[](ImGuiTestContext* ctx, const char* ref) { ctx->ItemClick(ref, ImGuiMouseButton_Right); }>},
     InputStep{.key = "loupe.drag_item", .run = drag_item},
+    InputStep{.key = "loupe.drop_files", .run = drop_files},
+    InputStep{.key = "loupe.copy_file", .run = copy_file},
 };
 
 // Ticks for `span` by the wall clock.

@@ -1,0 +1,76 @@
+# Files from ${OUTSIDE}, dropped from the system's file manager on ${PROJECT}'s
+# Project panel: shape.obj goes in the folder it is dropped on, with its
+# materials, is shown there and is imported; a file Loupe does not import is taken, its row
+# saying so. A scene draws the mesh, and shows it anew when another program
+# writes its materials, once it has no changes to save. One another program copies into ${FILES} is imported too,
+# once its materials have come. A mesh broken since shows that its import failed,
+# and the scene keeps the last one made.
+- name: A project with nothing to draw
+  loupe.open: ${PROJECT}
+- loupe.double_click: "//Project/$$0/files/main.scene.toml"
+- loupe.wait: {until: [{loupe.screen: ~, eq: empty}], timeout_s: 30}
+  check: [{loupe.imports: ~, eq: []}]
+- name: A mesh dropped on a folder
+  loupe.drop_files: {files: ["${OUTSIDE}/shape.obj"], to: "//Project/$$0/files/props"}
+- loupe.wait: {until: [{loupe.imports: ~, eq: ["shape.obj imported"]}], timeout_s: 240}
+  check:
+  - {loupe.refusal: ~, eq: ""}
+  - {loupe.project_selected: ~, eq: shape.obj}
+- loupe.screenshot: imported.png
+- name: Drawn
+  loupe.drag_item: {from: "//Project/$$0/files/props/shape.obj", to: "//Outliner/$$0/camera"}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 240}
+  check: [{loupe.scene_opens: ~, eq: 2}]
+- loupe.screenshot: drawn.png
+- name: Its materials written by another program
+  loupe.copy_file: {from: "${OUTSIDE}/blue.mtl", to: "${FILES}/props/shape.mtl"}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
+  check: [{loupe.imports: ~, eq: ["shape.obj imported"]}]
+- loupe.screenshot: recoloured.png
+- name: Written again while a move is not saved, which the scene keeps
+  loupe.click: //Outliner/shape
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+  check: [{loupe.unsaved: ~, eq: true}]
+- loupe.copy_file: {from: "${OUTSIDE}/shape.mtl", to: "${FILES}/props/shape.mtl"}
+- loupe.wait: {until: [{loupe.imports: ~, eq: ["shape.obj waiting"]}], timeout_s: 60}
+- loupe.wait: {until: [{loupe.imports: ~, eq: ["shape.obj imported"]}], timeout_s: 240}
+  check:
+  - {loupe.unsaved: ~, eq: true}
+  - {loupe.scene_opens: ~, eq: 3}
+- name: Saved, it shows the new mesh
+  loupe.key: ctrl+s
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 4}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
+  check:
+  - {loupe.unsaved: ~, eq: false}
+  - {loupe.scene_selected: ~, eq: shape}
+- loupe.screenshot: saved.png
+- name: The move undone, though the scene opened again since
+  loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 5}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.refusal: ~, eq: ""}]
+- name: A move saved before its mesh is made anew, undone after
+  loupe.click: //Outliner/shape
+- loupe.input: {ref: "//Inspector/position/$$0", value: "2"}
+- loupe.key: ctrl+s
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.scene_opens: ~, eq: 5}]
+- loupe.copy_file: {from: "${OUTSIDE}/blue.mtl", to: "${FILES}/props/shape.mtl"}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 6}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
+  check: [{loupe.scene_selected: ~, eq: shape}]
+- loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 7}, {loupe.screen: ~, eq: scene}], timeout_s: 240}
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.refusal: ~, eq: ""}]
+- name: A file Loupe does not import, dropped beside the folders
+  loupe.drop_files: {files: ["${OUTSIDE}/model.blend"], to: "//Project/$$0/files"}
+- loupe.wait: {until: [{loupe.imports: ~, match: "model.blend refused"}], timeout_s: 60}
+- loupe.screenshot: not-imported.png
+- name: A mesh copied in by another program, before its materials
+  loupe.copy_file: {from: "${OUTSIDE}/shape.obj", to: "${FILES}/other.obj"}
+- loupe.wait: {until: [{loupe.imports: ~, match: "other.obj refused"}], timeout_s: 60}
+- loupe.copy_file: {from: "${OUTSIDE}/shape.mtl", to: "${FILES}/other.mtl"}
+- loupe.wait: {until: [{loupe.imports: ~, match: "other.obj imported"}], timeout_s: 240}
+  check: [{loupe.refusal: ~, eq: ""}]
+- name: The mesh the scene draws, broken
+  loupe.copy_file: {from: "${OUTSIDE}/broken.obj", to: "${FILES}/props/shape.obj"}
+- loupe.wait: {until: [{loupe.imports: ~, match: "shape.obj failed"}], timeout_s: 240}
+  check: [{loupe.scene_opens: ~, eq: 7}, {loupe.screen: ~, eq: scene}]
+- loupe.screenshot: failed.png

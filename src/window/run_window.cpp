@@ -223,6 +223,9 @@ observe_project(const std::optional<window::ProjectView>& project, const window:
     if (project) {
         seen.project_file = utf8(project->work.docs.project.file);
         seen.project_selected = utf8(project->selected.filename());
+        for (const auto& [source, state] : project->imports.queue.states()) {
+            seen.imports.push_back(std::format("{} {}", utf8(source.filename()), project::stage_name(state.stage)));
+        }
     }
     if (demos.opened) {
         seen.demos = project::DEMO_REFRESH_NAMES.at(static_cast<size_t>(demos.opened->refresh));
@@ -1035,6 +1038,17 @@ class Window {
     bool open_empty(const Options& options);
     // Scans the project again when its files changed, and reads the open empty scene again.
     void follow_files();
+    // Copies what was dropped and imports what came or changed; the open scene opens again when it draws one made anew.
+    void follow_imports();
+    // Whether opening the open scene again now would take something from the
+    // person editing it: a drag, a name being typed, or a move undone that can be done again.
+    bool in_hand() const;
+    // Takes `scene`, the open one, as outdated when it draws one of the imports `made` anew.
+    void outdate(const std::vector<std::filesystem::path>& made, const std::filesystem::path& scene);
+    // Takes what is held over the window or was dropped on it, for the Project panel to say which folder it is over.
+    void take_held();
+    // What was dropped on the window this tick: into the project, on the folder it is over; else the file to open, if any.
+    std::optional<std::filesystem::path> follow_drop();
     // Reads the open empty scene again: opened in full once it draws a mesh.
     void follow_empty();
     // The scene file the window shows; empty for none, as over a live view.
@@ -1158,6 +1172,7 @@ class Window {
     window::DemoProject demos_;
     window::NewProject new_project_;
     window::OutlinerMenu outliner_;
+    std::optional<window::Dropped> dropped_; // on the window this tick
     // Before shown_: the open scene's editor holds references into the project's work.
     std::optional<window::ProjectView> project_;
     std::optional<Shown> shown_;
@@ -1202,6 +1217,14 @@ class Window {
 
     std::optional<Reopen> reopen_;
     std::string undo_held_; // why the last Undo or Redo waits for a save; empty for none
+
+    // The object to select once `scene` has opened again; another's opening forgets it.
+    struct Reselect {
+        std::filesystem::path scene;
+        std::string object;
+    } reselect_;
+
+    std::filesystem::path outdated_; // the open scene, when a mesh it draws was made since it opened; empty for none
     bool ok_ = true;
 };
 
@@ -1306,6 +1329,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     }
     window::Start start;
     bool back = false;
+    take_held();
     if (project_ || shown_) {
         follow_files();
         back = draw_docked(menu);
@@ -1386,12 +1410,8 @@ Window::picked_file(const window::Start& start) {
             picked = browsed->file;
         }
     }
-    if (std::optional<std::filesystem::path> dropped = gpu_.take_dropped()) {
-        if (project::opens(project::kind_of(*dropped)) || dropped->filename() == project::PROJECT_FILE) {
-            picked = std::move(dropped);
-        } else {
-            log::warn(std::format("{}: not a file Loupe opens", utf8(dropped->filename())));
-        }
+    if (std::optional<std::filesystem::path> dropped = follow_drop()) {
+        picked = std::move(dropped);
     }
     return picked;
 }
@@ -1541,6 +1561,7 @@ Window::follow_rename(const project::Renamed& renamed) {
         return;
     }
     project_->work.edits.moved(renamed);
+    reselect_.scene = project::moved(reselect_.scene, renamed);
     if (reopen_) {
         reopen_->options.scene = project::moved(reopen_->options.scene, renamed);
     }
@@ -1612,6 +1633,100 @@ Window::follow_files() {
     if (project_ && window::refresh(*project_)) {
         follow_empty();
     }
+    follow_imports();
+}
+
+void
+Window::follow_imports() {
+    if (!project_) {
+        return;
+    }
+    // A scene that opens makes the meshes it draws itself.
+    const std::vector<std::filesystem::path> made =
+        window::run_imports(*project_, tool_checkout(), opening_ || packages_.refreshing);
+    const std::optional<Options> opened = opened_options();
+    if (!opened || opened->scene != outdated_) {
+        outdated_.clear(); // one opened since has the new mesh
+    }
+    if (!opened || opening_) {
+        return;
+    }
+    outdate(made, opened->scene);
+    if (!outdated_.empty() && !scene_unsaved() && !packages_.refreshing && !in_hand()) {
+        outdated_.clear();
+        reselect_ = {.scene = opened->scene, .object = selected_object()};
+        if (shown_ && shown_->editor) {
+            window::keep_saves(*shown_->editor);
+        }
+        open_scene(*opened);
+    } else if (shown_ && shown_->editor) {
+        shown_->editor->reopens = !outdated_.empty();
+    }
+}
+
+void
+Window::outdate(const std::vector<std::filesystem::path>& made, const std::filesystem::path& scene) {
+    if (made.empty() || !outdated_.empty()) {
+        return;
+    }
+    const std::vector<std::filesystem::path> drawn = project::scene_imports(scene);
+    if (std::ranges::find_first_of(drawn, made, {}, told_apart, told_apart) == drawn.end()) {
+        return;
+    }
+    outdated_ = scene;
+    if (scene_unsaved()) {
+        log::info(std::format("{} shows its new mesh once it is saved", utf8(scene.filename())));
+    } else if (in_hand()) {
+        log::info(std::format("{} shows its new mesh once its edit is done", utf8(scene.filename())));
+    }
+}
+
+bool
+Window::in_hand() const {
+    if (!project_ || !shown_ || !shown_->editor) {
+        return false;
+    }
+    const editor::EditStack& edits = project_->work.edits;
+    return window::dragging(*shown_->editor) || edits.redo_on_scene() || !outliner_.renaming.empty();
+}
+
+void
+Window::take_held() {
+    dropped_ = gpu_.take_dropped();
+    if (project_) {
+        project_->drop_into.clear();
+        project_->held_over =
+            dropped_ ? std::optional(window::Place{.x = dropped_->x, .y = dropped_->y}) : gpu_.held_over();
+    }
+}
+
+std::optional<std::filesystem::path>
+Window::follow_drop() {
+    const std::optional<window::Dropped> dropped = std::exchange(dropped_, std::nullopt);
+    if (!dropped) {
+        return std::nullopt;
+    }
+    const std::filesystem::path& first = dropped->files.front();
+    const bool one = dropped->files.size() == 1;
+    if (one && first.filename() == project::PROJECT_FILE) {
+        return first;
+    }
+    const bool opens = one && project::opens(project::kind_of(first));
+    if (project_ && (!opens || !project_->drop_into.empty())) {
+        const std::filesystem::path root = project_->work.docs.project.roots.front();
+        project_->imports.drops.push_back(
+            {.files = dropped->files, .into = project_->drop_into.empty() ? root : project_->drop_into});
+        return std::nullopt;
+    }
+    std::error_code error;
+    if (one && std::filesystem::is_regular_file(first / project::PROJECT_FILE, error)) {
+        return first / project::PROJECT_FILE;
+    }
+    if (!opens) {
+        say_refusal({.why = "Open a project or make one first: what is dropped on the window goes into it"});
+        return std::nullopt;
+    }
+    return first;
 }
 
 std::optional<Options>
@@ -2118,6 +2233,9 @@ Window::refresh_package(const packages::Copy& copy) {
         reopen_ = Reopen{.options = *source, .checkout = copy.folder};
         close();
     }
+    if (project_ && same_folder(tool_checkout(), copy.folder)) {
+        project_->imports.job.cancel(); // it runs from there too, and starts again after
+    }
     window::start_listing(
         packages_,
         [copy, uses = package_uses(), scratch = scratch_.path() / "packages"](const std::stop_token& stop) {
@@ -2305,7 +2423,9 @@ Window::use_project(project::Project opened) {
         (void)remember_project(folders_, opened.file);
     }
     set_tool_checkout(project::checkout(opened));
-    window::open_view(project_.emplace(), std::move(opened));
+    // A file opened alone has a project around its folder, which nobody asked to have files written in.
+    const bool made = !opened.file.empty() && !project::within(folders_.config / project::UNTITLED_DIR, opened.file);
+    window::open_view(project_.emplace(), std::move(opened), made);
 }
 
 bool
@@ -2415,6 +2535,7 @@ Window::save_project_as(const std::filesystem::path& picked) {
     }
     log::info(std::format("saved the project {} as {}", project_->work.docs.project.name, utf8(file)));
     project_->work.docs.project.file = std::filesystem::absolute(file).lexically_normal();
+    project_->imports.queue.take_new();
     if (!scripted_) {
         (void)remember_project(folders_, project_->work.docs.project.file);
     }
@@ -2503,6 +2624,9 @@ Window::open_scene(const Options& options) {
             : std::nullopt;
     opening_ = Opening{.options = options, .asked_at = asked_at};
     landed_.reset();
+    if (project_) {
+        window::give_way(*project_, scene);
+    }
     // The checkouts are taken here, so the build reads nothing this thread sets.
     open_job_.start([scene, checkout = tool_checkout(), sample](const std::stop_token& stop) {
         return build_scene(scene, checkout, sample, stop);
@@ -2690,6 +2814,7 @@ void
 Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, const Refusal& refused,
                     std::chrono::steady_clock::time_point asked_at, bool recording) {
     landed_ = frames != nullptr;
+    const Reselect again = std::exchange(reselect_, {});
     if (frames == nullptr) {
         refuse(options, refused);
         return;
@@ -2712,6 +2837,9 @@ Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, cons
         if (std::optional<window::Editor> made =
                 window::open_editor(options.scene, project_->work, &shown_->editor_why)) {
             shown_->editor.emplace(std::move(*made));
+            if (again.scene == options.scene && project_->work.docs.scene.find(again.object) != nullptr) {
+                shown_->editor->selected = again.object;
+            }
         }
     }
 }

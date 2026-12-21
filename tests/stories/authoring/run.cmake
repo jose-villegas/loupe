@@ -1,7 +1,8 @@
 # The authoring recipes run by loupe-storyboard (STORYBOARD) offscreen
 # (offscreen.cmake), each on files of its own in OUT: new_project makes a
 # project from the start panel, project_files uses the Project panel's menus,
-# drop_mesh drops mesh/shape.obj on an empty scene. Each run's output goes in
+# drop_mesh drops mesh/shape.obj on an empty scene, and drop_files drops it on
+# the window from outside the project, then copies another in. Each run's output goes in
 # OUT/<recipe>.log; it fails when any run failed, after running them all.
 #
 #   cmake -DSTORYBOARD=... -DOUT=... -P tests/stories/authoring/run.cmake
@@ -51,6 +52,14 @@ file(WRITE "${OUT}/drop/loupe.project.toml" "name = 'files'\nroots = ['files']\n
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/mesh/shape.obj" "${CMAKE_CURRENT_LIST_DIR}/mesh/shape.mtl" DESTINATION "${OUT}/drop/files")
 file(WRITE "${OUT}/drop/files/main.scene.toml" "[[objects]]\nname = 'camera'\nposition = [0.0, 1.0, 5.0]\n\n[objects.camera]\n")
 story(drop_mesh "PROJECT=${OUT}/drop/loupe.project.toml")
+file(WRITE "${OUT}/in/loupe.project.toml" "name = 'files'\nroots = ['files']\n")
+file(WRITE "${OUT}/in/files/props/notes.txt" "kept\n")
+file(WRITE "${OUT}/in/files/main.scene.toml" "[[objects]]\nname = 'camera'\nposition = [0.0, 1.0, 5.0]\n\n[objects.camera]\n")
+file(COPY "${CMAKE_CURRENT_LIST_DIR}/mesh/shape.obj" "${CMAKE_CURRENT_LIST_DIR}/mesh/shape.mtl" DESTINATION "${OUT}/outside")
+file(WRITE "${OUT}/outside/blue.mtl" "newmtl clay\nKd 0.1 0.2 0.9\n")
+file(WRITE "${OUT}/outside/broken.obj" "v 0 0 0\nusemtl clay\nf 1 2 3\n")
+file(WRITE "${OUT}/outside/model.blend" "none Loupe reads\n")
+story(drop_files "PROJECT=${OUT}/in/loupe.project.toml" "OUTSIDE=${OUT}/outside" "FILES=${OUT}/in/files")
 if(failed)
     message(FATAL_ERROR "authoring recipes failed: ${failed}")
 endif()
@@ -60,3 +69,7 @@ made("${OUT}/files/files/rooms/first.scene.toml")
 made("${OUT}/files/files/props")
 made("${OUT}/files/files/notes.txt")
 made("${OUT}/drop/files/shape.bundle")
+made("${OUT}/in/files/props/shape.mtl")
+made("${OUT}/in/files/props/shape.bundle")
+made("${OUT}/in/files/other.bundle")
+made("${OUT}/in/files/model.blend")

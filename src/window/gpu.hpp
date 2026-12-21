@@ -25,6 +25,17 @@ struct Picture {
     std::vector<uint8_t> rgba;
 };
 
+// Files and folders dropped on the window together, and where, in ImGui's coordinates.
+struct Dropped {
+    std::vector<std::filesystem::path> files;
+    float x = 0.0F, y = 0.0F;
+};
+
+// A place in the window, in ImGui's coordinates.
+struct Place {
+    float x = 0.0F, y = 0.0F;
+};
+
 class Gpu {
   public:
     // A window titled `title`, its panels drawn at `content_scale`, or at the
@@ -54,8 +65,10 @@ class Gpu {
     const draw::GpuDevice& device() const;
     // Records `draw` into this tick's commands ahead of ImGui's pass, once; what it draws, ImGui can show.
     void before_panels(std::function<void(VkCommandBuffer)> draw);
-    // A file dropped on the window since last asked: the last of them, given once.
-    std::optional<std::filesystem::path> take_dropped();
+    // What was dropped on the window since last asked: the last drop, given once.
+    std::optional<Dropped> take_dropped();
+    // Where files are held over the window, about to be dropped; none when none are.
+    std::optional<Place> held_over() const;
     void set_title(const std::string& title);
     SDL_Window* sdl_window() const;
 

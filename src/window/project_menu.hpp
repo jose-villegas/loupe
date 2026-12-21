@@ -50,6 +50,7 @@ struct ProjectMenu {
     std::string why;      // why the last task was not done
     bool told = false;    // that is shown under the files
     FilesChanged done;
+    std::optional<std::filesystem::path> import; // the source whose Import was picked this tick
 };
 
 // The last item's menu, as the row of the folder `folder`, a root of the project or under one.
@@ -58,9 +59,9 @@ void folder_menu(ProjectMenu& menu, const std::filesystem::path& folder, bool ro
 // The panel's, where no row is: the folder `root`'s.
 void background_menu(ProjectMenu& menu, const std::filesystem::path& root, const std::vector<project::Asset>& assets,
                      const OpenScene& open);
-// The last item's menu, as `asset`'s row; whether Open was picked.
+// The last item's menu, as `asset`'s row, with Import for one that `imports`; whether Open was picked.
 bool file_menu(ProjectMenu& menu, const project::Asset& asset, const std::vector<project::Asset>& assets,
-               const OpenScene& open);
+               const OpenScene& open, bool imports);
 
 // Starts editing the name of `target` in its row; the project's own file keeps its name, as that is what opens it.
 void rename_file(ProjectMenu& menu, const std::filesystem::path& target, const std::vector<project::Asset>& assets,

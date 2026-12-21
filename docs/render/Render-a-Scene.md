@@ -24,7 +24,7 @@ with, and keeps packs in `build/<preset>/packs`. A download, or a build with
 | What | Where |
 |---|---|
 | the checkout | the project's `autana`; else the bundled autana, which needs no git. A checkout the project names must be a git clone: `build_pack.py` lists the files git tracks |
-| Python | the first `python` or `python3` on `PATH` (`python3` first on Linux) at the checkout's `scripts/lib/python-min-version` or newer |
+| Python | for the bundled autana, the one a download carries, unpacked into the package cache on first use. For a checkout the project names, and in a build that carries none (`LOUPE_CARRIED_PYTHON`), the first `python` or `python3` on `PATH` (`python3` first on Linux) at the checkout's `scripts/lib/python-min-version` or newer; with none there, the carried one |
 | git, for `--compare` | the first `git` on `PATH` |
 | the packs | `%LOCALAPPDATA%\autana\loupe\packs` on Windows, `$XDG_CACHE_HOME/autana/loupe/packs` (`~/.cache/autana/loupe/packs`) elsewhere: a folder per scene file and checkout, kept until you delete it |
 

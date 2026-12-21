@@ -28,17 +28,12 @@
 
 namespace fs = std::filesystem;
 using loupe::project::AssetKind;
+using loupe::test::put;
 
 namespace {
 
 constexpr const char TEST[] = "project_test";
 constexpr loupe::test::Checks check{TEST};
-
-void
-put(const fs::path& file, const std::string& text) {
-    fs::create_directories(file.parent_path());
-    loupe::test::write_file(file, text);
-}
 
 bool
 same(const fs::path& a, const fs::path& b) {
@@ -610,6 +605,15 @@ file_ops(const fs::path& out) {
     return ok;
 }
 
+// The imports the scan of a project of `source`'s folder alone links to `source`.
+std::vector<fs::path>
+scanned_imports(const fs::path& source) {
+    const loupe::project::Project project{.file = {}, .name = "imports", .roots = {source.parent_path()}, .autana = {}};
+    const std::vector<loupe::project::Asset> assets = loupe::project::scan(project);
+    const auto found = std::ranges::find(assets, source, &loupe::project::Asset::path);
+    return found == assets.end() ? std::vector<fs::path>() : found->imports;
+}
+
 // A source's new import names it and reads back linked to it; one autana would
 // draw nothing of is refused, saying why; a scene's object names the import.
 bool
@@ -628,18 +632,37 @@ new_import(const fs::path& out) {
     ok &= refused("bare.obj", "no usemtl line");
     put(folder / "model.gltf", "{}");
     ok &= refused("model.gltf", "does not import");
+    ok &= refused("gone.glb", "is not there");
+    put(folder / "long.mtl", "newmtl clay\n");
+    put(folder / "long.obj", std::string((size_t{1} << 20U) - 4, '\n') + "usemtl clay\n");
+    ok &= check(loupe::project::import_refused(folder / "long.obj").empty(), "a line across two blocks is found");
 
     put(folder / "old one.mtl", "newmtl clay\n");
     const std::optional<fs::path> made = loupe::project::create_import(folder / "old one.obj", &why);
     ok &= check(made && made->filename() == "old_one.import.toml", "an import is made by a name autana takes: " + why);
     put(folder / "old one.GLB", "");
+    ok &= check(made && loupe::project::create_import(folder / "old one.obj", &why) == made,
+                "one that has an import keeps it");
+#if defined(_WIN32)
+    ok &= check(made && loupe::project::create_import(folder / "Old One.OBJ", &why) == made,
+                "however its name is spelled");
+#endif
+    const fs::path rocks = folder / "rocks";
+    put(rocks / "rock.import.toml", "[source]\npath = 'rock.glb'\n[output]\nname = 'rock'\n"
+                                    "[[variants]]\nname = 'Rock_small'\n");
+    put(rocks / "rock_small.glb", "");
+    const std::optional<fs::path> apart = loupe::project::create_import(rocks / "rock_small.glb", &why);
+    ok &= check(apart && *apart == rocks / "rock_small_2.import.toml", "a name another import's mesh has is numbered");
     const std::optional<fs::path> second = loupe::project::create_import(folder / "old one.GLB", &why);
     ok &= check(second && second->filename() == "old_one_2.import.toml", "a name taken is numbered: " + why);
-    const loupe::project::Project project{.file = {}, .name = "imports", .roots = {folder}, .autana = {}};
-    const std::vector<loupe::project::Asset> assets = loupe::project::scan(project);
-    const auto source = std::ranges::find(assets, folder / "old one.obj", &loupe::project::Asset::path);
-    ok &= check(made && source != assets.end() && source->imports.size() == 1 && same(source->imports[0], *made),
-                "the scan links the source to its import");
+    const std::vector<fs::path> linked = scanned_imports(folder / "old one.obj");
+    ok &= check(made && linked.size() == 1 && same(linked[0], *made), "the scan links the source to its import");
+#if defined(_WIN32)
+    const fs::path letters = out / "new_import_letters";
+    put(letters / "spelled.obj", "usemtl clay\n");
+    put(letters / "spelled.import.toml", "[source]\npath = 'SPELLED.obj'\n[output]\nname = 'spelled'\n");
+    ok &= check(scanned_imports(letters / "spelled.obj").size() == 1, "and one that names it in other letters");
+#endif
 
     const std::vector<std::string> object =
         loupe::project::mesh_object("box", folder / "old_one.import.toml", out / "new_import" / "scenes");

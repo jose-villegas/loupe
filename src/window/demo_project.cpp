@@ -93,7 +93,7 @@ draw_demo_dialog(DemoProject& demos) {
     ImGui::PushTextWrapPos(width);
     ImGui::TextUnformatted("Open Sponza, Bistro and Capybara in Sponza as a project. "
                            "The copy in this folder is yours to edit and save.");
-    ImGui::TextDisabled("Opening and playing a demo needs nothing more. Editing it needs Python.");
+    ImGui::TextDisabled("Nothing else needs installing to play or edit a demo.");
     ImGui::PopTextWrapPos();
     const bool copying = demos.job.running() && demos.from_dialog && !demos.job.cancelled();
     ImGui::BeginDisabled(copying);

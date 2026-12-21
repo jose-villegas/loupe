@@ -44,6 +44,8 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.double_click: ITEM` | double-clicks an item, as the Project panel opens a scene |
 | `loupe.right_click: ITEM` | right-clicks an item, which opens its menu: the next step's `//$FOCUSED/Rename` clicks one of its items |
 | `loupe.drag_item: {from: ITEM, to: ITEM}` | drags one item onto another |
+| `loupe.drop_files: {files: [FILE, ...], to: ITEM}` | drops files on an item, as from the system's file manager |
+| `loupe.copy_file: {from: FILE, to: FILE}` | copies a file as another program would, over one there |
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |
@@ -92,6 +94,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `project_file` | the open project's `loupe.project.toml`; empty with none, or one kept in memory |
 | `demos` | what became of a demo project as it opened: `current`, `refreshed`, `edited` or `failed`; empty for another project |
 | `demos_edited` | for `edited`, the files that were, by path under the project |
+| `imports` | the meshes an import was asked of, or that came into the project: each file's name and `waiting`, `importing`, `imported`, `failed` or `refused` |
 | `ready_made` | whether the scene opened from an existing sample or matching firmware pack |
 | `eye` | where the camera the shown frame drew through stands, `[x, y, z]` |
 | `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |

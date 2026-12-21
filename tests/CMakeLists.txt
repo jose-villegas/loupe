@@ -57,7 +57,7 @@ endfunction()
 # The scene file renders as the viewer renders it: on the pinned checkout's
 # tools in a source build, on the ones found at run time in the downloads.
 parity(scene_toml "${sponza_toml}" "")
-if(NOT LOUPE_PINNED_TOOLS)
+if(NOT LOUPE_PINNED_TOOLS AND NOT LOUPE_CARRIED_PYTHON)
     string(REPLACE "." "\." python_min_regex "${python_min}")
     # With no Python on PATH: refused, saying what is missing and how to get it.
     refused(scene_toml_missing "${sponza_toml}|-o|out.bmp" 1 "Python ${python_min_regex} or newer on PATH" EMPTY_PATH)
@@ -311,6 +311,13 @@ add_test(NAME scene_text COMMAND scene_text_test)
 add_executable(project_test project_test.cpp)
 target_link_libraries(project_test PRIVATE loupe_core)
 add_test(NAME project COMMAND project_test "${CMAKE_CURRENT_BINARY_DIR}/project")
+# What comes into a project: files dropped on it, and which sources are imported when.
+add_executable(take_in_test take_in_test.cpp)
+target_link_libraries(take_in_test PRIVATE loupe_core)
+add_test(NAME project_take_in COMMAND take_in_test "${CMAKE_CURRENT_BINARY_DIR}/take_in")
+add_executable(import_queue_test import_queue_test.cpp)
+target_link_libraries(import_queue_test PRIVATE loupe_core)
+add_test(NAME import_queue COMMAND import_queue_test "${CMAKE_CURRENT_BINARY_DIR}/import_queue")
 
 # Demo projects: the copy, its edits, and its refresh.
 add_executable(demos_test demos_test.cpp)
@@ -382,11 +389,12 @@ set_tests_properties(shaders_current PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 if(NOT LOUPE_PINNED_TOOLS)
     # A demo's .scene.toml with no Python on PATH: the window opens the ready-made
     # pack installed beside loupe while the scene is as shipped (run_window.cpp),
-    # and names the Python missing once it is edited.
+    # and once it is edited names the Python missing, or, with one carried, refuses its bakes.
     add_test(NAME window_sample
              COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DSCENE=${sponza_toml}" "-DSAMPLE=${sponza}"
                      "-DSAMPLES=${samples_from_exe}" "-DTICKS=${window_ticks}"
                      "-DCARRIED=${autana_packages}" "-DPACKAGES=${packages_from_exe}"
+                     "-DCARRIED_PYTHON=${LOUPE_CARRIED_PYTHON}"
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/window_sample" -P "${CMAKE_CURRENT_SOURCE_DIR}/window_sample.cmake")
     on_packs(window_sample)
     set_tests_properties(window_sample PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
@@ -438,7 +446,8 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     set_tests_properties(timeline PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # A project made from the start panel, the Project panel's right-click menus,
-# and a mesh dropped on the Outliner (stories/authoring/run.cmake).
+# a mesh dropped on the Outliner, and files dropped on the window from outside
+# and copied in by another program (stories/authoring/run.cmake).
 if(LOUPE_STORYBOARD)
     add_test(NAME authoring
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"

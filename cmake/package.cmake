@@ -1,5 +1,5 @@
 # What `cpack` puts in a download. Windows: a portable zip, loupe.exe beside
-# scenes/, packages/ (the autana and the demo scenes it carries) and LICENSE,
+# scenes/, packages/ (the autana, the demo scenes and the Python it carries) and LICENSE,
 # and the same files in an installer (NSIS) that adds shortcuts and opens .apak
 # files in Loupe. Linux: a tarball in the prefix layout, bin/loupe and share/
 # with its samples, packages, .desktop file and icon, to copy into ~/.local or
@@ -93,11 +93,11 @@ file(RELATIVE_PATH samples_from_exe "/prefix/${bin_dir}" "/prefix/${scenes_dir}"
 file(RELATIVE_PATH firmware_from_exe "/prefix/${bin_dir}" "/prefix/${firmware_dir}")
 set_property(SOURCE src/library.cpp APPEND PROPERTY COMPILE_DEFINITIONS "LOUPE_SAMPLES_DIR=\"${samples_from_exe}\""
              "LOUPE_FIRMWARE_DIR=\"${firmware_from_exe}\"")
-# The autana loupe carries (cmake/autana_package.cmake), found where this installs it.
+# The autana loupe carries (cmake/autana_package.cmake), and the Python its tools run on, found where this installs them.
 file(RELATIVE_PATH packages_from_exe "/prefix/${bin_dir}" "/prefix/${packages_dir}")
 set_property(SOURCE src/packages/cache.cpp APPEND PROPERTY COMPILE_DEFINITIONS
              "LOUPE_PACKAGES_DIR=\"${packages_from_exe}\"")
-install(DIRECTORY "${autana_packages}/" DESTINATION "${packages_dir}" FILES_MATCHING PATTERN "autana-*")
+install(DIRECTORY "${autana_packages}/" DESTINATION "${packages_dir}" FILES_MATCHING PATTERN "autana-*" PATTERN "python-*")
 if(firmware_packs)
     # Board recordings may name any firmware asset. These stay separate
     # from the three scenes in the editable project and sample directory.

@@ -1,8 +1,7 @@
 # Timelines
 
 To try both panels, choose **Open demo project** on the start panel, open
-the copy, then click **Capybara in Sponza** in the Viewport. Editing
-requires [Python](../render/Render-a-Scene.md).
+the copy, then click **Capybara in Sponza** in the Viewport.
 
 1. In **Timeline**, click **capybara.position** and set **Time** to `3`.
    The capybara is halfway across the atrium. The **capybara.clip** row

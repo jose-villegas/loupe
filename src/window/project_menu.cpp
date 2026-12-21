@@ -214,11 +214,14 @@ background_menu(ProjectMenu& menu, const fs::path& root, const std::vector<proje
 
 bool
 file_menu(ProjectMenu& menu, const project::Asset& asset, const std::vector<project::Asset>& assets,
-          const OpenScene& open) {
+          const OpenScene& open, bool imports) {
     if (!ImGui::BeginPopupContextItem()) {
         return false;
     }
     const bool picked = project::opens(asset.kind) && ImGui::MenuItem("Open");
+    if (imports && ImGui::MenuItem("Import")) {
+        menu.import = asset.path;
+    }
     ImGui::BeginDisabled(asset.path.filename() == project::PROJECT_FILE);
     change_items(menu, asset.path, assets, open);
     ImGui::EndDisabled();

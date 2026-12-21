@@ -39,6 +39,7 @@ namespace {
 
 constexpr const char AUTANA[] = "autana";
 constexpr const char DEMOS[] = "autana-demos";
+constexpr const char PYTHON[] = "python";
 // The last file written into an unpacking, before it is renamed into place:
 // the SHA-256 of the archive it came from.
 constexpr const char DONE[] = "done";
@@ -236,6 +237,11 @@ bundled() {
 Version
 bundled_demos() {
     return {.package = DEMOS, .commit = LOUPE_AUTANA_COMMIT};
+}
+
+Version
+carried_python() {
+    return {.package = PYTHON, .commit = LOUPE_CARRIED_PYTHON_ID};
 }
 
 fs::path
