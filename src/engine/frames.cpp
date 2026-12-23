@@ -82,7 +82,8 @@ struct Frames::State {
     // Every director's set tracks on it again: a restore brings back the tracks the checkpoint was saved under.
     bool retrack() const;
     std::vector<entity_t> textured;
-    bool textures_on = true;
+    bool textures_on = false;
+    std::string texture_refusal;
     bool apply_textures(bool on, std::string* why) const;
     // A restore with the picked view kept and every director's set tracks on it again.
     bool restore(render_host_checkpoint_t* checkpoint) const;
@@ -331,12 +332,20 @@ Frames::set_textures(bool on, std::string* why) {
                 s.textured.push_back(e);
             }
         }
-        // Checkpoints copy the scene's allocation pointers. Open even the textures hidden at first.
-        if (!on && !s.apply_textures(true, why)) {
-            return false;
+        // Checkpoints copy allocation pointers. Open even hidden textures now; retry a refusal only on reload.
+        if (!s.apply_textures(true, &s.texture_refusal) || !on) {
+            // The engine keeps changes to renderers before the one it refused.
+            if (!s.apply_textures(false, why)) {
+                return false;
+            }
         }
+    } else if (s.texture_refusal.empty() && !s.apply_textures(on, why)) {
+        std::string ignored;
+        (void)s.apply_textures(s.textures_on, &ignored);
+        return false;
     }
-    if (!s.apply_textures(on, why)) {
+    if (on && !s.texture_refusal.empty()) {
+        *why = s.texture_refusal;
         return false;
     }
     s.textures_on = on;

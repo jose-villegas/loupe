@@ -33,6 +33,9 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 The handles, Free view, Scene and Compare show only for a `.scene.toml` while
 the Frame debugger's observer is off. A drag of a handle is one undo step.
 
+If a texture cannot open, the scene stays plain and the [Console](Console.md)
+says why. Reopen the scene to try the textures again.
+
 | On the frame | Does |
 |---|---|
 | click | selects the object whose origin lies nearest, or a path's key near the click; on a source mesh, the object under the pointer |

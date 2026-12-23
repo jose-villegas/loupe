@@ -142,8 +142,11 @@ open_run(const Options& options, bool textured, const Frames::BuiltPack& built, 
     frames->keep_checkpoints(options.checkpoint_mb.value_or(DEFAULT_CHECKPOINT_MB) * MIB);
     bool ok = true;
     while (frames->index() <= Frames::FIRST_SEEKABLE) {
-        if (frames->index() == Frames::FIRST_SEEKABLE && !frames->set_textures(textured, why)) {
-            return nullptr;
+        if (frames->index() == Frames::FIRST_SEEKABLE) {
+            std::string refusal;
+            if (!frames->set_textures(textured, &refusal)) {
+                log::error(refusal);
+            }
         }
         ok &= frames->step(frames->dt_ms());
     }
