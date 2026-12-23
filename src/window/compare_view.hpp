@@ -66,8 +66,7 @@ struct CompareView {
     std::unique_ptr<MeshView> reference;
     std::vector<ReferencePart> parts;
     std::optional<source::Alignment> alignment;
-    int64_t drawn = -1; // Frames::drawn() at the reference's last draw: it changes as the camera or an object moves
-    int width = 0, height = 0;
+    int64_t drawn = -1; // Frames::drawn() when the reference last checked its placements
 };
 
 // The optional lighting control shared by Scene and the Compare reference.
