@@ -39,6 +39,7 @@ function(parity name scene args)
     on_packs(parity_${name})
 endfunction()
 parity(defaults "${sponza}" "")
+parity(textured "${sponza}" "--textured|atrium_fitted_full|--frames|3|--video")
 parity(every_flag "${sponza}"
        "--object|atrium_fitted_full|--camera|tour|--view|meshlets|--set|render.batched=0|--frames|4|--dt|50|--video")
 
@@ -57,6 +58,7 @@ endfunction()
 # The scene file renders as the viewer renders it: on the pinned checkout's
 # tools in a source build, on the ones found at run time in the downloads.
 parity(scene_toml "${sponza_toml}" "")
+refused(textured_missing "${sponza}|--textured|camera|-o|out.bmp" 1 "renderer 'camera' has no textures")
 if(NOT LOUPE_PINNED_TOOLS)
     string(REPLACE "." "\." python_min_regex "${python_min}")
     # With no Python on PATH: refused, saying what is missing and how to get it.
@@ -115,6 +117,7 @@ if(LOUPE_PINNED_TOOLS)
     endfunction()
     path_video(compare_same "" same)
     path_video(compare_view "--view meshlets" differ)
+    path_video(compare_textures "--textured atrium_fitted_full" differ)
     refused(compare_bad_rev "${sponza_toml}|--camera|${sponza_camera}|--compare|no-such-rev|--frame|1|-o|f.png" 2
             "not a revision or directory: no-such-rev")
     # A folder that is no checkout of the scene: this test's own.

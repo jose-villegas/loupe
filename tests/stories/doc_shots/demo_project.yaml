@@ -14,3 +14,5 @@
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 600}
 - loupe.click: //Outliner/street_fitted_full
 - loupe.screenshot: demo-bistro.png
+- loupe.uncheck: //Viewport/Textures
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.frame_current: ~, eq: true}]

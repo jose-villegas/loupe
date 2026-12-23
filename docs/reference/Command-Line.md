@@ -18,6 +18,7 @@ takes one value.
 | `--object NAME` | every renderer | draws only this renderer and its children; repeatable | any |
 | `--camera NAME` | the scene's first | the camera to look through | any |
 | `--view NAME` | `shaded` | a debug view; an unknown name lists them | any |
+| `--textured NAME` | plain | draws the named renderer and its parts with their baked textures | `-o`, `--video`, `--compare` |
 | `--set owner.name=value` | | a tunable; repeatable | any |
 | `--frames N` | 30; the whole path with `--frame`, `--compare` | how many frames | any |
 | `--dt MS` | 16; the scene's own with `--frame`, `--compare` | milliseconds between frames | any |
@@ -25,7 +26,7 @@ takes one value.
 | `--video out.avi` | | writes every frame and exits; with `--compare`, `out.mp4` | a scene |
 | `--frame N` | | frame N of the camera path, to `-o out.png` | a scene |
 | `--compare REV\|DIR` | | A \| B against the scene's pack built at git revision REV or in checkout DIR | a `.scene.toml` |
-| `--b-args "FLAGS"` | A's | side B's own `--object`, `--camera`, `--view` and `--set` | `--compare` |
+| `--b-args "FLAGS"` | A's | side B's own `--object`, `--textured`, `--camera`, `--view` and `--set` | `--compare` |
 | `--record out.framerec` | | also writes the stream of the frames drawn ([View a board](../board/View-a-Board.md)) | a scene |
 | `--checkpoint-mb MB` | 1024 | the window's checkpoint memory; past it, every other checkpoint goes | the window |
 | `--ticks N` | | closes the window after N ticks, for scripted runs | the window |

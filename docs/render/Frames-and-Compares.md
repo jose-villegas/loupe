@@ -7,7 +7,7 @@ built by B's own copy of `third_party/autana/launcher/tools/r3d/build_pack.py`,
 in a git worktree at the revision REV of
 the scene's repository (removed after) or in the checkout DIR. Both sides are
 drawn by this Loupe, one after the other. `--b-args "FLAGS"` gives B its own
-`--object`, `--camera`, `--view` and `--set` flags in place of A's, so
+`--object`, `--textured`, `--camera`, `--view` and `--set` flags in place of A's, so
 `--b-args ""` draws B with none.
 
 ```bash

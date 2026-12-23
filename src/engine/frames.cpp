@@ -81,6 +81,9 @@ struct Frames::State {
     void free(render_host_checkpoint_t* checkpoint);
     // Every director's set tracks on it again: a restore brings back the tracks the checkpoint was saved under.
     bool retrack() const;
+    std::vector<entity_t> textured;
+    bool textures_on = true;
+    bool apply_textures(bool on, std::string* why) const;
     // A restore with the picked view kept and every director's set tracks on it again.
     bool restore(render_host_checkpoint_t* checkpoint) const;
     // Before a frame: every placed object where it was placed, every held director paused where it was held.
@@ -204,9 +207,8 @@ restore_keeping_view(render_host_checkpoint_t* checkpoint) {
     return true;
 }
 
-// The scene object named `name` in the scene the active camera belongs to; none without a camera or such an object.
 entity_t
-entity_named(const std::string& name) {
+scene_root() {
     entity_t root = camera_active();
     if (handle_is_none(root)) {
         return entity_t{}; // ENTITY_NONE, the zero handle, without its C compound literal
@@ -214,7 +216,13 @@ entity_named(const std::string& name) {
     for (entity_t up = entity_parent(root); !handle_is_none(up); up = entity_parent(up)) {
         root = up;
     }
-    return entity_find(root, name_hash(name.c_str()));
+    return root;
+}
+
+entity_t
+entity_named(const std::string& name) {
+    const entity_t root = scene_root();
+    return handle_is_none(root) ? entity_t{} : entity_find(root, name_hash(name.c_str()));
 }
 
 asset_view_t
@@ -276,7 +284,67 @@ Frames::State::hold() const {
 
 bool
 Frames::State::restore(render_host_checkpoint_t* checkpoint) const {
-    return restore_keeping_view(checkpoint) && retrack();
+    if (!restore_keeping_view(checkpoint) || !retrack()) {
+        return false;
+    }
+    std::string why;
+    if (!apply_textures(textures_on, &why)) {
+        log::error(why);
+        return false;
+    }
+    return true;
+}
+
+bool
+Frames::State::apply_textures(bool on, std::string* why) const {
+    for (const entity_t entity : textured) {
+        const auto* mesh = renderer_mesh(entity);
+        if (!on && mesh != nullptr && mesh->texturing != nullptr && r3d_texture_texturing_cuts(mesh->texturing)) {
+            continue; // A cutout needs its mask even in the plain view.
+        }
+        scene_failure_t error;
+        if (!renderer_set_textured(entity, on, &error)) {
+            *why = std::format("cannot turn textures {} for {}: {} (status {}, asset {})", on ? "on" : "off",
+                               entity_name(entity), error.what, static_cast<int>(error.status),
+                               asset_status_text(error.asset));
+            return false;
+        }
+    }
+    return true;
+}
+
+std::optional<bool>
+Frames::textures() const {
+    return state_->textured.empty() ? std::nullopt : std::optional(state_->textures_on);
+}
+
+bool
+Frames::set_textures(bool on, std::string* why) {
+    State& s = *state_;
+    if (s.stream) {
+        return true;
+    }
+    if (s.textured.empty()) {
+        const entity_t root = scene_root();
+        for (entity_t e = entity_next(root, {}); !handle_is_none(e); e = entity_next(root, e)) {
+            if (renderer_has_textures(e)) {
+                s.textured.push_back(e);
+            }
+        }
+        // Checkpoints copy the scene's allocation pointers. Open even the textures hidden at first.
+        if (!on && !s.apply_textures(true, why)) {
+            return false;
+        }
+    }
+    if (!s.apply_textures(on, why)) {
+        return false;
+    }
+    s.textures_on = on;
+    if (!(s.held != nullptr ? redraw_held() : redraw_shown())) {
+        *why = "cannot redraw the frame with the chosen textures";
+        return false;
+    }
+    return true;
 }
 
 Frames::Frames(std::unique_ptr<State> state) : state_(std::move(state)) {}

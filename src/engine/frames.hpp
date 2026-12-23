@@ -101,6 +101,10 @@ class Frames {
     // saved with, so every restore sets it again. Observing, the redraw stops it. False
     // without a render context.
     bool set_view(int view);
+    // Set first at FIRST_SEEKABLE: frame zero moves mesh colours, and checkpoints keep the tints made from them.
+    // Empty for scenes without textures and for streams.
+    std::optional<bool> textures() const;
+    bool set_textures(bool on, std::string* why);
     // Whether the view draws a second view (render_debug_view_t.second_view), which observe() moves.
     bool can_observe() const;
     // Draws the shown frame again with the view's second view seen from `pose`,

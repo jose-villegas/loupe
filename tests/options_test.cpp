@@ -73,7 +73,7 @@ check_refusals() {
         {.args = {toml, "--compare", "HEAD", "--video", "v.mp4", "-o", "f.png"}, .refusal = "--compare writes --video"},
         {.args = {"s.apak", "--compare", "HEAD", "--video", "v.mp4"}, .refusal = "--compare needs a .scene.toml"},
         {.args = {toml, "--compare", "HEAD", "--b-args", "--frames 3", "--video", "v.mp4"},
-         .refusal = "--b-args takes --object, --camera, --view and --set, not --frames"},
+         .refusal = "--b-args takes --object, --textured, --camera, --view and --set, not --frames"},
         {.args = {toml, "--compare", "HEAD", "--b-args", "--view", "--video", "v.mp4"},
          .refusal = "--b-args: --view needs a value"},
     };
