@@ -1,6 +1,7 @@
-// same_image [--differ] [--within N] A B: exits 0 when the two images, each a
+// same_image [--differ] [--within N] [--pixels N] A B: exits 0 when the two images, each a
 // .png or a .bmp, hold the same pixels, 1 when they differ; with --differ, the
 // other way round. --within N lets each channel differ by up to N levels.
+// --pixels N allows up to N pixels outside that limit.
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_surface.h>
 
@@ -14,15 +15,22 @@
 #include <span>
 #include <string>
 #include <system_error>
-#include <vector>
 
 namespace {
 
 constexpr const char TEST[] = "same_image";
 constexpr const char DIFFER[] = "--differ";
 constexpr const char WITHIN[] = "--within";
+constexpr const char PIXELS[] = "--pixels";
+constexpr size_t RGB_BYTES = 3;
 
 using Surface = std::unique_ptr<SDL_Surface, void (*)(SDL_Surface*)>;
+
+struct Options {
+    bool differ = false;
+    int within = 0; // levels a channel may be off by
+    int pixels = 0; // pixels that may be off by more
+};
 
 // `path` as RGB24, or null, said on stderr, when it does not load.
 Surface
@@ -36,27 +44,57 @@ load(const std::string& path) {
     return rgb;
 }
 
-// The surface's RGB24 rows, without the padding a row may end in.
-std::vector<uint8_t>
-pixels(const SDL_Surface& surface) {
-    const auto row_bytes = static_cast<size_t>(surface.w) * 3;
-    std::vector<uint8_t> packed;
-    for (int y = 0; y < surface.h; y++) {
-        const auto* row = static_cast<const uint8_t*>(surface.pixels) + static_cast<ptrdiff_t>(y) * surface.pitch;
-        packed.insert(packed.end(), row, row + row_bytes);
-    }
-    return packed;
+const uint8_t*
+row(const SDL_Surface& surface, int y) {
+    return static_cast<const uint8_t*>(surface.pixels) + static_cast<ptrdiff_t>(y) * surface.pitch;
 }
 
-// True when `a` and `b` are the same size and no channel is more than `within` levels apart.
 bool
-alike(const SDL_Surface& a, const SDL_Surface& b, int within) {
+alike(const SDL_Surface& a, const SDL_Surface& b, const Options& options) {
     if (a.w != b.w || a.h != b.h) {
         return false;
     }
-    const std::vector<uint8_t> left = pixels(a);
-    const std::vector<uint8_t> right = pixels(b);
-    return std::ranges::equal(left, right, [within](uint8_t l, uint8_t r) { return std::abs(l - r) <= within; });
+    const auto close = [&options](uint8_t l, uint8_t r) { return std::abs(l - r) <= options.within; };
+    int stray = 0;
+    for (int y = 0; y < a.h; ++y) {
+        const uint8_t* left = row(a, y);
+        const uint8_t* right = row(b, y);
+        for (int x = 0; x < a.w; ++x, left += RGB_BYTES, right += RGB_BYTES) {
+            if (!std::equal(left, left + RGB_BYTES, right, close) && ++stray > options.pixels) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// `text` as a count of 0 or more; false for anything else.
+bool
+parse_count(const std::string& text, int* count) {
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), *count);
+    return error == std::errc() && end == text.data() + text.size() && *count >= 0;
+}
+
+// The flags before A and B, which are the last two of `args`; false for a flag or a value that is none.
+bool
+parse(std::span<char*> args, Options* options) {
+    if (args.size() < 3) {
+        return false;
+    }
+    const std::span<char*> flags = args.subspan(1, args.size() - 3);
+    for (size_t at = 0; at < flags.size(); at++) {
+        const std::string flag = flags[at];
+        if (flag == DIFFER) {
+            options->differ = true;
+            continue;
+        }
+        int* count = flag == WITHIN ? &options->within : flag == PIXELS ? &options->pixels : nullptr;
+        at++;
+        if (count == nullptr || at == flags.size() || !parse_count(flags[at], count)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 } // namespace
@@ -64,32 +102,20 @@ alike(const SDL_Surface& a, const SDL_Surface& b, int within) {
 int
 main(int argc, char** argv) {
     const std::span<char*> args(argv, static_cast<size_t>(argc));
-    bool differ = false;
-    int within = 0;
-    size_t at = 1;
-    bool ok = true;
-    for (; ok && at + 2 < args.size(); at++) {
-        const std::string flag = args[at];
-        if (flag == DIFFER) {
-            differ = true;
-        } else if (flag == WITHIN && at + 3 < args.size()) {
-            const std::string level = args[++at];
-            const auto [end, error] = std::from_chars(level.data(), level.data() + level.size(), within);
-            ok = error == std::errc() && end == level.data() + level.size() && within >= 0;
-        } else {
-            ok = false;
-        }
-    }
-    if (!ok || at + 2 != args.size()) {
-        std::fprintf(stderr, "usage: %s [%s] [%s N] A B\n", TEST, DIFFER, WITHIN);
+    Options options;
+    if (!parse(args, &options)) {
+        std::fprintf(stderr, "usage: %s [%s] [%s N] [%s N] A B\n", TEST, DIFFER, WITHIN, PIXELS);
         return 2;
     }
-    const Surface a = load(args[at]);
-    const Surface b = load(args[at + 1]);
+    const std::string left = args[args.size() - 2];
+    const std::string right = args[args.size() - 1];
+    const Surface a = load(left);
+    const Surface b = load(right);
     if (a == nullptr || b == nullptr) {
         return 2;
     }
-    const bool equal = alike(*a, *b, within);
-    std::fprintf(stderr, "%s: %s and %s %s\n", TEST, args[at], args[at + 1], equal ? "hold the same pixels" : "differ");
-    return equal != differ ? 0 : 1;
+    const bool equal = alike(*a, *b, options);
+    std::fprintf(stderr, "%s: %s and %s %s\n", TEST, left.c_str(), right.c_str(),
+                 equal ? "hold the same pixels" : "differ");
+    return equal != options.differ ? 0 : 1;
 }
