@@ -234,6 +234,8 @@ file(COPY "${AUTANA}/launcher/demo/water" DESTINATION "${OUT}/edited/launcher/de
 file(COPY "${AUTANA}/launcher/bakes.lock" DESTINATION "${OUT}/edited/launcher")
 file(APPEND "${OUT}/edited/launcher/demo/water/water.scene.toml" "\n# Local edit\n")
 file(WRITE "${OUT}/edited/loupe.project.toml" "name = 'Edited water'\nroots = ['launcher/demo']\n")
+# held_build/sitecustomize.py holds its pack build, so Cancel meets one that is still running.
+set(ENV{PYTHONPATH} "${CMAKE_CURRENT_LIST_DIR}/held_build")
 run(open_ticks water/water.scene.toml water/water.scene.toml)
 if(failed)
     message(FATAL_ERROR "failed:${failed}")
