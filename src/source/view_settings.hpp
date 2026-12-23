@@ -21,6 +21,7 @@ inline constexpr std::array<const char*, 6> UP_NAMES = {"+Y", "-Y", "+Z", "-Z", 
 struct ViewSettings {
     Up up = Up::PlusY;
     std::filesystem::path textures; // the folder its images were located in; empty for beside it
+    bool textured = true;           // for a scene, show the pack's textures
 };
 
 // `file`'s in <config>/sources.json; the defaults when it has none.

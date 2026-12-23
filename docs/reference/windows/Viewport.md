@@ -12,12 +12,13 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Move (W), Rotate (E), Scale (R) | which handles the selected object shows |
 | Local axes | the handles along the object's own axes; off, the world's |
 | Free view | flies the active camera by hand, so a path can be seen from outside |
+| Textures | shows the pack's textures on every renderer that has them, on by default and kept for this scene. Cutout masks stay on. The switch appears only for scenes with textures while the observer is off |
 | Copy Shot | copies the rendered PNG with camera metadata in Free view or Scene |
 | Copy Pose | copies the last successful shot's replay text |
 | Scene | opens [Scene](Scene.md) to fly over the placed source meshes with an independent camera |
 | Compare | asks what to show beside the scene, through the same camera ([Compare a scene with its source](../../editor/Compare-with-Source.md)) |
 | Compare with source | the source files the scene's imports name |
-| Path trace | traces lighting in Compare or Scene while moving on supported GPUs and refines it when still |
+| Path trace | traces lighting in Compare or Scene while moving on supported GPUs and refines a still view even during playback |
 | Compare with... | another version of one, such as the author's original, placed by the objects both name |
 | Stop comparing | the scene alone again |
 | path | the scrub bar over a selected camera's path: the frame at the time picked |
@@ -31,6 +32,9 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 
 The handles, Free view, Scene and Compare show only for a `.scene.toml` while
 the Frame debugger's observer is off. A drag of a handle is one undo step.
+
+If a texture cannot open, the scene stays plain and the [Console](Console.md)
+says why. Reopen the scene to try the textures again.
 
 | On the frame | Does |
 |---|---|

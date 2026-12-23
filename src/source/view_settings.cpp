@@ -18,6 +18,7 @@ namespace {
 constexpr const char SOURCES_FILE[] = "sources.json";
 constexpr const char UP[] = "up";
 constexpr const char TEXTURES[] = "textures";
+constexpr const char TEXTURED[] = "textured";
 
 // The kept file; an empty object when there is none, or it does not parse.
 nlohmann::json
@@ -56,6 +57,9 @@ view_settings(
         settings.up = static_cast<Up>(named - UP_NAMES.begin());
     }
     settings.textures = from_utf8(text(TEXTURES));
+    if (const auto on = found->find(TEXTURED); on != found->end() && on->is_boolean()) {
+        settings.textured = on->get<bool>();
+    }
     return settings;
 }
 
@@ -63,7 +67,9 @@ bool
 keep_view_settings(const fs::path& config, // NOLINT(bugprone-easily-swappable-parameters): as view_settings()
                    const fs::path& file, const ViewSettings& settings, std::string* why) {
     nlohmann::json kept = read_kept(config);
-    kept[key_of(file)] = {{UP, UP_NAMES.at(static_cast<size_t>(settings.up))}, {TEXTURES, utf8(settings.textures)}};
+    kept[key_of(file)] = {{UP, UP_NAMES.at(static_cast<size_t>(settings.up))},
+                          {TEXTURES, utf8(settings.textures)},
+                          {TEXTURED, settings.textured}};
     if (!write_lines(config / SOURCES_FILE, {kept.dump(2)})) {
         *why = std::format("cannot write {}", utf8(config / SOURCES_FILE));
         return false;

@@ -42,14 +42,14 @@ set(DRAG_PX 100)
 # across all scenes leaves ratios unchanged: only MIN_FPS would see it.
 # pack_s is measured without a ceiling. A scene with no row runs, then fails.
 set(CEILINGS
-    "bistro 1.85 0.961"
-    "butterfly 0.79 0.726"
-    "capybara 0.37 0.726"
-    "herd 0.39 0.790"
-    "sponza 1.68 1.235"
-    "stress 3.12 2.037"
-    "stress_ring 0.78 0.748"
-    "water 0.37 0.700")
+    "bistro 1.85 0.861"
+    "butterfly 0.79 0.657"
+    "capybara 0.37 0.662"
+    "herd 0.39 0.721"
+    "sponza 1.68 1.359"
+    "stress 3.12 1.896"
+    "stress_ring 0.78 0.681"
+    "water 0.37 0.636")
 set(REFERENCE sponza)
 set(REFERENCE_OF_REFERENCE bistro)
 # Only a sanity floor: a scene drawing fewer frames a second than this has stalled.

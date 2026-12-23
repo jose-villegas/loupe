@@ -15,7 +15,7 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 | `settings.txt` | the settings below, one `key=value` per line |
 | `recent.txt` | the last 10 scenes, recordings and source meshes opened, most recent first |
 | `boards.json` | the last board listing, shown at once on the next start ([View a board](../board/View-a-Board.md)) |
-| `sources.json` | for each source mesh turned or given a texture folder, its Up axis and that folder ([Open a source mesh](../editor/Open-a-Source.md)) |
+| `sources.json` | each scene's [Textures](windows/Viewport.md) choice and each [source mesh](../editor/Open-a-Source.md)'s Up axis and texture folder |
 | `projects.txt` | the last 10 projects opened, most recent first |
 | `loupe.log` | every line the [Console](windows/Console.md) shows; the last run's is kept as `loupe-prev.log` |
 | `recordings/` | each board recording, `<board>-<yyyymmdd>-<hhmmss>.framerec` ([Boards](Boards.md)) |

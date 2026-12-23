@@ -130,10 +130,8 @@ constexpr const char BLEND_REFUSED[] =
 // seek reaches so every control works from the start; null, with `why` set,
 // when it cannot be shown.
 std::unique_ptr<Frames>
-open_run(const Options& options, const std::filesystem::path& scene, const Frames::BuiltPack& built, std::string* why) {
-    Options run = options;
-    run.scene = scene;
-    std::unique_ptr<Frames> frames = open_whole_path(run, built, why);
+open_run(const Options& options, bool textured, const Frames::BuiltPack& built, std::string* why) {
+    std::unique_ptr<Frames> frames = open_whole_path(options, built, why);
     if (frames == nullptr) {
         return nullptr;
     }
@@ -144,6 +142,12 @@ open_run(const Options& options, const std::filesystem::path& scene, const Frame
     frames->keep_checkpoints(options.checkpoint_mb.value_or(DEFAULT_CHECKPOINT_MB) * MIB);
     bool ok = true;
     while (frames->index() <= Frames::FIRST_SEEKABLE) {
+        if (frames->index() == Frames::FIRST_SEEKABLE) {
+            std::string refusal;
+            if (!frames->set_textures(textured, &refusal)) {
+                log::error(refusal);
+            }
+        }
         ok &= frames->step(frames->dt_ms());
     }
     if (!ok) {
@@ -619,26 +623,55 @@ draw_scene_controls(Shown& shown, bool free_view) {
     }
 }
 
+void
+draw_textures(Shown& shown, const std::filesystem::path& config) {
+    auto on = shown.frames->textures();
+    if (!on || shown.observer.on) {
+        return;
+    }
+    if (shown.editor) {
+        window::flow(window::check_width("Textures"));
+    }
+    if (!ImGui::Checkbox("Textures", &*on)) {
+        return;
+    }
+    std::string why;
+    if (!shown.frames->set_textures(*on, &why)
+        || (shown.source && !config.empty()
+            && !source::keep_view_settings(config, shown.source->scene, {.textures = {}, .textured = *on}, &why))) {
+        log::error(why);
+    }
+}
+
+void
+draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem::path& config, window::Editor* editor) {
+    if (editor) {
+        window::draw_handle_bar(*editor);
+        ImGui::SameLine();
+        (void)window::draw_free_view_toggle(*editor, *shown.frames);
+        compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading);
+        draw_scene_controls(shown, editor->path.free.on);
+    }
+    draw_textures(shown, config);
+    if (editor) {
+        if (!shown.compare_why.empty()) {
+            window::hint(shown.compare_why.c_str());
+        }
+        window::draw_path_scrub(*editor, *shown.frames, &shown.timeline.seek_to);
+    }
+}
+
 // The viewport: the handle picker, the frame, and over it the observer's
 // steering or the editor's handles. True when the observer moved. `compare`
 // says how long a reference has been read for, and takes what its menu asked.
 bool
-draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare) {
+draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare,
+              const std::filesystem::path& config) {
     if (draw_wait(shown, status) != window::Waiting::Shown) {
         return false;
     }
     const bool editing = shown.editor && !shown.observer.on;
-    if (editing) {
-        window::draw_handle_bar(*shown.editor);
-        ImGui::SameLine();
-        (void)window::draw_free_view_toggle(*shown.editor, *shown.frames);
-        compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading);
-        draw_scene_controls(shown, shown.editor->path.free.on);
-        if (!shown.compare_why.empty()) {
-            window::hint(shown.compare_why.c_str());
-        }
-        window::draw_path_scrub(*shown.editor, *shown.frames, &shown.timeline.seek_to);
-    }
+    draw_viewport_controls(shown, compare, config, editing ? &*shown.editor : nullptr);
     if (const ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID())) {
         shown.viewport_needs =
             node->Size.y - ImGui::GetContentRegionAvail().y + static_cast<float>(shown.texture.height());
@@ -1304,7 +1337,7 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
             shown_->scene.dock = ImGui::GetWindowDockID();
             CompareBar compare = {.reading = reference_job_.running() ? std::optional(reference_job_.elapsed_s())
                                                                       : std::nullopt};
-            moved = draw_viewport(*shown_, status, compare);
+            moved = draw_viewport(*shown_, status, compare, scripted_ ? std::filesystem::path{} : folders_.config);
             compare_ask_ = compare.ask;
         } else if (source_) {
             source_ask_ = window::draw_source(*source_);
@@ -2037,9 +2070,10 @@ Window::take_open() {
         return;
     }
     Refusal refused = built->refused;
+    const bool textured = !opening->options.render.textured.empty()
+                          || source::view_settings(folders_.config, opening->options.scene).textured;
     std::unique_ptr<Frames> frames =
-        built->pack ? open_run(frame_options(opening->options), opening->options.scene, *built->pack, &refused.why)
-                    : nullptr;
+        built->pack ? open_run(frame_options(opening->options), textured, *built->pack, &refused.why) : nullptr;
     show_opened(opening->options, std::move(frames), refused, opening->asked_at, false);
     if (shown_) {
         shown_->ready_made = built->ready_made;

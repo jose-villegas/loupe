@@ -103,6 +103,13 @@ caption(const char* text) {
     ImGui::SetItemTooltip("%s", text);
 }
 
+bool
+same_camera(const ViewCamera& a, const ViewCamera& b) {
+    return a.width == b.width && a.height == b.height && a.fx == b.fx && a.fy == b.fy && a.cx == b.cx && a.cy == b.cy
+           && a.near_z == b.near_z && vec3f_equal(a.eye, b.eye) && vec3f_equal(a.right, b.right)
+           && vec3f_equal(a.up, b.up) && vec3f_equal(a.forward, b.forward);
+}
+
 // Compare the decoded inputs across the GPU upload and the optional CPU reload.
 // Both reads use the same texture format, even on a GPU with block compression.
 size_t
@@ -201,7 +208,6 @@ draw_reference(CompareView& view, const Frames& frames,
     if (!camera) {
         return;
     }
-    view.reference->drawing().place(placed_parts(view.parts, frames));
     const float across = static_cast<float>(width) / static_cast<float>(camera->width);
     const float down = static_cast<float>(height) / static_cast<float>(camera->height);
     camera->fx *= across;
@@ -210,10 +216,15 @@ draw_reference(CompareView& view, const Frames& frames,
     camera->cy *= down;
     camera->width = width;
     camera->height = height;
-    view.reference->draw(*camera);
     view.drawn = frames.drawn();
-    view.width = width;
-    view.height = height;
+    MeshView& mesh = *view.reference;
+    auto placed = placed_parts(view.parts, frames);
+    if (!std::ranges::equal(placed, mesh.drawing().parts(), draw::same_geometry)) {
+        mesh.drawing().place(std::move(placed));
+    } else if (!mesh.waiting() && same_camera(*camera, mesh.camera())) {
+        return;
+    }
+    mesh.draw(*camera);
 }
 
 CompareAsk
@@ -268,7 +279,9 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
     const int width = std::max(1, static_cast<int>(size.x * pixels.x));
     const int height = std::max(1, static_cast<int>(size.y * pixels.y));
     if (!observed) {
-        if (view.drawn != frames.drawn() || view.width != width || view.height != height || view.reference->waiting()) {
+        const ViewCamera& camera = view.reference->camera();
+        if (view.drawn != frames.drawn() || camera.width != width || camera.height != height
+            || view.reference->waiting()) {
             draw_reference(view, frames, width, height);
         }
         draw_sample_count(view);
