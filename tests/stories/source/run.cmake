@@ -15,10 +15,11 @@ file(WRITE "${OUT}/slow/long.obj" "v 0 0 0\nv 1 0 0\nv 0 1 0\n${rows}")
 file(WRITE "${OUT}/slow/loupe.project.toml"
      "name = \"slow\"\nroots = [\".\", \"${CMAKE_CURRENT_LIST_DIR}/../timeline/clips\", \"${PACKS}\"]\n")
 set(broken "${OUT}/broken/sponza.apak")
-execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/broken_texture.py" "${TOOLS}" "${PACKS}/sponza.apak"
+execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/../textures/broken_texture.py" "${TOOLS}" "${PACKS}/sponza.apak"
                         "${broken}" COMMAND_ERROR_IS_FATAL ANY)
-foreach(recipe open compare scene shot lighting textures)
-    execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${recipe}.yaml" -o "${OUT}/${recipe}"
+foreach(path open compare scene shot lighting ../textures/textures)
+    get_filename_component(recipe "${path}" NAME)
+    execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${path}.yaml" -o "${OUT}/${recipe}"
                             --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"
                             --set "PACKS=${PACKS}" --set "BROKEN=${broken}"
                     RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
