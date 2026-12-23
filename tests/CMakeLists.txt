@@ -83,6 +83,8 @@ set_tests_properties(wrong_version_refused PROPERTIES FIXTURES_REQUIRED "packs;n
 # is nothing against the same pack and something under other flags.
 add_executable(same_image same_image.cpp)
 target_link_libraries(same_image PRIVATE SDL3::SDL3-static)
+add_test(NAME same_image_limits COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/same_image_test.py"
+         "$<TARGET_FILE:same_image>" "${CMAKE_CURRENT_BINARY_DIR}/same_image_limits")
 add_executable(path_timing_test path_timing_test.cpp)
 target_link_libraries(path_timing_test PRIVATE loupe_core loupe_path)
 add_test(NAME path_timing COMMAND path_timing_test)

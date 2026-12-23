@@ -52,16 +52,18 @@ if(NOT CHECK)
     return()
 endif()
 
-# lavapipe compiles its shaders for the CPU it runs on: two CI runners have
-# drawn three pixels of a panel's antialiased edge three levels apart, so a channel may be off by this much.
+# lavapipe compiles for the runner's CPU. A few pixels on antialiased control
+# edges can differ by nine levels. Keep the tighter limit everywhere else.
 set(LAVAPIPE_LEVELS 3)
+set(LAVAPIPE_PIXELS 8)
 set(stale "")
 foreach(name IN LISTS drawn)
     if(NOT name IN_LIST kept)
         list(APPEND stale "${name} (missing)")
         continue()
     endif()
-    execute_process(COMMAND "${SAME_IMAGE}" --within ${LAVAPIPE_LEVELS} "${DOCS}/${name}" "${OUT}/shots/${name}"
+    execute_process(COMMAND "${SAME_IMAGE}" --within ${LAVAPIPE_LEVELS} --pixels ${LAVAPIPE_PIXELS}
+                            "${DOCS}/${name}" "${OUT}/shots/${name}"
                     RESULT_VARIABLE same)
     if(NOT same EQUAL 0)
         list(APPEND stale "${name}")
