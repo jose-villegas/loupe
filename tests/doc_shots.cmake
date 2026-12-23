@@ -53,8 +53,8 @@ if(NOT CHECK)
 endif()
 
 # lavapipe compiles its shaders for the CPU it runs on: two CI runners have
-# drawn a panel tab's antialiased edges one level apart, so a channel may be off by this much.
-set(LAVAPIPE_LEVELS 1)
+# drawn three pixels of a panel's antialiased edge three levels apart, so a channel may be off by this much.
+set(LAVAPIPE_LEVELS 3)
 set(stale "")
 foreach(name IN LISTS drawn)
     if(NOT name IN_LIST kept)
