@@ -623,6 +623,44 @@ draw_scene_controls(Shown& shown, bool free_view) {
     }
 }
 
+void
+draw_textures(Shown& shown, const std::filesystem::path& config) {
+    auto on = shown.frames->textures();
+    if (!on || shown.observer.on) {
+        return;
+    }
+    if (shown.editor) {
+        window::flow(window::check_width("Textures"));
+    }
+    if (!ImGui::Checkbox("Textures", &*on)) {
+        return;
+    }
+    std::string why;
+    if (!shown.frames->set_textures(*on, &why)
+        || (shown.source && !config.empty()
+            && !source::keep_view_settings(config, shown.source->scene, {.textures = {}, .textured = *on}, &why))) {
+        log::error(why);
+    }
+}
+
+void
+draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem::path& config, window::Editor* editor) {
+    if (editor) {
+        window::draw_handle_bar(*editor);
+        ImGui::SameLine();
+        (void)window::draw_free_view_toggle(*editor, *shown.frames);
+        compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading);
+        draw_scene_controls(shown, editor->path.free.on);
+    }
+    draw_textures(shown, config);
+    if (editor) {
+        if (!shown.compare_why.empty()) {
+            window::hint(shown.compare_why.c_str());
+        }
+        window::draw_path_scrub(*editor, *shown.frames, &shown.timeline.seek_to);
+    }
+}
+
 // The viewport: the handle picker, the frame, and over it the observer's
 // steering or the editor's handles. True when the observer moved. `compare`
 // says how long a reference has been read for, and takes what its menu asked.
@@ -633,33 +671,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         return false;
     }
     const bool editing = shown.editor && !shown.observer.on;
-    if (editing) {
-        window::draw_handle_bar(*shown.editor);
-        ImGui::SameLine();
-        (void)window::draw_free_view_toggle(*shown.editor, *shown.frames);
-        compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading);
-        draw_scene_controls(shown, shown.editor->path.free.on);
-    }
-    if (auto on = shown.frames->textures(); on && !shown.observer.on) {
-        if (editing) {
-            window::flow(window::check_width("Textures"));
-        }
-        if (ImGui::Checkbox("Textures", &*on)) {
-            std::string why;
-            if (!shown.frames->set_textures(*on, &why)
-                || (!config.empty()
-                    && !source::keep_view_settings(config, shown.source->scene, {.textures = {}, .textured = *on},
-                                                   &why))) {
-                log::error(why);
-            }
-        }
-    }
-    if (editing) {
-        if (!shown.compare_why.empty()) {
-            window::hint(shown.compare_why.c_str());
-        }
-        window::draw_path_scrub(*shown.editor, *shown.frames, &shown.timeline.seek_to);
-    }
+    draw_viewport_controls(shown, compare, config, editing ? &*shown.editor : nullptr);
     if (const ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID())) {
         shown.viewport_needs =
             node->Size.y - ImGui::GetContentRegionAvail().y + static_cast<float>(shown.texture.height());

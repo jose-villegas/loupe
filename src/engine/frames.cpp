@@ -84,6 +84,7 @@ struct Frames::State {
     std::vector<entity_t> textured;
     bool textures_on = false;
     std::string texture_refusal;
+    bool open_textures(bool on, std::string* why);
     bool apply_textures(bool on, std::string* why) const;
     // A restore with the picked view kept and every director's set tracks on it again.
     bool restore(render_host_checkpoint_t* checkpoint) const;
@@ -320,24 +321,30 @@ Frames::textures() const {
 }
 
 bool
+Frames::State::open_textures(bool on, std::string* why) {
+    const entity_t root = scene_root();
+    for (entity_t e = entity_next(root, {}); !handle_is_none(e); e = entity_next(root, e)) {
+        if (renderer_has_textures(e)) {
+            textured.push_back(e);
+        }
+    }
+    // Checkpoints copy allocation pointers. Open even hidden textures now; retry a refusal only on reload.
+    if (!apply_textures(true, &texture_refusal) || !on) {
+        // The engine keeps changes to renderers before the one it refused.
+        return apply_textures(false, why);
+    }
+    return true;
+}
+
+bool
 Frames::set_textures(bool on, std::string* why) {
     State& s = *state_;
     if (s.stream) {
         return true;
     }
     if (s.textured.empty()) {
-        const entity_t root = scene_root();
-        for (entity_t e = entity_next(root, {}); !handle_is_none(e); e = entity_next(root, e)) {
-            if (renderer_has_textures(e)) {
-                s.textured.push_back(e);
-            }
-        }
-        // Checkpoints copy allocation pointers. Open even hidden textures now; retry a refusal only on reload.
-        if (!s.apply_textures(true, &s.texture_refusal) || !on) {
-            // The engine keeps changes to renderers before the one it refused.
-            if (!s.apply_textures(false, why)) {
-                return false;
-            }
+        if (!s.open_textures(on, why)) {
+            return false;
         }
     } else if (s.texture_refusal.empty() && !s.apply_textures(on, why)) {
         std::string ignored;
