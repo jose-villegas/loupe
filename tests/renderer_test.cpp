@@ -86,15 +86,11 @@ check_table() {
         return 1;
     }
     ++table.table_bytes;
-    table.scene_provider = nullptr;
-    if (!refused("incomplete")) {
-        return 1;
-    }
-    table = loupe::engine();
-    const render_format_t unnamed{};
-    table.formats = &unnamed;
-    table.format_count = 1;
-    if (!refused("formats")) {
+    std::string changed = table.exports;
+    changed.replace(changed.find("director_play("), 13, "director_pause");
+    changed.replace(changed.rfind("director_pause("), 14, "director_play");
+    table.exports = changed.c_str();
+    if (!refused("signature")) {
         return 1;
     }
     table = loupe::engine();
@@ -113,6 +109,12 @@ check_table() {
 
 int
 main(int argc, char** argv) {
+    if (argc == 2) {
+        std::string why;
+        const auto swapped = loupe::load_renderer(argv[1], "swapped", &why);
+        std::fprintf(stderr, "%s\n", why.c_str());
+        return !swapped && why.find("signature") != std::string::npos ? 0 : 1;
+    }
     if (argc >= 4) {
         return checkout(argv[1], argv[2], argv[3], argc == 5 ? argv[4] : argv[2]) ? 0 : 1;
     }

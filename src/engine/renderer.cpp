@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <format>
+#include <map>
 #include <mutex>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 #include "engine/autana.hpp"
@@ -21,6 +23,12 @@
 namespace loupe {
 
 struct Renderer {
+    Renderer() = default;
+    Renderer(const Renderer&) = delete;
+    Renderer(Renderer&&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+    Renderer& operator=(Renderer&&) = delete;
+    ~Renderer();
     std::shared_ptr<void> module;
     const render_library_t* table = nullptr;
     std::string version;
@@ -28,13 +36,25 @@ struct Renderer {
 
 namespace {
 
-constexpr unsigned FIRST_INTERFACE = 1;
-constexpr unsigned LAST_INTERFACE = 1;
-constexpr size_t MAX_FORMATS = 4096;
+constexpr unsigned FIRST_INTERFACE = 2;
+constexpr unsigned LAST_INTERFACE = 2;
 constexpr char INCOMPATIBLE[] = "autana is not compatible with this Loupe version";
 thread_local RendererPtr active;
+std::mutex images_lock;
+std::map<const render_library_t*, size_t> images;
 
 } // namespace
+
+Renderer::~Renderer() {
+    if (table) {
+        const std::scoped_lock hold(images_lock);
+        const auto image = images.find(table);
+        if (--image->second == 0) {
+            table->render_library_shutdown();
+            images.erase(image);
+        }
+    }
+}
 
 std::string
 interface_error(unsigned number) {
@@ -50,20 +70,15 @@ incompatibility(const render_library_t& table) {
     if (auto why = interface_error(table.interface_number); !why.empty()) {
         return why;
     }
-    if (table.table_bytes != sizeof table || table.layout == nullptr || table.layout_count != std::size(render_layout)
+    if (table.table_bytes != sizeof table) {
+        return std::format("{} (different table layout): update autana or Loupe", INCOMPATIBLE);
+    }
+    if (!table.exports || std::string_view(table.exports) != render_exports) {
+        return std::format("{} (different renderer signatures): update autana or Loupe", INCOMPATIBLE);
+    }
+    if (table.layout == nullptr || table.layout_count != std::size(render_layout)
         || !std::ranges::equal(render_layout, std::span(table.layout, table.layout_count))) {
         return std::format("{} (different struct layout): update autana or Loupe", INCOMPATIBLE);
-    }
-#define CHECK_SLOT(name) table.name != nullptr,
-    const bool present[] = {RENDER_EXPORTS(CHECK_SLOT)};
-#undef CHECK_SLOT
-    if (std::ranges::find(present, false) != std::end(present)) {
-        return std::format("{}: incomplete renderer table", INCOMPATIBLE);
-    }
-    if (table.formats == nullptr || table.format_count == 0 || table.format_count > MAX_FORMATS
-        || std::ranges::any_of(std::span(table.formats, table.format_count),
-                               [](const render_format_t& row) { return row.name == nullptr; })) {
-        return std::format("{}: missing pack formats", INCOMPATIBLE);
     }
     return {};
 }
@@ -92,9 +107,16 @@ load_renderer(const std::filesystem::path& file, std::string version, std::strin
     const auto symbol = dlsym(handle, ENTRY);
 #endif
     const auto entry = reinterpret_cast<decltype(&autana_render_library)>(symbol);
-    result->table = entry ? entry() : nullptr;
-    *why = result->table ? incompatibility(*result->table) : interface_error(0);
-    return why->empty() ? result : nullptr;
+    const auto* table = entry ? entry() : nullptr;
+    *why = table ? incompatibility(*table) : interface_error(0);
+    if (!why->empty()) {
+        return {};
+    }
+    // Two opens of one path can share a host, including during a switch.
+    const std::scoped_lock hold(images_lock);
+    ++images[table];
+    result->table = table;
+    return result;
 }
 
 RendererPtr

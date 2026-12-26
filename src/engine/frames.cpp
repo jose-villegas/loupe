@@ -150,22 +150,16 @@ struct Frames::State {
 namespace {
 
 bool
-set_asset_dir(const std::filesystem::path& folder) {
-#if defined(_WIN32)
-    return _putenv_s(ASSET_STORE_DIR_ENV, utf8(folder).c_str()) == 0;
-#else
-    return setenv(ASSET_STORE_DIR_ENV, folder.c_str(), 1) == 0;
-#endif
-}
-
-// Every tunable back to its own default. The registry outlives a run, so a
-// --set of the run before would otherwise reach this one.
-void
-reset_tunables() {
-    tune_registry_t* registry = engine().tune_shared();
-    for (const tune_entry_t* entry = registry->first; entry != nullptr; entry = entry->next) {
-        (void)engine().tune_reset(registry, entry->name);
+begin_scene(const RendererPtr& renderer, const std::filesystem::path& folder, std::string* why) {
+    if (!begin_run(renderer, why)) {
+        return false;
     }
+    if (!engine().asset_store_set_folder(utf8(folder).c_str())) {
+        *why = "cannot set the pack folder to " + utf8(folder);
+        end_run();
+        return false;
+    }
+    return true;
 }
 
 // The scene provider's command line for scene `id` and `options`: only the
@@ -201,7 +195,7 @@ context() {
 bool
 restore_keeping_view(render_host_checkpoint_t* checkpoint) {
     render_context_t* drawing = context();
-    const int picked = drawing != nullptr ? drawing->debug_view : RENDER_DEBUG_VIEW_SHADED;
+    const int picked = engine().render_context_info(drawing).debug_view;
     if (!engine().render_host_restore(checkpoint)) {
         return false;
     }
@@ -395,23 +389,17 @@ Frames::open(const Options& options, std::string* why) {
 std::unique_ptr<Frames>
 Frames::open(const Options& options, const BuiltPack& built, std::string* why) {
     const ScenePack* pack = &built.pack;
-    if (!set_asset_dir(pack->folder)) {
-        *why = "cannot set " ASSET_STORE_DIR_ENV;
-        return nullptr;
-    }
     auto state = std::make_unique<State>();
     state->id = pack->id;
     state->built = built;
     state->args = provider_args(pack->id, options);
     state->argv = argv_of(state->args);
     int exit_code = 0;
-    if (!begin_run(built.renderer, why)) {
+    if (!begin_scene(built.renderer, pack->folder, why)) {
         return nullptr;
     }
-    reset_tunables();
-    provider = engine().scene_provider;
-    if (!engine().render_host_open(engine().scene_provider, static_cast<int>(state->args.size()), state->argv.data(),
-                                   &exit_code)) {
+    provider = engine().render_scene_provider();
+    if (!engine().render_host_open(provider, static_cast<int>(state->args.size()), state->argv.data(), &exit_code)) {
         const auto renderer = built.renderer ? built.renderer : bundled_renderer(why);
         *why = std::format("autana {} refused the scene. The pack may require another autana version; "
                            "choose it in Packages. See the Console for the renderer's reason.",
@@ -427,16 +415,12 @@ Frames::open(const Options& options, const BuiltPack& built, std::string* why) {
 
 std::unique_ptr<Frames>
 Frames::open_stream(const Options& options, const std::filesystem::path& packs, std::string id, std::string* why) {
-    if (!set_asset_dir(packs)) {
-        *why = "cannot set " ASSET_STORE_DIR_ENV;
-        return nullptr;
-    }
     auto state = std::make_unique<State>();
     state->id = std::move(id);
     state->stream = true;
     state->live = options.scene.empty();
     state->args = {"loupe"};
-    if (!begin_run({}, why)) {
+    if (!begin_scene({}, packs, why)) {
         return nullptr;
     }
     if (state->live) {
@@ -451,10 +435,8 @@ Frames::open_stream(const Options& options, const std::filesystem::path& packs, 
     }
     state->argv = argv_of(state->args);
     int exit_code = 0;
-    reset_tunables();
-    provider = engine().stream_provider;
-    if (!engine().render_host_open(engine().stream_provider, static_cast<int>(state->args.size()), state->argv.data(),
-                                   &exit_code)) {
+    provider = engine().render_stream_provider();
+    if (!engine().render_host_open(provider, static_cast<int>(state->args.size()), state->argv.data(), &exit_code)) {
         const stream_status_t status = engine().stream_status();
         *why = status.refused ? status.why : "the stream did not open; autana said why above";
         provider = nullptr;
@@ -511,8 +493,7 @@ Frames::has_views() const {
 
 int
 Frames::view() const {
-    const render_context_t* drawing = context();
-    return drawing != nullptr ? drawing->debug_view : RENDER_DEBUG_VIEW_SHADED;
+    return engine().render_context_info(context()).debug_view;
 }
 
 bool
@@ -752,10 +733,11 @@ Frames::observer_pose() const {
     if (engine().render_context_observer_pose(drew, &pose)) {
         return pose;
     }
-    if (!drew->kept) {
+    const auto* kept = engine().render_context_info(drew).kept;
+    if (!kept) {
         return std::nullopt;
     }
-    return engine().render_view_pose(&drew->kept_view);
+    return engine().render_view_pose(kept);
 }
 
 box3f_t
@@ -956,9 +938,9 @@ Frames::view_camera() const {
 Frames::Raster
 Frames::raster() const {
     const int quarter = engine().render_host_frame()->quarter;
-    const render_context_t* drawing = context();
-    const int width = drawing ? drawing->raster.width : 0;
-    const int height = drawing ? drawing->raster.height : 0;
+    const auto drawing = engine().render_context_info(context());
+    const int width = drawing.width;
+    const int height = drawing.height;
     return {.quarter = quarter, .width = quarter % 2 ? height : width, .height = quarter % 2 ? width : height};
 }
 

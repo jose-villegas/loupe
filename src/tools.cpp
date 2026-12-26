@@ -266,7 +266,7 @@ format_versions(const fs::path& tools) {
         for (const std::string& line : read_lines(it->path())) {
             std::smatch match;
             if (line.starts_with("#define") && std::regex_search(line, match, DEFINE)
-                && !match[1].str().ends_with("_AT_VERSION")) {
+                && !match[1].str().ends_with("_AT_VERSION") && match[1] != "ASSET_DIRECTORY_HEADER_VERSION") {
                 found[match[1].str()] = std::stoll(match[2].str());
             }
         }
