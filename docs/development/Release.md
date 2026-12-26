@@ -13,6 +13,12 @@ request and nightly run builds and smoke-tests the downloads the same way,
 without publishing them. A tag `v<version>-rc.1` publishes a pre-release whose
 files and `--version` still name `<version>`.
 
+Windows setup checks the destination and any previous installation before
+running the old uninstaller. Setup and `Uninstall.exe` wait up to four seconds
+for Loupe to exit. If it is still running, `/S` returns 32 without a dialog.
+`Uninstall.exe` checks before starting NSIS's `RemoveLoupe.exe` because the
+standard NSIS uninstaller returns success when it launches its temporary copy.
+
 A push to `main` or a direct dispatch of `build.yml` on `main` builds the
 downloads with `-DLOUPE_CHANNEL=Main` and puts them on the `main-build`
 pre-release (`tools/ci/publish_main.sh`). The tag moves to the built commit,

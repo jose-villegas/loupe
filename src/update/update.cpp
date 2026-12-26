@@ -334,9 +334,14 @@ find_exe(const fs::path& dir, const Copy& copy) {
 
 bool
 begin_swap(const Files& files, const std::vector<Swapped>& swap, std::string* why) {
+    // At startup the previous process may still have held a DLL open.
+    std::error_code error;
+    const auto previous = read_journal(files);
+    if (previous && previous->second && finish(previous->first, {})) {
+        fs::remove(files.journal, error);
+    }
     // Undo treats an aside as proof this swap reached its target. No aside
     // from a previous swap can remain, even for files we might never reach.
-    std::error_code error;
     if (fs::exists(files.journal, error) || error || !finish(swap, {})) {
         *why = "cannot finish the previous update; close other Loupe windows and restart";
         return false;

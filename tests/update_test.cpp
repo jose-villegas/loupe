@@ -606,11 +606,11 @@ check_shared_folder_settled(const fs::path& out) {
 
 // A nonempty directory makes removal fail on every platform, as a loaded DLL does on Windows.
 bool
-check_locked_backup(const fs::path& out, const std::string& name, const fs::path& archive) {
-    const auto root = out / "locked";
+check_locked_backup(const fs::path& out, const std::string& name, const fs::path& archive, bool restart) {
+    const auto root = out / (restart ? "locked" : "retry");
     const auto copy = copy_of(loupe::Channel::Releases, root / loupe::exe_path().filename(), root / "config");
     const auto journal = copy.config / "update" / loupe::folder_tag(root) / "swap.json";
-    const auto file = packages_in(root) / renderer(NEW_COMMIT);
+    const auto file = packages_in(root) / renderer(OWN_COMMIT);
     const auto backup = fs::path(file) += ".old";
     write(copy.exe, "running");
     write(file, "current");
@@ -624,8 +624,15 @@ check_locked_backup(const fs::path& out, const std::string& name, const fs::path
                     && fs::exists(journal) && loupe::read_text(file) == "current",
                 "a later update cannot roll a locked backup over the current file");
     fs::remove(backup / "lock");
-    (void)loupe::update::settle(copy);
-    return check(!fs::exists(backup) && !fs::exists(journal), "the next start finishes cleanup") && ok;
+    if (restart) {
+        (void)loupe::update::settle(copy);
+        return check(!fs::exists(backup) && !fs::exists(journal), "the next start finishes cleanup") && ok;
+    }
+    why.clear();
+    const bool applied = loupe::update::apply_staged(copy, Follow::Releases, &why);
+    return check(applied && !fs::exists(backup) && !fs::exists(journal) && loupe::read_text(copy.exe) == NEW_EXE,
+                 "after unlock the same session finishes cleanup and updates without a restart: " + why)
+           && ok;
 }
 
 // A swap killed part way: the next start puts every file back. The archive's
@@ -1044,7 +1051,8 @@ run(int argc, char** argv) {
     ok &= check_staged_by(out, name, archive);
     ok &= check_two_copies(out, name, archive);
     ok &= check_shared_folder_settled(out);
-    ok &= check_locked_backup(out, name, archive);
+    ok &= check_locked_backup(out, name, archive, true);
+    ok &= check_locked_backup(out, name, archive, false);
     ok &= check_crash(out, name);
     ok &= check_updater_off(out);
     ok &= check_updater_states(out, name, archive);
