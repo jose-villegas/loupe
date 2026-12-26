@@ -301,16 +301,19 @@ undo(const std::vector<Swapped>& swap) {
     }
 }
 
-// The files set aside removed, but for the running executable `running`,
-// which settle() removes at the next start.
-void
+// A loaded DLL can still be locked. Keep the completed journal so settle()
+// retries those removals at the next start.
+bool
 finish(const std::vector<Swapped>& swap, const fs::path& running) {
     std::error_code error;
+    bool removed = true;
     for (const Swapped& swapped : swap) {
         if (swapped.target != running) {
             fs::remove(aside(swapped.target), error);
+            removed &= !error;
         }
     }
+    return removed;
 }
 
 // The file in `dir`'s tree named as `copy`'s executable; empty when there is none.
@@ -377,12 +380,12 @@ swap_portable(const Copy& copy, const Files& files, const fs::path& archive, std
         swapped = false;
         *why = std::format("cannot write {}", utf8(files.journal));
     }
-    if (swapped) {
-        finish(swap, copy.exe);
-    } else {
+    if (!swapped) {
         undo(swap);
     }
-    fs::remove(files.journal, error);
+    if (!swapped || finish(swap, copy.exe)) {
+        fs::remove(files.journal, error);
+    }
     fs::remove_all(files.unpacked, error);
     return swapped;
 }

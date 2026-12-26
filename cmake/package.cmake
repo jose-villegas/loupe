@@ -94,6 +94,7 @@ file(RELATIVE_PATH packages_from_exe "/prefix/${bin_dir}" "/prefix/${packages_di
 set_property(SOURCE src/packages/cache.cpp APPEND PROPERTY COMPILE_DEFINITIONS
              "LOUPE_PACKAGES_DIR=\"${packages_from_exe}\"")
 install(DIRECTORY "${autana_packages}/" DESTINATION "${packages_dir}" FILES_MATCHING PATTERN "autana-*")
+install(FILES "$<TARGET_FILE:autana_render>" DESTINATION "${packages_dir}")
 if(firmware_packs)
     # Board recordings may name any firmware asset. These stay separate
     # from the three scenes in the editable project and sample directory.

@@ -124,10 +124,30 @@ bundled_renderer(std::string* why) {
     static std::mutex lock;
     static RendererPtr bundled;
     const std::scoped_lock hold(lock);
-    if (!bundled && packages::ensure_cached(packages::bundled(), why)) {
-        bundled = load_renderer(packages::bundled_folder() / RENDER_FILE, packages::bundled().commit, why);
+    if (!bundled) {
+        const auto version = packages::bundled();
+        const auto archive = packages::archive(version);
+        if (archive.empty()) {
+            *why = "missing the bundled autana package: reinstall Loupe";
+            return {};
+        }
+        bundled = load_renderer(archive.parent_path() / RENDER_FILE, version.commit, why);
     }
     return bundled;
+}
+
+bool
+renderer_loaded(const std::filesystem::path& file) {
+#if defined(_WIN32)
+    return GetModuleHandleW(file.c_str()) != nullptr;
+#else
+    void* handle = dlopen(file.c_str(), RTLD_NOW | RTLD_NOLOAD);
+    if (!handle) {
+        return false;
+    }
+    dlclose(handle);
+    return true;
+#endif
 }
 
 FormatVersions

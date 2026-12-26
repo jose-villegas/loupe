@@ -14,10 +14,9 @@ list(REMOVE_ITEM others "${archive}" "${demos}")
 if(others)
     file(REMOVE ${others})
 endif()
-execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${OUT}/tools.tar.gz"
+execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${archive}.new"
                 COMMAND_ERROR_IS_FATAL ANY)
-execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/renderer_archive.py"
-                "${OUT}/tools.tar.gz" "${RENDERER}" "${archive}.new" COMMAND_ERROR_IS_FATAL ANY)
+file(COPY "${RENDERER}" DESTINATION "${OUT}")
 file(COPY_FILE "${archive}.new" "${archive}" ONLY_IF_DIFFERENT)
 file(REMOVE "${archive}.new")
 # Read the git blobs so an LFS checkout and a pointer checkout ship identical demos.
