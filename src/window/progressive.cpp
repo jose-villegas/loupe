@@ -6,7 +6,7 @@
 #include <utility>
 
 #include "window/flow.hpp"
-#include "window/spinner.hpp"
+#include "window/wait_notice.hpp"
 
 namespace loupe::window {
 namespace {

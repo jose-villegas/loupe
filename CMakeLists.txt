@@ -203,7 +203,7 @@ add_library(loupe_window OBJECT
     src/window/scene_view.cpp
     src/window/shot.cpp
     src/window/view_flight.cpp
-    src/window/spinner.cpp
+    src/window/wait_notice.cpp
     src/window/board_link.cpp
     src/window/wide_pipe.cpp
     src/window/project_panel.cpp
@@ -218,12 +218,8 @@ function(loupe_embed file inc)
 endfunction()
 # The window's icon, the app logo, as the bytes of its PNG.
 loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/loupe.png" window/icon_png.inc)
-# The panels' faces, with Lucide's icons and DejaVu Sans's braille patterns
-# merged into each (src/window/fonts.cpp). The braille is cut from DejaVu Sans
-# 2.35 (DejaVu's licence) by `python -m fontTools.subset DejaVuSans.ttf
-# --unicodes=U+2800-28FF --name-IDs='*' --no-hinting --layout-features=''`.
+# The panels' faces, with Lucide's icons merged into each (src/window/fonts.cpp).
 loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/lucide.ttf" window/lucide.inc)
-loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/dejavusans-braille.ttf" window/dejavusans_braille.inc)
 if(LOUPE_LATIN_MODERN)
     loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/lmsans10-regular.otf" window/lmsans10_regular.inc)
     loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/lmmono10-regular.otf" window/lmmono10_regular.inc)

@@ -186,10 +186,10 @@ add_executable(live_meter_test live_meter_test.cpp)
 target_link_libraries(live_meter_test PRIVATE loupe_core)
 add_test(NAME live_meter COMMAND live_meter_test)
 
-# The panels drawn headless at several widths fit them, and are kept as BMPs to look at.
-add_executable(spinner_test spinner_test.cpp)
-target_link_libraries(spinner_test PRIVATE loupe_core loupe_window)
-add_test(NAME spinner COMMAND spinner_test)
+# A wait's bar keeps its size and its words' place as it becomes measurable.
+add_executable(wait_notice_test wait_notice_test.cpp)
+target_link_libraries(wait_notice_test PRIVATE loupe_core loupe_window)
+add_test(NAME wait_notice COMMAND wait_notice_test)
 # Packages' listing state, with no window.
 add_executable(package_cache_test package_cache_test.cpp)
 target_link_libraries(package_cache_test PRIVATE loupe_core)
@@ -203,6 +203,7 @@ add_executable(background_job_test background_job_test.cpp)
 target_link_libraries(background_job_test PRIVATE loupe_core loupe_window)
 add_test(NAME background_job COMMAND background_job_test)
 
+# The panels drawn headless at several widths fit them, and are kept as BMPs to look at.
 add_executable(panel_fit_test panel_fit_test.cpp)
 target_link_libraries(panel_fit_test PRIVATE loupe_core loupe_window)
 add_test(NAME panel_fit COMMAND panel_fit_test "${sponza}" "${CMAKE_CURRENT_BINARY_DIR}/panel_fit")

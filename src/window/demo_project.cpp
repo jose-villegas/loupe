@@ -13,7 +13,7 @@
 #include "paths.hpp"
 #include "window/flow.hpp"
 #include "window/icons.hpp"
-#include "window/spinner.hpp"
+#include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
 

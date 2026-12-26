@@ -14,7 +14,7 @@
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "window/flow.hpp"
-#include "window/spinner.hpp"
+#include "window/wait_notice.hpp"
 
 namespace loupe::window {
 

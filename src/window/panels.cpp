@@ -18,7 +18,7 @@
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
-#include "window/spinner.hpp"
+#include "window/wait_notice.hpp"
 
 namespace loupe::window {
 
@@ -563,17 +563,21 @@ waiting_for_frames(const BoardLink::Status& status, const Frames::StreamState& s
 
 void
 draw_waiting(const WaitLine& line) {
-    // A step still under way turns; an end or a refusal stands still.
+    // A step still under way has the bar; an end or a refusal is words alone.
     const bool going = line.phase != Waiting::Ended && line.phase != Waiting::Refused;
-    const auto notice = going ? wait_notice(line.text, line.elapsed_s) : WaitNotice{.text = line.text, .fraction = {}};
-    if (notice.text.empty()) {
+    const auto notice = going ? wait_notice(line.text, line.elapsed_s) : WaitNotice{};
+    if (going && notice.text.empty()) {
         return;
     }
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const ImVec2 at = ImGui::GetCursorPos();
-    const ImVec2 size = ImGui::CalcTextSize(notice.text.c_str(), nullptr, false, room.x);
-    ImGui::SetCursorPos(ImVec2(at.x, at.y + std::max(0.0F, (room.y - size.y) / 2)));
-    draw_wait_notice(notice);
+    const float tall = going ? wait_size(notice).y : ImGui::CalcTextSize(line.text.c_str(), nullptr, false, room.x).y;
+    ImGui::SetCursorPos(ImVec2(at.x, at.y + std::max(0.0F, (room.y - tall) / 2)));
+    if (going) {
+        draw_wait_notice(notice);
+    } else {
+        ImGui::TextWrapped("%s", line.text.c_str());
+    }
 }
 
 float

@@ -9,7 +9,7 @@
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"
-#include "window/spinner.hpp"
+#include "window/wait_notice.hpp"
 
 namespace loupe::window {
 

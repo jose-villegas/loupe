@@ -52,7 +52,7 @@
 #include "window/project_panel.hpp"
 #include "window/scene_view.hpp"
 #include "window/source_view.hpp"
-#include "window/spinner.hpp"
+#include "window/wait_notice.hpp"
 
 namespace loupe {
 

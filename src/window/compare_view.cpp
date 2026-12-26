@@ -17,7 +17,7 @@
 #include "source/view_settings.hpp"
 #include "window/flow.hpp"
 #include "window/observer.hpp"
-#include "window/spinner.hpp"
+#include "window/wait_notice.hpp"
 
 namespace loupe::window {
 
@@ -234,7 +234,7 @@ draw_compare_menu(bool comparing, std::optional<double> reading) {
     if (reading) {
         const auto wait = wait_notice("Reading the source", *reading);
         if (!wait.text.empty()) {
-            flow(text_width(wait.text.c_str()));
+            flow(wait_size(wait).x);
             draw_wait_notice(wait);
         }
         return ask;
