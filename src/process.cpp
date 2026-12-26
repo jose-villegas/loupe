@@ -212,8 +212,9 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
         posix_spawn_file_actions_destroy(&actions);
         return timed(args, began, false);
     }
-    const bool started = posix_spawnattr_setflags(&group, POSIX_SPAWN_SETPGROUP) == 0
-                         && posix_spawnattr_setpgroup(&group, 0) == 0
+    // Interactive tools keep the terminal and Ctrl+C. Only a cancellable job
+    // needs a group of its own, without a controlling terminal.
+    const bool started = (!stop.stop_possible() || posix_spawnattr_setflags(&group, POSIX_SPAWN_SETSID) == 0)
                          && posix_spawn(&pid, args[0].c_str(), &actions, &group, argv.data(), environ) == 0;
     posix_spawnattr_destroy(&group);
     posix_spawn_file_actions_destroy(&actions);

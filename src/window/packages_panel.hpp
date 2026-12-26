@@ -41,11 +41,10 @@ struct Packages {
     bool listed = false;       // the rows are listed, or being listed; false asks for a listing
     BackgroundJob<Listed> job; // a listing or a Refresh, off the window's thread
     BackgroundJob<Prepared> preparing;
-    // The build and its result, while the listing can still say untrusted.
     std::filesystem::path renderer_folder;
-    std::string renderer_version;
     FormatVersions reader;
     std::filesystem::path confirm;
+    bool confirm_refresh = false;
     std::filesystem::path failed;
     std::string failure;
     std::string status; // the renderer notice drawn above the rows

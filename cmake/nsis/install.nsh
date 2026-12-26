@@ -1,5 +1,8 @@
 ; After the files: a desktop shortcut, and .apak files open in Loupe. The
 ; installer runs as admin, so SHCTX is HKLM and $DESKTOP the public desktop.
+; A window may still hold the previous unversioned renderer open.
+Delete /REBOOTOK "$INSTDIR\packages\autana_render.dll"
+Delete /REBOOTOK "$INSTDIR\packages\autana_render.dll.old"
 CreateShortCut "$DESKTOP\Loupe.lnk" "$INSTDIR\loupe.exe"
 WriteRegStr SHCTX "Software\Classes\Loupe.apak" "" "Loupe scene pack"
 WriteRegStr SHCTX "Software\Classes\Loupe.apak\DefaultIcon" "" "$INSTDIR\loupe.exe,0"

@@ -41,25 +41,13 @@ joined(const std::vector<std::string>& names) {
     return text;
 }
 
-// The listing can predate the decision to trust this folder.
-bool
-needs_trust(const Packages& panel, const packages::Copy& copy) {
-    return copy.tree == packages::Tree::Untrusted && copy.folder != panel.renderer_folder
-           && copy.folder != panel.failed;
-}
-
 std::string
 commit_text(const Packages& panel, const packages::Copy& copy) {
-    if (!copy.folder.empty() && copy.folder == panel.renderer_folder) {
-        if (panel.preparing.running()) {
-            return "Building...";
-        }
-        if (copy.tree == packages::Tree::Untrusted) {
-            return panel.renderer_version;
-        }
+    if (panel.preparing.running() && copy.folder == panel.renderer_folder) {
+        return "Building...";
     }
     if (copy.tree == packages::Tree::Untrusted) {
-        return copy.folder == panel.failed ? "Failed" : "Needs trust";
+        return "Needs trust";
     }
     return std::format("{} {} {}", copy.commit, copy.date, copy.folder.empty() ? "" : packages::name(copy.tree));
 }
@@ -143,7 +131,7 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
 void
 draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
     const UseOffer offer = use_offer(copy, project);
-    if (offer == UseOffer::InUse && !needs_trust(panel, copy)
+    if (offer == UseOffer::InUse && copy.tree != packages::Tree::Untrusted
         && (copy.folder.empty()
             || (same_folder(copy.folder, tool_checkout()) && !same_folder(copy.folder, panel.failed)))) {
         ImGui::TextDisabled("This project's tools run from it");
@@ -164,7 +152,10 @@ void
 draw_trust(Packages& panel) {
     // Keep the decision in view even when the path spans many lines.
     if (ImGui::BeginChild("##permission", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()))) {
-        ImGui::TextWrapped("Trust %s? Its build scripts and native renderer will run with your permissions, "
+        if (panel.confirm_refresh) {
+            ImGui::TextWrapped("Refresh also moves the repository holding this submodule and may run its Git hooks.");
+        }
+        ImGui::TextWrapped("Trust %s? Its build scripts and native renderer can run with your permissions, "
                            "including after updates.",
                            utf8(panel.confirm).c_str());
     }
@@ -184,7 +175,8 @@ renderer_notice(const Packages& panel) {
     if (!panel.failed.empty()) {
         return packages::checkout_label(panel.failed) + ": " + panel.failure;
     }
-    if (panel.selected && *panel.selected < panel.copies.size() && needs_trust(panel, panel.copies[*panel.selected])) {
+    if (panel.selected && *panel.selected < panel.copies.size()
+        && panel.copies[*panel.selected].tree == packages::Tree::Untrusted) {
         return "Needs your trust before it can draw";
     }
     return {};
@@ -235,6 +227,20 @@ use_offer(const packages::Copy& copy, const std::optional<std::filesystem::path>
     return copy.folder.empty() ? UseOffer::None : UseOffer::Use;
 }
 
+static void
+draw_status(Packages& panel) {
+    panel.status = renderer_notice(panel);
+    if (!panel.status.empty()) {
+        ImGui::TextWrapped("%s", panel.status.c_str());
+    }
+    if (panel.preparing.running() && !panel.preparing.cancelled()) {
+        flow(button_width("Cancel"));
+        if (ImGui::Button("Cancel")) {
+            panel.preparing.cancel();
+        }
+    }
+}
+
 void
 draw_packages(Packages& panel, const std::optional<std::filesystem::path>& project) {
     panel.refresh = false;
@@ -246,10 +252,7 @@ draw_packages(Packages& panel, const std::optional<std::filesystem::path>& proje
         draw_trust(panel);
         return;
     }
-    panel.status = renderer_notice(panel);
-    if (!panel.status.empty()) {
-        ImGui::TextWrapped("%s", panel.status.c_str());
-    }
+    draw_status(panel);
     const bool running = panel.job.running();
     if (running && !panel.refreshing && panel.copies.empty()) {
         ImGui::TextUnformatted("Listing...");

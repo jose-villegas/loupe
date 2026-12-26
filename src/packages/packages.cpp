@@ -174,19 +174,29 @@ refresh_label(const Copy& copy) {
     return copy.superproject.empty() ? "Refresh" : "Refresh (moves " + utf8(copy.superproject) + ")";
 }
 
-bool
-refresh(const RendererTrust& trust, const Copy& copy, const fs::path& scratch, std::string* said,
-        const std::stop_token& stop) {
+static bool
+can_refresh(const RendererTrust& trust, const Copy& copy, std::string* said) {
     if (copy.folder.empty()) {
         *said = "the bundled autana moves with Loupe: About updates it";
         return false;
     }
-    if (!trust.contains(copy.folder)) {
-        *said = utf8(copy.folder) + " is not trusted";
-        return false;
+    for (const auto& repo : {copy.folder, copy.superproject}) {
+        if (!repo.empty() && !trust.contains(repo)) {
+            *said = utf8(repo) + " is not trusted";
+            return false;
+        }
     }
     if (copy.tree == Tree::NotGit) {
         *said = utf8(copy.folder) + " is not a git checkout";
+        return false;
+    }
+    return true;
+}
+
+bool
+refresh(const RendererTrust& trust, const Copy& copy, const fs::path& scratch, std::string* said,
+        const std::stop_token& stop) {
+    if (!can_refresh(trust, copy, said)) {
         return false;
     }
     std::error_code error;

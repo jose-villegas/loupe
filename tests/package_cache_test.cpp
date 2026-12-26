@@ -59,9 +59,14 @@ main(int argc, char** argv) try {
 
     ok &= check(!archive.empty(), "the build carries its autana " + version.commit);
     ok &= check(ensure(archive, folder) && unpacked(folder), "unpacked on first use, marked done");
-    ok &= check(fs::is_regular_file(archive.parent_path() / loupe::RENDER_FILE)
+    const auto renderer = "autana-render-" + version.commit + fs::path(loupe::RENDER_FILE).extension().string();
+    ok &= check(fs::is_regular_file(archive.parent_path() / renderer)
+                    && !fs::exists(archive.parent_path() / loupe::RENDER_FILE)
                     && !fs::exists(folder / loupe::RENDER_FILE),
-                "the loaded renderer belongs to the install, not the replaceable tools cache");
+                "the bundled renderer names the archive's commit and lives beside it");
+    std::string why;
+    ok &= check(loupe::bundled_renderer(&why) && loupe::renderer_loaded(archive.parent_path() / renderer),
+                "the reader actually loaded is the one named for the tools");
 
     // Kept while the archive is the same: a file put in it stays.
     loupe::test::write_file(folder / "kept", "");

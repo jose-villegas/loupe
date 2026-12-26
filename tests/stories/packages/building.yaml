@@ -5,8 +5,12 @@
 - loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
 - loupe.click: "//Packages/###Use for this project"
 - loupe.click: "//Packages/Trust this checkout"
-- loupe.wait: {until: [{loupe.packages_status: ~, match: "Building renderer.*[1-9][0-9]* s"}], timeout_s: 30}
+- loupe.wait: {until: [{loupe.packages_status: ~, match: "Building renderer.*[1-9][0-9]* s"}, {loupe.packages_selected: ~, match: "match clean$"}], timeout_s: 30}
 - loupe.screenshot: {out: building.png, crop: Packages}
+- loupe.click: "//Packages/Cancel"
+- loupe.wait: {until: [{loupe.packages_status: ~, match: "cancelled"}], timeout_s: 15}
+- loupe.click: "//Packages/###Use for this project"
+- loupe.wait: {until: [{loupe.packages_status: ~, match: "Building renderer"}], timeout_s: 15}
 - loupe.key: ctrl+shift+p
 - loupe.double_click: //Project/$$0/demo/${SCENE}
 - loupe.wait: {until: [{loupe.refusal: ~, match: "Building the renderer.*Open Packages"}], timeout_s: 10}

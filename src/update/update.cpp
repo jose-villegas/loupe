@@ -14,6 +14,7 @@
 
 #include "log/log.hpp"
 #include "options.hpp"
+#include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
 #include "scratch.hpp"
@@ -267,7 +268,6 @@ put(const fs::path& source, const Swapped& swapped, std::string* why) {
     std::error_code error;
     fs::create_directories(swapped.target.parent_path(), error);
     if (swapped.had_one) {
-        fs::remove(aside(swapped.target), error);
         fs::rename(swapped.target, aside(swapped.target), error);
         if (error) {
             *why = std::format("cannot rename {} aside: {}", utf8(swapped.target), error.message());
@@ -285,9 +285,10 @@ put(const fs::path& source, const Swapped& swapped, std::string* why) {
 // Every target as it was before the swap, last first: a new file removed (a
 // running one renamed out of the way) and the one set aside put back. A
 // target whose old file was never set aside was not reached.
-void
+bool
 undo(const std::vector<Swapped>& swap) {
     std::error_code error;
+    bool restored = true;
     for (auto it = swap.rbegin(); it != swap.rend(); ++it) {
         if (it->had_one && !fs::exists(aside(it->target), error)) {
             continue;
@@ -298,7 +299,9 @@ undo(const std::vector<Swapped>& swap) {
         if (it->had_one) {
             fs::rename(aside(it->target), it->target, error);
         }
+        restored &= !error;
     }
+    return restored;
 }
 
 // A loaded DLL can still be locked. Keep the completed journal so settle()
@@ -327,6 +330,22 @@ find_exe(const fs::path& dir, const Copy& copy) {
         }
     }
     return {};
+}
+
+bool
+begin_swap(const Files& files, const std::vector<Swapped>& swap, std::string* why) {
+    // Undo treats an aside as proof this swap reached its target. No aside
+    // from a previous swap can remain, even for files we might never reach.
+    std::error_code error;
+    if (fs::exists(files.journal, error) || error || !finish(swap, {})) {
+        *why = "cannot finish the previous update; close other Loupe windows and restart";
+        return false;
+    }
+    if (!write_journal(files, swap, false)) {
+        *why = std::format("cannot write {}", utf8(files.journal));
+        return false;
+    }
+    return true;
 }
 
 // The archive unpacked in the update folder, then each of the copy's files,
@@ -369,10 +388,11 @@ swap_portable(const Copy& copy, const Files& files, const fs::path& archive, std
         const fs::path target = root / fs::relative(source, top);
         swap.push_back({.target = target, .had_one = fs::exists(target, error)});
     }
-    bool swapped = write_journal(files, swap, false);
-    if (!swapped) {
-        *why = std::format("cannot write {}", utf8(files.journal));
+    if (!begin_swap(files, swap, why)) {
+        fs::remove_all(files.unpacked, error);
+        return false;
     }
+    bool swapped = true;
     for (size_t i = 0; swapped && i < swap.size(); i++) {
         swapped = put(sources[i], swap[i], why);
     }
@@ -380,10 +400,7 @@ swap_portable(const Copy& copy, const Files& files, const fs::path& archive, std
         swapped = false;
         *why = std::format("cannot write {}", utf8(files.journal));
     }
-    if (!swapped) {
-        undo(swap);
-    }
-    if (!swapped || finish(swap, copy.exe)) {
+    if (swapped ? finish(swap, copy.exe) : undo(swap)) {
         fs::remove(files.journal, error);
     }
     fs::remove_all(files.unpacked, error);
@@ -669,14 +686,13 @@ settle_in(const Copy& copy, const Files& files) {
     std::error_code error;
     // A swap cut short: done, its files set aside are removed; else every file is put back.
     const std::optional<std::pair<std::vector<Swapped>, bool>> journal = read_journal(files);
-    if (journal && journal->second) {
-        finish(journal->first, {});
-    } else if (journal) {
-        undo(journal->first);
+    if (journal && (journal->second ? finish(journal->first, {}) : undo(journal->first))) {
+        fs::remove(files.journal, error);
+    }
+    if (journal && !journal->second) {
         fs::remove(files.applied, error);
         log("a swap that did not finish was undone");
     }
-    fs::remove(files.journal, error);
     const std::vector<std::string> failed = read_lines(files.failed);
     fs::remove(files.failed, error);
     const std::vector<std::string> applied = read_lines(files.applied);
@@ -745,14 +761,15 @@ settle(const Copy& copy) {
         // What else the build before kept there (an offer, a download, a build
         // no copy applied), the copies' own folders kept.
         for (const fs::directory_entry& entry : fs::directory_iterator(shared.dir, error)) {
-            if (!is_path_tag(utf8(entry.path().filename()))) {
+            if (entry.path() != shared.journal && !is_path_tag(utf8(entry.path().filename()))) {
                 fs::remove_all(entry.path(), error);
             }
         }
     }
-    if (!copy.exe.empty()) {
+    if (!copy.exe.empty() && !fs::exists(files_of(copy).journal, error) && !fs::exists(shared.journal, error)) {
         fs::remove(aside(copy.exe), error);
         fs::remove(fs::path(copy.exe) += DISCARD_SUFFIX, error);
+        packages::retire_renderers(copy.exe, copy.id.autana_commit);
     }
     return said;
 }

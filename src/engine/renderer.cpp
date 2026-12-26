@@ -131,7 +131,7 @@ bundled_renderer(std::string* why) {
             *why = "missing the bundled autana package: reinstall Loupe";
             return {};
         }
-        bundled = load_renderer(archive.parent_path() / RENDER_FILE, version.commit, why);
+        bundled = load_renderer(archive.parent_path() / packages::renderer_name(version.commit), version.commit, why);
     }
     return bundled;
 }

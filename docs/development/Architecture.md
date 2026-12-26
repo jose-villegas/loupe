@@ -18,9 +18,10 @@ and include from the sources, rebuilt on each push to `main`.
 
 ## A project's renderer
 
-The scene and stream providers live in `autana_render.dll` or `autana_render.so`,
-not in Loupe. The bundled library sits beside the tools archive in `packages/`,
-outside the shared unpacked cache.
+The scene and stream providers live in a shared library, not in Loupe.
+The bundled `autana-render-<commit>.dll` (on Linux, `.so`) sits beside the
+tools archive in `packages/`. Both names carry the autana commit so a window
+open during an update cannot load a different revision's renderer.
 
 `src/packages/render_build.cpp` builds a trusted checkout's own target.
 `src/engine/renderer.cpp` checks the exported C table's interface, signatures, sizes

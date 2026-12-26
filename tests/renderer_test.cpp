@@ -2,6 +2,7 @@
 #include "engine/autana.hpp"
 #include "engine/frames.hpp"
 #include "engine/renderer.hpp"
+#include "packages/packages.hpp"
 #include "packages/render_build.hpp"
 #include "scratch.hpp"
 
@@ -38,6 +39,23 @@ checkout(const std::filesystem::path& root, const std::filesystem::path& scene, 
     options.out_bmp += ".bundled.bmp";
     auto again = loupe::Frames::open(options, &why);
     return again && again->step(again->dt_ms()) && again->close();
+}
+
+bool
+untrusted_parent() {
+    const loupe::Scratch root;
+    const auto parent = root.path() / "parent";
+    const auto folder = parent / "autana";
+    std::filesystem::create_directories(folder);
+    const loupe::packages::RendererTrust trust{.config = root.path()};
+    loupe::packages::Copy submodule;
+    submodule.folder = folder;
+    submodule.tree = loupe::packages::Tree::Clean;
+    submodule.superproject = parent;
+    std::string said;
+    const auto scratch = root.path() / "refresh";
+    return trust.add(folder) && !loupe::packages::refresh(trust, submodule, scratch, &said)
+           && said.find("parent is not trusted") != std::string::npos && !std::filesystem::exists(scratch);
 }
 
 bool
@@ -125,5 +143,5 @@ main(int argc, char** argv) {
     if (argc == 3) {
         return no_compiler(argv[1], argv[2]) ? 0 : 1;
     }
-    return missing_target() ? check_table() : 1;
+    return missing_target() && untrusted_parent() ? check_table() : 1;
 }

@@ -35,6 +35,7 @@
 #include <nlohmann/json.hpp>
 
 #include "checks.hpp"
+#include "engine/renderer.hpp"
 #include "paths.hpp"
 #include "process.hpp"
 #include "update/sha256.hpp"
@@ -55,6 +56,20 @@ constexpr const char NEW_EXE[] = "the new build";
 constexpr const char SETUP_OUT[] = "UPDATE_TEST_SETUP_OUT";
 
 constexpr loupe::test::Checks check{TEST};
+
+fs::path
+renderer(const std::string& commit) {
+    return "autana-render-" + commit + fs::path(loupe::RENDER_FILE).extension().string();
+}
+
+fs::path
+packages_in(const fs::path& root) {
+#if defined(_WIN32)
+    return root / "packages";
+#else
+    return root / "share/loupe/packages";
+#endif
+}
 
 void
 write(const fs::path& file, const std::string& text) {
@@ -319,6 +334,7 @@ make_archive(const std::string& name, const fs::path& dir, const std::string& bi
     write(top / bin / loupe::exe_path().filename(), NEW_EXE);
     write(top / "scenes" / "a.apak", "new");
     write(top / "scenes" / "b.apak", "new");
+    write(packages_in(top) / renderer(NEW_COMMIT), "new renderer");
     const fs::path archive = dir / name;
     return check(pack(dir / "archive", "loupe-9.9.9", archive), "the test archive is made in " + loupe::utf8(dir))
                ? archive
@@ -337,6 +353,10 @@ check_swap(const fs::path& out, const std::string& name, const std::string& bin)
     fs::create_directories(exe.parent_path());
     fs::copy_file(loupe::exe_path(), exe, fs::copy_options::overwrite_existing);
     write(root / "scenes" / "a.apak", "old");
+    const auto packages = packages_in(root);
+    write(packages / loupe::RENDER_FILE, "legacy");
+    write(packages / renderer(OWN_COMMIT), "previous");
+    write(packages / renderer("notes"), "unrelated");
     const loupe::update::Copy copy = copy_of(loupe::Channel::Releases, exe, config);
     const std::string layout = bin.empty() ? " beside its samples" : " in " + bin;
     bool ok = check(staged_offer(copy, name, archive), "staged for the swap" + layout);
@@ -351,10 +371,23 @@ check_swap(const fs::path& out, const std::string& name, const std::string& bin)
 
     loupe::update::Copy swapped = copy;
     swapped.id.commit = NEW_COMMIT;
+    swapped.id.autana_commit = NEW_COMMIT;
     const std::optional<std::string> settled = loupe::update::settle(swapped);
     ok &= check(settled && *settled == std::string("Updated to ") + OWN_VERSION + " (" + NEW_COMMIT + ")",
                 "the next start says it was updated: " + settled.value_or("nothing"));
     ok &= check(!fs::exists(aside), "and removes the old one");
+    ok &= check(loupe::read_text(packages / renderer(NEW_COMMIT)) == "new renderer", "the renderer was installed");
+    // Both archive layouts swap, but only the native one is searched at startup.
+#if defined(_WIN32)
+    const bool native = bin.empty();
+#else
+    const bool native = !bin.empty();
+#endif
+    if (native) {
+        ok &= check(!fs::exists(packages / loupe::RENDER_FILE) && !fs::exists(packages / renderer(OWN_COMMIT))
+                        && fs::exists(packages / renderer("notes")),
+                    "only obsolete bundled renderers are retired");
+    }
     ok &= check(!loupe::update::settle(swapped), "once");
     return ok;
 }
@@ -402,19 +435,28 @@ check_rollback(const fs::path& out, const std::string& name) {
     const fs::path top = dir / "archive" / "loupe-9.9.9";
     write(top / loupe::exe_path().filename(), NEW_EXE);
     write(top / "LICENSE", "new");
+    write(top / "packages" / renderer(NEW_COMMIT), "new renderer");
     write(top / "zblock" / "inner", "new");
+    write(top / "zzlast", "new last");
     const fs::path archive = dir / name;
     bool ok = check(pack(dir / "archive", "loupe-9.9.9", archive), "the blocked archive is made");
     const fs::path root = dir / "copy";
     const fs::path exe = root / loupe::exe_path().filename();
     write(exe, "old exe");
     write(root / "LICENSE", "old");
+    write(root / "packages" / renderer(OWN_COMMIT), "working renderer");
+    write(root / "zzlast", "current");
+    write(root / "zzlast.old", "stale");
     write(root / "zblock", "old");
     const loupe::update::Copy copy = copy_of(loupe::Channel::Releases, exe, dir / "config");
     ok &= check(staged_offer(copy, name, archive), "staged");
     std::string why;
     const bool applied = loupe::update::apply_staged(copy, Follow::Releases, &why);
     ok &= check(!applied && !why.empty(), "the swap fails: " + why);
+    ok &= check(!fs::exists(root / "packages" / renderer(NEW_COMMIT))
+                    && loupe::read_text(root / "packages" / renderer(OWN_COMMIT)) == "working renderer"
+                    && loupe::read_text(root / "zzlast") == "current",
+                "rollback drops the new renderer and never restores a stale backup");
     ok &= check(loupe::read_text(exe) == "old exe" && loupe::read_text(root / "LICENSE") == "old"
                     && loupe::read_text(root / "zblock") == "old",
                 "every file is as it was");
@@ -560,6 +602,30 @@ check_shared_folder_settled(const fs::path& out) {
     write(shared / "staged" / ("loupe-9.9.9" + std::string(loupe::update::asset_suffix(installed))), "its setup");
     ok &= settled(installed, "the installed copy, its setup still staged, says so");
     return ok;
+}
+
+// A nonempty directory makes removal fail on every platform, as a loaded DLL does on Windows.
+bool
+check_locked_backup(const fs::path& out, const std::string& name, const fs::path& archive) {
+    const auto root = out / "locked";
+    const auto copy = copy_of(loupe::Channel::Releases, root / loupe::exe_path().filename(), root / "config");
+    const auto journal = copy.config / "update" / loupe::folder_tag(root) / "swap.json";
+    const auto file = packages_in(root) / renderer(NEW_COMMIT);
+    const auto backup = fs::path(file) += ".old";
+    write(copy.exe, "running");
+    write(file, "current");
+    write(backup / "lock", "loaded");
+    write(journal,
+          nlohmann::json{{"files", {{{"target", loupe::utf8(file)}, {"had_one", true}}}}, {"done", true}}.dump());
+    (void)loupe::update::settle(copy);
+    bool ok = check(fs::exists(journal), "a locked backup keeps its completed journal");
+    std::string why;
+    ok &= check(staged_offer(copy, name, archive) && !loupe::update::apply_staged(copy, Follow::Releases, &why)
+                    && fs::exists(journal) && loupe::read_text(file) == "current",
+                "a later update cannot roll a locked backup over the current file");
+    fs::remove(backup / "lock");
+    (void)loupe::update::settle(copy);
+    return check(!fs::exists(backup) && !fs::exists(journal), "the next start finishes cleanup") && ok;
 }
 
 // A swap killed part way: the next start puts every file back. The archive's
@@ -978,6 +1044,7 @@ run(int argc, char** argv) {
     ok &= check_staged_by(out, name, archive);
     ok &= check_two_copies(out, name, archive);
     ok &= check_shared_folder_settled(out);
+    ok &= check_locked_backup(out, name, archive);
     ok &= check_crash(out, name);
     ok &= check_updater_off(out);
     ok &= check_updater_states(out, name, archive);

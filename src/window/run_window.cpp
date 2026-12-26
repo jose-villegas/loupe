@@ -991,7 +991,9 @@ class Window {
     void take_packages();
     void prepare_package(const std::filesystem::path& folder);
     void take_renderer();
+    void use_renderer(const window::Prepared& got);
     void choose_package();
+    void confirm_package();
     // Selects the row of the checkout a refusal or Refresh is about, else the
     // open project's, else the bundled one.
     void select_package();
@@ -1611,35 +1613,48 @@ Window::prepare_package(const std::filesystem::path& folder) {
 
 void
 Window::take_renderer() {
+    // A cached build can beat the listing requested when trust was saved.
+    // Keep Use in place until the row has its commit.
+    const bool cancelled = packages_.preparing.cancelled();
+    if (packages_.preparing.running() && packages_.open && packages_.job.running() && !cancelled) {
+        packages_.opening = true;
+        return;
+    }
     const auto got = packages_.preparing.take();
     packages_.opening = open_job_.running() || packages_.preparing.running();
-    if (!got || !project_) {
+    if (!got) {
         return;
     }
     packages_.listed = false;
     if (shown_ || source_) {
         refusal_ = {};
     }
-    if (!got->renderer) {
-        packages_.renderer_folder.clear();
+    if (cancelled || !got->renderer) {
         packages_.failed = got->folder;
-        packages_.failure = got->why;
+        packages_.failure = cancelled ? "Renderer build cancelled" : got->why;
         if (reopen_) {
-            refusal_ = {.why = got->why + ". Open Packages to try again."};
+            refusal_ = {.why = packages_.failure + ". Open Packages to try again."};
         }
-        log::error(got->why);
+        (cancelled ? log::info : log::error)(packages_.failure);
         return;
     }
-    packages_.renderer_version = renderer_version(got->renderer);
+    use_renderer(*got);
+}
+
+void
+Window::use_renderer(const window::Prepared& got) {
+    if (!project_) {
+        return;
+    }
     const auto refused = shown_ ? std::nullopt : reopen_;
     const auto& before = project_->work.docs.project.autana;
-    if (!same_folder(before, got->folder)) {
-        push_edit(std::make_unique<editor::SetCheckout>(before, got->folder));
+    if (!same_folder(before, got.folder)) {
+        push_edit(std::make_unique<editor::SetCheckout>(before, got.folder));
     } else {
-        set_tool_checkout(got->folder);
+        set_tool_checkout(got.folder);
     }
     if (!shown_) {
-        packages_.reader = renderer_formats(got->renderer);
+        packages_.reader = renderer_formats(got.renderer);
     }
     if (refused) {
         reopen_.reset();
@@ -1722,19 +1737,32 @@ Window::choose_package() {
         if (trust_.contains(copy.folder)) {
             prepare_package(copy.folder);
         } else {
+            packages_.confirm_refresh = false;
             packages_.confirm = copy.folder;
         }
-    } else if (packages_.confirmed && project_ && !packages_.confirm.empty()) {
-        const auto folder = packages_.confirm;
-        if (!trust_.add(folder)) {
-            packages_.confirm.clear();
-            packages_.refreshed = "Could not save your trust decision in " + utf8(folders_.config);
-        } else {
-            prepare_package(folder);
-        }
+    } else if (packages_.confirmed && !packages_.confirm.empty()) {
+        confirm_package();
     }
     if (packages_.use_bundled && project_) {
         use_bundled();
+    }
+}
+
+void
+Window::confirm_package() {
+    const auto folder = std::exchange(packages_.confirm, {});
+    if (!trust_.add(folder)) {
+        packages_.refreshed = "Could not save your trust decision in " + utf8(folders_.config);
+        return;
+    }
+    packages_.listed = false;
+    if (!packages_.confirm_refresh && project_) {
+        prepare_package(folder);
+    } else if (packages_.selected && *packages_.selected < packages_.copies.size()) {
+        const auto& copy = packages_.copies[*packages_.selected];
+        if (copy.superproject == folder) {
+            refresh_package(copy);
+        }
     }
 }
 
@@ -1781,6 +1809,11 @@ Window::package_uses() const {
 
 void
 Window::refresh_package(const packages::Copy& copy) {
+    if (!copy.superproject.empty() && !trust_.contains(copy.superproject)) {
+        packages_.confirm_refresh = true;
+        packages_.confirm = copy.superproject;
+        return;
+    }
     packages_.confirm.clear();
     packages_.failed.clear();
     log::info(std::format("refreshing {}", utf8(copy.folder)));

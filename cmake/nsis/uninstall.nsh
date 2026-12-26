@@ -1,5 +1,10 @@
 ; Undoes install.nsh: .apak opens what it opened before Loupe, unless
 ; another program has taken it since.
+; CPack removes the commit-named renderer with the other installed files.
+; A migration can also leave a locked legacy renderer until reboot.
+Delete /REBOOTOK "$INSTDIR\packages\autana_render.dll"
+Delete /REBOOTOK "$INSTDIR\packages\autana_render.dll.old"
+RMDir /REBOOTOK "$INSTDIR\packages"
 Delete "$DESKTOP\Loupe.lnk"
 DeleteRegKey SHCTX "Software\Classes\Loupe.apak"
 ReadRegStr $0 SHCTX "Software\Classes\.apak" ""

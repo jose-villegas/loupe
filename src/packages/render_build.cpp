@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
-#include <fstream>
 #include <string_view>
 #include <system_error>
 
@@ -94,9 +93,8 @@ Revision::read(const fs::path& root, bool nested) const {
 // usually gives both on one line. The Console keeps the rest of the output.
 std::string
 build_error(const fs::path& file) {
-    std::ifstream in(file);
     bool after_location = false;
-    for (std::string line; std::getline(in, line);) {
+    for (const auto& line : read_lines(file)) {
         const auto first = line.find_first_not_of(" \t\r");
         if (first == std::string::npos) {
             continue;

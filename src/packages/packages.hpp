@@ -89,6 +89,9 @@ Version bundled();
 // autana's demo scenes at that same commit, carried as an archive of their
 // own: what a demo project is a copy of (project/demos.hpp).
 Version bundled_demos();
+std::string renderer_name(const std::string& commit);
+// Retire obsolete renderers beside the installed tools, never in the build cache.
+void retire_renderers(const std::filesystem::path& exe, const std::string& commit);
 // Where unpacked packages are kept, one folder per version:
 // %LOCALAPPDATA%\Loupe\packages on Windows, $XDG_DATA_HOME/loupe/packages
 // (~/.local/share) elsewhere; a source build's packages-cache in its build tree.

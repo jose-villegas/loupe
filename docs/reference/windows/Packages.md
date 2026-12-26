@@ -32,7 +32,8 @@ trust folders whose code you would run yourself.
 
 For a checkout that needs your trust, choose **Use for this project**, check
 the folder and choose **Trust this checkout**. Packages shows elapsed seconds
-while the renderer builds, or the reason it failed. A scene waiting on the
+while the renderer builds, or the reason it failed. **Cancel** stops the
+build without switching renderers. A scene waiting on the
 checkout offers **Open Packages**. See the [Console](Console.md) for build details.
 The package cache keeps the
 result by checkout, commit and changes under `launcher` and `third_party`,
@@ -55,7 +56,8 @@ flowchart LR
 ```
 
 A checkout that is a submodule moves the repository holding it: its button
-says **Refresh (moves FOLDER)**, and the refusals hold for both. A scene
+says **Refresh (moves FOLDER)**, and the refusals hold for both. Refresh asks
+you to trust that folder separately because Git can run its hooks. A scene
 opened while Refresh runs is refused until it ends, and while a scene's pack
 builds, Refresh and Use for this project wait for it. The bundled autana moves
 with Loupe, from [About](About.md): each Loupe carries its own as

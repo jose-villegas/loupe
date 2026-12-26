@@ -92,6 +92,9 @@ function(story recipe name)
     if(NOT name STREQUAL "use_scene" AND NOT name MATCHES "^trust")
         file(WRITE "${OUT}/${name}-run/config/trusted-renderers.txt"
              "${OUT}/older_autana\n${OUT}/current\n${OUT}/plain\n${OUT}/${name}/super/autana\n")
+        if(NOT name STREQUAL "parent")
+            file(APPEND "${OUT}/${name}-run/config/trusted-renderers.txt" "${OUT}/${name}/super\n")
+        endif()
     endif()
     set(sets "")
     if(name STREQUAL "trust_large")
@@ -164,6 +167,9 @@ function(superproject name)
 endfunction()
 
 set(refused "SCREEN=start" "FORMATS=older")
+
+superproject(parent)
+story(parent.yaml parent "PROJECT=${project}")
 
 superproject(refresh_dirty)
 file(APPEND "${super}/README" "a change\n")
