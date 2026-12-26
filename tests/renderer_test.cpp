@@ -23,7 +23,12 @@ checkout(const std::filesystem::path& root, const std::filesystem::path& scene, 
         return false;
     }
     why.clear();
-    const auto built = loupe::Frames::build(scene, root, &why);
+    const loupe::Scratch settings;
+    const loupe::packages::RendererTrust trust{.config = settings.path()};
+    if (!trust.add(root)) {
+        return false;
+    }
+    const auto built = loupe::Frames::build(trust, scene, root, &why);
     auto frames = built ? loupe::Frames::open(options, *built, &why) : nullptr;
     if (!frames || !frames->step(frames->dt_ms()) || !frames->close()) {
         std::fprintf(stderr, "%s\n", why.c_str());
@@ -44,7 +49,6 @@ missing_target() {
         return false;
     }
     std::ofstream(source / "CMakeLists.txt") << "project(autana_render_host LANGUAGES C)\n";
-    std::ofstream(source / "render_library.h") << "#define AUTANA_RENDER_INTERFACE 1\n";
     return loupe::packages::renderer_error(root.path()).find("update autana") != std::string::npos;
 }
 
@@ -55,7 +59,7 @@ no_compiler(const std::filesystem::path& checkout, const std::filesystem::path& 
     const loupe::packages::RendererTrust trust{.config = settings.path()};
     if (trust.contains(checkout) || !trust.add(checkout) || !trust.contains(checkout)
         || loupe::packages::RendererTrust{.config = cache}.contains(checkout)
-        || loupe::packages::prepare_renderer(checkout, cache, &why, {})) {
+        || loupe::packages::prepare_renderer(trust, checkout, cache, &why, {})) {
         return false;
     }
     std::fprintf(stderr, "%s\n", why.c_str());

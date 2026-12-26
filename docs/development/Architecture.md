@@ -9,7 +9,7 @@ flowchart LR
   draw --> core
   path --> core
   core["loupe_core<br/>Frames · documents · undo · options · pack · tools · library<br/>project · demos · watcher (toml++) · import read<br/>source meshes (ufbx · fast_obj · cgltf)"]
-  core -- "render_host_*" --> autana["autana::scene_provider<br/>third_party/autana"]
+  core -- "autana_render_library" --> autana["autana_render<br/>bundled or trusted checkout"]
   core -- "pack tool" --> tools["git · build_pack.py · render_compare.py<br/>scene_edit.py · import_edit.py read · bake.py list"]
 ```
 
@@ -18,12 +18,12 @@ and include from the sources, rebuilt on each push to `main`.
 
 ## A project's renderer
 
-The diagram shows the bundled provider. Both it and the stream provider live
-in `autana_render.dll` or `autana_render.so`, not in Loupe. The package
-archive carries the binary beside its Python tools.
+The scene and stream providers live in `autana_render.dll` or `autana_render.so`,
+not in Loupe. The bundled library sits beside the tools archive in `packages/`,
+outside the shared unpacked cache.
 
 `src/packages/render_build.cpp` builds a trusted checkout's own target.
-`src/engine/renderer.cpp` checks the exported C table's interface, sizes
+`src/engine/renderer.cpp` checks the exported C table's interface, signatures, sizes
 and field offsets before any call. Its format rows travel with the reader.
 `src/engine/autana.hpp` is the only engine include.
 

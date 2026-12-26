@@ -15,7 +15,7 @@ struct RendererTrust {
     bool add(const std::filesystem::path& checkout) const;
 };
 
-RendererPtr prepare_renderer(const std::filesystem::path& checkout, const std::filesystem::path& cache,
-                             std::string* why, const std::stop_token& stop);
+RendererPtr prepare_renderer(const RendererTrust& trust, const std::filesystem::path& checkout,
+                             const std::filesystem::path& cache, std::string* why, const std::stop_token& stop);
 
 } // namespace loupe::packages

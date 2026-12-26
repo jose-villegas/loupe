@@ -11,7 +11,7 @@ it on that checkout.
 |---|---|
 | Package | `autana` |
 | Copy | `bundled`, the autana this Loupe is built against, or a checkout's folder |
-| Commit | its commit and date, then `clean`, `changes` or `not git` |
+| Commit | `not trusted` until you trust the checkout; then its commit and date, with `clean`, `changes` or `not-git` |
 | Formats | `match`, differences from what the loaded renderer reads, or an incompatible interface and which side to update |
 | Used by | the open and recent projects whose tools run from it |
 
@@ -21,7 +21,7 @@ changed files:
 
 | Control | Does |
 |---|---|
-| Refresh | brings the selected checkout up to its upstream, as below; the bundled autana has none |
+| Refresh | brings a trusted checkout up to its upstream, as below; the bundled autana has none |
 | Use for this project | prepares the checkout's renderer, then switches the tools and writes the choice to `loupe.project.toml`, one undo step (an untitled project keeps it in memory); the scene opens again unless it has unsaved changes |
 | Trust this checkout | lets this folder's build scripts run and its native code load into Loupe, including after updates; saved in your settings (`trusted-renderers.txt`), never in the project |
 | Use bundled for this project | on the row of the checkout the open project uses: removes `autana` from its `loupe.project.toml`, one undo step, so its tools are the bundled autana's again, and the scene opens again |
@@ -32,8 +32,9 @@ trust folders whose code you would run yourself.
 
 On the first use of a revision, Loupe builds its renderer in the background.
 See the [Console](Console.md) for progress. The package cache keeps the
-result by checkout, commit and changed contents. A failed build leaves the
-previous choice in place.
+result by checkout, commit and changes under `launcher` and `third_party`,
+including nested checkouts. A new build removes older, unused builds of
+uncommitted changes. A failed build leaves the previous choice in place.
 
 “Not compatible with this Loupe version” means the checkout lacks the host
 library, its interface is outside Loupe's range, or the two disagree on a

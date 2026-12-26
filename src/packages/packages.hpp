@@ -17,13 +17,14 @@
 
 namespace loupe::packages {
 
+struct RendererTrust;
 // How a copy's formats stand against this Loupe's (format_diffs()).
 enum class Formats : uint8_t { Match, Older, Newer, Mixed };
 // Whether a copy's tracked files differ from its commit; NotGit for a folder outside git.
-enum class Tree : uint8_t { Clean, Dirty, NotGit };
+enum class Tree : uint8_t { Clean, Dirty, NotGit, Untrusted };
 
 // Each state's one name, as the panel shows it and row_line() writes it:
-// match, older, newer, mixed; clean, changes, not-git.
+// match, older, newer, mixed; clean, changes, not-git, not trusted.
 std::string_view name(Formats formats);
 std::string_view name(Tree tree);
 
@@ -50,9 +51,10 @@ struct Use {
 };
 
 // Every package's copies: the bundled one first, then each checkout `uses`
-// name once, with every project that uses it. Git's logs go in `scratch`; a
+// name once, with every project that uses it. Only trusted rows run git.
+// Git's logs go in `scratch`; a
 // request on `stop` ends git, and the rows it had not read say nothing of it.
-std::vector<Copy> list(const std::vector<Use>& uses, const std::filesystem::path& scratch,
+std::vector<Copy> list(const RendererTrust& trust, const std::vector<Use>& uses, const std::filesystem::path& scratch,
                        const std::stop_token& stop = {}, const FormatVersions& reader = {});
 // The folder `copy`'s tools run from: its own, or bundled_folder() for the bundled copy.
 std::filesystem::path checkout(const Copy& copy);
@@ -73,7 +75,7 @@ std::string refresh_label(const Copy& copy);
 // `said` set when a git step fails, or when `stop` is requested before the
 // tree moves; once it moves, git finishes. On success `said` names the
 // commits it moved between. Git's logs go in `scratch`.
-bool refresh(const Copy& copy, const std::filesystem::path& scratch, std::string* said,
+bool refresh(const RendererTrust& trust, const Copy& copy, const std::filesystem::path& scratch, std::string* said,
              const std::stop_token& stop = {});
 
 // A package at one commit: {"autana", "0048118a2"}.

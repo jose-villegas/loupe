@@ -52,7 +52,7 @@ changed_files(const fs::path& repo, const fs::path& log, std::string* why, const
 }
 
 Copy
-checkout_copy(const fs::path& folder, const fs::path& scratch, const std::stop_token& stop,
+checkout_copy(const RendererTrust& trust, const fs::path& folder, const fs::path& scratch, const std::stop_token& stop,
               const FormatVersions& reader) {
     Copy copy;
     copy.package = AUTANA;
@@ -62,6 +62,10 @@ checkout_copy(const fs::path& folder, const fs::path& scratch, const std::stop_t
     copy.incompatible = renderer_error(folder);
     copy.diffs = format_diffs(folder, reader);
     copy.formats = formats_of(copy.diffs);
+    if (!trust.contains(folder)) {
+        copy.tree = Tree::Untrusted;
+        return copy;
+    }
     if (!fs::exists(folder / ".git", error)) {
         return copy;
     }
@@ -107,12 +111,13 @@ name(Formats formats) {
 
 std::string_view
 name(Tree tree) {
-    static constexpr std::string_view NAMES[] = {"clean", "changes", "not-git"};
+    static constexpr std::string_view NAMES[] = {"clean", "changes", "not-git", "not trusted"};
     return NAMES[static_cast<size_t>(tree)];
 }
 
 std::vector<Copy>
-list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_token& stop, const FormatVersions& reader) {
+list(const RendererTrust& trust, const std::vector<Use>& uses, const fs::path& scratch, const std::stop_token& stop,
+     const FormatVersions& reader) {
     std::error_code error;
     fs::create_directories(scratch, error);
     std::vector<Copy> copies;
@@ -136,7 +141,7 @@ list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_toke
         const fs::path folder = fs::weakly_canonical(use.checkout, error);
         auto same = std::ranges::find_if(copies, [&](const Copy& copy) { return copy.folder == folder; });
         if (same == copies.end()) {
-            copies.push_back(checkout_copy(folder, scratch, stop, loaded));
+            copies.push_back(checkout_copy(trust, folder, scratch, stop, loaded));
             same = copies.end() - 1;
         }
         same->used_by.push_back(use.project);
@@ -170,9 +175,14 @@ refresh_label(const Copy& copy) {
 }
 
 bool
-refresh(const Copy& copy, const fs::path& scratch, std::string* said, const std::stop_token& stop) {
+refresh(const RendererTrust& trust, const Copy& copy, const fs::path& scratch, std::string* said,
+        const std::stop_token& stop) {
     if (copy.folder.empty()) {
         *said = "the bundled autana moves with Loupe: About updates it";
+        return false;
+    }
+    if (!trust.contains(copy.folder)) {
+        *said = utf8(copy.folder) + " is not trusted";
         return false;
     }
     if (copy.tree == Tree::NotGit) {

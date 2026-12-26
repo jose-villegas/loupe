@@ -86,7 +86,7 @@ inheritable(HANDLE handle) {
 // at the same time on another thread must not inherit this one's log and hold
 // it open after this one ends. The process, or none.
 std::optional<PROCESS_INFORMATION>
-start(const std::vector<std::string>& args, STARTUPINFOA& startup) {
+start(const std::vector<std::string>& args, STARTUPINFOA& startup, HANDLE job) {
     std::vector<HANDLE> handles;
     for (const HANDLE handle : {startup.hStdInput, startup.hStdOutput, startup.hStdError}) {
         if (inheritable(handle) && std::ranges::find(handles, handle) == handles.end()) {
@@ -107,13 +107,21 @@ start(const std::vector<std::string>& args, STARTUPINFOA& startup) {
     PROCESS_INFORMATION process = {};
     std::string line = command_line(args);
     // Loupe is a GUI program: a console program it starts would get a console window of its own.
-    const bool started = UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles.data(),
-                                                   handles.size() * sizeof(HANDLE), nullptr, nullptr)
-                         && CreateProcessA(args[0].c_str(), line.data(), nullptr, nullptr, TRUE,
-                                           CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr,
-                                           &extended.StartupInfo, &process);
+    const bool started =
+        UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, static_cast<void*>(handles.data()),
+                                  handles.size() * sizeof(HANDLE), nullptr, nullptr)
+        && CreateProcessA(args[0].c_str(), line.data(), nullptr, nullptr, TRUE,
+                          CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED, nullptr, nullptr,
+                          &extended.StartupInfo, &process);
     DeleteProcThreadAttributeList(attributes);
     if (!started) {
+        return std::nullopt;
+    }
+    // CMake must join the job before it can create a compiler or Ninja.
+    if (!AssignProcessToJobObject(job, process.hProcess) || ResumeThread(process.hThread) == DWORD(-1)) {
+        TerminateProcess(process.hProcess, 1);
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
         return std::nullopt;
     }
     CloseHandle(process.hThread);
@@ -170,9 +178,14 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
     startup.hStdOutput = file;
     startup.hStdError = file;
     DWORD status = 1;
-    if (const std::optional<PROCESS_INFORMATION> process = start(args, startup)) {
+    const HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    if (job == nullptr) {
+        CloseHandle(file);
+        return false;
+    }
+    if (const std::optional<PROCESS_INFORMATION> process = start(args, startup, job)) {
         {
-            const std::stop_callback end(stop, [&process] { TerminateProcess(process->hProcess, 1); });
+            const std::stop_callback end(stop, [job] { TerminateJobObject(job, 1); });
             while (WaitForSingleObject(process->hProcess, OUTPUT_POLL_MS) == WAIT_TIMEOUT) {
                 output.poll();
             }
@@ -182,9 +195,10 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
         }
         CloseHandle(process->hProcess);
     }
+    CloseHandle(job);
     CloseHandle(file);
     output.poll(true);
-    return timed(args, began, status == 0);
+    return timed(args, began, ended == 0);
 #else
     std::vector<char*> argv = argv_of(args);
     posix_spawn_file_actions_t actions;
@@ -193,7 +207,15 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
     posix_spawn_file_actions_adddup2(&actions, 1, 2);
     pid_t pid = 0;
     int status = 0;
-    const bool started = posix_spawn(&pid, args[0].c_str(), &actions, nullptr, argv.data(), environ) == 0;
+    posix_spawnattr_t group;
+    if (posix_spawnattr_init(&group) != 0) {
+        posix_spawn_file_actions_destroy(&actions);
+        return timed(args, began, false);
+    }
+    const bool started = posix_spawnattr_setflags(&group, POSIX_SPAWN_SETPGROUP) == 0
+                         && posix_spawnattr_setpgroup(&group, 0) == 0
+                         && posix_spawn(&pid, args[0].c_str(), &actions, &group, argv.data(), environ) == 0;
+    posix_spawnattr_destroy(&group);
     posix_spawn_file_actions_destroy(&actions);
     if (!started) {
         return timed(args, began, false);
@@ -203,7 +225,10 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
     pid_t waited = 0;
     while ((waited = waitpid(pid, &status, WNOHANG)) == 0) {
         if (stop.stop_requested()) {
-            kill(pid, SIGKILL);
+            // Ninja puts each command in its own group and forwards interrupts.
+            kill(-pid, SIGINT);
+            std::this_thread::sleep_for(STOP_POLL);
+            kill(-pid, SIGKILL);
             waited = waitpid(pid, &status, 0);
             break;
         }

@@ -16,7 +16,7 @@ add_test(NAME packs COMMAND "${Python3_EXECUTABLE}" "${AUTANA_DIR}/launcher/tool
                             "${sponza_toml}" "${demo}/water/water.scene.toml")
 set_tests_properties(packs PROPERTIES FIXTURES_SETUP packs)
 
-# A test on the packs, one at a time: each run sets the process's asset dir and draws the same scene.
+# A test on the packs, one at a time: each run draws the same scene.
 function(on_packs test)
     set_tests_properties(${test} PROPERTIES FIXTURES_REQUIRED packs RESOURCE_LOCK sponza)
 endfunction()
@@ -40,6 +40,14 @@ set_tests_properties(renderer_no_compiler PROPERTIES ENVIRONMENT "PATH=")
 add_test(NAME renderer_checkout COMMAND renderer_test "${AUTANA_DIR}" "${sponza}"
          "${CMAKE_CURRENT_BINARY_DIR}/renderer.bmp")
 on_packs(renderer_checkout)
+add_executable(renderer_jobs_test renderer_jobs_test.cpp)
+target_link_libraries(renderer_jobs_test PRIVATE loupe_core)
+foreach(job untrusted nested submodule cancel broken)
+    add_test(NAME renderer_${job} COMMAND "${CMAKE_COMMAND}" "-DJOB=${job}"
+             "-DTEST=$<TARGET_FILE:renderer_jobs_test>" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/renderer-${job}"
+             "-DGIT=${GIT_EXECUTABLE}" "-DPYTHON=${Python3_EXECUTABLE}" "-DAUTANA=${AUTANA_DIR}"
+             "-DLIBRARY=$<TARGET_FILE:autana_render>" -P "${CMAKE_CURRENT_SOURCE_DIR}/renderer_jobs.cmake")
+endforeach()
 
 # loupe on SCENE and autana's scene_viewer.sh on sponza's .scene.toml, same arguments; ARGS are |-separated.
 function(parity name scene args)
@@ -356,9 +364,6 @@ window_smoke(window_start "")
 # million triangles counted by the GPU.
 add_executable(path_trace_test path_trace_test.cpp)
 target_link_libraries(path_trace_test PRIVATE loupe_draw)
-# The CPU-only test has no engine calls to pull render_watch from loupe_core
-# before the static C++ runtime makes its first wrapped allocation.
-target_link_options(path_trace_test PRIVATE "-Wl,-u,__wrap_malloc")
 add_test(NAME path_trace COMMAND path_trace_test "${AUTANA_DIR}/launcher/demo/bistro/bistro.scene.toml")
 
 add_executable(mesh_drawing_test mesh_drawing_test.cpp)

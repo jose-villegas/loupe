@@ -58,10 +58,7 @@ draw_row(Packages& panel, size_t row) {
     ImGui::TextUnformatted(
         std::format("{} {} {}", copy.commit, copy.date, copy.folder.empty() ? "" : packages::name(copy.tree)).c_str());
     ImGui::TableNextColumn();
-    if (!panel.failed.empty() && same_folder(copy.folder, panel.failed)
-        && panel.failure.find("not compatible with this Loupe version") != std::string::npos) {
-        ImGui::TextWrapped("%s", panel.failure.c_str());
-    } else if (copy.formats == packages::Formats::Match && copy.incompatible.empty()) {
+    if (copy.formats == packages::Formats::Match && copy.incompatible.empty()) {
         ImGui::TextUnformatted(formats_text(copy).c_str());
     } else {
         ImGui::PushStyleColor(ImGuiCol_Text, ERROR_COLOUR);
@@ -96,7 +93,7 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
     if (const std::string label = packages::refresh_label(copy); label.empty()) {
         ImGui::TextDisabled("Moves with Loupe: About updates it");
     } else {
-        ImGui::BeginDisabled(running);
+        ImGui::BeginDisabled(running || copy.tree == packages::Tree::Untrusted);
         panel.refresh = ImGui::Button((label + "###Refresh").c_str());
         ImGui::EndDisabled();
     }

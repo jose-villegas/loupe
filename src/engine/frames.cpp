@@ -363,10 +363,11 @@ Frames::set_textures(bool on, std::string* why) {
 Frames::Frames(std::unique_ptr<State> state) : state_(std::move(state)) {}
 
 std::optional<Frames::BuiltPack>
-Frames::build(const std::filesystem::path& scene, const std::filesystem::path& checkout, std::string* why,
-              const std::stop_token& stop, bool* files_refused) {
+Frames::build(const packages::RendererTrust& trust, const std::filesystem::path& scene,
+              const std::filesystem::path& checkout, std::string* why, const std::stop_token& stop,
+              bool* files_refused) {
     const auto began = std::chrono::steady_clock::now();
-    const auto renderer = packages::prepare_renderer(checkout, packages::cache_root(), why, stop);
+    const auto renderer = packages::prepare_renderer(trust, checkout, packages::cache_root(), why, stop);
     if (!renderer) {
         return std::nullopt;
     }
@@ -382,7 +383,7 @@ Frames::build(const std::filesystem::path& scene, const std::filesystem::path& c
 
 std::unique_ptr<Frames>
 Frames::open(const Options& options, std::string* why) {
-    const std::optional<BuiltPack> built = build(options.scene, tool_checkout(), why);
+    const std::optional<BuiltPack> built = build({}, options.scene, tool_checkout(), why);
     return built ? open(options, *built, why) : nullptr;
 }
 
@@ -1047,7 +1048,7 @@ frames_on_path(uint32_t path_ms, uint32_t dt_ms) {
 
 std::unique_ptr<Frames>
 open_whole_path(const Options& options, std::string* why) {
-    const std::optional<Frames::BuiltPack> built = Frames::build(options.scene, tool_checkout(), why);
+    const std::optional<Frames::BuiltPack> built = Frames::build({}, options.scene, tool_checkout(), why);
     return built ? open_whole_path(options, *built, why) : nullptr;
 }
 

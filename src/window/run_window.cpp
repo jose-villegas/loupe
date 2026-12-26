@@ -107,8 +107,9 @@ struct Built {
 // the scene is the demo it was made from, else built by `checkout`'s tool. A
 // request on `stop` ends it.
 Built
-build_scene(const std::filesystem::path& scene, const std::filesystem::path& checkout,
-            const std::optional<ScenePack>& sample, const std::stop_token& stop) {
+build_scene(const packages::RendererTrust& trust, const std::filesystem::path& scene,
+            const std::filesystem::path& checkout, const std::optional<ScenePack>& sample,
+            const std::stop_token& stop) {
     const auto began = std::chrono::steady_clock::now();
     Built built;
     if (sample && project::as_shipped(scene, stop)) {
@@ -119,7 +120,7 @@ build_scene(const std::filesystem::path& scene, const std::filesystem::path& che
         return built;
     }
     log::info(std::format("building the pack of {}", utf8(scene.filename())));
-    built.pack = Frames::build(scene, checkout, &built.refused.why, stop, &built.refused.files);
+    built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files);
     return built;
 }
 
@@ -1582,10 +1583,10 @@ Window::prepare_package(const std::filesystem::path& folder) {
     packages_.failed.clear();
     packages_.failure.clear();
     packages_.refreshed.clear();
-    packages_.preparing.start([folder](const std::stop_token& stop) {
+    packages_.preparing.start([folder, trust = trust_](const std::stop_token& stop) {
         window::Prepared got;
         got.folder = folder;
-        got.renderer = packages::prepare_renderer(folder, packages::cache_root(), &got.why, stop);
+        got.renderer = packages::prepare_renderer(trust, folder, packages::cache_root(), &got.why, stop);
         return got;
     });
 }
@@ -1663,10 +1664,10 @@ Window::draw_packages() {
     if (window::listing_due(packages_)) {
         window::start_listing(
             packages_,
-            [uses = package_uses(), scratch = scratch_.path() / "packages",
+            [trust = trust_, uses = package_uses(), scratch = scratch_.path() / "packages",
              reader = packages_.reader](const std::stop_token& stop) {
                 window::Listed got;
-                got.copies = packages::list(uses, scratch, stop, reader);
+                got.copies = packages::list(trust, uses, scratch, stop, reader);
                 return got;
             },
             false);
@@ -1761,12 +1762,12 @@ Window::refresh_package(const packages::Copy& copy) {
     }
     window::start_listing(
         packages_,
-        [copy, uses = package_uses(), scratch = scratch_.path() / "packages",
+        [copy, trust = trust_, uses = package_uses(), scratch = scratch_.path() / "packages",
          reader = packages_.reader](const std::stop_token& stop) {
             window::Listed got;
             got.folder = copy.folder;
-            got.moved = packages::refresh(copy, scratch, &got.refreshed, stop);
-            got.copies = packages::list(uses, scratch, stop, reader);
+            got.moved = packages::refresh(trust, copy, scratch, &got.refreshed, stop);
+            got.copies = packages::list(trust, uses, scratch, stop, reader);
             return got;
         },
         true);
@@ -2154,8 +2155,8 @@ Window::open_scene(const Options& options) {
     opening_ = Opening{.options = options, .asked_at = asked_at};
     landed_.reset();
     // The checkouts are taken here, so the build reads nothing this thread sets.
-    open_job_.start([scene, checkout = tool_checkout(), sample](const std::stop_token& stop) {
-        return build_scene(scene, checkout, sample, stop);
+    open_job_.start([trust = trust_, scene, checkout = tool_checkout(), sample](const std::stop_token& stop) {
+        return build_scene(trust, scene, checkout, sample, stop);
     });
 }
 

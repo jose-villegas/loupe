@@ -4,6 +4,8 @@ The preset's test step (`ctest --preset default`) builds the packs it opens with
 
 | Test | Checks |
 |---|---|
+| `renderer`, `renderer_no_compiler`, `renderer_checkout` | reject a mismatched interface, signature order or layout; load bundled without a compiler and explain a missing toolchain; build a trusted checkout, draw with it and switch back |
+| `renderer_untrusted`, `renderer_nested`, `renderer_submodule`, `renderer_cancel`, `renderer_broken` | no git or build before trust; key nested repositories and moved submodules, pruning only unused dirty builds; stop a hung build with its children; never publish an unloadable library |
 | `parity_*` | `loupe` on the scene's `.apak` and its `.scene.toml` writes the same bytes as autana's scene viewer for the same arguments; the `.scene.toml` on the pinned tools in a source build, on those found at run time with `-DLOUPE_PINNED_TOOLS=OFF` |
 | `tools` | a Python version meets autana's minimum; a project naming no checkout, an untitled one, one inside another checkout and one whose root is a checkout, runs the bundled autana in the package cache, which misses no tool; with `-DLOUPE_PINNED_TOOLS=OFF`, packs are kept in the per-user cache folder (`LOCALAPPDATA` and `XDG_CACHE_HOME` point into the build tree for the tests), and the Python found runs a checkout's tool |
 | `package_cache` | the build carries its autana's archive; it unpacks on first use, marked `done` before it is renamed into place, is kept while the archive is the same, and is unpacked again once removed, with no `done` mark, or a `done` naming another archive; two unpackings at once both end with it whole and leave nothing beside it |
