@@ -31,6 +31,11 @@ add_test(NAME include_gate COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SO
 add_test(NAME manual_complete COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/docs/manual_gate.py"
                                       "${PROJECT_SOURCE_DIR}")
 
+add_executable(renderer_test renderer_test.cpp)
+target_link_libraries(renderer_test PRIVATE loupe_core)
+target_include_directories(renderer_test SYSTEM PRIVATE $<TARGET_PROPERTY:autana_render,INCLUDE_DIRECTORIES>)
+add_test(NAME renderer COMMAND renderer_test)
+
 # loupe on SCENE and autana's scene_viewer.sh on sponza's .scene.toml, same arguments; ARGS are |-separated.
 function(parity name scene args)
     add_test(NAME parity_${name} COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DSH=${SH}"

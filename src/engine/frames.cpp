@@ -50,7 +50,7 @@ struct Frames::State {
     step_engine(uint32_t step_ms) {
         const input_t input = {};
         const auto began = std::chrono::steady_clock::now();
-        render_host_step(step_ms, &input);
+        engine().render_host_step(step_ms, &input);
         draws_ms.add(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         drawn++;
     }
@@ -102,7 +102,7 @@ struct Frames::State {
 
     std::map<int, render_host_checkpoint_t*>::iterator
     drop(std::map<int, render_host_checkpoint_t*>::iterator it) {
-        kept_bytes -= render_host_checkpoint_bytes(it->second);
+        kept_bytes -= engine().render_host_checkpoint_bytes(it->second);
         free(it->second);
         return checkpoints.erase(it);
     }
@@ -160,9 +160,9 @@ set_asset_dir(const std::filesystem::path& folder) {
 // --set of the run before would otherwise reach this one.
 void
 reset_tunables() {
-    tune_registry_t* registry = tune_shared();
+    tune_registry_t* registry = engine().tune_shared();
     for (const tune_entry_t* entry = registry->first; entry != nullptr; entry = entry->next) {
-        (void)tune_reset(registry, entry->name);
+        (void)engine().tune_reset(registry, entry->name);
     }
 }
 
@@ -187,7 +187,7 @@ provider_args(const std::string& id, const Options& options) {
 }
 
 // The provider of the open run: one Frames is open at a time.
-const frame_provider_t* provider = &scene_provider;
+const frame_provider_t* provider = nullptr;
 
 // The render context the provider draws through; null for one that draws without.
 render_context_t*
@@ -200,22 +200,22 @@ bool
 restore_keeping_view(render_host_checkpoint_t* checkpoint) {
     render_context_t* drawing = context();
     const int picked = drawing != nullptr ? drawing->debug_view : RENDER_DEBUG_VIEW_SHADED;
-    if (!render_host_restore(checkpoint)) {
+    if (!engine().render_host_restore(checkpoint)) {
         return false;
     }
     if (drawing != nullptr) {
-        render_context_set_debug_view(drawing, picked);
+        engine().render_context_set_debug_view(drawing, picked);
     }
     return true;
 }
 
 entity_t
 scene_root() {
-    entity_t root = camera_active();
+    entity_t root = engine().camera_active();
     if (handle_is_none(root)) {
         return entity_t{}; // ENTITY_NONE, the zero handle, without its C compound literal
     }
-    for (entity_t up = entity_parent(root); !handle_is_none(up); up = entity_parent(up)) {
+    for (entity_t up = engine().entity_parent(root); !handle_is_none(up); up = engine().entity_parent(up)) {
         root = up;
     }
     return root;
@@ -224,7 +224,7 @@ scene_root() {
 entity_t
 entity_named(const std::string& name) {
     const entity_t root = scene_root();
-    return handle_is_none(root) ? entity_t{} : entity_find(root, name_hash(name.c_str()));
+    return handle_is_none(root) ? entity_t{} : engine().entity_find(root, engine().name_hash(name.c_str()));
 }
 
 asset_view_t
@@ -237,7 +237,7 @@ view_of(const std::vector<uint8_t>& bytes) {
 render_host_checkpoint_t*
 Frames::State::save() {
     // NOLINTNEXTLINE(misc-const-correctness): handed back to be restored and freed
-    render_host_checkpoint_t* checkpoint = render_host_save();
+    render_host_checkpoint_t* checkpoint = engine().render_host_save();
     if (checkpoint != nullptr && !retracked.empty()) {
         std::vector<std::shared_ptr<Retrack>>& sets = pinned[checkpoint];
         for (const auto& [name, set] : retracked) {
@@ -250,7 +250,7 @@ Frames::State::save() {
 void
 Frames::State::free(render_host_checkpoint_t* checkpoint) {
     pinned.erase(checkpoint);
-    render_host_checkpoint_free(checkpoint);
+    engine().render_host_checkpoint_free(checkpoint);
 }
 
 bool
@@ -259,7 +259,7 @@ Frames::State::retrack() const {
     for (const auto& [name, set] : retracked) {
         scene_failure_t why;
         const auto bytes = set->storage.size() * sizeof(std::max_align_t);
-        if (!director_set_tracks(entity_named(name), view_of(set->trck), set->storage.data(), bytes, &why)) {
+        if (!engine().director_set_tracks(entity_named(name), view_of(set->trck), set->storage.data(), bytes, &why)) {
             log::error(std::format("{}'s tracks no longer apply after a restore: {}", name, why.what));
             all = false;
         }
@@ -272,14 +272,14 @@ Frames::State::hold() const {
     for (const auto& [name, local] : placed) {
         const entity_t entity = entity_named(name);
         if (!handle_is_none(entity)) {
-            transform_set_local(entity, local);
+            engine().transform_set_local(entity, local);
         }
     }
     for (const auto& [name, t_ms] : held_at) {
         const entity_t director = entity_named(name);
         if (!handle_is_none(director)) {
-            director_pause(director);
-            director_seek(director, t_ms);
+            engine().director_pause(director);
+            engine().director_seek(director, t_ms);
         }
     }
 }
@@ -300,15 +300,16 @@ Frames::State::restore(render_host_checkpoint_t* checkpoint) const {
 bool
 Frames::State::apply_textures(bool on, std::string* why) const {
     for (const entity_t entity : textured) {
-        const auto* mesh = renderer_mesh(entity);
-        if (!on && mesh != nullptr && mesh->texturing != nullptr && r3d_texture_texturing_cuts(mesh->texturing)) {
+        const auto* mesh = engine().renderer_mesh(entity);
+        if (!on && mesh != nullptr && mesh->texturing != nullptr
+            && engine().r3d_texture_texturing_cuts(mesh->texturing)) {
             continue; // A cutout needs its mask even in the plain view.
         }
         scene_failure_t error;
-        if (!renderer_set_textured(entity, on, &error)) {
+        if (!engine().renderer_set_textured(entity, on, &error)) {
             *why = std::format("cannot turn textures {} for {}: {} (status {}, asset {})", on ? "on" : "off",
-                               entity_name(entity), error.what, static_cast<int>(error.status),
-                               asset_status_text(error.asset));
+                               engine().entity_name(entity), error.what, static_cast<int>(error.status),
+                               engine().asset_status_text(error.asset));
             return false;
         }
     }
@@ -323,8 +324,8 @@ Frames::textures() const {
 bool
 Frames::State::open_textures(bool on, std::string* why) {
     const entity_t root = scene_root();
-    for (entity_t e = entity_next(root, {}); !handle_is_none(e); e = entity_next(root, e)) {
-        if (renderer_has_textures(e)) {
+    for (entity_t e = engine().entity_next(root, {}); !handle_is_none(e); e = engine().entity_next(root, e)) {
+        if (engine().renderer_has_textures(e)) {
             textured.push_back(e);
         }
     }
@@ -396,14 +397,23 @@ Frames::open(const Options& options, const BuiltPack& built, std::string* why) {
     state->args = provider_args(pack->id, options);
     state->argv = argv_of(state->args);
     int exit_code = 0;
+    if (!begin_run(built.renderer, why)) {
+        return nullptr;
+    }
     reset_tunables();
-    provider = &scene_provider;
-    if (!render_host_open(&scene_provider, static_cast<int>(state->args.size()), state->argv.data(), &exit_code)) {
-        *why = "the scene did not open; autana said why above";
+    provider = engine().scene_provider;
+    if (!engine().render_host_open(engine().scene_provider, static_cast<int>(state->args.size()), state->argv.data(),
+                                   &exit_code)) {
+        const auto renderer = built.renderer ? built.renderer : bundled_renderer(why);
+        *why = std::format("autana {} refused the scene. The pack may require another autana version; "
+                           "choose it in Packages. See the Console for the renderer's reason.",
+                           renderer_version(renderer));
+        provider = nullptr;
+        end_run();
         return nullptr;
     }
     state->open = true;
-    state->dt_ms = render_host_frame()->dt_ms;
+    state->dt_ms = engine().render_host_frame()->dt_ms;
     return std::unique_ptr<Frames>(new Frames(std::move(state)));
 }
 
@@ -418,9 +428,12 @@ Frames::open_stream(const Options& options, const std::filesystem::path& packs, 
     state->stream = true;
     state->live = options.scene.empty();
     state->args = {"loupe"};
+    if (!begin_run({}, why)) {
+        return nullptr;
+    }
     if (state->live) {
         // No frame yet: the host refuses a run of none, and the stream's own count is read live.
-        stream_forget();
+        engine().stream_forget();
         state->args.insert(state->args.end(), {"--frames", "1"});
     } else {
         state->args.insert(state->args.end(), {"--stream", utf8(options.scene)});
@@ -431,10 +444,13 @@ Frames::open_stream(const Options& options, const std::filesystem::path& packs, 
     state->argv = argv_of(state->args);
     int exit_code = 0;
     reset_tunables();
-    provider = &stream_provider;
-    if (!render_host_open(&stream_provider, static_cast<int>(state->args.size()), state->argv.data(), &exit_code)) {
-        const stream_status_t status = stream_status();
+    provider = engine().stream_provider;
+    if (!engine().render_host_open(engine().stream_provider, static_cast<int>(state->args.size()), state->argv.data(),
+                                   &exit_code)) {
+        const stream_status_t status = engine().stream_status();
         *why = status.refused ? status.why : "the stream did not open; autana said why above";
+        provider = nullptr;
+        end_run();
         return nullptr;
     }
     state->open = true;
@@ -455,12 +471,12 @@ Frames::built() const {
 
 int
 Frames::count() const {
-    return state_->stream ? stream_status().frames : render_host_frame()->count;
+    return state_->stream ? engine().stream_status().frames : engine().render_host_frame()->count;
 }
 
 uint32_t
 Frames::dt_ms() const {
-    return state_->stream ? stream_frame_info(state_->index).dt_ms : state_->dt_ms;
+    return state_->stream ? engine().stream_frame_info(state_->index).dt_ms : state_->dt_ms;
 }
 
 void
@@ -496,7 +512,7 @@ Frames::set_view(int view) {
     if (!has_views()) {
         return false;
     }
-    render_context_set_debug_view(context(), view);
+    engine().render_context_set_debug_view(context(), view);
     if (this->view() != view) {
         return false;
     }
@@ -513,10 +529,10 @@ Frames::step(uint32_t dt_ms) {
 bool
 Frames::advance_stream() {
     State& s = *state_;
-    if (s.index >= count() || (stream_next() != s.index && !stream_seek(s.index))) {
+    if (s.index >= count() || (engine().stream_next() != s.index && !engine().stream_seek(s.index))) {
         return false;
     }
-    s.step_engine(stream_frame_info(s.index).dt_ms);
+    s.step_engine(engine().stream_frame_info(s.index).dt_ms);
     s.index++;
     return true;
 }
@@ -537,7 +553,7 @@ Frames::advance(uint32_t dt_ms) {
         saved = checkpoint != nullptr;
         if (saved) {
             s.checkpoints[s.index] = checkpoint;
-            s.kept_bytes += render_host_checkpoint_bytes(checkpoint);
+            s.kept_bytes += engine().render_host_checkpoint_bytes(checkpoint);
             s.thin();
         } else {
             log::warn(std::format("no checkpoint before frame {}; seeks back past it will fail", s.index));
@@ -563,12 +579,12 @@ Frames::fly_cameras(uint32_t dt_ms) {
         }
         s.flown_from = std::min(s.flown_from, s.index);
         // The camera's clip stops where flying took over, on its own animator or the director that writes it.
-        animator_set_paused(entity, ANIMATOR_CURRENT, true);
-        const entity_t director = camera_director(entity);
+        engine().animator_set_paused(entity, ANIMATOR_CURRENT, true);
+        const entity_t director = engine().camera_director(entity);
         if (!handle_is_none(director)) {
-            director_pause(director);
+            engine().director_pause(director);
         }
-        transform_set_local(entity, pose(time_ms(s.index - 1) + dt_ms));
+        engine().transform_set_local(entity, pose(time_ms(s.index - 1) + dt_ms));
     }
 }
 
@@ -644,7 +660,7 @@ Frames::redraw_shown() {
 
 bool
 Frames::can_observe() const {
-    const render_debug_view_t* row = render_context_debug_view(view());
+    const render_debug_view_t* row = engine().render_context_debug_view(view());
     return row != nullptr && row->second_view != nullptr;
 }
 
@@ -657,7 +673,7 @@ Frames::observe(std::optional<transformf_t> pose) {
     if (!pose) {
         return redraw_unheld();
     }
-    render_context_set_observer(context(), &*pose);
+    engine().render_context_set_observer(context(), &*pose);
     return redraw_held();
 }
 
@@ -709,7 +725,7 @@ Frames::redraw_unheld() {
     }
     const int shown = s.index - 1;
     const bool restored = s.restore(s.held);
-    render_context_set_observer(context(), nullptr);
+    engine().render_context_set_observer(context(), nullptr);
     if (restored) {
         s.index = shown;
     }
@@ -725,19 +741,19 @@ Frames::observer_pose() const {
     }
     const render_context_t* drew = context();
     transformf_t pose;
-    if (render_context_observer_pose(drew, &pose)) {
+    if (engine().render_context_observer_pose(drew, &pose)) {
         return pose;
     }
     if (!drew->kept) {
         return std::nullopt;
     }
-    return render_view_pose(&drew->kept_view);
+    return engine().render_view_pose(&drew->kept_view);
 }
 
 box3f_t
 Frames::scene_box() const {
-    const entity_t camera = camera_active();
-    return handle_is_none(camera) ? box3f_empty() : scene_bounds(camera);
+    const entity_t camera = engine().camera_active();
+    return handle_is_none(camera) ? box3f_empty() : engine().scene_bounds(camera);
 }
 
 bool
@@ -747,7 +763,7 @@ Frames::place(const std::string& object, const transformf_t& local) {
         return false;
     }
     state_->placed[object] = local;
-    transform_set_local(entity, local);
+    engine().transform_set_local(entity, local);
     // The redraw sets every placement again before its frame.
     return redraw_held();
 }
@@ -792,7 +808,7 @@ namespace {
 std::optional<entity_t>
 director_named(const std::string& name) {
     const entity_t entity = entity_named(name);
-    if (handle_is_none(entity) || director_duration_ms(entity) == 0) {
+    if (handle_is_none(entity) || engine().director_duration_ms(entity) == 0) {
         return std::nullopt;
     }
     return entity;
@@ -806,9 +822,9 @@ Frames::director_clock(const std::string& director) const {
     if (!entity) {
         return std::nullopt;
     }
-    return DirectorClock{.t_ms = director_time_ms(*entity),
-                         .duration_ms = director_duration_ms(*entity),
-                         .playing = director_playing(*entity)};
+    return DirectorClock{.t_ms = engine().director_time_ms(*entity),
+                         .duration_ms = engine().director_duration_ms(*entity),
+                         .playing = engine().director_playing(*entity)};
 }
 
 bool
@@ -818,8 +834,8 @@ Frames::seek_director(const std::string& director, uint32_t t_ms) {
         return false;
     }
     state_->held_at[director] = t_ms;
-    director_pause(*entity);
-    director_seek(*entity, t_ms);
+    engine().director_pause(*entity);
+    engine().director_seek(*entity, t_ms);
     // The redraw seeks every held director again before its frame.
     return redraw_held();
 }
@@ -831,7 +847,7 @@ Frames::play_director(const std::string& director) {
         return false;
     }
     state_->held_at.erase(director);
-    director_play(*entity);
+    engine().director_play(*entity);
     return true;
 }
 
@@ -845,13 +861,13 @@ Frames::set_tracks(const std::string& director, std::vector<uint8_t> trck, std::
     auto set = std::make_shared<State::Retrack>();
     set->trck = std::move(trck);
     scene_failure_t failure;
-    const size_t bytes = director_tracks_bytes(*entity, view_of(set->trck), &failure);
+    const size_t bytes = engine().director_tracks_bytes(*entity, view_of(set->trck), &failure);
     if (bytes == 0) {
         *why = std::format("{} refuses the tracks: {}", director, failure.what);
         return false;
     }
     set->storage.resize((bytes + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
-    if (!director_set_tracks(*entity, view_of(set->trck), set->storage.data(), bytes, &failure)) {
+    if (!engine().director_set_tracks(*entity, view_of(set->trck), set->storage.data(), bytes, &failure)) {
         *why = std::format("{} refuses the tracks: {}", director, failure.what);
         return false;
     }
@@ -872,7 +888,7 @@ Frames::time_ms(int index) const {
 bool
 Frames::is_active(const std::string& object) const {
     const entity_t entity = entity_named(object);
-    return !handle_is_none(entity) && handle_equal(entity, camera_active());
+    return !handle_is_none(entity) && handle_equal(entity, engine().camera_active());
 }
 
 std::optional<transformf_t>
@@ -881,7 +897,7 @@ Frames::local_pose(const std::string& object) const {
     if (handle_is_none(entity)) {
         return std::nullopt;
     }
-    return transform_local(entity);
+    return engine().transform_local(entity);
 }
 
 std::optional<mat4f_t>
@@ -890,7 +906,7 @@ Frames::parent_world(const std::string& object) const {
     if (handle_is_none(entity)) {
         return std::nullopt;
     }
-    return transform_world_matrix(entity_parent(entity));
+    return engine().transform_world_matrix(engine().entity_parent(entity));
 }
 
 std::optional<mat4f_t>
@@ -899,22 +915,23 @@ Frames::world(const std::string& object) const {
     if (handle_is_none(entity)) {
         return std::nullopt;
     }
-    return transform_world_matrix(entity);
+    return engine().transform_world_matrix(entity);
 }
 
 std::optional<ViewCamera>
 Frames::view_camera() const {
-    const entity_t camera = camera_active();
+    const entity_t camera = engine().camera_active();
     const Frame shown = frame();
     if (handle_is_none(camera) || shown.width <= 0) {
         return std::nullopt;
     }
-    const lens_t* lens = camera_lens(camera);
-    const transformf_t pose = transform_world(camera);
+    const lens_t* lens = engine().camera_lens(camera);
+    const transformf_t pose = engine().transform_world(camera);
     // The shown frame is the picture turned back upright from the panel, so its axes are the camera's own: quarter 0.
-    render_view_t view = render_view_make(&pose, lens->half_fov_short_tan, lens->near_z,
-                                          viewport_t{.width = shown.width, .height = shown.height, .quarter = 0});
-    render_view_set_shift(&view, lens->shift);
+    render_view_t view =
+        engine().render_view_make(&pose, lens->half_fov_short_tan, lens->near_z,
+                                  viewport_t{.width = shown.width, .height = shown.height, .quarter = 0});
+    engine().render_view_set_shift(&view, lens->shift);
     return ViewCamera{.eye = view.position,
                       .right = vec3f_normalize(view.screen_x),
                       .up = vec3f_scale(vec3f_normalize(view.screen_y), -1.0F),
@@ -930,7 +947,7 @@ Frames::view_camera() const {
 
 Frames::Raster
 Frames::raster() const {
-    const int quarter = render_host_frame()->quarter;
+    const int quarter = engine().render_host_frame()->quarter;
     const render_context_t* drawing = context();
     const int width = drawing ? drawing->raster.width : 0;
     const int height = drawing ? drawing->raster.height : 0;
@@ -953,7 +970,7 @@ Frames::release_hold() {
     if (s.held == nullptr && !s.observing) {
         return;
     }
-    render_context_set_observer(context(), nullptr);
+    engine().render_context_set_observer(context(), nullptr);
     if (s.held != nullptr) {
         s.free(s.held);
     }
@@ -973,7 +990,7 @@ Frames::index() const {
 
 Frame
 Frames::frame() const {
-    const render_host_image_t image = render_host_image();
+    const render_host_image_t image = engine().render_host_image();
     return {.bgr = std::span(image.bgr, image.stride * static_cast<size_t>(image.height)),
             .width = image.width,
             .height = image.height,
@@ -984,7 +1001,7 @@ std::vector<DebugView>
 debug_views() {
     std::vector<DebugView> views;
     for (int id = RENDER_DEBUG_VIEW_SHADED; id <= RENDER_DEBUG_VIEW_COUNT; id++) {
-        if (const char* name = render_context_debug_view_name(id)) {
+        if (const char* name = engine().render_context_debug_view_name(id)) {
             views.push_back({.id = id, .name = name});
         }
     }
@@ -1006,7 +1023,7 @@ Frames::live() const {
 
 bool
 Frames::feed(std::span<const uint8_t> bytes) {
-    return state_->live && stream_feed(bytes.data(), bytes.size());
+    return state_->live && engine().stream_feed(bytes.data(), bytes.size());
 }
 
 std::optional<Frames::StreamState>
@@ -1014,7 +1031,7 @@ Frames::stream_state() const {
     if (!state_->stream) {
         return std::nullopt;
     }
-    const stream_status_t status = stream_status();
+    const stream_status_t status = engine().stream_status();
     return StreamState{
         .frames = status.frames, .dropped = status.dropped, .refused = status.refused, .why = status.why};
 }
@@ -1024,7 +1041,7 @@ Frames::check(int index) const {
     if (!state_->stream) {
         return Check::None;
     }
-    switch (stream_frame_info(index).check) {
+    switch (engine().stream_frame_info(index).check) {
         case STREAM_CHECK_SAME: return Check::Same;
         case STREAM_CHECK_DIFFERS: return Check::Differs;
         case STREAM_CHECK_OTHER_SIZE: return Check::OtherSize;
@@ -1068,7 +1085,7 @@ open_whole_path(const Options& options, const Frames::BuiltPack& built, std::str
 
 int64_t
 Frames::video_frames_fit() const {
-    return render_host_video_frames_fit();
+    return engine().render_host_video_frames_fit();
 }
 
 bool
@@ -1080,7 +1097,10 @@ Frames::close() {
     const bool redrawn = redraw_unheld();
     state_->forget_after(-1);
     state_->open = false;
-    return render_host_close() && redrawn;
+    const bool closed = engine().render_host_close();
+    provider = nullptr;
+    end_run();
+    return closed && redrawn;
 }
 
 bool

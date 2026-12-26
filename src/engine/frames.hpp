@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "engine/pose.hpp"
+#include "engine/renderer.hpp"
 #include "options.hpp"
 #include "pack.hpp"
 
@@ -51,6 +52,7 @@ class Frames {
     struct BuiltPack {
         ScenePack pack;
         double seconds = 0.0;
+        RendererPtr renderer = {};
     };
 
     // `scene`'s pack through resolve_scene on `checkout`, and the seconds

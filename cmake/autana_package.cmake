@@ -12,6 +12,7 @@ set(autana_packages "${CMAKE_BINARY_DIR}/carried")
 add_custom_target(autana_package ALL
     COMMAND "${CMAKE_COMMAND}" "-DGIT=${GIT_EXECUTABLE}" "-DPYTHON=${Python3_EXECUTABLE}"
             "-DAUTANA_DIR=${AUTANA_DIR}" "-DOUT=${autana_packages}"
+            "-DRENDERER=$<TARGET_FILE:autana_render>"
             -P "${PROJECT_SOURCE_DIR}/cmake/write_autana_package.cmake"
     VERBATIM)
 add_dependencies(loupe_core autana_package)

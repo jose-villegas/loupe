@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "engine/renderer.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
@@ -40,11 +41,6 @@ constexpr const char* GIT = "";
 #endif
 
 #include "commits.inc"
-
-// The format versions this Loupe reads: its pin's (cmake/formats.cmake).
-constexpr std::pair<const char*, long long> READ_FORMATS[] = {
-#include "formats.inc"
-};
 
 #if defined(_WIN32)
 // python.exe is the name python.org's installer puts on PATH.
@@ -294,7 +290,7 @@ std::vector<FormatDiff>
 format_diffs(const fs::path& tools) {
     const FormatVersions writes = format_versions(tools);
     std::vector<FormatDiff> diffs;
-    for (const auto& [name, reads] : READ_FORMATS) {
+    for (const auto& [name, reads] : read_formats()) {
         if (const auto written = writes.find(name); written != writes.end() && written->second != reads) {
             diffs.push_back({.name = name, .writes = written->second, .reads = reads});
         }
@@ -304,7 +300,8 @@ format_diffs(const fs::path& tools) {
 
 FormatVersions
 read_formats() {
-    return {std::begin(READ_FORMATS), std::end(READ_FORMATS)};
+    std::string why;
+    return renderer_formats(bundled_renderer(&why));
 }
 
 bool
