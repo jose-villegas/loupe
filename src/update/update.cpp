@@ -713,8 +713,9 @@ settle_in(const Copy& copy, const Files& files) {
     fs::remove(files.applied, error);
     fs::remove_all(files.staged, error);
     if (applied[0] == copy.id.commit) {
-        log("the staged build did not take this copy's place");
-        return std::nullopt;
+        std::string kept = "The last update did not go in: another Loupe window was open, or the update stopped";
+        log(kept);
+        return kept;
     }
     std::string updated = std::format("Updated to {} ({})", copy.id.version, copy.id.commit);
     log(updated);
@@ -870,12 +871,21 @@ Updater::check() {
     }
     // The check before it, if any, has said its last word: joined at once.
     stop();
+    cancelled_ = false;
     set(only(State::Checking));
     thread_ = std::jthread([this, follow](const std::stop_token& stop) {
-        const std::string line =
-            update::check(copy_, follow, make_fetch_(stop), [this](const Status& status) { set(status); });
+        const std::string line = update::check(copy_, follow, make_fetch_(stop), [&](const Status& status) {
+            const bool ended = status.state == State::Failed && cancelled_;
+            set(ended ? staged(copy_, follow).value_or(only(State::Cancelled)) : status);
+        });
         log(line);
     });
+}
+
+void
+Updater::cancel() {
+    cancelled_ = true;
+    thread_.request_stop();
 }
 
 bool

@@ -171,6 +171,7 @@ status_line(const update::Status& status) {
     switch (status.state) {
         case update::State::Off: return "Updates are off";
         case update::State::Idle: return "Not checked yet";
+        case update::State::Cancelled: return "Cancelled";
         case update::State::Checking: return "Checking for updates";
         case update::State::UpToDate: return std::format("Up to date: the channel offers {}{}", status.version, commit);
         case update::State::Downloading: return std::format("Downloading {}{}", status.version, commit);
@@ -180,14 +181,15 @@ status_line(const update::Status& status) {
     return "";
 }
 
-// The update's line, Check now, and Restart to update once a build is ready.
+// The update's line, with Cancel while a check runs, Check now, and Restart to update once a build is ready.
 void
 draw_update(About& about) {
     const update::State state = about.status.state;
     ImGui::PushTextWrapPos(ImGui::GetFontSize() * ABOUT_WRAP_LINES);
     const bool busy = state == update::State::Checking || state == update::State::Downloading;
     if (busy) {
-        draw_wait_notice(wait_notice(status_line(about.status), about.status.elapsed_s, about.status.fraction));
+        about.cancel = draw_wait_notice(
+            wait_notice(status_line(about.status), about.status.elapsed_s, about.status.fraction), true);
     } else {
         ImGui::TextUnformatted(status_line(about.status).c_str());
     }
@@ -248,6 +250,7 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
     const EditKeys keys = read_shortcuts(edit, windows);
     // Opened outside the menu bar, whose ID scope the modal is not in.
     about.check_now = false;
+    about.cancel = false;
     about.restart = false;
     if (draw_menu_bar(file, edit, windows, about.status.state == update::State::Ready)) {
         ImGui::OpenPopup(ABOUT.title.data());

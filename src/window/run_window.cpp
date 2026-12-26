@@ -607,9 +607,9 @@ draw_wait(Shown& shown, const std::optional<window::BoardLink::Status>& status) 
     return line.phase;
 }
 
-// How long a reference has been read for, and what the Compare menu asked.
+// The reference's reading, and what the Compare menu asked.
 struct CompareBar {
-    std::optional<double> reading;
+    window::BackgroundJob<window::ReferenceRead>& reading;
     window::CompareAsk ask = window::CompareAsk::None;
 };
 
@@ -667,7 +667,7 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem:
 
 // The viewport: the handle picker, the frame, and over it the observer's
 // steering or the editor's handles. True when the observer moved. `compare`
-// says how long a reference has been read for, and takes what its menu asked.
+// holds the reference's reading, and takes what its menu asked.
 bool
 draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare,
               const std::filesystem::path& config) {
@@ -1137,6 +1137,9 @@ Window::act_on_update(update::Updater& updater, bool follow_changed) {
     if (about_.check_now) {
         updater.check();
     }
+    if (about_.cancel) {
+        updater.cancel();
+    }
     restart_ |= about_.restart;
 }
 
@@ -1353,8 +1356,7 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
         draw_build_notice();
         if (shown_) {
             shown_->scene.dock = ImGui::GetWindowDockID();
-            CompareBar compare = {.reading = reference_job_.running() ? std::optional(reference_job_.elapsed_s())
-                                                                      : std::nullopt};
+            CompareBar compare = {.reading = reference_job_};
             moved = draw_viewport(*shown_, status, compare, scripted_ ? std::filesystem::path{} : folders_.config);
             compare_ask_ = compare.ask;
         } else if (source_) {
@@ -2382,7 +2384,7 @@ Window::compare_with(const std::filesystem::path& other) {
 void
 Window::take_reference() {
     std::optional<window::ReferenceRead> read = reference_job_.take();
-    if (!read || !shown_) {
+    if (!read || !shown_ || reference_job_.cancelled()) {
         return;
     }
     const auto images = read->picture ? std::span<const std::optional<source::Texels>>(read->picture->images)

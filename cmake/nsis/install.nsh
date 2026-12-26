@@ -3,6 +3,8 @@
 ; Keep CPack's shortcuts and registration pointing to the guarded entry.
 !tempfile entry
 !system '"${NSISDIR}\makensis.exe" /V2 "/DENTRY=${entry}" "${__FILEDIR__}\uninstall-entry.nsi"' = 0
+; One an uninstall could not delete would make the rename fail.
+Delete "$INSTDIR\RemoveLoupe.exe"
 ClearErrors
 Rename "$INSTDIR\Uninstall.exe" "$INSTDIR\RemoveLoupe.exe"
 ${If} ${Errors}

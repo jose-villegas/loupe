@@ -5,7 +5,6 @@
 
 #include "window/flow.hpp"
 #include "window/icons.hpp"
-#include "window/wait_notice.hpp"
 
 namespace loupe::window {
 namespace {
@@ -143,7 +142,10 @@ draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu
         if (scene.sources) {
             draw_placed(scene, *scene.sources, editor, frames);
         } else if (scene.job.running()) {
-            draw_wait_notice(wait_notice("Reading the scene's sources", scene.job.elapsed_s()));
+            if (draw_reading(scene.job, "Reading the scene's sources")) {
+                // Said until Scene is asked for again, which reads anew.
+                scene.why = "The sources were not read. Click Scene to read them.";
+            }
         } else {
             hint(scene.why.c_str());
         }

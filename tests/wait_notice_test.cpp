@@ -1,15 +1,18 @@
 // A wait's bar: nothing before half a second, a percentage only for measured
 // work, seconds after three. Measured or not, and at any second, it has one
 // size, the size wait_size() gives, at every panel width and DPI scale, while
-// the unmeasured one's segment moves.
+// the unmeasured one's segment moves. A source read's Cancel ends the read.
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <format>
 #include <string>
+#include <thread>
 
 #include "checks.hpp"
 #include "imgui.h"
 #include "packages/render_build.hpp"
+#include "window/compare_view.hpp"
 #include "window/fonts.hpp"
 #include "window/wait_notice.hpp"
 
@@ -98,8 +101,47 @@ size_stays_put(const std::string& at) {
            && ok;
 }
 
+// One frame of `job`'s bar under the mouse at `mouse`; Cancel's centre, or true in `pressed`.
+ImVec2
+reading_frame(loupe::window::BackgroundJob<loupe::window::ReferenceRead>& job, ImVec2 mouse, bool down, bool* pressed) {
+    ImGui::GetIO().AddMousePosEvent(mouse.x, mouse.y);
+    ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, down);
+    ImGui::NewFrame();
+    ImGui::Begin("reading", nullptr, ImGuiWindowFlags_NoDecoration);
+    *pressed = loupe::window::draw_reading(job, LABEL);
+    const ImVec2 least = ImGui::GetItemRectMin(), most = ImGui::GetItemRectMax();
+    ImGui::End();
+    ImGui::EndFrame();
+    return {(least.x + most.x) / 2, (least.y + most.y) / 2};
+}
+
+// A read that goes on until it is stopped ends at a click on its Cancel.
 bool
-at_every_size() {
+cancel_ends_a_read() {
+    loupe::window::BackgroundJob<loupe::window::ReferenceRead> job;
+    job.start([](const std::stop_token& stop) {
+        while (!stop.stop_requested()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return loupe::window::ReferenceRead{};
+    });
+    std::this_thread::sleep_for(std::chrono::duration<double>(SOON));
+    bool pressed = false;
+    ImVec2 at = reading_frame(job, {}, false, &pressed);
+    at = reading_frame(job, at, false, &pressed);
+    (void)reading_frame(job, at, true, &pressed);
+    bool ok = check(!pressed && !job.cancelled(), "a read goes on until Cancel is clicked");
+    (void)reading_frame(job, at, false, &pressed);
+    ok &= check(pressed && job.cancelled(), "Cancel asks the read to end");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (!job.take() && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return check(!job.running(), "and it ends") && ok;
+}
+
+bool
+in_a_window() {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
@@ -119,6 +161,8 @@ at_every_size() {
             ImGui::EndFrame();
         }
     }
+    ImGui::GetStyle().FontScaleDpi = 1;
+    ok &= cancel_ends_a_read();
     ImGui::DestroyContext();
     return ok;
 }
@@ -128,7 +172,7 @@ at_every_size() {
 int
 main() {
     bool ok = words();
-    ok &= at_every_size();
+    ok &= in_a_window();
     std::fprintf(stderr, "%s: %s\n", TEST, ok ? "passed" : "FAILED");
     return ok ? 0 : 1;
 }

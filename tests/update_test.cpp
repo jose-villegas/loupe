@@ -26,6 +26,7 @@
 #include <format>
 #include <fstream>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <stop_token>
 #include <string>
@@ -935,23 +936,77 @@ check_updater_restart(const fs::path& out, const std::string& name, const fs::pa
     return ok;
 }
 
+// An installed TestCopy in `dir`, whose setup GitHub offers.
+std::unique_ptr<TestCopy>
+installed_copy(const fs::path& dir, const fs::path& archive) {
+    loupe::update::Copy kind = copy_of(loupe::Channel::Releases, {}, {});
+    kind.id.installed = true;
+    auto installed =
+        std::make_unique<TestCopy>(dir, "loupe-9.9.9" + std::string(loupe::update::asset_suffix(kind)), archive);
+    installed->copy.id.installed = true;
+    return installed;
+}
+
+// Whether a check by `updater` stages the build offered.
+bool
+stages(loupe::update::Updater& updater) {
+    updater.check();
+    return check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
+                 "staged: " + said(updater.status()));
+}
+
 // An installed copy's setup that does not start (Windows' permission
 // refused) keeps the build staged, still Ready.
 bool
 check_setup_refused(const fs::path& out, const fs::path& archive) {
-    loupe::update::Copy kind = copy_of(loupe::Channel::Releases, {}, {});
-    kind.id.installed = true;
-    TestCopy installed(out / "refused", "loupe-9.9.9" + std::string(loupe::update::asset_suffix(kind)), archive);
-    installed.copy.id.installed = true;
+    const auto installed = installed_copy(out / "refused", archive);
     const loupe::update::Launch refuse = [](const fs::path&, const std::vector<std::string>&) { return false; };
-    loupe::update::Updater updater(installed.copy, installed.github.make_fetch(), refuse);
-    updater.check();
-    bool ok = check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
-                    "staged: " + said(updater.status()));
+    loupe::update::Updater updater(installed->copy, installed->github.make_fetch(), refuse);
+    bool ok = stages(updater);
     std::string why;
     ok &= check(!updater.restart(&why) && why.find("did not start") != std::string::npos,
                 "the setup does not start: " + why);
-    ok &= check(loupe::update::staged(installed.copy, Follow::Releases).has_value(), "and the build stays staged");
+    ok &= check(loupe::update::staged(installed->copy, Follow::Releases).has_value(), "and the build stays staged");
+    return ok;
+}
+
+// Cancel ends a download under way: nothing is staged or left of it, About
+// says so, and Check now downloads again.
+bool
+check_updater_cancel(const fs::path& out, const std::string& name, const fs::path& archive) {
+    TestCopy portable(out / "cancel", name, archive);
+    GatedGitHub& github = portable.github;
+    github.allowed = 1;
+    loupe::update::Updater updater(portable.copy, github.make_fetch(), portable.launches.launch());
+    updater.check();
+    bool ok = check(eventually([&] { return github.arrived == 2; }) && updater.status().state == State::Downloading,
+                    "a download is held: " + said(updater.status()));
+    const fs::path part = portable.config / "update" / loupe::folder_tag(portable.exe.parent_path()) / "download.part";
+    write(part, "one");
+    updater.cancel();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Cancelled,
+                "Cancel ends it, and is no failure: " + said(updater.status()));
+    ok &= check(!fs::exists(part) && !loupe::update::staged(portable.copy, Follow::Releases), "nothing is kept of it");
+    github.allowed = INT32_MAX;
+    updater.check();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
+                "Check now downloads it again: " + said(updater.status()));
+    return ok;
+}
+
+// A setup that started but left this copy as it was, as one that finds a
+// second Loupe window open does: the next start says so, once.
+bool
+check_setup_left_out(const fs::path& out, const fs::path& archive) {
+    const auto installed = installed_copy(out / "left_out", archive);
+    loupe::update::Updater updater(installed->copy, installed->github.make_fetch(), installed->launches.launch());
+    bool ok = stages(updater);
+    std::string why;
+    ok &= check(updater.restart(&why) && installed->launches.started.size() == 1, "the setup starts: " + why);
+    const std::optional<std::string> said_next = loupe::update::settle(installed->copy);
+    ok &= check(said_next && said_next->starts_with("The last update did not go in")
+                    && !loupe::update::settle(installed->copy),
+                "the next start of the same build says, once, that it did not go in: " + said_next.value_or("nothing"));
     return ok;
 }
 
@@ -996,6 +1051,11 @@ check_updater_stops(const fs::path& out, const std::string& name, const fs::path
     const int before = github.arrived;
     updater.check();
     ok &= check(eventually([&] { return github.arrived == before + 1; }), "a check again, held");
+    updater.cancel();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
+                "Cancel ends it, the build staged before still Ready: " + said(updater.status()));
+    updater.check();
+    ok &= check(eventually([&] { return github.arrived == before + 2; }), "and once more, held");
     std::string why;
     ok &= check(updater.restart(&why) && updater.status().why.ends_with("stopped"),
                 "Restart to update stops it first: " + said(updater.status()));
@@ -1068,7 +1128,9 @@ run(int argc, char** argv) {
     ok &= check_updater_staged(out, name, archive);
     ok &= check_updater_restart(out, name, archive);
     ok &= check_updater_stops(out, name, archive);
+    ok &= check_updater_cancel(out, name, archive);
     ok &= check_setup_refused(out, archive);
+    ok &= check_setup_left_out(out, archive);
 #if defined(_WIN32)
     ok &= check_setup_folder(out);
 #endif

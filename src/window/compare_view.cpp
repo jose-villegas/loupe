@@ -228,15 +228,30 @@ draw_reference(CompareView& view, const Frames& frames,
     mesh.draw(*camera);
 }
 
+bool
+draw_reading(BackgroundJob<ReferenceRead>& job, std::string_view label) {
+    const bool ending = job.cancelled();
+    const auto wait = wait_notice(ending ? "Cancelling" : label, job.elapsed_s());
+    if (wait.text.empty()) {
+        return false;
+    }
+    if (ImGui::GetCursorPosY() > ImGui::GetCursorStartPos().y) {
+        flow(wait_size(wait, !ending).x);
+    }
+    ImGui::PushID("reading"); // the panel may show another wait's Cancel
+    const bool cancel = draw_wait_notice(wait, !ending);
+    ImGui::PopID();
+    if (cancel) {
+        job.cancel();
+    }
+    return cancel;
+}
+
 CompareAsk
-draw_compare_menu(bool comparing, std::optional<double> reading) {
+draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading) {
     CompareAsk ask = CompareAsk::None;
-    if (reading) {
-        const auto wait = wait_notice("Reading the source", *reading);
-        if (!wait.text.empty()) {
-            flow(wait_size(wait).x);
-            draw_wait_notice(wait);
-        }
+    if (reading.running()) {
+        (void)draw_reading(reading, "Reading the source");
         return ask;
     }
     flow(button_width(COMPARE));

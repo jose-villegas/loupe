@@ -101,7 +101,7 @@ struct About {
     bool can_update = false;
     update::Follow follow = update::Follow::Off;
     update::Status status;
-    bool check_now = false, restart = false;
+    bool check_now = false, cancel = false, restart = false;
 };
 
 // The menu bar's Edit menu, shown with a project open: what it may do
