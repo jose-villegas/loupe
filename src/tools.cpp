@@ -226,10 +226,10 @@ checkout_named(const fs::path& tools, const fs::path& folder) {
 // agrees. A format only one side defines is not held: the reader says so
 // itself if the pack carries it.
 std::string
-stale_formats(const fs::path& tools, const fs::path& folder) {
+stale_formats(const fs::path& tools, const fs::path& folder, const FormatVersions& reader) {
     std::string rows;
     bool older = false;
-    for (const FormatDiff& diff : format_diffs(tools)) {
+    for (const FormatDiff& diff : format_diffs(tools, reader)) {
         older = older || diff.writes < diff.reads;
         rows += std::format("\n  - {} {}, where this Loupe reads {}", diff.name, diff.writes, diff.reads);
     }
@@ -287,10 +287,10 @@ format_versions(const fs::path& tools) {
 }
 
 std::vector<FormatDiff>
-format_diffs(const fs::path& tools) {
+format_diffs(const fs::path& tools, const FormatVersions& reader) {
     const FormatVersions writes = format_versions(tools);
     std::vector<FormatDiff> diffs;
-    for (const auto& [name, reads] : read_formats()) {
+    for (const auto& [name, reads] : reader) {
         if (const auto written = writes.find(name); written != writes.end() && written->second != reads) {
             diffs.push_back({.name = name, .writes = written->second, .reads = reads});
         }
@@ -398,7 +398,8 @@ build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop
         *why = "cannot make " + utf8(build.folder) + ": " + error.message();
         return false;
     }
-    if (std::string stale = stale_formats(build.checkout, build.folder); !stale.empty()) {
+    if (std::string stale = stale_formats(build.checkout, build.folder, build.reader ? *build.reader : read_formats());
+        !stale.empty()) {
         *why = std::move(stale);
         return false;
     }

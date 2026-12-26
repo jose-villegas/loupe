@@ -50,7 +50,7 @@ std::string scene_id(const std::filesystem::path& file);
 // `files_refused` as build_pack()'s.
 std::optional<ScenePack> resolve_scene(const std::filesystem::path& path, const std::filesystem::path& checkout,
                                        std::string* why, const std::stop_token& stop = {},
-                                       bool* files_refused = nullptr);
+                                       bool* files_refused = nullptr, const FormatVersions* reader = nullptr);
 
 // Installed or build-tree firmware packs stamped for `commit`, without starting a build.
 std::optional<std::filesystem::path> ready_firmware(const std::string& commit, const std::filesystem::path& shipped);

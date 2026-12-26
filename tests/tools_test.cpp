@@ -109,7 +109,7 @@ bundled(const fs::path& out, const fs::path& autana) {
 }
 
 // The pin's headers, read as a checkout's are before its pack is built, give
-// the format versions the build read from them (cmake/formats.cmake): the two
+// the format versions the bundled library reports: the two
 // reads of one rule agree.
 bool
 formats(const fs::path& autana) {

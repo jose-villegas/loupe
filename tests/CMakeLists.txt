@@ -35,6 +35,11 @@ add_executable(renderer_test renderer_test.cpp)
 target_link_libraries(renderer_test PRIVATE loupe_core)
 target_include_directories(renderer_test SYSTEM PRIVATE $<TARGET_PROPERTY:autana_render,INCLUDE_DIRECTORIES>)
 add_test(NAME renderer COMMAND renderer_test)
+add_test(NAME renderer_no_compiler COMMAND renderer_test "${AUTANA_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/no-compiler")
+set_tests_properties(renderer_no_compiler PROPERTIES ENVIRONMENT "PATH=")
+add_test(NAME renderer_checkout COMMAND renderer_test "${AUTANA_DIR}" "${sponza}"
+         "${CMAKE_CURRENT_BINARY_DIR}/renderer.bmp")
+on_packs(renderer_checkout)
 
 # loupe on SCENE and autana's scene_viewer.sh on sponza's .scene.toml, same arguments; ARGS are |-separated.
 function(parity name scene args)

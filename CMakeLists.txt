@@ -82,6 +82,7 @@ add_library(loupe_core OBJECT
     src/pack.cpp
     src/packages/cache.cpp
     src/packages/packages.cpp
+    src/packages/render_build.cpp
     src/paths.cpp
     src/process.cpp
     src/project/demos.cpp

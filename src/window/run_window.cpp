@@ -24,6 +24,7 @@
 #include "log/log.hpp"
 #include "pack.hpp"
 #include "packages/packages.hpp"
+#include "packages/render_build.hpp"
 #include "paths.hpp"
 #include "process.hpp"
 #include "project/demos.hpp"
@@ -1540,7 +1541,7 @@ Window::scene_unsaved() const {
 
 std::optional<std::filesystem::path>
 Window::project_tools() const {
-    return project_ ? std::optional(tool_checkout()) : std::nullopt;
+    return project_ ? std::optional(project::checkout(project_->work.docs.project)) : std::nullopt;
 }
 
 void
@@ -1549,7 +1550,8 @@ Window::follow_checkout(const std::filesystem::path& before) {
         return;
     }
     const project::Project& project = project_->work.docs.project;
-    set_tool_checkout(project::checkout(project));
+    const auto checkout = project::checkout(project);
+    set_tool_checkout(packages::trusted(checkout, folders_.config) ? checkout : std::filesystem::path{});
     log::info(std::format("the project {} runs its tools from {}", project.name, utf8(tool_checkout())));
     std::string why;
     if (!project.file.empty() && !project::write_project(project, project.file, &why)) {
@@ -1858,7 +1860,8 @@ Window::use_project(project::Project opened) {
     if (!scripted_ && !opened.file.empty()) {
         (void)remember_project(folders_, opened.file);
     }
-    set_tool_checkout(project::checkout(opened));
+    const auto checkout = project::checkout(opened);
+    set_tool_checkout(packages::trusted(checkout, folders_.config) ? checkout : std::filesystem::path{});
     window::open_view(project_.emplace(), std::move(opened));
 }
 
@@ -2007,9 +2010,9 @@ Window::refuse(const Options& options, const Refusal& refused) {
     // A refusal of the scene's own files names them already.
     say_refusal(refused.files ? refused : Refusal{.why = std::format("{}: {}", utf8(options.scene), refused.why)});
     // Packages can move a checkout whose formats this Loupe does not read, then open the scene again.
-    const std::filesystem::path checkout = tool_checkout();
+    const auto checkout = project_tools().value_or(std::filesystem::path{});
     reopen_.reset();
-    if (!checkout.empty() && !format_diffs(checkout).empty()) {
+    if (!checkout.empty() && !packages::is_bundled(checkout)) {
         reopen_ = Reopen{.options = options, .checkout = checkout};
     }
 }
@@ -2042,6 +2045,18 @@ Window::open_scene(const Options& options) {
     if (project::kind_of(options.scene) == project::AssetKind::Source) {
         open_source(options, asked_at);
         return;
+    }
+    const auto checkout = project::checkout(project_->work.docs.project);
+    if (!packages::is_bundled(checkout)) {
+        auto why = packages::renderer_error(checkout);
+        if (why.empty() && !packages::trusted(checkout, folders_.config)) {
+            why = "Open Packages to confirm that you trust this checkout before running its code";
+        }
+        if (!why.empty()) {
+            show_opened(options, nullptr, {.why = utf8(checkout) + ": " + why}, asked_at, false);
+            return;
+        }
+        set_tool_checkout(checkout);
     }
     const std::filesystem::path& scene = options.scene;
     // The ready-made packs are the bundled autana's work: a project on another checkout builds its own.

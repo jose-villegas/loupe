@@ -18,6 +18,8 @@
 #include "engine/latest_mean.hpp"
 #include "log/log.hpp"
 #include "pack.hpp"
+#include "packages/packages.hpp"
+#include "packages/render_build.hpp"
 #include "paths.hpp"
 #include "process.hpp"
 #include "tools.hpp"
@@ -370,12 +372,18 @@ std::optional<Frames::BuiltPack>
 Frames::build(const std::filesystem::path& scene, const std::filesystem::path& checkout, std::string* why,
               const std::stop_token& stop, bool* files_refused) {
     const auto began = std::chrono::steady_clock::now();
-    std::optional<ScenePack> pack = resolve_scene(scene, checkout, why, stop, files_refused);
+    const auto renderer = packages::prepare_renderer(checkout, packages::cache_root(), why, stop);
+    if (!renderer) {
+        return std::nullopt;
+    }
+    const auto formats = renderer_formats(renderer);
+    std::optional<ScenePack> pack = resolve_scene(scene, checkout, why, stop, files_refused, &formats);
     if (!pack) {
         return std::nullopt;
     }
     return BuiltPack{.pack = std::move(*pack),
-                     .seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count()};
+                     .seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count(),
+                     .renderer = renderer};
 }
 
 std::unique_ptr<Frames>
