@@ -220,9 +220,16 @@ story(building.yaml trust_broken "PROJECT=${project}" "SCENE=${SCENE}")
 # reopen.yaml on current, a checkout at the pin's version whose branch follows
 # no upstream: its scene opens, Refresh closes it, is refused, and opens it again.
 checkout_files("${OUT}/current" ${reads} pin)
+# Two ordered Ninja steps: keep a measured build on screen between them.
+file(APPEND "${OUT}/current/launcher/tools/render/CMakeLists.txt"
+     "add_custom_target(first COMMAND \"${CMAKE_COMMAND}\" -E sleep 1)\n"
+     "add_custom_target(second COMMAND \"${CMAKE_COMMAND}\" -E sleep 2)\n"
+     "add_dependencies(second first)\nadd_dependencies(autana_render second)\n")
 git("${OUT}/current" "init -q" "add ." "commit -q -m current")
 project(trust current)
 story(trust.yaml trust "PROJECT=${project}" "SCENE=${SCENE}")
+# A cached renderer would skip the second scale's progress check.
+git("${OUT}/current" "commit -q --allow-empty -m second-scale")
 story(trust.yaml trust_large "PROJECT=${project}" "SCENE=${SCENE}")
 project(reopen current)
 story(reopen.yaml reopen "PROJECT=${project}" "CHECKOUT=current" "SCENE=${SCENE}")

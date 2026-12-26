@@ -13,7 +13,9 @@
 - loupe.screenshot: {out: trust.png, crop: Packages}
 - loupe.visible: "//Packages/Trust this checkout"
 - loupe.click: "//Packages/Trust this checkout"
+- loupe.wait: {until: [{loupe.packages_status: ~, match: "Building renderer.*[1-9][0-9]?%"}], timeout_s: 15}
 - loupe.screenshot: {out: building.png, crop: Packages}
+- loupe.visible: "//Packages/Cancel"
 - loupe.wait: {until: [{loupe.packages_selected: ~, match: "^autana current [0-9a-f]+ match clean$"}, {loupe.screen: ~, eq: scene}], timeout_s: 120}
 - loupe.screenshot: {out: ready.png, crop: Packages}
   check: [{loupe.packages_status: ~, eq: ""}, {loupe.refusal: ~, eq: ""}]

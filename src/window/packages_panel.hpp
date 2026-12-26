@@ -17,6 +17,7 @@
 
 #include "engine/renderer.hpp"
 #include "packages/packages.hpp"
+#include "packages/render_build.hpp"
 #include "window/background_job.hpp"
 
 namespace loupe::window {
@@ -40,6 +41,7 @@ struct Packages {
     std::vector<packages::Copy> copies;
     bool listed = false;       // the rows are listed, or being listed; false asks for a listing
     BackgroundJob<Listed> job; // a listing or a Refresh, off the window's thread
+    packages::BuildProgress progress;
     BackgroundJob<Prepared> preparing;
     std::filesystem::path renderer_folder;
     FormatVersions reader;
@@ -80,6 +82,8 @@ UseOffer use_offer(const packages::Copy& copy, const std::optional<std::filesyst
 // Whether `copy`'s row offers Use bundled for this project: the row of the
 // checkout the open project's tools run from (`project`).
 bool offers_bundled(const packages::Copy& copy, const std::optional<std::filesystem::path>& project);
+// The same build and Cancel control in Packages and a waiting viewport.
+std::string draw_renderer_wait(Packages& panel);
 // The panel's contents, inside its window; `project` the checkout the open
 // project's tools run from, none with no project open.
 void draw_packages(Packages& panel, const std::optional<std::filesystem::path>& project);

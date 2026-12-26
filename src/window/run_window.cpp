@@ -109,8 +109,8 @@ struct Built {
 // request on `stop` ends it.
 Built
 build_scene(const packages::RendererTrust& trust, const std::filesystem::path& scene,
-            const std::filesystem::path& checkout, const std::optional<ScenePack>& sample,
-            const std::stop_token& stop) {
+            const std::filesystem::path& checkout, const std::optional<ScenePack>& sample, const std::stop_token& stop,
+            packages::BuildProgress& progress) {
     const auto began = std::chrono::steady_clock::now();
     Built built;
     if (sample && project::as_shipped(scene, stop)) {
@@ -121,7 +121,7 @@ build_scene(const packages::RendererTrust& trust, const std::filesystem::path& s
         return built;
     }
     log::info(std::format("building the pack of {}", utf8(scene.filename())));
-    built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files);
+    built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
     return built;
 }
 
@@ -887,6 +887,7 @@ class Window {
     // The Viewport with no scene: the refusal, what kept a demo project from
     // its refresh, or a hint, each with the buttons that mend it.
     void draw_refusal();
+    void draw_recovery();
     void draw_build_notice();
     void draw_demo_choices(const project::DemosOpened& opened, const project::Project& project);
     // The Outliner, the Project panel and the Inspector, one selection across
@@ -1035,9 +1036,9 @@ class Window {
     // Before shown_: the open scene's editor holds references into the project's work.
     std::optional<window::ProjectView> project_;
     std::optional<Shown> shown_;
-    bool leaving_ = false; // leave() waits for a recording to end
-    int scene_opens_ = 0;  // the scenes opened, for a recipe to see one opened again
-    int ticks_ = 0;        // the ticks drawn, for a recipe to see the window go on while a scene opens
+    std::optional<double> leaving_; // when leave() asked a recording to end
+    int scene_opens_ = 0;           // the scenes opened, for a recipe to see one opened again
+    int ticks_ = 0;                 // the ticks drawn, for a recipe to see the window go on while a scene opens
     // The asset the Project panel asked to open, opened after the tick.
     std::optional<std::filesystem::path> open_asset_;
     // The viewport's dock node, which the Console splits when it opens; none before lay_out().
@@ -1062,6 +1063,7 @@ class Window {
     // The reference being read to stand beside shown_.
     window::BackgroundJob<window::ReferenceRead> reference_job_;
     window::CompareAsk compare_ask_ = window::CompareAsk::None;
+    packages::BuildProgress open_progress_;
     window::BackgroundJob<Built> open_job_;
     // Whether the last open asked for opened, once that is known (take_landed()).
     std::optional<bool> landed_;
@@ -1186,7 +1188,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     } else {
         window::draw_start(library_, refusal_.why, reopen_.has_value(), start);
         if (demos_.job.running() && !demos_.job.cancelled() && !demos_.from_dialog) {
-            window::hint(window::spinning("Opening the demo project").c_str());
+            window::draw_wait_notice(window::wait_notice("Opening the demo project", demos_.job.elapsed_s()));
         }
         window::draw_attach(attach_);
     }
@@ -1199,7 +1201,7 @@ Window::tick(std::optional<window::Picture>* picture) {
         leave();
     }
     if (leaving_ && (!shown_ || !shown_->link || !shown_->link->status().running)) {
-        leaving_ = false;
+        leaving_.reset();
         close_project();
     }
     list_boards();
@@ -1345,6 +1347,9 @@ bool
 Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& status) {
     bool moved = false;
     if (ImGui::Begin(window::VIEWPORT.title.data())) {
+        if (leaving_) {
+            window::draw_wait_notice(window::wait_notice("Stopping live view", ImGui::GetTime() - *leaving_));
+        }
         draw_build_notice();
         if (shown_) {
             shown_->scene.dock = ImGui::GetWindowDockID();
@@ -1375,11 +1380,12 @@ Window::draw_build_notice() {
 void
 Window::draw_opening(const std::filesystem::path& scene) {
     const std::string name = utf8(scene.filename());
-    window::hint((source_job_.running() && !source_job_.cancelled()
-                      ? std::format("Reading {}... {:.0f} s", name, source_job_.elapsed_s())
-                      : std::format("Preparing renderer and {}'s pack... {:.0f} s", name, open_job_.elapsed_s()))
-                     .c_str());
-    if (ImGui::Button("Cancel")) {
+    const auto fraction = open_progress_.fraction();
+    const auto notice = source_job_.running() && !source_job_.cancelled()
+                            ? window::wait_notice("Reading " + name, source_job_.elapsed_s())
+                            : window::wait_notice(fraction ? "Building renderer" : "Preparing " + name,
+                                                  open_job_.elapsed_s(), fraction);
+    if (window::draw_wait_notice(notice, true)) {
         stop_opening();
     }
 }
@@ -1404,7 +1410,18 @@ Window::draw_refusal() {
         }
         return;
     }
-    window::hint(refusal_.why.c_str());
+    if (packages_.preparing.running()) {
+        if (window::draw_renderer_wait(packages_).empty()) {
+            return;
+        }
+    } else {
+        window::hint(refusal_.why.c_str());
+    }
+    draw_recovery();
+}
+
+void
+Window::draw_recovery() {
     if (refusal_.files && (demos_.opened ? ImGui::Button("Open a fresh copy") : ImGui::Button("Open demo project"))) {
         ask_demos();
     }
@@ -1603,10 +1620,10 @@ Window::prepare_package(const std::filesystem::path& folder) {
     if (reopen_) {
         refusal_ = {.why = BUILDING_RENDERER};
     }
-    packages_.preparing.start([folder, trust = trust_](const std::stop_token& stop) {
+    packages_.preparing.start([folder, trust = trust_, &progress = packages_.progress](const std::stop_token& stop) {
         window::Prepared got;
         got.folder = folder;
-        got.renderer = packages::prepare_renderer(trust, folder, packages::cache_root(), &got.why, stop);
+        got.renderer = packages::prepare_renderer(trust, folder, packages::cache_root(), &got.why, stop, &progress);
         return got;
     });
 }
@@ -1881,7 +1898,7 @@ Window::leave() {
     if (shown_ && shown_->link && shown_->link->status().running) {
         unfreeze_board(*shown_);
         shown_->link->stop();
-        leaving_ = true;
+        leaving_ = ImGui::GetTime();
         return;
     }
     close_project();
@@ -2233,8 +2250,9 @@ Window::open_scene(const Options& options) {
     opening_ = Opening{.options = options, .asked_at = asked_at};
     landed_.reset();
     // The checkouts are taken here, so the build reads nothing this thread sets.
-    open_job_.start([trust = trust_, scene, checkout = tool_checkout(), sample](const std::stop_token& stop) {
-        return build_scene(trust, scene, checkout, sample, stop);
+    open_job_.start([trust = trust_, scene, checkout = tool_checkout(), sample,
+                     &progress = open_progress_](const std::stop_token& stop) {
+        return build_scene(trust, scene, checkout, sample, stop, progress);
     });
 }
 

@@ -14,6 +14,7 @@
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "window/flow.hpp"
+#include "window/spinner.hpp"
 
 namespace loupe::window {
 
@@ -177,7 +178,7 @@ collect_check(Editor& editor) {
 void
 draw_bake_check(const Editor& editor) {
     if (editor.checking.running()) {
-        hint("Asking the bakes what this re-keys...");
+        draw_wait_notice(wait_notice("Checking which bakes changed", editor.checking.elapsed_s()));
     } else if (editor.checked) {
         if (!editor.checked->ok) {
             ImGui::TextWrapped("Bake check failed: %s", editor.checked->why.c_str());

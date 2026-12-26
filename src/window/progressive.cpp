@@ -1,10 +1,12 @@
 // Vulkan traces each moving frame. CPU fallback workers only trace a settled view.
 #include "window/compare_view.hpp"
 
+#include <algorithm>
 #include <format>
 #include <utility>
 
 #include "window/flow.hpp"
+#include "window/spinner.hpp"
 
 namespace loupe::window {
 namespace {
@@ -87,6 +89,9 @@ advance(CompareView& view, const Frames& frames) {
     if (lights) {
         mesh.clear_refinement();
     }
+    if (lights || trace.revision != mesh.revision()) {
+        trace.started = ImGui::GetTime();
+    }
     if (trace.gpu) {
         return;
     }
@@ -111,6 +116,34 @@ advance(CompareView& view, const Frames& frames) {
         && ImGui::GetTime() - trace.changed >= SETTLE_SECONDS) {
         start(trace, mesh, view.lighting);
     }
+}
+
+void
+draw_trace_wait(CompareView& view) {
+    auto& trace = *view.trace;
+    const auto& mesh = *view.reference;
+    const auto label =
+        std::format("Tracing {} {}", trace.gpu ? "GPU" : "CPU", view.lighting.fallback ? "Studio" : "Scene");
+    const float width = std::min(ImGui::GetContentRegionAvail().x,
+                                 text_width("Tracing GPU Studio  100%  999 s") + ImGui::GetFrameHeight());
+    flow(width);
+    // The following controls must wrap the same way while loading, tracing
+    // and finished: resizing the picture would restart the trace.
+    ImGui::BeginGroup();
+    const auto start = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(ImVec2(width, ImGui::GetFrameHeight()));
+    ImGui::SetCursorScreenPos(start);
+    ImGui::AlignTextToFramePadding();
+    if (mesh.samples() >= TARGET) {
+        ImGui::TextDisabled("%s %d/%d", label.c_str(), TARGET, TARGET);
+    } else {
+        const double elapsed = ImGui::GetTime() - trace.started;
+        const auto notice = !trace.gpu && trace.loading
+                                ? wait_notice("Preparing trace", elapsed)
+                                : wait_notice(label, elapsed, static_cast<float>(mesh.samples()) / TARGET);
+        draw_wait_notice(notice, false, width);
+    }
+    ImGui::EndGroup();
 }
 
 void
@@ -151,19 +184,15 @@ draw_lighting(CompareView& view, const Frames& frames) {
     }
     advance(view, frames);
     const std::string& why = view.trace->ready.why;
-    flow(text_width("GPU Studio 64/64"));
     if (!why.empty()) {
         hint(why.c_str());
         return;
     }
-    // Reserve a stable width. Only the image layout below knows if a resize
-    // or a new camera will put this frame back on the preview.
-    ImGui::Dummy(ImGui::CalcTextSize("GPU Studio 64/64"));
-    view.trace->counter = ImGui::GetItemRectMin();
+    draw_trace_wait(view);
 }
 
 void
-draw_sample_count(CompareView& view) {
+trace_after_layout(CompareView& view) {
     if (view.trace && view.trace->enabled && view.trace->ready.why.empty()) {
         MeshView& mesh = *view.reference;
         auto& trace = *view.trace;
@@ -176,10 +205,6 @@ draw_sample_count(CompareView& view) {
                 load(view);
             }
         }
-        const auto text = std::format("{} {} {}/{}", trace.gpu ? "GPU" : "CPU",
-                                      view.lighting.fallback ? "Studio" : "Scene", mesh.samples(), TARGET);
-        ImGui::GetWindowDrawList()->AddText(view.trace->counter, ImGui::GetColorU32(ImGuiCol_TextDisabled),
-                                            text.c_str());
     }
 }
 

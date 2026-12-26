@@ -104,7 +104,7 @@ void error(std::string_view text);
 class Tail {
   public:
     Tail(std::filesystem::path file, std::string source, Sink& to = sink());
-    void poll(bool last = false);
+    void poll(bool last = false, const std::function<void(std::string_view)>& observe = {});
 
   private:
     std::filesystem::path file_;

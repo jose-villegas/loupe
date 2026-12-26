@@ -9,6 +9,7 @@
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"
+#include "window/spinner.hpp"
 
 namespace loupe::window {
 
@@ -42,10 +43,7 @@ joined(const std::vector<std::string>& names) {
 }
 
 std::string
-commit_text(const Packages& panel, const packages::Copy& copy) {
-    if (panel.preparing.running() && copy.folder == panel.renderer_folder) {
-        return "Building...";
-    }
+commit_text(const packages::Copy& copy) {
     if (copy.tree == packages::Tree::Untrusted) {
         return "Needs trust";
     }
@@ -67,7 +65,7 @@ draw_row(Packages& panel, size_t row) {
     ImGui::TableNextColumn();
     ImGui::TextUnformatted(packages::checkout_label(copy.folder).c_str());
     ImGui::TableNextColumn();
-    ImGui::TextUnformatted(commit_text(panel, copy).c_str());
+    ImGui::TextUnformatted(commit_text(copy).c_str());
     ImGui::TableNextColumn();
     if (copy.formats == packages::Formats::Match && copy.incompatible.empty()) {
         ImGui::TextUnformatted(formats_text(copy).c_str());
@@ -169,9 +167,6 @@ draw_trust(Packages& panel) {
 
 std::string
 renderer_notice(const Packages& panel) {
-    if (panel.preparing.running()) {
-        return std::format("Building renderer... {:.0f} s (see Console)", panel.preparing.elapsed_s());
-    }
     if (!panel.failed.empty()) {
         return packages::checkout_label(panel.failed) + ": " + panel.failure;
     }
@@ -227,17 +222,26 @@ use_offer(const packages::Copy& copy, const std::optional<std::filesystem::path>
     return copy.folder.empty() ? UseOffer::None : UseOffer::Use;
 }
 
+std::string
+draw_renderer_wait(Packages& panel) {
+    const bool cancelled = panel.preparing.cancelled();
+    auto notice = wait_notice(cancelled ? "Cancelling renderer build" : "Building renderer",
+                              panel.preparing.elapsed_s(), cancelled ? std::nullopt : panel.progress.fraction());
+    if (draw_wait_notice(notice, !cancelled)) {
+        panel.preparing.cancel();
+    }
+    return notice.text;
+}
+
 static void
 draw_status(Packages& panel) {
+    if (panel.preparing.running()) {
+        panel.status = draw_renderer_wait(panel);
+        return;
+    }
     panel.status = renderer_notice(panel);
     if (!panel.status.empty()) {
         ImGui::TextWrapped("%s", panel.status.c_str());
-    }
-    if (panel.preparing.running() && !panel.preparing.cancelled()) {
-        flow(button_width("Cancel"));
-        if (ImGui::Button("Cancel")) {
-            panel.preparing.cancel();
-        }
     }
 }
 
@@ -254,8 +258,9 @@ draw_packages(Packages& panel, const std::optional<std::filesystem::path>& proje
     }
     draw_status(panel);
     const bool running = panel.job.running();
-    if (running && !panel.refreshing && panel.copies.empty()) {
-        ImGui::TextUnformatted("Listing...");
+    if (running) {
+        draw_wait_notice(
+            wait_notice(panel.refreshing ? "Refreshing checkout" : "Listing checkouts", panel.job.elapsed_s()));
     }
     draw_table(panel);
     if (panel.selected && *panel.selected < panel.copies.size()) {
@@ -268,9 +273,7 @@ draw_packages(Packages& panel, const std::optional<std::filesystem::path>& proje
             draw_use(panel, copy, project);
         }
     }
-    if (running && panel.refreshing) {
-        ImGui::TextUnformatted("Refreshing...");
-    } else if (!panel.refreshed.empty()) {
+    if (!panel.refreshing && !panel.refreshed.empty()) {
         ImGui::TextWrapped("%s", panel.refreshed.c_str());
     }
 }

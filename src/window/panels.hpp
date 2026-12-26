@@ -88,6 +88,7 @@ constexpr const char STEP[] = "STEP";
 struct BoardControls {
     bool paused = false;
     bool record = false;
+    std::optional<double> waiting_since = {};
     std::optional<std::string> send; // FREEZE, RESUME or STEP
 };
 
@@ -187,6 +188,7 @@ static_assert(WAITING_NAMES.size() == static_cast<size_t>(Waiting::Refused) + 1,
 struct WaitLine {
     Waiting phase = Waiting::Starting;
     std::string text; // empty once Shown
+    double elapsed_s = 0;
 };
 
 // What the wait knows beside autana and the stream: the board, as

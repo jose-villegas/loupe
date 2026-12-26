@@ -364,10 +364,10 @@ Frames::Frames(std::unique_ptr<State> state) : state_(std::move(state)) {}
 
 std::optional<Frames::BuiltPack>
 Frames::build(const packages::RendererTrust& trust, const std::filesystem::path& scene,
-              const std::filesystem::path& checkout, std::string* why, const std::stop_token& stop,
-              bool* files_refused) {
+              const std::filesystem::path& checkout, std::string* why, const std::stop_token& stop, bool* files_refused,
+              packages::BuildProgress* progress) {
     const auto began = std::chrono::steady_clock::now();
-    const auto renderer = packages::prepare_renderer(trust, checkout, packages::cache_root(), why, stop);
+    const auto renderer = packages::prepare_renderer(trust, checkout, packages::cache_root(), why, stop, progress);
     if (!renderer) {
         return std::nullopt;
     }

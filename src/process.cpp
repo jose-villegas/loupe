@@ -158,7 +158,8 @@ argv_of(const std::vector<std::string>& args) {
 }
 
 bool
-run_logged(const std::vector<std::string>& args, const fs::path& log, const std::stop_token& stop, int* exit_code) {
+run_logged(const std::vector<std::string>& args, const fs::path& log, const std::stop_token& stop, int* exit_code,
+           const std::function<void(std::string_view)>& observe) {
     const auto began = std::chrono::steady_clock::now();
     int code = -1;
     // NOLINTNEXTLINE(misc-const-correctness): set where the program ends, below.
@@ -187,7 +188,7 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
         {
             const std::stop_callback end(stop, [job] { TerminateJobObject(job, 1); });
             while (WaitForSingleObject(process->hProcess, OUTPUT_POLL_MS) == WAIT_TIMEOUT) {
-                output.poll();
+                output.poll(false, observe);
             }
         }
         if (GetExitCodeProcess(process->hProcess, &status) != 0 && !stop.stop_requested()) {
@@ -197,7 +198,7 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
     }
     CloseHandle(job);
     CloseHandle(file);
-    output.poll(true);
+    output.poll(true, observe);
     return timed(args, began, ended == 0);
 #else
     std::vector<char*> argv = argv_of(args);
@@ -233,10 +234,10 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
             waited = waitpid(pid, &status, 0);
             break;
         }
-        output.poll();
+        output.poll(false, observe);
         std::this_thread::sleep_for(STOP_POLL);
     }
-    output.poll(true);
+    output.poll(true, observe);
     if (waited == pid && WIFEXITED(status)) {
         ended = WEXITSTATUS(status);
     }

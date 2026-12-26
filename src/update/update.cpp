@@ -129,7 +129,8 @@ status_of(State state, const Offer& offer) {
     return {.state = state,
             .version = offer.version.empty() ? offer.tag : offer.version,
             .commit = offer.commit.substr(0, SHORT_COMMIT),
-            .why = ""};
+            .why = "",
+            .bytes = offer.bytes};
 }
 
 // A Status of `state` alone, or with why it failed.
@@ -198,9 +199,10 @@ stage(const Copy& copy, const Files& files, const Offer& offer, Follow follow, c
         tell(report, status_of(State::Ready, offer));
         return std::format("{} is already staged", describe(offer));
     }
-    tell(report, status_of(State::Downloading, offer));
     std::string why;
     std::error_code error;
+    fs::remove(files.part, error);
+    tell(report, status_of(State::Downloading, offer));
     if (!fetch(offer.url, DOWNLOAD_TYPE, files.part, &why)) {
         fs::remove(files.part, error);
         return std::format("cannot download {}: {}", offer.url, why);
@@ -518,6 +520,9 @@ parse_offer(const nlohmann::json& release, std::string_view suffix, std::string*
         offer.name = name;
         offer.url = url;
         offer.sha256 = digest.substr(std::string_view(DIGEST_PREFIX).size());
+        if (const auto size = asset.find("size"); size != asset.end() && size->is_number_unsigned()) {
+            offer.bytes = size->get<uintmax_t>();
+        }
         return offer;
     }
     *why = std::format("{} has no download named *{}", offer.tag, suffix);
@@ -785,8 +790,8 @@ curl_checks(const Copy& copy) {
 }
 
 Updater::Updater(Copy copy, MakeFetch make_fetch, Launch launch)
-    : copy_(std::move(copy)), make_fetch_(std::move(make_fetch)), launch_(std::move(launch)),
-      follow_(update::follow(copy_)) {
+    : copy_(std::move(copy)), part_(files_of(copy_).part), make_fetch_(std::move(make_fetch)),
+      launch_(std::move(launch)), follow_(update::follow(copy_)) {
     if (asks(copy_, follow_)) {
         status_ = staged(copy_, follow_).value_or(only(State::Idle));
     }
@@ -796,8 +801,23 @@ Updater::~Updater() { stop(); }
 
 Status
 Updater::status() const {
-    const std::scoped_lock hold(lock_);
-    return status_;
+    Status result;
+    {
+        const std::scoped_lock hold(lock_);
+        if (status_.state != State::Checking && status_.state != State::Downloading) {
+            return status_;
+        }
+        result = status_;
+        result.elapsed_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count();
+    }
+    if (result.state == State::Downloading && result.bytes > 0) {
+        std::error_code error;
+        const auto bytes = fs::file_size(part_, error);
+        if (!error && bytes <= result.bytes) {
+            result.fraction = static_cast<float>(bytes) / static_cast<float>(result.bytes);
+        }
+    }
+    return result;
 }
 
 Follow
@@ -809,6 +829,9 @@ Updater::follow() const {
 void
 Updater::set(const Status& status) {
     const std::scoped_lock hold(lock_);
+    if (status.state != status_.state) {
+        started_ = std::chrono::steady_clock::now();
+    }
     status_ = status;
 }
 

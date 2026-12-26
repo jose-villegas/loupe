@@ -12,6 +12,7 @@
 
 #include "checks.hpp"
 #include "imgui.h"
+#include "packages/render_build.hpp"
 #include "window/fonts.hpp"
 #include "window/spinner.hpp"
 
@@ -75,6 +76,37 @@ label_stays_put(const std::string& at) {
 }
 
 bool
+waits() {
+    using loupe::window::wait_notice;
+    constexpr double EARLY = 0.49;
+    constexpr double SHOWN = 0.5;
+    constexpr double LATER = 3.2;
+    bool ok = check(wait_notice("Open", EARLY).text.empty() && wait_notice("Open", EARLY, 0.5F).text.empty(),
+                    "brief waits show nothing");
+    const auto first = wait_notice("Open", SHOWN);
+    const auto next = wait_notice("Open", SHOWN + 0.1);
+    ok &= check(!first.fraction && first.text != next.text && first.text.ends_with("Open")
+                    && wait_notice("Open", LATER).text.ends_with("3 s"),
+                "unknown work moves without input and later shows seconds");
+    loupe::packages::BuildProgress steps;
+    steps.read("-- Configuring done");
+    steps.read("[1/0] invalid");
+    ok &= check(!steps.fraction(), "no fraction during configuration");
+    steps.read("[1/4] Compiling");
+    const auto quarter = wait_notice("Build", LATER, steps.fraction());
+    steps.read("[2/4] Compiling");
+    steps.read("warning: ignored");
+    ok &= check(quarter.fraction == 0.25F && quarter.text.find("25%") != std::string::npos && steps.fraction() == 0.5F,
+                "only completed Ninja steps advance the bar");
+    steps.read("[4/4] Linking");
+    ok &= check(steps.fraction() == 1.0F, "the last step completes the bar");
+    steps.reset();
+    return check(!steps.fraction() && wait_notice("Build", 0, steps.fraction()).text.empty(),
+                 "no indicator remains at idle")
+           && ok;
+}
+
+bool
 at_every_size() {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
@@ -109,6 +141,7 @@ at_every_size() {
 int
 main() {
     bool ok = frames_are_the_braille_spinner();
+    ok &= waits();
     ok &= at_every_size();
     std::fprintf(stderr, "%s: %s\n", TEST, ok ? "passed" : "FAILED");
     return ok ? 0 : 1;

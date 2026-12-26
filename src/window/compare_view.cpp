@@ -17,6 +17,7 @@
 #include "source/view_settings.hpp"
 #include "window/flow.hpp"
 #include "window/observer.hpp"
+#include "window/spinner.hpp"
 
 namespace loupe::window {
 
@@ -231,10 +232,11 @@ CompareAsk
 draw_compare_menu(bool comparing, std::optional<double> reading) {
     CompareAsk ask = CompareAsk::None;
     if (reading) {
-        const std::string wait = std::format("Reading the source... {:.0f} s", *reading);
-        flow(text_width(wait.c_str()));
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled("%s", wait.c_str());
+        const auto wait = wait_notice("Reading the source", *reading);
+        if (!wait.text.empty()) {
+            flow(text_width(wait.text.c_str()));
+            draw_wait_notice(wait);
+        }
         return ask;
     }
     flow(button_width(COMPARE));
@@ -284,7 +286,7 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
             || view.reference->waiting()) {
             draw_reference(view, frames, width, height);
         }
-        draw_sample_count(view);
+        trace_after_layout(view);
     }
     ImGui::SetCursorPos({right, at.y});
     caption(std::format("{}, {}", view.name,

@@ -31,10 +31,11 @@ Git, GCC and G++ (MinGW-w64 on Windows), CMake and Ninja on `PATH`. Only
 trust folders whose code you would run yourself.
 
 For a checkout that needs your trust, choose **Use for this project**, check
-the folder and choose **Trust this checkout**. Packages shows elapsed seconds
-while the renderer builds, or the reason it failed. **Cancel** stops the
-build without switching renderers. A scene waiting on the
-checkout offers **Open Packages**. See the [Console](Console.md) for build details.
+the folder and choose **Trust this checkout**. Packages shows a spinner during
+configuration, then a bar for the build steps Ninja reports. A waiting scene
+shows the same progress and offers **Open Packages**. **Cancel** in either
+place stops the build without switching renderers. Packages explains failures;
+see the [Console](Console.md) for details.
 The package cache keeps the
 result by checkout, commit and changes under `launcher` and `third_party`,
 including nested checkouts. A new build removes older, unused builds of

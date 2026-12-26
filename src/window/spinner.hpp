@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -19,7 +20,16 @@ constexpr int64_t SPINNER_FRAME_MS = 80;
 
 // The frame showing `ms` milliseconds into any clock, as its UTF-8 glyph.
 std::string spinner_frame(int64_t ms);
-// `text` after the frame showing now and a space.
-std::string spinning(std::string_view text);
+
+struct WaitNotice {
+    std::string text;
+    std::optional<float> fraction;
+};
+
+// An idle job (zero elapsed) and a brief wait draw nothing. Only measured
+// work gets a bar; the spinner uses the same elapsed clock as the label.
+WaitNotice wait_notice(std::string_view label, double elapsed_s, std::optional<float> fraction = {});
+// True if Cancel was pressed. A fixed width keeps a trace's camera stable.
+bool draw_wait_notice(const WaitNotice& notice, bool cancel = false, float width = 0);
 
 } // namespace loupe::window

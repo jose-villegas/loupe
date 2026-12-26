@@ -5,6 +5,7 @@
 
 #include "window/flow.hpp"
 #include "window/icons.hpp"
+#include "window/spinner.hpp"
 
 namespace loupe::window {
 namespace {
@@ -88,7 +89,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         editor.selected = id == 0 ? "" : sources.parts.at(id - 1).object;
         editor.path.key.reset();
     }
-    draw_sample_count(sources);
+    trace_after_layout(sources);
     if (std::exchange(scene.flight.frame_selected, false) && !editor.selected.empty()) {
         scene.frame_object = editor.selected;
     }
@@ -141,8 +142,10 @@ draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu
         scene.focused = ImGui::IsWindowFocused();
         if (scene.sources) {
             draw_placed(scene, *scene.sources, editor, frames);
+        } else if (scene.job.running()) {
+            draw_wait_notice(wait_notice("Reading the scene's sources", scene.job.elapsed_s()));
         } else {
-            hint(scene.job.running() ? "Reading the scene's sources..." : scene.why.c_str());
+            hint(scene.why.c_str());
         }
     }
     ImGui::End();

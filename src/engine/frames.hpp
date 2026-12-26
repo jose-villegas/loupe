@@ -62,7 +62,8 @@ class Frames {
     // opens it. `files_refused` is build_pack()'s (tools.hpp).
     static std::optional<BuiltPack> build(const packages::RendererTrust& trust, const std::filesystem::path& scene,
                                           const std::filesystem::path& checkout, std::string* why,
-                                          const std::stop_token& stop = {}, bool* files_refused = nullptr);
+                                          const std::stop_token& stop = {}, bool* files_refused = nullptr,
+                                          packages::BuildProgress* progress = nullptr);
     // The scene provider on `options`' scene, built by build().
     static std::unique_ptr<Frames> open(const Options& options, std::string* why);
     // The same on `built`, a pack already built for `options`' scene.

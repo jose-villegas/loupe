@@ -16,6 +16,24 @@
 namespace fs = std::filesystem;
 
 namespace loupe::packages {
+
+void
+BuildProgress::read(std::string_view line) {
+    if (!line.starts_with('[')) {
+        return;
+    }
+    const char* end = line.data() + line.size();
+    unsigned finished = 0, total = 0;
+    const auto left = std::from_chars(line.data() + 1, end, finished);
+    if (left.ec != std::errc{} || left.ptr == end || *left.ptr != '/') {
+        return;
+    }
+    const auto right = std::from_chars(left.ptr + 1, end, total);
+    if (right.ec == std::errc{} && right.ptr != end && *right.ptr == ']' && total && finished <= total) {
+        fraction_ = static_cast<float>(finished) / static_cast<float>(total);
+    }
+}
+
 namespace {
 
 constexpr char SOURCE[] = "launcher/tools/render";
@@ -108,7 +126,8 @@ build_error(const fs::path& file) {
 }
 
 bool
-compile(const fs::path& root, const fs::path& into, std::string* why, const std::stop_token& stop) {
+compile(const fs::path& root, const fs::path& into, std::string* why, const std::stop_token& stop,
+        BuildProgress* progress) {
     const auto cmake = path_programs("cmake");
     const auto gcc = path_programs("gcc");
     if (gcc.empty() || cmake.empty() || path_programs("ninja").empty() || path_programs("g++").empty()) {
@@ -123,7 +142,12 @@ compile(const fs::path& root, const fs::path& into, std::string* why, const std:
                         "-DCMAKE_C_COMPILER=" + utf8(gcc.front()), "-DCMAKE_CXX_COMPILER=g++"},
                        log, stop)
         || stop.stop_requested()
-        || !run_logged({tool, "--build", utf8(into), "--target", TARGET, "--parallel", "6"}, log, stop)) {
+        || !run_logged({tool, "--build", utf8(into), "--target", TARGET, "--parallel", "6"}, log, stop, nullptr,
+                       [progress](std::string_view line) {
+                           if (progress) {
+                               progress->read(line);
+                           }
+                       })) {
         *why = "could not build the autana renderer" + build_error(log) + "; see Console or use bundled";
         return false;
     }
@@ -216,7 +240,7 @@ renderer_error(const fs::path& checkout) {
 
 RendererPtr
 prepare_renderer(const RendererTrust& trust, const fs::path& checkout, const fs::path& cache, std::string* why,
-                 const std::stop_token& stop) {
+                 const std::stop_token& stop, BuildProgress* progress) {
     if (is_bundled(checkout) || checkout.empty()) {
         return bundled_renderer(why);
     }
@@ -247,7 +271,11 @@ prepare_renderer(const RendererTrust& trust, const fs::path& checkout, const fs:
         log::info(std::format("Opening the cached renderer of autana {} from {}", version, utf8(library)));
         return load_renderer(library, version, why);
     }
-    if (!compile(checkout, work, why, stop) || stop.stop_requested()) {
+    const bool built = compile(checkout, work, why, stop, progress);
+    if (progress) {
+        progress->reset();
+    }
+    if (!built || stop.stop_requested()) {
         return {};
     }
     if (revision.read(checkout) != key) {

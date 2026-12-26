@@ -1,6 +1,11 @@
 #include "window/spinner.hpp"
 
-#include <chrono>
+#include <algorithm>
+#include <format>
+#include <utility>
+
+#include "imgui.h"
+#include "window/flow.hpp"
 
 namespace loupe::window {
 
@@ -13,6 +18,10 @@ constexpr uint8_t SECOND = 0xA0;
 constexpr uint8_t CONTINUATION = 0x80;
 constexpr unsigned LOW_BITS = 6;
 constexpr uint8_t LOW_MASK = 0x3F;
+constexpr double SHOW_S = 0.5;
+constexpr double SHOW_SECONDS_S = 3;
+constexpr int MS_PER_SECOND = 1000;
+constexpr int PERCENT = 100;
 
 } // namespace
 
@@ -23,10 +32,44 @@ spinner_frame(int64_t ms) {
             static_cast<char>(CONTINUATION | (cell & LOW_MASK))};
 }
 
-std::string
-spinning(std::string_view text) {
-    const auto now = std::chrono::steady_clock::now().time_since_epoch();
-    return spinner_frame(std::chrono::duration_cast<std::chrono::milliseconds>(now).count()) + " " + std::string(text);
+WaitNotice
+wait_notice(std::string_view label, double elapsed_s, std::optional<float> fraction) {
+    if (elapsed_s < SHOW_S) {
+        return {};
+    }
+    const auto ms = static_cast<int64_t>(elapsed_s * MS_PER_SECOND);
+    auto text = fraction ? std::format("{}  {}%", label, static_cast<int>(*fraction * PERCENT))
+                         : std::format("{} {}", spinner_frame(ms), label);
+    if (elapsed_s >= SHOW_SECONDS_S) {
+        text += std::format("  {} s", ms / MS_PER_SECOND);
+    }
+    return {.text = std::move(text), .fraction = fraction};
+}
+
+bool
+draw_wait_notice(const WaitNotice& notice, bool cancel, float width) {
+    if (notice.text.empty()) {
+        return false;
+    }
+    if (notice.fraction) {
+        const float space =
+            ImGui::GetContentRegionAvail().x - (cancel ? button_width("Cancel") + ImGui::GetStyle().ItemSpacing.x : 0);
+        const float wanted = width > 0 ? width : text_width(notice.text.c_str()) + ImGui::GetFrameHeight();
+        const float size = std::min(wanted, std::max(space, ImGui::GetFrameHeight()));
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+        ImGui::ProgressBar(*notice.fraction, ImVec2(size, ImGui::GetFrameHeight()), notice.text.c_str());
+        ImGui::PopStyleColor();
+    } else {
+        if (cancel) {
+            ImGui::AlignTextToFramePadding();
+        }
+        ImGui::TextWrapped("%s", notice.text.c_str());
+    }
+    if (!cancel) {
+        return false;
+    }
+    flow(button_width("Cancel"));
+    return ImGui::Button("Cancel");
 }
 
 } // namespace loupe::window

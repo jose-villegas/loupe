@@ -9,6 +9,7 @@
 // <config>/loupe.log; nothing pops up.
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -54,6 +55,7 @@ bool set_follow(const Copy& copy, Follow follow);
 // build only), and the one download for this copy with its SHA-256.
 struct Offer {
     std::string tag, version, commit, name, url, sha256;
+    uintmax_t bytes = 0;
 };
 
 // The end of this copy's download's name: the setup for an installed copy,
@@ -89,6 +91,9 @@ enum class State : uint8_t {
 struct Status {
     State state = State::Off;
     std::string version, commit, why;
+    uintmax_t bytes = 0;
+    std::optional<float> fraction = {};
+    double elapsed_s = 0;
 };
 
 // Told each step of a check: Checking, Downloading, then where it ended.
@@ -155,10 +160,12 @@ class Updater {
     void stop();
 
     Copy copy_;
+    std::filesystem::path part_;
     MakeFetch make_fetch_;
     Launch launch_;
     mutable std::mutex lock_;
     Status status_;
+    std::chrono::steady_clock::time_point started_;
     Follow follow_ = Follow::Off;
     // Last: stopped and joined before the members it reads go.
     std::jthread thread_;

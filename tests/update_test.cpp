@@ -813,7 +813,9 @@ check_updater_off(const fs::path& out) {
 bool
 check_updater_states(const fs::path& out, const std::string& name, const fs::path& archive) {
     const fs::path config = out / "states";
-    write(config / "new.json", release_json("v9.9.9", name, loupe::update::sha256_file(archive)));
+    auto release = parsed(release_json("v9.9.9", name, loupe::update::sha256_file(archive)));
+    release["assets"][0]["size"] = fs::file_size(archive);
+    write(config / "new.json", release.dump());
     write(config / "old.json", release_json("v0.0.1", name, loupe::update::sha256_file(archive)));
     GatedGitHub github;
     github.answers = {{"/" + name, archive}, {"/releases/latest", config / "new.json"}};
@@ -831,9 +833,16 @@ check_updater_states(const fs::path& out, const std::string& name, const fs::pat
     ok &= check(eventually([&] { return github.arrived == 2; }) && updater.status().state == State::Downloading
                     && updater.status().version == "9.9.9",
                 "Check now meanwhile asks nothing more; the download is Downloading 9.9.9: " + said(updater.status()));
+    const auto part = config / "update" / loupe::folder_tag(config) / "download.part";
+    write(part, "one");
+    const auto first = updater.status().fraction;
+    write(part, "one more");
+    const auto next = updater.status().fraction;
+    ok &= check(first && next && *first > 0 && *first < *next && *next < 1, "download bytes advance the bar");
+    fs::remove(part);
     github.allowed = 2;
     ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready
-                    && updater.status().version == "9.9.9" && github.arrived == 2,
+                    && updater.status().version == "9.9.9" && github.arrived == 2 && !updater.status().fraction,
                 "the staged build is Ready 9.9.9: " + said(updater.status()));
 
     github.allowed = INT32_MAX;
