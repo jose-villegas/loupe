@@ -21,7 +21,7 @@ struct Observed {
     // Packages' rows (packages::row_line()) and its selected one, while it
     // is open, and what its last Refresh did.
     std::vector<std::string> packages;
-    std::string packages_selected, refreshed;
+    std::string packages_selected, packages_status, refreshed;
     // The checkout the open project's tools run from: its folder's name, or bundled; empty with no project.
     std::string project_checkout;
     // The folder the tools run from (tool_checkout()), with no project too.

@@ -11,9 +11,9 @@ it on that checkout.
 |---|---|
 | Package | `autana` |
 | Copy | `bundled`, the autana this Loupe is built against, or a checkout's folder |
-| Commit | `not trusted` until you trust the checkout; then its commit and date, with `clean`, `changes` or `not-git` |
+| Commit | `Needs trust` until you trust the checkout; `Building...` while Loupe prepares its renderer; then its commit and date, with `clean`, `changes` or `not-git` |
 | Formats | `match`, differences from what the loaded renderer reads, or an incompatible interface and which side to update |
-| Used by | the open and recent projects whose tools run from it |
+| Used by | open and recent projects that name this copy, even before you trust it |
 
 A click on a row selects it; Packages opens on the checkout a refusal named,
 else the open project's. Under the list, the selected copy's folder and its
@@ -30,8 +30,11 @@ The bundled renderer needs no compiler. To use a development checkout, put
 Git, GCC and G++ (MinGW-w64 on Windows), CMake and Ninja on `PATH`. Only
 trust folders whose code you would run yourself.
 
-On the first use of a revision, Loupe builds its renderer in the background.
-See the [Console](Console.md) for progress. The package cache keeps the
+For a checkout that needs your trust, choose **Use for this project**, check
+the folder and choose **Trust this checkout**. Packages shows elapsed seconds
+while the renderer builds, or the reason it failed. A scene waiting on the
+checkout offers **Open Packages**. See the [Console](Console.md) for build details.
+The package cache keeps the
 result by checkout, commit and changes under `launcher` and `third_party`,
 including nested checkouts. A new build removes older, unused builds of
 uncommitted changes. A failed build leaves the previous choice in place.

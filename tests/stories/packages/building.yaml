@@ -1,0 +1,19 @@
+# A project may name its checkout before it is trusted or ready to draw.
+- loupe.open: ${PROJECT}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.key: ctrl+shift+p
+- loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
+- loupe.click: "//Packages/###Use for this project"
+- loupe.click: "//Packages/Trust this checkout"
+- loupe.wait: {until: [{loupe.packages_status: ~, match: "Building renderer.*[1-9][0-9]* s"}], timeout_s: 30}
+- loupe.screenshot: {out: building.png, crop: Packages}
+- loupe.key: ctrl+shift+p
+- loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.refusal: ~, match: "Building the renderer.*Open Packages"}], timeout_s: 10}
+- loupe.screenshot: {out: waiting.png, crop: Viewport}
+- loupe.click: "//Viewport/###Open Packages"
+- loupe.wait: {until: [{loupe.packages_status: ~, match: "could not build the autana renderer"}], timeout_s: 60}
+- loupe.screenshot: {out: failed.png, crop: Packages}
+  check:
+  - {loupe.packages_status: ~, match: "broken renderer"}
+  - {loupe.refusal: ~, match: "could not build.*Open Packages"}

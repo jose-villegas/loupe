@@ -4,6 +4,8 @@
 # defines SCENE_ASSET_VERSION:
 #
 #   notice.yaml   a checkout one version older, whose build_pack.py fails if run
+#   trust.yaml    trust a project checkout at both storyboard scales
+#   building.yaml a scene asked for during a build that fails
 #   refresh.yaml  super/autana, a submodule at that older commit, whose
 #                 upstream has moved it to the pin's version and a
 #                 build_pack.py that runs the pin's: refused with a change
@@ -87,11 +89,14 @@ endfunction()
 
 # Runs RECIPE as the run NAME with the further arguments' --set NAME=VALUE.
 function(story recipe name)
-    if(NOT name STREQUAL "use_scene")
+    if(NOT name STREQUAL "use_scene" AND NOT name MATCHES "^trust")
         file(WRITE "${OUT}/${name}-run/config/trusted-renderers.txt"
              "${OUT}/older_autana\n${OUT}/current\n${OUT}/plain\n${OUT}/${name}/super/autana\n")
     endif()
     set(sets "")
+    if(name STREQUAL "trust_large")
+        list(APPEND sets --scale 1.5)
+    endif()
     foreach(set IN LISTS ARGN)
         list(APPEND sets --set "${set}")
     endforeach()
@@ -198,10 +203,21 @@ project(refresh_plain plain)
 story(refresh.yaml refresh_plain "PROJECT=${project}" "CHECKOUT=plain" "SUPER=plain" "SCENE=${SCENE}" "TREE=clean"
       "REFRESHED=^Refreshed plain: [0-9a-f]+ to [0-9a-f]+$" "SCREEN=scene" "FORMATS=match")
 
+# Leave time to open a scene and follow the notice back to Packages.
+checkout_files("${OUT}/broken" ${reads} pin)
+file(APPEND "${OUT}/broken/launcher/tools/render/CMakeLists.txt"
+     "execute_process(COMMAND \"${CMAKE_COMMAND}\" -E sleep 5)\nmessage(FATAL_ERROR \"broken renderer\")\n")
+git("${OUT}/broken" "init -q" "add ." "commit -q -m broken")
+project(building broken)
+story(building.yaml trust_broken "PROJECT=${project}" "SCENE=${SCENE}")
+
 # reopen.yaml on current, a checkout at the pin's version whose branch follows
 # no upstream: its scene opens, Refresh closes it, is refused, and opens it again.
 checkout_files("${OUT}/current" ${reads} pin)
 git("${OUT}/current" "init -q" "add ." "commit -q -m current")
+project(trust current)
+story(trust.yaml trust "PROJECT=${project}" "SCENE=${SCENE}")
+story(trust.yaml trust_large "PROJECT=${project}" "SCENE=${SCENE}")
 project(reopen current)
 story(reopen.yaml reopen "PROJECT=${project}" "CHECKOUT=current" "SCENE=${SCENE}")
 

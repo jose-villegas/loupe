@@ -5,6 +5,7 @@
 #include "imgui.h"
 #include "paths.hpp"
 #include "tools.hpp"
+#include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"
@@ -40,6 +41,29 @@ joined(const std::vector<std::string>& names) {
     return text;
 }
 
+// The listing can predate the decision to trust this folder.
+bool
+needs_trust(const Packages& panel, const packages::Copy& copy) {
+    return copy.tree == packages::Tree::Untrusted && copy.folder != panel.renderer_folder
+           && copy.folder != panel.failed;
+}
+
+std::string
+commit_text(const Packages& panel, const packages::Copy& copy) {
+    if (!copy.folder.empty() && copy.folder == panel.renderer_folder) {
+        if (panel.preparing.running()) {
+            return "Building...";
+        }
+        if (copy.tree == packages::Tree::Untrusted) {
+            return panel.renderer_version;
+        }
+    }
+    if (copy.tree == packages::Tree::Untrusted) {
+        return copy.folder == panel.failed ? "Failed" : "Needs trust";
+    }
+    return std::format("{} {} {}", copy.commit, copy.date, copy.folder.empty() ? "" : packages::name(copy.tree));
+}
+
 // One row of the table: `copy`, selected when its name is clicked.
 void
 draw_row(Packages& panel, size_t row) {
@@ -55,8 +79,7 @@ draw_row(Packages& panel, size_t row) {
     ImGui::TableNextColumn();
     ImGui::TextUnformatted(packages::checkout_label(copy.folder).c_str());
     ImGui::TableNextColumn();
-    ImGui::TextUnformatted(
-        std::format("{} {} {}", copy.commit, copy.date, copy.folder.empty() ? "" : packages::name(copy.tree)).c_str());
+    ImGui::TextUnformatted(commit_text(panel, copy).c_str());
     ImGui::TableNextColumn();
     if (copy.formats == packages::Formats::Match && copy.incompatible.empty()) {
         ImGui::TextUnformatted(formats_text(copy).c_str());
@@ -68,6 +91,22 @@ draw_row(Packages& panel, size_t row) {
     ImGui::TableNextColumn();
     ImGui::TextUnformatted(joined(copy.used_by).c_str());
     ImGui::PopID();
+}
+
+void
+draw_table(Packages& panel) {
+    if (ImGui::BeginTable("##packages", COLUMNS, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
+        ImGui::TableSetupColumn("Package");
+        ImGui::TableSetupColumn("Copy");
+        ImGui::TableSetupColumn("Commit");
+        ImGui::TableSetupColumn("Formats");
+        ImGui::TableSetupColumn("Used by");
+        ImGui::TableHeadersRow();
+        for (size_t row = 0; row < panel.copies.size(); ++row) {
+            draw_row(panel, row);
+        }
+        ImGui::EndTable();
+    }
 }
 
 // Under the table, the selected `copy`: where it is, its changes and formats,
@@ -104,7 +143,7 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
 void
 draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
     const UseOffer offer = use_offer(copy, project);
-    if (offer == UseOffer::InUse
+    if (offer == UseOffer::InUse && !needs_trust(panel, copy)
         && (copy.folder.empty()
             || (same_folder(copy.folder, tool_checkout()) && !same_folder(copy.folder, panel.failed)))) {
         ImGui::TextDisabled("This project's tools run from it");
@@ -114,6 +153,7 @@ draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::f
         ImGui::EndDisabled();
     }
     if (offers_bundled(copy, project)) {
+        flow(button_width("Use bundled for this project"));
         ImGui::BeginDisabled(panel.refreshing || panel.opening);
         panel.use_bundled = ImGui::Button("Use bundled for this project");
         ImGui::EndDisabled();
@@ -122,17 +162,32 @@ draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::f
 
 void
 draw_trust(Packages& panel) {
-    if (panel.confirm.empty() || panel.opening || panel.refreshing) {
-        return;
+    // Keep the decision in view even when the path spans many lines.
+    if (ImGui::BeginChild("##permission", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()))) {
+        ImGui::TextWrapped("Trust %s? Its build scripts and native renderer will run with your permissions, "
+                           "including after updates.",
+                           utf8(panel.confirm).c_str());
     }
-    ImGui::TextWrapped("Trust %s? Its build scripts and native renderer will run with your permissions, "
-                       "including after updates.",
-                       utf8(panel.confirm).c_str());
+    ImGui::EndChild();
     panel.confirmed = ImGui::Button("Trust this checkout");
-    ImGui::SameLine();
+    flow(button_width("Cancel"));
     if (ImGui::Button("Cancel")) {
         panel.confirm.clear();
     }
+}
+
+std::string
+renderer_notice(const Packages& panel) {
+    if (panel.preparing.running()) {
+        return std::format("Building renderer... {:.0f} s (see Console)", panel.preparing.elapsed_s());
+    }
+    if (!panel.failed.empty()) {
+        return packages::checkout_label(panel.failed) + ": " + panel.failure;
+    }
+    if (panel.selected && *panel.selected < panel.copies.size() && needs_trust(panel, panel.copies[*panel.selected])) {
+        return "Needs your trust before it can draw";
+    }
+    return {};
 }
 
 } // namespace
@@ -186,32 +241,31 @@ draw_packages(Packages& panel, const std::optional<std::filesystem::path>& proje
     panel.use = false;
     panel.use_bundled = false;
     panel.confirmed = false;
+    panel.status.clear();
+    if (!panel.confirm.empty() && !panel.opening && !panel.refreshing) {
+        draw_trust(panel);
+        return;
+    }
+    panel.status = renderer_notice(panel);
+    if (!panel.status.empty()) {
+        ImGui::TextWrapped("%s", panel.status.c_str());
+    }
     const bool running = panel.job.running();
     if (running && !panel.refreshing && panel.copies.empty()) {
         ImGui::TextUnformatted("Listing...");
     }
-    if (ImGui::BeginTable("##packages", COLUMNS, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
-        ImGui::TableSetupColumn("Package");
-        ImGui::TableSetupColumn("Copy");
-        ImGui::TableSetupColumn("Commit");
-        ImGui::TableSetupColumn("Formats");
-        ImGui::TableSetupColumn("Used by");
-        ImGui::TableHeadersRow();
-        for (size_t row = 0; row < panel.copies.size(); ++row) {
-            draw_row(panel, row);
-        }
-        ImGui::EndTable();
-    }
+    draw_table(panel);
     if (panel.selected && *panel.selected < panel.copies.size()) {
-        draw_selected(panel, panel.copies[*panel.selected], running || panel.opening);
-        draw_use(panel, panel.copies[*panel.selected], project);
+        const auto& copy = panel.copies[*panel.selected];
+        if (!copy.folder.empty()) {
+            draw_use(panel, copy, project);
+        }
+        draw_selected(panel, copy, running || panel.opening);
+        if (copy.folder.empty()) {
+            draw_use(panel, copy, project);
+        }
     }
-    draw_trust(panel);
-    if (panel.preparing.running()) {
-        ImGui::Text("Preparing renderer... %.0f s (see Console)", panel.preparing.elapsed_s());
-    } else if (!panel.failed.empty()) {
-        ImGui::TextWrapped("%s: %s", utf8(panel.failed).c_str(), panel.failure.c_str());
-    } else if (running && panel.refreshing) {
+    if (running && panel.refreshing) {
         ImGui::TextUnformatted("Refreshing...");
     } else if (!panel.refreshed.empty()) {
         ImGui::TextWrapped("%s", panel.refreshed.c_str());

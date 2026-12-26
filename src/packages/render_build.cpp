@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <fstream>
 #include <string_view>
 #include <system_error>
 
@@ -89,6 +90,25 @@ Revision::read(const fs::path& root, bool nested) const {
     return tag.empty() ? "" : commit + "-" + tag;
 }
 
+// CMake puts the reason on the line after its error location. A compiler
+// usually gives both on one line. The Console keeps the rest of the output.
+std::string
+build_error(const fs::path& file) {
+    std::ifstream in(file);
+    bool after_location = false;
+    for (std::string line; std::getline(in, line);) {
+        const auto first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos) {
+            continue;
+        }
+        if (after_location || log::level_of(line, log::Level::Info) == log::Level::Error) {
+            return ": " + line.substr(first);
+        }
+        after_location = line.starts_with("CMake Error");
+    }
+    return {};
+}
+
 bool
 compile(const fs::path& root, const fs::path& into, std::string* why, const std::stop_token& stop) {
     const auto cmake = path_programs("cmake");
@@ -106,7 +126,7 @@ compile(const fs::path& root, const fs::path& into, std::string* why, const std:
                        log, stop)
         || stop.stop_requested()
         || !run_logged({tool, "--build", utf8(into), "--target", TARGET, "--parallel", "6"}, log, stop)) {
-        *why = "could not build the autana renderer; see Console or use bundled";
+        *why = "could not build the autana renderer" + build_error(log) + "; see Console or use bundled";
         return false;
     }
     return true;
