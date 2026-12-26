@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <regex>
 #include <string_view>
 #include <system_error>
 
@@ -24,26 +25,17 @@ constexpr char TRUSTED[] = "trusted-renderers.txt";
 constexpr char COMPILER[] = "no compiler toolchain found for autana: put GCC (MinGW-w64 on Windows), G++, "
                             "CMake and Ninja on PATH, or use bundled";
 
-// Include staged, unstaged, deleted and untracked files. Status alone cannot
-// distinguish successive edits of the same file.
+// Status alone cannot distinguish successive edits of the same file.
 std::string
-revision(const fs::path& root, const fs::path& log, std::string* why, const std::stop_token& stop) {
-    const auto commit = git_in(root, {"rev-parse", "HEAD"}, log, why, stop);
-    if (!commit || commit->empty() || commit->find_first_not_of("0123456789abcdef") != std::string::npos) {
-        return {};
-    }
-    const auto changes = git_in(root, {"status", "--porcelain=v1", "--no-renames", "-z", "-uall"}, log, why, stop);
-    if (!changes) {
-        return {};
-    }
-    std::string inputs = *changes;
-    for (size_t start = 0; start < changes->size();) {
-        const auto end = changes->find('\0', start);
+fingerprint(const fs::path& root, const std::string& changes, std::string* why, const std::stop_token& stop) {
+    std::string inputs = changes;
+    for (size_t start = 0; start < changes.size();) {
+        const auto end = changes.find('\0', start);
         if (end == std::string::npos || end <= start + 3) {
             *why = "cannot read git status for " + utf8(root);
             return {};
         }
-        const auto file = root / from_utf8(changes->substr(start + 3, end - start - 3));
+        const auto file = root / from_utf8(changes.substr(start + 3, end - start - 3));
         std::error_code error;
         if (fs::exists(file, error)) {
             const auto digest = update::sha256_file(file, stop);
@@ -58,7 +50,25 @@ revision(const fs::path& root, const fs::path& log, std::string* why, const std:
         }
         start = end + 1;
     }
-    return *commit + (inputs.empty() ? "" : "-" + path_tag(inputs));
+    return path_tag(inputs);
+}
+
+std::string
+revision(const fs::path& root, const fs::path& log, std::string* why, const std::stop_token& stop) {
+    auto commit = git_in(root, {"rev-parse", "HEAD"}, log, why, stop).value_or("");
+    if (commit.empty() || commit.find_first_not_of("0123456789abcdef") != std::string::npos) {
+        *why = path_programs("gcc").empty() ? COMPILER : "cannot identify the autana revision: " + *why;
+        return {};
+    }
+    const auto changes = git_in(root, {"status", "--porcelain=v1", "--no-renames", "-z", "-uall"}, log, why, stop);
+    if (!changes) {
+        return {};
+    }
+    if (changes->empty()) {
+        return commit;
+    }
+    const auto tag = fingerprint(root, *changes, why, stop);
+    return tag.empty() ? "" : commit + "-" + tag;
 }
 
 bool
@@ -85,10 +95,28 @@ compile(const fs::path& root, const fs::path& into, std::string* why, const std:
     return true;
 }
 
+bool
+publish(const fs::path& work, const fs::path& library, std::string* why) {
+    std::error_code error;
+    const auto folder = library.parent_path();
+    fs::create_directories(folder, error);
+    const auto temporary = folder / work.filename();
+    if (fs::copy_file(work / RENDER_FILE, temporary, error) && rename_retried(temporary, library, error)) {
+        return true;
+    }
+    const auto message = error.message();
+    fs::remove(temporary, error);
+    if (fs::is_regular_file(library, error)) {
+        return true;
+    }
+    *why = "cannot cache " + utf8(library) + ": " + message;
+    return false;
+}
+
 } // namespace
 
 bool
-trusted(const fs::path& checkout, const fs::path& config) {
+RendererTrust::contains(const fs::path& checkout) const {
     if (is_bundled(checkout)) {
         return true;
     }
@@ -98,16 +126,17 @@ trusted(const fs::path& checkout, const fs::path& config) {
         return false;
     }
     const auto paths = read_lines(config / TRUSTED);
-    return std::ranges::find(paths, utf8(path)) != paths.end();
+    return std::ranges::find(paths, path, from_utf8) != paths.end();
 }
 
 bool
-trust(const fs::path& checkout, const fs::path& config) {
+RendererTrust::add(const fs::path& checkout) const {
     std::error_code error;
     const auto path = utf8(fs::canonical(checkout, error));
     if (error || config.empty() || path.find_first_of("\r\n") != std::string::npos) {
         return false;
     }
+    fs::create_directories(config, error);
     auto paths = read_lines(config / TRUSTED);
     paths.push_back(path);
     return write_lines(config / TRUSTED, paths);
@@ -116,12 +145,18 @@ trust(const fs::path& checkout, const fs::path& config) {
 std::string
 renderer_error(const fs::path& checkout) {
     constexpr std::string_view DEFINE = "#define AUTANA_RENDER_INTERFACE ";
+    static const std::regex LIBRARY(R"(\badd_(library|custom_target)\s*\(\s*autana_render\b)");
     for (const auto& line : read_lines(checkout / SOURCE / "render_library.h")) {
         if (line.starts_with(DEFINE)) {
             unsigned number = 0;
             const auto parsed = std::from_chars(line.data() + DEFINE.size(), line.data() + line.size(), number);
             if (parsed.ec == std::errc{}) {
-                return interface_error(number);
+                auto problem = interface_error(number);
+                if (!problem.empty()) {
+                    return problem;
+                }
+                const auto cmake = read_text(checkout / SOURCE / "CMakeLists.txt");
+                return std::regex_search(cmake, LIBRARY) ? std::string{} : interface_error(0);
             }
         }
     }
@@ -146,9 +181,6 @@ prepare_renderer(const fs::path& checkout, const fs::path& cache, std::string* w
     const fs::path log = work / "revision.log";
     const std::string key = revision(checkout, log, why, stop);
     if (key.empty()) {
-        if (path_programs("gcc").empty()) {
-            *why = COMPILER;
-        }
         return {};
     }
     const fs::path folder = cache / "renderers" / folder_tag(checkout) / key;
@@ -162,15 +194,8 @@ prepare_renderer(const fs::path& checkout, const fs::path& cache, std::string* w
             *why = "autana changed during the renderer build; try again";
             return {};
         }
-        fs::create_directories(folder, error);
-        const auto temporary = folder / work.filename();
-        if (!fs::copy_file(work / RENDER_FILE, temporary, error) || !rename_retried(temporary, library, error)) {
-            const auto message = error.message();
-            fs::remove(temporary, error);
-            if (!fs::is_regular_file(library, error)) {
-                *why = "cannot cache " + utf8(library) + ": " + message;
-                return {};
-            }
+        if (!publish(work, library, why)) {
+            return {};
         }
     }
     const auto version = key.substr(0, 9) + (key.find('-') != std::string::npos ? " (changes)" : "");

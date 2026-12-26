@@ -24,6 +24,10 @@
 - name: Use with unsaved changes, which keep the scene open as it was
   loupe.click: "//Packages/###Use for this project"
   check:
+  - {loupe.project_checkout: ~, eq: bundled}
+- loupe.click: "//Packages/Trust this checkout"
+- loupe.wait: {until: [{loupe.project_checkout: ~, eq: "${OTHER}"}], timeout_s: 120}
+  check:
   - {loupe.project_checkout: ~, eq: "${OTHER}"}
   - {loupe.scene_opens: ~, eq: 1}
   - {loupe.unsaved: ~, eq: true}

@@ -33,6 +33,7 @@ struct Copy {
     std::filesystem::path folder; // empty: the copy bundled with Loupe
     std::string commit, date;     // empty when git cannot say
     std::vector<FormatDiff> diffs;
+    std::string incompatible;
     Formats formats = Formats::Match;
     Tree tree = Tree::NotGit;
     std::vector<std::string> dirty; // the first files that differ
@@ -52,7 +53,7 @@ struct Use {
 // name once, with every project that uses it. Git's logs go in `scratch`; a
 // request on `stop` ends git, and the rows it had not read say nothing of it.
 std::vector<Copy> list(const std::vector<Use>& uses, const std::filesystem::path& scratch,
-                       const std::stop_token& stop = {});
+                       const std::stop_token& stop = {}, const FormatVersions& reader = {});
 // The folder `copy`'s tools run from: its own, or bundled_folder() for the bundled copy.
 std::filesystem::path checkout(const Copy& copy);
 // A checkout as the panel names it: "bundled" for an empty `folder` or

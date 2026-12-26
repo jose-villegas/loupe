@@ -6,6 +6,7 @@
 #include "scratch.hpp"
 
 #include <cstdio>
+#include <fstream>
 #include <vector>
 
 namespace {
@@ -34,24 +35,35 @@ checkout(const std::filesystem::path& root, const std::filesystem::path& scene, 
     return again && again->step(again->dt_ms()) && again->close();
 }
 
-} // namespace
+bool
+missing_target() {
+    const loupe::Scratch root;
+    const auto source = root.path() / "launcher/tools/render";
+    std::error_code error;
+    if (root.path().empty() || !std::filesystem::create_directories(source, error)) {
+        return false;
+    }
+    std::ofstream(source / "CMakeLists.txt") << "project(autana_render_host LANGUAGES C)\n";
+    std::ofstream(source / "render_library.h") << "#define AUTANA_RENDER_INTERFACE 1\n";
+    return loupe::packages::renderer_error(root.path()).find("update autana") != std::string::npos;
+}
+
+bool
+no_compiler(const std::filesystem::path& checkout, const std::filesystem::path& cache) {
+    std::string why;
+    const loupe::Scratch settings;
+    const loupe::packages::RendererTrust trust{.config = settings.path()};
+    if (trust.contains(checkout) || !trust.add(checkout) || !trust.contains(checkout)
+        || loupe::packages::RendererTrust{.config = cache}.contains(checkout)
+        || loupe::packages::prepare_renderer(checkout, cache, &why, {})) {
+        return false;
+    }
+    std::fprintf(stderr, "%s\n", why.c_str());
+    return why.find("no compiler") != std::string::npos;
+}
 
 int
-main(int argc, char** argv) {
-    if (argc >= 4) {
-        return checkout(argv[1], argv[2], argv[3], argc == 5 ? argv[4] : argv[2]) ? 0 : 1;
-    }
-    if (argc == 3) {
-        std::string why;
-        const loupe::Scratch settings;
-        if (loupe::packages::trusted(argv[1], settings.path()) || !loupe::packages::trust(argv[1], settings.path())
-            || !loupe::packages::trusted(argv[1], settings.path()) || loupe::packages::trusted(argv[1], argv[2])
-            || loupe::packages::prepare_renderer(argv[1], argv[2], &why, {})) {
-            return 1;
-        }
-        std::fprintf(stderr, "%s\n", why.c_str());
-        return why.find("no compiler") != std::string::npos ? 0 : 1;
-    }
+check_table() {
     std::string why;
     const auto bundled = loupe::bundled_renderer(&why);
     if (!bundled) {
@@ -69,6 +81,23 @@ main(int argc, char** argv) {
         return 1;
     }
     --table.interface_number;
+    --table.table_bytes;
+    if (!refused("layout")) {
+        return 1;
+    }
+    ++table.table_bytes;
+    table.scene_provider = nullptr;
+    if (!refused("incomplete")) {
+        return 1;
+    }
+    table = loupe::engine();
+    const render_format_t unnamed{};
+    table.formats = &unnamed;
+    table.format_count = 1;
+    if (!refused("formats")) {
+        return 1;
+    }
+    table = loupe::engine();
     std::vector<size_t> layout(std::begin(render_layout), std::end(render_layout));
     table.layout = layout.data();
     ++layout.front();
@@ -78,4 +107,17 @@ main(int argc, char** argv) {
     --layout.front();
     ++layout.back();
     return refused("layout") ? 0 : 1;
+}
+
+} // namespace
+
+int
+main(int argc, char** argv) {
+    if (argc >= 4) {
+        return checkout(argv[1], argv[2], argv[3], argc == 5 ? argv[4] : argv[2]) ? 0 : 1;
+    }
+    if (argc == 3) {
+        return no_compiler(argv[1], argv[2]) ? 0 : 1;
+    }
+    return missing_target() ? check_table() : 1;
 }

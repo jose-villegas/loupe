@@ -35,7 +35,7 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 |---|---|
 | `name` | the project's name, shown above its files |
 | `roots` | one or more folders of assets, relative to the file; a root may sit outside the file's folder |
-| `autana` | optional: the autana checkout whose tools (`build_pack.py`, `scene_edit.py`, `bake.py`) the project runs, relative to the file. Left out, the autana bundled with Loupe ([Packages](windows/Packages.md)), even for a project inside another checkout. A checkout whose pack formats differ from this Loupe's is refused ([Open a scene](../editor/Open-a-Scene.md#a-checkout-of-another-autana)) |
+| `autana` | optional: the checkout whose tools and renderer the project runs, relative to the file. Left out, Loupe uses bundled autana, even inside another checkout. [Packages](windows/Packages.md) asks you to trust a checkout before running it. |
 
 Any other key is refused, and the message names it, as is a root or a checkout
 that is no folder.

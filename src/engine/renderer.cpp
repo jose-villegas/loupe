@@ -1,7 +1,6 @@
 #include "engine/renderer.hpp"
 
 #include <algorithm>
-#include <bit>
 #include <format>
 #include <mutex>
 #include <span>
@@ -31,6 +30,7 @@ namespace {
 
 constexpr unsigned FIRST_INTERFACE = 1;
 constexpr unsigned LAST_INTERFACE = 1;
+constexpr size_t MAX_FORMATS = 4096;
 constexpr char INCOMPATIBLE[] = "autana is not compatible with this Loupe version";
 thread_local RendererPtr active;
 
@@ -54,12 +54,15 @@ incompatibility(const render_library_t& table) {
         || !std::ranges::equal(render_layout, std::span(table.layout, table.layout_count))) {
         return std::format("{} (different struct layout): update autana or Loupe", INCOMPATIBLE);
     }
-#define CHECK_SLOT(name)                                                                                               \
-    if (table.name == nullptr)                                                                                         \
-        return std::format("{}: missing {}", INCOMPATIBLE, #name);
-    RENDER_EXPORTS(CHECK_SLOT)
+#define CHECK_SLOT(name) table.name != nullptr,
+    const bool present[] = {RENDER_EXPORTS(CHECK_SLOT)};
 #undef CHECK_SLOT
-    if (table.formats == nullptr || table.format_count == 0) {
+    if (std::ranges::find(present, false) != std::end(present)) {
+        return std::format("{}: incomplete renderer table", INCOMPATIBLE);
+    }
+    if (table.formats == nullptr || table.format_count == 0 || table.format_count > MAX_FORMATS
+        || std::ranges::any_of(std::span(table.formats, table.format_count),
+                               [](const render_format_t& row) { return row.name == nullptr; })) {
         return std::format("{}: missing pack formats", INCOMPATIBLE);
     }
     return {};
@@ -78,7 +81,7 @@ load_renderer(const std::filesystem::path& file, std::string version, std::strin
         return {};
     }
     result->module = std::shared_ptr<void>(handle, FreeLibrary);
-    const auto symbol = GetProcAddress(handle, ENTRY);
+    const auto symbol = reinterpret_cast<void (*)()>(GetProcAddress(handle, ENTRY));
 #else
     void* handle = dlopen(file.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (handle == nullptr) {
@@ -88,7 +91,7 @@ load_renderer(const std::filesystem::path& file, std::string version, std::strin
     result->module = std::shared_ptr<void>(handle, [](void* module) { dlclose(module); });
     const auto symbol = dlsym(handle, ENTRY);
 #endif
-    const auto entry = std::bit_cast<decltype(&autana_render_library)>(symbol);
+    const auto entry = reinterpret_cast<decltype(&autana_render_library)>(symbol);
     result->table = entry ? entry() : nullptr;
     *why = result->table ? incompatibility(*result->table) : interface_error(0);
     return why->empty() ? result : nullptr;

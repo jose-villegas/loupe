@@ -458,13 +458,13 @@ endif()
 if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     add_test(NAME stale_checkout
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"
-                     "-DGIT=${GIT_EXECUTABLE}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/stale_checkout"
+                     "-DGIT=${GIT_EXECUTABLE}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/stale_checkout" "-DRENDERER=$<TARGET_FILE:autana_render>"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/checkout/run.cmake")
     set_tests_properties(stale_checkout PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
     # Window > Packages: the refusal's Open Packages, and Refresh moving a superproject.
     add_test(NAME packages
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"
-                     "-DGIT=${GIT_EXECUTABLE}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/packages"
+                     "-DGIT=${GIT_EXECUTABLE}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/packages" "-DRENDERER=$<TARGET_FILE:autana_render>"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/packages/run.cmake")
     set_tests_properties(packages PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()

@@ -16,6 +16,22 @@ flowchart LR
 The [architecture explorer](https://jose-villegas.github.io/loupe/) draws every module
 and include from the sources, rebuilt on each push to `main`.
 
+## A project's renderer
+
+The diagram shows the bundled provider. Both it and the stream provider live
+in `autana_render.dll` or `autana_render.so`, not in Loupe. The package
+archive carries the binary beside its Python tools.
+
+`src/packages/render_build.cpp` builds a trusted checkout's own target.
+`src/engine/renderer.cpp` checks the exported C table's interface, sizes
+and field offsets before any call. Its format rows travel with the reader.
+`src/engine/autana.hpp` is the only engine include.
+
+The worker passes a library handle with the built pack. Only the drawing
+thread switches dispatch, between runs. Checkpoints, tunables, the frame
+watch and its allocator wrapping belong to the module. Closing the scene
+finishes the watch before the last handle can unload the library.
+
 ## A source mesh
 
 `read_source()` in `src/source/source_mesh.hpp` reads a `.fbx`, `.obj`, `.glb` or

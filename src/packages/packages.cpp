@@ -5,6 +5,7 @@
 #include <optional>
 #include <system_error>
 
+#include "packages/render_build.hpp"
 #include "paths.hpp"
 
 namespace fs = std::filesystem;
@@ -51,13 +52,15 @@ changed_files(const fs::path& repo, const fs::path& log, std::string* why, const
 }
 
 Copy
-checkout_copy(const fs::path& folder, const fs::path& scratch, const std::stop_token& stop) {
+checkout_copy(const fs::path& folder, const fs::path& scratch, const std::stop_token& stop,
+              const FormatVersions& reader) {
     Copy copy;
     copy.package = AUTANA;
     copy.folder = folder;
     std::error_code error;
     copy.builds = fs::exists(folder / "launcher" / "tools" / "r3d" / "build_pack.py", error);
-    copy.diffs = format_diffs(folder);
+    copy.incompatible = renderer_error(folder);
+    copy.diffs = format_diffs(folder, reader);
     copy.formats = formats_of(copy.diffs);
     if (!fs::exists(folder / ".git", error)) {
         return copy;
@@ -109,7 +112,7 @@ name(Tree tree) {
 }
 
 std::vector<Copy>
-list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_token& stop) {
+list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_token& stop, const FormatVersions& reader) {
     std::error_code error;
     fs::create_directories(scratch, error);
     std::vector<Copy> copies;
@@ -117,6 +120,14 @@ list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_toke
     bundled.package = AUTANA;
     bundled.commit = packages::bundled().commit;
     bundled.builds = true;
+    const auto pin = read_formats();
+    const auto& loaded = reader.empty() ? pin : reader;
+    for (const auto& [name, version] : pin) {
+        if (const auto at = loaded.find(name); at != loaded.end() && at->second != version) {
+            bundled.diffs.push_back({.name = name, .writes = version, .reads = at->second});
+        }
+    }
+    bundled.formats = formats_of(bundled.diffs);
     for (const Use& use : uses) {
         if (use.checkout.empty()) {
             copies.front().used_by.push_back(use.project);
@@ -125,7 +136,7 @@ list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_toke
         const fs::path folder = fs::weakly_canonical(use.checkout, error);
         auto same = std::ranges::find_if(copies, [&](const Copy& copy) { return copy.folder == folder; });
         if (same == copies.end()) {
-            copies.push_back(checkout_copy(folder, scratch, stop));
+            copies.push_back(checkout_copy(folder, scratch, stop, loaded));
             same = copies.end() - 1;
         }
         same->used_by.push_back(use.project);

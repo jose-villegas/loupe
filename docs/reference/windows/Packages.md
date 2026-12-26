@@ -1,6 +1,6 @@
 # Packages
 
-The copies of autana whose tools Loupe runs, and Refresh to bring one up to
+The copies of autana whose tools and renderer Loupe runs, and Refresh to bring one up to
 date. **Window > Packages** or Ctrl+Shift+P shows and hides it. A scene
 refused for its checkout's pack formats offers **Open Packages**, which opens
 it on that checkout.
@@ -12,7 +12,7 @@ it on that checkout.
 | Package | `autana` |
 | Copy | `bundled`, the autana this Loupe is built against, or a checkout's folder |
 | Commit | its commit and date, then `clean`, `changes` or `not git` |
-| Formats | `match`, or each pack format it writes at another version than this Loupe reads |
+| Formats | `match`, differences from what the loaded renderer reads, or an incompatible interface and which side to update |
 | Used by | the open and recent projects whose tools run from it |
 
 A click on a row selects it; Packages opens on the checkout a refusal named,
@@ -22,8 +22,23 @@ changed files:
 | Control | Does |
 |---|---|
 | Refresh | brings the selected checkout up to its upstream, as below; the bundled autana has none |
-| Use for this project | on a checkout's row: runs the open project's tools from it and writes it to `loupe.project.toml`, one undo step (an untitled project keeps it in memory); the open scene opens again over it unless it has unsaved changes |
+| Use for this project | prepares the checkout's renderer, then switches the tools and writes the choice to `loupe.project.toml`, one undo step (an untitled project keeps it in memory); the scene opens again unless it has unsaved changes |
+| Trust this checkout | lets this folder's build scripts run and its native code load into Loupe, including after updates; saved in your settings (`trusted-renderers.txt`), never in the project |
 | Use bundled for this project | on the row of the checkout the open project uses: removes `autana` from its `loupe.project.toml`, one undo step, so its tools are the bundled autana's again, and the scene opens again |
+
+The bundled renderer needs no compiler. To use a development checkout, put
+Git, GCC and G++ (MinGW-w64 on Windows), CMake and Ninja on `PATH`. Only
+trust folders whose code you would run yourself.
+
+On the first use of a revision, Loupe builds its renderer in the background.
+See the [Console](Console.md) for progress. The package cache keeps the
+result by checkout, commit and changed contents. A failed build leaves the
+previous choice in place.
+
+“Not compatible with this Loupe version” means the checkout lacks the host
+library, its interface is outside Loupe's range, or the two disagree on a
+shared type. Update the side named in the row. A pack can still need another
+autana even when the version numbers match.
 
 ```mermaid
 flowchart LR

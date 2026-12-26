@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "engine/renderer.hpp"
 #include "packages/packages.hpp"
 #include "window/background_job.hpp"
 
@@ -28,11 +29,23 @@ struct Listed {
     std::filesystem::path folder; // the checkout Refresh was pressed on
 };
 
+struct Prepared {
+    std::filesystem::path folder;
+    std::string why;
+    RendererPtr renderer;
+};
+
 struct Packages {
     bool open = false;
     std::vector<packages::Copy> copies;
-    bool listed = false;            // the rows are listed, or being listed; false asks for a listing
-    BackgroundJob<Listed> job;      // a listing or a Refresh, off the window's thread
+    bool listed = false;       // the rows are listed, or being listed; false asks for a listing
+    BackgroundJob<Listed> job; // a listing or a Refresh, off the window's thread
+    BackgroundJob<Prepared> preparing;
+    FormatVersions reader;
+    std::filesystem::path confirm;
+    std::filesystem::path failed;
+    std::string failure;
+    bool confirmed = false;
     bool refreshing = false;        // `job` is a Refresh
     bool opening = false;           // a scene's pack builds on the tools Refresh and Use would change
     std::string refreshed;          // what the last Refresh did, or why it did not

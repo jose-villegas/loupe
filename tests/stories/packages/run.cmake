@@ -30,6 +30,7 @@
 #   cmake -DSTORYBOARD=... -DAUTANA=third_party/autana -DGIT=git -DOUT=... -P tests/stories/packages/run.cmake
 cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/../../offscreen.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../renderer.cmake")
 
 set(SCENE water/water.scene.toml)
 
@@ -66,6 +67,7 @@ endfunction()
 # Writes into the folder DIR AUTANA's scene header at VERSION and a
 # build_pack.py: one that fails (fail) or runs the pin's (pin).
 function(checkout_files dir version build)
+    renderer("${dir}")
     string(REGEX REPLACE "(#define[ \t]+SCENE_ASSET_VERSION[ \t]+)[0-9]+" "\\1${version}" text "${scene_text}")
     file(WRITE "${dir}/${scene_header}" "${text}")
     if(build STREQUAL "fail")
@@ -85,6 +87,10 @@ endfunction()
 
 # Runs RECIPE as the run NAME with the further arguments' --set NAME=VALUE.
 function(story recipe name)
+    if(NOT name STREQUAL "use_scene")
+        file(WRITE "${OUT}/${name}-run/config/trusted-renderers.txt"
+             "${OUT}/older_autana\n${OUT}/current\n${OUT}/plain\n${OUT}/${name}/super/autana\n")
+    endif()
     set(sets "")
     foreach(set IN LISTS ARGN)
         list(APPEND sets --set "${set}")

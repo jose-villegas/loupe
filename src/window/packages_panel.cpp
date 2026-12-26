@@ -18,6 +18,9 @@ constexpr int COLUMNS = 5;
 
 std::string
 formats_text(const packages::Copy& copy) {
+    if (!copy.incompatible.empty()) {
+        return copy.incompatible;
+    }
     if (copy.formats == packages::Formats::Match) {
         return std::string(packages::name(copy.formats));
     }
@@ -47,6 +50,7 @@ draw_row(Packages& panel, size_t row) {
     // manual: data, the package's name, which selects its row
     if (ImGui::Selectable(copy.package.c_str(), panel.selected == row, ImGuiSelectableFlags_SpanAllColumns)) {
         panel.selected = row;
+        panel.confirm.clear();
     }
     ImGui::TableNextColumn();
     ImGui::TextUnformatted(packages::checkout_label(copy.folder).c_str());
@@ -54,10 +58,15 @@ draw_row(Packages& panel, size_t row) {
     ImGui::TextUnformatted(
         std::format("{} {} {}", copy.commit, copy.date, copy.folder.empty() ? "" : packages::name(copy.tree)).c_str());
     ImGui::TableNextColumn();
-    if (copy.formats == packages::Formats::Match) {
+    if (!panel.failed.empty() && same_folder(copy.folder, panel.failed)
+        && panel.failure.find("not compatible with this Loupe version") != std::string::npos) {
+        ImGui::TextWrapped("%s", panel.failure.c_str());
+    } else if (copy.formats == packages::Formats::Match && copy.incompatible.empty()) {
         ImGui::TextUnformatted(formats_text(copy).c_str());
     } else {
-        ImGui::TextColored(ERROR_COLOUR, "%s", formats_text(copy).c_str());
+        ImGui::PushStyleColor(ImGuiCol_Text, ERROR_COLOUR);
+        ImGui::TextWrapped("%s", formats_text(copy).c_str());
+        ImGui::PopStyleColor();
     }
     ImGui::TableNextColumn();
     ImGui::TextUnformatted(joined(copy.used_by).c_str());
@@ -79,8 +88,10 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
     if (!copy.dirty.empty()) {
         ImGui::TextWrapped("Changes: %s", joined(copy.dirty).c_str());
     }
-    if (copy.formats != packages::Formats::Match) {
-        ImGui::TextColored(ERROR_COLOUR, "Writes packs this Loupe does not read:\n%s", formats_text(copy).c_str());
+    if (!copy.incompatible.empty()) {
+        ImGui::TextWrapped("%s", copy.incompatible.c_str());
+    } else if (copy.formats != packages::Formats::Match) {
+        ImGui::TextWrapped("Differs from the loaded renderer:\n%s", formats_text(copy).c_str());
     }
     if (const std::string label = packages::refresh_label(copy); label.empty()) {
         ImGui::TextDisabled("Moves with Loupe: About updates it");
@@ -96,10 +107,12 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
 void
 draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
     const UseOffer offer = use_offer(copy, project);
-    if (offer == UseOffer::InUse) {
+    if (offer == UseOffer::InUse
+        && (copy.folder.empty()
+            || (same_folder(copy.folder, tool_checkout()) && !same_folder(copy.folder, panel.failed)))) {
         ImGui::TextDisabled("This project's tools run from it");
-    } else if (offer == UseOffer::Use) {
-        ImGui::BeginDisabled(panel.refreshing || panel.opening);
+    } else if (offer != UseOffer::None) {
+        ImGui::BeginDisabled(panel.refreshing || panel.opening || !copy.incompatible.empty());
         panel.use = ImGui::Button("Use for this project");
         ImGui::EndDisabled();
     }
@@ -107,6 +120,21 @@ draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::f
         ImGui::BeginDisabled(panel.refreshing || panel.opening);
         panel.use_bundled = ImGui::Button("Use bundled for this project");
         ImGui::EndDisabled();
+    }
+}
+
+void
+draw_trust(Packages& panel) {
+    if (panel.confirm.empty() || panel.opening || panel.refreshing) {
+        return;
+    }
+    ImGui::TextWrapped("Trust %s? Its build scripts and native renderer will run with your permissions, "
+                       "including after updates.",
+                       utf8(panel.confirm).c_str());
+    panel.confirmed = ImGui::Button("Trust this checkout");
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        panel.confirm.clear();
     }
 }
 
@@ -160,6 +188,7 @@ draw_packages(Packages& panel, const std::optional<std::filesystem::path>& proje
     panel.refresh = false;
     panel.use = false;
     panel.use_bundled = false;
+    panel.confirmed = false;
     const bool running = panel.job.running();
     if (running && !panel.refreshing && panel.copies.empty()) {
         ImGui::TextUnformatted("Listing...");
@@ -180,7 +209,12 @@ draw_packages(Packages& panel, const std::optional<std::filesystem::path>& proje
         draw_selected(panel, panel.copies[*panel.selected], running || panel.opening);
         draw_use(panel, panel.copies[*panel.selected], project);
     }
-    if (running && panel.refreshing) {
+    draw_trust(panel);
+    if (panel.preparing.running()) {
+        ImGui::Text("Preparing renderer... %.0f s (see Console)", panel.preparing.elapsed_s());
+    } else if (!panel.failed.empty()) {
+        ImGui::TextWrapped("%s: %s", utf8(panel.failed).c_str(), panel.failure.c_str());
+    } else if (running && panel.refreshing) {
         ImGui::TextUnformatted("Refreshing...");
     } else if (!panel.refreshed.empty()) {
         ImGui::TextWrapped("%s", panel.refreshed.c_str());
