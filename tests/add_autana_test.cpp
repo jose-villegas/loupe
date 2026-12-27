@@ -8,6 +8,7 @@
 #include <thread>
 #include <vector>
 
+#include "autana_folder.hpp"
 #include "checks.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
@@ -109,13 +110,10 @@ main(int argc, char** argv) {
         return 2;
     }
     const fs::path out = loupe::real_path(*made);
-    const fs::path autana = out / "autana";
-    const fs::path tool = autana / fs::path(loupe::packages::PACK_TOOL);
+    const fs::path autana = loupe::test::autana_folder(out / "autana");
     const fs::path header = autana / fs::path(loupe::packages::RENDER_HEADER);
-    fs::create_directories(tool.parent_path());
     fs::create_directories(header.parent_path());
     fs::create_directories(out / "plain");
-    loupe::test::write_file(tool, "");
     loupe::test::write_file(header, "#define AUTANA_RENDER_INTERFACE 2u\n");
     if (!git(autana, {{"init", "-q", "-b", "main"},
                       {"add", "launcher"},

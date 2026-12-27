@@ -15,8 +15,8 @@ forward. **Window > Packages** or Ctrl+Shift+P shows and hides it.
 | Used by | the open and recent projects that run this copy |
 
 Loupe looks for autanas nowhere else: a row is the bundled one, one you added
-or had fetched, or one a project's file names. A click selects it, and shows its folder and
-changed files:
+or had fetched, or one a project's file names. A click selects it, and shows its
+folder and changed files:
 
 | Control | Does |
 |---|---|
@@ -24,12 +24,14 @@ changed files:
 | Folder or git address, Browse... | either, typed or pasted; or a folder, picked |
 | Add | puts a folder in the list, or asks what is at an address. What is neither is refused, saying what is missing |
 | Branch or tag, Fetch | what an address offers, and bringing the picked one in |
-| Remove | on a row you added: takes it off the list, forgets that you trusted it, and puts the projects using it back on the bundled autana. The folder stays on disk; one Loupe fetched is deleted, after asking when it holds changes, files or commits of yours |
+| Remove | on a row you added: takes it off the list, forgets that you trusted it, and puts the projects using it back on the bundled autana. The folder stays on disk; one Loupe fetched is deleted |
+| Delete it all, Keep it | what Remove asks when a folder Loupe fetched holds changes, files or commits of yours |
 | Use for this project | makes the row the open project's autana, on the bundled row too; the scene opens again unless it has unsaved changes |
 | Remove the line from the file | on the folder the open project's `loupe.project.toml` names: takes its `autana` line out, leaving the rest of the file as it was |
 | Trust this checkout | lets this folder's build scripts run and its native code load into Loupe, including after updates |
 | Refresh | brings a trusted checkout up to its upstream, as below; the bundled autana has none |
-| Update | on a fetched branch: brings what its newest commit adds and says which commit it is. **Update to COMMIT** moves the copy there, **Not now** leaves it. A copy with changes of yours is not moved. A fetched tag or commit stays where it is |
+| Update | on a fetched branch: brings what its newest commit adds and says which commit it is. A copy with changes of yours is not moved. A fetched tag or commit stays where it is |
+| Update to …, Not now | moves the copy to the commit Update found, or leaves it |
 
 ## Fetch an autana
 
@@ -43,8 +45,8 @@ Loupe asks Git what is there and shows its branches and tags. **Fetch** brings
 the picked one's files at that one commit, without history, submodules or Git
 LFS files, none of which a renderer needs: about 125 MB for autana. An autana this
 Loupe cannot load is refused before that, where the host can send a part of a
-repository, as GitHub does. **Cancel** stops at any time and
-leaves nothing behind. Nothing of it runs until you trust it.
+repository, as GitHub does. **Cancel** stops at any time and leaves nothing
+behind. Nothing of it runs until you trust it.
 
 It needs Git on `PATH`, and signs in as Git does: with your credential helper,
 which may open a window of its own, or your SSH agent. Loupe never asks for a

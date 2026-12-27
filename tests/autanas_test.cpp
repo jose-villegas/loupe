@@ -9,6 +9,7 @@
 #include <sys/resource.h>
 #endif
 
+#include "autana_folder.hpp"
 #include "checks.hpp"
 #include "packages/autanas.hpp"
 #include "packages/packages.hpp"
@@ -253,10 +254,7 @@ main(int argc, char** argv) {
         return 2;
     }
     const fs::path out = loupe::real_path(*made);
-    const fs::path autana = out / "autana";
-    const fs::path tool = autana / fs::path(loupe::packages::PACK_TOOL);
-    fs::create_directories(tool.parent_path());
-    loupe::test::write_file(tool, "");
+    const fs::path autana = loupe::test::autana_folder(out / "autana");
     bool ok = what_add_takes(out, autana);
     ok &= what_is_kept(out, autana);
     ok &= a_failed_write_changes_nothing(out, autana);

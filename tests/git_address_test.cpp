@@ -21,7 +21,7 @@ what_is_an_address() {
         ok &= check(loupe::is_git_address(text), std::string(text) + " is one");
     }
     for (const char* text :
-         {"C:\\autana", "C:/autana.git#main", "c:autana", "/home/a:b", "../a:b", "\\\\server\\share", "autana", ""}) {
+         {"C:\\autana", "C:/autana.git#main", "c:autana", "/srv/a:b", "../a:b", "\\\\server\\share", "autana", ""}) {
         ok &= check(!loupe::is_git_address(text), "\"" + std::string(text) + "\" is none");
     }
     return ok;

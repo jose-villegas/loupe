@@ -21,8 +21,6 @@
 namespace fs = std::filesystem;
 using loupe::GitAddress;
 using loupe::packages::Fetched;
-using loupe::packages::FetchProgress;
-using loupe::packages::Listing;
 using loupe::packages::Ref;
 using loupe::packages::RefKind;
 using loupe::packages::Remote;
@@ -191,7 +189,9 @@ what_it_lists(const fs::path& out) {
         return loupe::packages::list_refs({.address = address, .scratch = at.scratch, .stop = {}, .observe = {}},
                                           &at.why);
     };
-    const auto chosen = [](const std::optional<Listing>& got) { return got ? got->refs[got->chosen] : Ref{}; };
+    const auto chosen = [](const std::optional<loupe::packages::Listing>& got) {
+        return got ? got->refs[got->chosen] : Ref{};
+    };
     const auto all = list("");
     std::string names;
     for (const Ref& ref : all ? all->refs : std::vector<Ref>{}) {
@@ -520,7 +520,7 @@ a_removal(const fs::path& out) {
 
 bool
 its_progress() {
-    FetchProgress progress;
+    loupe::packages::FetchProgress progress;
     bool ok = check(!progress.fraction() && progress.label() == "Fetching", "nothing known at first");
     progress.read("remote: Compressing objects:  50% (1/2)");
     ok &= check(!progress.fraction(), "the other side's work is not ours");
