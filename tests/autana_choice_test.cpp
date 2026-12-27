@@ -72,6 +72,12 @@ opened(AutanaChoice& choice, const loupe::project::Project& project) {
     }
 }
 
+// Trusts and chooses the case's autana, as Use on its row does.
+bool
+use(AutanaChoice& choice, Case& at) {
+    return choice.trust(at.autana, &at.why) && choice.choose(at.autana, false, &at.why);
+}
+
 bool
 the_named_folder_is_asked_about(const fs::path& out) {
     Case at(out / "asked");
@@ -136,8 +142,7 @@ a_failed_write_moves_nothing(const fs::path& out) {
     Case at(out / "locked");
     AutanaChoice choice(at.config);
     opened(choice, at.project);
-    bool ok = check(choice.trust(at.autana, &at.why) && choice.choose(at.autana, false, &at.why) && choice.moved(),
-                    "a chosen autana: " + at.why);
+    bool ok = check(use(choice, at) && choice.moved(), "a chosen autana: " + at.why);
     at.lock_settings();
     ok &= check(!choice.remove(at.autana, &at.why) && !choice.moved() && choice.tools() == at.autana
                     && choice.trusted().contains(at.autana) && choice.known({}).added.size() == 1,
@@ -158,7 +163,7 @@ two_windows(const fs::path& out) {
     AutanaChoice two(at.config);
     opened(one, at.project);
     opened(two, at.project);
-    bool ok = check(two.trust(at.autana, &at.why) && two.choose(at.autana, false, &at.why), "one window chooses");
+    bool ok = check(use(two, at), "one window chooses");
     const fs::path other = at.out / "other";
     ok &= check(one.add(other, &at.why) && one.known({}).added.size() == 2, "the other adds, and keeps that choice");
     ok &= check(one.looking() && !one.question(), "then follows it: it looks at the folder chosen");
@@ -174,7 +179,7 @@ trust_that_went(const fs::path& out) {
     Case at(out / "revoked");
     AutanaChoice choice(at.config);
     opened(choice, at.project);
-    bool ok = check(choice.trust(at.autana, &at.why) && choice.choose(at.autana, false, &at.why), "a chosen autana");
+    bool ok = check(use(choice, at), "a chosen autana");
     ok &= check(choice.trusted().remove(at.autana), "its trust taken elsewhere");
     AutanaChoice next(at.config);
     opened(next, at.project);
@@ -215,9 +220,8 @@ trust_alone_moves_the_tools(const fs::path& out) {
     Case at(out / "trusted");
     AutanaChoice choice(at.config);
     opened(choice, at.project);
-    bool ok = check(choice.trust(at.autana, &at.why) && choice.choose(at.autana, false, &at.why)
-                        && choice.trusted().remove(at.autana),
-                    "a chosen autana whose trust went: " + at.why);
+    bool ok =
+        check(use(choice, at) && choice.trusted().remove(at.autana), "a chosen autana whose trust went: " + at.why);
     opened(choice, at.project);
     ok &= check(loupe::tool_checkout() == loupe::packages::bundled_folder(), "its tools are the bundled autana's");
     ok &= check(choice.trust(at.autana, &at.why) && choice.tools() == at.autana && loupe::tool_checkout() == at.autana,
@@ -263,8 +267,8 @@ saved_under_another_name(const fs::path& out) {
     const fs::path file = at.out / "copy" / "loupe.project.toml";
     bool ok = check(choice.saved_as(file, &at.why) && !choice.question() && choice.named().empty(),
                     "a copy whose file names no autana asks about none");
-    ok &= check(choice.trust(at.autana, &at.why) && choice.choose(at.autana, false, &at.why)
-                    && choice.saved_as(at.out / "third" / "loupe.project.toml", &at.why) && choice.tools() == at.autana,
+    ok &= check(use(choice, at) && choice.saved_as(at.out / "third" / "loupe.project.toml", &at.why)
+                    && choice.tools() == at.autana,
                 "a choice goes with the project: " + at.why);
     const loupe::project::Project untitled{.file = {}, .name = "untitled", .roots = {}, .autana = {}};
     opened(choice, untitled);
