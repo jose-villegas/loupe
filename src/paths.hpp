@@ -17,6 +17,12 @@ std::string utf8(const std::filesystem::path& path);
 // `text` with each control character written as \\xNN, so a name cannot start a line of its own.
 std::string shown(std::string_view text);
 std::string shown(const std::filesystem::path& path);
+// Whether `path` says where it is alone: absolute, or a Windows share's
+// \\server\share, which this toolchain's is_absolute() denies.
+bool is_whole(const std::filesystem::path& path);
+// `path` absolute and lexically normal, a share's still a share's: libstdc++
+// makes \\server\share the folder C:\server\share.
+std::filesystem::path absolute_path(const std::filesystem::path& path);
 // The folder `path` leads to: absolute, its links followed and, on Windows,
 // spelled as the disk spells it; what is not there stays as spelled. It reads
 // the disk, which a dead network path holds up.

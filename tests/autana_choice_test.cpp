@@ -11,6 +11,7 @@
 #include "checks.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
+#include "tools.hpp"
 #include "window/autana_choice.hpp"
 
 namespace fs = std::filesystem;
@@ -207,6 +208,53 @@ a_folder_that_never_answers(const fs::path& out) {
     return ok;
 }
 
+// Trust that stands without a renderer, whose build failed or was stopped:
+// what Packages shows as in use is what the tools run from.
+bool
+trust_alone_moves_the_tools(const fs::path& out) {
+    Case at(out / "trusted");
+    AutanaChoice choice(at.config);
+    opened(choice, at.project);
+    bool ok = check(choice.trust(at.autana, &at.why) && choice.choose(at.autana, false, &at.why)
+                        && choice.trusted().remove(at.autana),
+                    "a chosen autana whose trust went: " + at.why);
+    opened(choice, at.project);
+    ok &= check(loupe::tool_checkout() == loupe::packages::bundled_folder(), "its tools are the bundled autana's");
+    ok &= check(choice.trust(at.autana, &at.why) && choice.tools() == at.autana && loupe::tool_checkout() == at.autana,
+                "trusted again, they run from it with nothing more asked: " + at.why);
+    choice.close();
+    return check(loupe::tool_checkout() == loupe::packages::bundled_folder(), "and no more once the project closes")
+           && ok;
+}
+
+// A look still under way when the line goes knows the folder it named.
+bool
+a_late_look_brings_no_line_back(const fs::path& out) {
+    Case at(out / "late");
+    bool ok = true;
+    for (const bool save_as : {true, false}) {
+        std::promise<void> answer;
+        AutanaChoice choice(at.config,
+                            [answered = answer.get_future().share()](const auto& trust, const fs::path& folder) {
+                                answered.wait();
+                                return loupe::window::look_at(trust, folder);
+                            });
+        choice.open(at.named_by("late", "../autana"));
+        ok &= check(save_as ? choice.saved_as(at.out / "copy" / "loupe.project.toml", &at.why)
+                            : choice.drop_line(&at.why),
+                    "the line goes during a look: " + at.why);
+        answer.set_value();
+        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
+        while (std::chrono::steady_clock::now() < until) {
+            (void)choice.poll();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        ok &= check(choice.named().empty() && !choice.question(),
+                    save_as ? "Save Project As leaves no question behind" : "nor does Remove the line from the file");
+    }
+    return ok;
+}
+
 bool
 saved_under_another_name(const fs::path& out) {
     Case at(out / "saved");
@@ -241,5 +289,7 @@ main(int argc, char** argv) {
     ok &= trust_that_went(*out);
     ok &= a_folder_that_never_answers(*out);
     ok &= saved_under_another_name(*out);
+    ok &= trust_alone_moves_the_tools(*out);
+    ok &= a_late_look_brings_no_line_back(*out);
     return ok ? 0 : 1;
 }

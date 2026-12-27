@@ -52,6 +52,27 @@ final_path(const fs::path& path) {
     }
     return name.starts_with(LOCAL) ? name.substr(LOCAL.size()) : name;
 }
+
+// Where `whole`, an absolute path, leads: its nearest folder that is there
+// followed, the rest as spelled; itself when nothing on its way is there.
+fs::path
+led_to(const fs::path& whole) {
+    fs::path rest;
+    for (fs::path at = whole; !at.empty(); at = at.parent_path()) {
+        if (const fs::path there = final_path(at); !there.empty()) {
+            return rest.empty() ? there : there / rest;
+        }
+        // Above a share is its server's name alone, then a slash that Windows opens as C:'s root.
+        if (at == at.parent_path() || (whole.native().starts_with(L"\\\\") && !at.relative_path().has_parent_path())) {
+            break;
+        }
+        // A path that ends in its separator has no name there.
+        if (at.has_filename()) {
+            rest = rest.empty() ? at.filename() : at.filename() / rest;
+        }
+    }
+    return whole;
+}
 #endif
 
 } // namespace
@@ -75,10 +96,35 @@ lowered(std::string_view text) {
     return lower;
 }
 
+bool
+is_whole(const fs::path& path) {
+#if defined(_WIN32)
+    const std::wstring_view text = path.native();
+    const auto slash = [](wchar_t c) { return c == L'\\' || c == L'/'; };
+    if (text.size() > 2 && slash(text[0]) && slash(text[1])) {
+        return true;
+    }
+#endif
+    return path.is_absolute();
+}
+
+fs::path
+absolute_path(const fs::path& path) {
+#if defined(_WIN32)
+    std::wstring whole(GetFullPathNameW(path.c_str(), 0, nullptr, nullptr), L'\0');
+    const DWORD length = GetFullPathNameW(path.c_str(), static_cast<DWORD>(whole.size()), whole.data(), nullptr);
+    if (length > 0 && length < whole.size()) {
+        whole.resize(length);
+        return whole;
+    }
+#endif
+    std::error_code error;
+    return fs::absolute(path, error).lexically_normal();
+}
+
 std::string
 folder_tag(const fs::path& folder) {
-    std::error_code error;
-    const std::string text = utf8(fs::absolute(folder, error).lexically_normal());
+    const std::string text = utf8(absolute_path(folder));
 #if defined(_WIN32)
     return path_tag(lowered(text));
 #else
@@ -110,24 +156,11 @@ real_path(const fs::path& path) {
     if (path.empty()) {
         return {};
     }
-    std::error_code error;
-    const fs::path whole = fs::absolute(path, error).lexically_normal();
+    const fs::path whole = absolute_path(path);
 #if defined(_WIN32)
-    fs::path rest;
-    for (fs::path at = whole; !at.empty(); at = at.parent_path()) {
-        if (const fs::path there = final_path(at); !there.empty()) {
-            return rest.empty() ? there : there / rest;
-        }
-        if (at == at.parent_path()) {
-            break;
-        }
-        // A path that ends in its separator has no name there.
-        if (at.has_filename()) {
-            rest = rest.empty() ? at.filename() : at.filename() / rest;
-        }
-    }
-    const fs::path& found = whole;
+    const fs::path found = led_to(whole);
 #else
+    std::error_code error;
     const fs::path resolved = fs::weakly_canonical(whole, error);
     const fs::path& found = error ? whole : resolved;
 #endif

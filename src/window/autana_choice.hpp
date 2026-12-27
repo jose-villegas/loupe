@@ -30,8 +30,8 @@ struct FolderLook {
 FolderLook look_at(const packages::RendererTrust& trust, const std::filesystem::path& folder);
 
 // A change that cannot be kept is false with `why` set, and changes nothing
-// but what the call's comment says. After any, moved() tells whether the
-// project's tools run from another folder.
+// but what the call's comment says. The project's tools (tools.hpp) run from
+// tools() from the moment it changes; changed() and moved() tell a window what to draw anew.
 class AutanaChoice {
   public:
     using Look = std::function<FolderLook(const packages::RendererTrust&, const std::filesystem::path&)>;
@@ -68,6 +68,8 @@ class AutanaChoice {
         return tools_;
     }
 
+    // Whether a choice, a trust or a look has changed anything since this was asked last.
+    bool changed();
     // Whether tools() is another than when this was asked last.
     bool moved();
 
@@ -115,6 +117,9 @@ class AutanaChoice {
     // Puts tools() where the choice and the looks have it, looking first when
     // the choice is of a folder not looked at.
     void settle();
+    void run_from(const std::filesystem::path& folder);
+    // Forgets the folder the project's file named, with what a look under way would bring of it.
+    void forget_line();
 
     packages::RendererTrust trust_;
     packages::Autanas autanas_;
@@ -127,6 +132,7 @@ class AutanaChoice {
     FolderLook chosen_, named_;
     LooseJob<Looks> job_;
     std::filesystem::path tools_, followed_;
+    bool changed_ = false;
 };
 
 } // namespace loupe::window

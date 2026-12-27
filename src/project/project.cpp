@@ -59,7 +59,7 @@ constexpr std::string_view MESH_KEY = "mesh";
 // `path` made absolute against `base` and normal, without a trailing separator.
 fs::path
 resolved(const fs::path& base, const fs::path& path) {
-    const fs::path normal = (base / path).lexically_normal();
+    const fs::path normal = is_whole(path) ? absolute_path(path) : (base / path).lexically_normal();
     return normal.has_filename() ? normal : normal.parent_path();
 }
 

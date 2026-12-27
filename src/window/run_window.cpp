@@ -986,8 +986,8 @@ class Window {
     // then opens the scene that waited for it.
     void take_autana();
     void answer(const window::AutanaQuestion& question, window::AutanaAnswer answer);
-    // Runs the project's tools from the autana now chosen, if that moved; the
-    // open scene opens again over it.
+    // Each tick: after a change of what the project runs, whoever made it, the
+    // rows are listed again and the open scene opens again over its tools.
     void follow_autana();
     // Says what could not be kept or done in the settings or the project's file, where the user is looking.
     void say_unkept(const std::string& why);
@@ -1002,7 +1002,7 @@ class Window {
     void follow_add();
     void take_add();
     void remove_package(const packages::Copy& copy);
-    // Takes the autana line out of the project's file and lists the rows again.
+    // Takes the autana line out of the project's file.
     void drop_named();
     // Whether the open scene's editor holds unsaved changes.
     bool scene_unsaved() const;
@@ -1182,6 +1182,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     ++ticks_;
     take_autana();
     take_add();
+    follow_autana();
     take_demos();
     take_open();
     take_source();
@@ -1628,7 +1629,6 @@ Window::take_autana() {
     if (!autana_.poll()) {
         return;
     }
-    follow_autana();
     if (const std::optional<Options> waited = std::exchange(waiting_, std::nullopt)) {
         open(*waited);
     }
@@ -1670,12 +1670,10 @@ Window::say_unkept(const std::string& why) {
 
 void
 Window::follow_autana() {
-    packages_.listed = false;
-    if (!autana_.moved()) {
-        return;
+    if (autana_.changed()) {
+        packages_.listed = false;
     }
-    set_tool_checkout(autana_.tools());
-    if (!project_) {
+    if (!autana_.moved() || !project_) {
         return;
     }
     log::info(
@@ -1755,7 +1753,7 @@ Window::use_renderer(const window::Prepared& got) {
     if (!autana_.choose(got.folder, got.drop_line, &why)) {
         say_unkept(why);
     }
-    follow_autana();
+    follow_autana(); // now, as a move clears the reader set next
     if (!shown_) {
         packages_.reader = renderer_formats(got.renderer);
     }
@@ -1872,7 +1870,6 @@ Window::drop_named() {
     if (std::string why; !autana_.drop_line(&why)) {
         say_unkept(why);
     }
-    packages_.listed = false;
 }
 
 void
@@ -1907,7 +1904,6 @@ Window::take_add() {
         log::info(std::format("added the autana {}", shown(*got->folder)));
         adding = {};
         packages_.select = *got->folder;
-        follow_autana();
     }
 }
 
@@ -1922,7 +1918,6 @@ Window::remove_package(const packages::Copy& copy) {
     } else {
         say_unkept(why);
     }
-    follow_autana();
 }
 
 void
@@ -1932,7 +1927,6 @@ Window::confirm_package() {
         say_unkept(why);
         return;
     }
-    packages_.listed = false;
     if (!packages_.confirm_refresh && project_) {
         prepare_package(folder);
     } else if (packages_.selected && *packages_.selected < packages_.copies.size()) {
@@ -1963,7 +1957,6 @@ Window::use_bundled(bool drop_line) {
     if (std::string why; !autana_.choose({}, drop_line, &why)) {
         say_unkept(why);
     }
-    follow_autana();
     if (again && !autana_.chose_folder()) {
         reopen_.reset();
         open(*again);
@@ -2168,7 +2161,6 @@ Window::close_project() {
     if (project_) {
         log::info(std::format("closed the project {}", project_->work.docs.project.name));
         project_.reset();
-        set_tool_checkout({});
         viewport_node_ = 0;
         console_placed_ = false;
         library_ = library(folders_);
@@ -2185,7 +2177,6 @@ Window::use_project(project::Project opened) {
     }
     autana_.open(opened);
     window::open_view(project_.emplace(), std::move(opened));
-    follow_autana();
 }
 
 bool
@@ -2303,7 +2294,6 @@ Window::save_project_as(const std::filesystem::path& picked) {
     if (!scripted_) {
         (void)remember_project(folders_, saved);
     }
-    follow_autana();
 }
 
 void

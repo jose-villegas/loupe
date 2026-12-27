@@ -195,7 +195,7 @@ autana_at(std::string_view text, std::string* why) {
     const fs::path folder = from_utf8(text);
     const std::string named = shown(text);
     std::error_code error;
-    if (!folder.is_absolute()) {
+    if (!is_whole(folder)) {
         *why = std::format("{} is not a whole path: start it at the disk.", named);
     } else if (!fs::is_directory(folder, error)) {
         *why = std::format("There is no folder {}.", named);

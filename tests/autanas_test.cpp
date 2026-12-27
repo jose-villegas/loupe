@@ -2,6 +2,7 @@
 // what is kept between runs, and that Remove leaves the folder alone.
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #if !defined(_WIN32)
 #include <csignal>
@@ -13,6 +14,7 @@
 #include "packages/packages.hpp"
 #include "packages/render_build.hpp"
 #include "paths.hpp"
+#include "project/project.hpp"
 
 namespace fs = std::filesystem;
 using loupe::packages::Autanas;
@@ -138,7 +140,52 @@ a_link_is_its_target(const fs::path& out, // NOLINT(bugprone-easily-swappable-pa
     return ok;
 }
 
+// A header from a folder nobody vouched for.
+bool
+a_header_is_read_in_part(const fs::path& out) {
+    constexpr size_t MANY = size_t{1} << 19;
+    const fs::path file = out / "header.h";
+    std::string text = "#define ONE 1\r\n#define TWO 2\n";
+    loupe::test::write_file(file, text);
+    bool ok = check(loupe::header_lines(file) == std::vector<std::string>{"#define ONE 1", "#define TWO 2"},
+                    "a header's lines, without their ends");
+    for (size_t n = 0; n < MANY; ++n) {
+        text += "//\n";
+    }
+    loupe::test::write_file(file, text + "#define LAST 3\n");
+    const auto lines = loupe::header_lines(file);
+    ok &= check(lines.size() > 2 && lines[1] == "#define TWO 2" && lines.back() != "#define LAST 3",
+                "a huge one's start alone");
+    ok &= check(loupe::header_lines(out).empty() && loupe::header_lines(out / "none.h").empty(),
+                "none of a folder, or of what is not there");
+#if !defined(_WIN32)
+    fs::create_symlink("/dev/zero", out / "endless.h");
+    ok &= check(loupe::header_lines(out / "endless.h").empty(), "nor of a device");
+#endif
+    return ok;
+}
+
 #if defined(_WIN32)
+// What a mapped drive leads to is spelled \\\\server\\share, a path std::filesystem takes for one on C:.
+bool
+a_share_stays_a_share(const fs::path& out) {
+    const fs::path share = LR"(\\localhost\loupe-no-such-share\autana)";
+    const fs::path local = LR"(C:\localhost\loupe-no-such-share\autana)";
+    bool ok =
+        check(loupe::real_path(share) == share, "a share's folder is itself: " + loupe::utf8(loupe::real_path(share)));
+    ok &= check(loupe::real_path(loupe::from_utf8("//localhost/loupe-no-such-share/x/../autana/")) == share,
+                "with either slash, and what is spelled round about");
+    ok &= check(loupe::folder_tag(share) != loupe::folder_tag(local), "trusting it is not trusting that name on C:");
+    std::string why;
+    ok &= check(!loupe::packages::autana_at(loupe::utf8(share), &why) && why.starts_with("There is no folder"),
+                "Add looks for it: " + why);
+    const fs::path file = out / "shared" / "loupe.project.toml";
+    fs::create_directories(file.parent_path() / "assets");
+    loupe::test::write_file(file, "name = 'x'\nroots = ['assets']\nautana = '" + loupe::utf8(share) + "'\n");
+    const auto project = loupe::project::read_project(file, &why);
+    return check(project && project->autana == share, "and a project's file can name it: " + why) && ok;
+}
+
 bool
 a_folder_has_one_spelling(const fs::path& autana) {
     std::string why;
@@ -190,8 +237,10 @@ main(int argc, char** argv) {
     ok &= a_failed_write_changes_nothing(out, autana);
     ok &= a_corrupt_file_is_kept_aside(out, autana);
     ok &= a_link_is_its_target(out, autana);
+    ok &= a_header_is_read_in_part(out);
 #if defined(_WIN32)
     ok &= a_folder_has_one_spelling(autana);
+    ok &= a_share_stays_a_share(out);
 #else
     ok &= a_full_disk_keeps_the_old_file(out);
     ok &= a_name_that_is_not_utf8(out);

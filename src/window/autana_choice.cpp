@@ -5,6 +5,7 @@
 
 #include "log/log.hpp"
 #include "paths.hpp"
+#include "tools.hpp"
 
 namespace fs = std::filesystem;
 
@@ -49,19 +50,23 @@ AutanaChoice::close() {
     job_.stop();
     chosen_ = {};
     named_ = {};
-    tools_.clear();
     followed_.clear();
+    run_from({});
+}
+
+void
+AutanaChoice::run_from(const fs::path& folder) {
+    tools_ = folder;
+    set_tool_checkout(folder);
 }
 
 bool
 AutanaChoice::saved_as(const fs::path& file, std::string* why) {
     const auto choice = this->choice();
     file_ = file;
-    line_.clear();
-    named_ = {};
     ticked = false;
     const bool kept = !choice || autanas_.choose(file, *choice, why);
-    settle();
+    forget_line();
     return kept;
 }
 
@@ -114,16 +119,22 @@ AutanaChoice::looking() const {
 
 void
 AutanaChoice::settle() {
+    changed_ = true;
     const fs::path chosen = choice().value_or(fs::path{});
     if (chosen.empty()) {
         chosen_ = {};
-        tools_.clear();
+        run_from({});
     } else if (chosen_.spelled != chosen) {
         // Another window's choice, read with the last change.
         look();
     } else {
-        tools_ = chosen_.trusted ? chosen_.real : fs::path{};
+        run_from(chosen_.trusted ? chosen_.real : fs::path{});
     }
+}
+
+bool
+AutanaChoice::changed() {
+    return std::exchange(changed_, false);
 }
 
 bool
@@ -199,9 +210,18 @@ AutanaChoice::drop_line(std::string* why) {
         return false;
     }
     log::info(std::format("{} names no autana any more", utf8(file_)));
+    forget_line();
+    return true;
+}
+
+void
+AutanaChoice::forget_line() {
     line_.clear();
     named_ = {};
-    return true;
+    if (job_.running()) {
+        look(); // the one under way knows the line's folder
+    }
+    settle();
 }
 
 bool
