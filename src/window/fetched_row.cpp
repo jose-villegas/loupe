@@ -153,6 +153,10 @@ FetchedRow::draw_update(const packages::Copy& copy, bool held) {
     }
     ImGui::EndDisabled();
     ImGui::SetItemTooltip("Fetches the branch's newest commit and says what it is. This copy moves once you say so.");
+}
+
+void
+FetchedRow::draw_said(const packages::Copy& copy) const {
     if (!said_.empty() && folder_ == copy.folder) {
         ImGui::TextWrapped("%s", said_.c_str());
     }

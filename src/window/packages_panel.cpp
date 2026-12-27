@@ -163,6 +163,9 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
                                         : "Takes the row out and forgets that you trusted it. The folder "
                                           "stays on disk.");
     }
+    if (copy.source) {
+        panel.fetched.draw_said(copy);
+    }
 }
 
 // Where `copy` is, and Use for this project, as use_offer() says; disabled

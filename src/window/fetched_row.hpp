@@ -38,8 +38,10 @@ class FetchedRow {
     void remove(const std::filesystem::path& folder);
     // Whether Git looks at a row: neither Update nor Remove starts meanwhile.
     bool busy() const;
-    // Update on `copy`'s row, held while `held`, or what it found and whether to use it.
+    // Update on `copy`'s row, held while `held`, or the commit it found and whether to use it.
     void draw_update(const packages::Copy& copy, bool held);
+    // What the last Update on `copy`'s row said, under its buttons.
+    void draw_said(const packages::Copy& copy) const;
 
     // Whether Remove waits for an answer, which draw_removal() asks for in the rows' place.
     bool
