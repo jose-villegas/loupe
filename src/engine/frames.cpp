@@ -1,6 +1,7 @@
 #include "engine/frames.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <climits>
 #include <cstddef>
@@ -205,6 +206,15 @@ restore_keeping_view(render_host_checkpoint_t* checkpoint) {
     return true;
 }
 
+bool
+same_pose(const transformf_t& a, const transformf_t& b) {
+    const auto parts = [](const transformf_t& t) {
+        return std::array{t.position.x, t.position.y, t.position.z, t.rotation.x, t.rotation.y,
+                          t.rotation.z, t.rotation.w, t.scale.x,    t.scale.y,    t.scale.z};
+    };
+    return parts(a) == parts(b);
+}
+
 entity_t
 scene_root() {
     entity_t root = engine().camera_active();
@@ -267,7 +277,7 @@ void
 Frames::State::hold() const {
     for (const auto& [name, local] : placed) {
         const entity_t entity = entity_named(name);
-        if (!handle_is_none(entity)) {
+        if (!handle_is_none(entity) && !flown.contains(name)) { // a flight says where its camera is
             engine().transform_set_local(entity, local);
         }
     }
@@ -562,6 +572,16 @@ Frames::advance(uint32_t dt_ms) {
 void
 Frames::fly_cameras(uint32_t dt_ms) {
     State& s = *state_;
+    const uint32_t before_ms = time_ms(s.index - 1);
+    const auto put = [&s](uint32_t t_ms) {
+        for (const auto& [name, pose] : s.flown) {
+            const entity_t entity = entity_named(name);
+            if (!handle_is_none(entity)) {
+                engine().transform_set_local(entity, pose(t_ms));
+            }
+        }
+    };
+    bool jumped = false;
     for (const auto& [name, pose] : s.flown) {
         const entity_t entity = entity_named(name);
         if (handle_is_none(entity)) {
@@ -574,8 +594,20 @@ Frames::fly_cameras(uint32_t dt_ms) {
         if (!handle_is_none(director)) {
             engine().director_pause(director);
         }
-        engine().transform_set_local(entity, pose(time_ms(s.index - 1) + dt_ms));
+        // Moving on from where this path had it a frame ago, the camera keeps the frame history, as on its clip.
+        // From anywhere else (flown while paused, a state from before the flight) it jumped: cut.
+        if (is_active(name) && !same_pose(engine().transform_local(entity), pose(before_ms))) {
+            engine().camera_cut(entity);
+            jumped = true;
+        }
     }
+    if (jumped && s.index == FIRST_SEEKABLE) {
+        // The state after frame 0, which no seek draws again: drawn here on this path, the history starts as the
+        // path's own does.
+        put(before_ms);
+        s.step_engine(0);
+    }
+    put(before_ms + dt_ms);
 }
 
 // How many of a live stream's frames may wait before a tick seeks to the

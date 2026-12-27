@@ -13,7 +13,8 @@ set(sponza "${packs}/sponza.apak")
 set(sponza_camera camera)
 set(water "${packs}/water.apak")
 add_test(NAME packs COMMAND "${Python3_EXECUTABLE}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" -o "${packs}"
-                            "${sponza_toml}" "${demo}/water/water.scene.toml")
+                            "${sponza_toml}" "${demo}/water/water.scene.toml"
+                            "${CMAKE_CURRENT_SOURCE_DIR}/flight/flight.scene.toml")
 set_tests_properties(packs PROPERTIES FIXTURES_SETUP packs)
 
 # A test on the packs, one at a time: each run draws the same scene.
@@ -218,6 +219,12 @@ add_executable(panel_fit_test panel_fit_test.cpp)
 target_link_libraries(panel_fit_test PRIVATE loupe_core loupe_window)
 add_test(NAME panel_fit COMMAND panel_fit_test "${sponza}" "${CMAKE_CURRENT_BINARY_DIR}/panel_fit")
 on_packs(panel_fit)
+
+# A flown camera's frame history: whole for a path played, none kept over a jump.
+add_executable(flight_test flight_test.cpp)
+target_link_libraries(flight_test PRIVATE loupe_core)
+add_test(NAME flight COMMAND flight_test "${packs}/flight.apak" "${CMAKE_CURRENT_BINARY_DIR}/flight.bmp")
+on_packs(flight)
 
 add_executable(whole_path_test whole_path_test.cpp)
 target_link_libraries(whole_path_test PRIVATE loupe_core)
