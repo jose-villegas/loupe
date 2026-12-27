@@ -14,6 +14,7 @@
 
 #include "log/log.hpp"
 #include "options.hpp"
+#include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
 #include "scratch.hpp"
@@ -128,7 +129,8 @@ status_of(State state, const Offer& offer) {
     return {.state = state,
             .version = offer.version.empty() ? offer.tag : offer.version,
             .commit = offer.commit.substr(0, SHORT_COMMIT),
-            .why = ""};
+            .why = "",
+            .bytes = offer.bytes};
 }
 
 // A Status of `state` alone, or with why it failed.
@@ -197,9 +199,10 @@ stage(const Copy& copy, const Files& files, const Offer& offer, Follow follow, c
         tell(report, status_of(State::Ready, offer));
         return std::format("{} is already staged", describe(offer));
     }
-    tell(report, status_of(State::Downloading, offer));
     std::string why;
     std::error_code error;
+    fs::remove(files.part, error);
+    tell(report, status_of(State::Downloading, offer));
     if (!fetch(offer.url, DOWNLOAD_TYPE, files.part, &why)) {
         fs::remove(files.part, error);
         return std::format("cannot download {}: {}", offer.url, why);
@@ -267,7 +270,6 @@ put(const fs::path& source, const Swapped& swapped, std::string* why) {
     std::error_code error;
     fs::create_directories(swapped.target.parent_path(), error);
     if (swapped.had_one) {
-        fs::remove(aside(swapped.target), error);
         fs::rename(swapped.target, aside(swapped.target), error);
         if (error) {
             *why = std::format("cannot rename {} aside: {}", utf8(swapped.target), error.message());
@@ -285,9 +287,10 @@ put(const fs::path& source, const Swapped& swapped, std::string* why) {
 // Every target as it was before the swap, last first: a new file removed (a
 // running one renamed out of the way) and the one set aside put back. A
 // target whose old file was never set aside was not reached.
-void
+bool
 undo(const std::vector<Swapped>& swap) {
     std::error_code error;
+    bool restored = true;
     for (auto it = swap.rbegin(); it != swap.rend(); ++it) {
         if (it->had_one && !fs::exists(aside(it->target), error)) {
             continue;
@@ -298,19 +301,24 @@ undo(const std::vector<Swapped>& swap) {
         if (it->had_one) {
             fs::rename(aside(it->target), it->target, error);
         }
+        restored &= !error;
     }
+    return restored;
 }
 
-// The files set aside removed, but for the running executable `running`,
-// which settle() removes at the next start.
-void
+// A loaded DLL can still be locked. Keep the completed journal so settle()
+// retries those removals at the next start.
+bool
 finish(const std::vector<Swapped>& swap, const fs::path& running) {
     std::error_code error;
+    bool removed = true;
     for (const Swapped& swapped : swap) {
         if (swapped.target != running) {
             fs::remove(aside(swapped.target), error);
+            removed &= !error;
         }
     }
+    return removed;
 }
 
 // The file in `dir`'s tree named as `copy`'s executable; empty when there is none.
@@ -324,6 +332,27 @@ find_exe(const fs::path& dir, const Copy& copy) {
         }
     }
     return {};
+}
+
+bool
+begin_swap(const Files& files, const std::vector<Swapped>& swap, std::string* why) {
+    // At startup the previous process may still have held a DLL open.
+    std::error_code error;
+    const auto previous = read_journal(files);
+    if (previous && previous->second && finish(previous->first, {})) {
+        fs::remove(files.journal, error);
+    }
+    // Undo treats an aside as proof this swap reached its target. No aside
+    // from a previous swap can remain, even for files we might never reach.
+    if (fs::exists(files.journal, error) || error || !finish(swap, {})) {
+        *why = "cannot finish the previous update; close other Loupe windows and restart";
+        return false;
+    }
+    if (!write_journal(files, swap, false)) {
+        *why = std::format("cannot write {}", utf8(files.journal));
+        return false;
+    }
+    return true;
 }
 
 // The archive unpacked in the update folder, then each of the copy's files,
@@ -366,10 +395,11 @@ swap_portable(const Copy& copy, const Files& files, const fs::path& archive, std
         const fs::path target = root / fs::relative(source, top);
         swap.push_back({.target = target, .had_one = fs::exists(target, error)});
     }
-    bool swapped = write_journal(files, swap, false);
-    if (!swapped) {
-        *why = std::format("cannot write {}", utf8(files.journal));
+    if (!begin_swap(files, swap, why)) {
+        fs::remove_all(files.unpacked, error);
+        return false;
     }
+    bool swapped = true;
     for (size_t i = 0; swapped && i < swap.size(); i++) {
         swapped = put(sources[i], swap[i], why);
     }
@@ -377,12 +407,9 @@ swap_portable(const Copy& copy, const Files& files, const fs::path& archive, std
         swapped = false;
         *why = std::format("cannot write {}", utf8(files.journal));
     }
-    if (swapped) {
-        finish(swap, copy.exe);
-    } else {
-        undo(swap);
+    if (swapped ? finish(swap, copy.exe) : undo(swap)) {
+        fs::remove(files.journal, error);
     }
-    fs::remove(files.journal, error);
     fs::remove_all(files.unpacked, error);
     return swapped;
 }
@@ -493,6 +520,9 @@ parse_offer(const nlohmann::json& release, std::string_view suffix, std::string*
         offer.name = name;
         offer.url = url;
         offer.sha256 = digest.substr(std::string_view(DIGEST_PREFIX).size());
+        if (const auto size = asset.find("size"); size != asset.end() && size->is_number_unsigned()) {
+            offer.bytes = size->get<uintmax_t>();
+        }
         return offer;
     }
     *why = std::format("{} has no download named *{}", offer.tag, suffix);
@@ -666,14 +696,13 @@ settle_in(const Copy& copy, const Files& files) {
     std::error_code error;
     // A swap cut short: done, its files set aside are removed; else every file is put back.
     const std::optional<std::pair<std::vector<Swapped>, bool>> journal = read_journal(files);
-    if (journal && journal->second) {
-        finish(journal->first, {});
-    } else if (journal) {
-        undo(journal->first);
+    if (journal && (journal->second ? finish(journal->first, {}) : undo(journal->first))) {
+        fs::remove(files.journal, error);
+    }
+    if (journal && !journal->second) {
         fs::remove(files.applied, error);
         log("a swap that did not finish was undone");
     }
-    fs::remove(files.journal, error);
     const std::vector<std::string> failed = read_lines(files.failed);
     fs::remove(files.failed, error);
     const std::vector<std::string> applied = read_lines(files.applied);
@@ -684,8 +713,9 @@ settle_in(const Copy& copy, const Files& files) {
     fs::remove(files.applied, error);
     fs::remove_all(files.staged, error);
     if (applied[0] == copy.id.commit) {
-        log("the staged build did not take this copy's place");
-        return std::nullopt;
+        std::string kept = "The last update did not go in: another Loupe window was open, or the update stopped";
+        log(kept);
+        return kept;
     }
     std::string updated = std::format("Updated to {} ({})", copy.id.version, copy.id.commit);
     log(updated);
@@ -742,14 +772,15 @@ settle(const Copy& copy) {
         // What else the build before kept there (an offer, a download, a build
         // no copy applied), the copies' own folders kept.
         for (const fs::directory_entry& entry : fs::directory_iterator(shared.dir, error)) {
-            if (!is_path_tag(utf8(entry.path().filename()))) {
+            if (entry.path() != shared.journal && !is_path_tag(utf8(entry.path().filename()))) {
                 fs::remove_all(entry.path(), error);
             }
         }
     }
-    if (!copy.exe.empty()) {
+    if (!copy.exe.empty() && !fs::exists(files_of(copy).journal, error) && !fs::exists(shared.journal, error)) {
         fs::remove(aside(copy.exe), error);
         fs::remove(fs::path(copy.exe) += DISCARD_SUFFIX, error);
+        packages::retire_renderers(copy.exe, copy.id.autana_commit);
     }
     return said;
 }
@@ -760,8 +791,8 @@ curl_checks(const Copy& copy) {
 }
 
 Updater::Updater(Copy copy, MakeFetch make_fetch, Launch launch)
-    : copy_(std::move(copy)), make_fetch_(std::move(make_fetch)), launch_(std::move(launch)),
-      follow_(update::follow(copy_)) {
+    : copy_(std::move(copy)), part_(files_of(copy_).part), make_fetch_(std::move(make_fetch)),
+      launch_(std::move(launch)), follow_(update::follow(copy_)) {
     if (asks(copy_, follow_)) {
         status_ = staged(copy_, follow_).value_or(only(State::Idle));
     }
@@ -771,8 +802,23 @@ Updater::~Updater() { stop(); }
 
 Status
 Updater::status() const {
-    const std::scoped_lock hold(lock_);
-    return status_;
+    Status result;
+    {
+        const std::scoped_lock hold(lock_);
+        if (status_.state != State::Checking && status_.state != State::Downloading) {
+            return status_;
+        }
+        result = status_;
+        result.elapsed_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - started_).count();
+    }
+    if (result.state == State::Downloading && result.bytes > 0) {
+        std::error_code error;
+        const auto bytes = fs::file_size(part_, error);
+        if (!error && bytes <= result.bytes) {
+            result.fraction = static_cast<float>(bytes) / static_cast<float>(result.bytes);
+        }
+    }
+    return result;
 }
 
 Follow
@@ -784,6 +830,9 @@ Updater::follow() const {
 void
 Updater::set(const Status& status) {
     const std::scoped_lock hold(lock_);
+    if (status.state != status_.state) {
+        started_ = std::chrono::steady_clock::now();
+    }
     status_ = status;
 }
 
@@ -822,12 +871,21 @@ Updater::check() {
     }
     // The check before it, if any, has said its last word: joined at once.
     stop();
+    cancelled_ = false;
     set(only(State::Checking));
     thread_ = std::jthread([this, follow](const std::stop_token& stop) {
-        const std::string line =
-            update::check(copy_, follow, make_fetch_(stop), [this](const Status& status) { set(status); });
+        const std::string line = update::check(copy_, follow, make_fetch_(stop), [&](const Status& status) {
+            const bool ended = status.state == State::Failed && cancelled_;
+            set(ended ? staged(copy_, follow).value_or(only(State::Cancelled)) : status);
+        });
         log(line);
     });
+}
+
+void
+Updater::cancel() {
+    cancelled_ = true;
+    thread_.request_stop();
 }
 
 bool

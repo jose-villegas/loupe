@@ -24,6 +24,7 @@
   - {loupe.packages_use: ~, eq: use}
 - name: Use for this project
   loupe.click: "//Packages/###Use for this project"
+- loupe.wait: {until: [{loupe.project_checkout: ~, eq: "${OTHER}"}], timeout_s: 120}
   check:
   - {loupe.project_checkout: ~, eq: "${OTHER}"}
   - {loupe.packages_use: ~, eq: in use}

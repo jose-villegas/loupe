@@ -29,23 +29,14 @@ this Loupe's own demos instead.
 
 A `.scene.toml` opens through the pack its project's autana builds: the
 bundled one, unless the project names a checkout
-([Settings](../reference/Settings.md)), which this Loupe must read. Before
-that checkout's `build_pack.py` runs, each `#define NAME_VERSION N` in its
-`launcher/main` headers is held against this Loupe's autana's. A difference
-refuses the scene, naming the checkout, its commit and date, and each format:
+([Settings](../reference/Settings.md)). Confirm that you trust a checkout
+in Packages. Loupe then builds and loads its renderer without rebuilding
+the editor.
 
-```text
-~/autana (autana 5fb257517 of 2026-11-02) writes packs in formats this Loupe does not read:
-  - ANIM_TRACKS_VERSION 3, where this Loupe reads 4
-  - LCOL_VERSION 1, where this Loupe reads 2
-  - SCENE_ASSET_VERSION 5, where this Loupe reads 9
-update that checkout, or use the autana bundled with Loupe (23ed258ee): remove the project's autana
-```
-
-A checkout newer on every format says instead to update Loupe from
-[About](../reference/windows/About.md), or, in a source build, to move its
-`third_party/autana` up. A format only one side defines is not compared, nor
-is an entry that carries no version.
+Before building the pack, Loupe compares the checkout's format versions
+with its renderer's. When opening a `.apak`, the renderer itself decides
+whether it can read the contents. If it refuses, try the autana that wrote
+the pack.
 
 Under the refusal, **Open Packages** opens [Packages](../reference/windows/Packages.md)
 on that checkout, where Refresh brings it up to its upstream and opens the

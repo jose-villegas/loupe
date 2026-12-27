@@ -9,7 +9,7 @@
   loupe.double_click: //Project/$$0/demo/${SCENE}
 - loupe.wait: {until: [{loupe.refusal: ~, ne: ""}], timeout_s: 60}
   check:
-  - {loupe.refusal: ~, match: "${CHECKOUT} \\(autana [0-9a-f]+ of [0-9-]+\\) writes packs in formats this Loupe does not read"}
+  - {loupe.refusal: ~, match: "${CHECKOUT} \\(autana [0-9a-f]+ of [0-9-]+\\) writes packs in formats the loaded renderer does not read"}
   - {loupe.project_checkout: ~, eq: "${CHECKOUT}"}
 - name: Use bundled, from the notice
   loupe.click: "//Viewport/Use bundled"

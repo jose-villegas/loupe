@@ -1,0 +1,21 @@
+# A project naming a checkout does not grant it trust. Check the button
+# before clicking it: a click would scroll a clipped item into view.
+- loupe.open: ${PROJECT}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.refusal: ~, match: "needs your trust.*Open Packages"}], timeout_s: 30}
+- loupe.screenshot: {out: refused.png, crop: Viewport}
+- loupe.click: "//Viewport/###Open Packages"
+- loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
+- loupe.screenshot: {out: selected.png, crop: Packages}
+  check: [{loupe.packages_status: ~, eq: "Needs your trust before it can draw"}]
+- loupe.click: "//Packages/###Use for this project"
+- loupe.screenshot: {out: trust.png, crop: Packages}
+- loupe.visible: "//Packages/Trust this checkout"
+- loupe.click: "//Packages/Trust this checkout"
+- loupe.wait: {until: [{loupe.packages_status: ~, match: "Building renderer.*[1-9][0-9]?%"}], timeout_s: 15}
+- loupe.screenshot: {out: building.png, crop: Packages}
+- loupe.visible: "//Packages/Cancel"
+- loupe.wait: {until: [{loupe.packages_selected: ~, match: "^autana current [0-9a-f]+ match clean$"}, {loupe.screen: ~, eq: scene}], timeout_s: 120}
+- loupe.screenshot: {out: ready.png, crop: Packages}
+  check: [{loupe.packages_status: ~, eq: ""}, {loupe.refusal: ~, eq: ""}]

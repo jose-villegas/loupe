@@ -9,20 +9,19 @@ execute_process(COMMAND "${GIT}" -C "${AUTANA_DIR}" rev-parse --short=9 HEAD OUT
                 OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 set(archive "${OUT}/autana-${commit}.tar.gz")
 set(demos "${OUT}/autana-demos-${commit}.tar.gz")
+get_filename_component(extension "${RENDERER}" LAST_EXT)
+set(renderer "${OUT}/autana-render-${commit}${extension}")
 file(GLOB others "${OUT}/autana-*")
-list(REMOVE_ITEM others "${archive}" "${demos}")
+list(REMOVE_ITEM others "${archive}" "${demos}" "${renderer}")
 if(others)
     file(REMOVE ${others})
 endif()
-# Remove this backport when the pin includes autana #1853. Other checkouts
-# (including the nightly) keep their own exporter and FFmpeg version.
-if(commit STREQUAL "6981b0bc1")
-    execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/export_6981b0bc1.py" "${AUTANA_DIR}" "${archive}"
-                    COMMAND_ERROR_IS_FATAL ANY)
-else()
-    execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${archive}"
-                    COMMAND_ERROR_IS_FATAL ANY)
-endif()
+execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${archive}.new"
+                COMMAND_ERROR_IS_FATAL ANY)
+file(REMOVE "${OUT}/autana_render${extension}")
+file(COPY_FILE "${RENDERER}" "${renderer}" ONLY_IF_DIFFERENT)
+file(COPY_FILE "${archive}.new" "${archive}" ONLY_IF_DIFFERENT)
+file(REMOVE "${archive}.new")
 # Read the git blobs so an LFS checkout and a pointer checkout ship identical demos.
 execute_process(COMMAND "${GIT}" -C "${AUTANA_DIR}" -c filter.lfs.smudge= -c filter.lfs.process=
                         -c filter.lfs.required=false -c core.autocrlf=false -c core.eol=lf

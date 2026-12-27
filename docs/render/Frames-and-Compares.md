@@ -10,6 +10,8 @@ drawn by this Loupe, one after the other. `--b-args "FLAGS"` gives B its own
 `--object`, `--textured`, `--camera`, `--view` and `--set` flags in place of A's, so
 `--b-args ""` draws B with none.
 
+Use `--compare DIR` only with a checkout you trust: it runs that folder's `build_pack.py`.
+
 ```bash
 loupe sponza.scene.toml --frame 120 -o f.png
 loupe sponza.scene.toml --compare main --video ab.mp4

@@ -20,6 +20,8 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#else
+#include <unistd.h>
 #endif
 
 #include "checks.hpp"
@@ -136,6 +138,12 @@ check_unwaited(const fs::path& folder) {
 
 int
 main(int argc, char** argv) {
+#if !defined(_WIN32)
+    if (argc == 2 && std::string(argv[1]) == "--session") {
+        std::printf("%d %d\n", getpgrp() == getpgid(getppid()), getsid(0) == getpid());
+        return 0;
+    }
+#endif
     if (argc == 4 && std::string(argv[1]) == CHILD) {
         return child(argv[2], argv[3]);
     }
@@ -155,6 +163,14 @@ main(int argc, char** argv) {
     fs::create_directories(folder);
     fs::copy_file(loupe::exe_path(), copy_in(folder));
     bool ok = check_logged(folder);
+#if !defined(_WIN32)
+    const auto session = folder / "session.log";
+    const std::vector<std::string> probe{loupe::utf8(copy_in(folder)), "--session"};
+    ok &= check(loupe::run_logged(probe, session) && read_all(session) == "1 0\n",
+                "ordinary commands keep the terminal's process group");
+    ok &= check(loupe::run_logged(probe, session, std::stop_source().get_token()) && read_all(session) == "0 1\n",
+                "a cancellable command leads a separate session");
+#endif
     ok &= check_stopped(folder);
     ok &= check_unwaited(folder);
     return ok ? 0 : 1;

@@ -13,7 +13,7 @@
 #include "paths.hpp"
 #include "window/flow.hpp"
 #include "window/icons.hpp"
-#include "window/spinner.hpp"
+#include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
 
@@ -116,7 +116,7 @@ draw_demo_dialog(DemoProject& demos) {
     }
     ImGui::PushTextWrapPos(width);
     if (copying) {
-        ImGui::TextDisabled("%s", spinning(std::format("copying ({:.0f} s)", demos.job.elapsed_s())).c_str());
+        draw_wait_notice(wait_notice("Copying the demo project", demos.job.elapsed_s()));
     } else if (!demos.why.empty()) {
         ImGui::TextUnformatted(demos.why.c_str());
     }

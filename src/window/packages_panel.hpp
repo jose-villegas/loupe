@@ -15,7 +15,9 @@
 #include <string>
 #include <vector>
 
+#include "engine/renderer.hpp"
 #include "packages/packages.hpp"
+#include "packages/render_build.hpp"
 #include "window/background_job.hpp"
 
 namespace loupe::window {
@@ -28,11 +30,27 @@ struct Listed {
     std::filesystem::path folder; // the checkout Refresh was pressed on
 };
 
+struct Prepared {
+    std::filesystem::path folder;
+    std::string why;
+    RendererPtr renderer;
+};
+
 struct Packages {
     bool open = false;
     std::vector<packages::Copy> copies;
-    bool listed = false;            // the rows are listed, or being listed; false asks for a listing
-    BackgroundJob<Listed> job;      // a listing or a Refresh, off the window's thread
+    bool listed = false;       // the rows are listed, or being listed; false asks for a listing
+    BackgroundJob<Listed> job; // a listing or a Refresh, off the window's thread
+    packages::BuildProgress progress;
+    BackgroundJob<Prepared> preparing;
+    std::filesystem::path renderer_folder;
+    FormatVersions reader;
+    std::filesystem::path confirm;
+    bool confirm_refresh = false;
+    std::filesystem::path failed;
+    std::string failure;
+    std::string status; // the renderer notice drawn above the rows
+    bool confirmed = false;
     bool refreshing = false;        // `job` is a Refresh
     bool opening = false;           // a scene's pack builds on the tools Refresh and Use would change
     std::string refreshed;          // what the last Refresh did, or why it did not
@@ -64,6 +82,8 @@ UseOffer use_offer(const packages::Copy& copy, const std::optional<std::filesyst
 // Whether `copy`'s row offers Use bundled for this project: the row of the
 // checkout the open project's tools run from (`project`).
 bool offers_bundled(const packages::Copy& copy, const std::optional<std::filesystem::path>& project);
+// The same build and Cancel control in Packages and a waiting viewport.
+std::string draw_renderer_wait(Packages& panel);
 // The panel's contents, inside its window; `project` the checkout the open
 // project's tools run from, none with no project open.
 void draw_packages(Packages& panel, const std::optional<std::filesystem::path>& project);

@@ -9,6 +9,8 @@
 // <config>/loupe.log; nothing pops up.
 #pragma once
 
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -54,6 +56,7 @@ bool set_follow(const Copy& copy, Follow follow);
 // build only), and the one download for this copy with its SHA-256.
 struct Offer {
     std::string tag, version, commit, name, url, sha256;
+    uintmax_t bytes = 0;
 };
 
 // The end of this copy's download's name: the setup for an installed copy,
@@ -77,6 +80,7 @@ Fetch curl(const std::filesystem::path& log, const std::stop_token& stop = {});
 enum class State : uint8_t {
     Off,         // a local build, Off, or no settings folder
     Idle,        // nothing checked yet
+    Cancelled,   // Cancel ended the last check
     Checking,    // asking what the channel offers
     UpToDate,    // the channel offers nothing newer
     Downloading, // a newer build on its way
@@ -89,6 +93,9 @@ enum class State : uint8_t {
 struct Status {
     State state = State::Off;
     std::string version, commit, why;
+    uintmax_t bytes = 0;
+    std::optional<float> fraction = {};
+    double elapsed_s = 0;
 };
 
 // Told each step of a check: Checking, Downloading, then where it ended.
@@ -143,6 +150,9 @@ class Updater {
     // Checks the channel followed on its own thread, logged; nothing while a
     // check is under way, or when the copy does not ask.
     void check();
+    // Asks a check under way to end, without waiting for it: Ready with a
+    // build staged before, else Cancelled.
+    void cancel();
     // Stops a check under way and puts the staged build in (apply_staged()),
     // then starts it: a portable copy's new executable, through `launch`; an
     // installed copy's setup starts it when done. Run once the window's loop
@@ -155,18 +165,21 @@ class Updater {
     void stop();
 
     Copy copy_;
+    std::filesystem::path part_;
     MakeFetch make_fetch_;
     Launch launch_;
     mutable std::mutex lock_;
     Status status_;
+    std::chrono::steady_clock::time_point started_;
     Follow follow_ = Follow::Off;
+    std::atomic<bool> cancelled_ = false;
     // Last: stopped and joined before the members it reads go.
     std::jthread thread_;
 };
 
 // At start: removes what the last swap set aside; "Updated to <version> (<commit>)"
 // when `copy` is a build swapped in since the last start, or "The last update
-// did not go in: <why>" after a Restart to update that failed.
+// did not go in: <why>" after a Restart to update that failed or left `copy` as it was.
 std::optional<std::string> settle(const Copy& copy);
 // `line` in Loupe's log, from "update".
 void log(const std::string& line);

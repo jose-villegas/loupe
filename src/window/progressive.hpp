@@ -23,7 +23,7 @@ struct Progressive {
     bool loading = true;
     bool enabled = true;
     bool gpu = false;
-    ImVec2 counter;
+    double started = ImGui::GetTime();
 };
 
 } // namespace loupe::window

@@ -42,6 +42,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.update_copy: DIR` | About shows the update of the copy whose settings folder is DIR, relative to the recipe, as a main build of a fixed commit; it is never checked or applied. `tests/stories/update` holds a staged build |
 | `loupe.click: ITEM` | clicks an item: `//Window/label`, ImGui's id path, such as `//Outliner/tour`; `//Window` alone clicks a docked panel's tab. A row a long list draws only in sight is scrolled to first, as with `check`, `uncheck` and `double_click` |
 | `loupe.double_click: ITEM` | double-clicks an item, as the Project panel opens a scene |
+| `loupe.visible: ITEM` | checks that the whole item fits inside its panel without scrolling to it |
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |
@@ -82,6 +83,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `refusal` | what the start panel says did not open, empty when nothing |
 | `packages` | while [Packages](../reference/windows/Packages.md) is open, each row as `autana COPY COMMIT FORMATS TREE`, joined by a space |
 | `packages_selected` | its selected row, the same way |
+| `packages_status` | the renderer notice above the rows: trust needed, build progress or a failure |
 | `refreshed` | what Packages' last Refresh did: `Refreshed`, or why not |
 | `project_checkout` | the checkout the open project's tools run from: `bundled`, or its folder's name; empty with no project |
 | `tool_checkout` | the folder the tools run from: the bundled autana's, `PACKAGE@COMMIT` in the package cache, or the project's checkout |

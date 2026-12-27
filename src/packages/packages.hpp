@@ -17,13 +17,14 @@
 
 namespace loupe::packages {
 
+struct RendererTrust;
 // How a copy's formats stand against this Loupe's (format_diffs()).
 enum class Formats : uint8_t { Match, Older, Newer, Mixed };
 // Whether a copy's tracked files differ from its commit; NotGit for a folder outside git.
-enum class Tree : uint8_t { Clean, Dirty, NotGit };
+enum class Tree : uint8_t { Clean, Dirty, NotGit, Untrusted };
 
 // Each state's one name, as the panel shows it and row_line() writes it:
-// match, older, newer, mixed; clean, changes, not-git.
+// match, older, newer, mixed; clean, changes, not-git, not trusted.
 std::string_view name(Formats formats);
 std::string_view name(Tree tree);
 
@@ -33,6 +34,7 @@ struct Copy {
     std::filesystem::path folder; // empty: the copy bundled with Loupe
     std::string commit, date;     // empty when git cannot say
     std::vector<FormatDiff> diffs;
+    std::string incompatible;
     Formats formats = Formats::Match;
     Tree tree = Tree::NotGit;
     std::vector<std::string> dirty; // the first files that differ
@@ -49,10 +51,11 @@ struct Use {
 };
 
 // Every package's copies: the bundled one first, then each checkout `uses`
-// name once, with every project that uses it. Git's logs go in `scratch`; a
+// name once, with every project that uses it. Only trusted rows run git.
+// Git's logs go in `scratch`; a
 // request on `stop` ends git, and the rows it had not read say nothing of it.
-std::vector<Copy> list(const std::vector<Use>& uses, const std::filesystem::path& scratch,
-                       const std::stop_token& stop = {});
+std::vector<Copy> list(const RendererTrust& trust, const std::vector<Use>& uses, const std::filesystem::path& scratch,
+                       const std::stop_token& stop = {}, const FormatVersions& reader = {});
 // The folder `copy`'s tools run from: its own, or bundled_folder() for the bundled copy.
 std::filesystem::path checkout(const Copy& copy);
 // A checkout as the panel names it: "bundled" for an empty `folder` or
@@ -72,7 +75,7 @@ std::string refresh_label(const Copy& copy);
 // `said` set when a git step fails, or when `stop` is requested before the
 // tree moves; once it moves, git finishes. On success `said` names the
 // commits it moved between. Git's logs go in `scratch`.
-bool refresh(const Copy& copy, const std::filesystem::path& scratch, std::string* said,
+bool refresh(const RendererTrust& trust, const Copy& copy, const std::filesystem::path& scratch, std::string* said,
              const std::stop_token& stop = {});
 
 // A package at one commit: {"autana", "0048118a2"}.
@@ -86,6 +89,9 @@ Version bundled();
 // autana's demo scenes at that same commit, carried as an archive of their
 // own: what a demo project is a copy of (project/demos.hpp).
 Version bundled_demos();
+std::string renderer_name(const std::string& commit);
+// Retire obsolete renderers beside the installed tools, never in the build cache.
+void retire_renderers(const std::filesystem::path& exe, const std::string& commit);
 // Where unpacked packages are kept, one folder per version:
 // %LOCALAPPDATA%\Loupe\packages on Windows, $XDG_DATA_HOME/loupe/packages
 // (~/.local/share) elsewhere; a source build's packages-cache in its build tree.

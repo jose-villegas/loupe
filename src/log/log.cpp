@@ -346,7 +346,7 @@ error(std::string_view text) {
 Tail::Tail(fs::path file, std::string source, Sink& to) : file_(std::move(file)), source_(std::move(source)), to_(to) {}
 
 void
-Tail::poll(bool last) {
+Tail::poll(bool last, const std::function<void(std::string_view)>& observe) {
     std::error_code error;
     const uintmax_t size = fs::file_size(file_, error);
     if (error) {
@@ -365,10 +365,15 @@ Tail::poll(bool last) {
         bytes.resize(static_cast<size_t>(in.gcount()));
         read_ += bytes.size();
     }
-    split_lines(partial_, bytes,
-                [this](std::string_view line) { to_.write(level_of(line, Level::Info), source_, line); });
+    const auto emit = [&](std::string_view line) {
+        to_.write(level_of(line, Level::Info), source_, line);
+        if (observe) {
+            observe(line);
+        }
+    };
+    split_lines(partial_, bytes, emit);
     if (last && !partial_.empty()) {
-        to_.write(level_of(partial_, Level::Info), source_, partial_);
+        emit(partial_);
         partial_.clear();
     }
 }

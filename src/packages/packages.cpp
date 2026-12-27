@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <system_error>
 
+#include "packages/changes.hpp"
+#include "packages/render_build.hpp"
 #include "paths.hpp"
 
 namespace fs = std::filesystem;
@@ -29,36 +32,24 @@ formats_of(const std::vector<FormatDiff>& diffs) {
     return std::ranges::none_of(diffs, older) ? Formats::Newer : Formats::Mixed;
 }
 
-// The tracked files `repo` changes, one per line of `git status --porcelain`.
-std::optional<std::vector<std::string>>
-changed_files(const fs::path& repo, const fs::path& log, std::string* why, const std::stop_token& stop) {
-    const std::optional<std::string> status =
-        git_in(repo, {"status", "--porcelain", "--untracked-files=no"}, log, why, stop);
-    if (!status) {
-        return std::nullopt;
-    }
-    std::vector<std::string> files;
-    size_t start = 0;
-    while (start < status->size()) {
-        const size_t end = std::min(status->find('\n', start), status->size());
-        // "XY path": the path starts after the two status letters and a space.
-        if (end > start + 3) {
-            files.push_back(status->substr(start + 3, end - start - 3));
-        }
-        start = end + 1;
-    }
-    return files;
-}
+// `git status`'s option for tracked files alone.
+const std::vector<std::string> TRACKED = {"--untracked-files=no"};
 
 Copy
-checkout_copy(const fs::path& folder, const fs::path& scratch, const std::stop_token& stop) {
+checkout_copy(const RendererTrust& trust, const fs::path& folder, const fs::path& scratch, const std::stop_token& stop,
+              const FormatVersions& reader) {
     Copy copy;
     copy.package = AUTANA;
     copy.folder = folder;
     std::error_code error;
     copy.builds = fs::exists(folder / "launcher" / "tools" / "r3d" / "build_pack.py", error);
-    copy.diffs = format_diffs(folder);
+    copy.incompatible = renderer_error(folder);
+    copy.diffs = format_diffs(folder, reader);
     copy.formats = formats_of(copy.diffs);
+    if (!trust.contains(folder)) {
+        copy.tree = Tree::Untrusted;
+        return copy;
+    }
     if (!fs::exists(folder / ".git", error)) {
         return copy;
     }
@@ -68,10 +59,11 @@ checkout_copy(const fs::path& folder, const fs::path& scratch, const std::stop_t
         copy.date = head->date;
     }
     std::string why;
-    if (const std::optional<std::vector<std::string>> files = changed_files(folder, log, &why, stop)) {
+    if (const auto files = changed_files(folder, TRACKED, {}, log, &why, stop)) {
         copy.tree = files->empty() ? Tree::Clean : Tree::Dirty;
-        copy.dirty = *files;
-        copy.dirty.resize(std::min(copy.dirty.size(), DIRTY_NAMED));
+        for (const Change& change : *files | std::views::take(DIRTY_NAMED)) {
+            copy.dirty.push_back(change.path);
+        }
     }
     if (const std::optional<std::string> super =
             git_in(folder, {"rev-parse", "--show-superproject-working-tree"}, log, &why, stop);
@@ -85,11 +77,11 @@ checkout_copy(const fs::path& folder, const fs::path& scratch, const std::stop_t
 // first of them, or saying why git could not tell.
 bool
 unchanged(const fs::path& tree, const fs::path& log, std::string* said, const std::stop_token& stop) {
-    const std::optional<std::vector<std::string>> files = changed_files(tree, log, said, stop);
+    const auto files = changed_files(tree, TRACKED, {}, log, said, stop);
     if (!files || files->empty()) {
         return files.has_value();
     }
-    *said = utf8(tree) + " has changes Refresh would not keep: " + files->front()
+    *said = utf8(tree) + " has changes Refresh would not keep: " + files->front().path
             + (files->size() > 1 ? std::format(" and {} more", files->size() - 1) : std::string());
     return false;
 }
@@ -104,12 +96,13 @@ name(Formats formats) {
 
 std::string_view
 name(Tree tree) {
-    static constexpr std::string_view NAMES[] = {"clean", "changes", "not-git"};
+    static constexpr std::string_view NAMES[] = {"clean", "changes", "not-git", "not trusted"};
     return NAMES[static_cast<size_t>(tree)];
 }
 
 std::vector<Copy>
-list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_token& stop) {
+list(const RendererTrust& trust, const std::vector<Use>& uses, const fs::path& scratch, const std::stop_token& stop,
+     const FormatVersions& reader) {
     std::error_code error;
     fs::create_directories(scratch, error);
     std::vector<Copy> copies;
@@ -117,6 +110,14 @@ list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_toke
     bundled.package = AUTANA;
     bundled.commit = packages::bundled().commit;
     bundled.builds = true;
+    const auto pin = read_formats();
+    const auto& loaded = reader.empty() ? pin : reader;
+    for (const auto& [name, version] : pin) {
+        if (const auto at = loaded.find(name); at != loaded.end() && at->second != version) {
+            bundled.diffs.push_back({.name = name, .writes = version, .reads = at->second});
+        }
+    }
+    bundled.formats = formats_of(bundled.diffs);
     for (const Use& use : uses) {
         if (use.checkout.empty()) {
             copies.front().used_by.push_back(use.project);
@@ -125,7 +126,7 @@ list(const std::vector<Use>& uses, const fs::path& scratch, const std::stop_toke
         const fs::path folder = fs::weakly_canonical(use.checkout, error);
         auto same = std::ranges::find_if(copies, [&](const Copy& copy) { return copy.folder == folder; });
         if (same == copies.end()) {
-            copies.push_back(checkout_copy(folder, scratch, stop));
+            copies.push_back(checkout_copy(trust, folder, scratch, stop, loaded));
             same = copies.end() - 1;
         }
         same->used_by.push_back(use.project);
@@ -158,14 +159,29 @@ refresh_label(const Copy& copy) {
     return copy.superproject.empty() ? "Refresh" : "Refresh (moves " + utf8(copy.superproject) + ")";
 }
 
-bool
-refresh(const Copy& copy, const fs::path& scratch, std::string* said, const std::stop_token& stop) {
+static bool
+can_refresh(const RendererTrust& trust, const Copy& copy, std::string* said) {
     if (copy.folder.empty()) {
         *said = "the bundled autana moves with Loupe: About updates it";
         return false;
     }
+    for (const auto& repo : {copy.folder, copy.superproject}) {
+        if (!repo.empty() && !trust.contains(repo)) {
+            *said = utf8(repo) + " is not trusted";
+            return false;
+        }
+    }
     if (copy.tree == Tree::NotGit) {
         *said = utf8(copy.folder) + " is not a git checkout";
+        return false;
+    }
+    return true;
+}
+
+bool
+refresh(const RendererTrust& trust, const Copy& copy, const fs::path& scratch, std::string* said,
+        const std::stop_token& stop) {
+    if (!can_refresh(trust, copy, said)) {
         return false;
     }
     std::error_code error;
@@ -176,6 +192,11 @@ refresh(const Copy& copy, const fs::path& scratch, std::string* said, const std:
     // Refusals first, nothing moved: changes in the checkout, then in the
     // repository holding it, where the checkout's own show as the submodule.
     if (!unchanged(copy.folder, log, said, stop) || !unchanged(repo, log, said, stop)) {
+        return false;
+    }
+    // Without it Git stops half way, some files moved and others gone.
+    if (!writes_lfs(copy.folder, log, stop) || !writes_lfs(repo, log, stop)) {
+        *said = "Refresh needs Git LFS for " + named + ": put git-lfs on PATH (https://git-lfs.com)";
         return false;
     }
     std::string ignored;

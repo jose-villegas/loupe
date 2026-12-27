@@ -24,6 +24,7 @@
 #include "log/log.hpp"
 #include "pack.hpp"
 #include "packages/packages.hpp"
+#include "packages/render_build.hpp"
 #include "paths.hpp"
 #include "process.hpp"
 #include "project/demos.hpp"
@@ -51,13 +52,14 @@
 #include "window/project_panel.hpp"
 #include "window/scene_view.hpp"
 #include "window/source_view.hpp"
-#include "window/spinner.hpp"
+#include "window/wait_notice.hpp"
 
 namespace loupe {
 
 namespace {
 
 constexpr const char TITLE[] = "loupe";
+constexpr const char BUILDING_RENDERER[] = "Building the renderer. Open Packages for progress.";
 // The scratch frame autana's close writes (Window::scratch_), and the suffix
 // of the engine's stdout beside it, which the log reads as ENGINE's lines.
 constexpr const char FRAME_BMP[] = "frame.bmp";
@@ -106,8 +108,9 @@ struct Built {
 // the scene is the demo it was made from, else built by `checkout`'s tool. A
 // request on `stop` ends it.
 Built
-build_scene(const std::filesystem::path& scene, const std::filesystem::path& checkout,
-            const std::optional<ScenePack>& sample, const std::stop_token& stop) {
+build_scene(const packages::RendererTrust& trust, const std::filesystem::path& scene,
+            const std::filesystem::path& checkout, const std::optional<ScenePack>& sample, const std::stop_token& stop,
+            packages::BuildProgress& progress) {
     const auto began = std::chrono::steady_clock::now();
     Built built;
     if (sample && project::as_shipped(scene, stop)) {
@@ -118,7 +121,7 @@ build_scene(const std::filesystem::path& scene, const std::filesystem::path& che
         return built;
     }
     log::info(std::format("building the pack of {}", utf8(scene.filename())));
-    built.pack = Frames::build(scene, checkout, &built.refused.why, stop, &built.refused.files);
+    built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
     return built;
 }
 
@@ -235,6 +238,7 @@ observe_packages(const window::Packages& panel, const std::optional<std::filesys
     if (!panel.open) {
         return;
     }
+    seen.packages_status = panel.status;
     for (const packages::Copy& copy : panel.copies) {
         seen.packages.push_back(packages::row_line(copy));
     }
@@ -603,9 +607,9 @@ draw_wait(Shown& shown, const std::optional<window::BoardLink::Status>& status) 
     return line.phase;
 }
 
-// How long a reference has been read for, and what the Compare menu asked.
+// The reference's reading, and what the Compare menu asked.
 struct CompareBar {
-    std::optional<double> reading;
+    window::BackgroundJob<window::ReferenceRead>& reading;
     window::CompareAsk ask = window::CompareAsk::None;
 };
 
@@ -663,7 +667,7 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem:
 
 // The viewport: the handle picker, the frame, and over it the observer's
 // steering or the editor's handles. True when the observer moved. `compare`
-// says how long a reference has been read for, and takes what its menu asked.
+// holds the reference's reading, and takes what its menu asked.
 bool
 draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare,
               const std::filesystem::path& config) {
@@ -883,6 +887,8 @@ class Window {
     // The Viewport with no scene: the refusal, what kept a demo project from
     // its refresh, or a hint, each with the buttons that mend it.
     void draw_refusal();
+    void draw_recovery();
+    void draw_build_notice();
     void draw_demo_choices(const project::DemosOpened& opened, const project::Project& project);
     // The Outliner, the Project panel and the Inspector, one selection across
     // them; `object_before` is the object selected before this tick's panels.
@@ -915,6 +921,7 @@ class Window {
     // a recording at once, a scene once its pack has built off this thread
     // (take_open()).
     void open_scene(const Options& options);
+    bool waiting_for_packages(const Options& options);
     // Takes the open's build once it has landed, and shows its scene.
     void take_open();
     // Shows `frames`, `options`' scene opened `asked_at`, as the open one;
@@ -983,6 +990,11 @@ class Window {
     // Takes Packages' job once it is done: its rows, and after a Refresh what
     // it said and the scene it closed, opened again; then selects a row.
     void take_packages();
+    void prepare_package(const std::filesystem::path& folder);
+    void take_renderer();
+    void use_renderer(const window::Prepared& got);
+    void choose_package();
+    void confirm_package();
     // Selects the row of the checkout a refusal or Refresh is about, else the
     // open project's, else the bundled one.
     void select_package();
@@ -1008,6 +1020,7 @@ class Window {
     Scratch scratch_;
     std::optional<size_t> checkpoint_mb_;
     Folders folders_;
+    const packages::RendererTrust trust_{.config = folders_.config};
     update::Copy copy_;
     // Only a window someone uses updates and remembers what it opened.
     bool scripted_ = false;
@@ -1023,9 +1036,9 @@ class Window {
     // Before shown_: the open scene's editor holds references into the project's work.
     std::optional<window::ProjectView> project_;
     std::optional<Shown> shown_;
-    bool leaving_ = false; // leave() waits for a recording to end
-    int scene_opens_ = 0;  // the scenes opened, for a recipe to see one opened again
-    int ticks_ = 0;        // the ticks drawn, for a recipe to see the window go on while a scene opens
+    std::optional<double> leaving_; // when leave() asked a recording to end
+    int scene_opens_ = 0;           // the scenes opened, for a recipe to see one opened again
+    int ticks_ = 0;                 // the ticks drawn, for a recipe to see the window go on while a scene opens
     // The asset the Project panel asked to open, opened after the tick.
     std::optional<std::filesystem::path> open_asset_;
     // The viewport's dock node, which the Console splits when it opens; none before lay_out().
@@ -1050,6 +1063,7 @@ class Window {
     // The reference being read to stand beside shown_.
     window::BackgroundJob<window::ReferenceRead> reference_job_;
     window::CompareAsk compare_ask_ = window::CompareAsk::None;
+    packages::BuildProgress open_progress_;
     window::BackgroundJob<Built> open_job_;
     // Whether the last open asked for opened, once that is known (take_landed()).
     std::optional<bool> landed_;
@@ -1123,6 +1137,9 @@ Window::act_on_update(update::Updater& updater, bool follow_changed) {
     if (about_.check_now) {
         updater.check();
     }
+    if (about_.cancel) {
+        updater.cancel();
+    }
     restart_ |= about_.restart;
 }
 
@@ -1141,7 +1158,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     take_open();
     take_source();
     take_reference();
-    packages_.opening = open_job_.running();
+    take_renderer();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
@@ -1174,7 +1191,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     } else {
         window::draw_start(library_, refusal_.why, reopen_.has_value(), start);
         if (demos_.job.running() && !demos_.job.cancelled() && !demos_.from_dialog) {
-            window::hint(window::spinning("Opening the demo project").c_str());
+            window::draw_wait_notice(window::wait_notice("Opening the demo project", demos_.job.elapsed_s()));
         }
         window::draw_attach(attach_);
     }
@@ -1187,7 +1204,7 @@ Window::tick(std::optional<window::Picture>* picture) {
         leave();
     }
     if (leaving_ && (!shown_ || !shown_->link || !shown_->link->status().running)) {
-        leaving_ = false;
+        leaving_.reset();
         close_project();
     }
     list_boards();
@@ -1333,10 +1350,13 @@ bool
 Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& status) {
     bool moved = false;
     if (ImGui::Begin(window::VIEWPORT.title.data())) {
+        if (leaving_) {
+            window::draw_wait_notice(window::wait_notice("Stopping live view", ImGui::GetTime() - *leaving_));
+        }
+        draw_build_notice();
         if (shown_) {
             shown_->scene.dock = ImGui::GetWindowDockID();
-            CompareBar compare = {.reading = reference_job_.running() ? std::optional(reference_job_.elapsed_s())
-                                                                      : std::nullopt};
+            CompareBar compare = {.reading = reference_job_};
             moved = draw_viewport(*shown_, status, compare, scripted_ ? std::filesystem::path{} : folders_.config);
             compare_ask_ = compare.ask;
         } else if (source_) {
@@ -1352,13 +1372,22 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
 }
 
 void
+Window::draw_build_notice() {
+    // Keep an existing scene in sight while a request for another waits.
+    if ((shown_ || source_) && packages_.preparing.running() && !refusal_.why.empty()) {
+        draw_refusal();
+    }
+}
+
+void
 Window::draw_opening(const std::filesystem::path& scene) {
     const std::string name = utf8(scene.filename());
-    window::hint((source_job_.running() && !source_job_.cancelled()
-                      ? std::format("Reading {}... {:.0f} s", name, source_job_.elapsed_s())
-                      : std::format("Building {}'s pack... {:.0f} s", name, open_job_.elapsed_s()))
-                     .c_str());
-    if (ImGui::Button("Cancel")) {
+    const auto fraction = open_progress_.fraction();
+    const auto notice = source_job_.running() && !source_job_.cancelled()
+                            ? window::wait_notice("Reading " + name, source_job_.elapsed_s())
+                            : window::wait_notice(fraction ? "Building renderer" : "Preparing " + name,
+                                                  open_job_.elapsed_s(), fraction);
+    if (window::draw_wait_notice(notice, true)) {
         stop_opening();
     }
 }
@@ -1383,14 +1412,26 @@ Window::draw_refusal() {
         }
         return;
     }
-    window::hint(refusal_.why.c_str());
+    if (packages_.preparing.running()) {
+        if (window::draw_renderer_wait(packages_).empty()) {
+            return;
+        }
+    } else {
+        window::hint(refusal_.why.c_str());
+    }
+    draw_recovery();
+}
+
+void
+Window::draw_recovery() {
     if (refusal_.files && (demos_.opened ? ImGui::Button("Open a fresh copy") : ImGui::Button("Open demo project"))) {
         ask_demos();
     }
-    if (reopen_ && ImGui::Button(window::titled(window::PACKAGES.icon, "Open Packages").data())) {
+    if ((reopen_ || packages_.preparing.running())
+        && ImGui::Button(window::titled(window::PACKAGES.icon, "Open Packages").data())) {
         packages_.open = true;
     }
-    if (offers_bundled()) {
+    if (offers_bundled() && !packages_.preparing.running()) {
         ImGui::SameLine();
         if (ImGui::Button("Use bundled")) {
             use_bundled();
@@ -1528,8 +1569,8 @@ Window::edit_menu() const {
         return {};
     }
     return {.shown = true,
-            .can_undo = !packages_.refreshing && !open_job_.running() && project_->work.edits.can_undo(),
-            .can_redo = !packages_.refreshing && !open_job_.running() && project_->work.edits.can_redo(),
+            .can_undo = !packages_.refreshing && !packages_.opening && project_->work.edits.can_undo(),
+            .can_redo = !packages_.refreshing && !packages_.opening && project_->work.edits.can_redo(),
             .can_save = shown_ && shown_->editor && !window::dragging(*shown_->editor)};
 }
 
@@ -1540,7 +1581,7 @@ Window::scene_unsaved() const {
 
 std::optional<std::filesystem::path>
 Window::project_tools() const {
-    return project_ ? std::optional(tool_checkout()) : std::nullopt;
+    return project_ ? std::optional(project::checkout(project_->work.docs.project)) : std::nullopt;
 }
 
 void
@@ -1549,13 +1590,17 @@ Window::follow_checkout(const std::filesystem::path& before) {
         return;
     }
     const project::Project& project = project_->work.docs.project;
-    set_tool_checkout(project::checkout(project));
+    const auto checkout = project::checkout(project);
+    set_tool_checkout(trust_.contains(checkout) ? checkout : std::filesystem::path{});
     log::info(std::format("the project {} runs its tools from {}", project.name, utf8(tool_checkout())));
     std::string why;
     if (!project.file.empty() && !project::write_project(project, project.file, &why)) {
         log::error(why);
     }
     packages_.listed = false;
+    if (!shown_ || !scene_unsaved()) {
+        packages_.reader.clear();
+    }
     // The open scene's packs are the old checkout's: closed and opened again
     // over the new one, as Refresh does; one with unsaved changes stays.
     if (shown_ && shown_->source && !scene_unsaved()) {
@@ -1565,6 +1610,76 @@ Window::follow_checkout(const std::filesystem::path& before) {
     } else if (shown_) {
         log::info("the open scene keeps the tools it opened with until it is opened again");
     }
+}
+
+void
+Window::prepare_package(const std::filesystem::path& folder) {
+    packages_.confirm.clear();
+    packages_.failed.clear();
+    packages_.failure.clear();
+    packages_.refreshed.clear();
+    packages_.renderer_folder = folder;
+    if (reopen_) {
+        refusal_ = {.why = BUILDING_RENDERER};
+    }
+    packages_.preparing.start([folder, trust = trust_, &progress = packages_.progress](const std::stop_token& stop) {
+        window::Prepared got;
+        got.folder = folder;
+        got.renderer = packages::prepare_renderer(trust, folder, packages::cache_root(), &got.why, stop, &progress);
+        return got;
+    });
+}
+
+void
+Window::take_renderer() {
+    // A cached build can beat the listing requested when trust was saved.
+    // Keep Use in place until the row has its commit.
+    const bool cancelled = packages_.preparing.cancelled();
+    if (packages_.preparing.running() && packages_.open && packages_.job.running() && !cancelled) {
+        packages_.opening = true;
+        return;
+    }
+    const auto got = packages_.preparing.take();
+    packages_.opening = open_job_.running() || packages_.preparing.running();
+    if (!got) {
+        return;
+    }
+    packages_.listed = false;
+    if (shown_ || source_) {
+        refusal_ = {};
+    }
+    if (cancelled || !got->renderer) {
+        packages_.failed = got->folder;
+        packages_.failure = cancelled ? "Renderer build cancelled" : got->why;
+        if (reopen_) {
+            refusal_ = {.why = packages_.failure + ". Open Packages to try again."};
+        }
+        (cancelled ? log::info : log::error)(packages_.failure);
+        return;
+    }
+    use_renderer(*got);
+}
+
+void
+Window::use_renderer(const window::Prepared& got) {
+    if (!project_) {
+        return;
+    }
+    const auto refused = shown_ ? std::nullopt : reopen_;
+    const auto& before = project_->work.docs.project.autana;
+    if (!same_folder(before, got.folder)) {
+        push_edit(std::make_unique<editor::SetCheckout>(before, got.folder));
+    } else {
+        set_tool_checkout(got.folder);
+    }
+    if (!shown_) {
+        packages_.reader = renderer_formats(got.renderer);
+    }
+    if (refused) {
+        reopen_.reset();
+        open(refused->options);
+    }
+    packages_.opening = open_job_.running();
 }
 
 void
@@ -1589,9 +1704,7 @@ Window::take_packages() {
 
 void
 Window::select_package() {
-    const std::filesystem::path ours = reopen_    ? reopen_->checkout
-                                       : project_ ? tool_checkout()
-                                                  : std::filesystem::path();
+    const auto ours = reopen_ ? reopen_->checkout : project_tools().value_or(std::filesystem::path{});
     const auto row = std::ranges::find_if(packages_.copies, [&](const packages::Copy& copy) {
         return same_folder(packages::checkout(copy), ours.empty() ? packages::bundled_folder() : ours);
     });
@@ -1605,32 +1718,70 @@ Window::draw_packages() {
     take_packages();
     if (!packages_.open) {
         packages_.listed = false;
+        packages_.confirm.clear();
         return;
     }
     if (window::listing_due(packages_)) {
         window::start_listing(
             packages_,
-            [uses = package_uses(), scratch = scratch_.path() / "packages"](const std::stop_token& stop) {
+            [trust = trust_, uses = package_uses(), scratch = scratch_.path() / "packages",
+             reader = packages_.reader](const std::stop_token& stop) {
                 window::Listed got;
-                got.copies = packages::list(uses, scratch, stop);
+                got.copies = packages::list(trust, uses, scratch, stop, reader);
                 return got;
             },
             false);
     }
+    if (!packages_.confirm.empty()) {
+        ImGui::SetNextWindowScroll(ImVec2(0, 0));
+    }
     ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(window::PACKAGES.title.data(), &packages_.open)) {
+    const bool visible = ImGui::Begin(window::PACKAGES.title.data(), &packages_.open);
+    if (visible) {
         window::draw_packages(packages_, project_tools());
     }
     ImGui::End();
+    if (visible) {
+        choose_package();
+    }
+}
+
+void
+Window::choose_package() {
     if (packages_.refresh && packages_.selected) {
         refresh_package(packages_.copies[*packages_.selected]);
     }
     if (packages_.use && packages_.selected && project_) {
         const packages::Copy& copy = packages_.copies[*packages_.selected];
-        push_edit(std::make_unique<editor::SetCheckout>(project_->work.docs.project.autana, packages::checkout(copy)));
+        if (trust_.contains(copy.folder)) {
+            prepare_package(copy.folder);
+        } else {
+            packages_.confirm_refresh = false;
+            packages_.confirm = copy.folder;
+        }
+    } else if (packages_.confirmed && !packages_.confirm.empty()) {
+        confirm_package();
     }
     if (packages_.use_bundled && project_) {
         use_bundled();
+    }
+}
+
+void
+Window::confirm_package() {
+    const auto folder = std::exchange(packages_.confirm, {});
+    if (!trust_.add(folder)) {
+        packages_.refreshed = "Could not save your trust decision in " + utf8(folders_.config);
+        return;
+    }
+    packages_.listed = false;
+    if (!packages_.confirm_refresh && project_) {
+        prepare_package(folder);
+    } else if (packages_.selected && *packages_.selected < packages_.copies.size()) {
+        const auto& copy = packages_.copies[*packages_.selected];
+        if (copy.superproject == folder) {
+            refresh_package(copy);
+        }
     }
 }
 
@@ -1645,6 +1796,8 @@ Window::use_bundled() {
         return;
     }
     const std::optional<Reopen> refused = shown_ ? std::nullopt : reopen_;
+    packages_.confirm.clear();
+    packages_.failed.clear();
     push_edit(std::make_unique<editor::SetCheckout>(project_->work.docs.project.autana, std::filesystem::path()));
     if (refused) {
         reopen_.reset();
@@ -1675,6 +1828,13 @@ Window::package_uses() const {
 
 void
 Window::refresh_package(const packages::Copy& copy) {
+    if (!copy.superproject.empty() && !trust_.contains(copy.superproject)) {
+        packages_.confirm_refresh = true;
+        packages_.confirm = copy.superproject;
+        return;
+    }
+    packages_.confirm.clear();
+    packages_.failed.clear();
     log::info(std::format("refreshing {}", utf8(copy.folder)));
     // The open scene's tools run from the checkout git is about to move: closed now, opened again after.
     if (const Options* source = shown_ && shown_->source ? &*shown_->source : nullptr;
@@ -1684,11 +1844,12 @@ Window::refresh_package(const packages::Copy& copy) {
     }
     window::start_listing(
         packages_,
-        [copy, uses = package_uses(), scratch = scratch_.path() / "packages"](const std::stop_token& stop) {
+        [copy, trust = trust_, uses = package_uses(), scratch = scratch_.path() / "packages",
+         reader = packages_.reader](const std::stop_token& stop) {
             window::Listed got;
             got.folder = copy.folder;
-            got.moved = packages::refresh(copy, scratch, &got.refreshed, stop);
-            got.copies = packages::list(uses, scratch, stop);
+            got.moved = packages::refresh(trust, copy, scratch, &got.refreshed, stop);
+            got.copies = packages::list(trust, uses, scratch, stop, reader);
             return got;
         },
         true);
@@ -1739,7 +1900,7 @@ Window::leave() {
     if (shown_ && shown_->link && shown_->link->status().running) {
         unfreeze_board(*shown_);
         shown_->link->stop();
-        leaving_ = true;
+        leaving_ = ImGui::GetTime();
         return;
     }
     close_project();
@@ -1836,6 +1997,13 @@ Window::close() {
 
 void
 Window::close_project() {
+    packages_.preparing.stop();
+    packages_.renderer_folder.clear();
+    packages_.reader.clear();
+    packages_.confirm.clear();
+    packages_.failed.clear();
+    packages_.listed = false;
+    packages_.selected.reset();
     close();
     stop_opening();
     reopen_.reset();
@@ -1858,7 +2026,8 @@ Window::use_project(project::Project opened) {
     if (!scripted_ && !opened.file.empty()) {
         (void)remember_project(folders_, opened.file);
     }
-    set_tool_checkout(project::checkout(opened));
+    const auto checkout = project::checkout(opened);
+    set_tool_checkout(trust_.contains(checkout) ? checkout : std::filesystem::path{});
     window::open_view(project_.emplace(), std::move(opened));
 }
 
@@ -2007,18 +2176,33 @@ Window::refuse(const Options& options, const Refusal& refused) {
     // A refusal of the scene's own files names them already.
     say_refusal(refused.files ? refused : Refusal{.why = std::format("{}: {}", utf8(options.scene), refused.why)});
     // Packages can move a checkout whose formats this Loupe does not read, then open the scene again.
-    const std::filesystem::path checkout = tool_checkout();
+    const auto checkout = project_tools().value_or(std::filesystem::path{});
     reopen_.reset();
-    if (!checkout.empty() && !format_diffs(checkout).empty()) {
+    if (!checkout.empty() && !packages::is_bundled(checkout)) {
         reopen_ = Reopen{.options = options, .checkout = checkout};
     }
 }
 
-void
-Window::open_scene(const Options& options) {
+bool
+Window::waiting_for_packages(const Options& options) {
+    if (packages_.preparing.running()) {
+        if (!shown_ && !source_) {
+            reopen_ = Reopen{.options = options, .checkout = packages_.renderer_folder};
+        }
+        say_refusal({.why = BUILDING_RENDERER});
+        return true;
+    }
     // Git is moving a checkout: its tools wait, and Refresh opens the scene it closed when done.
     if (packages_.refreshing) {
         say_refusal({.why = std::format("{}: Packages is refreshing; open it once that is done", utf8(options.scene))});
+        return true;
+    }
+    return false;
+}
+
+void
+Window::open_scene(const Options& options) {
+    if (waiting_for_packages(options)) {
         landed_ = false;
         return;
     }
@@ -2043,6 +2227,22 @@ Window::open_scene(const Options& options) {
         open_source(options, asked_at);
         return;
     }
+    const auto checkout = project_tools().value_or(packages::bundled_folder());
+    if (!packages::is_bundled(checkout)) {
+        if (const auto why = packages::renderer_error(checkout); !why.empty()) {
+            show_opened(options, nullptr, {.why = utf8(checkout) + ": " + why}, asked_at, false);
+            return;
+        }
+        if (!trust_.contains(checkout)) {
+            reopen_ = Reopen{.options = options, .checkout = checkout};
+            say_refusal(
+                {.why = packages::checkout_label(checkout)
+                        + " needs your trust before it can draw. Open Packages and choose Use for this project."});
+            landed_ = false;
+            return;
+        }
+        set_tool_checkout(checkout);
+    }
     const std::filesystem::path& scene = options.scene;
     // The ready-made packs are the bundled autana's work: a project on another checkout builds its own.
     const std::optional<ScenePack> sample =
@@ -2052,8 +2252,9 @@ Window::open_scene(const Options& options) {
     opening_ = Opening{.options = options, .asked_at = asked_at};
     landed_.reset();
     // The checkouts are taken here, so the build reads nothing this thread sets.
-    open_job_.start([scene, checkout = tool_checkout(), sample](const std::stop_token& stop) {
-        return build_scene(scene, checkout, sample, stop);
+    open_job_.start([trust = trust_, scene, checkout = tool_checkout(), sample,
+                     &progress = open_progress_](const std::stop_token& stop) {
+        return build_scene(trust, scene, checkout, sample, stop, progress);
     });
 }
 
@@ -2070,6 +2271,14 @@ Window::take_open() {
         return;
     }
     Refusal refused = built->refused;
+    if (built->pack) {
+        packages_.failed.clear();
+        packages_.reader = renderer_formats(built->pack->renderer);
+        packages_.listed = false;
+    } else if (!packages::is_bundled(tool_checkout())) {
+        packages_.failed = tool_checkout();
+        packages_.failure = refused.why;
+    }
     const bool textured = !opening->options.render.textured.empty()
                           || source::view_settings(folders_.config, opening->options.scene).textured;
     std::unique_ptr<Frames> frames =
@@ -2175,7 +2384,7 @@ Window::compare_with(const std::filesystem::path& other) {
 void
 Window::take_reference() {
     std::optional<window::ReferenceRead> read = reference_job_.take();
-    if (!read || !shown_) {
+    if (!read || !shown_ || reference_job_.cancelled()) {
         return;
     }
     const auto images = read->picture ? std::span<const std::optional<source::Texels>>(read->picture->images)

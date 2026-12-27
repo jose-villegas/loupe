@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "commits.inc"
+#include "engine/renderer.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
@@ -29,6 +30,7 @@ constexpr const char DONE[] = "done";
 constexpr const char PARTIAL[] = ".partial-";
 // autana's build_pack.py --export writes one, which the system's tar unpacks everywhere.
 constexpr const char ARCHIVE_SUFFIX[] = ".tar.gz";
+constexpr std::string_view RENDER_PREFIX = "autana-render-";
 // The packages folder installed beside loupe (cmake/package.cmake), and the build's own.
 constexpr const char INSTALLED[] = LOUPE_PACKAGES_DIR;
 constexpr const char BUILT[] = LOUPE_PACKAGES_BUILT;
@@ -80,6 +82,37 @@ bundled() {
 Version
 bundled_demos() {
     return {.package = DEMOS, .commit = LOUPE_AUTANA_COMMIT};
+}
+
+std::string
+renderer_name(const std::string& commit) {
+    return std::string(RENDER_PREFIX) + commit + utf8(fs::path(RENDER_FILE).extension());
+}
+
+void
+retire_renderers(const fs::path& exe, const std::string& commit) {
+    const auto folder = (exe.parent_path() / INSTALLED).lexically_normal();
+    const auto current = renderer_name(commit);
+    std::error_code error;
+    if (exe.empty() || !fs::is_regular_file(folder / current, error)) {
+        return;
+    }
+    // Removal can fail while an older window has the library open. Retry on
+    // the next start. Leave files whose names are not ours alone.
+    for (fs::directory_iterator it(folder, error); !error && it != fs::directory_iterator{}; it.increment(error)) {
+        const auto& file = it->path();
+        const auto name = utf8(file.filename());
+        if (name == current || !it->is_regular_file(error)) {
+            continue;
+        }
+        const auto stem = utf8(file.stem());
+        if (name == RENDER_FILE || name == std::string(RENDER_FILE) + ".old"
+            || (file.extension() == fs::path(RENDER_FILE).extension() && stem.starts_with(RENDER_PREFIX)
+                && stem.size() > RENDER_PREFIX.size()
+                && stem.find_first_not_of("0123456789abcdef", RENDER_PREFIX.size()) == std::string::npos)) {
+            fs::remove(file, error);
+        }
+    }
 }
 
 fs::path
