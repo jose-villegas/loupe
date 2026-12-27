@@ -379,6 +379,7 @@ other_refs(const fs::path& out) {
     const fs::path commit = at.fetched(at.address(first));
     const auto source = at.store.source(commit);
     ok &= check(source && source->kind == RefKind::Commit && source->commit == first, "a commit: " + at.why);
+    ok &= check(at.store.find(at.address(first.substr(0, 7))) == commit, "found again by as short a hash as Add takes");
     ok &= check(row_of(at, tag).branch == "tag v1" && row_of(at, commit).branch.empty(), "their rows say which");
     ok &= check(loupe::utf8(commit.filename()) == "autana@" + first.substr(0, 9), "named by its short hash");
     const Remote remote{.address = at.address(), .scratch = at.scratch, .stop = {}, .observe = {}};

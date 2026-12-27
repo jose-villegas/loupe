@@ -54,6 +54,10 @@ struct Remote {
 // such repository, it refuses, or it has nothing by the address's name.
 std::optional<Listing> list_refs(const Remote& remote, std::string* why);
 
+// The shortest part of a commit's hash an address can name it by.
+inline constexpr size_t LEAST_HASH = 7;
+// `commit` as it is shown.
+std::string short_hash(const std::string& commit);
 // How git_refusal() starts for an address with no repository at it.
 inline constexpr std::string_view NO_REPOSITORY = "There is no git repository at";
 // `ref` as Git has it in full: refs/heads/NAME, refs/tags/NAME, or a commit's hash.

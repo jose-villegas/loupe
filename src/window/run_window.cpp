@@ -1926,7 +1926,7 @@ Window::step_fetched() {
                                {.address = source->address, .scratch = scratch, .stop = {}, .observe = {}}, said)) {
                 return false;
             }
-            *said = std::format("Updated {}: now {}", shown(folder.filename()), packages::said(*store.source(folder)));
+            *said = std::format("Updated {} to {}", shown(folder.filename()), packages::short_hash(commit));
             return true;
         });
     }

@@ -12,6 +12,6 @@
 - loupe.visible: "//Packages/###Take"
 - loupe.screenshot: {out: newer.png, crop: Packages}
 - loupe.click: "//Packages/###Take"
-- loupe.wait: {until: [{loupe.refreshed: ~, match: "^Updated remote@main: now file://.*, branch main, commit [0-9a-f]{9}$"}, {loupe.packages_head: ~, eq: "main: newer"}], timeout_s: 60}
+- loupe.wait: {until: [{loupe.refreshed: ~, match: "^Updated remote@main to [0-9a-f]{9}$"}, {loupe.packages_head: ~, eq: "main: newer"}], timeout_s: 60}
   check: [{loupe.project_checkout: ~, eq: remote@main}, {loupe.packages_notice: ~, eq: ""}]
 - loupe.screenshot: {out: updated.png, crop: Packages}

@@ -33,8 +33,8 @@ constexpr std::array<std::string_view, 3> KINDS = {"branch", "tag", "commit"}; /
 // A folder being fetched or deleted: partial-<process>-<random>, so a later Loupe knows whose it was.
 constexpr std::string_view PARTIAL = "partial-";
 constexpr const char FETCH_HEAD[] = "FETCH_HEAD";
+
 // How much of a commit's hash a person is shown.
-constexpr size_t SHORT_HASH = 9;
 
 std::string
 partial_name() {
@@ -77,7 +77,7 @@ class Partial {
 
 std::string
 short_name(const Ref& ref) {
-    return ref.kind == RefKind::Commit ? ref.name.substr(0, SHORT_HASH) : ref.name;
+    return ref.kind == RefKind::Commit ? short_hash(ref.name) : ref.name;
 }
 
 // `text` as part of a folder's name on any system.
@@ -229,7 +229,7 @@ answers(const Source& source, const GitAddress& address) {
     }
     return ref == source.address.ref
            || ref == full_name({.kind = source.kind, .name = source.address.ref, .commit = {}})
-           || (source.kind == RefKind::Commit && ref.size() >= SHORT_HASH && source.commit.starts_with(ref));
+           || (source.kind == RefKind::Commit && ref.size() >= LEAST_HASH && source.commit.starts_with(ref));
 }
 
 // `folder` moved to the first name from `name` on that is free, and that `trust` does not hold; empty when none can be.
@@ -258,7 +258,7 @@ publish(const fs::path& folder, const fs::path& name, const RendererTrust& trust
 
 std::string
 said(const Source& source) {
-    const std::string commit = "commit " + source.commit.substr(0, SHORT_HASH);
+    const std::string commit = "commit " + short_hash(source.commit);
     const std::string at = shown(std::string_view(source.address.url));
     return source.kind == RefKind::Commit ? std::format("{}, {}", at, commit)
                                           : std::format("{}, {} {}, {}", at, KINDS.at(static_cast<size_t>(source.kind)),
@@ -390,7 +390,7 @@ Fetched::fetch(const Remote& remote, const Ref& ref, bool by_default, const Rend
         return {};
     }
     const std::string in = utf8(at);
-    if (!remote.run({"-C", in, "checkout", "--progress", "--detach", FETCH_HEAD}, why)) {
+    if (!remote.run({"-C", in, "checkout", "-q", "--progress", "--detach", FETCH_HEAD}, why)) {
         return {};
     }
     const auto commit = remote.run({"-C", in, "rev-parse", "HEAD"}, why);
@@ -468,7 +468,7 @@ Fetched::move_to(const fs::path& folder, const std::string& commit, const Remote
         *why = std::format("{} has {}, which Update would not keep.", shown(folder.filename()), own);
         return false;
     }
-    if (!remote.run({"-C", utf8(folder), "checkout", "--progress", "--detach", commit}, why)) {
+    if (!remote.run({"-C", utf8(folder), "checkout", "-q", "--progress", "--detach", commit}, why)) {
         return false;
     }
     source->commit = commit;

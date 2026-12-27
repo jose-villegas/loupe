@@ -23,7 +23,7 @@ constexpr std::string_view HEADS = "refs/heads/";
 constexpr std::string_view TAGS = "refs/tags/";
 constexpr std::string_view HEX = "0123456789abcdef";
 // A commit's hash, by SHA-1 and by SHA-256, and the shortest part of one Git writes.
-constexpr size_t HASH = 40, LONG_HASH = 64, SHORT_HASH = 7;
+constexpr size_t HASH = 40, LONG_HASH = 64, SHORT_HASH = 9;
 
 std::string
 variable(const char* name) {
@@ -121,7 +121,7 @@ named(Listing& listing, const GitAddress& address, std::string* why) {
     if (found != listing.refs.end()) {
         return static_cast<size_t>(found - listing.refs.begin());
     }
-    if (ref.size() >= SHORT_HASH && is_hex(ref)) {
+    if (ref.size() >= LEAST_HASH && is_hex(ref)) {
         std::string commit;
         if (ref.size() == HASH || ref.size() == LONG_HASH) {
             commit = ref;
@@ -282,6 +282,11 @@ list_refs(const Remote& remote, std::string* why) {
         listing.chosen = *at;
     }
     return listing;
+}
+
+std::string
+short_hash(const std::string& commit) {
+    return commit.substr(0, SHORT_HASH);
 }
 
 std::string

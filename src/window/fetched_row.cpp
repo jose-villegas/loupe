@@ -16,12 +16,8 @@ namespace loupe::window {
 
 namespace {
 
-constexpr size_t SHORT_HASH = 9;
-
-std::string
-short_hash(const std::string& commit) {
-    return commit.substr(0, SHORT_HASH);
-}
+// The scrollbar the answers bring wraps the lines above them, a frame later.
+constexpr int REVEAL_FRAMES = 3;
 
 } // namespace
 
@@ -78,7 +74,7 @@ FetchedRow::step(const packages::Fetched& store) {
         if (found->newer && found->newer->moved) {
             newer_ = std::move(found->newer);
             commit_ = newer_->commit;
-            reveal_ = true;
+            reveal_ = REVEAL_FRAMES;
         } else if (found->newer) {
             said_ = std::format("{} is at the newest commit of {}.", shown(folder_.filename()),
                                 shown(std::string_view(source_.value_or(packages::Source{}).address.ref)));
@@ -101,8 +97,9 @@ FetchedRow::step(const packages::Fetched& store) {
 std::string
 FetchedRow::newer_text() const {
     return std::format("{} is now at {} {}\n{}\nThis copy stays at {} until you update it.",
-                       shown(std::string_view(source_->address.ref)), short_hash(newer_->commit), newer_->head.date,
-                       shown(std::string_view(newer_->head.subject)), short_hash(source_->commit));
+                       shown(std::string_view(source_->address.ref)), packages::short_hash(newer_->commit),
+                       newer_->head.date, shown(std::string_view(newer_->head.subject)),
+                       packages::short_hash(source_->commit));
 }
 
 std::string
@@ -135,7 +132,7 @@ FetchedRow::draw_update(const packages::Copy& copy, bool held) {
     if (newer_ && folder_ == copy.folder) {
         ImGui::TextWrapped("%s", newer_text().c_str());
         ImGui::BeginDisabled(held);
-        if (ImGui::Button(std::format("Update to {}###Take", short_hash(newer_->commit)).c_str())) {
+        if (ImGui::Button(std::format("Update to {}###Take", packages::short_hash(newer_->commit)).c_str())) {
             pressed_ = Pressed::Take;
         }
         ImGui::EndDisabled();
@@ -143,7 +140,8 @@ FetchedRow::draw_update(const packages::Copy& copy, bool held) {
         if (ImGui::Button("Not now")) {
             pressed_ = Pressed::Keep;
         }
-        if (std::exchange(reveal_, false)) {
+        if (reveal_ > 0) {
+            --reveal_;
             ImGui::SetScrollHereY(1);
         }
         return;
