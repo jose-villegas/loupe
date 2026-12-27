@@ -4,6 +4,7 @@
 // frames of the same path in the scene, opened on it or rewound to its start.
 //
 //   flight_test flight.apak OUT.bmp
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <iterator>
@@ -50,9 +51,10 @@ still(const transformf_t& pose) {
     return [pose](uint32_t /*t_ms*/) { return pose; };
 }
 
-// Pauses `options`' scene through `camera` and flies it down the path `stood` holds.
+// Pauses `options`' scene through `camera`, drawn under `view`, and flies it down the path `stood` holds.
 bool
-paused_flights(loupe::Options options, const std::string& camera, const std::map<uint32_t, transformf_t>& stood) {
+paused_flights(loupe::Options options, const std::string& camera, const std::string& view,
+               const std::map<uint32_t, transformf_t>& stood) {
     // A held view refines over later frames whatever its levels are: off, so only the levels can change it.
     options.render.sets = {"render.settle.frame_us=0"};
     options.render.camera = camera;
@@ -65,11 +67,17 @@ paused_flights(loupe::Options options, const std::string& camera, const std::map
     while (frames->index() < PAUSED[0]) {
         ok &= frames->step(DT_MS);
     }
+    // Picked on the paused frame, as the picker does it.
+    const std::vector<loupe::DebugView> views = loupe::debug_views();
+    const auto picked = std::ranges::find(views, view, &loupe::DebugView::name);
+    if (!check(picked != views.end() && frames->set_view(picked->id), view + " is a view to pick")) {
+        return false;
+    }
     for (const int at : PAUSED) {
         ok &= frames->land(camera) && frames->seek(at);
         for (const int to : FLOWN_TO) {
-            const std::string flight = camera + " paused at frame " + std::to_string(at) + ", flown to frame "
-                                       + std::to_string(to) + "'s view: ";
+            const std::string flight = view + ", " + camera + " paused at frame " + std::to_string(at)
+                                       + ", flown to frame " + std::to_string(to) + "'s view: ";
             // The first pose holds the state later ones are redrawn from: taken off, then flown.
             ok &= frames->fly(camera, still(stood.at(frames->time_ms(at))));
             const std::vector<uint8_t> was = loupe::test::pixels(*frames);
@@ -85,6 +93,7 @@ paused_flights(loupe::Options options, const std::string& camera, const std::map
             ok &= frames->seek(at);
         }
     }
+    ok &= check(frames->view() == picked->id, view + " stays picked while flying");
     return frames->close() && ok;
 }
 
@@ -168,7 +177,8 @@ main(int argc, char** argv) {
         ok &= same_frames(played(options, edited, true), played(options, edited, false),
                           "a path " + std::to_string(aside) + " aside, rewound, is as opened on it");
     }
-    ok &= paused_flights(options, CAMERA, stood);
-    ok &= paused_flights(options, "still", stood);
+    ok &= paused_flights(options, CAMERA, "shaded", stood);
+    ok &= paused_flights(options, "still", "shaded", stood);
+    ok &= paused_flights(options, CAMERA, "wireframe", stood);
     return ok ? 0 : 1;
 }

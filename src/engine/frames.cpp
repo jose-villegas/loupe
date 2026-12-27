@@ -1023,10 +1023,9 @@ Frames::frame() const {
 std::vector<DebugView>
 debug_views() {
     std::vector<DebugView> views;
-    for (int id = RENDER_DEBUG_VIEW_SHADED; id <= RENDER_DEBUG_VIEW_COUNT; id++) {
-        if (const char* name = engine().render_context_debug_view_name(id)) {
-            views.push_back({.id = id, .name = name});
-        }
+    // The renderer loaded says how many there are: it may be another autana than the one built against.
+    for (int id = RENDER_DEBUG_VIEW_SHADED; const char* name = engine().render_context_debug_view_name(id); id++) {
+        views.push_back({.id = id, .name = name});
     }
     return views;
 }
