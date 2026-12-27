@@ -43,7 +43,8 @@ struct Remote {
     std::function<void(std::string_view)> observe; // each line Git says, its progress too
     mutable std::optional<std::string> ssh = {};   // the ssh command, asked of the person's settings once
 
-    // What Git said to `args`, its last newlines dropped; none, with `why` a sentence, when it failed or was stopped.
+    // What Git said to `args`, its last newlines dropped, and not in Loupe's
+    // log for one that reads names or a file; none, with `why` a sentence, when it failed or was stopped.
     std::optional<std::string> run(const std::vector<std::string>& args, std::string* why) const;
     // All Git said in the last run, its errors too.
     std::filesystem::path log() const;

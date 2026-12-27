@@ -23,7 +23,7 @@
 - loupe.click: "//Packages/###Use for this project"
 - loupe.screenshot: {out: trust.png, crop: Packages}
 - loupe.click: "//Packages/Trust this checkout"
-- loupe.wait: {until: [{loupe.project_checkout: ~, eq: remote@main}, {loupe.packages_selected: ~, match: "^autana remote@main [0-9a-f]+ match clean$"}], timeout_s: 120}
+- loupe.wait: {until: [{loupe.project_checkout: ~, eq: remote@main}, {loupe.packages_selected: ~, match: "^autana remote@main [0-9a-f]+ match clean$"}, {loupe.packages_busy: ~, eq: false}], timeout_s: 120}
   check: [{loupe.autana_question: ~, eq: ""}]
 - loupe.click: "//Packages/Update"
 - loupe.wait: {until: [{loupe.packages_notice: ~, eq: "remote@main is at the newest commit of main."}], timeout_s: 30}

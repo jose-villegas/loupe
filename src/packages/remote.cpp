@@ -8,6 +8,7 @@
 #include <system_error>
 #include <utility>
 
+#include "log/log.hpp"
 #include "paths.hpp"
 #include "process.hpp"
 #include "tools.hpp"
@@ -219,13 +220,25 @@ Remote::run(const std::vector<std::string>& args, std::string* why) const {
     std::vector<std::string> line = {"-C", utf8(scratch)};
     line.insert(line.end(), args.begin(), args.end());
     std::string failed;
-    std::optional<std::string> said = git(line, log(), &failed, stop, environment(*this), observe);
+    const bool data =
+        std::ranges::any_of(args, [](std::string_view arg) { return arg == "ls-remote" || arg == "cat-file"; });
+    std::optional<std::string> said =
+        git(line, log(), &failed, stop, environment(*this), [this, data](std::string_view text) {
+            if (observe) {
+                observe(text);
+            }
+            return data;
+        });
     if (stop.stop_requested()) {
         *why = "Stopped.";
         return std::nullopt;
     }
     if (!said) {
-        *why = git_refusal(address, read_text(log()));
+        const std::string text = read_text(log());
+        if (data) {
+            each_line(text, loupe::log::error);
+        }
+        *why = git_refusal(address, text);
     }
     return said;
 }

@@ -24,6 +24,7 @@ struct Observed {
     std::string packages_selected, packages_status, refreshed;
     // Where the selected row comes from (packages::origin()) and its branch
     // and last commit's subject; why Add refused what was typed.
+    bool packages_busy = false;
     std::string packages_from, packages_head, packages_add, packages_refs, packages_notice;
     // What the Viewport asks about the open project's autana; empty when nothing.
     std::string autana_question;

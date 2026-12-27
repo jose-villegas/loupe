@@ -250,6 +250,7 @@ observe_packages(const window::Packages& panel, const std::optional<window::Proj
         return;
     }
     seen.packages_status = panel.status;
+    seen.packages_busy = !panel.listed || panel.job.running() || panel.opening;
     seen.packages_add = panel.adding.why();
     seen.packages_refs = panel.adding.offered();
     seen.packages_notice = panel.fetched.notice();

@@ -212,7 +212,7 @@ argv_of(const std::vector<std::string>& args) {
 
 bool
 run_logged(const std::vector<std::string>& args, const fs::path& log, const std::stop_token& stop, int* exit_code,
-           const std::function<void(std::string_view)>& observe, const Environment& environment) {
+           const log::Observe& observe, const Environment& environment) {
     const auto began = std::chrono::steady_clock::now();
     int code = -1;
     // NOLINTNEXTLINE(misc-const-correctness): set where the program ends, below.

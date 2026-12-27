@@ -260,6 +260,7 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
         {"packages", observed.packages},
         {"packages_selected", observed.packages_selected},
         {"packages_status", observed.packages_status},
+        {"packages_busy", observed.packages_busy},
         {"packages_from", observed.packages_from},
         {"packages_head", observed.packages_head},
         {"packages_add", observed.packages_add},

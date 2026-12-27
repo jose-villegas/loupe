@@ -70,6 +70,7 @@ class FetchedRow {
     std::optional<packages::Newer> newer_;
     Pressed pressed_ = Pressed::None;
     bool remove_ = false;
+    bool reveal_ = false;              // scroll to the answers of what was just found
     packages::FetchProgress progress_; // before the job, which writes it
     BackgroundJob<Found> look_;
     BackgroundJob<std::string> own_work_;

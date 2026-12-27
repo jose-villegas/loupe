@@ -140,13 +140,20 @@ start_repository(const Remote& remote, const fs::path& folder, std::string* why)
     return true;
 }
 
-// `git fetch` of one commit; `partly` leaves the files' contents out, where the repository can.
+enum class Bring : uint8_t {
+    Whole,
+    Outline, // without the files' contents, where the repository can
+    Newer,   // what the commit `folder` stands at does not have
+};
+
+// `git fetch` of one commit.
 bool
-fetch_commit(const Remote& remote, const fs::path& folder, const std::string& what, bool partly, std::string* why) {
+fetch_commit(const Remote& remote, const fs::path& folder, const std::string& what, Bring bring, std::string* why) {
     std::vector<std::string> args = {"-C", utf8(folder), "fetch",  "--progress", "--depth",
                                      "1",  "--no-tags",  "origin", what};
-    if (partly) {
-        args.insert(args.end() - 2, "--filter=blob:none");
+    if (bring != Bring::Whole) {
+        // On no branch, Git would not say by itself what it has.
+        args.insert(args.end() - 2, bring == Bring::Outline ? "--filter=blob:none" : "--negotiation-tip=HEAD");
     }
     return remote.run(args, why).has_value();
 }
@@ -358,7 +365,11 @@ Fetched::fetch(const Remote& remote, const Ref& ref, bool by_default, const Rend
     const fs::path& at = partial.path();
     const std::string what = full_name(ref);
     // A small part first, enough to tell whether it fits.
-    if (!start_repository(remote, at, why) || !fetch_commit(remote, at, what, true, why)) {
+    if (!start_repository(remote, at, why)) {
+        return {};
+    }
+    const std::string config = read_text(at / ".git" / "config");
+    if (!fetch_commit(remote, at, what, Bring::Outline, why)) {
         return {};
     }
     // An older server gives the whole all the same.
@@ -367,9 +378,15 @@ Fetched::fetch(const Remote& remote, const Ref& ref, bool by_default, const Rend
         return {};
     }
     // The part is thrown away: a repository that knows it is one asks the
-    // address again for each file it lacks, whenever Git runs in it.
+    // address again for each file it lacks, whenever Git runs in it. One
+    // given whole is told that it is.
     if (!whole
-        && (!remove_tree(at) || !start_repository(remote, at, why) || !fetch_commit(remote, at, what, false, why))) {
+        && (!remove_tree(at) || !start_repository(remote, at, why)
+            || !fetch_commit(remote, at, what, Bring::Whole, why))) {
+        return {};
+    }
+    if (whole && !write_text(at / ".git" / "config", config)) {
+        *why = std::format("Loupe cannot write in {}.", shown(at));
         return {};
     }
     const std::string in = utf8(at);
@@ -429,7 +446,7 @@ Fetched::newest(const fs::path& folder, const Remote& remote, std::string* why) 
         return std::nullopt;
     }
     if (!fetch_commit(remote, folder, full_name({.kind = source->kind, .name = source->address.ref, .commit = {}}),
-                      false, why)) {
+                      Bring::Newer, why)) {
         return std::nullopt;
     }
     const auto commit = remote.run({"-C", utf8(folder), "rev-parse", FETCH_HEAD}, why);

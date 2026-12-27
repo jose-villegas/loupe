@@ -65,7 +65,7 @@ std::map<std::string, fs::path> pythons;
 bool
 run(const fs::path& program, const std::vector<std::string>& args, const fs::path& log,
     const std::stop_token& stop = {}, int* exit_code = nullptr, const Environment& environment = {},
-    const std::function<void(std::string_view)>& observe = {}) {
+    const log::Observe& observe = {}) {
     std::vector<std::string> line = {utf8(program)};
     line.insert(line.end(), args.begin(), args.end());
     return run_logged(line, log, stop, exit_code, observe, environment);
@@ -442,7 +442,7 @@ missing_git() {
 
 std::optional<std::string>
 git(const std::vector<std::string>& args, const fs::path& log, std::string* why, const std::stop_token& stop,
-    const Environment& environment, const std::function<void(std::string_view)>& observe) {
+    const Environment& environment, const log::Observe& observe) {
     if (std::string missing = missing_git(); !missing.empty()) {
         *why = refusal({std::move(missing)});
         return std::nullopt;

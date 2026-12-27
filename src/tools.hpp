@@ -97,7 +97,7 @@ std::string missing_git();
 // as failed. `environment` and `observe` as run_logged() takes them.
 std::optional<std::string> git(const std::vector<std::string>& args, const std::filesystem::path& log, std::string* why,
                                const std::stop_token& stop = {}, const Environment& environment = {},
-                               const std::function<void(std::string_view)>& observe = {});
+                               const log::Observe& observe = {});
 // git() in the repository `repo`.
 std::optional<std::string> git_in(const std::filesystem::path& repo, std::vector<std::string> args,
                                   const std::filesystem::path& log, std::string* why, const std::stop_token& stop = {});

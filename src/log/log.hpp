@@ -21,6 +21,8 @@
 namespace loupe::log {
 
 enum class Level : uint8_t { Info, Warning, Error };
+// Given each line of a program as it comes; true keeps the line out of the log.
+using Observe = std::function<bool(std::string_view)>;
 
 // Where Loupe's own lines come from, and the lines anything wrote to stderr.
 constexpr std::string_view LOUPE = "loupe";
@@ -106,7 +108,7 @@ void error(std::string_view text);
 class Tail {
   public:
     Tail(std::filesystem::path file, std::string source, Sink& to = sink());
-    void poll(bool last = false, const std::function<void(std::string_view)>& observe = {});
+    void poll(bool last = false, const Observe& observe = {});
 
   private:
     std::filesystem::path file_;

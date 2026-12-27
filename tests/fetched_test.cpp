@@ -313,6 +313,41 @@ a_fetch(const fs::path& out) {
     return ok;
 }
 
+// A repository that cannot give a part of itself, as a plain one on a disk.
+bool
+an_update_brings_what_is_new(const fs::path& out) {
+    Case at(out / "small");
+    (void)at.git({"-C", loupe::utf8(at.bare), "config", "uploadpack.allowFilter", "false"});
+    const fs::path folder = at.fetched(at.address());
+    const std::string config = loupe::test::read_file(folder / ".git" / "config");
+    bool ok =
+        check(config.find("[remote \"origin\"]") != std::string::npos && config.find("promisor") == std::string::npos
+                  && config.find("partialclone") == std::string::npos,
+              "the copy is whole, and does not call itself a part: " + config);
+    at.write("more.txt", "more");
+    const std::string second = at.commit("The second commit");
+    at.push();
+    const GitAddress address = at.address();
+    std::string total;
+    const Remote remote{
+        .address = address, .scratch = at.scratch, .stop = {}, .observe = [&total](std::string_view line) {
+            if (line.starts_with("remote: Total ")) {
+                total = line;
+            }
+        }};
+    loupe::log::sink().open_file(at.out / "loupe.log");
+    const auto newer = at.store.newest(folder, remote, &at.why);
+    (void)loupe::packages::list_refs(remote, &at.why);
+    loupe::log::sink().close_file();
+    ok &= check(newer && newer->commit == second && total.starts_with("remote: Total 3 "),
+                "Update brings the new commit, its folder and its file: " + total + at.why);
+    const std::string log = loupe::test::read_file(at.out / "loupe.log");
+    ok &= check(log.find("ls-remote") != std::string::npos && log.find("\trefs/heads/main") == std::string::npos
+                    && log.find("AUTANA_RENDER_INTERFACE") == std::string::npos,
+                "the log says what ran, and not the names and files read");
+    return ok;
+}
+
 bool
 a_fetch_with_a_login(const fs::path& out) {
     Case at(out / "login");
@@ -540,6 +575,7 @@ main(int argc, char** argv) {
     ok &= what_is_refused(out);
     ok &= how_git_runs(out);
     ok &= a_fetch(out);
+    ok &= an_update_brings_what_is_new(out);
     ok &= a_fetch_with_a_login(out);
     ok &= other_refs(out);
     ok &= an_unfit_one(out);

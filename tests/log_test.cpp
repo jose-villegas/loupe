@@ -171,7 +171,10 @@ tail_reads_progress(const fs::path& out) {
     Sink sink;
     loupe::log::Tail tail(file, "git", sink);
     std::vector<std::string> seen;
-    const auto observe = [&seen](std::string_view text) { seen.emplace_back(text); };
+    const auto observe = [&seen](std::string_view text) {
+        seen.emplace_back(text);
+        return text == "data";
+    };
     append(file, "start\r\n 10%\r 20%\r 3");
     tail.poll(false, observe);
     bool ok =
@@ -181,6 +184,10 @@ tail_reads_progress(const fs::path& out) {
     tail.poll(false, observe);
     ok &= check(seen.back() == "100%, done" && texts(sink) == std::vector<std::string>{"start", "100%, done"},
                 "ended, the log has what a terminal would show");
+    append(file, "data\n");
+    tail.poll(false, observe);
+    ok &=
+        check(seen.back() == "data" && texts(sink).back() == "100%, done", "a line the observer takes stays out of it");
     append(file, " 5%\r 6%\r");
     tail.poll(true, observe);
     return check(texts(sink).back() == " 6%", "and one never ended is its last text") && ok;

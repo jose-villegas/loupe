@@ -142,6 +142,7 @@ compile(const fs::path& root, const fs::path& into, std::string* why, const std:
                            if (progress) {
                                progress->read(line);
                            }
+                           return false;
                        })) {
         *why = "could not build the autana renderer" + build_error(log) + "; see Console or use bundled";
         return false;

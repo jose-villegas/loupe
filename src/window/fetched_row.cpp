@@ -78,6 +78,7 @@ FetchedRow::step(const packages::Fetched& store) {
         if (found->newer && found->newer->moved) {
             newer_ = std::move(found->newer);
             commit_ = newer_->commit;
+            reveal_ = true;
         } else if (found->newer) {
             said_ = std::format("{} is at the newest commit of {}.", shown(folder_.filename()),
                                 shown(std::string_view(source_.value_or(packages::Source{}).address.ref)));
@@ -141,6 +142,9 @@ FetchedRow::draw_update(const packages::Copy& copy, bool held) {
         flow(button_width("Not now"));
         if (ImGui::Button("Not now")) {
             pressed_ = Pressed::Keep;
+        }
+        if (std::exchange(reveal_, false)) {
+            ImGui::SetScrollHereY(1);
         }
         return;
     }

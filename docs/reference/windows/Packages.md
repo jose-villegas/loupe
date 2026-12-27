@@ -29,7 +29,7 @@ changed files:
 | Remove the line from the file | on the folder the open project's `loupe.project.toml` names: takes its `autana` line out, leaving the rest of the file as it was |
 | Trust this checkout | lets this folder's build scripts run and its native code load into Loupe, including after updates |
 | Refresh | brings a trusted checkout up to its upstream, as below; the bundled autana has none |
-| Update | on a fetched branch: brings its newest commit and says which it is. **Update to COMMIT** moves the copy there, **Not now** leaves it. A copy with changes of yours is not moved. A fetched tag or commit stays where it is |
+| Update | on a fetched branch: brings what its newest commit adds and says which commit it is. **Update to COMMIT** moves the copy there, **Not now** leaves it. A copy with changes of yours is not moved. A fetched tag or commit stays where it is |
 
 ## Fetch an autana
 
@@ -42,7 +42,8 @@ is picked. Give a commit no branch or tag stands at by its whole hash.
 Loupe asks Git what is there and shows its branches and tags. **Fetch** brings
 the picked one's files at that one commit, without history, submodules or Git
 LFS files, none of which a renderer needs: about 125 MB for autana. An autana this
-Loupe cannot load is refused before that. **Cancel** stops at any time and
+Loupe cannot load is refused before that, where the host can send a part of a
+repository, as GitHub does. **Cancel** stops at any time and
 leaves nothing behind. Nothing of it runs until you trust it.
 
 It needs Git on `PATH`, and signs in as Git does: with your credential helper,
@@ -52,6 +53,10 @@ host SSH has not met has to be accepted in a terminal first. `http://` and
 `git://` are not taken: anyone on the way could change the code. A password in
 an https address goes to Git for that fetch alone. Loupe keeps, shows and logs
 the address without it, so a later Update signs in with your credential helper.
+
+To import meshes with a fetched autana's own `mesh_import.py` in a terminal, run
+`git submodule update --init third_party/upstream/meshoptimizer` in its folder
+first.
 
 Fetched autanas are in `fetched` beside the unpacked ones (below), each in a
 folder named `REPOSITORY@BRANCH`.

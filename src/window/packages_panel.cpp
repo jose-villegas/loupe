@@ -184,7 +184,8 @@ draw_use(Packages& panel, const packages::Copy& copy, const std::optional<Projec
         ImGui::EndDisabled();
     }
     if (project && !copy.folder.empty() && project->named == copy.folder) {
-        ImGui::TextWrapped("The open project's loupe.project.toml names this folder. Loupe goes by your choice alone.");
+        ImGui::TextWrapped("The open project's loupe.project.toml names %s. Loupe goes by your choice alone.",
+                           copy.source ? "the address this was fetched from" : "this folder");
         panel.drop_line = ImGui::Button("Remove the line from the file");
     }
 }

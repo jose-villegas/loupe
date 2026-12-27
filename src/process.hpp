@@ -10,6 +10,8 @@
 #include <string_view>
 #include <vector>
 
+#include "log/log.hpp"
+
 namespace loupe {
 
 // `args` as the null-ended argv posix_spawn, SDL and autana take: pointers
@@ -21,10 +23,11 @@ using Environment = std::map<std::string, std::string, std::less<>>;
 // Loupe's log, from the source `log`'s stem; true when it exits 0. A request
 // on `stop` ends it, and it counts as failed. `exit_code`, when given, takes
 // what it exited with, -1 for one that did not start or was ended. `observe`
-// gets each line as log::Tail reads it. `environment` is never logged.
+// gets each line as log::Tail reads it, and can keep it out of Loupe's log.
+// `environment` is never logged.
 bool run_logged(const std::vector<std::string>& args, const std::filesystem::path& log,
-                const std::stop_token& stop = {}, int* exit_code = nullptr,
-                const std::function<void(std::string_view)>& observe = {}, const Environment& environment = {});
+                const std::stop_token& stop = {}, int* exit_code = nullptr, const log::Observe& observe = {},
+                const Environment& environment = {});
 // This process's number, and whether one of that number runs.
 int64_t own_process();
 bool process_runs(int64_t pid);
