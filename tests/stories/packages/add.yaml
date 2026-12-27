@@ -1,5 +1,5 @@
-# Add... refuses a folder that holds no autana, and a git address, in a
-# sentence, and takes ${FOLDER}, whose row says it is the user's own beside the
+# Add... refuses a folder that holds no autana, and an address over a
+# transport Loupe does not take, in a sentence, and takes ${FOLDER}, whose row says it is the user's own beside the
 # bundled autana and the one the project names. Used, it says its branch and
 # last commit; Remove takes it out and the project back to the bundled autana.
 - loupe.open: ${PROJECT}
@@ -7,10 +7,10 @@
 - loupe.wait: {until: [{loupe.packages: ~, match: "^autana bundled [^-]* match - autana current "}], timeout_s: 60}
   check: [{loupe.packages_from: ~, eq: "named by project add"}]
 - loupe.click: "//Packages/Add..."
-- loupe.input: {ref: "//Packages/Folder", value: "${NONE}"}
-  check: [{loupe.packages_add: ~, match: "is not an autana: it has no launcher/tools/r3d/build_pack.py"}]
-- loupe.input: {ref: "//Packages/Folder", value: "https://github.com/OWNER/autana.git#feature/name"}
-  check: [{loupe.packages_add: ~, match: "cannot fetch a git address yet"}]
+- loupe.input: {ref: "//Packages/Folder or git address", value: "${NONE}"}
+- loupe.wait: {until: [{loupe.packages_add: ~, match: "is not an autana: it has no launcher/tools/r3d/build_pack.py"}], timeout_s: 30}
+- loupe.input: {ref: "//Packages/Folder or git address", value: "http://host.invalid/autana.git#feature/name"}
+- loupe.wait: {until: [{loupe.packages_add: ~, match: "over https, over ssh and from this disk, not http"}], timeout_s: 30}
 - loupe.screenshot: {out: refused.png, crop: Packages}
 - loupe.pick: ${FOLDER}
 - loupe.click: "//Packages/Browse..."

@@ -80,12 +80,6 @@ short_name(const Ref& ref) {
     return ref.kind == RefKind::Commit ? ref.name.substr(0, SHORT_HASH) : ref.name;
 }
 
-// What Git is asked for: the ref by its full name, so no option and no other ref is meant by it.
-std::string
-wanted(RefKind kind, const std::string& name) {
-    return kind == RefKind::Branch ? "refs/heads/" + name : kind == RefKind::Tag ? "refs/tags/" + name : name;
-}
-
 // `text` as part of a folder's name on any system.
 std::string
 folder_part(std::string_view text) {
@@ -226,7 +220,8 @@ answers(const Source& source, const GitAddress& address) {
     if (ref.empty()) {
         return source.by_default;
     }
-    return ref == source.address.ref || ref == wanted(source.kind, source.address.ref)
+    return ref == source.address.ref
+           || ref == full_name({.kind = source.kind, .name = source.address.ref, .commit = {}})
            || (source.kind == RefKind::Commit && ref.size() >= SHORT_HASH && source.commit.starts_with(ref));
 }
 
@@ -322,7 +317,9 @@ FetchProgress::label() const {
     return mib < LEAST ? "Fetching" : std::format("Fetching, {:.1f} MiB received", mib);
 }
 
-Fetched::Fetched(fs::path folder) : folder_(folder.empty() ? cache_root() / FOLDER : std::move(folder)) {}
+Fetched::Fetched() : folder_(cache_root() / FOLDER) {}
+
+Fetched::Fetched(fs::path folder) : folder_(std::move(folder)) {}
 
 std::optional<Source>
 Fetched::source(const fs::path& folder) const {
@@ -359,7 +356,7 @@ Fetched::fetch(const Remote& remote, const Ref& ref, bool by_default, const Rend
     }
     const Partial partial(folder_);
     const fs::path& at = partial.path();
-    const std::string what = wanted(ref.kind, ref.name);
+    const std::string what = full_name(ref);
     // A small part first, enough to tell whether it fits.
     if (!start_repository(remote, at, why) || !fetch_commit(remote, at, what, true, why)) {
         return {};
@@ -431,7 +428,8 @@ Fetched::newest(const fs::path& folder, const Remote& remote, std::string* why) 
         *why = std::format("{} has {}, which Update would not keep.", shown(folder.filename()), own);
         return std::nullopt;
     }
-    if (!fetch_commit(remote, folder, wanted(source->kind, source->address.ref), false, why)) {
+    if (!fetch_commit(remote, folder, full_name({.kind = source->kind, .name = source->address.ref, .commit = {}}),
+                      false, why)) {
         return std::nullopt;
     }
     const auto commit = remote.run({"-C", utf8(folder), "rev-parse", FETCH_HEAD}, why);

@@ -54,8 +54,9 @@ struct Newer {
 // Each call that can fail gives false or none, with `why` a sentence.
 class Fetched {
   public:
-    // In the package cache (packages.hpp) for the default.
-    explicit Fetched(std::filesystem::path folder = {});
+    // In the package cache (packages.hpp).
+    Fetched();
+    explicit Fetched(std::filesystem::path folder);
 
     const std::filesystem::path&
     folder() const {

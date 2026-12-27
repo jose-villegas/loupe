@@ -263,6 +263,8 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
         {"packages_from", observed.packages_from},
         {"packages_head", observed.packages_head},
         {"packages_add", observed.packages_add},
+        {"packages_refs", observed.packages_refs},
+        {"packages_notice", observed.packages_notice},
         {"autana_question", observed.autana_question},
         {"refreshed", observed.refreshed},
         {"project_checkout", observed.project_checkout},

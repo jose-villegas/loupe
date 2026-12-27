@@ -126,6 +126,14 @@ struct Case {
     }
 };
 
+// Packages' row of `folder`.
+loupe::packages::Copy
+row_of(const Case& at, const fs::path& folder) {
+    const auto rows =
+        loupe::packages::list(at.trust, {.added = {folder}, .uses = {}, .named = {}, .store = at.store}, at.scratch);
+    return rows.size() == 2 ? rows.back() : loupe::packages::Copy{};
+}
+
 struct Said {
     const char* git;
     const char* loupe;
@@ -291,6 +299,14 @@ a_fetch(const fs::path& out) {
     ok &= check(at.store.find(at.address()) == folder && at.store.find(at.address("main")) == folder,
                 "the address finds it, with its branch or none");
     ok &= check(at.store.find(at.address("other")).empty(), "another branch does not");
+    auto row = row_of(at, folder);
+    ok &= check(row.tree == loupe::packages::Tree::Untrusted && head.starts_with(row.commit) && !row.commit.empty()
+                    && row.subject == "The second commit" && !row.date.empty() && row.branch == "main"
+                    && loupe::packages::origin(row) == at.address().url && loupe::packages::refresh_label(row).empty(),
+                "its row says all that before it is trusted: " + loupe::packages::row_line(row));
+    ok &= check(at.trust.add(folder), "trusted");
+    row = row_of(at, folder);
+    ok &= check(row.tree == loupe::packages::Tree::Clean && row.branch == "main", "and after it");
     const fs::path elsewhere = at.out / "elsewhere";
     fs::copy(folder, elsewhere, fs::copy_options::recursive);
     ok &= check(!at.store.source(elsewhere), "a folder elsewhere is not from there, whatever it says");
@@ -328,6 +344,7 @@ other_refs(const fs::path& out) {
     const fs::path commit = at.fetched(at.address(first));
     const auto source = at.store.source(commit);
     ok &= check(source && source->kind == RefKind::Commit && source->commit == first, "a commit: " + at.why);
+    ok &= check(row_of(at, tag).branch == "tag v1" && row_of(at, commit).branch.empty(), "their rows say which");
     ok &= check(loupe::utf8(commit.filename()) == "autana@" + first.substr(0, 9), "named by its short hash");
     const Remote remote{.address = at.address(), .scratch = at.scratch, .stop = {}, .observe = {}};
     ok &= check(!at.store.newest(tag, remote, &at.why) && at.why.find("stays") != std::string::npos,

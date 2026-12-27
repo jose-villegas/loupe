@@ -8,6 +8,8 @@
 #include <string_view>
 #include <vector>
 
+#include "git_address.hpp"
+
 namespace loupe::packages {
 
 class Autanas {
@@ -53,9 +55,18 @@ class Autanas {
     Kept kept_;
 };
 
-// The folder an Add... field's `text` names, spaces and quotes around it
-// dropped, as real_path() has it; none, with `why` saying in one sentence what
-// is missing, for one that is no folder of this disk or holds no autana.
-std::optional<std::filesystem::path> autana_at(std::string_view text, std::string* why);
+// What an Add... field's text names: an autana's folder, as real_path() has
+// it, or a repository for Git to look at; else `why` says in one sentence what
+// is missing.
+struct Named {
+    std::filesystem::path folder;
+    std::optional<GitAddress> address;
+    std::string why; // with an address: why its folder is no autana, should Git know no repository there
+};
+
+// `text` without the spaces and quotes around it. An address is not looked at
+// here; a folder on this disk without an autana in it may be a repository
+// that holds one, and so may one with #REF after it.
+Named named_autana(std::string_view text);
 
 } // namespace loupe::packages

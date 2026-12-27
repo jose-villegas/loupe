@@ -179,32 +179,46 @@ Autanas::choose(const fs::path& project, // NOLINT(bugprone-easily-swappable-par
     return keep(std::move(*kept), why);
 }
 
-std::optional<fs::path>
-autana_at(std::string_view text, std::string* why) {
+Named
+named_autana(std::string_view text) {
     constexpr std::string_view AROUND = " \t\"'";
     const size_t first = text.find_first_not_of(AROUND);
     if (first == std::string_view::npos) {
-        *why = "Give the folder of an autana.";
-        return std::nullopt;
+        return {.folder = {}, .address = {}, .why = "Give the folder of an autana, or a git address."};
     }
     text = text.substr(first, text.find_last_not_of(AROUND) - first + 1);
-    if (text.find("://") != std::string_view::npos || text.starts_with("git@")) {
-        *why = "Loupe cannot fetch a git address yet: clone it, then add its folder.";
-        return std::nullopt;
+    if (is_git_address(text)) {
+        return {.folder = {}, .address = read_address(text), .why = {}};
     }
-    const fs::path folder = from_utf8(text);
-    const std::string named = shown(text);
+    const auto refused = [](std::string why) { return Named{.folder = {}, .address = {}, .why = std::move(why)}; };
+    if (!is_whole(from_utf8(text))) {
+        return refused(
+            std::format("{} is neither a git address nor a whole path, which starts at the disk.", shown(text)));
+    }
     std::error_code error;
-    if (!is_whole(folder)) {
-        *why = std::format("{} is not a whole path: start it at the disk.", named);
-    } else if (!fs::is_directory(folder, error)) {
-        *why = std::format("There is no folder {}.", named);
-    } else if (!fs::is_regular_file(folder / fs::path(PACK_TOOL), error)) {
-        *why = std::format("{} is not an autana: it has no {}.", named, PACK_TOOL);
-    } else {
-        return real_path(folder);
+    GitAddress address = read_address(text);
+    // A folder's own name can have a # in it: the longest that is there is meant.
+    for (size_t end = text.size(); end != std::string_view::npos && end > 0; end = text.rfind('#', end - 1)) {
+        if (fs::is_directory(from_utf8(text.substr(0, end)), error)) {
+            address.url = text.substr(0, end);
+            address.ref = text.substr(std::min(end + 1, text.size()));
+            break;
+        }
     }
-    return std::nullopt;
+    const fs::path folder = from_utf8(address.url);
+    const std::string named = shown(std::string_view(address.url));
+    if (!fs::is_directory(folder, error)) {
+        return refused(std::format("There is no folder {}.", named));
+    }
+    if (!address.ref.empty()) {
+        return {.folder = {}, .address = std::move(address), .why = {}};
+    }
+    if (!fs::is_regular_file(folder / fs::path(PACK_TOOL), error)) {
+        return {.folder = {},
+                .address = std::move(address),
+                .why = std::format("{} is not an autana: it has no {}.", named, PACK_TOOL)};
+    }
+    return {.folder = real_path(folder), .address = {}, .why = {}};
 }
 
 } // namespace loupe::packages

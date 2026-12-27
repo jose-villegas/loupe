@@ -99,6 +99,50 @@ the_named_folder_is_asked_about(const fs::path& out) {
     return check(!next.question() && next.tools() == at.autana, "the next run does not ask again") && ok;
 }
 
+// An address in the project's file: asked about, never followed, and the folder it was fetched into once it was.
+bool
+an_address_is_asked_about(const fs::path& out) {
+    Case at(out / "address");
+    const loupe::packages::Fetched store(at.out / "fetched");
+    const auto project = at.named_by("far", "https://me:hunter2@host.invalid/autana.git#dev");
+    bool ok = check(project.autana.empty() && project.autana_address, "the file names an address");
+    AutanaChoice choice(at.config, store);
+    opened(choice, project);
+    const auto asked = choice.question();
+    const std::string text = asked ? question_text(*asked) : "";
+    ok &=
+        check(asked && asked->named && asked->folder.empty() && asked->address == "https://host.invalid/autana.git#dev"
+                  && text.find("fetched nothing") != std::string::npos && text.find("hunter2") == std::string::npos,
+              "which is asked about, its password left out: " + text);
+    ok &= check(choice.tools().empty() && !choice.moved() && !fs::exists(store.folder()), "and nothing is done");
+    auto known = choice.known({project});
+    ok &= check(known.uses.empty() && known.named.empty(), "nor does the project use any autana yet");
+    AutanaChoice other(at.config, store);
+    known = other.known({project});
+    ok &= check(known.uses.empty() && known.named.empty(), "a recent project's address is not followed either");
+
+    const fs::path folder = store.folder() / "autana@dev";
+    fs::create_directories(folder / ".git");
+    fs::copy(at.autana, folder, fs::copy_options::recursive);
+    loupe::test::write_file(folder / ".git" / "loupe.json",
+                            R"({"address": "https://host.invalid/autana", "ref": "dev", "kind": "branch", )"
+                            R"("default": false, "commit": "0123456789012345678901234567890123456789"})");
+    choice.look();
+    while (choice.looking() && !choice.poll()) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    const auto fetched = choice.question();
+    const std::string said = fetched ? question_text(*fetched) : "";
+    ok &= check(fetched && fetched->folder == folder && !fetched->trusted
+                    && said.find("fetched from https://host.invalid/autana, branch dev, commit 012345678\n")
+                           != std::string::npos,
+                "fetched, its folder is asked about like any other: " + said);
+    ok &= check(choice.known({}).named.size() == 1, "and its row says who names it");
+    ok &= check(choice.choose({}, true, &at.why) && !choice.question() && !at.line_stands(project),
+                "Use bundled takes the address out: " + at.why);
+    return ok;
+}
+
 bool
 what_the_question_shows(const fs::path& out) {
     Case at(out / "shown");
@@ -198,10 +242,11 @@ bool
 a_folder_that_never_answers(const fs::path& out) {
     Case at(out / "dead");
     std::promise<void> answer;
-    AutanaChoice choice(at.config, [answered = answer.get_future().share()](const auto& trust, const fs::path& folder) {
-        answered.wait();
-        return loupe::window::look_at(trust, folder);
-    });
+    AutanaChoice choice(at.config, {},
+                        [answered = answer.get_future().share()](const auto& trust, const fs::path& folder) {
+                            answered.wait();
+                            return loupe::window::look_at(trust, folder);
+                        });
     choice.open(at.project);
     bool ok =
         check(choice.looking() && !choice.poll() && !choice.question(), "the window goes on while it is looked at");
@@ -238,7 +283,7 @@ a_late_look_brings_no_line_back(const fs::path& out) {
     bool ok = true;
     for (const bool save_as : {true, false}) {
         std::promise<void> answer;
-        AutanaChoice choice(at.config,
+        AutanaChoice choice(at.config, {},
                             [answered = answer.get_future().share()](const auto& trust, const fs::path& folder) {
                                 answered.wait();
                                 return loupe::window::look_at(trust, folder);
@@ -286,6 +331,7 @@ main(int argc, char** argv) {
         return 2;
     }
     bool ok = the_named_folder_is_asked_about(*out);
+    ok &= an_address_is_asked_about(*out);
     ok &= what_the_question_shows(*out);
     ok &= a_box_ticked_is_the_questions(*out);
     ok &= a_failed_write_moves_nothing(*out);

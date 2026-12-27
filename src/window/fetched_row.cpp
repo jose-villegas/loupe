@@ -1,0 +1,171 @@
+#include "window/fetched_row.hpp"
+
+#include <format>
+#include <utility>
+
+#include "imgui.h"
+#include "log/log.hpp"
+#include "paths.hpp"
+#include "scratch.hpp"
+#include "window/flow.hpp"
+#include "window/wait_notice.hpp"
+
+namespace fs = std::filesystem;
+
+namespace loupe::window {
+
+namespace {
+
+constexpr size_t SHORT_HASH = 9;
+
+std::string
+short_hash(const std::string& commit) {
+    return commit.substr(0, SHORT_HASH);
+}
+
+} // namespace
+
+void
+FetchedRow::remove(const fs::path& folder) {
+    folder_ = folder;
+    remove_ = true;
+    said_.clear();
+    newer_.reset();
+}
+
+bool
+FetchedRow::busy() const {
+    return look_.running() || own_work_.running();
+}
+
+void
+FetchedRow::stop() {
+    look_.stop();
+    own_work_.stop();
+}
+
+FetchedRow::Act
+FetchedRow::step(const packages::Fetched& store) {
+    const Pressed pressed = std::exchange(pressed_, Pressed::None);
+    if (std::exchange(remove_, false)) {
+        own_work_.start([store, folder = folder_](const std::stop_token&) {
+            const Scratch scratch("git-");
+            return store.own_work(folder, scratch.path());
+        });
+    } else if (pressed == Pressed::Look) {
+        said_.clear();
+        newer_.reset();
+        source_ = store.source(folder_);
+        progress_.reset();
+        look_.start([store, folder = folder_, address = source_.value_or(packages::Source{}).address,
+                     &progress = progress_](const std::stop_token& stop) {
+            const Scratch scratch("git-");
+            Found found;
+            found.newer = store.newest(folder,
+                                       {.address = address,
+                                        .scratch = scratch.path(),
+                                        .stop = stop,
+                                        .observe = [&progress](std::string_view line) { progress.read(line); }},
+                                       &found.why);
+            return found;
+        });
+    }
+    if (pressed == Pressed::Delete || pressed == Pressed::Keep) {
+        own_.clear();
+        newer_.reset();
+    }
+    if (std::optional<Found> found = look_.take()) {
+        if (found->newer && found->newer->moved) {
+            newer_ = std::move(found->newer);
+            commit_ = newer_->commit;
+        } else if (found->newer) {
+            said_ = std::format("{} is at the newest commit of {}.", shown(folder_.filename()),
+                                shown(std::string_view(source_.value_or(packages::Source{}).address.ref)));
+        } else if (!look_.cancelled()) {
+            said_ = std::move(found->why);
+            log::error(said_);
+        }
+    }
+    if (std::optional<std::string> own = own_work_.take()) {
+        own_ = std::move(*own);
+        return own_.empty() ? Act::Remove : Act::None;
+    }
+    if (pressed == Pressed::Take) {
+        newer_.reset();
+        return Act::Move;
+    }
+    return pressed == Pressed::Delete ? Act::Remove : Act::None;
+}
+
+std::string
+FetchedRow::newer_text() const {
+    return std::format("{} is now at {} {}\n{}\nThis copy stays at {} until you update it.",
+                       shown(std::string_view(source_->address.ref)), short_hash(newer_->commit), newer_->head.date,
+                       shown(std::string_view(newer_->head.subject)), short_hash(source_->commit));
+}
+
+std::string
+FetchedRow::removal_text() const {
+    return std::format("{} has {}. Remove deletes them with the folder, {}.", shown(folder_.filename()), own_,
+                       shown(folder_));
+}
+
+std::string
+FetchedRow::notice() const {
+    return !own_.empty() ? removal_text() : newer_ ? newer_text() : said_;
+}
+
+void
+FetchedRow::draw_update(const packages::Copy& copy, bool held) {
+    if (copy.source->kind != packages::RefKind::Branch) {
+        ImGui::TextDisabled("%s", copy.source->kind == packages::RefKind::Tag ? "A tag stays at its commit"
+                                                                              : "A commit stays as it is");
+        return;
+    }
+    if (look_.running() && folder_ == copy.folder) {
+        const bool cancelled = look_.cancelled();
+        if (draw_wait_notice(wait_notice(cancelled ? "Cancelling" : progress_.label(), look_.elapsed_s(),
+                                         cancelled ? std::nullopt : progress_.fraction()),
+                             !cancelled)) {
+            look_.cancel();
+        }
+        return;
+    }
+    if (newer_ && folder_ == copy.folder) {
+        ImGui::TextWrapped("%s", newer_text().c_str());
+        ImGui::BeginDisabled(held);
+        if (ImGui::Button(std::format("Update to {}###Take", short_hash(newer_->commit)).c_str())) {
+            pressed_ = Pressed::Take;
+        }
+        ImGui::EndDisabled();
+        flow(button_width("Not now"));
+        if (ImGui::Button("Not now")) {
+            pressed_ = Pressed::Keep;
+        }
+        return;
+    }
+    ImGui::BeginDisabled(held || busy());
+    if (ImGui::Button("Update")) {
+        folder_ = copy.folder;
+        pressed_ = Pressed::Look;
+    }
+    ImGui::EndDisabled();
+    ImGui::SetItemTooltip("Fetches the branch's newest commit and says what it is. This copy moves once you say so.");
+    if (!said_.empty() && folder_ == copy.folder) {
+        ImGui::TextWrapped("%s", said_.c_str());
+    }
+}
+
+void
+FetchedRow::draw_removal() {
+    ImGui::TextWrapped("%s", removal_text().c_str());
+    if (ImGui::Button("Delete it all")) {
+        pressed_ = Pressed::Delete;
+    }
+    flow(button_width("Keep it"));
+    if (ImGui::Button("Keep it")) {
+        pressed_ = Pressed::Keep;
+    }
+}
+
+} // namespace loupe::window

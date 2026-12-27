@@ -24,7 +24,8 @@ struct FolderLook {
     std::filesystem::path spelled; // as the project's file or the settings have it; empty for none
     std::filesystem::path real;    // the folder it leads to; empty for the bundled autana
     bool trusted = false;
-    std::string unfit; // why it cannot be used; empty when it can
+    std::string unfit;                                     // why it cannot be used; empty when it can
+    std::optional<packages::Source> source = std::nullopt; // where Loupe fetched it from
 };
 
 FolderLook look_at(const packages::RendererTrust& trust, const std::filesystem::path& folder);
@@ -36,8 +37,10 @@ class AutanaChoice {
   public:
     using Look = std::function<FolderLook(const packages::RendererTrust&, const std::filesystem::path&)>;
 
-    // What `config`, the settings folder, keeps. `look` stands in for look_at() in a test.
-    explicit AutanaChoice(const std::filesystem::path& config, Look look = look_at);
+    // What `config`, the settings folder, keeps, and `store`, the autanas Loupe
+    // fetched. `look` stands in for look_at() in a test.
+    explicit AutanaChoice(const std::filesystem::path& config, packages::Fetched store = packages::Fetched{},
+                          Look look = look_at);
 
     void open(const project::Project& project);
     void close();
@@ -82,7 +85,8 @@ class AutanaChoice {
     // Whether the user chose another autana than the bundled one.
     bool chose_folder() const;
 
-    // The folder the project's file names, as it leads; empty for none or the bundled one.
+    // The folder the project's file names, as it leads, or what was fetched of
+    // the address it names; empty for none, or the bundled one.
     const std::filesystem::path&
     named() const {
         return named_.real;
@@ -100,9 +104,17 @@ class AutanaChoice {
     // forgotten; the first two stand when only the last fails.
     bool remove(const std::filesystem::path& folder, std::string* why);
 
+    // Whether `folder` is in the user's list.
+    bool lists(const std::filesystem::path& folder) const;
+
     const packages::RendererTrust&
     trusted() const {
         return trust_;
+    }
+
+    const packages::Fetched&
+    store() const {
+        return store_;
     }
 
     // The user's folders, and what the open project and `others` choose and name.
@@ -123,11 +135,13 @@ class AutanaChoice {
 
     packages::RendererTrust trust_;
     packages::Autanas autanas_;
+    packages::Fetched store_;
     Look look_;
     bool open_ = false;
     std::string name_;
     std::filesystem::path file_;                   // the open project's; empty for one with none
     std::filesystem::path line_;                   // the folder its file names, as spelled there
+    std::optional<GitAddress> line_address_;       // or the address
     std::optional<std::filesystem::path> unfiled_; // the choice for a project with no file
     FolderLook chosen_, named_;
     LooseJob<Looks> job_;

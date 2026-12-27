@@ -1,5 +1,6 @@
 #include "window/autana_choice.hpp"
 
+#include <algorithm>
 #include <format>
 #include <utility>
 
@@ -26,8 +27,8 @@ look_at(const packages::RendererTrust& trust, const fs::path& folder) {
     return look;
 }
 
-AutanaChoice::AutanaChoice(const fs::path& config, Look look)
-    : trust_{.config = config}, autanas_(config), look_(std::move(look)) {}
+AutanaChoice::AutanaChoice(const fs::path& config, packages::Fetched store, Look look)
+    : trust_{.config = config}, autanas_(config), store_(std::move(store)), look_(std::move(look)) {}
 
 void
 AutanaChoice::open(const project::Project& project) {
@@ -36,6 +37,7 @@ AutanaChoice::open(const project::Project& project) {
     name_ = project.name;
     file_ = project.file;
     line_ = project.autana;
+    line_address_ = project.autana_address;
     look();
 }
 
@@ -45,6 +47,7 @@ AutanaChoice::close() {
     name_.clear();
     file_.clear();
     line_.clear();
+    line_address_.reset();
     unfiled_.reset();
     ticked = false;
     job_.stop();
@@ -86,16 +89,23 @@ AutanaChoice::chose_folder() const {
 void
 AutanaChoice::look() {
     const fs::path chosen = choice().value_or(fs::path{});
-    if (chosen.empty() && line_.empty()) {
+    if (chosen.empty() && line_.empty() && !line_address_) {
         job_.stop();
         chosen_ = {};
         named_ = {};
         settle();
         return;
     }
-    job_.start([look = look_, trust = trust_, chosen, named = line_] {
-        return Looks{.chosen = chosen.empty() ? FolderLook{} : look(trust, chosen),
-                     .named = named.empty() ? FolderLook{} : look(trust, named)};
+    job_.start([look = look_, trust = trust_, store = store_, chosen, line = line_, address = line_address_] {
+        const auto at = [&](const fs::path& folder) {
+            if (folder.empty()) {
+                return FolderLook{};
+            }
+            FolderLook got = look(trust, folder);
+            got.source = store.source(got.real);
+            return got;
+        };
+        return Looks{.chosen = at(chosen), .named = at(address ? store.find(*address) : line)};
     });
 }
 
@@ -148,12 +158,19 @@ AutanaChoice::question() const {
         return std::nullopt;
     }
     const auto choice = this->choice();
+    if (!choice && line_address_ && named_.real.empty()) {
+        return AutanaQuestion{.address = shown(*line_address_), .named = true};
+    }
     const FolderLook& look = choice ? chosen_ : named_;
     if (look.real.empty() || (choice && look.trusted)) {
         return std::nullopt;
     }
-    return AutanaQuestion{
-        .folder = look.real, .spelled = look.spelled, .named = !choice, .trusted = look.trusted, .unfit = look.unfit};
+    return AutanaQuestion{.folder = look.real,
+                          .spelled = look.spelled,
+                          .from = look.source ? said(*look.source) : "",
+                          .named = !choice,
+                          .trusted = look.trusted,
+                          .unfit = look.unfit};
 }
 
 bool
@@ -203,7 +220,7 @@ AutanaChoice::choose(const fs::path& folder, bool drop_line, std::string* why) {
 
 bool
 AutanaChoice::drop_line(std::string* why) {
-    if (line_.empty()) {
+    if (line_.empty() && !line_address_) {
         return true;
     }
     if (!file_.empty() && !project::drop_autana(file_, why)) {
@@ -217,6 +234,7 @@ AutanaChoice::drop_line(std::string* why) {
 void
 AutanaChoice::forget_line() {
     line_.clear();
+    line_address_.reset();
     named_ = {};
     if (job_.running()) {
         look(); // the one under way knows the line's folder
@@ -249,11 +267,18 @@ AutanaChoice::remove(const fs::path& folder, std::string* why) {
     return forgotten;
 }
 
+bool
+AutanaChoice::lists(const fs::path& folder) const {
+    return std::ranges::find(autanas_.added(), folder_tag(folder), folder_tag) != autanas_.added().end();
+}
+
 packages::Known
 AutanaChoice::known(const std::vector<project::Project>& others) const {
-    packages::Known known{.added = autanas_.added(), .uses = {}, .named = {}};
-    const auto note = [&](const std::string& project, const std::optional<fs::path>& choice, const fs::path& named) {
-        if (choice || named.empty()) {
+    packages::Known known{.added = autanas_.added(), .uses = {}, .named = {}, .store = store_};
+    const auto note = [&](const std::string& project, const std::optional<fs::path>& choice, const fs::path& line,
+                          const std::optional<GitAddress>& address) {
+        const fs::path named = address ? store_.find(*address) : line;
+        if (choice || (line.empty() && !address)) {
             known.uses.push_back({.project = project, .checkout = choice.value_or(fs::path{})});
         }
         if (!named.empty() && !packages::is_bundled(named)) {
@@ -261,11 +286,11 @@ AutanaChoice::known(const std::vector<project::Project>& others) const {
         }
     };
     if (open_) {
-        note(name_, choice(), line_);
+        note(name_, choice(), line_, line_address_);
     }
     for (const project::Project& other : others) {
         if (!open_ || other.file != file_) {
-            note(other.name, autanas_.choice(other.file), other.autana);
+            note(other.name, autanas_.choice(other.file), other.autana, other.autana_address);
         }
     }
     return known;

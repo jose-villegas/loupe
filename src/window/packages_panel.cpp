@@ -40,16 +40,6 @@ formats_text(const packages::Copy& copy) {
     return text;
 }
 
-// `text` from outside as a widget's label: ImGui takes what follows ## for an
-// ID and hides it, so a folder "bundled##x" would read as "bundled".
-std::string
-label_of(std::string text) {
-    for (size_t at = text.find("##"); at != std::string::npos; at = text.find("##", at + 1)) {
-        text.insert(at + 1, "\\");
-    }
-    return text;
-}
-
 std::string
 joined(const std::vector<std::string>& names) {
     std::string text;
@@ -70,10 +60,13 @@ needs_trust(const packages::Copy& copy) {
 std::string
 commit_text(const packages::Copy& copy) {
     if (copy.folder.empty()) {
-        return copy.commit;
+        return std::format("{} {}\n{}", copy.commit, copy.date, shown(std::string_view(copy.subject)));
     }
+    const std::string branch = copy.branch.empty() ? "on no branch" : shown(std::string_view(copy.branch));
     if (needs_trust(copy)) {
-        return "Needs trust";
+        return copy.commit.empty() ? "Needs trust"
+                                   : std::format("{} {}\n{}\n{}\nNeeds trust", copy.commit, copy.date, branch,
+                                                 shown(std::string_view(copy.subject)));
     }
     if (copy.tree == packages::Tree::Untrusted) {
         return {};
@@ -81,8 +74,8 @@ commit_text(const packages::Copy& copy) {
     if (copy.tree == packages::Tree::NotGit) {
         return std::string(packages::name(copy.tree));
     }
-    return std::format("{} {}\n{}, {}\n{}", copy.commit, copy.date, copy.branch.empty() ? "on no branch" : copy.branch,
-                       packages::name(copy.tree), copy.subject);
+    return std::format("{} {}\n{}, {}\n{}", copy.commit, copy.date, branch, packages::name(copy.tree),
+                       shown(std::string_view(copy.subject)));
 }
 
 // One row of the table: `copy`, selected when its name is clicked.
@@ -150,7 +143,9 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
     } else if (copy.formats != packages::Formats::Match) {
         ImGui::TextWrapped("Differs from the loaded renderer:\n%s", formats_text(copy).c_str());
     }
-    if (const std::string label = packages::refresh_label(copy); label.empty()) {
+    if (copy.source) {
+        panel.fetched.draw_update(copy, running);
+    } else if (const std::string label = packages::refresh_label(copy); label.empty()) {
         ImGui::TextDisabled("Moves with Loupe: About updates it");
     } else {
         ImGui::BeginDisabled(running || copy.tree == packages::Tree::Untrusted);
@@ -159,10 +154,14 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
     }
     if (copy.added) {
         flow(button_width("Remove"));
-        ImGui::BeginDisabled(panel.refreshing || panel.opening || panel.preparing.running());
+        ImGui::BeginDisabled(panel.refreshing || panel.opening || panel.preparing.running() || panel.fetched.busy());
         panel.remove = ImGui::Button("Remove");
         ImGui::EndDisabled();
-        ImGui::SetItemTooltip("Takes the row out and forgets that you trusted it. The folder stays on disk.");
+        ImGui::SetItemTooltip("%s", copy.source
+                                        ? "Takes the row out, forgets that you trusted it, and deletes the folder "
+                                          "Loupe fetched."
+                                        : "Takes the row out and forgets that you trusted it. The folder "
+                                          "stays on disk.");
     }
 }
 
@@ -190,30 +189,6 @@ draw_use(Packages& panel, const packages::Copy& copy, const std::optional<Projec
     }
 }
 
-// Add..., then its field, Browse... and Add.
-void
-draw_add(AddAutana& adding) {
-    if (!adding.shown) {
-        adding.shown = ImGui::Button("Add...");
-        return;
-    }
-    ImGui::SetNextItemWidth(-text_width("Folder ") - ImGui::GetStyle().ItemInnerSpacing.x);
-    const bool entered = ImGui::InputTextWithHint("Folder", "an autana on this disk", adding.address.data(),
-                                                  adding.address.size(), ImGuiInputTextFlags_EnterReturnsTrue);
-    adding.browse = ImGui::Button(titled(icon::OPEN, "Browse...").data());
-    flow(button_width("Add"));
-    ImGui::BeginDisabled(adding.looking);
-    adding.add = (ImGui::Button("Add") || entered) && !adding.looking;
-    ImGui::EndDisabled();
-    flow(button_width("Cancel"));
-    if (ImGui::Button("Cancel")) {
-        adding = {};
-    }
-    if (!adding.why.empty()) {
-        ImGui::TextWrapped("%s", adding.why.c_str());
-    }
-}
-
 void
 draw_trust(Packages& panel) {
     // Keep the decision in view even when the path spans many lines.
@@ -221,9 +196,12 @@ draw_trust(Packages& panel) {
         if (panel.confirm_refresh) {
             ImGui::TextWrapped("Refresh also moves the repository holding this submodule and may run its Git hooks.");
         }
-        ImGui::TextWrapped("Trust %s? Its build scripts and native renderer can run with your permissions, "
+        const auto row = std::ranges::find(panel.copies, panel.confirm, &packages::Copy::folder);
+        const std::string from =
+            row != panel.copies.end() && row->source ? ", fetched from " + said(*row->source) : std::string();
+        ImGui::TextWrapped("Trust %s%s? Its build scripts and native renderer can run with your permissions, "
                            "including after updates.",
-                           shown(panel.confirm).c_str());
+                           shown(panel.confirm).c_str(), from.c_str());
     }
     ImGui::EndChild();
     panel.confirmed = ImGui::Button("Trust this checkout");
@@ -325,12 +303,14 @@ draw_packages(Packages& panel, const std::optional<ProjectAutana>& project) {
     panel.use = false;
     panel.remove = false;
     panel.drop_line = false;
-    panel.adding.browse = false;
-    panel.adding.add = false;
     panel.confirmed = false;
     panel.status.clear();
     if (!panel.confirm.empty() && !panel.opening && !panel.refreshing) {
         draw_trust(panel);
+        return;
+    }
+    if (panel.fetched.asks_removal()) {
+        panel.fetched.draw_removal();
         return;
     }
     draw_status(panel);
@@ -340,7 +320,7 @@ draw_packages(Packages& panel, const std::optional<ProjectAutana>& project) {
             wait_notice(panel.refreshing ? "Refreshing checkout" : "Listing checkouts", panel.job.elapsed_s()));
     }
     draw_table(panel);
-    draw_add(panel.adding);
+    panel.adding.draw();
     if (panel.selected && *panel.selected < panel.copies.size()) {
         const auto& copy = panel.copies[*panel.selected];
         draw_use(panel, copy, project);

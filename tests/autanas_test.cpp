@@ -24,29 +24,55 @@ namespace {
 constexpr const char TEST[] = "autanas_test";
 constexpr loupe::test::Checks check{TEST};
 
+// The folder an Add of `text` takes; empty with `why` set for none.
+fs::path
+autana_at(const std::string& text, std::string* why) {
+    auto named = loupe::packages::named_autana(text);
+    *why = named.why;
+    return named.address ? fs::path() : named.folder;
+}
+
 // Whether an Add of `text` is refused with a sentence that says `says`.
 bool
 refused(const std::string& text, const char* says) {
-    std::string why;
-    const bool none = !loupe::packages::autana_at(text, &why);
-    return check(none && why.find(says) != std::string::npos, "\"" + text + "\" is refused: " + why);
+    const auto named = loupe::packages::named_autana(text);
+    return check(named.folder.empty() && !named.address && named.why.find(says) != std::string::npos,
+                 "\"" + text + "\" is refused: " + named.why);
+}
+
+// Whether an Add of `text` asks Git for `url` at `ref`.
+bool
+asked(const std::string& text, const std::string& url, const std::string& ref) {
+    const auto named = loupe::packages::named_autana(text);
+    return check(named.folder.empty() && named.address && named.address->url == url && named.address->ref == ref,
+                 "\"" + text + "\" is for Git to look at");
 }
 
 bool
 what_add_takes(const fs::path& out, const fs::path& autana) {
     std::string why;
     const std::string text = loupe::utf8(autana);
-    bool ok =
-        check(loupe::same_folder(loupe::packages::autana_at(text, &why).value_or(""), autana), "a folder: " + why);
-    ok &= check(loupe::same_folder(loupe::packages::autana_at(" \"" + text + "\" ", &why).value_or(""), autana),
+    bool ok = check(loupe::same_folder(autana_at(text, &why), autana), "a folder: " + why);
+    ok &= check(loupe::same_folder(autana_at(" \"" + text + "\" ", &why), autana),
                 "as Explorer copies it, in quotes: " + why);
     ok &= refused("", "Give the folder");
-    ok &= refused("autana", "whole path");
+    ok &= refused("autana", "neither a git address nor a whole path");
     ok &= refused(loupe::utf8(out / "gone"), "There is no folder");
-    ok &= refused(loupe::utf8(out), "is not an autana: it has no launcher/tools/r3d/build_pack.py");
-    ok &= refused("https://github.com/OWNER/autana.git#feature/name", "git address");
-    ok &= refused("git@github.com:OWNER/autana.git", "git address");
-    return ok;
+    ok &= refused(loupe::utf8(out / "gone") + "#main", "There is no folder");
+    ok &= asked(" https://host/autana.git#feature/name ", "https://host/autana.git", "feature/name");
+    ok &= asked("git@host:OWNER/autana.git", "git@host:OWNER/autana.git", "");
+    ok &= asked("ext::sh -c id", "ext::sh -c id", "");
+    ok &= asked(loupe::utf8(out), loupe::utf8(out), "");
+    ok &= check(loupe::packages::named_autana(loupe::utf8(out))
+                        .why.find("is not an autana: it has no "
+                                  "launcher/tools/r3d/build_pack.py")
+                    != std::string::npos,
+                "a folder that is none may be a repository, and is refused as none when it is not");
+    ok &= asked(text + "#main", text, "main");
+    const fs::path sharp = out / "c#";
+    fs::create_directories(sharp);
+    return asked(loupe::utf8(sharp) + "#v1", loupe::utf8(sharp), "v1")
+           && asked(loupe::utf8(sharp), loupe::utf8(sharp), "") && ok;
 }
 
 bool
@@ -130,7 +156,7 @@ a_link_is_its_target(const fs::path& out, // NOLINT(bugprone-easily-swappable-pa
     fs::create_directories(other);
     bool ok = check(loupe::test::link_folder(autana, link), "a link to the autana");
     std::string why;
-    ok &= check(loupe::packages::autana_at(loupe::utf8(link), &why).value_or("").filename() == "autana",
+    ok &= check(autana_at(loupe::utf8(link), &why).filename() == "autana",
                 "Add takes the folder a link leads to: " + why);
     ok &= check(loupe::same_folder(link, autana), "the two are one folder");
     const loupe::packages::RendererTrust trust{.config = out / "trust"};
@@ -177,7 +203,7 @@ a_share_stays_a_share(const fs::path& out) {
                 "with either slash, and what is spelled round about");
     ok &= check(loupe::folder_tag(share) != loupe::folder_tag(local), "trusting it is not trusting that name on C:");
     std::string why;
-    ok &= check(!loupe::packages::autana_at(loupe::utf8(share), &why) && why.starts_with("There is no folder"),
+    ok &= check(autana_at(loupe::utf8(share), &why).empty() && why.starts_with("There is no folder"),
                 "Add looks for it: " + why);
     const fs::path file = out / "shared" / "loupe.project.toml";
     fs::create_directories(file.parent_path() / "assets");
@@ -190,8 +216,7 @@ bool
 a_folder_has_one_spelling(const fs::path& autana) {
     std::string why;
     const std::string upper = loupe::utf8(autana.parent_path() / "AUTANA");
-    return check(loupe::packages::autana_at(upper, &why).value_or("").filename() == "autana",
-                 "a name typed in capitals is the folder's own: " + why);
+    return check(autana_at(upper, &why).filename() == "autana", "a name typed in capitals is the folder's own: " + why);
 }
 #else
 // A disk that fills up fails as the text leaves the buffer, not as it is written.

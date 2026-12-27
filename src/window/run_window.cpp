@@ -130,11 +130,11 @@ build_scene(const packages::RendererTrust& trust, const std::filesystem::path& s
     return built;
 }
 
-// What a look at the folder in Add...'s field brought: the autana there, or why there is none.
-struct AddLook {
-    std::optional<std::filesystem::path> folder;
-    std::string why;
-};
+// Where the autanas Loupe fetches are kept: the package cache, or, for a story, its own settings folder.
+packages::Fetched
+fetched_in(const std::filesystem::path& config, bool scripted) {
+    return scripted && !config.empty() ? packages::Fetched(config / "fetched") : packages::Fetched();
+}
 
 // Why Loupe does not open a .blend.
 constexpr const char BLEND_REFUSED[] =
@@ -250,7 +250,9 @@ observe_packages(const window::Packages& panel, const std::optional<window::Proj
         return;
     }
     seen.packages_status = panel.status;
-    seen.packages_add = panel.adding.why;
+    seen.packages_add = panel.adding.why();
+    seen.packages_refs = panel.adding.offered();
+    seen.packages_notice = panel.fetched.notice();
     for (const packages::Copy& copy : panel.copies) {
         seen.packages.push_back(packages::row_line(copy));
     }
@@ -258,7 +260,7 @@ observe_packages(const window::Packages& panel, const std::optional<window::Proj
         const packages::Copy& copy = panel.copies[*panel.selected];
         seen.packages_selected = packages::row_line(copy);
         seen.packages_from = packages::origin(copy);
-        seen.packages_head = copy.subject.empty() ? "" : copy.branch + ": " + copy.subject;
+        seen.packages_head = copy.branch.empty() ? copy.subject : copy.branch + ": " + copy.subject;
         seen.packages_use = std::string(window::name(window::use_offer(panel.copies[*panel.selected], project)));
     }
 }
@@ -998,10 +1000,12 @@ class Window {
     void use_bundled(bool drop_line = false);
     std::optional<window::ProjectAutana> project_autana() const;
     void draw_looking();
-    // What Packages' Add... asked, and Remove on `copy`.
-    void follow_add();
-    void take_add();
+    // Each tick: Packages' Add..., and Update and Remove on a fetched row.
+    void step_add();
+    void step_fetched();
+    // Remove on `copy`, or on `folder`, fetched, whose deletion is settled.
     void remove_package(const packages::Copy& copy);
+    void remove_fetched(const std::filesystem::path& folder);
     // Takes the autana line out of the project's file.
     void drop_named();
     // Whether the open scene's editor holds unsaved changes.
@@ -1031,6 +1035,10 @@ class Window {
     // Starts Refresh on `copy` off this thread, closing the open scene first
     // when its tools run from that checkout.
     void refresh_package(const packages::Copy& copy);
+    // Runs `work`, which moves the checkout `folder` and says how that went, as refresh_package() does.
+    void move_package(
+        const std::filesystem::path& folder,
+        std::function<bool(const std::filesystem::path& scratch, const std::stop_token& stop, std::string* said)> work);
     // What About asked of the update this tick: another channel followed
     // (`follow_changed`); Check now; Restart to update, done by finish().
     void act_on_update(update::Updater& updater, bool follow_changed);
@@ -1043,10 +1051,9 @@ class Window {
     Scratch scratch_;
     std::optional<size_t> checkpoint_mb_;
     Folders folders_;
-    window::AutanaChoice autana_{folders_.config};
+    window::AutanaChoice autana_;
     // The scene asked for while its project's autana was looked at.
     std::optional<Options> waiting_;
-    window::LooseJob<AddLook> add_job_;
     update::Copy copy_;
     // Only a window someone uses updates and remembers what it opened.
     bool scripted_ = false;
@@ -1118,6 +1125,7 @@ folders_in(const std::filesystem::path& config) {
 Window::Window(window::Gpu& gpu, const Options& options, bool scripted, const std::filesystem::path& config,
                const std::string& lock_token)
     : gpu_(gpu), checkpoint_mb_(options.checkpoint_mb), folders_(folders_in(config)),
+      autana_(folders_.config, fetched_in(folders_.config, scripted)),
       copy_{.id = build_id(folders_.exe_dir), .exe = exe_path(), .config = folders_.config}, scripted_(scripted),
       library_(library(folders_)) {
     attach_.lock_token = lock_token;
@@ -1181,7 +1189,8 @@ void
 Window::tick(std::optional<window::Picture>* picture) {
     ++ticks_;
     take_autana();
-    take_add();
+    step_add();
+    step_fetched();
     follow_autana();
     take_demos();
     take_open();
@@ -1284,10 +1293,7 @@ Window::picked_file(const window::Start& start) {
         } else if (browsed->dialog == window::Dialog::TextureFolder) {
             locate_textures(browsed->file);
         } else if (browsed->dialog == window::Dialog::AutanaFolder) {
-            const std::string folder = utf8(browsed->file);
-            packages_.adding.why.clear();
-            folder.copy(packages_.adding.address.data(), window::ADDRESS_SIZE - 1);
-            packages_.adding.address.at(std::min(folder.size(), window::ADDRESS_SIZE - 1)) = '\0';
+            packages_.adding.show(utf8(browsed->file));
         } else if (browsed->dialog == window::Dialog::Reference) {
             compare_with(browsed->file);
         } else {
@@ -1648,6 +1654,11 @@ Window::answer(const window::AutanaQuestion& question, window::AutanaAnswer answ
     switch (answer) {
         case window::AutanaAnswer::None: break;
         case window::AutanaAnswer::Packages: packages_.open = true; break;
+        case window::AutanaAnswer::Fetch:
+            packages_.open = true;
+            packages_.adding.show(question.address);
+            packages_.adding.add();
+            break;
         case window::AutanaAnswer::Use:
             if (const bool drop = autana_.ticked; question.trusted || autana_.trust(question.folder, &why)) {
                 prepare_package(question.folder, drop);
@@ -1818,6 +1829,7 @@ Window::draw_packages() {
             [trust = autana_.trusted(), known = known_autanas(), scratch = scratch_.path() / "packages",
              reader = packages_.reader](const std::stop_token& stop) {
                 window::Listed got;
+                known.store.sweep();
                 got.copies = packages::list(trust, known, scratch, stop, reader);
                 return got;
             },
@@ -1841,7 +1853,9 @@ Window::draw_packages() {
 
 void
 Window::choose_package() {
-    follow_add();
+    if (packages_.adding.browse()) {
+        window::browse(gpu_.sdl_window(), window::Dialog::AutanaFolder);
+    }
     if (packages_.drop_line) {
         drop_named();
     }
@@ -1849,7 +1863,11 @@ Window::choose_package() {
         refresh_package(packages_.copies[*packages_.selected]);
     }
     if (packages_.remove && packages_.selected) {
-        remove_package(packages_.copies[*packages_.selected]);
+        if (const packages::Copy& copy = packages_.copies[*packages_.selected]; copy.source) {
+            packages_.fetched.remove(copy.folder);
+        } else {
+            remove_package(copy);
+        }
     } else if (packages_.use && packages_.selected && project_) {
         const packages::Copy& copy = packages_.copies[*packages_.selected];
         if (copy.folder.empty()) {
@@ -1873,38 +1891,66 @@ Window::drop_named() {
 }
 
 void
-Window::follow_add() {
-    window::AddAutana& adding = packages_.adding;
-    if (adding.browse) {
-        window::browse(gpu_.sdl_window(), window::Dialog::AutanaFolder);
-    }
-    if (!adding.add) {
+Window::step_add() {
+    const auto folder = packages_.adding.step(autana_.store(), autana_.trusted());
+    if (!folder) {
         return;
     }
-    adding.why.clear();
-    adding.looking = true;
-    add_job_.start([text = std::string(adding.address.data())] {
-        AddLook got;
-        got.folder = packages::autana_at(text, &got.why);
-        return got;
-    });
+    if (std::string why; !autana_.add(*folder, &why)) {
+        packages_.adding.show(utf8(*folder));
+        packages_.adding.refuse(why);
+        return;
+    }
+    log::info(std::format("added the autana {}", shown(*folder)));
+    packages_.select = *folder;
+    autana_.look(); // the project's file may name its address
 }
 
 void
-Window::take_add() {
-    const std::optional<AddLook> got = add_job_.take();
-    // Cancel empties the field, and what it asked for with it.
-    if (!got || !packages_.adding.looking) {
+Window::step_fetched() {
+    window::FetchedRow& row = packages_.fetched;
+    const window::FetchedRow::Act act = row.step(autana_.store());
+    if (act == window::FetchedRow::Act::Remove) {
+        remove_fetched(row.folder());
+    } else if (act == window::FetchedRow::Act::Move) {
+        move_package(row.folder(), [store = autana_.store(), folder = row.folder(),
+                                    commit = row.commit()](const auto& scratch, const auto& stop, auto* said) {
+            const auto source = store.source(folder);
+            if (!source || stop.stop_requested()) {
+                *said = "Update stopped before " + utf8(folder) + " moved";
+                return false;
+            }
+            // Once its files move, git finishes: one stopped there would leave some of each.
+            if (!store.move_to(folder, commit,
+                               {.address = source->address, .scratch = scratch, .stop = {}, .observe = {}}, said)) {
+                return false;
+            }
+            *said = std::format("Updated {}: now {}", shown(folder.filename()), packages::said(*store.source(folder)));
+            return true;
+        });
+    }
+}
+
+void
+Window::remove_fetched(const std::filesystem::path& folder) {
+    std::string why;
+    const std::filesystem::path taken = autana_.store().take_out(folder, &why);
+    if (taken.empty()) {
+        say_unkept(why);
         return;
     }
-    window::AddAutana& adding = packages_.adding;
-    adding.looking = false;
-    adding.why = got->why;
-    if (got->folder && autana_.add(*got->folder, &adding.why)) {
-        log::info(std::format("added the autana {}", shown(*got->folder)));
-        adding = {};
-        packages_.select = *got->folder;
+    if (!autana_.remove(folder, &why)) {
+        say_unkept(why);
+        if (autana_.lists(folder)) {
+            (void)autana_.store().put_back(taken, folder);
+            return;
+        }
     }
+    log::info(std::format("removed the autana {} from Packages, and deletes its folder", shown(folder)));
+    packages_.selected.reset();
+    packages_.failed.clear();
+    autana_.look(); // the project's file may name its address
+    packages_.erasing.start([store = autana_.store(), taken](const std::stop_token&) { return store.erase(taken); });
 }
 
 void
@@ -1982,22 +2028,30 @@ Window::refresh_package(const packages::Copy& copy) {
         packages_.confirm = copy.superproject;
         return;
     }
+    move_package(copy.folder, [copy, trust = autana_.trusted()](const auto& scratch, const auto& stop, auto* said) {
+        return packages::refresh(trust, copy, scratch, said, stop);
+    });
+}
+
+void
+Window::move_package(const std::filesystem::path& folder,
+                     std::function<bool(const std::filesystem::path&, const std::stop_token&, std::string*)> work) {
     packages_.confirm.clear();
     packages_.failed.clear();
-    log::info(std::format("refreshing {}", utf8(copy.folder)));
+    log::info(std::format("refreshing {}", utf8(folder)));
     // The open scene's tools run from the checkout git is about to move: closed now, opened again after.
     if (const Options* source = shown_ && shown_->source ? &*shown_->source : nullptr;
-        source != nullptr && same_folder(tool_checkout(), copy.folder)) {
-        reopen_ = Reopen{.options = *source, .checkout = copy.folder};
+        source != nullptr && same_folder(tool_checkout(), folder)) {
+        reopen_ = Reopen{.options = *source, .checkout = folder};
         close();
     }
     window::start_listing(
         packages_,
-        [copy, trust = autana_.trusted(), known = known_autanas(), scratch = scratch_.path() / "packages",
-         reader = packages_.reader](const std::stop_token& stop) {
+        [folder, work = std::move(work), trust = autana_.trusted(), known = known_autanas(),
+         scratch = scratch_.path() / "packages", reader = packages_.reader](const std::stop_token& stop) {
             window::Listed got;
-            got.folder = copy.folder;
-            got.moved = packages::refresh(trust, copy, scratch, &got.refreshed, stop);
+            got.folder = folder;
+            got.moved = work(scratch, stop, &got.refreshed);
             got.copies = packages::list(trust, known, scratch, stop, reader);
             return got;
         },
@@ -2031,6 +2085,9 @@ bool
 Window::finish() {
     // A Refresh, listing or pack build ends its program, and is waited for, before an update restarts Loupe.
     packages_.job.stop();
+    packages_.adding.stop();
+    packages_.fetched.stop();
+    packages_.erasing.stop();
     open_job_.stop();
     source_job_.stop();
     reference_job_.stop();
@@ -2288,6 +2345,7 @@ Window::save_project_as(const std::filesystem::path& picked) {
     const std::filesystem::path saved = std::filesystem::absolute(file).lexically_normal();
     project_->work.docs.project.file = saved;
     project_->work.docs.project.autana.clear();
+    project_->work.docs.project.autana_address.reset();
     if (!autana_.saved_as(saved, &why)) {
         say_unkept(why);
     }

@@ -272,6 +272,13 @@ list_refs(const Remote& remote, std::string* why) {
 }
 
 std::string
+full_name(const Ref& ref) {
+    return ref.kind == RefKind::Branch ? std::string(HEADS) + ref.name
+           : ref.kind == RefKind::Tag  ? std::string(TAGS) + ref.name
+                                       : ref.name;
+}
+
+std::string
 git_refusal(const GitAddress& address, std::string_view said) {
     const std::string at = shown(std::string_view(address.url));
     const std::string host = host_of(address).empty() ? at : shown(std::string_view(host_of(address)));
@@ -300,7 +307,7 @@ git_refusal(const GitAddress& address, std::string_view said) {
                            at);
     }
     if (says({"does not appear to be a git repository", "Repository not found", "' not found"})) {
-        return std::format("There is no git repository at {}, or none open to you.", at);
+        return std::format("{} {}, or none open to you.", NO_REPOSITORY, at);
     }
     const std::string first = reason(said);
     return first.empty() ? std::format("Git could not read {}; the Console has what it said.", at)

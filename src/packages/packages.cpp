@@ -36,8 +36,8 @@ formats_of(const std::vector<FormatDiff>& diffs) {
 const std::vector<std::string> TRACKED = {"--untracked-files=no"};
 
 Copy
-checkout_copy(const RendererTrust& trust, const fs::path& folder, const fs::path& scratch, const std::stop_token& stop,
-              const FormatVersions& reader) {
+checkout_copy(const RendererTrust& trust, const fs::path& folder, const Fetched& store, const fs::path& scratch,
+              const std::stop_token& stop, const FormatVersions& reader) {
     Copy copy;
     copy.package = AUTANA;
     copy.folder = folder;
@@ -46,8 +46,12 @@ checkout_copy(const RendererTrust& trust, const fs::path& folder, const fs::path
     copy.incompatible = renderer_error(folder);
     copy.diffs = format_diffs(folder, reader);
     copy.formats = formats_of(copy.diffs);
-    if (!trust.contains(folder)) {
+    copy.source = store.source(folder);
+    const bool trusted = trust.contains(folder);
+    if (!trusted) {
         copy.tree = Tree::Untrusted;
+    }
+    if (!trusted && !copy.source) {
         return copy;
     }
     if (!fs::exists(folder / ".git", error)) {
@@ -60,7 +64,17 @@ checkout_copy(const RendererTrust& trust, const fs::path& folder, const fs::path
         copy.subject = head->subject;
     }
     std::string why;
-    copy.branch = git_in(folder, {"symbolic-ref", "-q", "--short", "HEAD"}, log, &why, stop).value_or("");
+    if (copy.source) {
+        const std::string& ref = copy.source->address.ref;
+        copy.branch = copy.source->kind == RefKind::Branch ? ref
+                      : copy.source->kind == RefKind::Tag  ? "tag " + ref
+                                                           : "";
+    } else {
+        copy.branch = git_in(folder, {"symbolic-ref", "-q", "--short", "HEAD"}, log, &why, stop).value_or("");
+    }
+    if (!trusted) {
+        return copy;
+    }
     if (const auto files = changed_files(folder, TRACKED, {}, log, &why, stop)) {
         copy.tree = files->empty() ? Tree::Clean : Tree::Dirty;
         for (const Change& change : *files | std::views::take(DIRTY_NAMED)) {
@@ -110,7 +124,10 @@ list(const RendererTrust& trust, const Known& known, const fs::path& scratch, co
     std::vector<Copy> copies;
     Copy& bundled = copies.emplace_back();
     bundled.package = AUTANA;
-    bundled.commit = packages::bundled().commit;
+    const Head head = bundled_head();
+    bundled.commit = head.commit;
+    bundled.date = head.date;
+    bundled.subject = head.subject;
     bundled.builds = true;
     const auto pin = read_formats();
     const auto& loaded = reader.empty() ? pin : reader;
@@ -129,7 +146,9 @@ list(const RendererTrust& trust, const Known& known, const fs::path& scratch, co
             return copies.front();
         }
         const auto same = std::ranges::find_if(copies, [&](const Copy& copy) { return copy.folder == folder; });
-        return same != copies.end() ? *same : copies.emplace_back(checkout_copy(trust, folder, scratch, stop, loaded));
+        return same != copies.end()
+                   ? *same
+                   : copies.emplace_back(checkout_copy(trust, folder, known.store, scratch, stop, loaded));
     };
     for (const fs::path& folder : known.added) {
         row(folder).added = true;
@@ -158,7 +177,9 @@ origin(const Copy& copy) {
     if (copy.folder.empty()) {
         return "bundled with Loupe";
     }
-    std::string text = copy.added ? "added by you" : "";
+    std::string text = copy.source  ? shown(std::string_view(copy.source->address.url))
+                       : copy.added ? "added by you"
+                                    : "";
     for (const std::string& project : copy.named_by) {
         text += (text.empty() ? "named by project " : ", named by project ") + shown(std::string_view(project));
     }
@@ -174,7 +195,7 @@ row_line(const Copy& copy) {
 
 std::string
 refresh_label(const Copy& copy) {
-    if (copy.folder.empty()) {
+    if (copy.folder.empty() || copy.source) {
         return {};
     }
     return copy.superproject.empty() ? "Refresh" : "Refresh (moves " + shown(copy.superproject) + ")";

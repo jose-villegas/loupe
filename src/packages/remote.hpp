@@ -53,6 +53,10 @@ struct Remote {
 // such repository, it refuses, or it has nothing by the address's name.
 std::optional<Listing> list_refs(const Remote& remote, std::string* why);
 
+// How git_refusal() starts for an address with no repository at it.
+inline constexpr std::string_view NO_REPOSITORY = "There is no git repository at";
+// `ref` as Git has it in full: refs/heads/NAME, refs/tags/NAME, or a commit's hash.
+std::string full_name(const Ref& ref);
 // What Git's own words `said` mean for `address`, in a sentence.
 std::string git_refusal(const GitAddress& address, std::string_view said);
 
