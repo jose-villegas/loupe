@@ -15,6 +15,9 @@
 
 namespace loupe::window {
 
+// The bar of a fetch under way, or of one being stopped; true when Cancel was pressed.
+bool draw_fetch_notice(const packages::FetchProgress& progress, double elapsed_s, bool cancelled);
+
 class FetchedRow {
   public:
     // What step() leaves to the window, about folder().
@@ -63,11 +66,12 @@ class FetchedRow {
         std::string why;
     };
 
-    std::string newer_text() const;
+    std::string newer_text(const packages::Newer& newer) const;
+    void draw_newer(const packages::Newer& newer, bool held);
     std::string removal_text() const;
 
     std::filesystem::path folder_;
-    std::optional<packages::Source> source_; // folder_'s, before it moves
+    packages::Source source_; // folder_'s, before it moves
     std::string commit_, said_, own_;
     std::optional<packages::Newer> newer_;
     Pressed pressed_ = Pressed::None;

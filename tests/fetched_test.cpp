@@ -30,7 +30,6 @@ namespace {
 constexpr const char TEST[] = "fetched_test";
 constexpr loupe::test::Checks check{TEST};
 constexpr const char HEADER[] = "launcher/tools/render/render_library.h";
-constexpr size_t HASH_LENGTH = 40;
 
 void
 set_variable(const char* name, const std::string& value) {
@@ -101,6 +100,12 @@ struct Case {
         return {.url = loupe::utf8(bare), .ref = ref, .login = {}};
     }
 
+    // The commit `folder` was fetched at; empty for one that was not.
+    std::string
+    commit_of(const fs::path& folder) const {
+        return store.source(folder).value_or(loupe::packages::Source{}).commit;
+    }
+
     // What `at` lists, and the chosen one fetched.
     fs::path
     fetched(const GitAddress& at) {
@@ -132,10 +137,8 @@ row_of(const Case& at, const fs::path& folder) {
     return rows.size() == 2 ? rows.back() : loupe::packages::Copy{};
 }
 
-struct Said {
-    const char* git;
-    const char* loupe;
-};
+// Git's words, and a part of what Loupe makes of them.
+using Said = std::pair<const char*, const char*>;
 
 bool
 what_git_said() {
@@ -374,8 +377,7 @@ other_refs(const fs::path& out) {
     at.push();
     (void)at.git({"-C", loupe::utf8(at.bare), "config", "uploadpack.allowFilter", "false"});
     const fs::path tag = at.fetched(at.address("v1"));
-    bool ok = check(at.store.source(tag).value_or(loupe::packages::Source{}).commit == first,
-                    "a tag, of a repository that gives no part of itself: " + at.why);
+    bool ok = check(at.commit_of(tag) == first, "a tag, of a repository that gives no part of itself: " + at.why);
     const fs::path commit = at.fetched(at.address(first));
     const auto source = at.store.source(commit);
     ok &= check(source && source->kind == RefKind::Commit && source->commit == first, "a commit: " + at.why);
@@ -401,7 +403,6 @@ an_unfit_one(const fs::path& out) {
     at.write(HEADER, "#define AUTANA_RENDER_INTERFACE 9999u\n");
     (void)at.commit("Too new");
     at.push();
-    std::string lines;
     const GitAddress address = at.address();
     const Remote remote{.address = address, .scratch = at.scratch, .stop = {}, .observe = {}};
     const auto listing = loupe::packages::list_refs(remote, &at.why);
@@ -463,7 +464,7 @@ an_update(const fs::path& out) {
     ok &= check(newer && newer->moved && newer->commit == second && newer->head.subject == "The second commit"
                     && !newer->head.date.empty(),
                 "a newer one is named: " + at.why);
-    ok &= check(!fs::exists(folder / "more.txt") && at.store.source(folder)->commit != second, "and not used yet");
+    ok &= check(!fs::exists(folder / "more.txt") && at.commit_of(folder) != second, "and not used yet");
 
     loupe::test::write_file(folder / "own.txt", "mine");
     ok &= check(at.store.own_work(folder, at.scratch).find("own.txt") != std::string::npos,
@@ -477,7 +478,7 @@ an_update(const fs::path& out) {
     loupe::test::write_file(folder / "build" / "x", "ignored");
     ok &= check(at.store.own_work(folder, at.scratch).empty(), "what the autana ignores is nobody's");
     ok &= check(at.store.move_to(folder, second, remote, &at.why) && fs::exists(folder / "more.txt")
-                    && at.store.source(folder)->commit == second,
+                    && at.commit_of(folder) == second,
                 "used, it is there: " + at.why);
     (void)at.git({"-C", loupe::utf8(folder), "commit", "-q", "--allow-empty", "-m", "Mine"});
     ok &= check(at.store.own_work(folder, at.scratch).find("commit") != std::string::npos,

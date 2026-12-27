@@ -7,6 +7,7 @@
 #include "imgui.h"
 #include "paths.hpp"
 #include "scratch.hpp"
+#include "window/fetched_row.hpp"
 #include "window/flow.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"
@@ -119,46 +120,75 @@ AddAutana::fetch(const packages::Fetched& store, const packages::RendererTrust& 
     });
 }
 
-std::optional<fs::path>
-AddAutana::step(const packages::Fetched& store, const packages::RendererTrust& trust) {
-    const bool pressed = std::exchange(pressed_, false);
-    std::optional<fs::path> folder;
-    if (pressed && stage_ == Stage::Field) {
+void
+AddAutana::press(const packages::Fetched& store, const packages::RendererTrust& trust) {
+    if (stage_ == Stage::Field) {
         why_.clear();
         stage_ = Stage::Looking;
         look_.start([text = std::string(text_.data())] { return packages::named_autana(text); });
-    } else if (pressed && stage_ == Stage::Picking) {
+    } else if (stage_ == Stage::Picking) {
         fetch(store, trust);
     }
-    if (std::optional<packages::Named> named = look_.take()) {
-        if (named->address) {
-            ask(std::move(*named));
-        } else if (named->folder.empty()) {
-            back(std::move(named->why));
-        } else {
-            folder = std::move(named->folder);
-        }
+}
+
+fs::path
+AddAutana::take_look() {
+    std::optional<packages::Named> named = look_.take();
+    if (!named) {
+        return {};
     }
-    if (std::optional<Asked> asked = ask_.take()) {
-        if (asked->listing && !ask_.cancelled()) {
-            listing_ = std::move(*asked->listing);
-            stage_ = Stage::Picking;
-        } else {
-            back(ask_.cancelled() ? "" : std::move(asked->why));
-        }
+    if (named->address) {
+        ask(std::move(*named));
+        return {};
     }
-    if (std::optional<Got> got = fetch_.take()) {
-        if (!got->folder.empty()) {
-            folder = std::move(got->folder);
-        } else {
-            back(fetch_.cancelled() ? "" : std::move(got->why));
-        }
+    if (named->folder.empty()) {
+        back(std::move(named->why));
     }
-    if (folder) {
-        stage_ = Stage::Closed;
-        address_ = {};
-        listing_ = {};
+    return std::move(named->folder);
+}
+
+void
+AddAutana::take_listing() {
+    std::optional<Asked> asked = ask_.take();
+    if (!asked) {
+        return;
     }
+    if (asked->listing && !ask_.cancelled()) {
+        listing_ = std::move(*asked->listing);
+        stage_ = Stage::Picking;
+    } else {
+        back(ask_.cancelled() ? "" : std::move(asked->why));
+    }
+}
+
+fs::path
+AddAutana::take_fetch() {
+    std::optional<Got> got = fetch_.take();
+    if (!got) {
+        return {};
+    }
+    if (got->folder.empty()) {
+        back(fetch_.cancelled() ? "" : std::move(got->why));
+    }
+    return std::move(got->folder);
+}
+
+std::optional<fs::path>
+AddAutana::step(const packages::Fetched& store, const packages::RendererTrust& trust) {
+    if (std::exchange(pressed_, false)) {
+        press(store, trust);
+    }
+    fs::path folder = take_look();
+    take_listing();
+    if (folder.empty()) {
+        folder = take_fetch();
+    }
+    if (folder.empty()) {
+        return std::nullopt;
+    }
+    stage_ = Stage::Closed;
+    address_ = {};
+    listing_ = {};
     return folder;
 }
 
@@ -190,8 +220,9 @@ AddAutana::draw_picking() {
         ImGuiListClipper rows; // a repository can have thousands
         rows.Begin(static_cast<int>(listing_.refs.size()));
         while (rows.Step()) {
-            for (auto i = static_cast<size_t>(rows.DisplayStart); i < static_cast<size_t>(rows.DisplayEnd); ++i) {
-                ImGui::PushID(static_cast<int>(i));
+            for (int row = rows.DisplayStart; row < rows.DisplayEnd; ++row) {
+                const auto i = static_cast<size_t>(row);
+                ImGui::PushID(row);
                 // manual: data, the repository's own branches and tags
                 if (ImGui::Selectable(label_of(ref_label(listing_.refs[i])).c_str(), i == listing_.chosen)) {
                     listing_.chosen = i;
@@ -210,6 +241,27 @@ AddAutana::draw_picking() {
 }
 
 void
+AddAutana::draw_asking() {
+    const std::string host = shown(std::string_view(host_of(address_)));
+    const bool cancelled = ask_.cancelled();
+    const auto notice =
+        wait_notice(cancelled ? "Cancelling" : "Asking " + (host.empty() ? "Git" : host), ask_.elapsed_s());
+    if (draw_wait_notice(notice, !cancelled)) {
+        ask_.cancel();
+    }
+    if (ask_.elapsed_s() > SIGN_IN_S && !host.empty()) {
+        hint("Git may be waiting for you to sign in, in a window of its own.");
+    }
+}
+
+void
+AddAutana::draw_fetching() {
+    if (draw_fetch_notice(progress_, fetch_.elapsed_s(), fetch_.cancelled())) {
+        fetch_.cancel();
+    }
+}
+
+void
 AddAutana::draw() {
     browse_ = false;
     switch (stage_) {
@@ -220,29 +272,9 @@ AddAutana::draw() {
             break;
         case Stage::Field:
         case Stage::Looking: draw_field(); break;
-        case Stage::Asking: {
-            const std::string host = host_of(address_);
-            const auto notice = wait_notice(
-                ask_.cancelled() ? "Cancelling" : "Asking " + (host.empty() ? "Git" : shown(std::string_view(host))),
-                ask_.elapsed_s());
-            if (draw_wait_notice(notice, !ask_.cancelled())) {
-                ask_.cancel();
-            }
-            if (ask_.elapsed_s() > SIGN_IN_S && !host.empty()) {
-                hint("Git may be waiting for you to sign in, in a window of its own.");
-            }
-            break;
-        }
+        case Stage::Asking: draw_asking(); break;
         case Stage::Picking: draw_picking(); break;
-        case Stage::Fetching: {
-            const bool cancelled = fetch_.cancelled();
-            const auto notice = wait_notice(cancelled ? "Cancelling" : progress_.label(), fetch_.elapsed_s(),
-                                            cancelled ? std::nullopt : progress_.fraction());
-            if (draw_wait_notice(notice, !cancelled)) {
-                fetch_.cancel();
-            }
-            break;
-        }
+        case Stage::Fetching: draw_fetching(); break;
     }
     if (!why_.empty()) {
         ImGui::TextWrapped("%s", why_.c_str());

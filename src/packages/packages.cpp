@@ -35,6 +35,35 @@ formats_of(const std::vector<FormatDiff>& diffs) {
 // `git status`'s option for tracked files alone.
 const std::vector<std::string> TRACKED = {"--untracked-files=no"};
 
+// The branch `folder` is on, or what of `source` was fetched: a branch, "tag NAME", or empty for a commit.
+std::string
+branch_of(const fs::path& folder, const std::optional<Source>& source, const fs::path& log,
+          const std::stop_token& stop) {
+    if (source) {
+        const std::string& ref = source->address.ref;
+        return source->kind == RefKind::Branch ? ref : source->kind == RefKind::Tag ? "tag " + ref : "";
+    }
+    std::string why;
+    return git_in(folder, {"symbolic-ref", "-q", "--short", "HEAD"}, log, &why, stop).value_or("");
+}
+
+// What Git says of a trusted checkout's files, and of the repository holding it, into `copy`.
+void
+read_state(Copy& copy, const fs::path& log, const std::stop_token& stop) {
+    std::string why;
+    if (const auto files = changed_files(copy.folder, TRACKED, {}, log, &why, stop)) {
+        copy.tree = files->empty() ? Tree::Clean : Tree::Dirty;
+        for (const Change& change : *files | std::views::take(DIRTY_NAMED)) {
+            copy.dirty.push_back(change.path);
+        }
+    }
+    if (const std::optional<std::string> super =
+            git_in(copy.folder, {"rev-parse", "--show-superproject-working-tree"}, log, &why, stop);
+        super && !super->empty()) {
+        copy.superproject = fs::path(*super);
+    }
+}
+
 Copy
 checkout_copy(const RendererTrust& trust, const fs::path& folder, const Fetched& store, const fs::path& scratch,
               const std::stop_token& stop, const FormatVersions& reader) {
@@ -63,28 +92,9 @@ checkout_copy(const RendererTrust& trust, const fs::path& folder, const Fetched&
         copy.date = head->date;
         copy.subject = head->subject;
     }
-    std::string why;
-    if (copy.source) {
-        const std::string& ref = copy.source->address.ref;
-        copy.branch = copy.source->kind == RefKind::Branch ? ref
-                      : copy.source->kind == RefKind::Tag  ? "tag " + ref
-                                                           : "";
-    } else {
-        copy.branch = git_in(folder, {"symbolic-ref", "-q", "--short", "HEAD"}, log, &why, stop).value_or("");
-    }
-    if (!trusted) {
-        return copy;
-    }
-    if (const auto files = changed_files(folder, TRACKED, {}, log, &why, stop)) {
-        copy.tree = files->empty() ? Tree::Clean : Tree::Dirty;
-        for (const Change& change : *files | std::views::take(DIRTY_NAMED)) {
-            copy.dirty.push_back(change.path);
-        }
-    }
-    if (const std::optional<std::string> super =
-            git_in(folder, {"rev-parse", "--show-superproject-working-tree"}, log, &why, stop);
-        super && !super->empty()) {
-        copy.superproject = fs::path(*super);
+    copy.branch = branch_of(folder, copy.source, log, stop);
+    if (trusted) {
+        read_state(copy, log, stop);
     }
     return copy;
 }

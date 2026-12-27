@@ -234,7 +234,8 @@ answers(const Source& source, const GitAddress& address) {
 
 // `folder` moved to the first name from `name` on that is free, and that `trust` does not hold; empty when none can be.
 fs::path
-publish(const fs::path& folder, const fs::path& name, const RendererTrust& trust, std::string* why) {
+publish(const fs::path& folder, // NOLINT(bugprone-easily-swappable-parameters): from, then to
+        const fs::path& name, const RendererTrust& trust, std::string* why) {
     constexpr int TRIES = 1000;
     std::error_code error;
     for (int n = 1; n < TRIES; ++n) {
@@ -414,7 +415,8 @@ Fetched::fetch(const Remote& remote, const Ref& ref, bool by_default, const Rend
 }
 
 std::string
-Fetched::own_work(const fs::path& folder, const fs::path& scratch) const {
+Fetched::own_work(const fs::path& folder, // NOLINT(bugprone-easily-swappable-parameters): what is read, then written
+                  const fs::path& scratch) const {
     const auto source = this->source(folder);
     if (!source) {
         return "files Loupe did not fetch";
@@ -485,7 +487,7 @@ Fetched::take_out(const fs::path& folder, std::string* why) const {
         *why = std::format("{} is not one Loupe fetched.", shown(folder));
         return {};
     }
-    const fs::path taken = folder_ / partial_name();
+    fs::path taken = folder_ / partial_name();
     std::error_code error;
     if (!rename_retried(folder, taken, error)) {
         *why = std::format("{} cannot be deleted while a program uses it: {}.", shown(folder), error.message());

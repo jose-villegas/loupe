@@ -117,8 +117,7 @@ an_address_is_asked_about(const fs::path& out) {
     ok &= check(choice.tools().empty() && !choice.moved() && !fs::exists(store.folder()), "and nothing is done");
     auto known = choice.known({project});
     ok &= check(known.uses.empty() && known.named.empty(), "nor does the project use any autana yet");
-    AutanaChoice other(at.config, store);
-    known = other.known({project});
+    known = AutanaChoice(at.config, store).known({project});
     ok &= check(known.uses.empty() && known.named.empty(), "a recent project's address is not followed either");
 
     const fs::path folder = store.folder() / "autana@dev";

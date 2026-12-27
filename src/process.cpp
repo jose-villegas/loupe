@@ -101,7 +101,7 @@ environment_block(const Environment& over) {
     }
     std::wstring block;
     for (const auto& [name, value] : all) {
-        block += name + L'=' + value + L'\0';
+        block.append(name).append(1, L'=').append(value).append(1, L'\0');
     }
     return block + L'\0';
 }

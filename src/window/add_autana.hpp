@@ -82,8 +82,15 @@ class AddAutana {
     void fill(std::string_view text);
     void ask(packages::Named named);
     void fetch(const packages::Fetched& store, const packages::RendererTrust& trust);
+    void press(const packages::Fetched& store, const packages::RendererTrust& trust);
+    // What each job brought, once it has: the folder to put in the list, or empty.
+    std::filesystem::path take_look();
+    void take_listing();
+    std::filesystem::path take_fetch();
     void draw_field();
+    void draw_asking();
     void draw_picking();
+    void draw_fetching();
     void back(std::string why);
 
     Stage stage_ = Stage::Closed;

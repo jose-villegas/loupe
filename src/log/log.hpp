@@ -111,6 +111,9 @@ class Tail {
     void poll(bool last = false, const Observe& observe = {});
 
   private:
+    // `line`, ended, to `observe` and the sink, as a terminal shows it after its last \r.
+    void end_line(std::string_view line, const Observe& observe);
+
     std::filesystem::path file_;
     std::string source_;
     Sink& to_;

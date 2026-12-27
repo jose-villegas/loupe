@@ -91,7 +91,8 @@ an_address(Case& at, const fs::path& autana) {
 }
 
 bool
-a_folder(Case& at, const fs::path& out, const fs::path& autana) {
+a_folder(Case& at, const fs::path& out, // NOLINT(bugprone-easily-swappable-parameters): the folder, then what is in it
+         const fs::path& autana) {
     at.add.show(loupe::utf8(autana));
     bool ok = check(at.pressed([&] { return at.refused(); }) == autana, "an autana's folder at once: " + at.add.why());
     at.add.show(loupe::utf8(out / "plain"));

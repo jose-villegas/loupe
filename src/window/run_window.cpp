@@ -1864,11 +1864,7 @@ Window::choose_package() {
         refresh_package(packages_.copies[*packages_.selected]);
     }
     if (packages_.remove && packages_.selected) {
-        if (const packages::Copy& copy = packages_.copies[*packages_.selected]; copy.source) {
-            packages_.fetched.remove(copy.folder);
-        } else {
-            remove_package(copy);
-        }
+        remove_package(packages_.copies[*packages_.selected]);
     } else if (packages_.use && packages_.selected && project_) {
         const packages::Copy& copy = packages_.copies[*packages_.selected];
         if (copy.folder.empty()) {
@@ -1956,6 +1952,10 @@ Window::remove_fetched(const std::filesystem::path& folder) {
 
 void
 Window::remove_package(const packages::Copy& copy) {
+    if (copy.source) {
+        packages_.fetched.remove(copy.folder); // which may ask first; then remove_fetched()
+        return;
+    }
     const std::filesystem::path folder = copy.folder;
     std::string why;
     if (autana_.remove(folder, &why)) {
