@@ -40,8 +40,13 @@ AddAutana::show(std::string_view text) {
     }
     stage_ = Stage::Field;
     why_.clear();
+    fill(text);
+}
+
+void
+AddAutana::fill(std::string_view text) {
     text_ = {};
-    text.substr(0, ADDRESS_SIZE - 1).copy(text_.data(), ADDRESS_SIZE - 1);
+    text.copy(text_.data(), ADDRESS_SIZE - 1);
 }
 
 void
@@ -75,7 +80,7 @@ AddAutana::ask(packages::Named named) {
     if (address.login.empty() && address.url == address_.url) {
         address.login = address_.login; // typed before, and taken out of the field since
     }
-    show(shown(address));
+    fill(shown(address)); // without the login
     address_ = address;
     stage_ = Stage::Asking;
     ask_.start([address = std::move(address), no_autana = std::move(named.why)](const std::stop_token& stop) {

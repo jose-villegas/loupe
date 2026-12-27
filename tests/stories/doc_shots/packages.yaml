@@ -7,7 +7,7 @@
   loupe.key: ctrl+shift+p
 - loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
 - loupe.click: "//Packages/Add..."
-- loupe.input: {ref: "//Packages/Folder", value: "${OUT}/autana-next"}
+- loupe.input: {ref: "//Packages/Folder or git address", value: "${OUT}/autana-next"}
 - loupe.wait: {until: [{loupe.packages_selected: ~, match: "^autana autana-next"}], timeout_s: 60}
 - loupe.click: "//Packages/##packages/$$0/###copy"
   check:

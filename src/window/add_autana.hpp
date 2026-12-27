@@ -44,6 +44,12 @@ class AddAutana {
         return browse_;
     }
 
+    // What the field holds.
+    std::string_view
+    text() const {
+        return text_.data();
+    }
+
     // Why the last Add or Fetch was refused; empty when it was not.
     const std::string&
     why() const {
@@ -73,6 +79,7 @@ class AddAutana {
         std::string why;
     };
 
+    void fill(std::string_view text);
     void ask(packages::Named named);
     void fetch(const packages::Fetched& store, const packages::RendererTrust& trust);
     void draw_field();

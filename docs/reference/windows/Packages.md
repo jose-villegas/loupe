@@ -1,32 +1,60 @@
 # Packages
 
-The copies of autana Loupe knows, which one the open project uses, and Refresh
-to bring one up to date. **Window > Packages** or Ctrl+Shift+P shows and hides it.
+The copies of autana Loupe knows, which one the open project uses, Add... to
+bring one in from a folder or a git address, and Refresh and Update to move one
+forward. **Window > Packages** or Ctrl+Shift+P shows and hides it.
 
 ![Packages with its three kinds of row: the autana bundled with Loupe, one added by the user and one a project's file names, over Add...'s field](../../shots/packages.png)
 
 | Column | Is |
 |---|---|
 | autana | `bundled`, the autana this Loupe is built against, or a folder's name |
-| Comes from | `bundled with Loupe`, `added by you`, or `named by project X`, whose `loupe.project.toml` names the folder; both when both |
-| Commit | the last commit, its date, its branch with `clean` or `changes`, and its subject; `not-git` outside a clone; `Needs trust` until you trust the folder, as Loupe runs no git there before; empty for one it cannot use. The bundled autana has its commit alone |
+| Comes from | `bundled with Loupe`, `added by you`, the git address Loupe fetched it from, or `named by project X`, whose `loupe.project.toml` names it; both when both |
+| Commit | the last commit, its date, its branch with `clean` or `changes`, and its subject; `not-git` outside a clone; `Needs trust` until you trust the folder, as Loupe runs no git there before, except in one it fetched itself; empty for one it cannot use. A fetched tag is `tag NAME`. The bundled autana has the commit it was built from, its date and its subject |
 | Formats | `match`, differences from what the loaded renderer reads, or why this Loupe cannot use it |
 | Used by | the open and recent projects that run this copy |
 
 Loupe looks for autanas nowhere else: a row is the bundled one, one you added
-or one a project's file names. A click selects it, and shows its folder and
+or had fetched, or one a project's file names. A click selects it, and shows its folder and
 changed files:
 
 | Control | Does |
 |---|---|
-| Add... | shows a field for an autana's folder on this disk |
-| Folder, Browse... | the folder, typed, pasted or picked |
-| Add | puts it in the list. A folder that is no autana is refused, saying what is missing. A git address is not taken yet: clone it, then add the folder |
-| Remove | on a row you added: takes it off the list, forgets that you trusted it, and puts the projects using it back on the bundled autana. The folder stays on disk |
+| Add... | shows a field for an autana's folder on this disk, or its [git address](#fetch-an-autana) |
+| Folder or git address, Browse... | either, typed or pasted; or a folder, picked |
+| Add | puts a folder in the list, or asks what is at an address. What is neither is refused, saying what is missing |
+| Branch or tag, Fetch | what an address offers, and bringing the picked one in |
+| Remove | on a row you added: takes it off the list, forgets that you trusted it, and puts the projects using it back on the bundled autana. The folder stays on disk; one Loupe fetched is deleted, after asking when it holds changes, files or commits of yours |
 | Use for this project | makes the row the open project's autana, on the bundled row too; the scene opens again unless it has unsaved changes |
 | Remove the line from the file | on the folder the open project's `loupe.project.toml` names: takes its `autana` line out, leaving the rest of the file as it was |
 | Trust this checkout | lets this folder's build scripts run and its native code load into Loupe, including after updates |
 | Refresh | brings a trusted checkout up to its upstream, as below; the bundled autana has none |
+| Update | on a fetched branch: brings its newest commit and says which it is. **Update to COMMIT** moves the copy there, **Not now** leaves it. A copy with changes of yours is not moved. A fetched tag or commit stays where it is |
+
+## Fetch an autana
+
+Any address `git clone` takes over https, over ssh or from this disk will do:
+`https://HOST/OWNER/autana.git`, `git@HOST:OWNER/autana.git`,
+`file:///srv/autana.git`, or the path of a repository. `#` and a branch, a tag
+or a commit after it picks that one; without it the repository's default branch
+is picked. Give a commit no branch or tag stands at by its whole hash.
+
+Loupe asks Git what is there and shows its branches and tags. **Fetch** brings
+the picked one's files at that one commit, without history, submodules or Git
+LFS files, none of which a renderer needs: about 125 MB for autana. An autana this
+Loupe cannot load is refused before that. **Cancel** stops at any time and
+leaves nothing behind. Nothing of it runs until you trust it.
+
+It needs Git on `PATH`, and signs in as Git does: with your credential helper,
+which may open a window of its own, or your SSH agent. Loupe never asks for a
+password itself, so an SSH key with a passphrase has to be in the agent, and a
+host SSH has not met has to be accepted in a terminal first. `http://` and
+`git://` are not taken: anyone on the way could change the code. A password in
+an https address goes to Git for that fetch alone. Loupe keeps, shows and logs
+the address without it, so a later Update signs in with your credential helper.
+
+Fetched autanas are in `fetched` beside the unpacked ones (below), each in a
+folder named `REPOSITORY@BRANCH`.
 
 ## Which autana a project uses
 
@@ -35,15 +63,18 @@ That is your choice, and you can change it here at any time. Loupe keeps it in y
 writes it to the project's file. A project you have chosen nothing for runs
 the bundled autana.
 
-A project's file may name a folder, as older versions of Loupe wrote it. Loupe
-does not follow it by itself: the [Viewport](Viewport.md) says which folder the
-file names and what trusting it means, and asks. It asks the same about a
+A project's file may name a folder, as older versions of Loupe wrote it, or a
+git address. Loupe does not follow either by itself: the
+[Viewport](Viewport.md) says what the file names and what trusting it means,
+and asks. It contacts an address only once you press **Fetch...**, and asks
+about the folder it was fetched into after that. It asks the same about a
 folder you chose and have not trusted. Until you answer, no scene opens and
 nothing in the folder runs. A link or junction is trusted for the folder it
 leads to, which the question names; led elsewhere later, it asks again.
 
 | Answer | Does |
 |---|---|
+| Fetch... | for an address: shows what is there, in Packages |
 | Trust and use it | trusts the folder, prepares its renderer and makes it your choice; **Use it** when you trusted it before |
 | Use bundled | makes the bundled autana your choice |
 | Also remove this line from loupe.project.toml | with either, takes the line out of the file |
