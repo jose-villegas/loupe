@@ -73,8 +73,11 @@ interface_error(unsigned number) {
     if (number >= FIRST_INTERFACE && number <= LAST_INTERFACE) {
         return {};
     }
-    return std::format("{} (renderer interface {}): update {}", INCOMPATIBLE, number,
-                       number > LAST_INTERFACE ? "Loupe" : "autana");
+    if (number == 0) {
+        return std::format("{}: it has no renderer Loupe can load; update autana", INCOMPATIBLE);
+    }
+    return std::format("{}: its renderer interface is {}, Loupe reads {}; update {}", INCOMPATIBLE, number,
+                       LAST_INTERFACE, number > LAST_INTERFACE ? "Loupe" : "autana");
 }
 
 std::string

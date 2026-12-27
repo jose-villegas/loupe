@@ -42,7 +42,7 @@ checkout_copy(const RendererTrust& trust, const fs::path& folder, const fs::path
     copy.package = AUTANA;
     copy.folder = folder;
     std::error_code error;
-    copy.builds = fs::exists(folder / "launcher" / "tools" / "r3d" / "build_pack.py", error);
+    copy.builds = fs::exists(folder / PACK_TOOL, error);
     copy.incompatible = renderer_error(folder);
     copy.diffs = format_diffs(folder, reader);
     copy.formats = formats_of(copy.diffs);
@@ -57,8 +57,10 @@ checkout_copy(const RendererTrust& trust, const fs::path& folder, const fs::path
     if (const std::optional<Head> head = head_of(folder, log)) {
         copy.commit = head->commit;
         copy.date = head->date;
+        copy.subject = head->subject;
     }
     std::string why;
+    copy.branch = git_in(folder, {"symbolic-ref", "-q", "--short", "HEAD"}, log, &why, stop).value_or("");
     if (const auto files = changed_files(folder, TRACKED, {}, log, &why, stop)) {
         copy.tree = files->empty() ? Tree::Clean : Tree::Dirty;
         for (const Change& change : *files | std::views::take(DIRTY_NAMED)) {
@@ -101,7 +103,7 @@ name(Tree tree) {
 }
 
 std::vector<Copy>
-list(const RendererTrust& trust, const std::vector<Use>& uses, const fs::path& scratch, const std::stop_token& stop,
+list(const RendererTrust& trust, const Known& known, const fs::path& scratch, const std::stop_token& stop,
      const FormatVersions& reader) {
     std::error_code error;
     fs::create_directories(scratch, error);
@@ -118,18 +120,25 @@ list(const RendererTrust& trust, const std::vector<Use>& uses, const fs::path& s
         }
     }
     bundled.formats = formats_of(bundled.diffs);
-    for (const Use& use : uses) {
-        if (use.checkout.empty()) {
-            copies.front().used_by.push_back(use.project);
-            continue;
+    const auto row = [&](const fs::path& checkout) -> Copy& {
+        if (checkout.empty()) {
+            return copies.front();
         }
-        const fs::path folder = fs::weakly_canonical(use.checkout, error);
-        auto same = std::ranges::find_if(copies, [&](const Copy& copy) { return copy.folder == folder; });
-        if (same == copies.end()) {
-            copies.push_back(checkout_copy(trust, folder, scratch, stop, loaded));
-            same = copies.end() - 1;
+        const fs::path folder = real_path(checkout);
+        if (is_bundled(folder)) {
+            return copies.front();
         }
-        same->used_by.push_back(use.project);
+        const auto same = std::ranges::find_if(copies, [&](const Copy& copy) { return copy.folder == folder; });
+        return same != copies.end() ? *same : copies.emplace_back(checkout_copy(trust, folder, scratch, stop, loaded));
+    };
+    for (const fs::path& folder : known.added) {
+        row(folder).added = true;
+    }
+    for (const Use& use : known.uses) {
+        row(use.checkout).used_by.push_back(use.project);
+    }
+    for (const Use& name : known.named) {
+        row(name.checkout).named_by.push_back(name.project);
     }
     return copies;
 }
@@ -141,7 +150,19 @@ checkout(const Copy& copy) {
 
 std::string
 checkout_label(const std::filesystem::path& folder) {
-    return folder.empty() || is_bundled(folder) ? "bundled" : utf8(folder.filename());
+    return folder.empty() || is_bundled(folder) ? "bundled" : shown(folder.filename());
+}
+
+std::string
+origin(const Copy& copy) {
+    if (copy.folder.empty()) {
+        return "bundled with Loupe";
+    }
+    std::string text = copy.added ? "added by you" : "";
+    for (const std::string& project : copy.named_by) {
+        text += (text.empty() ? "named by project " : ", named by project ") + shown(std::string_view(project));
+    }
+    return text;
 }
 
 std::string
@@ -156,7 +177,7 @@ refresh_label(const Copy& copy) {
     if (copy.folder.empty()) {
         return {};
     }
-    return copy.superproject.empty() ? "Refresh" : "Refresh (moves " + utf8(copy.superproject) + ")";
+    return copy.superproject.empty() ? "Refresh" : "Refresh (moves " + shown(copy.superproject) + ")";
 }
 
 static bool

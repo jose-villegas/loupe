@@ -9,6 +9,7 @@
 #include <mutex>
 #include <optional>
 #include <regex>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -263,7 +264,7 @@ format_versions(const fs::path& tools) {
         if (it->path().extension() != ".h") {
             continue;
         }
-        for (const std::string& line : read_lines(it->path())) {
+        for (const std::string& line : header_lines(it->path())) {
             std::smatch match;
             if (line.starts_with("#define") && std::regex_search(line, match, DEFINE)
                 && !match[1].str().ends_with("_AT_VERSION") && match[1] != "ASSET_DIRECTORY_HEADER_VERSION") {
@@ -459,13 +460,15 @@ git_in(const fs::path& repo, std::vector<std::string> args, const fs::path& log,
 std::optional<Head>
 head_of(const fs::path& repo, const fs::path& log) {
     std::string why;
-    const std::optional<std::string> out = git_in(repo, {"log", "-1", "--format=%h %cs"}, log, &why);
+    const std::optional<std::string> out = git_in(repo, {"log", "-1", "--format=%h %cs %s"}, log, &why);
     if (!out) {
         return std::nullopt;
     }
-    const size_t space = out->find(' ');
-    return Head{.commit = out->substr(0, space),
-                .date = space == std::string::npos ? std::string() : out->substr(space + 1)};
+    Head head;
+    std::istringstream line(*out);
+    line >> head.commit >> head.date >> std::ws;
+    std::getline(line, head.subject);
+    return head;
 }
 
 std::optional<std::string>

@@ -53,22 +53,23 @@ struct Project {
     std::filesystem::path file; // the loupe.project.toml; empty for one never written
     std::string name;
     std::vector<std::filesystem::path> roots;
-    std::filesystem::path autana; // the checkout its file names; empty for none
+    // The autana folder an older Loupe wrote into its file, or a person did;
+    // empty for none. Loupe offers it and never writes one.
+    std::filesystem::path autana;
 };
 
-// The checkout `project`'s tool calls use: the one it names, else the autana
-// bundled with Loupe (packages::bundled_folder()).
-std::filesystem::path checkout(const Project& project);
-
 // The project `file` names, its keys `name` and `roots`, and `autana` when
-// given, paths relative to the file. None, with `why` set, for a file that does
-// not read or parse, a key it does not know, a value of the wrong type, or a
-// root or checkout that is no folder.
+// given, paths relative to the file; the autana need not be there. None, with
+// `why` set, for a file that does not read or parse, a key it does not know, a
+// value of the wrong type, or a root that is no folder.
 std::optional<Project> read_project(const std::filesystem::path& file, std::string* why);
 // `project` as the project file `file`, its paths relative to it (absolute on
 // another drive), its folder made; false, with `why` set, when it cannot be
-// written. `project.file` is not changed.
+// written. `project.file` is not changed. The autana folder it was read with is left out.
 bool write_project(const Project& project, const std::filesystem::path& file, std::string* why);
+// Takes the `autana` line out of the project file `file`, every other line as
+// it was, its end too; false, with `why` set, when it cannot be read or written.
+bool drop_autana(const std::filesystem::path& file, std::string* why);
 // The untitled project around `opened`, a file opened alone: named after its
 // folder, its root. Kept as <config>/projects/<id>/loupe.project.toml, the
 // folder's id, so the folder always opens the same one (nothing beside

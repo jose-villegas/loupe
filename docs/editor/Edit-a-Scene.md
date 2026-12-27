@@ -21,9 +21,7 @@ capybara's move handles, the Inspector and the Frame debugger](../shots/editor.p
 
 Every key is in [Shortcuts](../reference/Shortcuts.md).
 
-The undo stack is the project's: it also holds the project's own edits, such
-as Packages' Use for this project, and works with no scene open. Closing a
-scene drops its edits and keeps the project's.
+The undo stack is the open scene's: closing the scene drops it.
 
 The frame shows the object where it is now on every frame sought or played;
 each move of a drag draws one engine frame, from a checkpoint held just before

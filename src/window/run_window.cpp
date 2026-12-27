@@ -23,6 +23,7 @@
 #include "library.hpp"
 #include "log/log.hpp"
 #include "pack.hpp"
+#include "packages/autanas.hpp"
 #include "packages/packages.hpp"
 #include "packages/render_build.hpp"
 #include "paths.hpp"
@@ -35,6 +36,8 @@
 #include "update/update.hpp"
 #include "version.hpp"
 #include "window/asset_inspector.hpp"
+#include "window/autana_choice.hpp"
+#include "window/autana_question.hpp"
 #include "window/background_job.hpp"
 #include "window/board_link.hpp"
 #include "window/compare_view.hpp"
@@ -77,6 +80,8 @@ constexpr const char RECORDINGS_DIR[] = "recordings";
 constexpr const char LOGS_DIR[] = "logs";
 // The Console's size when it first opens over the start panel, undocked.
 constexpr ImVec2 CONSOLE_SIZE(720, 280);
+// How long a look at the project's autana takes before Use bundled is offered in its place.
+constexpr double LOOK_OFFERS_AFTER_S = 2;
 // Each side panel's share of the window: outliner, inspector, the bottom dock;
 // the Project panel's of the outliner's column, under it.
 constexpr float OUTLINER_SHARE = 0.22F;
@@ -124,6 +129,12 @@ build_scene(const packages::RendererTrust& trust, const std::filesystem::path& s
     built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
     return built;
 }
+
+// What a look at the folder in Add...'s field brought: the autana there, or why there is none.
+struct AddLook {
+    std::optional<std::filesystem::path> folder;
+    std::string why;
+};
 
 // Why Loupe does not open a .blend.
 constexpr const char BLEND_REFUSED[] =
@@ -229,21 +240,25 @@ observe_project(const std::optional<window::ProjectView>& project, const window:
 // Packages into `seen`: its rows and the selected one while it is open, and
 // what the last Refresh said.
 void
-observe_packages(const window::Packages& panel, const std::optional<std::filesystem::path>& project, Observed& seen) {
+observe_packages(const window::Packages& panel, const std::optional<window::ProjectAutana>& project, Observed& seen) {
     seen.refreshed = panel.refreshed;
     seen.tool_checkout = utf8(tool_checkout());
     if (project) {
-        seen.project_checkout = packages::checkout_label(*project);
+        seen.project_checkout = packages::checkout_label(project->tools);
     }
     if (!panel.open) {
         return;
     }
     seen.packages_status = panel.status;
+    seen.packages_add = panel.adding.why;
     for (const packages::Copy& copy : panel.copies) {
         seen.packages.push_back(packages::row_line(copy));
     }
     if (panel.selected && *panel.selected < panel.copies.size()) {
-        seen.packages_selected = packages::row_line(panel.copies[*panel.selected]);
+        const packages::Copy& copy = panel.copies[*panel.selected];
+        seen.packages_selected = packages::row_line(copy);
+        seen.packages_from = packages::origin(copy);
+        seen.packages_head = copy.subject.empty() ? "" : copy.branch + ": " + copy.subject;
         seen.packages_use = std::string(window::name(window::use_offer(panel.copies[*panel.selected], project)));
     }
 }
@@ -962,26 +977,33 @@ class Window {
     void close_project();
     // The Console, when open: under the viewport when it opens over a project, over the start panel otherwise.
     void draw_console();
-    // Packages, when open: listed as it opens and after each Refresh; its Use
-    // for this project an edit setting the project's checkout.
+    // Packages, when open: listed as it opens and after each Refresh.
     void draw_packages();
     // The project's undo and redo, from the Edit menu or Ctrl+Z, Ctrl+Y and
-    // Ctrl+Shift+Z, with a scene open or none; not while a drag is under way.
+    // Ctrl+Shift+Z; not while a drag is under way.
     void undo_redo(const window::EditMenu& menu);
-    // Pushes `edit` on the project's history; then, as for an undo or redo,
-    // follows a checkout it changed.
-    void push_edit(std::unique_ptr<editor::Edit> edit);
-    // After an edit, undo or redo that moved the project's checkout from
-    // `before`: its tools run from the new one, the project file names it
-    // (an untitled project keeps it in memory), and Packages lists again.
-    void follow_checkout(const std::filesystem::path& before);
-    // Whether the refused scene's project names a checkout, which Use bundled drops.
+    // Takes a look at the project's autana once it has landed (window/autana_choice.hpp),
+    // then opens the scene that waited for it.
+    void take_autana();
+    void answer(const window::AutanaQuestion& question, window::AutanaAnswer answer);
+    // Each tick: after a change of what the project runs, whoever made it, the
+    // rows are listed again and the open scene opens again over its tools.
+    void follow_autana();
+    // Says what could not be kept or done in the settings or the project's file, where the user is looking.
+    void say_unkept(const std::string& why);
+    // Whether the refused scene's project runs another autana, which Use bundled leaves.
     bool offers_bundled() const;
-    // Use bundled: the project drops the checkout it names, one undo step, and
-    // runs the autana bundled with Loupe; a scene it refused opens again.
-    void use_bundled();
-    // The checkout the open project's tools run from; none with no project open.
-    std::optional<std::filesystem::path> project_tools() const;
+    // The project runs the autana bundled with Loupe, its file's autana line
+    // taken out with `drop_line`; a scene that waited opens.
+    void use_bundled(bool drop_line = false);
+    std::optional<window::ProjectAutana> project_autana() const;
+    void draw_looking();
+    // What Packages' Add... asked, and Remove on `copy`.
+    void follow_add();
+    void take_add();
+    void remove_package(const packages::Copy& copy);
+    // Takes the autana line out of the project's file.
+    void drop_named();
     // Whether the open scene's editor holds unsaved changes.
     bool scene_unsaved() const;
     // The Edit menu as it stands: shown with a project open, its undo and redo
@@ -990,7 +1012,8 @@ class Window {
     // Takes Packages' job once it is done: its rows, and after a Refresh what
     // it said and the scene it closed, opened again; then selects a row.
     void take_packages();
-    void prepare_package(const std::filesystem::path& folder);
+    // `drop_line`: once `folder` is in use, its line leaves the project's file.
+    void prepare_package(const std::filesystem::path& folder, bool drop_line = false);
     void take_renderer();
     void use_renderer(const window::Prepared& got);
     void choose_package();
@@ -1003,8 +1026,8 @@ class Window {
     // `options`' scene refused for `why`; kept for Packages to open again when
     // its checkout writes formats this Loupe does not read.
     void refuse(const Options& options, const Refusal& refused);
-    // The open and recent projects, each with the checkout its tools run from.
-    std::vector<packages::Use> package_uses() const;
+    // The user's folders, and the open and recent projects' choices and files.
+    packages::Known known_autanas() const;
     // Starts Refresh on `copy` off this thread, closing the open scene first
     // when its tools run from that checkout.
     void refresh_package(const packages::Copy& copy);
@@ -1020,7 +1043,10 @@ class Window {
     Scratch scratch_;
     std::optional<size_t> checkpoint_mb_;
     Folders folders_;
-    const packages::RendererTrust trust_{.config = folders_.config};
+    window::AutanaChoice autana_{folders_.config};
+    // The scene asked for while its project's autana was looked at.
+    std::optional<Options> waiting_;
+    window::LooseJob<AddLook> add_job_;
     update::Copy copy_;
     // Only a window someone uses updates and remembers what it opened.
     bool scripted_ = false;
@@ -1154,6 +1180,9 @@ Window::count_frames() {
 void
 Window::tick(std::optional<window::Picture>* picture) {
     ++ticks_;
+    take_autana();
+    take_add();
+    follow_autana();
     take_demos();
     take_open();
     take_source();
@@ -1254,6 +1283,11 @@ Window::picked_file(const window::Start& start) {
             pick_demo_folder(browsed->file);
         } else if (browsed->dialog == window::Dialog::TextureFolder) {
             locate_textures(browsed->file);
+        } else if (browsed->dialog == window::Dialog::AutanaFolder) {
+            const std::string folder = utf8(browsed->file);
+            packages_.adding.why.clear();
+            folder.copy(packages_.adding.address.data(), window::ADDRESS_SIZE - 1);
+            packages_.adding.address.at(std::min(folder.size(), window::ADDRESS_SIZE - 1)) = '\0';
         } else if (browsed->dialog == window::Dialog::Reference) {
             compare_with(browsed->file);
         } else {
@@ -1363,6 +1397,8 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
             source_ask_ = window::draw_source(*source_);
         } else if (opening_) {
             draw_opening(opening_->options.scene);
+        } else if (autana_.looking() && !packages_.preparing.running()) {
+            draw_looking();
         } else {
             draw_refusal();
         }
@@ -1404,7 +1440,15 @@ Window::draw_demo_choices(const project::DemosOpened& opened, const project::Pro
 
 void
 Window::draw_refusal() {
-    if (refusal_.why.empty()) {
+    const bool building = packages_.preparing.running();
+    if (const auto question = building ? std::nullopt : autana_.question()) {
+        if (!refusal_.why.empty() && refusal_.why != window::question_text(*question)) {
+            window::hint(refusal_.why.c_str());
+        }
+        answer(*question, window::draw_question(*question, &autana_.ticked));
+        return;
+    }
+    if (refusal_.why.empty() && !building) {
         if (demos_.opened && project_) {
             draw_demo_choices(*demos_.opened, project_->work.docs.project);
         } else {
@@ -1412,7 +1456,7 @@ Window::draw_refusal() {
         }
         return;
     }
-    if (packages_.preparing.running()) {
+    if (building) {
         if (window::draw_renderer_wait(packages_).empty()) {
             return;
         }
@@ -1484,10 +1528,13 @@ Window::observe() const {
     seen.scene_opens = scene_opens_;
     seen.unsaved = scene_unsaved();
     seen.ticks = ticks_;
-    seen.opening = opening_.has_value();
+    seen.opening = opening_ || waiting_;
     seen.refusal = refusal_.why;
     observe_project(project_, demos_, seen);
-    observe_packages(packages_, project_tools(), seen);
+    observe_packages(packages_, project_autana(), seen);
+    if (const auto question = shown_ ? std::nullopt : autana_.question()) {
+        seen.autana_question = window::question_text(*question);
+    }
     for (const Board& board : attach_.list.boards) {
         seen.boards.push_back(board.id);
         if (!board.busy.empty()) {
@@ -1548,19 +1595,7 @@ Window::undo_redo(const window::EditMenu& menu) {
     if (!project_) {
         return;
     }
-    const std::filesystem::path before = project_->work.docs.project.autana;
     window::undo_redo(project_->work, shown_ && shown_->editor ? &*shown_->editor : nullptr, menu.undo, menu.redo);
-    follow_checkout(before);
-}
-
-void
-Window::push_edit(std::unique_ptr<editor::Edit> edit) {
-    if (!project_) {
-        return;
-    }
-    const std::filesystem::path before = project_->work.docs.project.autana;
-    project_->work.push(std::move(edit));
-    follow_checkout(before);
 }
 
 window::EditMenu
@@ -1579,25 +1614,70 @@ Window::scene_unsaved() const {
     return shown_ && shown_->editor && window::unsaved(*shown_->editor);
 }
 
-std::optional<std::filesystem::path>
-Window::project_tools() const {
-    return project_ ? std::optional(project::checkout(project_->work.docs.project)) : std::nullopt;
+std::optional<window::ProjectAutana>
+Window::project_autana() const {
+    if (!project_) {
+        return std::nullopt;
+    }
+    return window::ProjectAutana{.tools = autana_.tools(),
+                                 .named = autana_.named(),
+                                 .asked = autana_.looking() || autana_.question().has_value()};
 }
 
 void
-Window::follow_checkout(const std::filesystem::path& before) {
-    if (!project_ || project_->work.docs.project.autana == before) {
+Window::take_autana() {
+    if (!autana_.poll()) {
         return;
     }
-    const project::Project& project = project_->work.docs.project;
-    const auto checkout = project::checkout(project);
-    set_tool_checkout(trust_.contains(checkout) ? checkout : std::filesystem::path{});
-    log::info(std::format("the project {} runs its tools from {}", project.name, utf8(tool_checkout())));
-    std::string why;
-    if (!project.file.empty() && !project::write_project(project, project.file, &why)) {
-        log::error(why);
+    if (const std::optional<Options> waited = std::exchange(waiting_, std::nullopt)) {
+        open(*waited);
     }
-    packages_.listed = false;
+}
+
+void
+Window::draw_looking() {
+    window::draw_wait_notice(window::wait_notice("Looking at the project's autana", autana_.looking_s()));
+    if (autana_.looking_s() > LOOK_OFFERS_AFTER_S && ImGui::Button("Use bundled")) {
+        use_bundled();
+    }
+}
+
+void
+Window::answer(const window::AutanaQuestion& question, window::AutanaAnswer answer) {
+    std::string why;
+    switch (answer) {
+        case window::AutanaAnswer::None: break;
+        case window::AutanaAnswer::Packages: packages_.open = true; break;
+        case window::AutanaAnswer::Use:
+            if (const bool drop = autana_.ticked; question.trusted || autana_.trust(question.folder, &why)) {
+                prepare_package(question.folder, drop);
+            } else {
+                say_unkept(why);
+            }
+            break;
+        case window::AutanaAnswer::Bundled: use_bundled(autana_.ticked); break;
+    }
+}
+
+void
+Window::say_unkept(const std::string& why) {
+    packages_.refreshed = why;
+    if (!shown_ && !source_) {
+        refusal_ = {.why = why};
+    }
+    log::error(why);
+}
+
+void
+Window::follow_autana() {
+    if (autana_.changed()) {
+        packages_.listed = false;
+    }
+    if (!autana_.moved() || !project_) {
+        return;
+    }
+    log::info(
+        std::format("the project {} runs its tools from {}", project_->work.docs.project.name, utf8(tool_checkout())));
     if (!shown_ || !scene_unsaved()) {
         packages_.reader.clear();
     }
@@ -1613,7 +1693,7 @@ Window::follow_checkout(const std::filesystem::path& before) {
 }
 
 void
-Window::prepare_package(const std::filesystem::path& folder) {
+Window::prepare_package(const std::filesystem::path& folder, bool drop_line) {
     packages_.confirm.clear();
     packages_.failed.clear();
     packages_.failure.clear();
@@ -1622,12 +1702,14 @@ Window::prepare_package(const std::filesystem::path& folder) {
     if (reopen_) {
         refusal_ = {.why = BUILDING_RENDERER};
     }
-    packages_.preparing.start([folder, trust = trust_, &progress = packages_.progress](const std::stop_token& stop) {
-        window::Prepared got;
-        got.folder = folder;
-        got.renderer = packages::prepare_renderer(trust, folder, packages::cache_root(), &got.why, stop, &progress);
-        return got;
-    });
+    packages_.preparing.start(
+        [folder, drop_line, trust = autana_.trusted(), &progress = packages_.progress](const std::stop_token& stop) {
+            window::Prepared got;
+            got.folder = folder;
+            got.drop_line = drop_line;
+            got.renderer = packages::prepare_renderer(trust, folder, packages::cache_root(), &got.why, stop, &progress);
+            return got;
+        });
 }
 
 void
@@ -1651,7 +1733,7 @@ Window::take_renderer() {
     if (cancelled || !got->renderer) {
         packages_.failed = got->folder;
         packages_.failure = cancelled ? "Renderer build cancelled" : got->why;
-        if (reopen_) {
+        if (reopen_ || autana_.question()) {
             refusal_ = {.why = packages_.failure + ". Open Packages to try again."};
         }
         (cancelled ? log::info : log::error)(packages_.failure);
@@ -1666,12 +1748,12 @@ Window::use_renderer(const window::Prepared& got) {
         return;
     }
     const auto refused = shown_ ? std::nullopt : reopen_;
-    const auto& before = project_->work.docs.project.autana;
-    if (!same_folder(before, got.folder)) {
-        push_edit(std::make_unique<editor::SetCheckout>(before, got.folder));
-    } else {
-        set_tool_checkout(got.folder);
+    refusal_ = {};
+    std::string why;
+    if (!autana_.choose(got.folder, got.drop_line, &why)) {
+        say_unkept(why);
     }
+    follow_autana(); // now, as a move clears the reader set next
     if (!shown_) {
         packages_.reader = renderer_formats(got.renderer);
     }
@@ -1692,6 +1774,7 @@ Window::take_packages() {
         packages_.refreshing = false;
         packages_.refreshed = got->refreshed;
         (got->moved ? log::info : log::error)(got->refreshed);
+        autana_.look();
         // Moved or not, the scene Refresh closed opens again; one its formats refused is refused again.
         if (reopen_ && same_folder(reopen_->checkout, got->folder)) {
             const Options again = reopen_->options;
@@ -1704,10 +1787,18 @@ Window::take_packages() {
 
 void
 Window::select_package() {
-    const auto ours = reopen_ ? reopen_->checkout : project_tools().value_or(std::filesystem::path{});
-    const auto row = std::ranges::find_if(packages_.copies, [&](const packages::Copy& copy) {
-        return same_folder(packages::checkout(copy), ours.empty() ? packages::bundled_folder() : ours);
-    });
+    if (!packages_.select.empty()) {
+        const auto added = std::ranges::find_if(
+            packages_.copies, [&](const packages::Copy& copy) { return copy.folder == packages_.select; });
+        if (added != packages_.copies.end()) {
+            packages_.selected = static_cast<size_t>(added - packages_.copies.begin());
+            packages_.select.clear();
+        }
+        return;
+    }
+    const auto question = autana_.question();
+    const auto ours = reopen_ ? reopen_->checkout : question ? question->folder : autana_.tools();
+    const auto row = std::ranges::find(packages_.copies, ours, &packages::Copy::folder);
     if (row != packages_.copies.end() && (!packages_.selected || reopen_)) {
         packages_.selected = static_cast<size_t>(row - packages_.copies.begin());
     }
@@ -1724,10 +1815,10 @@ Window::draw_packages() {
     if (window::listing_due(packages_)) {
         window::start_listing(
             packages_,
-            [trust = trust_, uses = package_uses(), scratch = scratch_.path() / "packages",
+            [trust = autana_.trusted(), known = known_autanas(), scratch = scratch_.path() / "packages",
              reader = packages_.reader](const std::stop_token& stop) {
                 window::Listed got;
-                got.copies = packages::list(trust, uses, scratch, stop, reader);
+                got.copies = packages::list(trust, known, scratch, stop, reader);
                 return got;
             },
             false);
@@ -1735,10 +1826,12 @@ Window::draw_packages() {
     if (!packages_.confirm.empty()) {
         ImGui::SetNextWindowScroll(ImVec2(0, 0));
     }
-    ImGui::SetNextWindowSize(CONSOLE_SIZE, ImGuiCond_FirstUseEver);
+    const ImVec2 room = ImGui::GetMainViewport()->WorkSize;
+    const auto [width, height] = window::first_size(ImGui::GetStyle().FontScaleDpi, {room.x, room.y});
+    ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_FirstUseEver);
     const bool visible = ImGui::Begin(window::PACKAGES.title.data(), &packages_.open);
     if (visible) {
-        window::draw_packages(packages_, project_tools());
+        window::draw_packages(packages_, project_autana());
     }
     ImGui::End();
     if (visible) {
@@ -1748,12 +1841,20 @@ Window::draw_packages() {
 
 void
 Window::choose_package() {
+    follow_add();
+    if (packages_.drop_line) {
+        drop_named();
+    }
     if (packages_.refresh && packages_.selected) {
         refresh_package(packages_.copies[*packages_.selected]);
     }
-    if (packages_.use && packages_.selected && project_) {
+    if (packages_.remove && packages_.selected) {
+        remove_package(packages_.copies[*packages_.selected]);
+    } else if (packages_.use && packages_.selected && project_) {
         const packages::Copy& copy = packages_.copies[*packages_.selected];
-        if (trust_.contains(copy.folder)) {
+        if (copy.folder.empty()) {
+            use_bundled();
+        } else if (copy.tree != packages::Tree::Untrusted) {
             prepare_package(copy.folder);
         } else {
             packages_.confirm_refresh = false;
@@ -1762,19 +1863,70 @@ Window::choose_package() {
     } else if (packages_.confirmed && !packages_.confirm.empty()) {
         confirm_package();
     }
-    if (packages_.use_bundled && project_) {
-        use_bundled();
+}
+
+void
+Window::drop_named() {
+    if (std::string why; !autana_.drop_line(&why)) {
+        say_unkept(why);
+    }
+}
+
+void
+Window::follow_add() {
+    window::AddAutana& adding = packages_.adding;
+    if (adding.browse) {
+        window::browse(gpu_.sdl_window(), window::Dialog::AutanaFolder);
+    }
+    if (!adding.add) {
+        return;
+    }
+    adding.why.clear();
+    adding.looking = true;
+    add_job_.start([text = std::string(adding.address.data())] {
+        AddLook got;
+        got.folder = packages::autana_at(text, &got.why);
+        return got;
+    });
+}
+
+void
+Window::take_add() {
+    const std::optional<AddLook> got = add_job_.take();
+    // Cancel empties the field, and what it asked for with it.
+    if (!got || !packages_.adding.looking) {
+        return;
+    }
+    window::AddAutana& adding = packages_.adding;
+    adding.looking = false;
+    adding.why = got->why;
+    if (got->folder && autana_.add(*got->folder, &adding.why)) {
+        log::info(std::format("added the autana {}", shown(*got->folder)));
+        adding = {};
+        packages_.select = *got->folder;
+    }
+}
+
+void
+Window::remove_package(const packages::Copy& copy) {
+    const std::filesystem::path folder = copy.folder;
+    std::string why;
+    if (autana_.remove(folder, &why)) {
+        log::info(std::format("removed the autana {} from Packages; its folder stays", shown(folder)));
+        packages_.selected.reset();
+        packages_.failed.clear();
+    } else {
+        say_unkept(why);
     }
 }
 
 void
 Window::confirm_package() {
     const auto folder = std::exchange(packages_.confirm, {});
-    if (!trust_.add(folder)) {
-        packages_.refreshed = "Could not save your trust decision in " + utf8(folders_.config);
+    if (std::string why; !autana_.trust(folder, &why)) {
+        say_unkept(why);
         return;
     }
-    packages_.listed = false;
     if (!packages_.confirm_refresh && project_) {
         prepare_package(folder);
     } else if (packages_.selected && *packages_.selected < packages_.copies.size()) {
@@ -1787,48 +1939,45 @@ Window::confirm_package() {
 
 bool
 Window::offers_bundled() const {
-    return reopen_ && project_ && !project_->work.docs.project.autana.empty();
+    return reopen_ && project_ && autana_.chose_folder();
 }
 
 void
-Window::use_bundled() {
-    if (!project_ || project_->work.docs.project.autana.empty()) {
+Window::use_bundled(bool drop_line) {
+    if (!project_) {
         return;
     }
-    const std::optional<Reopen> refused = shown_ ? std::nullopt : reopen_;
+    std::optional<Options> again = std::exchange(waiting_, std::nullopt);
+    if (!shown_ && !again && reopen_) {
+        again = reopen_->options;
+    }
     packages_.confirm.clear();
     packages_.failed.clear();
-    push_edit(std::make_unique<editor::SetCheckout>(project_->work.docs.project.autana, std::filesystem::path()));
-    if (refused) {
+    refusal_ = {};
+    if (std::string why; !autana_.choose({}, drop_line, &why)) {
+        say_unkept(why);
+    }
+    if (again && !autana_.chose_folder()) {
         reopen_.reset();
-        open(refused->options);
+        open(*again);
     }
 }
 
-std::vector<packages::Use>
-Window::package_uses() const {
-    std::vector<packages::Use> uses;
-    const auto use = [&](const project::Project& project) {
-        const std::filesystem::path checkout = project::checkout(project);
-        uses.push_back(
-            {.project = project.name, .checkout = packages::is_bundled(checkout) ? std::filesystem::path() : checkout});
-    };
-    if (project_) {
-        use(project_->work.docs.project);
-    }
+packages::Known
+Window::known_autanas() const {
+    std::vector<project::Project> others;
     for (const RecentProject& recent : library_.projects) {
         std::string why;
-        if (const std::optional<project::Project> read = project::read_project(recent.file, &why);
-            read && !(project_ && project_->work.docs.project.file == recent.file)) {
-            use(*read);
+        if (std::optional<project::Project> read = project::read_project(recent.file, &why)) {
+            others.push_back(std::move(*read));
         }
     }
-    return uses;
+    return autana_.known(others);
 }
 
 void
 Window::refresh_package(const packages::Copy& copy) {
-    if (!copy.superproject.empty() && !trust_.contains(copy.superproject)) {
+    if (!copy.superproject.empty() && !autana_.trusted().contains(copy.superproject)) {
         packages_.confirm_refresh = true;
         packages_.confirm = copy.superproject;
         return;
@@ -1844,12 +1993,12 @@ Window::refresh_package(const packages::Copy& copy) {
     }
     window::start_listing(
         packages_,
-        [copy, trust = trust_, uses = package_uses(), scratch = scratch_.path() / "packages",
+        [copy, trust = autana_.trusted(), known = known_autanas(), scratch = scratch_.path() / "packages",
          reader = packages_.reader](const std::stop_token& stop) {
             window::Listed got;
             got.folder = copy.folder;
             got.moved = packages::refresh(trust, copy, scratch, &got.refreshed, stop);
-            got.copies = packages::list(trust, uses, scratch, stop, reader);
+            got.copies = packages::list(trust, known, scratch, stop, reader);
             return got;
         },
         true);
@@ -1985,9 +2134,9 @@ Window::close() {
         }
         log::info(std::format("closed {}", shown_->frames->scene_id()));
         shown_.reset();
-        // The scene's documents and its edits close with it; the project's stay.
+        // The scene's documents and every edit close with it.
         if (project_) {
-            project_->work.edits.drop_scene();
+            project_->work.edits.clear();
             project_->work.docs.scene = {};
             project_->work.docs.paths.clear();
         }
@@ -2007,11 +2156,11 @@ Window::close_project() {
     close();
     stop_opening();
     reopen_.reset();
+    autana_.close();
     demos_.opened.reset();
     if (project_) {
         log::info(std::format("closed the project {}", project_->work.docs.project.name));
         project_.reset();
-        set_tool_checkout({});
         viewport_node_ = 0;
         console_placed_ = false;
         library_ = library(folders_);
@@ -2026,8 +2175,7 @@ Window::use_project(project::Project opened) {
     if (!scripted_ && !opened.file.empty()) {
         (void)remember_project(folders_, opened.file);
     }
-    const auto checkout = project::checkout(opened);
-    set_tool_checkout(trust_.contains(checkout) ? checkout : std::filesystem::path{});
+    autana_.open(opened);
     window::open_view(project_.emplace(), std::move(opened));
 }
 
@@ -2137,9 +2285,14 @@ Window::save_project_as(const std::filesystem::path& picked) {
         return;
     }
     log::info(std::format("saved the project {} as {}", project_->work.docs.project.name, utf8(file)));
-    project_->work.docs.project.file = std::filesystem::absolute(file).lexically_normal();
+    const std::filesystem::path saved = std::filesystem::absolute(file).lexically_normal();
+    project_->work.docs.project.file = saved;
+    project_->work.docs.project.autana.clear();
+    if (!autana_.saved_as(saved, &why)) {
+        say_unkept(why);
+    }
     if (!scripted_) {
-        (void)remember_project(folders_, project_->work.docs.project.file);
+        (void)remember_project(folders_, saved);
     }
 }
 
@@ -2176,9 +2329,9 @@ Window::refuse(const Options& options, const Refusal& refused) {
     // A refusal of the scene's own files names them already.
     say_refusal(refused.files ? refused : Refusal{.why = std::format("{}: {}", utf8(options.scene), refused.why)});
     // Packages can move a checkout whose formats this Loupe does not read, then open the scene again.
-    const auto checkout = project_tools().value_or(std::filesystem::path{});
+    const std::filesystem::path& checkout = autana_.tools();
     reopen_.reset();
-    if (!checkout.empty() && !packages::is_bundled(checkout)) {
+    if (!checkout.empty()) {
         reopen_ = Reopen{.options = options, .checkout = checkout};
     }
 }
@@ -2227,21 +2380,21 @@ Window::open_scene(const Options& options) {
         open_source(options, asked_at);
         return;
     }
-    const auto checkout = project_tools().value_or(packages::bundled_folder());
-    if (!packages::is_bundled(checkout)) {
-        if (const auto why = packages::renderer_error(checkout); !why.empty()) {
-            show_opened(options, nullptr, {.why = utf8(checkout) + ": " + why}, asked_at, false);
-            return;
-        }
-        if (!trust_.contains(checkout)) {
-            reopen_ = Reopen{.options = options, .checkout = checkout};
-            say_refusal(
-                {.why = packages::checkout_label(checkout)
-                        + " needs your trust before it can draw. Open Packages and choose Use for this project."});
-            landed_ = false;
-            return;
-        }
-        set_tool_checkout(checkout);
+    if (autana_.looking()) {
+        refusal_ = {};
+        waiting_ = options;
+        landed_.reset();
+        return;
+    }
+    if (const auto question = autana_.question()) {
+        reopen_ = Reopen{.options = options, .checkout = question->folder};
+        say_refusal({.why = window::question_text(*question)});
+        landed_ = false;
+        return;
+    }
+    if (!autana_.unfit().empty()) {
+        show_opened(options, nullptr, {.why = shown(autana_.tools()) + ": " + autana_.unfit()}, asked_at, false);
+        return;
     }
     const std::filesystem::path& scene = options.scene;
     // The ready-made packs are the bundled autana's work: a project on another checkout builds its own.
@@ -2252,7 +2405,7 @@ Window::open_scene(const Options& options) {
     opening_ = Opening{.options = options, .asked_at = asked_at};
     landed_.reset();
     // The checkouts are taken here, so the build reads nothing this thread sets.
-    open_job_.start([trust = trust_, scene, checkout = tool_checkout(), sample,
+    open_job_.start([trust = autana_.trusted(), scene, checkout = tool_checkout(), sample,
                      &progress = open_progress_](const std::stop_token& stop) {
         return build_scene(trust, scene, checkout, sample, stop, progress);
     });
@@ -2278,6 +2431,7 @@ Window::take_open() {
     } else if (!packages::is_bundled(tool_checkout())) {
         packages_.failed = tool_checkout();
         packages_.failure = refused.why;
+        autana_.look(); // gone, or no longer trusted, it is asked about
     }
     const bool textured = !opening->options.render.textured.empty()
                           || source::view_settings(folders_.config, opening->options.scene).textured;
@@ -2436,6 +2590,10 @@ Window::stop_opening() {
         open_job_.cancel();
         source_job_.cancel();
         opening_.reset();
+        landed_ = false;
+    }
+    if (waiting_) {
+        waiting_.reset();
         landed_ = false;
     }
     if (demos_.job.running() && !demos_.job.cancelled()) {

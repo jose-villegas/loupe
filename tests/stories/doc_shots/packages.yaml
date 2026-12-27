@@ -1,12 +1,16 @@
-# Packages over the water sample, whose project runs the bundled autana's
-# tools: one row, its pack formats this Loupe's, already the project's.
-- name: The water scene
-  loupe.open: ../../../third_party/autana/launcher/demo/water/water.scene.toml --dt 100
+# Packages' three kinds of row, on a project whose file names one autana with
+# another added by the user: neither is trusted, so no git runs in them.
+# tests/doc_shots.cmake makes both folders and the project.
+- name: The project that names autana-lighting
+  loupe.open: ${OUT}/street/loupe.project.toml
 - name: Packages, from its shortcut
   loupe.key: ctrl+shift+p
 - loupe.wait: {until: [{loupe.packages_selected: ~, ne: ""}], timeout_s: 60}
+- loupe.click: "//Packages/Add..."
+- loupe.input: {ref: "//Packages/Folder", value: "${OUT}/autana-next"}
+- loupe.wait: {until: [{loupe.packages_selected: ~, match: "^autana autana-next"}], timeout_s: 60}
+- loupe.click: "//Packages/##packages/$$0/###copy"
   check:
   - {loupe.packages_selected: ~, match: "^autana bundled [0-9a-f]+ match -$"}
-  - {loupe.project_checkout: ~, eq: bundled}
-  - {loupe.packages_use: ~, eq: in use}
+- loupe.click: "//Packages/Add..."
 - loupe.screenshot: {out: packages.png, crop: Packages}

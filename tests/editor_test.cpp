@@ -276,30 +276,22 @@ sync_retries_a_failed_place() {
 
 } // namespace
 
-// A scene's close drops its edits from the project's history; the project's
-// own stay where they were, done or undone.
+// A scene's close drops its edits, done and undone.
 bool
-closing_a_scene_keeps_the_projects_edits() {
+closing_a_scene_drops_its_edits() {
     loupe::editor::Docs docs = two_objects();
     loupe::editor::EditStack edits;
     edits.push(place("capybara", at(0), at(1)), docs);
-    edits.push(std::make_unique<loupe::editor::SetCheckout>("older", "newer"), docs);
     edits.push(place("capybara", at(1), at(2)), docs);
-    edits.push(std::make_unique<loupe::editor::SetCheckout>("newer", "newest"), docs);
     (void)edits.undo(docs);
-    edits.drop_scene();
-    bool ok = check(docs.project.autana == "newer" && edits.can_redo() && edits.redo(docs)
-                        && docs.project.autana == "newest" && !edits.can_redo(),
-                    "the undone checkout edit is still the one to redo");
-    ok &= check(edits.undo(docs) && edits.undo(docs) && docs.project.autana == "older" && !edits.can_undo(),
-                "the scene's places are gone: two undos reach the first checkout");
-    return ok;
+    edits.clear();
+    return check(!edits.can_undo() && !edits.can_redo(), "nothing to undo or redo");
 }
 
 int
 main() {
     bool ok = undo_is_one_stack();
-    ok &= closing_a_scene_keeps_the_projects_edits();
+    ok &= closing_a_scene_drops_its_edits();
     ok &= what_autana_locks_stays();
     ok &= placement_round_trips();
     ok &= matrices();

@@ -42,7 +42,11 @@ add_test(NAME renderer_checkout COMMAND renderer_test "${AUTANA_DIR}" "${sponza}
 on_packs(renderer_checkout)
 add_executable(renderer_jobs_test renderer_jobs_test.cpp)
 target_link_libraries(renderer_jobs_test PRIVATE loupe_core)
-foreach(job untrusted nested submodule lfs cancel broken)
+set(renderer_jobs untrusted nested submodule lfs cancel broken)
+if(NOT WIN32 OR CMAKE_VERSION VERSION_GREATER_EQUAL 4.2)
+    list(APPEND renderer_jobs letters) # MinGW's linker needs CMake's short object names
+endif()
+foreach(job IN LISTS renderer_jobs)
     add_test(NAME renderer_${job} COMMAND "${CMAKE_COMMAND}" "-DJOB=${job}"
              "-DTEST=$<TARGET_FILE:renderer_jobs_test>" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/renderer-${job}"
              "-DGIT=${GIT_EXECUTABLE}" "-DPYTHON=${Python3_EXECUTABLE}" "-DAUTANA=${AUTANA_DIR}"
@@ -195,6 +199,12 @@ add_executable(package_cache_test package_cache_test.cpp)
 target_link_libraries(package_cache_test PRIVATE loupe_core)
 add_test(NAME package_cache COMMAND package_cache_test "${CMAKE_CURRENT_BINARY_DIR}/package_cache")
 
+add_executable(autanas_test autanas_test.cpp)
+target_link_libraries(autanas_test PRIVATE loupe_core)
+add_test(NAME autanas COMMAND autanas_test "${CMAKE_CURRENT_BINARY_DIR}/autanas")
+add_executable(autana_choice_test autana_choice_test.cpp)
+target_link_libraries(autana_choice_test PRIVATE loupe_core loupe_window)
+add_test(NAME autana_choice COMMAND autana_choice_test "${CMAKE_CURRENT_BINARY_DIR}/autana_choice")
 add_executable(packages_panel_test packages_panel_test.cpp)
 target_link_libraries(packages_panel_test PRIVATE loupe_core loupe_window)
 add_test(NAME packages_panel COMMAND packages_panel_test)

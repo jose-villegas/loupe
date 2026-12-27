@@ -63,8 +63,6 @@ bundled(const fs::path& out, const fs::path& autana) {
     bool ok = check(untitled.autana.empty() && !names_checkout(untitled.file)
                         && loupe::project::write_project(untitled, saved, &why) && !names_checkout(saved),
                     "an untitled project names no checkout, kept or saved: " + why);
-    ok &= check(loupe::project::checkout(untitled) == cache,
-                "it runs the bundled autana, though sponza is in a checkout");
     ok &= check(loupe::tool_checkout() == cache, "no checkout set: the tools are the bundled autana's");
     // A project file inside another checkout, and one whose root is one.
     const fs::path around = out / "around";
@@ -74,14 +72,12 @@ bundled(const fs::path& out, const fs::path& autana) {
     const fs::path inside = around / "demo" / "loupe.project.toml";
     loupe::test::write_file(inside, "name = 'demo'\nroots = ['.']\n");
     const std::optional<loupe::project::Project> read = loupe::project::read_project(inside, &why);
-    ok &= check(read && read->autana.empty() && loupe::project::checkout(*read) == cache,
-                "a project file in a checkout, naming none, runs the bundled autana: " + why);
+    ok &= check(read && read->autana.empty(), "a project file in a checkout names none by being there: " + why);
     const fs::path at_root = out / "elsewhere_root" / "loupe.project.toml";
     fs::create_directories(at_root.parent_path());
     loupe::test::write_file(at_root, "name = 'whole'\nroots = ['" + loupe::utf8(around) + "']\n");
     const std::optional<loupe::project::Project> whole = loupe::project::read_project(at_root, &why);
-    ok &= check(whole && loupe::project::checkout(*whole) == cache,
-                "one whose root is a checkout runs the bundled autana too: " + why);
+    ok &= check(whole && whole->autana.empty(), "nor does one whose root is a checkout: " + why);
     const std::string missing = loupe::missing_tools(true, loupe::tool_checkout());
     if (loupe::pinned_tools()) {
         ok &= check(missing.empty(), "a source build misses nothing");
