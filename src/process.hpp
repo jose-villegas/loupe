@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -14,13 +15,19 @@ namespace loupe {
 // `args` as the null-ended argv posix_spawn, SDL and autana take: pointers
 // into `args`, which must outlive it.
 std::vector<char*> argv_of(const std::vector<std::string>& args);
+// Variables by name, for a run to have over Loupe's own environment.
+using Environment = std::map<std::string, std::string, std::less<>>;
 // Runs `args` with no shell between, its output into `log` and, as it comes,
 // Loupe's log, from the source `log`'s stem; true when it exits 0. A request
 // on `stop` ends it, and it counts as failed. `exit_code`, when given, takes
-// what it exited with, -1 for one that did not start or was ended.
+// what it exited with, -1 for one that did not start or was ended. `observe`
+// gets each line as log::Tail reads it. `environment` is never logged.
 bool run_logged(const std::vector<std::string>& args, const std::filesystem::path& log,
                 const std::stop_token& stop = {}, int* exit_code = nullptr,
-                const std::function<void(std::string_view)>& observe = {});
+                const std::function<void(std::string_view)>& observe = {}, const Environment& environment = {});
+// This process's number, and whether one of that number runs.
+int64_t own_process();
+bool process_runs(int64_t pid);
 // The running loupe's own executable; empty when the system does not say.
 std::filesystem::path exe_path();
 // The system's own `name` (curl, tar): System32's on Windows, the first on

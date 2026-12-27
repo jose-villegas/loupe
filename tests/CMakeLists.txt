@@ -199,6 +199,13 @@ add_executable(package_cache_test package_cache_test.cpp)
 target_link_libraries(package_cache_test PRIVATE loupe_core)
 add_test(NAME package_cache COMMAND package_cache_test "${CMAKE_CURRENT_BINARY_DIR}/package_cache")
 
+# An autana from a git address, a repository on this disk standing in for one elsewhere.
+add_executable(git_address_test git_address_test.cpp)
+target_link_libraries(git_address_test PRIVATE loupe_core)
+add_test(NAME git_address COMMAND git_address_test)
+add_executable(fetched_test fetched_test.cpp)
+target_link_libraries(fetched_test PRIVATE loupe_core)
+add_test(NAME fetched COMMAND fetched_test "${CMAKE_CURRENT_BINARY_DIR}/fetched")
 add_executable(autanas_test autanas_test.cpp)
 target_link_libraries(autanas_test PRIVATE loupe_core)
 add_test(NAME autanas COMMAND autanas_test "${CMAKE_CURRENT_BINARY_DIR}/autanas")

@@ -64,10 +64,11 @@ std::map<std::string, fs::path> pythons;
 // `program` with `args` after it, its output into `log`.
 bool
 run(const fs::path& program, const std::vector<std::string>& args, const fs::path& log,
-    const std::stop_token& stop = {}, int* exit_code = nullptr) {
+    const std::stop_token& stop = {}, int* exit_code = nullptr, const Environment& environment = {},
+    const std::function<void(std::string_view)>& observe = {}) {
     std::vector<std::string> line = {utf8(program)};
     line.insert(line.end(), args.begin(), args.end());
-    return run_logged(line, log, stop, exit_code);
+    return run_logged(line, log, stop, exit_code, observe, environment);
 }
 
 // `log`'s text without the line ends it closes with.
@@ -172,8 +173,8 @@ missing_lines(const fs::path& tools, bool git) {
     if (python_for(tools).empty()) {
         missing.push_back(missing_python(tools));
     }
-    if (git && git_program().empty()) {
-        missing.push_back(std::string("git on PATH: ") + GET_GIT);
+    if (std::string none = git ? missing_git() : ""; !none.empty()) {
+        missing.push_back(std::move(none));
     }
     return missing;
 }
@@ -434,14 +435,19 @@ pack_of(const PackBuild& build, const std::string& entry, std::string* why, cons
     return name;
 }
 
+std::string
+missing_git() {
+    return git_program().empty() ? std::string("git on PATH: ") + GET_GIT : std::string();
+}
+
 std::optional<std::string>
-git(const std::vector<std::string>& args, const fs::path& log, std::string* why, const std::stop_token& stop) {
-    const fs::path program = git_program();
-    if (program.empty()) {
-        *why = refusal({std::string("git on PATH: ") + GET_GIT});
+git(const std::vector<std::string>& args, const fs::path& log, std::string* why, const std::stop_token& stop,
+    const Environment& environment, const std::function<void(std::string_view)>& observe) {
+    if (std::string missing = missing_git(); !missing.empty()) {
+        *why = refusal({std::move(missing)});
         return std::nullopt;
     }
-    const bool ok = run(program, args, log, stop);
+    const bool ok = run(git_program(), args, log, stop, nullptr, environment, observe);
     std::string out = read_trimmed(log);
     if (!ok) {
         *why = "git failed:\n" + out;
@@ -458,9 +464,9 @@ git_in(const fs::path& repo, std::vector<std::string> args, const fs::path& log,
 }
 
 std::optional<Head>
-head_of(const fs::path& repo, const fs::path& log) {
+head_of(const fs::path& repo, const fs::path& log, const std::string& revision) {
     std::string why;
-    const std::optional<std::string> out = git_in(repo, {"log", "-1", "--format=%h %cs %s"}, log, &why);
+    const std::optional<std::string> out = git_in(repo, {"log", "-1", "--format=%h %cs %s", revision, "--"}, log, &why);
     if (!out) {
         return std::nullopt;
     }

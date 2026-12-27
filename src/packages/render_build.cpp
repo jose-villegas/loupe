@@ -200,7 +200,12 @@ RendererTrust::contains(const fs::path& checkout) const {
     if (config.empty() || !fs::is_directory(checkout, error)) {
         return false;
     }
-    const auto paths = read_lines(config / TRUSTED_FILE);
+    return remembers(checkout);
+}
+
+bool
+RendererTrust::remembers(const fs::path& checkout) const {
+    const auto paths = config.empty() ? std::vector<std::string>{} : read_lines(config / TRUSTED_FILE);
     return std::ranges::any_of(paths, [tag = folder_tag(real_path(checkout))](const std::string& path) {
         return folder_tag(from_utf8(path)) == tag;
     });
@@ -232,12 +237,17 @@ RendererTrust::remove(const fs::path& checkout) const {
 
 std::string
 renderer_error(const fs::path& checkout) {
-    constexpr std::string_view DEFINE = "#define AUTANA_RENDER_INTERFACE ";
     std::error_code error;
     if (!fs::is_directory(checkout, error)) {
         return "There is no such folder on this disk";
     }
-    for (const auto& line : header_lines(checkout / SOURCE / "render_library.h")) {
+    return header_error(checkout / fs::path(RENDER_HEADER));
+}
+
+std::string
+header_error(const fs::path& header) {
+    constexpr std::string_view DEFINE = "#define AUTANA_RENDER_INTERFACE ";
+    for (const auto& line : header_lines(header)) {
         if (line.starts_with(DEFINE)) {
             unsigned number = 0;
             const auto parsed = std::from_chars(line.data() + DEFINE.size(), line.data() + line.size(), number);

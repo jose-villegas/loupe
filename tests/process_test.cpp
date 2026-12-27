@@ -2,11 +2,13 @@
 // its output lands in the log (this test copies itself into a folder named
 // outside any one Windows code page, runs the copy with an argument holding a
 // space and a quote, and the copy writes it with C's fopen, as autana opens
-// its packs, beside itself, then says so on stdout); a stop request ends a
-// tool still running; and start_unwaited() passes a plain switch as it is,
+// its packs, beside itself, then says so on stdout); a run is given variables
+// over Loupe's own; a stop request ends a tool still running; and start_unwaited() passes a plain switch as it is,
 // unquoted, as NSIS's /S must arrive.
+#include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -37,6 +39,7 @@ constexpr const char TEST[] = "process_test";
 constexpr const char CHILD[] = "--child";
 constexpr const char SLEEP[] = "--sleep";
 constexpr const char LINE[] = "--line";
+constexpr const char VARIABLES[] = "--variables";
 constexpr const char ARGUMENT[] = "a \"quoted\" word";
 constexpr const char SAID[] = "the child wrote its argument";
 // "é 漢", spelled in UTF-8 bytes: no one Windows code page holds both.
@@ -107,6 +110,51 @@ check_logged(const fs::path& folder) {
     return ok;
 }
 
+// The child: says each of the variables check_environment() sets, or that it has none.
+int
+variables_child() {
+    for (const char* name : {"LOUPE_TEST_SET", "LOUPE_TEST_EMPTY", "LOUPE_TEST_HAD", "LOUPE_TEST_KEPT"}) {
+        const char* value = std::getenv(name); // NOLINT(concurrency-mt-unsafe): a test's one thread
+        std::printf("%s=%s\n", name, value == nullptr ? "(none)" : value);
+    }
+    return 0;
+}
+
+// What a run is given over this process's environment, in which `name` is `value`.
+void
+set_variable(const char* name, const char* value) { // NOLINT(bugprone-easily-swappable-parameters): as setenv()
+#if defined(_WIN32)
+    SetEnvironmentVariableA(name, value);
+#else
+    setenv(name, value, 1); // NOLINT(concurrency-mt-unsafe): a test's one thread
+#endif
+}
+
+bool
+check_environment(const fs::path& folder) {
+    const fs::path log = folder / "variables.log";
+    set_variable("LOUPE_TEST_HAD", "before");
+    set_variable("LOUPE_TEST_KEPT", "kept");
+    const loupe::Environment given = {
+        {"LOUPE_TEST_SET", FOLDER}, {"LOUPE_TEST_EMPTY", ""}, {"LOUPE_TEST_HAD", "after"}};
+    const bool ran = loupe::run_logged({loupe::utf8(copy_in(folder)), VARIABLES}, log, {}, nullptr, {}, given);
+    std::string said = read_all(log);
+    std::erase(said, '\r');
+    bool ok = check(ran
+                        && said
+                               == std::string("LOUPE_TEST_SET=") + FOLDER
+                                      + "\nLOUPE_TEST_EMPTY=\nLOUPE_TEST_HAD=after\nLOUPE_TEST_KEPT=kept\n",
+                    "a run's variables go over ours, an empty one too: " + said);
+    const char* had = std::getenv("LOUPE_TEST_HAD"); // NOLINT(concurrency-mt-unsafe): a test's one thread
+#if defined(_WIN32)
+    std::array<char, 16> now = {};
+    GetEnvironmentVariableA("LOUPE_TEST_HAD", now.data(), static_cast<DWORD>(now.size()));
+    had = now.data();
+#endif
+    ok &= check(had != nullptr && std::string(had) == "before", "and ours stay as they were");
+    return ok;
+}
+
 bool
 check_stopped(const fs::path& folder) {
     const fs::path copy = copy_in(folder);
@@ -147,6 +195,9 @@ main(int argc, char** argv) {
     if (argc == 4 && std::string(argv[1]) == CHILD) {
         return child(argv[2], argv[3]);
     }
+    if (argc == 2 && std::string(argv[1]) == VARIABLES) {
+        return variables_child();
+    }
     if (argc == 2 && std::string(argv[1]) == SLEEP) {
         std::this_thread::sleep_for(CHILD_SLEEP);
         return 0;
@@ -171,6 +222,7 @@ main(int argc, char** argv) {
     ok &= check(loupe::run_logged(probe, session, std::stop_source().get_token()) && read_all(session) == "0 1\n",
                 "a cancellable command leads a separate session");
 #endif
+    ok &= check_environment(folder);
     ok &= check_stopped(folder);
     ok &= check_unwaited(folder);
     return ok ? 0 : 1;

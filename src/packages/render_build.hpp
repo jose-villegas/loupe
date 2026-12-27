@@ -13,12 +13,18 @@ namespace loupe::packages {
 // Why this Loupe cannot load the renderer of the autana in `checkout`, in one
 // sentence; empty when its interface is one it reads.
 std::string renderer_error(const std::filesystem::path& checkout);
+// The header that names an autana's interface, under its folder, and the same
+// answer from a copy of it; that of an autana with none for a file that is not there.
+inline constexpr std::string_view RENDER_HEADER = "launcher/tools/render/render_library.h";
+std::string header_error(const std::filesystem::path& header);
 
 // The folders the user trusts, each as real_path() has it: a link is trusted
 // for the folder it leads to, and once moved to another needs trust again.
 struct RendererTrust {
     std::filesystem::path config;
     bool contains(const std::filesystem::path& checkout) const;
+    // Whether it holds `checkout`'s name, there or not.
+    bool remembers(const std::filesystem::path& checkout) const;
     bool add(const std::filesystem::path& checkout) const;
     // False when the file cannot be written.
     bool remove(const std::filesystem::path& checkout) const;

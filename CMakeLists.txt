@@ -75,6 +75,7 @@ add_library(loupe_core OBJECT
     src/engine/frames.cpp
     src/engine/renderer.cpp
     src/engine/path_curve.cpp
+    src/git_address.cpp
     src/library.cpp
     src/log/log.cpp
     src/options.cpp
@@ -82,7 +83,9 @@ add_library(loupe_core OBJECT
     src/packages/autanas.cpp
     src/packages/cache.cpp
     src/packages/changes.cpp
+    src/packages/fetched.cpp
     src/packages/packages.cpp
+    src/packages/remote.cpp
     src/packages/render_build.cpp
     src/paths.cpp
     src/process.cpp

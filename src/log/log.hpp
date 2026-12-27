@@ -100,7 +100,9 @@ void error(std::string_view text);
 // A file another program writes, read as it grows: each whole line goes to
 // the sink from `source`, its level from level_of(). A file that shrinks was
 // started again, and is read from its start. poll() reads what was written
-// since the last poll; with `last`, the end of a line not ended too.
+// since the last poll; with `last`, the end of a line not ended too. A line
+// written over with \r, as progress is, goes to the sink once it ends, as a
+// terminal shows it then; `observe` gets it as it stands at each poll too.
 class Tail {
   public:
     Tail(std::filesystem::path file, std::string source, Sink& to = sink());

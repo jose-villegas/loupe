@@ -366,12 +366,24 @@ Tail::poll(bool last, const std::function<void(std::string_view)>& observe) {
         read_ += bytes.size();
     }
     const auto emit = [&](std::string_view line) {
+        while (line.ends_with('\r')) {
+            line.remove_suffix(1);
+        }
+        line = line.substr(line.rfind('\r') + 1);
         to_.write(level_of(line, Level::Info), source_, line);
         if (observe) {
             observe(line);
         }
     };
     split_lines(partial_, bytes, emit);
+    if (const size_t end = partial_.rfind('\r'); !last && !bytes.empty() && end != std::string::npos) {
+        const size_t start = end == 0 ? 0 : partial_.rfind('\r', end - 1) + 1; // npos + 1 is the start
+        if (observe) {
+            observe(std::string_view(partial_).substr(start, end - start));
+        }
+        // One that closes what was read may be half of a line's \r\n: kept.
+        partial_.erase(0, end + 1 < partial_.size() ? end + 1 : start);
+    }
     if (last && !partial_.empty()) {
         emit(partial_);
         partial_.clear();
