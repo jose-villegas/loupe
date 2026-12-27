@@ -45,6 +45,7 @@ function(run name writes)
     endforeach()
     set(project "${OUT}/${name}-project/loupe.project.toml")
     file(WRITE "${project}" "name = '${name}'\nroots = ['${AUTANA}/launcher/demo']\nautana = '../${name}'\n")
+    chosen("${OUT}/${name}-run/config" "${project}")
     execute_process(
         COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/stale.yaml" -o "${OUT}/${name}-run"
                 --set "PROJECT=${project}" --set "CHECKOUT=${name}" --set "SCENE=${SCENE}" --set "READS=${reads}"

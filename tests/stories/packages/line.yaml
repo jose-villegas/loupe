@@ -1,0 +1,12 @@
+# The autana a project's file names, trusted before: Use it takes one click,
+# and with the box ticked the line leaves the file. run.cmake reads the file.
+- loupe.open: ${PROJECT}
+  check:
+  - {loupe.autana_question: ~, match: "names an autana[^|]*current\n\nWhich autana to use is your choice"}
+- loupe.check: "//Viewport/Also remove this line from loupe.project.toml"
+- loupe.click: "//Viewport/Use it"
+- loupe.wait: {until: [{loupe.project_checkout: ~, eq: current}], timeout_s: 60}
+  check: [{loupe.autana_question: ~, eq: ""}]
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 600}

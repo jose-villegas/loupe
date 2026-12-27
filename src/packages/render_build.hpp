@@ -10,12 +10,16 @@
 
 namespace loupe::packages {
 
+// Why this Loupe cannot load the renderer of the autana in `checkout`, in one
+// sentence; empty when its interface is one it reads.
 std::string renderer_error(const std::filesystem::path& checkout);
 
 struct RendererTrust {
     std::filesystem::path config;
     bool contains(const std::filesystem::path& checkout) const;
     bool add(const std::filesystem::path& checkout) const;
+    // False when the file cannot be written.
+    bool remove(const std::filesystem::path& checkout) const;
 };
 
 // Only Ninja knows a total. The worker publishes one number, never a log or

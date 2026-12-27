@@ -1,7 +1,6 @@
 # A project whose checkout ${CHECKOUT} writes older formats than this Loupe
-# reads: its scene is refused, and the notice offers Use bundled, which drops
-# the project's checkout (run.cmake then reads the file: it names none) and
-# opens the scene on the autana bundled with Loupe.
+# reads: its scene is refused, and the notice offers Use bundled, which opens
+# the scene on the autana bundled with Loupe. run.cmake then reads the choice.
 - name: The project on ${CHECKOUT}
   loupe.open: ${PROJECT}
 - loupe.input: {ref: "//Project/Filter", value: "scene.toml"}

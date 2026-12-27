@@ -99,6 +99,17 @@ parsing(const fs::path& out) {
                     "its roots, relative to the file, one outside its folder");
         ok &= check(same(read_back->autana, out / "checkout"), "its checkout, relative to the file");
     }
+    const std::string named = "# mine\r\nname = \"demo\"\r\nautana = \"../checkout\" # old\r\nroots = [\"assets\"]\r\n";
+    loupe::test::write_file(file, named);
+    ok &= check(loupe::project::drop_autana(file, &why)
+                    && loupe::test::read_file(file) == "# mine\r\nname = \"demo\"\r\nroots = [\"assets\"]\r\n",
+                "dropping its autana takes that line alone: " + why);
+    const auto versioned = read(file, "name = \"demo\"\nroots = [\"assets\"]\nautana = \"0.1\"\n", &why);
+    ok &= check(versioned && versioned->autana.empty() && versioned->autana_version == "0.1",
+                "a version is no folder: " + why);
+    ok &= check(versioned && loupe::project::write_project(*versioned, file, &why)
+                    && loupe::test::read_file(file).find("autana = '0.1'") != std::string::npos,
+                "and is written back: " + loupe::test::read_file(file));
     const std::optional<loupe::project::Project> pinned = read(file, "name = \"demo\"\nroots = [\"assets\"]\n", &why);
     ok &= check(pinned && pinned->autana.empty(), "without autana, the pinned checkout");
 
@@ -117,9 +128,12 @@ parsing(const fs::path& out) {
     ok &= check(!read(file, "roots = [\"assets\"]\n", &why) && why.find("name") != std::string::npos,
                 "a project needs a name: " + why);
     why.clear();
-    ok &= check(!read(file, "name = \"demo\"\nroots = [\"assets\"]\nautana = \"nowhere\"\n", &why)
-                    && why.find("nowhere") != std::string::npos,
-                "a missing checkout is refused by name: " + why);
+    const auto gone = read(file, "name = \"demo\"\nroots = [\"assets\"]\nautana = \"nowhere\"\n", &why);
+    ok &= check(gone && loupe::same_folder(gone->autana, out / "here" / "nowhere"),
+                "a missing checkout does not keep the project from opening: " + why);
+    ok &= check(!read(file, "name = \"demo\"\nroots = [\"assets\"]\nautana = 3\n", &why)
+                    && why.find("autana") != std::string::npos,
+                "an autana that is no string is refused: " + why);
     why.clear();
     ok &=
         check(!read(file, "name = \"demo\"\nroots = [\n", &why) && !why.empty(), "a file that does not parse: " + why);
@@ -151,8 +165,11 @@ scanning(const fs::path& out) {
     put(outside / "run.framerec", "");
     put(assets / ".git" / "HEAD", "");
     put(assets / "b" / ".hidden.apak", "");
-    const loupe::project::Project project = {
-        .file = out / "scan" / "loupe.project.toml", .name = "scan", .roots = {assets, outside}, .autana = {}};
+    const loupe::project::Project project = {.file = out / "scan" / "loupe.project.toml",
+                                             .name = "scan",
+                                             .roots = {assets, outside},
+                                             .autana = {},
+                                             .autana_version = {}};
 
     const std::vector<loupe::project::Asset> assets_found = loupe::project::scan(project);
     std::vector<fs::path> paths;
@@ -249,6 +266,11 @@ untitled(const fs::path& out) {
     const std::optional<loupe::project::Project> saved = loupe::project::read_project(moved, &why);
     ok &=
         check(saved && saved->roots.size() == 1 && same(saved->roots[0], folder), "saved as, its roots follow: " + why);
+    loupe::project::Project naming = project;
+    naming.autana = config;
+    ok &= check(loupe::project::write_project(naming, moved, &why)
+                    && loupe::test::read_file(moved).find("autana") == std::string::npos,
+                "a folder of this disk is never written into a project file");
     return ok;
 }
 

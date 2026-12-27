@@ -39,7 +39,7 @@ namespace {
 
 constexpr char SOURCE[] = "launcher/tools/render";
 constexpr char TARGET[] = "autana_render";
-constexpr char TRUSTED[] = "trusted-renderers.txt";
+constexpr const char TRUSTED_FILE[] = "trusted-renderers.txt";
 constexpr char COMPILER[] = "no compiler toolchain found for autana: put GCC (MinGW-w64 on Windows), G++, "
                             "CMake and Ninja on PATH, or use bundled";
 
@@ -198,7 +198,7 @@ RendererTrust::contains(const fs::path& checkout) const {
     if (error || config.empty()) {
         return false;
     }
-    const auto paths = read_lines(config / TRUSTED);
+    const auto paths = read_lines(config / TRUSTED_FILE);
     return std::ranges::find(paths, path, from_utf8) != paths.end();
 }
 
@@ -210,14 +210,26 @@ RendererTrust::add(const fs::path& checkout) const {
         return false;
     }
     fs::create_directories(config, error);
-    auto paths = read_lines(config / TRUSTED);
+    auto paths = read_lines(config / TRUSTED_FILE);
     paths.push_back(path);
-    return write_lines(config / TRUSTED, paths);
+    return write_lines(config / TRUSTED_FILE, paths);
+}
+
+bool
+RendererTrust::remove(const fs::path& checkout) const {
+    auto paths = read_lines(config / TRUSTED_FILE);
+    const auto gone =
+        std::erase_if(paths, [&](const std::string& path) { return same_folder(from_utf8(path), checkout); });
+    return gone == 0 || write_lines(config / TRUSTED_FILE, paths);
 }
 
 std::string
 renderer_error(const fs::path& checkout) {
     constexpr std::string_view DEFINE = "#define AUTANA_RENDER_INTERFACE ";
+    std::error_code error;
+    if (!fs::is_directory(checkout, error)) {
+        return "There is no such folder on this disk";
+    }
     for (const auto& line : read_lines(checkout / SOURCE / "render_library.h")) {
         if (line.starts_with(DEFINE)) {
             unsigned number = 0;

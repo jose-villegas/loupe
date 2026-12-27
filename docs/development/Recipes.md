@@ -84,10 +84,14 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `packages` | while [Packages](../reference/windows/Packages.md) is open, each row as `autana COPY COMMIT FORMATS TREE`, joined by a space |
 | `packages_selected` | its selected row, the same way |
 | `packages_status` | the renderer notice above the rows: trust needed, build progress or a failure |
+| `packages_from` | where the selected row comes from, as its column says it |
+| `packages_head` | the selected row's `BRANCH: SUBJECT` of its last commit |
+| `packages_add` | why Packages' Add refused what was typed; empty when it did not |
+| `autana_question` | what the Viewport asks about the open project's autana; empty when nothing |
 | `refreshed` | what Packages' last Refresh did: `Refreshed`, or why not |
 | `project_checkout` | the checkout the open project's tools run from: `bundled`, or its folder's name; empty with no project |
 | `tool_checkout` | the folder the tools run from: the bundled autana's, `PACKAGE@COMMIT` in the package cache, or the project's checkout |
-| `packages_use` | what Packages' selected row offers the open project: `use` (Use for this project), `in use`, or empty for the bundled copy or no project |
+| `packages_use` | what Packages' selected row offers the open project: `use` (Use for this project), `in use`, or empty with no project |
 | `project_selected` | the name of the file selected in the Project panel; empty with none |
 | `project_file` | the open project's `loupe.project.toml`; empty with none, or one kept in memory |
 | `demos` | what became of a demo project as it opened: `current`, `refreshed`, `edited` or `failed`; empty for another project |
@@ -207,13 +211,15 @@ cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -D
 `tests/stories/packages/run.cmake` makes the checkouts and ctest's `packages`
 runs it. `notice.yaml` opens Packages from a stale checkout's refusal.
 `use_bundled.yaml` fixes that refusal with Use bundled, `use_bundled_row.yaml`
-with Packages' Use bundled for this project. `bundled.yaml` opens a scene whose
+with Use for this project on the bundled row. `trust.yaml` and `line.yaml`
+answer the Viewport's question about the autana a project's file names, and
+`add.yaml` adds one, uses it and removes it. `bundled.yaml` opens a scene whose
 project, inside a stale checkout, names none: it builds with the bundled
 autana. `refresh.yaml` refreshes a submodule checkout whose superproject's
 upstream has moved it on: refused while the superproject has a change, then
-refreshed, and the scene opens. `../project/undo.yaml` sets a project's
-checkout with Use for this project, then undoes and redoes it with no scene
-open.
+refreshed, and the scene opens. `../project/choose.yaml` moves a project
+between two checkouts and the bundled autana with no scene open; its file
+stays as it was.
 
 ```bash
 cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -DGIT=git -DOUT=build/packages -P tests/stories/packages/run.cmake

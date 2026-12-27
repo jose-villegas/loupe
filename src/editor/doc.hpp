@@ -115,8 +115,6 @@ struct Edit {
     virtual ~Edit() = default;
     virtual void apply(Docs& docs) = 0;
     virtual void undo(Docs& docs) = 0;
-    // Whether it changes the open scene's documents, which close with it.
-    virtual bool on_scene() const = 0;
 };
 
 // Where a Place takes an object from and to.
@@ -130,11 +128,6 @@ class Place final : public Edit {
     Place(std::string object, const Move& move);
     void apply(Docs& docs) override;
     void undo(Docs& docs) override;
-
-    bool
-    on_scene() const override {
-        return true;
-    }
 
   private:
     void set(Docs& docs, const Placement& placement) const;
@@ -171,11 +164,6 @@ class SetList final : public Edit {
         set(docs, before_);
     }
 
-    bool
-    on_scene() const override {
-        return true;
-    }
-
   private:
     void
     set(Docs& docs, const Items& items) const {
@@ -193,31 +181,13 @@ using SetKeys = SetList<CameraPath, std::vector<CameraKey>, &Docs::paths, &Camer
 // A director's tracks, by the director's name.
 using SetTracks = SetList<Timeline, std::vector<Track>, &Docs::timelines, &Timeline::tracks>;
 
-// Sets the autana checkout the project's tools run from, its `autana`, from
-// `before` to `after`.
-class SetCheckout final : public Edit {
-  public:
-    SetCheckout(std::filesystem::path before, std::filesystem::path after);
-    void apply(Docs& docs) override;
-    void undo(Docs& docs) override;
-
-    bool
-    on_scene() const override {
-        return false;
-    }
-
-  private:
-    std::filesystem::path before_, after_;
-};
-
 // The one undo history. A push applies the edit and drops whatever was
 // undone past it.
 class EditStack {
   public:
     void push(std::unique_ptr<Edit> edit, Docs& docs);
-    // Forgets every edit on the scene, which is closing; the others keep
-    // their order, done or undone.
-    void drop_scene();
+    // Forgets every edit: the scene they are on is closing.
+    void clear();
     // False when there is nothing to undo or redo.
     bool undo(Docs& docs);
     bool redo(Docs& docs);

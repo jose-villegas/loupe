@@ -22,6 +22,11 @@ struct Observed {
     // is open, and what its last Refresh did.
     std::vector<std::string> packages;
     std::string packages_selected, packages_status, refreshed;
+    // Where the selected row comes from (packages::origin()) and its branch
+    // and last commit's subject; why Add refused what was typed.
+    std::string packages_from, packages_head, packages_add;
+    // What the Viewport asks about the open project's autana; empty when nothing.
+    std::string autana_question;
     // The checkout the open project's tools run from: its folder's name, or bundled; empty with no project.
     std::string project_checkout;
     // The folder the tools run from (tool_checkout()), with no project too.

@@ -36,13 +36,42 @@ cancel(const fs::path& out) {
     return prompt && !fs::exists(out / "survived");
 }
 
+// The bundled autana and `root`, which the project test uses.
+std::vector<loupe::packages::Copy>
+rows(const loupe::packages::RendererTrust& trust, const fs::path& root, const fs::path& out) {
+    return loupe::packages::list(trust, {.added = {}, .uses = {{.project = "test", .checkout = root}}, .named = {}},
+                                 out);
+}
+
+// A row says where it comes from and what it is; one that left the list needs trust again.
+bool
+told_apart(const loupe::packages::RendererTrust& trust, const fs::path& root, const fs::path& out) {
+    const auto listed = loupe::packages::list(
+        trust,
+        {.added = {root},
+         .uses = {},
+         .named = {{.project = "A", .checkout = root}, {.project = "B", .checkout = out / "gone"}}},
+        out);
+    if (listed.size() != 3) {
+        return false;
+    }
+    const auto& row = listed[1];
+    std::fprintf(stderr, "%s; %s; %s; %s: %s\n", origin(listed[0]).c_str(), origin(row).c_str(),
+                 origin(listed[2]).c_str(), row.branch.c_str(), row.subject.c_str());
+    return origin(listed[0]) == "bundled with Loupe" && origin(row) == "added by you, named by project A"
+           && origin(listed[2]) == "named by project B"
+           && listed[2].incompatible.find("no such folder") != std::string::npos && !row.branch.empty()
+           && row.subject == "fixture" && !row.date.empty() && trust.remove(root) && !trust.contains(root)
+           && trust.add(root);
+}
+
 // Without git-lfs: a Git LFS file Git has to read again is unchanged while its
 // bytes are its pointer's, and changed when they are not, in the checkout and
 // in its submodule; and Refresh, which cannot do without, moves nothing.
 bool
 lfs(const loupe::packages::RendererTrust& trust, const fs::path& root, const fs::path& out) {
     using loupe::packages::Tree;
-    const auto row = [&] { return loupe::packages::list(trust, {{.project = "test", .checkout = root}}, out).back(); };
+    const auto row = [&] { return rows(trust, root, out).back(); };
     const auto cache = out / "renderers" / loupe::folder_tag(root);
     std::string why;
     // Whether the row says `tree` and the renderer is kept as one `builds`th build.
@@ -86,12 +115,17 @@ exercise(std::string_view job, const fs::path& out) {
     const loupe::packages::RendererTrust trust{.config = out};
     std::string why;
     if (job == "untrusted") {
-        const auto rows = loupe::packages::list(trust, {{.project = "test", .checkout = root}}, out);
-        return rows.size() == 2 && rows.back().tree == loupe::packages::Tree::Untrusted && rows.back().commit.empty()
-               && !fs::exists(out / "packages.log") && !loupe::packages::refresh(trust, rows.back(), out, &why)
+        const auto listed = rows(trust, root, out);
+        const auto& row = listed.back();
+        return listed.size() == 2 && row.tree == loupe::packages::Tree::Untrusted && row.commit.empty()
+               && row.branch.empty() && row.subject.empty() && !fs::exists(out / "packages.log")
+               && !loupe::packages::refresh(trust, row, out, &why)
                && !loupe::packages::prepare_renderer(trust, root, out, &why, {}) && why.starts_with("not trusted");
     }
     if (!trust.add(root)) {
+        return false;
+    }
+    if (job == "nested" && !told_apart(trust, root, out)) {
         return false;
     }
     if (job == "cancel") {

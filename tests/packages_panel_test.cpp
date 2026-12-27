@@ -1,12 +1,16 @@
 // Packages' listing state without a window: a listing asked for while a job
 // runs lists again once that job lands, so a checkout changed mid-listing is
-// not left showing the rows from before it.
+// not left showing the rows from before it; the selected folder stays selected
+// when its row moves; and what a row offers the open project.
 
 #include <chrono>
+#include <filesystem>
 #include <future>
 #include <optional>
 #include <stop_token>
 #include <thread>
+#include <utility>
+#include <vector>
 
 #include "checks.hpp"
 #include "window/packages_panel.hpp"
@@ -60,9 +64,50 @@ a_change_during_a_listing_lists_again() {
     return ok;
 }
 
+// Lands a listing of `folders`' rows, the bundled one's empty, in `panel`.
+bool
+list(loupe::window::Packages& panel, const std::vector<std::filesystem::path>& folders) {
+    loupe::window::Listed rows;
+    for (const std::filesystem::path& folder : folders) {
+        rows.copies.emplace_back().folder = folder;
+    }
+    loupe::window::start_listing(panel, [rows = std::move(rows)](const std::stop_token&) { return rows; }, false);
+    return landed(panel).has_value();
+}
+
+bool
+the_selection_follows_its_folder() {
+    loupe::window::Packages panel;
+    bool ok = check(list(panel, {"", "/one", "/two"}), "three rows");
+    panel.selected = 2;
+    ok &= check(list(panel, {"", "/two", "/one"}) && panel.selected == 1, "a row that moves stays selected");
+    ok &= check(list(panel, {"", "/one"}) && !panel.selected, "one that is gone leaves none selected");
+    panel.selected = 0;
+    return check(list(panel, {"", "/two"}) && panel.selected == 0, "the bundled one stays too") && ok;
+}
+
+bool
+what_a_row_offers() {
+    using loupe::window::ProjectAutana;
+    using loupe::window::use_offer;
+    using loupe::window::UseOffer;
+    loupe::packages::Copy copy;
+    copy.folder = std::filesystem::temp_directory_path();
+    const ProjectAutana on_it{.tools = copy.folder, .named = {}, .asked = false};
+    const ProjectAutana asked{.tools = copy.folder, .named = copy.folder, .asked = true};
+    bool ok = check(use_offer(copy, std::nullopt) == UseOffer::None, "nothing without a project");
+    ok &= check(use_offer(copy, on_it) == UseOffer::InUse, "in use by the project that runs it");
+    ok &= check(use_offer(copy, asked) == UseOffer::Use, "Use while the project's autana waits for an answer");
+    ok &= check(use_offer({}, on_it) == UseOffer::Use, "Use on the bundled row, for a project on another");
+    return ok;
+}
+
 } // namespace
 
 int
 main() {
-    return a_change_during_a_listing_lists_again() ? 0 : 1;
+    bool ok = a_change_during_a_listing_lists_again();
+    ok &= the_selection_follows_its_folder();
+    ok &= what_a_row_offers();
+    return ok ? 0 : 1;
 }

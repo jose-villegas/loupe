@@ -270,7 +270,7 @@ read_project(const fs::path& file, std::string* why) {
             return std::nullopt;
         }
     }
-    Project project{.file = absolute, .name = {}, .roots = {}, .autana = {}};
+    Project project{.file = absolute, .name = {}, .roots = {}, .autana = {}, .autana_version = {}};
     const std::optional<std::string> name = (*table)[NAME_KEY].value<std::string>();
     if (!name || name->empty()) {
         *why = std::format("{}: {} must be a string, the project's name", utf8(absolute), NAME_KEY);
@@ -283,16 +283,16 @@ read_project(const fs::path& file, std::string* why) {
     }
     project.roots = std::move(*roots);
     if (table->contains(AUTANA_KEY)) {
-        const std::optional<std::string> checkout = (*table)[AUTANA_KEY].value<std::string>();
-        std::optional<fs::path> autana =
-            checkout ? folder(absolute, AUTANA_KEY, *checkout, why) : std::optional<fs::path>();
-        if (!autana) {
-            if (!checkout) {
-                *why = std::format("{}: {} must be a string, a checkout's folder", utf8(absolute), AUTANA_KEY);
-            }
+        const std::optional<std::string> autana = (*table)[AUTANA_KEY].value<std::string>();
+        if (!autana || autana->empty()) {
+            *why = std::format("{}: {} must be a string, the version it needs", utf8(absolute), AUTANA_KEY);
             return std::nullopt;
         }
-        project.autana = std::move(*autana);
+        if (autana->find_first_not_of("0123456789.") == std::string::npos && autana->front() != '.') {
+            project.autana_version = *autana;
+        } else {
+            project.autana = resolved(absolute.parent_path(), from_utf8(*autana));
+        }
     }
     return project;
 }
@@ -306,8 +306,8 @@ write_project(const Project& project, const fs::path& file, std::string* why) {
         roots.push_back(written_path(root, base));
     }
     toml::table table{{NAME_KEY, project.name}, {ROOTS_KEY, std::move(roots)}};
-    if (!project.autana.empty()) {
-        table.insert(AUTANA_KEY, written_path(project.autana, base));
+    if (!project.autana_version.empty()) {
+        table.insert(AUTANA_KEY, project.autana_version);
     }
     std::ostringstream text;
     text << table;
@@ -323,11 +323,39 @@ write_project(const Project& project, const fs::path& file, std::string* why) {
     return true;
 }
 
+bool
+drop_autana(const fs::path& file, std::string* why) {
+    const std::optional<toml::table> table = parse_file(file, why);
+    if (!table) {
+        return false;
+    }
+    const auto found = table->find(AUTANA_KEY);
+    if (found == table->end()) {
+        return true;
+    }
+    const auto first = found->first.source().begin.line;
+    const auto last = std::max(first, found->second.source().end.line);
+    const bool crlf = read_text(file).find("\r\n") != std::string::npos;
+    std::vector<std::string> kept;
+    toml::source_index number = 0;
+    for (std::string& line : read_lines(file)) {
+        ++number;
+        if (number < first || number > last) {
+            kept.push_back(std::move(line) + (crlf ? "\r" : ""));
+        }
+    }
+    if (!write_lines(file, kept)) {
+        *why = std::format("cannot write {}", utf8(file));
+        return false;
+    }
+    return true;
+}
+
 Project
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the settings folder, then the file opened.
 untitled(const fs::path& config, const fs::path& opened) {
     const fs::path folder = fs::absolute(opened).lexically_normal().parent_path();
-    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = {}};
+    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = {}, .autana_version = {}};
     if (config.empty()) {
         return project;
     }
@@ -354,11 +382,6 @@ untitled(const fs::path& config, const fs::path& opened) {
         project.file = fs::absolute(file).lexically_normal();
     }
     return project;
-}
-
-fs::path
-checkout(const Project& project) {
-    return project.autana.empty() ? packages::bundled_folder() : project.autana;
 }
 
 bool

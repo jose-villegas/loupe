@@ -79,6 +79,7 @@ add_library(loupe_core OBJECT
     src/log/log.cpp
     src/options.cpp
     src/pack.cpp
+    src/packages/autanas.cpp
     src/packages/cache.cpp
     src/packages/changes.cpp
     src/packages/packages.cpp
@@ -196,6 +197,7 @@ add_library(loupe_window OBJECT
     src/window/compare_view.cpp
     src/window/progressive.cpp
     src/window/observer.cpp
+    src/window/autana_question.cpp
     src/window/packages_panel.cpp
     src/window/panels.cpp
     src/window/path_editor.cpp

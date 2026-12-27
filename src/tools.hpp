@@ -48,7 +48,7 @@ std::filesystem::path autana_dir();
 // downloads, which pin no checkout.
 std::vector<std::string> autana_cli(const std::vector<std::string>& args);
 // The checkout whose tools autana_tool() and the pack build run: the open
-// project's project::checkout() (set_tool_checkout), or the bundled autana's
+// project's, as the user chose (set_tool_checkout), or the bundled autana's
 // folder in the package cache when that is empty. A run from the cache
 // unpacks it first when it is not (packages::ensure_cached()).
 std::filesystem::path tool_checkout();
@@ -96,9 +96,9 @@ std::optional<std::string> git(const std::vector<std::string>& args, const std::
 std::optional<std::string> git_in(const std::filesystem::path& repo, std::vector<std::string> args,
                                   const std::filesystem::path& log, std::string* why, const std::stop_token& stop = {});
 
-// A commit: its short hash and its committer date (YYYY-MM-DD).
+// A commit: its short hash, its committer date (YYYY-MM-DD) and its subject.
 struct Head {
-    std::string commit, date;
+    std::string commit, date, subject;
 };
 
 // The commit `repo` has checked out; none when git cannot say.

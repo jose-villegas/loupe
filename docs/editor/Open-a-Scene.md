@@ -28,10 +28,11 @@ this Loupe's own demos instead.
 ## A checkout of another autana
 
 A `.scene.toml` opens through the pack its project's autana builds: the
-bundled one, unless the project names a checkout
-([Settings](../reference/Settings.md)). Confirm that you trust a checkout
-in Packages. Loupe then builds and loads its renderer without rebuilding
-the editor.
+bundled one, unless you chose another in
+[Packages](../reference/windows/Packages.md#which-autana-a-project-uses). Where
+the project's file names a folder, or you have not trusted the one you chose,
+the Viewport asks first. Loupe then builds and loads that autana's renderer
+without rebuilding the editor.
 
 Before building the pack, Loupe compares the checkout's format versions
 with its renderer's. When opening a `.apak`, the renderer itself decides
@@ -40,8 +41,8 @@ the pack.
 
 Under the refusal, **Open Packages** opens [Packages](../reference/windows/Packages.md)
 on that checkout, where Refresh brings it up to its upstream and opens the
-scene again. **Use bundled** removes the checkout from the project instead,
-and the scene opens on the autana bundled with Loupe.
+scene again. **Use bundled** puts the project back on the autana bundled with Loupe
+instead, and the scene opens on that.
 
 ## Step through the frames
 

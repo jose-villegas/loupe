@@ -1,8 +1,8 @@
 // The packages Loupe runs the tools of, as Window > Packages lists them: for
 // now autana alone. Each copy is a row: the one this Loupe is built against
-// (bundled), and each checkout a project uses, with its commit and date,
-// whether its pack formats are this Loupe's, whether its tree is clean, and
-// the projects that use it. Refresh brings a checkout up to its upstream with
+// (bundled), each folder the user added, and each one a project's file names,
+// with where it comes from, its branch and last commit, whether its pack
+// formats are this Loupe's, whether its tree is clean, and the projects that use it. Refresh brings a checkout up to its upstream with
 // git, or, for a submodule, the repository holding it.
 #pragma once
 
@@ -18,6 +18,8 @@
 namespace loupe::packages {
 
 struct RendererTrust;
+// The tool every autana that builds packs has, under its folder.
+inline constexpr std::string_view PACK_TOOL = "launcher/tools/r3d/build_pack.py";
 // How a copy's formats stand against this Loupe's (format_diffs()).
 enum class Formats : uint8_t { Match, Older, Newer, Mixed };
 // Whether a copy's tracked files differ from its commit; NotGit for a folder outside git.
@@ -30,9 +32,12 @@ std::string_view name(Tree tree);
 
 // One row.
 struct Copy {
-    std::string package;          // "autana"
-    std::filesystem::path folder; // empty: the copy bundled with Loupe
-    std::string commit, date;     // empty when git cannot say
+    std::string package;               // "autana"
+    std::filesystem::path folder;      // empty: the copy bundled with Loupe
+    bool added = false;                // the user added it
+    std::vector<std::string> named_by; // the projects whose file names it
+    std::string branch;                // empty when it is on none, or git cannot say
+    std::string commit, date, subject; // empty when git cannot say
     std::vector<FormatDiff> diffs;
     std::string incompatible;
     Formats formats = Formats::Match;
@@ -44,23 +49,33 @@ struct Copy {
     bool builds = false;              // its tools build packs: the bundled copy, or a checkout that has build_pack.py
 };
 
-// A project and the checkout its tools run from (project::checkout()), empty for the bundled one.
+// A project and an autana folder: the one its tools run from, empty for the
+// bundled one, or the one its file names.
 struct Use {
     std::string project;
     std::filesystem::path checkout;
 };
 
-// Every package's copies: the bundled one first, then each checkout `uses`
-// name once, with every project that uses it. Only trusted rows run git.
+// What the rows are made of; nothing is looked for elsewhere.
+struct Known {
+    std::vector<std::filesystem::path> added; // the user's list
+    std::vector<Use> uses, named;
+};
+
+// Every package's copies: the bundled one first, then each folder `known`
+// holds once: added, used, then named. Only trusted rows run git.
 // Git's logs go in `scratch`; a
 // request on `stop` ends git, and the rows it had not read say nothing of it.
-std::vector<Copy> list(const RendererTrust& trust, const std::vector<Use>& uses, const std::filesystem::path& scratch,
+std::vector<Copy> list(const RendererTrust& trust, const Known& known, const std::filesystem::path& scratch,
                        const std::stop_token& stop = {}, const FormatVersions& reader = {});
 // The folder `copy`'s tools run from: its own, or bundled_folder() for the bundled copy.
 std::filesystem::path checkout(const Copy& copy);
 // A checkout as the panel names it: "bundled" for an empty `folder` or
 // bundled_folder(), else the folder's name.
 std::string checkout_label(const std::filesystem::path& folder);
+// Where `copy` comes from: "bundled with Loupe", "added by you" or "named by
+// project X", both when both.
+std::string origin(const Copy& copy);
 // `copy` as one line, for a test to read: "autana FOLDER COMMIT FORMATS TREE",
 // FOLDER the folder's name or "bundled", TREE "-" for the bundled copy.
 std::string row_line(const Copy& copy);

@@ -1,5 +1,6 @@
 #include "window/packages_panel.hpp"
 
+#include <algorithm>
 #include <format>
 
 #include "imgui.h"
@@ -17,6 +18,8 @@ namespace {
 
 // The table's columns.
 constexpr int COLUMNS = 5;
+// The commit column's share of the table, whose others are 1.
+constexpr float COMMIT_SHARE = 1.6F;
 
 std::string
 formats_text(const packages::Copy& copy) {
@@ -42,12 +45,20 @@ joined(const std::vector<std::string>& names) {
     return text;
 }
 
+// Its commit and date, its branch and whether it is changed, and the commit's subject.
 std::string
 commit_text(const packages::Copy& copy) {
+    if (copy.folder.empty()) {
+        return copy.commit;
+    }
     if (copy.tree == packages::Tree::Untrusted) {
         return "Needs trust";
     }
-    return std::format("{} {} {}", copy.commit, copy.date, copy.folder.empty() ? "" : packages::name(copy.tree));
+    if (copy.tree == packages::Tree::NotGit) {
+        return std::string(packages::name(copy.tree));
+    }
+    return std::format("{} {}\n{}, {}\n{}", copy.commit, copy.date, copy.branch.empty() ? "on no branch" : copy.branch,
+                       packages::name(copy.tree), copy.subject);
 }
 
 // One row of the table: `copy`, selected when its name is clicked.
@@ -56,35 +67,39 @@ draw_row(Packages& panel, size_t row) {
     const packages::Copy& copy = panel.copies[row];
     ImGui::PushID(static_cast<int>(row));
     ImGui::TableNextRow();
-    ImGui::TableNextColumn();
-    // manual: data, the package's name, which selects its row
-    if (ImGui::Selectable(copy.package.c_str(), panel.selected == row, ImGuiSelectableFlags_SpanAllColumns)) {
+    // The name last, so its highlight is as tall as the row's tallest cell.
+    float height = ImGui::GetTextLineHeight();
+    int column = 0;
+    const auto cell = [&](const std::string& text) {
+        ImGui::TableSetColumnIndex(++column);
+        ImGui::TextWrapped("%s", text.c_str());
+        height = std::max(height, ImGui::GetItemRectSize().y);
+    };
+    cell(packages::origin(copy));
+    cell(commit_text(copy));
+    const bool fits = copy.formats == packages::Formats::Match && copy.incompatible.empty();
+    ImGui::PushStyleColor(ImGuiCol_Text, fits ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : ERROR_COLOUR);
+    cell(formats_text(copy));
+    ImGui::PopStyleColor();
+    cell(joined(copy.used_by));
+    ImGui::TableSetColumnIndex(0);
+    const std::string label = packages::checkout_label(copy.folder) + "###copy";
+    // manual: data, the copy's name, which selects its row
+    if (ImGui::Selectable(label.c_str(), panel.selected == row, ImGuiSelectableFlags_SpanAllColumns,
+                          ImVec2(0, height))) {
         panel.selected = row;
         panel.confirm.clear();
     }
-    ImGui::TableNextColumn();
-    ImGui::TextUnformatted(packages::checkout_label(copy.folder).c_str());
-    ImGui::TableNextColumn();
-    ImGui::TextUnformatted(commit_text(copy).c_str());
-    ImGui::TableNextColumn();
-    if (copy.formats == packages::Formats::Match && copy.incompatible.empty()) {
-        ImGui::TextUnformatted(formats_text(copy).c_str());
-    } else {
-        ImGui::PushStyleColor(ImGuiCol_Text, ERROR_COLOUR);
-        ImGui::TextWrapped("%s", formats_text(copy).c_str());
-        ImGui::PopStyleColor();
-    }
-    ImGui::TableNextColumn();
-    ImGui::TextUnformatted(joined(copy.used_by).c_str());
     ImGui::PopID();
 }
 
 void
 draw_table(Packages& panel) {
-    if (ImGui::BeginTable("##packages", COLUMNS, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {
-        ImGui::TableSetupColumn("Package");
-        ImGui::TableSetupColumn("Copy");
-        ImGui::TableSetupColumn("Commit");
+    if (ImGui::BeginTable("##packages", COLUMNS,
+                          ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchSame)) {
+        ImGui::TableSetupColumn("autana");
+        ImGui::TableSetupColumn("Comes from");
+        ImGui::TableSetupColumn("Commit", ImGuiTableColumnFlags_WidthStretch, COMMIT_SHARE);
         ImGui::TableSetupColumn("Formats");
         ImGui::TableSetupColumn("Used by");
         ImGui::TableHeadersRow();
@@ -95,17 +110,13 @@ draw_table(Packages& panel) {
     }
 }
 
-// Under the table, the selected `copy`: where it is, its changes and formats,
-// and Refresh, disabled while a job runs or a scene opens (`running`).
+// Under the selected `copy`'s folder and Use: its changes and formats, Refresh
+// disabled while a job runs or a scene opens (`running`), and Remove, which a
+// listing under way leaves usable.
 void
 draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
-    ImGui::SeparatorText(copy.package.c_str());
-    {
-        const FontScope mono(FontRole::Mono);
-        ImGui::TextUnformatted(copy.folder.empty() ? "bundled with Loupe" : utf8(copy.folder).c_str());
-        if (!copy.superproject.empty()) {
-            ImGui::TextUnformatted(std::format("a submodule of {}", utf8(copy.superproject)).c_str());
-        }
+    if (!copy.superproject.empty()) {
+        ImGui::TextWrapped("%s", std::format("A submodule of {}", utf8(copy.superproject)).c_str());
     }
     if (!copy.dirty.empty()) {
         ImGui::TextWrapped("Changes: %s", joined(copy.dirty).c_str());
@@ -122,12 +133,24 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
         panel.refresh = ImGui::Button((label + "###Refresh").c_str());
         ImGui::EndDisabled();
     }
+    if (copy.added) {
+        flow(button_width("Remove"));
+        ImGui::BeginDisabled(panel.refreshing || panel.opening || panel.preparing.running());
+        panel.remove = ImGui::Button("Remove");
+        ImGui::EndDisabled();
+        ImGui::SetItemTooltip("Takes the row out and forgets that you trusted it. The folder stays on disk.");
+    }
 }
 
-// Use for this project on `copy`, as use_offer() says; disabled while a
-// Refresh moves a checkout. A listing under way leaves it usable.
+// Where `copy` is, and Use for this project, as use_offer() says; disabled
+// while a Refresh moves a checkout. A listing under way leaves it usable.
 void
-draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
+draw_use(Packages& panel, const packages::Copy& copy, const std::optional<ProjectAutana>& project) {
+    ImGui::SeparatorText(packages::checkout_label(copy.folder).c_str());
+    if (!copy.folder.empty()) {
+        const FontScope mono(FontRole::Mono);
+        ImGui::TextWrapped("%s", utf8(copy.folder).c_str());
+    }
     const UseOffer offer = use_offer(copy, project);
     if (offer == UseOffer::InUse && copy.tree != packages::Tree::Untrusted
         && (copy.folder.empty()
@@ -138,11 +161,31 @@ draw_use(Packages& panel, const packages::Copy& copy, const std::optional<std::f
         panel.use = ImGui::Button("Use for this project");
         ImGui::EndDisabled();
     }
-    if (offers_bundled(copy, project)) {
-        flow(button_width("Use bundled for this project"));
-        ImGui::BeginDisabled(panel.refreshing || panel.opening);
-        panel.use_bundled = ImGui::Button("Use bundled for this project");
-        ImGui::EndDisabled();
+    if (project && same_folder(project->named, copy.folder)) {
+        ImGui::TextWrapped("The open project's loupe.project.toml names this folder. Loupe goes by your choice alone.");
+        panel.drop_line = ImGui::Button("Remove the line from the file");
+    }
+}
+
+// Add..., then its field, Browse... and Add.
+void
+draw_add(AddAutana& adding) {
+    if (!adding.shown) {
+        adding.shown = ImGui::Button("Add...");
+        return;
+    }
+    ImGui::SetNextItemWidth(-text_width("Folder ") - ImGui::GetStyle().ItemInnerSpacing.x);
+    const bool entered = ImGui::InputTextWithHint("Folder", "an autana on this disk", adding.address.data(),
+                                                  adding.address.size(), ImGuiInputTextFlags_EnterReturnsTrue);
+    adding.browse = ImGui::Button(titled(icon::OPEN, "Browse...").data());
+    flow(button_width("Add"));
+    adding.add = ImGui::Button("Add") || entered;
+    flow(button_width("Cancel"));
+    if (ImGui::Button("Cancel")) {
+        adding = {};
+    }
+    if (!adding.why.empty()) {
+        ImGui::TextWrapped("%s", adding.why.c_str());
     }
 }
 
@@ -195,7 +238,13 @@ std::optional<Listed>
 take_listing(Packages& panel) {
     std::optional<Listed> got = panel.job.take();
     if (got) {
+        const bool any = panel.selected && *panel.selected < panel.copies.size();
+        const std::filesystem::path folder = any ? panel.copies[*panel.selected].folder : std::filesystem::path{};
         panel.copies = std::move(got->copies);
+        const auto row = std::ranges::find(panel.copies, folder, &packages::Copy::folder);
+        panel.selected = any && row != panel.copies.end()
+                             ? std::optional(static_cast<size_t>(row - panel.copies.begin()))
+                             : std::nullopt;
     }
     return got;
 }
@@ -206,20 +255,12 @@ name(UseOffer offer) {
     return NAMES[static_cast<size_t>(offer)];
 }
 
-bool
-offers_bundled(const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
-    return use_offer(copy, project) == UseOffer::InUse && !copy.folder.empty();
-}
-
 UseOffer
-use_offer(const packages::Copy& copy, const std::optional<std::filesystem::path>& project) {
+use_offer(const packages::Copy& copy, const std::optional<ProjectAutana>& project) {
     if (!project) {
         return UseOffer::None;
     }
-    if (same_folder(packages::checkout(copy), *project)) {
-        return UseOffer::InUse;
-    }
-    return copy.folder.empty() ? UseOffer::None : UseOffer::Use;
+    return !project->asked && same_folder(packages::checkout(copy), project->tools) ? UseOffer::InUse : UseOffer::Use;
 }
 
 std::string
@@ -246,10 +287,13 @@ draw_status(Packages& panel) {
 }
 
 void
-draw_packages(Packages& panel, const std::optional<std::filesystem::path>& project) {
+draw_packages(Packages& panel, const std::optional<ProjectAutana>& project) {
     panel.refresh = false;
     panel.use = false;
-    panel.use_bundled = false;
+    panel.remove = false;
+    panel.drop_line = false;
+    panel.adding.browse = false;
+    panel.adding.add = false;
     panel.confirmed = false;
     panel.status.clear();
     if (!panel.confirm.empty() && !panel.opening && !panel.refreshing) {
@@ -263,15 +307,11 @@ draw_packages(Packages& panel, const std::optional<std::filesystem::path>& proje
             wait_notice(panel.refreshing ? "Refreshing checkout" : "Listing checkouts", panel.job.elapsed_s()));
     }
     draw_table(panel);
+    draw_add(panel.adding);
     if (panel.selected && *panel.selected < panel.copies.size()) {
         const auto& copy = panel.copies[*panel.selected];
-        if (!copy.folder.empty()) {
-            draw_use(panel, copy, project);
-        }
+        draw_use(panel, copy, project);
         draw_selected(panel, copy, running || panel.opening);
-        if (copy.folder.empty()) {
-            draw_use(panel, copy, project);
-        }
     }
     if (!panel.refreshing && !panel.refreshed.empty()) {
         ImGui::TextWrapped("%s", panel.refreshed.c_str());

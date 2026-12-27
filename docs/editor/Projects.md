@@ -56,9 +56,11 @@ Write a `loupe.project.toml` beside or above the assets; its keys are in
 name = "autana demos"
 # Folders holding the project's assets, relative to this file.
 roots = ["../autana/launcher/demo"]
-# The autana checkout whose tools build, bake and edit the project, relative to this file.
-autana = "../autana"
 ```
+
+Which autana builds, bakes and draws the project is not in the file: it is the
+bundled one until you choose another in
+[Packages](../reference/windows/Packages.md#which-autana-a-project-uses).
 
 Open it with **File > Open Project...**, the start panel's **Open Project...**,
 or on the command line.
@@ -90,7 +92,8 @@ So a file from the same folder opens the same project. Nothing is written beside
 the file. A file under the open project's roots opens in that project.
 
 **File > Save Project As...** writes `loupe.project.toml` in the folder picked,
-whatever name was typed, its roots rewritten relative to the new file.
+whatever name was typed, its roots rewritten relative to the new file;
+your choice of autana goes with it.
 **File > Close Project** goes back to the start panel.
 
 `--frame`, `--compare`, `-o` and `--video` render a scene file and open no

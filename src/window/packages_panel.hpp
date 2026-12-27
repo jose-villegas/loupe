@@ -1,11 +1,13 @@
 // The Packages panel (Window > Packages, Ctrl+Shift+P): a row per copy of a
-// package Loupe runs the tools of (packages/packages.hpp), with its commit,
-// how its pack formats stand against this Loupe's, whether its tree is clean,
-// the projects that use it; under it, the selected copy's details, its
-// Refresh, Use for this project and Use bundled for this project, as Unity's Package Manager. Refresh runs off the window's thread;
-// the panel says it is running and, after, what it did.
+// package Loupe runs the tools of (packages/packages.hpp), with where it comes
+// from, its branch and last commit, how its pack formats stand against this
+// Loupe's and the projects that use it; Add..., which takes a folder; and the
+// selected copy's details, Use for this project, Refresh and Remove. Refresh
+// runs off the window's thread; the panel says it is running and, after, what
+// it did.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -36,8 +38,29 @@ struct Prepared {
     RendererPtr renderer;
 };
 
+// How long an Add... field's text may be.
+inline constexpr size_t ADDRESS_SIZE = 1024;
+
+// Add...'s field while it shows, why its last try was refused, and what was
+// pressed this tick.
+struct AddAutana {
+    bool shown = false;
+    std::array<char, ADDRESS_SIZE> address = {};
+    std::string why;
+    bool browse = false, add = false;
+};
+
+// The open project's side of the panel.
+struct ProjectAutana {
+    std::filesystem::path tools; // the folder its tools run from
+    std::filesystem::path named; // the folder its file names; empty for none
+    bool asked = false;          // which one to use waits for the user's answer
+};
+
 struct Packages {
     bool open = false;
+    AddAutana adding;
+    std::filesystem::path select; // the folder whose row is selected once it is listed; empty for none
     std::vector<packages::Copy> copies;
     bool listed = false;       // the rows are listed, or being listed; false asks for a listing
     BackgroundJob<Listed> job; // a listing or a Refresh, off the window's thread
@@ -57,7 +80,8 @@ struct Packages {
     std::optional<size_t> selected; // the row the details show
     bool refresh = false;           // Refresh was pressed on the selected row this tick
     bool use = false;               // Use for this project was pressed on the selected row this tick
-    bool use_bundled = false;       // Use bundled for this project was pressed on the selected row this tick
+    bool remove = false;            // Remove was pressed on the selected row this tick
+    bool drop_line = false;         // Remove the line, from the project's file, was pressed this tick
 };
 
 // Runs `job` as the panel's listing, or as a Refresh with the listing after it
@@ -66,26 +90,20 @@ struct Packages {
 void start_listing(Packages& panel, std::function<Listed(std::stop_token)> work, bool refreshing);
 // Whether a listing is asked for and no job runs.
 bool listing_due(const Packages& panel);
-// The job's result once it has landed, its rows now the panel's; none while
-// it runs or with none running.
+// The job's result once it has landed, its rows now the panel's and the
+// folder selected before still selected; none while it runs or with none running.
 std::optional<Listed> take_listing(Packages& panel);
 
-// What a row offers the open project: nothing (the bundled copy, or no
-// project), Use for this project (another checkout), or that its tools run
-// from it already.
+// What a row offers the open project: nothing (no project), Use for this
+// project, or that its tools run from it already.
 enum class UseOffer : uint8_t { None, Use, InUse };
 // Its name for a recipe: empty, "use" or "in use".
 std::string_view name(UseOffer offer);
-// What `copy`'s row offers the open project, whose tools run from `project`
-// (none with no project open).
-UseOffer use_offer(const packages::Copy& copy, const std::optional<std::filesystem::path>& project);
-// Whether `copy`'s row offers Use bundled for this project: the row of the
-// checkout the open project's tools run from (`project`).
-bool offers_bundled(const packages::Copy& copy, const std::optional<std::filesystem::path>& project);
+// What `copy`'s row offers the open project (none with no project open).
+UseOffer use_offer(const packages::Copy& copy, const std::optional<ProjectAutana>& project);
 // The same build and Cancel control in Packages and a waiting viewport.
 std::string draw_renderer_wait(Packages& panel);
-// The panel's contents, inside its window; `project` the checkout the open
-// project's tools run from, none with no project open.
-void draw_packages(Packages& panel, const std::optional<std::filesystem::path>& project);
+// The panel's contents, inside its window; `project` none with no project open.
+void draw_packages(Packages& panel, const std::optional<ProjectAutana>& project);
 
 } // namespace loupe::window
