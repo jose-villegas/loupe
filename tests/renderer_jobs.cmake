@@ -37,6 +37,7 @@ endif()
 if(JOB STREQUAL lfs)
     # A Git LFS file in the checkout and one in its submodule, committed as
     # their pointer; then a filter whose program is not there, as without git-lfs.
+    # Each has a stash and the setting that puts it in git status, as a header line.
     set(nested "${root}/third_party/upstream/small3dlib")
     set(ENV{GIT_CONFIG_NOSYSTEM} 1)
     set(ENV{GIT_CONFIG_GLOBAL} "${OUT}/no-settings")
@@ -48,6 +49,9 @@ if(JOB STREQUAL lfs)
         file(SHA256 "${folder}/launcher/asset.bin" digest)
         file(WRITE "${OUT}/pointer" "version https://git-lfs.github.com/spec/v1\noid sha256:${digest}\nsize 3\n")
         repo("${folder}" ${stand_in})
+        execute_process(COMMAND "${GIT}" -C "${folder}" update-ref --create-reflog -m stash refs/stash HEAD
+                        COMMAND_ERROR_IS_FATAL ANY)
+        execute_process(COMMAND "${GIT}" -C "${folder}" config status.showStash true COMMAND_ERROR_IS_FATAL ANY)
         foreach(setting IN ITEMS "process;no-git-lfs filter-process" "clean;no-git-lfs clean" "smudge;no-git-lfs smudge" "required;true")
             list(GET setting 0 key)
             list(GET setting 1 value)

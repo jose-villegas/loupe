@@ -121,6 +121,10 @@ changed_files(const fs::path& repo, const std::vector<std::string>& options, con
         const size_t end = std::min(lines->find('\0', start), lines->size());
         const std::string_view line = std::string_view(*lines).substr(start, end - start);
         start = end + 1;
+        // A header, which the person's Git settings can add: `# stash 1`.
+        if (line.starts_with('#')) {
+            continue;
+        }
         const std::string_view path = path_of(line);
         if (path.empty()) {
             *why = "cannot read git status for " + utf8(repo);
