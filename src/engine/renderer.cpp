@@ -43,6 +43,18 @@ thread_local RendererPtr active;
 std::mutex images_lock;
 std::map<const render_library_t*, size_t> images;
 
+#if defined(__SANITIZE_ADDRESS__)
+// autana's shutdown keeps its table of entities, 8 KB that only the module's
+// own globals reach: unloaded, it reads as Loupe's leak. One that ran stays.
+void
+keep_loaded(const render_library_t* table) {
+    Dl_info module;
+    if (dladdr(table, &module) != 0) {
+        (void)dlopen(module.dli_fname, RTLD_NOW | RTLD_NOLOAD | RTLD_NODELETE);
+    }
+}
+#endif
+
 } // namespace
 
 Renderer::~Renderer() {
@@ -173,6 +185,11 @@ begin_run(const RendererPtr& renderer, std::string* why) {
         return false;
     }
     active = renderer ? renderer : bundled_renderer(why);
+#if defined(__SANITIZE_ADDRESS__)
+    if (active) {
+        keep_loaded(active->table);
+    }
+#endif
     return active != nullptr;
 }
 
