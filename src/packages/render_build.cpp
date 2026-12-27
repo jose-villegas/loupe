@@ -7,6 +7,7 @@
 #include <system_error>
 
 #include "log/log.hpp"
+#include "packages/changes.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
@@ -48,20 +49,16 @@ struct Revision {
     std::stop_token stop;
 
     std::string read(const fs::path& root, bool nested = false) const;
-    std::string fingerprint(const fs::path& root, const std::string& changes) const;
+    std::string fingerprint(const fs::path& root, const std::vector<Change>& changes) const;
 };
 
 // Status alone cannot distinguish successive edits of the same file.
 std::string
-Revision::fingerprint(const fs::path& root, const std::string& changes) const {
-    std::string inputs = changes;
-    for (size_t start = 0; start < changes.size();) {
-        const auto end = changes.find('\0', start);
-        if (end == std::string::npos || end <= start + 3) {
-            *why = "cannot read git status for " + utf8(root);
-            return {};
-        }
-        const auto file = root / from_utf8(changes.substr(start + 3, end - start - 3));
+Revision::fingerprint(const fs::path& root, const std::vector<Change>& changes) const {
+    std::string inputs;
+    for (const auto& change : changes) {
+        inputs += change.state + ' ' + change.path + '\0';
+        const auto file = root / from_utf8(change.path);
         std::error_code error;
         if (fs::exists(file, error)) {
             const auto digest = fs::is_directory(file, error) ? read(file, true) : update::sha256_file(file, stop);
@@ -74,7 +71,6 @@ Revision::fingerprint(const fs::path& root, const std::string& changes) const {
             *why = error.message();
             return {};
         }
-        start = end + 1;
     }
     return path_tag(inputs);
 }
@@ -91,12 +87,8 @@ Revision::read(const fs::path& root, bool nested) const {
         *why = path_programs("gcc").empty() ? COMPILER : "cannot identify the autana revision: " + *why;
         return {};
     }
-    std::vector<std::string> args{"status", "--porcelain=v1", "--no-renames", "--ignore-submodules=none",
-                                  "-z",     "-uall"};
-    if (!nested) {
-        args.insert(args.end(), {"--", "launcher", "third_party"});
-    }
-    const auto changes = git_in(root, args, log, why, stop);
+    const auto paths = nested ? std::vector<std::string>{} : std::vector<std::string>{"launcher", "third_party"};
+    const auto changes = changed_files(root, {"--ignore-submodules=none", "-uall"}, paths, log, why, stop);
     if (!changes) {
         return {};
     }

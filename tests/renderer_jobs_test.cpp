@@ -1,4 +1,5 @@
-// Selection, nested repositories, failed publication and cancelling CMake.
+// Selection, nested repositories, Git LFS files without git-lfs, failed
+// publication and cancelling CMake.
 #include "packages/packages.hpp"
 #include "packages/render_build.hpp"
 #include "paths.hpp"
@@ -35,6 +36,50 @@ cancel(const fs::path& out) {
     return prompt && !fs::exists(out / "survived");
 }
 
+// Without git-lfs: a Git LFS file Git has to read again is unchanged while its
+// bytes are its pointer's, and changed when they are not, in the checkout and
+// in its submodule; and Refresh, which cannot do without, moves nothing.
+bool
+lfs(const loupe::packages::RendererTrust& trust, const fs::path& root, const fs::path& out) {
+    using loupe::packages::Tree;
+    const auto row = [&] { return loupe::packages::list(trust, {{.project = "test", .checkout = root}}, out).back(); };
+    const auto cache = out / "renderers" / loupe::folder_tag(root);
+    std::string why;
+    // Whether the row says `tree` and the renderer is kept as one `builds`th build.
+    const auto told = [&](const char* what, Tree tree, std::ptrdiff_t builds) {
+        const bool built = loupe::packages::prepare_renderer(trust, root, out, &why, {}) != nullptr;
+        const auto kept = built ? std::distance(fs::directory_iterator(cache), fs::directory_iterator{}) : 0;
+        const auto said = loupe::packages::name(row().tree);
+        const bool ok = said == loupe::packages::name(tree) && kept == builds;
+        std::fprintf(stderr, "%s %s: %.*s, %d kept %s\n", ok ? "ok" : "FAILED", what, static_cast<int>(said.size()),
+                     said.data(), static_cast<int>(kept), why.c_str());
+        return ok;
+    };
+    const fs::path files[] = {root / "launcher/asset.bin", root / "third_party/upstream/small3dlib/launcher/asset.bin"};
+    const auto write = [](const fs::path& file, const char* text) {
+        std::ofstream(file) << text;
+        fs::last_write_time(file, fs::last_write_time(file) + 1h);
+    };
+    for (const auto& file : files) {
+        write(file, "one");
+    }
+    bool ok = told("read again, the same", Tree::Clean, 1);
+    std::string said;
+    ok &= !loupe::packages::refresh(trust, row(), out, &said) && said.find("git-lfs on PATH") != std::string::npos;
+    std::fprintf(stderr, "Refresh: %s\n", said.c_str());
+    for (const auto& file : files) {
+        write(file, "two");
+        ok &= told("same size, other bytes", Tree::Dirty, 2);
+        write(file, "one");
+        ok &= told("put back", Tree::Clean, 2);
+    }
+#if !defined(_WIN32)
+    fs::permissions(files[0], fs::perms::owner_exec, fs::perm_options::add);
+    ok &= row().tree == Tree::Dirty;
+#endif
+    return ok;
+}
+
 bool
 exercise(std::string_view job, const fs::path& out) {
     const auto root = out / "checkout";
@@ -51,6 +96,9 @@ exercise(std::string_view job, const fs::path& out) {
     }
     if (job == "cancel") {
         return cancel(out);
+    }
+    if (job == "lfs") {
+        return lfs(trust, root, out);
     }
     const auto load = [&] { return loupe::packages::prepare_renderer(trust, root, out, &why, {}); };
     auto first = load();

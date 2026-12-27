@@ -42,7 +42,7 @@ add_test(NAME renderer_checkout COMMAND renderer_test "${AUTANA_DIR}" "${sponza}
 on_packs(renderer_checkout)
 add_executable(renderer_jobs_test renderer_jobs_test.cpp)
 target_link_libraries(renderer_jobs_test PRIVATE loupe_core)
-foreach(job untrusted nested submodule cancel broken)
+foreach(job untrusted nested submodule lfs cancel broken)
     add_test(NAME renderer_${job} COMMAND "${CMAKE_COMMAND}" "-DJOB=${job}"
              "-DTEST=$<TARGET_FILE:renderer_jobs_test>" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/renderer-${job}"
              "-DGIT=${GIT_EXECUTABLE}" "-DPYTHON=${Python3_EXECUTABLE}" "-DAUTANA=${AUTANA_DIR}"

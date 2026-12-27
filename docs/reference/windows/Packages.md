@@ -49,7 +49,7 @@ autana even when the version numbers match.
 ```mermaid
 flowchart LR
     R[Refresh] --> X[the open scene closes,<br/>if it builds from it]
-    X --> C{changes, no branch,<br/>no upstream?}
+    X --> C{changes, no git-lfs,<br/>no branch, no upstream?}
     C -- yes --> N[refused: says which] --> O
     C -- no --> F[fetch] --> D{diverged?}
     D -- yes --> N
@@ -60,7 +60,9 @@ A checkout that is a submodule moves the repository holding it: its button
 says **Refresh (moves FOLDER)**, and the refusals hold for both. Refresh asks
 you to trust that folder separately because Git can run its hooks. A scene
 opened while Refresh runs is refused until it ends, and while a scene's pack
-builds, Refresh and Use for this project wait for it. The bundled autana moves
+builds, Refresh and Use for this project wait for it. autana keeps its large
+files in Git LFS, so Refresh also needs `git-lfs` on `PATH` and moves nothing
+without it; building a checkout's renderer does not. The bundled autana moves
 with Loupe, from [About](About.md): each Loupe carries its own as
 `packages/autana-<commit>.tar.gz` and unpacks it on first use into
 `%LOCALAPPDATA%\Loupe\packages\autana@<commit>` (`$XDG_DATA_HOME/loupe/packages`,
