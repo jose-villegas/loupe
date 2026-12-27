@@ -151,7 +151,10 @@ bundled_folder() {
 
 bool
 is_bundled(const fs::path& folder) {
-    return folder.lexically_normal() == bundled_folder().lexically_normal() || same_folder(folder, bundled_folder());
+    // Asked on every tick of paths that may be on a dead network: `folder` itself is not looked up.
+    static const std::string REAL = folder_tag(real_path(bundled_folder()));
+    const std::string tag = folder_tag(folder);
+    return tag == folder_tag(bundled_folder()) || tag == REAL;
 }
 
 fs::path

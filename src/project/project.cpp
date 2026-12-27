@@ -270,7 +270,7 @@ read_project(const fs::path& file, std::string* why) {
             return std::nullopt;
         }
     }
-    Project project{.file = absolute, .name = {}, .roots = {}, .autana = {}, .autana_version = {}};
+    Project project{.file = absolute, .name = {}, .roots = {}, .autana = {}};
     const std::optional<std::string> name = (*table)[NAME_KEY].value<std::string>();
     if (!name || name->empty()) {
         *why = std::format("{}: {} must be a string, the project's name", utf8(absolute), NAME_KEY);
@@ -288,9 +288,8 @@ read_project(const fs::path& file, std::string* why) {
             *why = std::format("{}: {} must be a string, the version it needs", utf8(absolute), AUTANA_KEY);
             return std::nullopt;
         }
-        if (autana->find_first_not_of("0123456789.") == std::string::npos && autana->front() != '.') {
-            project.autana_version = *autana;
-        } else {
+        // "0.1" is reserved for the version a project needs, and is no folder.
+        if (autana->find_first_not_of("0123456789.") != std::string::npos || autana->front() == '.') {
             project.autana = resolved(absolute.parent_path(), from_utf8(*autana));
         }
     }
@@ -305,10 +304,7 @@ write_project(const Project& project, const fs::path& file, std::string* why) {
     for (const fs::path& root : project.roots) {
         roots.push_back(written_path(root, base));
     }
-    toml::table table{{NAME_KEY, project.name}, {ROOTS_KEY, std::move(roots)}};
-    if (!project.autana_version.empty()) {
-        table.insert(AUTANA_KEY, project.autana_version);
-    }
+    const toml::table table{{NAME_KEY, project.name}, {ROOTS_KEY, std::move(roots)}};
     std::ostringstream text;
     text << table;
     std::vector<std::string> lines;
@@ -335,16 +331,18 @@ drop_autana(const fs::path& file, std::string* why) {
     }
     const auto first = found->first.source().begin.line;
     const auto last = std::max(first, found->second.source().end.line);
-    const bool crlf = read_text(file).find("\r\n") != std::string::npos;
-    std::vector<std::string> kept;
+    const std::string text = read_text(file);
+    std::string kept;
     toml::source_index number = 0;
-    for (std::string& line : read_lines(file)) {
+    for (size_t at = 0; at < text.size();) {
+        const size_t end = std::min(text.find('\n', at), text.size() - 1) + 1;
         ++number;
         if (number < first || number > last) {
-            kept.push_back(std::move(line) + (crlf ? "\r" : ""));
+            kept += text.substr(at, end - at);
         }
+        at = end;
     }
-    if (!write_lines(file, kept)) {
+    if (!write_text(file, kept)) {
         *why = std::format("cannot write {}", utf8(file));
         return false;
     }
@@ -355,7 +353,7 @@ Project
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the settings folder, then the file opened.
 untitled(const fs::path& config, const fs::path& opened) {
     const fs::path folder = fs::absolute(opened).lexically_normal().parent_path();
-    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = {}, .autana_version = {}};
+    Project project{.file = {}, .name = utf8(folder.filename()), .roots = {folder}, .autana = {}};
     if (config.empty()) {
         return project;
     }

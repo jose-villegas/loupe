@@ -13,6 +13,10 @@ extern "C" {
 #include <system_error>
 #include <thread>
 
+#if defined(_WIN32)
+#include <windows.h>
+#endif
+
 namespace fs = std::filesystem;
 
 namespace loupe {
@@ -22,6 +26,33 @@ namespace {
 // How long rename_retried tries; Node's graceful-fs retries such renames too.
 constexpr auto RENAME_RETRY_FOR = std::chrono::seconds(1);
 constexpr auto RENAME_RETRY_EVERY = std::chrono::milliseconds(10);
+constexpr size_t HEADER_BYTES = size_t{1} << 20;
+
+#if defined(_WIN32)
+// `path`, which is there, as Windows names it once its links are followed;
+// empty when it cannot say. libstdc++'s canonical() follows no link there.
+fs::path
+final_path(const fs::path& path) {
+    const HANDLE file = CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                    OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (file == INVALID_HANDLE_VALUE) { // NOLINT(performance-no-int-to-ptr): the Windows header's own cast
+        return {};
+    }
+    std::wstring name(GetFinalPathNameByHandleW(file, nullptr, 0, 0), L'\0');
+    const DWORD length = GetFinalPathNameByHandleW(file, name.data(), static_cast<DWORD>(name.size()), 0);
+    CloseHandle(file);
+    if (length == 0 || length >= name.size()) {
+        return {};
+    }
+    name.resize(length);
+    constexpr std::wstring_view SHARE = L"\\\\?\\UNC\\";
+    constexpr std::wstring_view LOCAL = L"\\\\?\\";
+    if (name.starts_with(SHARE)) {
+        return L"\\\\" + name.substr(SHARE.size());
+    }
+    return name.starts_with(LOCAL) ? name.substr(LOCAL.size()) : name;
+}
+#endif
 
 } // namespace
 
@@ -55,10 +86,57 @@ folder_tag(const fs::path& folder) {
 #endif
 }
 
+std::string
+shown(std::string_view text) {
+    std::string plain;
+    for (const char c : text) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (std::iscntrl(byte) != 0 && byte < 0x80) {
+            plain += std::format("\\x{:02x}", byte);
+        } else {
+            plain += c;
+        }
+    }
+    return plain;
+}
+
+std::string
+shown(const fs::path& path) {
+    return shown(std::string_view(utf8(path)));
+}
+
+fs::path
+real_path(const fs::path& path) {
+    if (path.empty()) {
+        return {};
+    }
+    std::error_code error;
+    const fs::path whole = fs::absolute(path, error).lexically_normal();
+#if defined(_WIN32)
+    fs::path rest;
+    for (fs::path at = whole; !at.empty(); at = at.parent_path()) {
+        if (const fs::path there = final_path(at); !there.empty()) {
+            return rest.empty() ? there : there / rest;
+        }
+        if (at == at.parent_path()) {
+            break;
+        }
+        // A path that ends in its separator has no name there.
+        if (at.has_filename()) {
+            rest = rest.empty() ? at.filename() : at.filename() / rest;
+        }
+    }
+    const fs::path& found = whole;
+#else
+    const fs::path resolved = fs::weakly_canonical(whole, error);
+    const fs::path& found = error ? whole : resolved;
+#endif
+    return found.has_filename() ? found : found.parent_path();
+}
+
 bool
 same_folder(const fs::path& a, const fs::path& b) {
-    std::error_code error;
-    return !a.empty() && !b.empty() && fs::weakly_canonical(a, error) == fs::weakly_canonical(b, error);
+    return !a.empty() && !b.empty() && real_path(a) == real_path(b);
 }
 
 std::string
@@ -80,10 +158,11 @@ read_text(const std::filesystem::path& file) {
     return text.str();
 }
 
+namespace {
+
 std::vector<std::string>
-read_lines(const std::filesystem::path& file) {
+lines_of(std::istream& in) {
     std::vector<std::string> lines;
-    std::ifstream in(file, std::ios::binary);
     std::string line;
     while (std::getline(in, line)) {
         if (line.ends_with('\r')) {
@@ -92,6 +171,28 @@ read_lines(const std::filesystem::path& file) {
         lines.push_back(line);
     }
     return lines;
+}
+
+} // namespace
+
+std::vector<std::string>
+read_lines(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return lines_of(in);
+}
+
+std::vector<std::string>
+header_lines(const fs::path& file) {
+    std::error_code error;
+    if (!fs::is_regular_file(file, error)) {
+        return {};
+    }
+    std::ifstream in(file, std::ios::binary);
+    std::string text(HEADER_BYTES, '\0');
+    in.read(text.data(), static_cast<std::streamsize>(text.size()));
+    text.resize(static_cast<size_t>(in.gcount()));
+    std::istringstream start(text);
+    return lines_of(start);
 }
 
 bool
@@ -106,20 +207,31 @@ rename_retried(const fs::path& from, const fs::path& to, std::error_code& error)
 }
 
 bool
-write_lines(const std::filesystem::path& file, const std::vector<std::string>& lines) {
+write_text(const fs::path& file, std::string_view text) {
     std::error_code error;
     fs::create_directories(file.parent_path(), error);
     const fs::path temp = fs::path(file) += ".tmp";
-    {
-        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-        for (const std::string& line : lines) {
-            out << line << '\n';
-        }
-        if (!out.good()) {
-            return false;
-        }
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        return false;
     }
-    return rename_retried(temp, file, error);
+    out << text;
+    // Closing writes what is buffered: only then is a full disk known.
+    out.close();
+    if (!out || !rename_retried(temp, file, error)) {
+        fs::remove(temp, error);
+        return false;
+    }
+    return true;
+}
+
+bool
+write_lines(const fs::path& file, const std::vector<std::string>& lines) {
+    std::string text;
+    for (const std::string& line : lines) {
+        text += line + '\n';
+    }
+    return write_text(file, text);
 }
 
 } // namespace loupe

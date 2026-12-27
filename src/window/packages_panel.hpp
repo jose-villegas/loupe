@@ -36,6 +36,7 @@ struct Prepared {
     std::filesystem::path folder;
     std::string why;
     RendererPtr renderer;
+    bool drop_line = false; // once in use, its line leaves the project's file
 };
 
 // How long an Add... field's text may be.
@@ -47,14 +48,16 @@ struct AddAutana {
     bool shown = false;
     std::array<char, ADDRESS_SIZE> address = {};
     std::string why;
+    bool looking = false; // Add was pressed, and the folder is being looked at
     bool browse = false, add = false;
 };
 
-// The open project's side of the panel.
+// The open project's side of the panel. Its folders are as the rows have them,
+// links followed, so the panel compares names and reads no disk.
 struct ProjectAutana {
-    std::filesystem::path tools; // the folder its tools run from
+    std::filesystem::path tools; // the folder its tools run from; empty for the bundled autana
     std::filesystem::path named; // the folder its file names; empty for none
-    bool asked = false;          // which one to use waits for the user's answer
+    bool asked = false;          // which one to use waits for the user's answer, or a look at it
 };
 
 struct Packages {
@@ -103,6 +106,9 @@ std::string_view name(UseOffer offer);
 UseOffer use_offer(const packages::Copy& copy, const std::optional<ProjectAutana>& project);
 // The same build and Cancel control in Packages and a waiting viewport.
 std::string draw_renderer_wait(Packages& panel);
+// The window's width and height when it first opens, its panels drawn at
+// `scale`: its rows, Add...'s field and the selected row's details, inside `room`.
+std::array<float, 2> first_size(float scale, const std::array<float, 2>& room);
 // The panel's contents, inside its window; `project` none with no project open.
 void draw_packages(Packages& panel, const std::optional<ProjectAutana>& project);
 

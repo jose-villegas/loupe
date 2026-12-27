@@ -143,6 +143,9 @@ exercise(std::string_view job, const fs::path& out) {
         std::fprintf(stderr, "%s\n", why.c_str());
         return false;
     }
+    if (job == "letters") {
+        return true;
+    }
     std::ofstream(root / "third_party/upstream/small3dlib/file") << "two";
     const auto second = load();
     const auto cache = out / "renderers" / loupe::folder_tag(root);

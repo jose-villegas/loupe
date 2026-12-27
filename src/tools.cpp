@@ -264,7 +264,7 @@ format_versions(const fs::path& tools) {
         if (it->path().extension() != ".h") {
             continue;
         }
-        for (const std::string& line : read_lines(it->path())) {
+        for (const std::string& line : header_lines(it->path())) {
             std::smatch match;
             if (line.starts_with("#define") && std::regex_search(line, match, DEFINE)
                 && !match[1].str().ends_with("_AT_VERSION") && match[1] != "ASSET_DIRECTORY_HEADER_VERSION") {

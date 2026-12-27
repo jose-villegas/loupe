@@ -12,7 +12,8 @@ namespace loupe::packages {
 
 class Autanas {
   public:
-    // What `config`, the settings folder, keeps; nothing when it is empty.
+    // What `config`, the settings folder, keeps. A file there that does not
+    // read is moved aside, said in the log, and counts as none.
     explicit Autanas(std::filesystem::path config);
 
     const std::vector<std::filesystem::path>&
@@ -24,7 +25,9 @@ class Autanas {
     // bundled one, none while the user has not chosen.
     std::optional<std::filesystem::path> choice(const std::filesystem::path& project) const;
 
-    // Each changes what is kept, and is false with `why` set when that cannot be written.
+    // Each takes up what another window wrote, changes it, and writes it. False
+    // with `why` set when that cannot be done, everything then as it was. A
+    // folder is given as real_path() has it.
     bool add(const std::filesystem::path& folder, std::string* why);
     // Takes `folder` off the list, and its projects back to the bundled autana. The folder stays.
     bool remove(const std::filesystem::path& folder, std::string* why);
@@ -41,16 +44,18 @@ class Autanas {
         std::vector<Choice> choices;
     };
 
-    Kept read() const;
-    bool write(std::string* why) const;
+    // None, with `why` set, for a file that is there and can neither be read nor moved aside.
+    std::optional<Kept> read(std::string* why) const;
+    // Writes `kept`, then holds it.
+    bool keep(Kept kept, std::string* why);
 
     std::filesystem::path config_;
     Kept kept_;
 };
 
 // The folder an Add... field's `text` names, spaces and quotes around it
-// dropped; none, with `why` saying in one sentence what is missing, for one
-// that is no folder of this disk or holds no autana.
+// dropped, as real_path() has it; none, with `why` saying in one sentence what
+// is missing, for one that is no folder of this disk or holds no autana.
 std::optional<std::filesystem::path> autana_at(std::string_view text, std::string* why);
 
 } // namespace loupe::packages

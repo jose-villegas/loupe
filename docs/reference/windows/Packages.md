@@ -9,7 +9,7 @@ to bring one up to date. **Window > Packages** or Ctrl+Shift+P shows and hides i
 |---|---|
 | autana | `bundled`, the autana this Loupe is built against, or a folder's name |
 | Comes from | `bundled with Loupe`, `added by you`, or `named by project X`, whose `loupe.project.toml` names the folder; both when both |
-| Commit | the last commit, its date, its branch with `clean` or `changes`, and its subject; `not-git` outside a clone; `Needs trust` until you trust the folder, as Loupe runs no git there before. The bundled autana has its commit alone |
+| Commit | the last commit, its date, its branch with `clean` or `changes`, and its subject; `not-git` outside a clone; `Needs trust` until you trust the folder, as Loupe runs no git there before; empty for one it cannot use. The bundled autana has its commit alone |
 | Formats | `match`, differences from what the loaded renderer reads, or why this Loupe cannot use it |
 | Used by | the open and recent projects that run this copy |
 
@@ -39,7 +39,8 @@ A project's file may name a folder, as older versions of Loupe wrote it. Loupe
 does not follow it by itself: the [Viewport](Viewport.md) says which folder the
 file names and what trusting it means, and asks. It asks the same about a
 folder you chose and have not trusted. Until you answer, no scene opens and
-nothing in the folder runs.
+nothing in the folder runs. A link or junction is trusted for the folder it
+leads to, which the question names; led elsewhere later, it asks again.
 
 | Answer | Does |
 |---|---|
@@ -50,8 +51,9 @@ nothing in the folder runs.
 ## Prepare a renderer
 
 The bundled renderer needs no compiler. To use a development checkout, put
-Git, GCC and G++ (MinGW-w64 on Windows), CMake and Ninja on `PATH`. Only
-trust folders whose code you would run yourself.
+Git, GCC and G++ (MinGW-w64 on Windows), CMake and Ninja on `PATH`. On
+Windows a checkout whose path has letters outside ASCII needs CMake 4.2 or
+newer. Only trust folders whose code you would run yourself.
 
 **Use for this project** asks for your trust first where a folder needs it, then
 prepares the renderer. Packages shows a moving bar during configuration, which then fills with the build steps Ninja reports. A waiting scene

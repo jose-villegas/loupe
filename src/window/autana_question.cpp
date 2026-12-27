@@ -12,10 +12,14 @@ namespace loupe::window {
 
 std::string
 question_text(const AutanaQuestion& question) {
-    std::string text = std::format("{}\n{}\n\n",
+    std::string text = std::format("{}\n{}\n",
                                    question.named ? "This project's file names an autana to draw its scenes with:"
                                                   : "You chose this autana for the project:",
-                                   utf8(question.folder));
+                                   shown(question.folder));
+    if (folder_tag(question.spelled) != folder_tag(question.folder)) {
+        text += std::format("written as {}, which leads there\n", shown(question.spelled));
+    }
+    text += "\n";
     if (!question.unfit.empty()) {
         return text + question.unfit + ".";
     }

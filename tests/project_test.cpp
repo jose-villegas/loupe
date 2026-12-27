@@ -104,12 +104,13 @@ parsing(const fs::path& out) {
     ok &= check(loupe::project::drop_autana(file, &why)
                     && loupe::test::read_file(file) == "# mine\r\nname = \"demo\"\r\nroots = [\"assets\"]\r\n",
                 "dropping its autana takes that line alone: " + why);
+    const std::string mixed = "name = \"demo\"\r\nautana = \"../checkout\"\nroots = [\"assets\"]\n# last, no line end";
+    loupe::test::write_file(file, mixed);
+    ok &= check(loupe::project::drop_autana(file, &why)
+                    && loupe::test::read_file(file) == "name = \"demo\"\r\nroots = [\"assets\"]\n# last, no line end",
+                "each other line keeps the end it had: " + why);
     const auto versioned = read(file, "name = \"demo\"\nroots = [\"assets\"]\nautana = \"0.1\"\n", &why);
-    ok &= check(versioned && versioned->autana.empty() && versioned->autana_version == "0.1",
-                "a version is no folder: " + why);
-    ok &= check(versioned && loupe::project::write_project(*versioned, file, &why)
-                    && loupe::test::read_file(file).find("autana = '0.1'") != std::string::npos,
-                "and is written back: " + loupe::test::read_file(file));
+    ok &= check(versioned && versioned->autana.empty(), "a version is no folder: " + why);
     const std::optional<loupe::project::Project> pinned = read(file, "name = \"demo\"\nroots = [\"assets\"]\n", &why);
     ok &= check(pinned && pinned->autana.empty(), "without autana, the pinned checkout");
 
@@ -165,11 +166,8 @@ scanning(const fs::path& out) {
     put(outside / "run.framerec", "");
     put(assets / ".git" / "HEAD", "");
     put(assets / "b" / ".hidden.apak", "");
-    const loupe::project::Project project = {.file = out / "scan" / "loupe.project.toml",
-                                             .name = "scan",
-                                             .roots = {assets, outside},
-                                             .autana = {},
-                                             .autana_version = {}};
+    const loupe::project::Project project = {
+        .file = out / "scan" / "loupe.project.toml", .name = "scan", .roots = {assets, outside}, .autana = {}};
 
     const std::vector<loupe::project::Asset> assets_found = loupe::project::scan(project);
     std::vector<fs::path> paths;

@@ -56,7 +56,6 @@ struct Project {
     // The autana folder an older Loupe wrote into its file, or a person did;
     // empty for none. Loupe offers it and never writes one.
     std::filesystem::path autana;
-    std::string autana_version; // the version its file names instead, kept as it is; empty for none
 };
 
 // The project `file` names, its keys `name` and `roots`, and `autana` when
@@ -69,7 +68,7 @@ std::optional<Project> read_project(const std::filesystem::path& file, std::stri
 // written. `project.file` is not changed. The autana folder it was read with is left out.
 bool write_project(const Project& project, const std::filesystem::path& file, std::string* why);
 // Takes the `autana` line out of the project file `file`, every other line as
-// it was; false, with `why` set, when it cannot be read or written.
+// it was, its end too; false, with `why` set, when it cannot be read or written.
 bool drop_autana(const std::filesystem::path& file, std::string* why);
 // The untitled project around `opened`, a file opened alone: named after its
 // folder, its root. Kept as <config>/projects/<id>/loupe.project.toml, the

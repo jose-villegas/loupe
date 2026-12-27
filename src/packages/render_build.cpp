@@ -128,10 +128,13 @@ compile(const fs::path& root, const fs::path& into, std::string* why, const std:
     }
     log::info("Building the renderer for " + utf8(root));
     const auto tool = utf8(cmake.front());
+    // Objects named by a hash, not by the checkout's path: MinGW's linker opens
+    // no file with a letter outside ASCII in its name. CMake 4.2 brought it.
+    const std::string short_names = "-DCMAKE_INTERMEDIATE_DIR_STRATEGY=SHORT";
     const auto log = into / "renderer.log";
     if (stop.stop_requested()
         || !run_logged({tool, "-G", "Ninja", "-S", utf8(root / SOURCE), "-B", utf8(into), "-DCMAKE_BUILD_TYPE=Release",
-                        "-DCMAKE_C_COMPILER=" + utf8(gcc.front()), "-DCMAKE_CXX_COMPILER=g++"},
+                        "-DCMAKE_C_COMPILER=" + utf8(gcc.front()), "-DCMAKE_CXX_COMPILER=g++", short_names},
                        log, stop)
         || stop.stop_requested()
         || !run_logged({tool, "--build", utf8(into), "--target", TARGET, "--parallel", "6"}, log, stop, nullptr,
@@ -194,22 +197,25 @@ RendererTrust::contains(const fs::path& checkout) const {
         return true;
     }
     std::error_code error;
-    const auto path = fs::canonical(checkout, error);
-    if (error || config.empty()) {
+    if (config.empty() || !fs::is_directory(checkout, error)) {
         return false;
     }
     const auto paths = read_lines(config / TRUSTED_FILE);
-    return std::ranges::find(paths, path, from_utf8) != paths.end();
+    return std::ranges::any_of(paths, [tag = folder_tag(real_path(checkout))](const std::string& path) {
+        return folder_tag(from_utf8(path)) == tag;
+    });
 }
 
 bool
 RendererTrust::add(const fs::path& checkout) const {
     std::error_code error;
-    const auto path = utf8(fs::canonical(checkout, error));
-    if (error || config.empty() || path.find_first_of("\r\n") != std::string::npos) {
+    const auto path = utf8(real_path(checkout));
+    if (config.empty() || !fs::is_directory(checkout, error) || path.find_first_of("\r\n") != std::string::npos) {
         return false;
     }
-    fs::create_directories(config, error);
+    if (contains(checkout)) {
+        return true;
+    }
     auto paths = read_lines(config / TRUSTED_FILE);
     paths.push_back(path);
     return write_lines(config / TRUSTED_FILE, paths);
@@ -218,8 +224,9 @@ RendererTrust::add(const fs::path& checkout) const {
 bool
 RendererTrust::remove(const fs::path& checkout) const {
     auto paths = read_lines(config / TRUSTED_FILE);
-    const auto gone =
-        std::erase_if(paths, [&](const std::string& path) { return same_folder(from_utf8(path), checkout); });
+    const auto gone = std::erase_if(paths, [tag = folder_tag(real_path(checkout))](const std::string& path) {
+        return folder_tag(from_utf8(path)) == tag;
+    });
     return gone == 0 || write_lines(config / TRUSTED_FILE, paths);
 }
 
@@ -230,7 +237,7 @@ renderer_error(const fs::path& checkout) {
     if (!fs::is_directory(checkout, error)) {
         return "There is no such folder on this disk";
     }
-    for (const auto& line : read_lines(checkout / SOURCE / "render_library.h")) {
+    for (const auto& line : header_lines(checkout / SOURCE / "render_library.h")) {
         if (line.starts_with(DEFINE)) {
             unsigned number = 0;
             const auto parsed = std::from_chars(line.data() + DEFINE.size(), line.data() + line.size(), number);

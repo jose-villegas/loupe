@@ -197,6 +197,7 @@ add_library(loupe_window OBJECT
     src/window/compare_view.cpp
     src/window/progressive.cpp
     src/window/observer.cpp
+    src/window/autana_choice.cpp
     src/window/autana_question.cpp
     src/window/packages_panel.cpp
     src/window/panels.cpp

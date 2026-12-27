@@ -93,8 +93,7 @@ write_copy(const fs::path& into, std::string* why, const std::stop_token& stop) 
         *why = "cannot copy the demos to " + utf8(into) + ": " + error.message();
         return false;
     }
-    const Project project{
-        .file = {}, .name = std::string(DEMOS_NAME), .roots = {into / DEMOS}, .autana = {}, .autana_version = {}};
+    const Project project{.file = {}, .name = std::string(DEMOS_NAME), .roots = {into / DEMOS}, .autana = {}};
     if (!write_lines(into / LOCK, {LOCK_TEXT}) || !write_project(project, into / PROJECT_FILE, why)) {
         *why = "cannot write to " + utf8(into);
         return false;

@@ -14,6 +14,8 @@ namespace loupe::packages {
 // sentence; empty when its interface is one it reads.
 std::string renderer_error(const std::filesystem::path& checkout);
 
+// The folders the user trusts, each as real_path() has it: a link is trusted
+// for the folder it leads to, and once moved to another needs trust again.
 struct RendererTrust {
     std::filesystem::path config;
     bool contains(const std::filesystem::path& checkout) const;

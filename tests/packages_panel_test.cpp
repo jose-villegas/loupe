@@ -3,6 +3,7 @@
 // not left showing the rows from before it; the selected folder stays selected
 // when its row moves; and what a row offers the open project.
 
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <future>
@@ -92,13 +93,22 @@ what_a_row_offers() {
     using loupe::window::use_offer;
     using loupe::window::UseOffer;
     loupe::packages::Copy copy;
-    copy.folder = std::filesystem::temp_directory_path();
+    copy.folder = "/autana";
     const ProjectAutana on_it{.tools = copy.folder, .named = {}, .asked = false};
     const ProjectAutana asked{.tools = copy.folder, .named = copy.folder, .asked = true};
     bool ok = check(use_offer(copy, std::nullopt) == UseOffer::None, "nothing without a project");
     ok &= check(use_offer(copy, on_it) == UseOffer::InUse, "in use by the project that runs it");
     ok &= check(use_offer(copy, asked) == UseOffer::Use, "Use while the project's autana waits for an answer");
     ok &= check(use_offer({}, on_it) == UseOffer::Use, "Use on the bundled row, for a project on another");
+    return ok;
+}
+
+bool
+its_first_size() {
+    using loupe::window::first_size;
+    using Size = std::array<float, 2>;
+    bool ok = check(first_size(1.5F, {2000, 1200}) == Size{1290, 630}, "it opens larger on a scaled display");
+    ok &= check(first_size(2, {1280, 800}) == Size{1160, 680}, "and inside a small window");
     return ok;
 }
 
@@ -109,5 +119,6 @@ main() {
     bool ok = a_change_during_a_listing_lists_again();
     ok &= the_selection_follows_its_folder();
     ok &= what_a_row_offers();
+    ok &= its_first_size();
     return ok ? 0 : 1;
 }

@@ -124,7 +124,10 @@ list(const RendererTrust& trust, const Known& known, const fs::path& scratch, co
         if (checkout.empty()) {
             return copies.front();
         }
-        const fs::path folder = fs::weakly_canonical(checkout, error);
+        const fs::path folder = real_path(checkout);
+        if (is_bundled(folder)) {
+            return copies.front();
+        }
         const auto same = std::ranges::find_if(copies, [&](const Copy& copy) { return copy.folder == folder; });
         return same != copies.end() ? *same : copies.emplace_back(checkout_copy(trust, folder, scratch, stop, loaded));
     };
@@ -147,7 +150,7 @@ checkout(const Copy& copy) {
 
 std::string
 checkout_label(const std::filesystem::path& folder) {
-    return folder.empty() || is_bundled(folder) ? "bundled" : utf8(folder.filename());
+    return folder.empty() || is_bundled(folder) ? "bundled" : shown(folder.filename());
 }
 
 std::string
@@ -157,7 +160,7 @@ origin(const Copy& copy) {
     }
     std::string text = copy.added ? "added by you" : "";
     for (const std::string& project : copy.named_by) {
-        text += (text.empty() ? "named by project " : ", named by project ") + project;
+        text += (text.empty() ? "named by project " : ", named by project ") + shown(std::string_view(project));
     }
     return text;
 }
@@ -174,7 +177,7 @@ refresh_label(const Copy& copy) {
     if (copy.folder.empty()) {
         return {};
     }
-    return copy.superproject.empty() ? "Refresh" : "Refresh (moves " + utf8(copy.superproject) + ")";
+    return copy.superproject.empty() ? "Refresh" : "Refresh (moves " + shown(copy.superproject) + ")";
 }
 
 static bool

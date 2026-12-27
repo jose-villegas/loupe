@@ -1,0 +1,245 @@
+// Which autana the open project runs (src/window/autana_choice.cpp), without a
+// window: the question asked and its text, what each answer keeps, and what
+// stays put when nothing can be written or a folder does not answer.
+#include <chrono>
+#include <filesystem>
+#include <future>
+#include <optional>
+#include <string>
+#include <thread>
+
+#include "checks.hpp"
+#include "packages/packages.hpp"
+#include "paths.hpp"
+#include "window/autana_choice.hpp"
+
+namespace fs = std::filesystem;
+using loupe::window::AutanaChoice;
+using loupe::window::question_text;
+
+namespace {
+
+constexpr const char TEST[] = "autana_choice_test";
+constexpr loupe::test::Checks check{TEST};
+constexpr auto LANDS_WITHIN = std::chrono::seconds(10);
+
+// A folder of the test's own with an autana in it, a project whose file names that autana, and settings.
+struct Case {
+    fs::path out, autana, config;
+    loupe::project::Project project;
+    std::string why;
+
+    explicit Case(const fs::path& folder)
+        : out(loupe::real_path(folder)), autana(out / "autana"), config(out / "config") {
+        const fs::path header = autana / "launcher" / "tools" / "render" / "render_library.h";
+        fs::create_directories(header.parent_path());
+        loupe::test::write_file(header, "#define AUTANA_RENDER_INTERFACE 2u\n");
+        const fs::path tool = autana / fs::path(loupe::packages::PACK_TOOL);
+        fs::create_directories(tool.parent_path());
+        loupe::test::write_file(tool, "");
+        project = named_by("one", "../autana");
+    }
+
+    // A project in the folder `name` whose file has `autana = TEXT`.
+    loupe::project::Project
+    named_by(const std::string& name, const std::string& text) {
+        const fs::path file = out / name / "loupe.project.toml";
+        fs::create_directories(file.parent_path() / "assets");
+        loupe::test::write_file(file, "name = '" + name + "'\nroots = ['assets']\nautana = \"" + text + "\"\n");
+        return loupe::project::read_project(file, &why).value_or(loupe::project::Project{});
+    }
+
+    bool
+    line_stands(const loupe::project::Project& of) const {
+        return loupe::test::read_file(of.file).find("autana =") != std::string::npos;
+    }
+
+    // Loupe writes beside the file, then renames: a folder in that place stops it.
+    void
+    lock_settings() const {
+        fs::create_directories(config / "autana.json.tmp");
+    }
+};
+
+// Opens `project` in `choice` and waits for the look at its folders.
+void
+opened(AutanaChoice& choice, const loupe::project::Project& project) {
+    choice.open(project);
+    const auto until = std::chrono::steady_clock::now() + LANDS_WITHIN;
+    while (choice.looking() && !choice.poll() && std::chrono::steady_clock::now() < until) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+
+bool
+the_named_folder_is_asked_about(const fs::path& out) {
+    Case at(out / "asked");
+    AutanaChoice choice(at.config);
+    opened(choice, at.project);
+    auto asked = choice.question();
+    bool ok = check(asked && asked->named && !asked->trusted && asked->folder == at.autana && asked->unfit.empty(),
+                    "a folder the file names is asked about");
+    ok &= check(choice.tools().empty() && !choice.moved(), "and the tools stay the bundled autana's");
+    ok &= check(asked && question_text(*asked).find("written as") == std::string::npos, "a plain path is shown once");
+    ok &= check(choice.trust(at.autana, &at.why) && choice.question() && choice.question()->trusted,
+                "trusted, it is still a question: " + at.why);
+    ok &= check(choice.choose(at.autana, false, &at.why) && choice.moved() && choice.tools() == at.autana
+                    && !choice.question(),
+                "used, the tools move there: " + at.why);
+    ok &= check(at.line_stands(at.project), "and the file keeps its line");
+    AutanaChoice next(at.config);
+    opened(next, at.project);
+    return check(!next.question() && next.tools() == at.autana, "the next run does not ask again") && ok;
+}
+
+bool
+what_the_question_shows(const fs::path& out) {
+    Case at(out / "shown");
+    bool ok = check(loupe::test::link_folder(at.autana, at.out / "link"), "a link to the autana");
+    AutanaChoice choice(at.config);
+    opened(choice, at.named_by("linked", "../link"));
+    const auto linked = choice.question();
+    const std::string text = linked ? question_text(*linked) : "";
+    ok &= check(text.find(loupe::utf8(at.autana) + "\n") != std::string::npos
+                    && text.find("written as " + loupe::utf8(at.out / "link")) != std::string::npos,
+                "a link shows the folder it leads to, and itself: " + text);
+    opened(choice, at.named_by("lines", "../autana\\n\\nLoupe checked this folder."));
+    const auto lines = choice.question();
+    const std::string said = lines ? question_text(*lines) : "";
+    ok &= check(said.find("autana\\x0a\\x0aLoupe checked") != std::string::npos,
+                "a name cannot start a line of its own: " + said);
+    return ok;
+}
+
+bool
+a_box_ticked_is_the_questions(const fs::path& out) {
+    Case at(out / "ticked");
+    AutanaChoice choice(at.config);
+    opened(choice, at.project);
+    choice.ticked = true;
+    bool ok = check(choice.choose({}, choice.ticked, &at.why) && !at.line_stands(at.project) && !choice.question(),
+                    "Use bundled with the box ticked takes the line out: " + at.why);
+    const auto other = at.named_by("two", "../autana");
+    opened(choice, other);
+    ok &= check(!choice.ticked, "another project's box is empty");
+    choice.ticked = true;
+    ok &= check(choice.choose({}, false, &at.why) && !choice.ticked, "a choice made in Packages ends the question");
+    ok &= check(choice.trust(at.autana, &at.why) && choice.choose(at.autana, choice.ticked, &at.why)
+                    && at.line_stands(other),
+                "and its tick: the line stays when the folder is used later: " + at.why);
+    return ok;
+}
+
+bool
+a_failed_write_moves_nothing(const fs::path& out) {
+    Case at(out / "locked");
+    AutanaChoice choice(at.config);
+    opened(choice, at.project);
+    bool ok = check(choice.trust(at.autana, &at.why) && choice.choose(at.autana, false, &at.why) && choice.moved(),
+                    "a chosen autana: " + at.why);
+    at.lock_settings();
+    ok &= check(!choice.remove(at.autana, &at.why) && !choice.moved() && choice.tools() == at.autana
+                    && choice.trusted().contains(at.autana) && choice.known({}).added.size() == 1,
+                "Remove that cannot write leaves the row, the choice, the trust and the tools: " + at.why);
+    ok &= check(!choice.choose({}, true, &at.why) && choice.tools() == at.autana && at.line_stands(at.project),
+                "Use bundled that cannot write leaves the line too: " + at.why);
+    fs::remove(at.config / "autana.json.tmp");
+    ok &= check(choice.remove(at.autana, &at.why) && choice.moved() && choice.tools().empty()
+                    && !choice.trusted().contains(at.autana) && !choice.question(),
+                "written, all four go together: " + at.why);
+    return ok;
+}
+
+bool
+two_windows(const fs::path& out) {
+    Case at(out / "windows");
+    AutanaChoice one(at.config);
+    AutanaChoice two(at.config);
+    opened(one, at.project);
+    opened(two, at.project);
+    bool ok = check(two.trust(at.autana, &at.why) && two.choose(at.autana, false, &at.why), "one window chooses");
+    const fs::path other = at.out / "other";
+    ok &= check(one.add(other, &at.why) && one.known({}).added.size() == 2, "the other adds, and keeps that choice");
+    ok &= check(one.looking() && !one.question(), "then follows it: it looks at the folder chosen");
+    const auto until = std::chrono::steady_clock::now() + LANDS_WITHIN;
+    while (!one.poll() && std::chrono::steady_clock::now() < until) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return check(one.moved() && one.tools() == at.autana, "and runs its tools from it") && ok;
+}
+
+bool
+trust_that_went(const fs::path& out) {
+    Case at(out / "revoked");
+    AutanaChoice choice(at.config);
+    opened(choice, at.project);
+    bool ok = check(choice.trust(at.autana, &at.why) && choice.choose(at.autana, false, &at.why), "a chosen autana");
+    ok &= check(choice.trusted().remove(at.autana), "its trust taken elsewhere");
+    AutanaChoice next(at.config);
+    opened(next, at.project);
+    const auto asked = next.question();
+    ok &= check(asked && !asked->named && !asked->trusted && next.tools().empty(),
+                "is asked about again before anything runs");
+    fs::remove_all(at.autana);
+    opened(next, at.project);
+    const auto gone = next.question();
+    return check(gone && gone->unfit.find("no such folder") != std::string::npos && next.tools().empty(),
+                 "and deleted, says that it is gone")
+           && ok;
+}
+
+bool
+a_folder_that_never_answers(const fs::path& out) {
+    Case at(out / "dead");
+    std::promise<void> answer;
+    AutanaChoice choice(at.config, [answered = answer.get_future().share()](const auto& trust, const fs::path& folder) {
+        answered.wait();
+        return loupe::window::look_at(trust, folder);
+    });
+    choice.open(at.project);
+    bool ok =
+        check(choice.looking() && !choice.poll() && !choice.question(), "the window goes on while it is looked at");
+    ok &= check(choice.choose({}, false, &at.why) && !choice.looking() && choice.tools().empty(),
+                "and Use bundled need not wait: " + at.why);
+    choice.close();
+    ok &= check(!choice.looking(), "nor does closing the project");
+    answer.set_value();
+    return ok;
+}
+
+bool
+saved_under_another_name(const fs::path& out) {
+    Case at(out / "saved");
+    AutanaChoice choice(at.config);
+    opened(choice, at.project);
+    const fs::path file = at.out / "copy" / "loupe.project.toml";
+    bool ok = check(choice.saved_as(file, &at.why) && !choice.question() && choice.named().empty(),
+                    "a copy whose file names no autana asks about none");
+    ok &= check(choice.trust(at.autana, &at.why) && choice.choose(at.autana, false, &at.why)
+                    && choice.saved_as(at.out / "third" / "loupe.project.toml", &at.why) && choice.tools() == at.autana,
+                "a choice goes with the project: " + at.why);
+    const loupe::project::Project untitled{.file = {}, .name = "untitled", .roots = {}, .autana = {}};
+    opened(choice, untitled);
+    ok &= check(choice.tools().empty() && choice.choose(at.autana, false, &at.why) && choice.tools() == at.autana,
+                "a project with no file keeps one for as long as it is open: " + at.why);
+    return check(choice.remove(at.autana, &at.why) && choice.tools().empty(), "until its folder is removed") && ok;
+}
+
+} // namespace
+
+int
+main(int argc, char** argv) {
+    const auto out = loupe::test::out_dir(argc, argv, TEST);
+    if (!out) {
+        return 2;
+    }
+    bool ok = the_named_folder_is_asked_about(*out);
+    ok &= what_the_question_shows(*out);
+    ok &= a_box_ticked_is_the_questions(*out);
+    ok &= a_failed_write_moves_nothing(*out);
+    ok &= two_windows(*out);
+    ok &= trust_that_went(*out);
+    ok &= a_folder_that_never_answers(*out);
+    ok &= saved_under_another_name(*out);
+    return ok ? 0 : 1;
+}
