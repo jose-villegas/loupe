@@ -301,6 +301,7 @@ graph TB
   subgraph LoupeLoupeC_packages["\`packages\`"]
     LoupeLoupeC_packages.M_cache@{ shape: rectangle, label: "cache" }
     LoupeLoupeC_packages.M_packages@{ shape: rectangle, label: "packages" }
+    LoupeLoupeC_packages.M_autanas@{ shape: rectangle, label: "autanas" }
     LoupeLoupeC_packages.M_render_build@{ shape: rectangle, label: "render_build" }
     LoupeLoupeC_packages.M_changes@{ shape: rectangle, label: "changes" }
   end
@@ -310,9 +311,10 @@ graph TB
   LoupeLoupeC_project -.-> LoupeLoupeC_packages.M_packages
   LoupeLoupeC_src -.-> LoupeLoupeC_packages.M_packages
   LoupeLoupeC_update -.-> LoupeLoupeC_packages.M_packages
-  LoupeLoupeC_window -.-> LoupeLoupeC_packages.M_render_build
+  LoupeLoupeC_window -.-> LoupeLoupeC_packages.M_autanas
   LoupeLoupeC_packages.M_render_build -.-> LoupeLoupeC_packages.M_changes
   LoupeLoupeC_packages.M_packages -.-> LoupeLoupeC_packages.M_render_build
+  LoupeLoupeC_packages.M_autanas -.-> LoupeLoupeC_src
   LoupeLoupeC_packages.M_cache -.-> LoupeLoupeC_update
   LoupeLoupeC_packages.M_changes -.-> LoupeLoupeC_update
   LoupeLoupeC_packages.M_render_build -.-> LoupeLoupeC_engine
@@ -541,6 +543,7 @@ graph TB
   subgraph LoupeLoupeC_window["\`window\`"]
     LoupeLoupeC_window.M_run_window@{ shape: rectangle, label: "run_window" }
     LoupeLoupeC_window.M_asset_inspector@{ shape: rectangle, label: "asset_inspector" }
+    LoupeLoupeC_window.M_autana_choice@{ shape: rectangle, label: "autana_choice" }
     LoupeLoupeC_window.M_board_link@{ shape: rectangle, label: "board_link" }
     LoupeLoupeC_window.M_console@{ shape: rectangle, label: "console" }
     LoupeLoupeC_window.M_demo_project@{ shape: rectangle, label: "demo_project" }
@@ -550,6 +553,8 @@ graph TB
     LoupeLoupeC_window.M_source_view@{ shape: rectangle, label: "source_view" }
     LoupeLoupeC_window.M_wait_notice@{ shape: rectangle, label: "wait_notice" }
     LoupeLoupeC_window.M_project_panel@{ shape: rectangle, label: "project_panel" }
+    LoupeLoupeC_window.M_autana_question@{ shape: rectangle, label: "autana_question" }
+    LoupeLoupeC_window.M_loose_job@{ shape: rectangle, label: "loose_job" }
     LoupeLoupeC_window.M_wide_pipe@{ shape: rectangle, label: "wide_pipe" }
     LoupeLoupeC_window.M_background_job@{ shape: rectangle, label: "background_job" }
     LoupeLoupeC_window.M_compare_view@{ shape: rectangle, label: "compare_view" }
@@ -574,16 +579,20 @@ graph TB
   LoupeLoupeC_packages@{ shape: rectangle, label: "packages" }
   LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   LoupeLoupeC_source@{ shape: rectangle, label: "source" }
+  LoupeLoupeC_log@{ shape: rectangle, label: "log" }
   LoupeLoupeC_project@{ shape: rectangle, label: "project" }
   LoupeLoupeC_draw@{ shape: rectangle, label: "draw" }
   LoupeLoupeC_editor@{ shape: rectangle, label: "editor" }
-  LoupeLoupeC_log@{ shape: rectangle, label: "log" }
   LoupeLoupeC_engine@{ shape: rectangle, label: "engine" }
   LoupeLoupeC_record@{ shape: rectangle, label: "record" }
   LoupeLoupeC_src -.-> LoupeLoupeC_window.M_run_window
   LoupeLoupeC_storyboard -.-> LoupeLoupeC_window.M_run_window
   LoupeLoupeC_window.M_asset_inspector -.-> LoupeLoupeC_window.M_project_panel
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_asset_inspector
+  LoupeLoupeC_window.M_autana_choice -.-> LoupeLoupeC_window.M_autana_question
+  LoupeLoupeC_window.M_autana_choice -.-> LoupeLoupeC_window.M_loose_job
+  LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_autana_choice
+  LoupeLoupeC_window.M_autana_question -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_background_job
   LoupeLoupeC_window.M_board_link -.-> LoupeLoupeC_window.M_wide_pipe
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_board_link
@@ -625,6 +634,7 @@ graph TB
   LoupeLoupeC_window.M_files -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_gpu -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_icons -.-> LoupeLoupeC_project
+  LoupeLoupeC_window.M_loose_job -.-> LoupeLoupeC_log
   LoupeLoupeC_window.M_observed -.-> LoupeLoupeC_engine
   LoupeLoupeC_window.M_observed -.-> LoupeLoupeC_record
   LoupeLoupeC_window.M_observer -.-> LoupeLoupeC_engine
@@ -634,7 +644,6 @@ graph TB
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_update
   LoupeLoupeC_window.M_source_view -.-> LoupeLoupeC_source
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_editor
-  LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_log
 `;case`c_storyboard_config`:return`---
 title: "config"
 ---

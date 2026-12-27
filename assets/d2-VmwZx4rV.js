@@ -496,6 +496,9 @@ LoupeLoupeC_packages: {
   M_packages: {
     label: "packages"
   }
+  M_autanas: {
+    label: "autanas"
+  }
   M_render_build: {
     label: "render_build"
   }
@@ -514,9 +517,10 @@ LoupeLoupeC_engine -> LoupeLoupeC_packages.M_render_build
 LoupeLoupeC_project -> LoupeLoupeC_packages.M_packages
 LoupeLoupeC_src -> LoupeLoupeC_packages.M_packages
 LoupeLoupeC_update -> LoupeLoupeC_packages.M_packages
-LoupeLoupeC_window -> LoupeLoupeC_packages.M_render_build
+LoupeLoupeC_window -> LoupeLoupeC_packages.M_autanas
 LoupeLoupeC_packages.M_render_build -> LoupeLoupeC_packages.M_changes
 LoupeLoupeC_packages.M_packages -> LoupeLoupeC_packages.M_render_build
+LoupeLoupeC_packages.M_autanas -> LoupeLoupeC_src
 LoupeLoupeC_packages.M_cache -> LoupeLoupeC_update
 LoupeLoupeC_packages.M_changes -> LoupeLoupeC_update
 LoupeLoupeC_packages.M_render_build -> LoupeLoupeC_engine
@@ -920,6 +924,9 @@ LoupeLoupeC_window: {
   M_asset_inspector: {
     label: "asset_inspector"
   }
+  M_autana_choice: {
+    label: "autana_choice"
+  }
   M_board_link: {
     label: "board_link"
   }
@@ -946,6 +953,12 @@ LoupeLoupeC_window: {
   }
   M_project_panel: {
     label: "project_panel"
+  }
+  M_autana_question: {
+    label: "autana_question"
+  }
+  M_loose_job: {
+    label: "loose_job"
   }
   M_wide_pipe: {
     label: "wide_pipe"
@@ -1017,6 +1030,9 @@ LoupeLoupeC_update: {
 LoupeLoupeC_source: {
   label: "source"
 }
+LoupeLoupeC_log: {
+  label: "log"
+}
 LoupeLoupeC_project: {
   label: "project"
 }
@@ -1025,9 +1041,6 @@ LoupeLoupeC_draw: {
 }
 LoupeLoupeC_editor: {
   label: "editor"
-}
-LoupeLoupeC_log: {
-  label: "log"
 }
 LoupeLoupeC_engine: {
   label: "engine"
@@ -1040,6 +1053,10 @@ LoupeLoupeC_src -> LoupeLoupeC_window.M_run_window
 LoupeLoupeC_storyboard -> LoupeLoupeC_window.M_run_window
 LoupeLoupeC_window.M_asset_inspector -> LoupeLoupeC_window.M_project_panel
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_asset_inspector
+LoupeLoupeC_window.M_autana_choice -> LoupeLoupeC_window.M_autana_question
+LoupeLoupeC_window.M_autana_choice -> LoupeLoupeC_window.M_loose_job
+LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_autana_choice
+LoupeLoupeC_window.M_autana_question -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_background_job
 LoupeLoupeC_window.M_board_link -> LoupeLoupeC_window.M_wide_pipe
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_board_link
@@ -1081,6 +1098,7 @@ LoupeLoupeC_window.M_demo_project -> LoupeLoupeC_src
 LoupeLoupeC_window.M_files -> LoupeLoupeC_src
 LoupeLoupeC_window.M_gpu -> LoupeLoupeC_src
 LoupeLoupeC_window.M_icons -> LoupeLoupeC_project
+LoupeLoupeC_window.M_loose_job -> LoupeLoupeC_log
 LoupeLoupeC_window.M_observed -> LoupeLoupeC_engine
 LoupeLoupeC_window.M_observed -> LoupeLoupeC_record
 LoupeLoupeC_window.M_observer -> LoupeLoupeC_engine
@@ -1090,7 +1108,6 @@ LoupeLoupeC_window.M_run_window -> LoupeLoupeC_packages
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_update
 LoupeLoupeC_window.M_source_view -> LoupeLoupeC_source
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_editor
-LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_log
 `;case`c_storyboard_config`:return`direction: down
 
 LoupeLoupeC_storyboardC_config: {
