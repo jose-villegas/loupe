@@ -16,6 +16,7 @@ extern "C" {
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <chrono>
 #include <format>
 #include <fstream>
@@ -376,6 +377,41 @@ write_lines(const fs::path& file, const std::vector<std::string>& lines) {
         text += line + '\n';
     }
     return write_text(file, text);
+}
+
+std::string
+short_reason(const std::error_code& error) {
+#if defined(_WIN32)
+    if (error == std::error_code(ERROR_HANDLE_DISK_FULL, std::system_category())) { // no std::errc for libstdc++
+        return "the disk is full";
+    }
+#endif
+    if (error == std::errc::no_space_on_device) {
+        return "the disk is full";
+    }
+    if (error == std::errc::permission_denied || error == std::errc::operation_not_permitted) {
+        return "no permission";
+    }
+    return error ? error.message() : "the system gave no reason";
+}
+
+std::error_code
+file_error() {
+#if defined(_WIN32)
+    // Finer than errno, which has one value for a file held by another program and one that may not be read.
+    return {static_cast<int>(_doserrno), std::system_category()};
+#else
+    return {errno, std::generic_category()};
+#endif
+}
+
+void
+clear_file_error() {
+#if defined(_WIN32)
+    _set_doserrno(0);
+#else
+    errno = 0;
+#endif
 }
 
 } // namespace loupe

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <format>
-#include <iterator>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -41,14 +40,25 @@ want_taken(ProjectView& view, std::vector<fs::path>& files) {
     }
 }
 
+// That a copy into the folder `into` was cancelled, with `files` of it done.
+std::string
+cancelled_text(size_t files, const fs::path& into) {
+    return files == 0 ? "Copy cancelled: nothing was copied"
+                      : std::format("Copy cancelled: {} already copied {} in {}",
+                                    files == 1 ? "1 file" : std::format("{} files", files),
+                                    files == 1 ? "stays" : "stay", utf8(into.filename()));
+}
+
 // Takes a drop's copy once it has landed: its sources are to be imported, and
 // what was not taken, or cannot be imported, is said under the files.
 void
 take_copied(ProjectView& view) {
-    std::optional<project::TakenIn> taken = view.imports.taking.take();
-    if (!taken) {
+    const bool cancelled = view.imports.taking.cancelled();
+    std::optional<Copied> copied = view.imports.taking.take();
+    if (!copied) {
         return;
     }
+    project::TakenIn* taken = &copied->taken;
     for (const project::Renamed& renamed : std::exchange(view.imports.renamed, {})) {
         for (fs::path& file : taken->files) {
             file = project::moved(file, renamed);
@@ -56,13 +66,20 @@ take_copied(ProjectView& view) {
     }
     rescan(view);
     want_taken(view, taken->files);
-    std::string left;
-    for (const std::string& line : taken->left) {
-        log::warn(line);
-        left += (left.empty() ? "" : "\n") + line;
+    project::Told failed = project::told(taken->left);
+    CopyEnd end = {.failed = std::move(failed.lines), .paths = std::move(failed.paths), .note = ""};
+    for (const project::NotCopied& one : taken->left) {
+        log::error(std::format("not copied: {}: {}", one.why, one.paths));
     }
-    view.menu.why = left;
-    view.menu.told = false; // another's, if any, was
+    if (cancelled) {
+        copied->refused.insert(copied->refused.begin(), cancelled_text(taken->files.size(), view.imports.taking_into));
+    }
+    for (const std::string& line : copied->refused) {
+        log::warn(line);
+        end.note += (end.note.empty() ? "" : "\n") + line;
+    }
+    view.imports.copy_end = std::move(end);
+    view.menu.why.clear(); // of a task before the drop
     if (!taken->files.empty()) {
         // A mesh before what came with it, or beside it.
         const auto mesh = std::ranges::find(taken->files.rbegin(), taken->files.rend(), project::AssetKind::Source,
@@ -82,18 +99,16 @@ start_copy(ProjectView& view) {
     imports.taking_into = imports.drops.front().into;
     imports.taking.start(
         [drop = std::move(imports.drops.front()), &copied = imports.copied](const std::stop_token& stop) {
-            project::TakenIn taken = project::take_in(drop.files, drop.into, stop, &copied);
-            std::vector<std::string> refused;
-            for (const fs::path& file : taken.files) {
+            Copied done = {.taken = project::take_in(drop.files, drop.into, stop, &copied), .refused = {}};
+            for (const fs::path& file : done.taken.files) {
                 if (project::kind_of(file) != project::AssetKind::Source || project::locked(file)) {
                     continue;
                 }
                 if (std::string why = project::import_refused(file, stop); !why.empty()) {
-                    refused.push_back(std::move(why));
+                    done.refused.push_back(std::move(why));
                 }
             }
-            std::ranges::move(refused, std::back_inserter(taken.left));
-            return taken;
+            return done;
         });
     imports.drops.pop_front();
 }

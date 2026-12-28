@@ -1,7 +1,8 @@
 // A wait's bar: nothing before half a second, a percentage only for measured
 // work, seconds after three. Measured or not, and at any second, it has one
 // size, the size wait_size() gives, at every panel width and DPI scale, while
-// the unmeasured one's segment moves. A source read's Cancel ends the read.
+// the unmeasured one's segment moves. A source read's Cancel ends the read. A
+// row's bar and its Cancel stay on the row, however little room it has.
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -140,6 +141,25 @@ cancel_ends_a_read() {
     return check(!job.running(), "and it ends") && ok;
 }
 
+// A list's row, its bar and Cancel, at any width: no taller than the row alone, its bar no wider than its
+// room, inside the panel, and of one size whatever is measured.
+bool
+a_row(const std::string& at) {
+    const auto row = [](const WaitNotice& notice) {
+        ImGui::BeginGroup();
+        ImGui::TextUnformatted("p");
+        (void)loupe::window::draw_row_wait(notice, true);
+        ImGui::EndGroup();
+        return ImGui::GetItemRectSize();
+    };
+    const ImVec2 first = row(wait_notice(LABEL, SHOWN));
+    bool ok =
+        check(same(first, row(wait_notice(LABEL, LONG, QUARTER))) && same(first, row(wait_notice(LABEL, LONG, 1.0F))),
+              at + ": a row's wait has one size, measured or not");
+    ok &= check(first.x <= ImGui::GetContentRegionAvail().x + 1, at + ": and stays in the panel");
+    return check(first.y <= ImGui::GetTextLineHeight(), at + ": and on the row") && ok;
+}
+
 bool
 in_a_window() {
     ImGui::CreateContext();
@@ -157,6 +177,7 @@ in_a_window() {
             ImGui::SetNextWindowSize(ImVec2(width, DISPLAY));
             ImGui::Begin("wait", nullptr, ImGuiWindowFlags_NoDecoration);
             ok &= size_stays_put(std::format("{} px at DPI scale {}", width, dpi));
+            ok &= a_row(std::format("{} px at DPI scale {}", width, dpi));
             ImGui::End();
             ImGui::EndFrame();
         }

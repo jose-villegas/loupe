@@ -2,21 +2,29 @@
 // src/window/autana_choice.cpp), without a window: the one the user chose and
 // trusts; none while they have not answered; and not one they left, or whose
 // trust went, meanwhile. Each autana here is a folder whose importer writes the
-// autana's name as the mesh.
+// autana's name as the mesh. And a drop's copy cancelled in its folder's row, or
+// failed, as the Project panel then says it, its rows where they were.
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 #include "checks.hpp"
 #include "engine/autana.hpp"
 #include "imgui.h"
+#include "imgui_internal.h"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "project/project.hpp"
 #include "tools.hpp"
 #include "window/autana_choice.hpp"
+#include "window/fonts.hpp"
 #include "window/imports.hpp"
 #include "window/project_panel.hpp"
 
@@ -202,6 +210,136 @@ no_trust_no_run(const fs::path& out) {
     return ok;
 }
 
+constexpr float PANEL_WIDTH = 280.0F; // the Project panel's in the window as it first opens
+constexpr float DISPLAY = 600.0F;
+
+// One frame of `view`'s panel under the mouse at `mouse`: the item under it, 0 for none.
+ImGuiID
+panel_frame(loupe::window::ProjectView& view, ImVec2 mouse, bool down, float width = PANEL_WIDTH) {
+    ImGui::GetIO().AddMousePosEvent(mouse.x, mouse.y);
+    ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, down);
+    ImGui::NewFrame();
+    ImGui::SetNextWindowPos({0, 0});
+    ImGui::SetNextWindowSize({width, DISPLAY});
+    ImGui::Begin("Project", nullptr, ImGuiWindowFlags_NoDecoration);
+    (void)loupe::window::draw_project(view, {});
+    ImGui::End();
+    ImGui::EndFrame();
+    return ImGui::GetHoveredID();
+}
+
+// Where the first item is that a folder's row in `view` has beside it; none for rows alone.
+std::optional<ImVec2>
+beside_row(loupe::window::ProjectView& view, float width = PANEL_WIDTH) {
+    constexpr float STEP = 4.0F;
+    std::optional<ImVec2> found;
+    for (float y = 0; y < DISPLAY / 4; y += STEP * 2) {
+        ImGuiID row = 0;
+        for (float x = 0; x < width; x += STEP) {
+            (void)panel_frame(view, {x, y}, false, width);
+            const ImGuiID at = panel_frame(view, {x, y}, false, width); // an overlapped item is hovered a frame later
+            if (!found && row != 0 && at != 0 && at != row) {
+                found = ImVec2(x + STEP, y);
+            }
+            row = at != 0 && row == 0 ? at : row;
+        }
+    }
+    return found;
+}
+
+// A copy that goes on until it is stopped, having finished `files`, into the folder `into`.
+void
+held_copy(Case& at, std::vector<fs::path> files, const std::string& into = "props") {
+    at.view.imports.taking_into = at.assets / into;
+    at.view.imports.taking.start([files = std::move(files)](const std::stop_token& stop) {
+        while (!stop.stop_requested()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return loupe::window::Copied{.taken = {.files = files, .left = {}}, .refused = {}};
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(600)); // as long as a wait is not shown
+}
+
+bool
+a_copy_cancelled(const fs::path& out) {
+    Case at(out / "cancelled");
+    fs::create_directories(at.assets / "props");
+    loupe::window::rescan(at.view);
+    bool ok = check(!beside_row(at.view), "a folder's row alone has nothing beside it");
+    held_copy(at, {at.assets / "props" / "a.bin", at.assets / "props" / "b.bin"});
+    const std::optional<ImVec2> cancel = beside_row(at.view);
+    ok &= check(cancel.has_value() && !at.view.imports.taking.cancelled(), "with a copy into it, a button that waits");
+    if (!cancel) {
+        return false;
+    }
+    (void)panel_frame(at.view, *cancel, true);
+    (void)panel_frame(at.view, *cancel, false);
+    ok &= check(at.view.imports.taking.cancelled(), "a click on it ends the copy");
+    (void)at.until([&] { return !at.view.imports.taking.running(); });
+    const loupe::window::CopyEnd& end = at.view.imports.copy_end;
+    ok &= check(end.failed.empty() && end.note == "Copy cancelled: 2 files already copied stay in props", end.note);
+    held_copy(at, {});
+    at.view.imports.taking.cancel();
+    (void)at.until([&] { return !at.view.imports.taking.running(); });
+    return check(end.note == "Copy cancelled: nothing was copied", end.note) && ok;
+}
+
+// Which row of `view`'s panel, `width` wide, is at each pixel down from its top, 0 for none.
+std::vector<ImGuiID>
+rows_down(loupe::window::ProjectView& view, float width) {
+    constexpr float ARROW = 30.0F; // in from the left, where the folders of a root have their arrow
+    std::vector<ImGuiID> rows;
+    for (float y = 0; y < DISPLAY / 2; y++) {
+        (void)panel_frame(view, {ARROW, y}, false, width);
+        rows.push_back(panel_frame(view, {ARROW, y}, false, width));
+    }
+    return rows;
+}
+
+// A copy into a folder whose name leaves its row little room, or none: no row moves, and Cancel is on that row.
+bool
+rows_stay_put(const fs::path& out) {
+    bool ok = true;
+    const std::string longest = "a_folder_with_a_name_far_longer_than_the_panel_is_wide";
+    for (const std::string& name : {std::string("props"), std::string("brick_wall_textures"), longest}) {
+        for (const float width : {PANEL_WIDTH, 200.0F, 160.0F}) {
+            const std::string what = name + " in " + std::to_string(static_cast<int>(width)) + " px";
+            Case at(out / "rows" / (name.substr(0, 5) + std::to_string(static_cast<int>(width))));
+            for (const std::string& folder : {std::string("above"), name, std::string("under")}) {
+                fs::create_directories(at.assets / folder);
+            }
+            loupe::window::rescan(at.view);
+            const std::vector<ImGuiID> before = rows_down(at.view, width);
+            ok &= check(std::ranges::count(before, 0U) < static_cast<std::ptrdiff_t>(before.size()), what + ": rows");
+            held_copy(at, {}, name);
+            at.view.imports.copied.expect(4);
+            at.view.imports.copied.add(1);
+            ok &= check(rows_down(at.view, width) == before, what + ": no row moves for a copy into it");
+            const std::optional<ImVec2> cancel = beside_row(at.view, width);
+            ok &= check(cancel.has_value(), what + ": Cancel is on its row");
+            if (cancel) {
+                (void)panel_frame(at.view, *cancel, true, width);
+                (void)panel_frame(at.view, *cancel, false, width);
+            }
+            ok &= check(at.view.imports.taking.cancelled(), what + ": and takes a click");
+            ok &= check(rows_down(at.view, width) == before, what + ": nor as it is cancelled");
+        }
+    }
+    return ok;
+}
+
+bool
+a_copy_failed(const fs::path& out) {
+    Case at(out / "failed");
+    at.view.imports.drops.push_back({.files = {at.out / "gone.bin"}, .into = at.assets});
+    (void)at.until([&] { return !at.view.imports.copy_end.failed.empty(); });
+    const loupe::window::CopyEnd& end = at.view.imports.copy_end;
+    bool ok = check(end.failed == "Not copied: it is not there (gone.bin)", end.failed);
+    ok &= check(end.paths.find(loupe::utf8(at.out / "gone.bin")) != std::string::npos, "its tooltip: " + end.paths);
+    (void)panel_frame(at.view, {}, false);
+    return check(!end.failed.empty(), "it stays once shown, until a row is clicked") && ok;
+}
+
 } // namespace
 
 int
@@ -211,11 +349,18 @@ main(int argc, char** argv) {
         return 2;
     }
     ImGui::CreateContext(); // the view's filter is ImGui's
+    ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    ImGui::GetIO().IniFilename = nullptr;
+    ImGui::GetIO().DisplaySize = {DISPLAY, DISPLAY};
+    loupe::window::load_fonts();
     bool ok = none_before_the_answer(*out);
     ok &= none_for_an_address(*out);
     ok &= the_one_chosen_meanwhile(*out);
     ok &= a_folder_let_go(*out);
     ok &= no_trust_no_run(*out);
+    ok &= a_copy_cancelled(*out);
+    ok &= a_copy_failed(*out);
+    ok &= rows_stay_put(*out);
     loupe::set_tool_checkout({});
     ImGui::DestroyContext();
     return ok ? 0 : 1;

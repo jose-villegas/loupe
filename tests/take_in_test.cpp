@@ -1,16 +1,21 @@
 // Files dropped on a project: each copied whole under its name; an .obj with
 // its materials and their textures; a taken name numbered, or a set given a
-// folder of its own; a folder copied with all in it; nothing written over; and
-// how much of it is copied.
+// folder of its own; a folder copied with all in it; nothing written over; how
+// much of it is copied; one stopped; and why a file was not copied, in few words.
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <stop_token>
 #include <string>
 #include <system_error>
 #include <thread>
 #include <vector>
+
+#if defined(_WIN32)
+#include <windows.h>
+#endif
 
 #include "checks.hpp"
 #include "paths.hpp"
@@ -19,6 +24,7 @@
 
 namespace fs = std::filesystem;
 using loupe::project::CopyProgress;
+using loupe::project::NotCopied;
 using loupe::project::take_in;
 using loupe::project::TakenIn;
 using loupe::test::put;
@@ -42,8 +48,8 @@ holds(const fs::path& file, const std::string& text) {
 std::string
 said(const TakenIn& taken) {
     std::string all;
-    for (const std::string& line : taken.left) {
-        all += line + "; ";
+    for (const NotCopied& one : taken.left) {
+        all += one.name + ": " + one.why + "; ";
     }
     return all;
 }
@@ -79,7 +85,7 @@ materials(const fs::path& from, const fs::path& into) {
                         && holds(into / "textures" / "oak.png", "oak") && fs::exists(into / "chair.mtl"),
                     "an .obj brings its materials and their textures, each once");
     ok &= check(!taken.files.empty() && taken.files.back() == into / "chair.obj", "itself last");
-    ok &= check(taken.left.size() == 1 && taken.left[0].find("gone.png") != std::string::npos,
+    ok &= check(taken.left.size() == 1 && taken.left[0].name.starts_with("gone.png"),
                 "a texture that is not there is said: " + said(taken));
     put(from / "other" / "chair.obj", text + "# another\n");
     put(from / "other" / "chair.mtl", "newmtl oak\n");
@@ -194,11 +200,101 @@ stopped(const fs::path& from, const fs::path& into) {
     taken = take_in({from / "large.glb"}, into, midway.get_token());
     watcher.request_stop();
     watcher.join();
-    ok &= check(taken.files.empty() && taken.left.size() == 1 && taken.left[0].ends_with("stopped")
-                    && !fs::exists(into / "large.glb") && !copying(into),
-                "one stopped within a file leaves nothing of it: " + said(taken));
+    ok &= check(taken.files.empty() && taken.left.empty() && !fs::exists(into / "large.glb") && !copying(into),
+                "one stopped within a file leaves nothing of it, and no failure: " + said(taken));
+    // Two dropped together, stopped once the first is in place: the second is far larger.
+    std::stop_source later;
+    std::jthread first([&into, &later](const std::stop_token& done) {
+        while (!fs::exists(into / "late.glb") && !done.stop_requested()) {
+            std::this_thread::yield();
+        }
+        later.request_stop();
+    });
+    taken = take_in({from / "late.glb", from / "large.glb"}, into, later.get_token());
+    first.request_stop();
+    first.join();
+    ok &= check(taken.files == std::vector<fs::path>{into / "late.glb"} && holds(into / "late.glb", "late")
+                    && taken.left.empty() && !fs::exists(into / "large.glb") && !copying(into),
+                "of two, the one finished stays: " + said(taken));
     fs::remove(from / "large.glb");
     return ok;
+}
+
+// A file that cannot be read, as another program holds it or this user may not: why, its name, and both paths apart.
+bool
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): what is taken, then where, as in take_in().
+unread(const fs::path& from, const fs::path& into) {
+    const fs::path file = (from / "held.glb").lexically_normal();
+    put(file, "held");
+#if defined(_WIN32)
+    const HANDLE held = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    const std::string why = loupe::short_reason({ERROR_SHARING_VIOLATION, std::system_category()});
+#else
+    fs::permissions(file, fs::perms::none);
+    if (std::ifstream(file)) {
+        return true; // root reads it all the same
+    }
+    const std::string why = "no permission";
+#endif
+    const TakenIn taken = take_in({file}, into);
+#if defined(_WIN32)
+    CloseHandle(held);
+#endif
+    bool ok = check(taken.files.empty() && taken.left.size() == 1 && taken.left[0].why == why
+                        && taken.left[0].name == "held.glb",
+                    "a file that cannot be read says the system's reason: " + said(taken));
+    ok &= check(!taken.left.empty() && taken.left[0].paths.find(loupe::utf8(file)) != std::string::npos
+                    && taken.left[0].paths.find(loupe::utf8(into)) != std::string::npos,
+                "and where it is and was to go, apart");
+    return ok;
+}
+
+// The few words for what the system says.
+bool
+reasons() {
+    const auto why = [](std::errc error) { return loupe::short_reason(std::make_error_code(error)); };
+    bool ok = check(why(std::errc::no_space_on_device) == "the disk is full", "no space is a full disk");
+    ok &= check(why(std::errc::permission_denied) == "no permission"
+                    && why(std::errc::operation_not_permitted) == "no permission",
+                "no permission");
+    const std::error_code other = std::make_error_code(std::errc::too_many_files_open);
+    ok &= check(loupe::short_reason(other) == other.message(), "else the system's own text");
+#if defined(_WIN32)
+    const auto windows = [](int code) { return loupe::short_reason({code, std::system_category()}); };
+    ok &= check(windows(ERROR_DISK_FULL) == "the disk is full" && windows(ERROR_HANDLE_DISK_FULL) == "the disk is full"
+                    && windows(ERROR_ACCESS_DENIED) == "no permission",
+                "Windows' own codes too: " + windows(ERROR_HANDLE_DISK_FULL));
+#else
+    if (fs::exists("/dev/full")) { // a disk that is always full
+        loupe::clear_file_error();
+        std::ofstream full("/dev/full");
+        full << "one" << std::flush;
+        const std::error_code left = loupe::file_error();
+        ok &= check(!full && loupe::short_reason(left) == "the disk is full",
+                    "a stream's failed write leaves its reason");
+    }
+#endif
+    return ok;
+}
+
+// What the panel says: the reason first, the names after it, a line for each reason however many files it left.
+bool
+told_in_few_words() {
+    const loupe::project::Told one =
+        loupe::project::told({{.why = "the disk is full", .name = "a.raw", .paths = "/a.raw"}});
+    bool ok = check(one.lines == "Not copied: the disk is full (a.raw)" && one.paths == "/a.raw", one.lines);
+    std::vector<NotCopied> many;
+    for (int i = 0; i < 2000; i++) {
+        const std::string name = std::to_string(i) + ".png";
+        many.push_back({.why = "the disk is full", .name = name, .paths = "/" + name});
+    }
+    many.push_back({.why = "no permission", .name = "b.raw", .paths = "/b.raw"});
+    const loupe::project::Told all = loupe::project::told(many);
+    ok &= check(all.lines
+                    == "Not copied: the disk is full (0.png, 1.png, 2.png and 1997 more)\n"
+                       "Not copied: no permission (b.raw)",
+                all.lines);
+    return check(loupe::test::lines(all.paths).size() < 20, "and no tooltip taller than the window") && ok;
 }
 
 // The share copied, as another thread reads it: of everything dropped, never back, and whole at the end.
@@ -252,5 +348,8 @@ main(int argc, char** argv) {
     ok &= left_out(*out / "left", into);
     ok &= stopped(*out / "stopped", into);
     ok &= shares(*out / "shares", into);
+    ok &= unread(*out / "unread", into);
+    ok &= reasons();
+    ok &= told_in_few_words();
     return ok ? 0 : 1;
 }

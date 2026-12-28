@@ -1,7 +1,8 @@
 // A path as UTF-8 text and back: the spelling of recent.txt, ImGui and SDL;
 // the folder a path leads to; text from outside as a person may be shown it; a
 // path's tag for a folder named after it, and a folder's; text lowered; a file
-// read whole, read by line or written; and a folder deleted.
+// read whole, read by line or written; a folder deleted; and why a file could
+// not be read or written, in few words.
 #pragma once
 
 #include <cstdint>
@@ -67,5 +68,10 @@ bool remove_tree(const std::filesystem::path& folder);
 bool write_text(const std::filesystem::path& file, std::string_view text);
 // `lines` as `file`, each ended by \n, as write_text() writes.
 bool write_lines(const std::filesystem::path& file, const std::vector<std::string>& lines);
+// `error` for a person: "the disk is full", "no permission", else the system's own text.
+std::string short_reason(const std::error_code& error);
+// Why the last call on a file failed, since clear_file_error(): what a stream that failed does not keep.
+std::error_code file_error();
+void clear_file_error();
 
 } // namespace loupe

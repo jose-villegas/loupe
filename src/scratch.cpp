@@ -22,9 +22,8 @@ temporary() {
 Scratch::Scratch(std::string_view prefix) : Scratch(temporary(), prefix) {}
 
 Scratch::Scratch(const fs::path& parent, std::string_view prefix) {
-    std::error_code error;
     const fs::path folder = parent / std::format("{}{:08x}", prefix, std::random_device{}());
-    if (!parent.empty() && fs::create_directory(folder, error)) {
+    if (!parent.empty() && fs::create_directory(folder, error_)) {
         path_ = folder;
     }
 }

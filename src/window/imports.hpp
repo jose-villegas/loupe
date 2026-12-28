@@ -34,13 +34,27 @@ struct ImportRun {
     project::ImportEnd end;
 };
 
+// What a drop's copy brought: what of it is in the project, and why each mesh among that cannot be imported.
+struct Copied {
+    project::TakenIn taken;
+    std::vector<std::string> refused;
+};
+
+// What is said under the files of the last drop's copy: what failed, with its
+// paths as the tooltip; and, less loudly, that it was cancelled and which meshes are not imported.
+struct CopyEnd {
+    std::string failed, paths, note;
+    bool told = false; // drawn since: the next row clicked clears it
+};
+
 // The open project's, stopped with it.
 struct Imports {
     project::ImportQueue queue;
     std::deque<Drop> drops;
     project::CopyProgress copied; // of the drop `taking` copies, which it outlives
     std::filesystem::path taking_into;
-    BackgroundJob<project::TakenIn> taking;
+    BackgroundJob<Copied> taking;
+    CopyEnd copy_end;
     std::vector<project::Renamed> renamed; // while `taking` runs
     BackgroundJob<ImportRun> job;          // the queue's running source; one cancelled runs again
     std::filesystem::path tools;           // the checkout `job` runs from
