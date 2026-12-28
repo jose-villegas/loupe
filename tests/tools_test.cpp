@@ -111,6 +111,62 @@ bundled(const fs::path& out, const fs::path& autana) {
     return ok;
 }
 
+// PATH as it was, put back when this goes.
+class Path {
+  public:
+    Path() : was_(std::getenv("PATH")) {}
+
+    ~Path() { set(was_); }
+
+    Path(const Path&) = delete;
+    Path& operator=(const Path&) = delete;
+    Path(Path&&) = delete;
+    Path& operator=(Path&&) = delete;
+
+    static void
+    set(const std::string& value) {
+#if defined(_WIN32)
+        (void)_putenv_s("PATH", value.c_str());
+#else
+        (void)setenv("PATH", value.c_str(), 1); // NOLINT(concurrency-mt-unsafe): a test's one thread
+#endif
+    }
+
+  private:
+    std::string was_;
+};
+
+// In a download, which carries a Python: the autana a person chose runs on
+// theirs, on PATH, and on the carried one only when none is there. The bundled
+// autana needs none on PATH.
+bool
+whose_python(const fs::path& out) {
+    if (loupe::pinned_tools() || loupe::packages::archive(loupe::packages::carried_python()).empty()) {
+        return true;
+    }
+    const fs::path chosen = out / "chosen_autana";
+    loupe::test::put(chosen / "launcher" / "tools" / "which.py", "import sys\nprint(sys.executable)\n");
+    const fs::path carried = loupe::packages::cached(loupe::packages::carried_python());
+    std::string why;
+    const auto on_carried = [&] {
+        const std::string said = loupe::autana_tool("which.py", {}, out / "which.log", &why).value_or("");
+        return check(!said.empty(), "a chosen autana's tool runs: " + why) && loupe::project::within(carried, said);
+    };
+    loupe::set_tool_checkout(chosen);
+    bool ok = true;
+    {
+        // No bare name: Linux looks in the current folder for an empty PATH.
+        const Path path;
+        Path::set(loupe::utf8(out / "nothing"));
+        ok &= check(on_carried(), "with no Python on PATH, a chosen autana runs on the carried one");
+        ok &= check(loupe::missing_tools(false, loupe::packages::bundled_folder()).empty(),
+                    "and the bundled autana misses none");
+    }
+    ok &= check(!on_carried(), "with one there, it runs on that");
+    loupe::set_tool_checkout({});
+    return ok;
+}
+
 // The pin's headers, read as a checkout's are before its pack is built, give
 // the format versions the bundled library reports: the two
 // reads of one rule agree.
@@ -158,6 +214,33 @@ imports(const fs::path& out, const fs::path& meshes, const std::string& kind) {
         logged += entry.is_regular_file() ? loupe::test::read_file(entry.path()) : "";
     }
     ok &= check(contains(logged, "emitted ") && !contains(logged, "building "), kind + ": no library is compiled");
+    return ok;
+}
+
+// Loupe opened from a project's own folder, as a double-click on a file there
+// does: a module of the project named as one of Python's own is not run, whoever
+// made the project.
+bool
+runs_nothing_of_the_project(const fs::path& out, const fs::path& meshes) {
+    const fs::path folder = out / "planted";
+    fs::create_directories(folder);
+    for (const char* file : {"shape.obj", "shape.mtl"}) {
+        fs::copy_file(meshes / file, folder / file, fs::copy_options::overwrite_existing);
+    }
+    const std::string note = "open(r'" + loupe::utf8(folder / "ran") + "', 'a').write(__name__ + ' ')\n";
+    for (const char* module : {"runpy", "shutil", "numpy", "scipy", "PIL"}) {
+        loupe::test::write_file(folder / (std::string(module) + ".py"), note);
+    }
+    const fs::path was = fs::current_path();
+    fs::current_path(folder);
+    std::string why;
+    const std::optional<fs::path> import = loupe::project::create_import(folder / "shape.obj", &why);
+    const bool made = import && makes(*import, &why);
+    fs::current_path(was);
+    const fs::path ran = folder / "ran";
+    bool ok = check(!fs::exists(ran), "a project's own modules do not run: "
+                                          + (fs::exists(ran) ? loupe::test::read_file(ran) : std::string()));
+    ok &= check(made, "and its mesh is imported: " + why);
     return ok;
 }
 
@@ -300,9 +383,11 @@ main(int argc, char** argv) {
     }
     const fs::path autana = fs::absolute(argv[2]);
     bool ok = versions();
+    ok &= whose_python(*out); // first: a Python once found on PATH is kept for the run
     ok &= bundled(*out, autana);
     ok &= formats(autana);
     if (argc == 4) {
+        ok &= runs_nothing_of_the_project(*out, argv[3]);
         ok &= imports(*out, argv[3], ".fbx");
         ok &= imports(*out, argv[3], ".obj") && follows_files(*out) && made_alone(*out) && one_import_each(*out)
               && keeps_the_last(*out);

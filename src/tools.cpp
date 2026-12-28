@@ -55,15 +55,19 @@ constexpr const char CARRIED_PROGRAM[] = "bin/python3";
 constexpr const char GET_GIT[] = "install your system's git package";
 #endif
 
+// Starts a script given with -c, for which Python looks for modules first in
+// the folder Loupe was started in: it may be a project's that somebody else
+// made. Python's own -P does this from 3.11 on only.
+#define NOT_FROM_HERE "import sys; sys.path[:] = [p for p in sys.path if p]; "
 // Prints what autana's mesh importer imports and this Python lacks, by the names pip knows.
-constexpr const char LACKING[] = "import importlib.util as u; print(*[p for m, p in (('numpy', 'numpy'), "
-                                 "('scipy', 'scipy'), ('PIL', 'pillow')) if not u.find_spec(m)])";
+constexpr const char LACKING[] = NOT_FROM_HERE "import importlib.util as u; print(*[p for m, p in (('numpy', 'numpy'), "
+                                               "('scipy', 'scipy'), ('PIL', 'pillow')) if not u.find_spec(m)])";
 // Runs the script after it, as Python alone does, where no compiler need be:
 // autana's importer looks for one even when the libraries it would compile
 // are built, as the bundled autana's are, and Python stands in for one it
 // would not find.
-constexpr const char WITHOUT_COMPILER[] =
-    "import os, runpy, shutil, sys; del sys.argv[0]; sys.path[0] = os.path.dirname(sys.argv[0]); "
+constexpr const char WITHOUT_COMPILER[] = NOT_FROM_HERE
+    "import os, runpy, shutil; del sys.argv[0]; sys.path.insert(0, os.path.dirname(sys.argv[0])); "
     "[os.environ.update({v: sys.executable}) for v, names in (('CC', ('cc', 'gcc', 'clang')), "
     "('CXX', ('c++', 'g++', 'clang++'))) if not any(n and shutil.which(n) for n in (os.environ.get(v), *names))]; "
     "runpy.run_path(sys.argv[0], run_name='__main__')";
