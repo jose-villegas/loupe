@@ -2520,6 +2520,9 @@ Window::step_fetched() {
 void
 Window::remove_fetched(const std::filesystem::path& folder) {
     std::string why;
+    if (project_) {
+        window::let_go(*project_, folder); // Windows renames no folder a program runs from
+    }
     const std::filesystem::path taken = autana_.store().take_out(folder, &why);
     if (taken.empty()) {
         say_unkept(why);
@@ -2638,8 +2641,8 @@ Window::move_package(const std::filesystem::path& folder,
         reopen_ = Reopen{.options = *source, .checkout = folder};
         close();
     }
-    if (project_ && same_folder(tool_checkout(), folder)) {
-        project_->imports.job.cancel(); // it runs from there too, and starts again after
+    if (project_) {
+        window::let_go(*project_, folder);
     }
     window::start_listing(
         packages_,

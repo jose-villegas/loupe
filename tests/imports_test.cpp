@@ -31,10 +31,10 @@ constexpr auto LANDS_WITHIN = std::chrono::seconds(60);
 // Longer than a source's files take to settle, so an import not held would have run.
 constexpr auto HELD_FOR = loupe::project::ImportQueue::SETTLE * 3;
 
-// Notes that it ran, waits while a file `hold` is beside its autana, then writes the autana's name as the mesh.
+// Notes that it ran, in a file it keeps open, waits while a file `hold` is beside its autana, then writes the autana's name as the mesh.
 constexpr const char IMPORTER[] = R"(import pathlib, sys, time
 autana = pathlib.Path(__file__).resolve().parents[3]
-(autana / "ran").write_text("")
+ran = open(autana / "ran", "w")
 while (autana / "hold").exists():
     time.sleep(0.01)
 out = pathlib.Path(sys.argv[sys.argv.index("--out") + 1])
@@ -49,12 +49,12 @@ struct Case {
     loupe::window::ProjectView view;
     std::string why;
 
-    explicit Case(const fs::path& folder)
+    explicit Case(const fs::path& folder, const std::string& named = "../one")
         : out(loupe::real_path(folder)), one(autana("one")), two(autana("two")), assets(out / "project" / "assets"),
           choice(out / "config") {
         const fs::path file = out / "project" / "loupe.project.toml";
         fs::create_directories(assets);
-        loupe::test::write_file(file, "name = 'meshes'\nroots = ['assets']\nautana = '../one'\n");
+        loupe::test::write_file(file, "name = 'meshes'\nroots = ['assets']\nautana = '" + named + "'\n");
         if (const auto project = loupe::project::read_project(file, &why)) {
             choice.open(*project);
             loupe::window::open_view(view, *project, true);
@@ -139,6 +139,33 @@ none_before_the_answer(const fs::path& out) {
     return ok;
 }
 
+// A git address in the project's file, which nothing is fetched from yet.
+bool
+none_for_an_address(const fs::path& out) {
+    Case at(out / "address", "https://host.invalid/autana.git#dev");
+    at.comes("shape");
+    const bool ran = at.until([&] { return at.stage("shape") != ImportStage::Waiting; }, HELD_FOR);
+    return check(at.choice.question() && !ran && at.maker("shape").empty(),
+                 "while an address is asked about a mesh waits too: " + at.why);
+}
+
+// Packages moves an autana's files, or takes its folder away, with an import running from it.
+bool
+a_folder_let_go(const fs::path& out) {
+    Case at(out / "removed");
+    loupe::test::write_file(at.one / "hold", "");
+    at.comes("shape");
+    bool ok = check(at.use(at.one) && at.until([&] { return fs::exists(at.one / "ran"); }),
+                    "an importer runs from a folder: " + at.why);
+    loupe::window::let_go(at.view, at.one);
+    std::error_code error;
+    const bool gone = loupe::rename_retried(at.one, at.out / "taken", error);
+    ok &= check(gone, "which can go: " + error.message());
+    const bool landed = at.use(at.two) && at.lands("shape");
+    ok &= check(landed && at.maker("shape") == "two", "the mesh made after it by '" + at.maker("shape") + "'");
+    return ok;
+}
+
 bool
 the_one_chosen_meanwhile(const fs::path& out) {
     Case at(out / "moved");
@@ -181,7 +208,9 @@ main(int argc, char** argv) {
     }
     ImGui::CreateContext(); // the view's filter is ImGui's
     bool ok = none_before_the_answer(*out);
+    ok &= none_for_an_address(*out);
     ok &= the_one_chosen_meanwhile(*out);
+    ok &= a_folder_let_go(*out);
     ok &= no_trust_no_run(*out);
     loupe::set_tool_checkout({});
     ImGui::DestroyContext();

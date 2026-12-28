@@ -165,6 +165,13 @@ take_import(ProjectView& view) {
 
 } // namespace
 
+void
+let_go(ProjectView& view, const fs::path& folder) {
+    if (view.imports.job.running() && same_folder(view.imports.tools, folder)) {
+        view.imports.job.cancel();
+    }
+}
+
 ImportTick
 run_imports(ProjectView& view, const packages::RendererTrust& trust, const fs::path& checkout, bool held) {
     take_copied(view);
