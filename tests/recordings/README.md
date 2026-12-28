@@ -15,8 +15,14 @@ curve raster draws them differently, each with render_lab's host render, the bin
 `launcher/main/apps/render_lab/tools/render_host_build.py` builds, run as
 `--no-hud --frames 70 --record FILE -o FILE.bmp --scene SCENE`: 70 frames,
 a keyframe every 30. A pin that changes the frame record format makes them
-again the same way; `stream_test` takes the keyframe interval as 30.
+again the same way, or converts them where the change allows; `stream_test`
+takes the keyframe interval as 30.
 
 `board-foliage-near.framerec` came from a board running a development build
 of autana 5b0270746, as `autana record --seconds 10 -o FILE` with render_lab
 on the scene: 335 frames, a keyframe every 30. `stream_test` plays it live.
+
+All three were written in frame record 6 and converted to 8. Version 7 adds one
+byte a texture material: whether it always draws, set for a cutout. Version 8
+adds each mesh's limit for merged texture tints: none here, as built meshes
+have no tints.
