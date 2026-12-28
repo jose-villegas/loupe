@@ -478,6 +478,7 @@ graph TB
     LoupeLoupeC_src.M_tools@{ shape: rectangle, label: "tools" }
     LoupeLoupeC_src.M_git_address@{ shape: rectangle, label: "git_address" }
     LoupeLoupeC_src.M_library@{ shape: rectangle, label: "library" }
+    LoupeLoupeC_src.M_failure@{ shape: rectangle, label: "failure" }
     LoupeLoupeC_src.M_process@{ shape: rectangle, label: "process" }
     LoupeLoupeC_src.M_scratch@{ shape: rectangle, label: "scratch" }
     LoupeLoupeC_src.M_version@{ shape: rectangle, label: "version" }
@@ -500,6 +501,8 @@ graph TB
   LoupeLoupeC_storyboard -.-> LoupeLoupeC_src.M_version
   LoupeLoupeC_update -.-> LoupeLoupeC_src.M_version
   LoupeLoupeC_window -.-> LoupeLoupeC_src.M_library
+  LoupeLoupeC_src.M_failure -.-> LoupeLoupeC_src.M_paths
+  LoupeLoupeC_src.M_tools -.-> LoupeLoupeC_src.M_failure
   LoupeLoupeC_src.M_git_address -.-> LoupeLoupeC_src.M_paths
   LoupeLoupeC_src.M_library -.-> LoupeLoupeC_src.M_pack
   LoupeLoupeC_src.M_options -.-> LoupeLoupeC_src.M_pack
@@ -644,10 +647,12 @@ graph TB
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_compare_view
   LoupeLoupeC_window.M_console -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_console
+  LoupeLoupeC_window.M_demo_project -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_new_project -.-> LoupeLoupeC_window.M_demo_project
   LoupeLoupeC_window.M_editor -.-> LoupeLoupeC_window.M_path_editor
   LoupeLoupeC_window.M_editor -.-> LoupeLoupeC_window.M_timeline_editor
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_editor
+  LoupeLoupeC_window.M_fetched_row -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_packages_panel -.-> LoupeLoupeC_window.M_fetched_row
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_files
   LoupeLoupeC_window.M_observer -.-> LoupeLoupeC_window.M_flow
@@ -678,8 +683,6 @@ graph TB
   LoupeLoupeC_window.M_source_view -.-> LoupeLoupeC_window.M_view_flight
   LoupeLoupeC_window.M_background_job -.-> LoupeLoupeC_log
   LoupeLoupeC_window.M_board_link -.-> LoupeLoupeC_src
-  LoupeLoupeC_window.M_demo_project -.-> LoupeLoupeC_src
-  LoupeLoupeC_window.M_fetched_row -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_files -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_gpu -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_icons -.-> LoupeLoupeC_project
