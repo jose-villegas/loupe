@@ -62,14 +62,19 @@ struct Case {
     }
 };
 
-// Opens `project` in `choice` and waits for the look at its folders.
+// Waits for the look at `choice`'s folders, which holds their files open.
 void
-opened(AutanaChoice& choice, const loupe::project::Project& project) {
-    choice.open(project);
+looked(AutanaChoice& choice) {
     const auto until = std::chrono::steady_clock::now() + LANDS_WITHIN;
     while (choice.looking() && !choice.poll() && std::chrono::steady_clock::now() < until) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
+}
+
+void
+opened(AutanaChoice& choice, const loupe::project::Project& project) {
+    choice.open(project);
+    looked(choice);
 }
 
 // Trusts and chooses the case's autana, as Use on its row does.
@@ -127,9 +132,7 @@ an_address_is_asked_about(const fs::path& out) {
                             R"({"address": "https://host.invalid/autana", "ref": "dev", "kind": "branch", )"
                             R"("default": false, "commit": "0123456789012345678901234567890123456789"})");
     choice.look();
-    while (choice.looking() && !choice.poll()) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
+    looked(choice);
     const auto fetched = choice.question();
     const std::string said = fetched ? question_text(*fetched) : "";
     ok &= check(fetched && fetched->folder == folder && !fetched->trusted
@@ -174,6 +177,7 @@ trust_is_for_what_was_shown(const fs::path& out) {
     ok &= check(choice.trust(folder, shown, &at.why) && choice.choose(folder, false, &at.why)
                     && choice.trusted().contains(folder),
                 "the one shown is: " + at.why);
+    looked(choice);
     fs::remove_all(folder);
     ok &= check(choice.remove(folder, &at.why), "removed: " + at.why);
     fetched_from("evil", 'a');
