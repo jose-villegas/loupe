@@ -102,7 +102,11 @@ check_table() {
     if (!refused("update Loupe")) {
         return 1;
     }
-    --table.interface_number;
+    table.interface_number -= 2;
+    if (!refused("update autana")) {
+        return 1;
+    }
+    ++table.interface_number;
     --table.table_bytes;
     if (!refused("layout")) {
         return 1;

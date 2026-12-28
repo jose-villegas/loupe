@@ -36,8 +36,8 @@ struct Renderer {
 
 namespace {
 
-constexpr unsigned FIRST_INTERFACE = 3;
-constexpr unsigned LAST_INTERFACE = 3;
+constexpr unsigned FIRST_INTERFACE = 4;
+constexpr unsigned LAST_INTERFACE = 4;
 constexpr char INCOMPATIBLE[] = "autana is not compatible with this Loupe version";
 thread_local RendererPtr active;
 std::mutex images_lock;

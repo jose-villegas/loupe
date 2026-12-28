@@ -308,11 +308,6 @@ Frames::State::restore(render_host_checkpoint_t* checkpoint) const {
 bool
 Frames::State::apply_textures(bool on, std::string* why) const {
     for (const entity_t entity : textured) {
-        const auto* mesh = engine().renderer_mesh(entity);
-        if (!on && mesh != nullptr && mesh->texturing != nullptr
-            && engine().r3d_texture_texturing_cuts(mesh->texturing)) {
-            continue; // A cutout needs its mask even in the plain view.
-        }
         scene_failure_t error;
         if (!engine().renderer_set_textured(entity, on, &error)) {
             *why = std::format("cannot turn textures {} for {}: {} (status {}, asset {})", on ? "on" : "off",
