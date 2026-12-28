@@ -109,6 +109,14 @@ struct Case {
         return holds();
     }
 
+    // The mesh `shape` comes, and `one`'s importer runs for it until `hold` beside it is removed.
+    bool
+    held_import() {
+        loupe::test::write_file(one / "hold", "");
+        comes("shape");
+        return use(one) && until([&] { return fs::exists(one / "ran"); });
+    }
+
     ImportStage
     stage(const std::string& name) const {
         return view.imports.queue.state(assets / (name + ".obj")).stage;
@@ -155,10 +163,7 @@ none_for_an_address(const fs::path& out) {
 bool
 a_folder_let_go(const fs::path& out) {
     Case at(out / "removed");
-    loupe::test::write_file(at.one / "hold", "");
-    at.comes("shape");
-    bool ok = check(at.use(at.one) && at.until([&] { return fs::exists(at.one / "ran"); }),
-                    "an importer runs from a folder: " + at.why);
+    bool ok = check(at.held_import(), "an importer runs from a folder: " + at.why);
     loupe::window::let_go(at.view, at.one);
     std::error_code error;
     const bool gone = loupe::rename_retried(at.one, at.out / "taken", error);
@@ -171,10 +176,7 @@ a_folder_let_go(const fs::path& out) {
 bool
 the_one_chosen_meanwhile(const fs::path& out) {
     Case at(out / "moved");
-    loupe::test::write_file(at.one / "hold", "");
-    at.comes("shape");
-    bool ok = check(at.use(at.one) && at.until([&] { return fs::exists(at.one / "ran"); }),
-                    "the first autana's importer runs: " + at.why);
+    bool ok = check(at.held_import(), "the first autana's importer runs: " + at.why);
     ok &= check(at.use(at.two), "and another is chosen: " + at.why);
     // Let go only once the tick that follows the choice has gone by.
     at.tick();

@@ -404,6 +404,25 @@ bytes_to_copy(const std::vector<fs::path>& items, const fs::path& folder, const 
     return bytes;
 }
 
+// Takes `item`, one of a drop, into `folder`. What it brings goes in `brought`, as told_apart.
+void
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the same.
+take_one(const fs::path& item, const fs::path& folder, TakenIn& out, std::set<std::string>& brought,
+         const Watched& watched) {
+    std::error_code error;
+    if (std::string why = refused(item, folder); !why.empty()) {
+        out.left.push_back(std::move(why));
+    } else if (same_folder(item.parent_path(), folder)) {
+        out.files.push_back(folder / item.filename());
+    } else if (fs::is_directory(item, error)) {
+        take_folder(item, folder, out, watched);
+    } else {
+        for (const Part& part : take_file(item, folder, out, watched)) {
+            brought.insert(told_apart(part.from));
+        }
+    }
+}
+
 } // namespace
 
 std::optional<float>
@@ -429,23 +448,11 @@ take_in(const std::vector<fs::path>& dropped, const fs::path& folder, const std:
     if (progress != nullptr) {
         progress->expect(bytes_to_copy(items, folder, stop));
     }
-    std::set<std::string> brought; // as told_apart
+    std::set<std::string> brought;
     TakenIn out;
     for (const fs::path& item : items) {
-        std::error_code error;
-        if (stop.stop_requested() || brought.contains(told_apart(item))) {
-            continue;
-        }
-        if (std::string why = refused(item, folder); !why.empty()) {
-            out.left.push_back(std::move(why));
-        } else if (same_folder(item.parent_path(), folder)) {
-            out.files.push_back(folder / item.filename());
-        } else if (fs::is_directory(item, error)) {
-            take_folder(item, folder, out, watched);
-        } else {
-            for (const Part& part : take_file(item, folder, out, watched)) {
-                brought.insert(told_apart(part.from));
-            }
+        if (!stop.stop_requested() && !brought.contains(told_apart(item))) {
+            take_one(item, folder, out, brought, watched);
         }
     }
     return out;

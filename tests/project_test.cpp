@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "checks.hpp"
+#include "edited_file.hpp"
 #include "editor/doc.hpp"
 #include "editor/file_edit.hpp"
 #include "packages/packages.hpp"
@@ -445,20 +446,19 @@ bool
 file_edits(const fs::path& out) {
     const fs::path file = out / "file_edits" / "a.scene.toml";
     put(file, "one");
-    const auto holds = [&file](const std::string& text) { return loupe::test::read_file(file) == text; };
-    const auto change = [&file](const char* before, const char* after) {
-        return std::make_unique<loupe::editor::SetFileText>(file, before, after);
-    };
+    const loupe::test::EditedFile edited{file};
     loupe::editor::Docs docs;
     loupe::editor::EditStack edits;
-    edits.push(change("one", "two"), docs);
-    bool ok = check(holds("two") && edits.undo_file() == file && edits.redo_file().empty(), "a change is written");
+    edits.push(edited.change("one", "two"), docs);
+    bool ok =
+        check(edited.holds("two") && edits.undo_file() == file && edits.redo_file().empty(), "a change is written");
     put(file, "two, moved");
     edits.saved(file, "two", "two, moved");
-    edits.push(change("two, moved", "three"), docs);
-    ok &= check(holds("three") && edits.undo(docs) && holds("two, moved"), "the change after the save is undone");
-    ok &= check(edits.redo_file() == file && edits.undo(docs) && holds("one"), "and the one the save was over");
-    ok &= check(edits.redo(docs) && holds("two, moved"), "which is done again with what was saved");
+    edits.push(edited.change("two, moved", "three"), docs);
+    ok &= check(edited.holds("three") && edits.undo(docs) && edited.holds("two, moved"),
+                "the change after the save is undone");
+    ok &= check(edits.redo_file() == file && edits.undo(docs) && edited.holds("one"), "and the one the save was over");
+    ok &= check(edits.redo(docs) && edited.holds("two, moved"), "which is done again with what was saved");
     const fs::path to = file.parent_path() / "b.scene.toml";
     fs::rename(file, to);
     edits.moved({.from = file, .to = to});
@@ -467,7 +467,7 @@ file_edits(const fs::path& out) {
     fs::rename(to, file);
     edits.moved({.from = to, .to = file});
     put(file, "elsewhere");
-    ok &= check(edits.undo(docs) && holds("elsewhere"), "a file changed elsewhere is left as it is");
+    ok &= check(edits.undo(docs) && edited.holds("elsewhere"), "a file changed elsewhere is left as it is");
     return ok;
 }
 
@@ -702,26 +702,15 @@ new_import(const fs::path& out) {
 
 int
 main(int argc, char** argv) {
-    if (argc != 2) {
-        std::fprintf(stderr, "usage: %s OUT_DIR\n", TEST);
+    const auto out = loupe::test::out_dir(argc, argv, TEST);
+    if (!out) {
         return 2;
     }
-    const fs::path out = fs::absolute(argv[1]);
-    fs::remove_all(out);
     bool ok = kinds();
-    ok &= parsing(out);
-    ok &= scanning(out);
-    ok &= untitled(out);
-    ok &= untitled_kept_before(out);
-    ok &= checkout(out);
-    ok &= new_project(out);
-    ok &= new_scene(out);
-    ok &= file_ops(out);
-    ok &= users(out);
-    ok &= file_edits(out);
-    ok &= saves_outlive_their_scene(out);
-    ok &= saves_keep_their_order(out);
-    ok &= stamps(out);
-    ok &= new_import(out);
+    for (const auto run :
+         {parsing, scanning, untitled, untitled_kept_before, checkout, new_project, new_scene, file_ops, users,
+          file_edits, saves_outlive_their_scene, saves_keep_their_order, stamps, new_import}) {
+        ok &= run(*out);
+    }
     return ok ? 0 : 1;
 }

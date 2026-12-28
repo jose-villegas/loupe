@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "checks.hpp"
+#include "edited_file.hpp"
 #include "editor/doc.hpp"
-#include "editor/file_edit.hpp"
 #include "editor/placement.hpp"
 #include "editor/scene_tool.hpp"
 #include "engine/engine_frame.hpp"
@@ -282,24 +282,20 @@ sync_retries_a_failed_place() {
 bool
 closing_a_scene_keeps_the_projects_edits() {
     const loupe::Scratch folder("loupe-editor-test-");
-    const std::filesystem::path file = folder.path() / "b.scene.toml";
-    loupe::test::write_file(file, "older");
-    const auto holds = [&file](const std::string& text) { return loupe::test::read_file(file) == text; };
-    const auto rewrite = [&file](const char* before, const char* after) {
-        return std::make_unique<loupe::editor::SetFileText>(file, before, after);
-    };
+    const loupe::test::EditedFile file{folder.path() / "b.scene.toml"};
+    loupe::test::write_file(file.path, "older");
     loupe::editor::Docs docs = two_objects();
     loupe::editor::EditStack edits;
     edits.push(place("capybara", at(0), at(1)), docs);
-    edits.push(rewrite("older", "newer"), docs);
+    edits.push(file.change("older", "newer"), docs);
     edits.push(place("capybara", at(1), at(2)), docs);
-    edits.push(rewrite("newer", "newest"), docs);
+    edits.push(file.change("newer", "newest"), docs);
     (void)edits.undo(docs);
     edits.drop_scene();
     bool ok = check(edits.can_redo() && !edits.redo_on_scene(), "a file's redo outlives the scene");
-    ok &= check(holds("newer") && edits.redo(docs) && holds("newest") && !edits.can_redo(),
+    ok &= check(file.holds("newer") && edits.redo(docs) && file.holds("newest") && !edits.can_redo(),
                 "the undone change to the file is still the one to redo");
-    ok &= check(edits.undo(docs) && edits.undo(docs) && holds("older") && !edits.can_undo(),
+    ok &= check(edits.undo(docs) && edits.undo(docs) && file.holds("older") && !edits.can_undo(),
                 "the scene's places are gone: two undos reach the file's first text");
     ok &= check(!edits.saved("a.scene.toml", "one", "two"), "a save no step can hold says so");
     edits.push(place("capybara", at(0), at(1)), docs);

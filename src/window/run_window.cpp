@@ -1049,6 +1049,8 @@ class Window {
     // The Viewport with no scene: the refusal, what kept a demo project from
     // its refresh, or a hint, each with the buttons that mend it.
     void draw_refusal();
+    // The hint alone, or the demo project's scenes when that is the one open.
+    void draw_nothing_open();
     void draw_recovery();
     void draw_build_notice();
     void draw_demo_choices(const project::DemosOpened& opened, const project::Project& project);
@@ -1978,6 +1980,15 @@ Window::draw_demo_choices(const project::DemosOpened& opened, const project::Pro
 }
 
 void
+Window::draw_nothing_open() {
+    if (demos_.opened && project_) {
+        draw_demo_choices(*demos_.opened, project_->work.docs.project);
+    } else {
+        window::hint("Double-click a scene or a pack in the Project panel");
+    }
+}
+
+void
 Window::draw_refusal() {
     const bool building = packages_.preparing.running();
     if (const auto question = building ? std::nullopt : autana_.question()) {
@@ -1988,11 +1999,7 @@ Window::draw_refusal() {
         return;
     }
     if (refusal_.why.empty() && !building) {
-        if (demos_.opened && project_) {
-            draw_demo_choices(*demos_.opened, project_->work.docs.project);
-        } else {
-            window::hint("Double-click a scene or a pack in the Project panel");
-        }
+        draw_nothing_open();
         return;
     }
     if (building) {
@@ -2957,10 +2964,10 @@ Window::save_project_as(const std::filesystem::path& picked) {
     project_->work.docs.project.file = saved;
     project_->work.docs.project.autana.clear();
     project_->work.docs.project.autana_address.reset();
+    project_->imports.queue.take_new();
     if (!autana_.saved_as(saved, &why)) {
         say_unkept(why);
     }
-    project_->imports.queue.take_new();
     if (!scripted_) {
         (void)remember_project(folders_, saved);
     }
