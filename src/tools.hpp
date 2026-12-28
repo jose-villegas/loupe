@@ -14,7 +14,10 @@
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include "process.hpp"
 
 namespace loupe {
 
@@ -63,7 +66,8 @@ std::filesystem::path pack_cache();
 // The format versions the firmware of the checkout `tools` reads, and so its pack tool writes:
 // every `#define NAME_VERSION N` in a header under its launcher/main. NAME_AT_VERSION, where an
 // entry keeps its version, is not one.
-FormatVersions format_versions(const std::filesystem::path& tools);
+// One with a number no version can be is left out, and `unfit`, when given, takes a sentence on it.
+FormatVersions format_versions(const std::filesystem::path& tools, std::string* unfit = nullptr);
 // The format versions reported by the bundled library.
 FormatVersions read_formats();
 
@@ -87,11 +91,14 @@ bool build_pack(const PackBuild& build, std::string* why, const std::stop_token&
 // folder one pack; none, with `why` set, when it cannot say.
 std::optional<std::string> pack_of(const PackBuild& build, const std::string& entry, std::string* why,
                                    const std::stop_token& stop = {});
+// "git on PATH: " and how to get it when there is none; empty when there is.
+std::string missing_git();
 // Git with `args`, its output into `log`; the output, trailing newlines
 // dropped, or none with `why` set. A request on `stop` ends it, and it counts
-// as failed.
+// as failed. `environment`, `observe` and `lifetime` as run_logged() takes them.
 std::optional<std::string> git(const std::vector<std::string>& args, const std::filesystem::path& log, std::string* why,
-                               const std::stop_token& stop = {});
+                               const std::stop_token& stop = {}, const Environment& environment = {},
+                               const log::Observe& observe = {}, Lifetime lifetime = Lifetime::Own);
 // git() in the repository `repo`.
 std::optional<std::string> git_in(const std::filesystem::path& repo, std::vector<std::string> args,
                                   const std::filesystem::path& log, std::string* why, const std::stop_token& stop = {});
@@ -101,8 +108,9 @@ struct Head {
     std::string commit, date, subject;
 };
 
-// The commit `repo` has checked out; none when git cannot say.
-std::optional<Head> head_of(const std::filesystem::path& repo, const std::filesystem::path& log);
+// The commit `repo` has checked out, or `revision`; none when git cannot say.
+std::optional<Head> head_of(const std::filesystem::path& repo, const std::filesystem::path& log,
+                            const std::string& revision = "HEAD");
 // autana's tool `script` (a path under launcher/tools) on the pack tool's
 // Python with `args`, its output into `log`; the output, trailing newlines
 // dropped, or none with `why` set to the script and its output. A request on

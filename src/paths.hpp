@@ -1,7 +1,7 @@
 // A path as UTF-8 text and back: the spelling of recent.txt, ImGui and SDL;
 // the folder a path leads to; text from outside as a person may be shown it; a
-// path's tag for a folder named after it, and a folder's; text lowered; and a
-// file read whole, read by line or written.
+// path's tag for a folder named after it, and a folder's; text lowered; a file
+// read whole, read by line or written; and a folder deleted.
 #pragma once
 
 #include <cstdint>
@@ -50,6 +50,10 @@ std::vector<std::string> header_lines(const std::filesystem::path& file);
 // Windows, renaming what was written moments before now and then fails with
 // access denied, and succeeds when tried again. False with `error` set when it cannot.
 bool rename_retried(const std::filesystem::path& from, const std::filesystem::path& to, std::error_code& error);
+// Deletes `folder` and all in it, tried again for up to a second as above: a
+// read-only file too, as Git's objects are, and a link as a link, what it leads
+// to left alone. False while anything of it stays.
+bool remove_tree(const std::filesystem::path& folder);
 // `text` as `file`, its folder made: written beside it, then renamed over it,
 // so a reader finds the old file or the new, whole. False when it cannot be
 // written, the old file then as it was.

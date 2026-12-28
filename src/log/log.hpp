@@ -21,6 +21,8 @@
 namespace loupe::log {
 
 enum class Level : uint8_t { Info, Warning, Error };
+// Given each line of a program as it comes; true keeps the line out of the log.
+using Observe = std::function<bool(std::string_view)>;
 
 // Where Loupe's own lines come from, and the lines anything wrote to stderr.
 constexpr std::string_view LOUPE = "loupe";
@@ -100,13 +102,18 @@ void error(std::string_view text);
 // A file another program writes, read as it grows: each whole line goes to
 // the sink from `source`, its level from level_of(). A file that shrinks was
 // started again, and is read from its start. poll() reads what was written
-// since the last poll; with `last`, the end of a line not ended too.
+// since the last poll; with `last`, the end of a line not ended too. A line
+// written over with \r, as progress is, goes to the sink once it ends, as a
+// terminal shows it then; `observe` gets it as it stands at each poll too.
 class Tail {
   public:
     Tail(std::filesystem::path file, std::string source, Sink& to = sink());
-    void poll(bool last = false, const std::function<void(std::string_view)>& observe = {});
+    void poll(bool last = false, const Observe& observe = {});
 
   private:
+    // `line`, ended, to `observe` and the sink, as a terminal shows it after its last \r.
+    void end_line(std::string_view line, const Observe& observe);
+
     std::filesystem::path file_;
     std::string source_;
     Sink& to_;

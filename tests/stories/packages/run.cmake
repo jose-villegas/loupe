@@ -8,6 +8,9 @@
 #                 viewport, trusted and used, at both storyboard scales
 #   line.yaml     the same for one trusted before, its line removed from the file
 #   add.yaml      Add... refusing what is no autana, taking one, and Remove
+#   fetch.yaml, fetch_update.yaml, fetch_remove.yaml  an address a project's
+#                 file names, fetched, updated and removed in three runs of one
+#                 Loupe, its repository on this disk
 #   building.yaml a scene asked for during a build that fails
 #   refresh.yaml  super/autana, a submodule at that older commit, whose
 #                 upstream has moved it to the pin's version and a
@@ -91,7 +94,7 @@ endfunction()
 
 # Runs RECIPE as the run NAME with the further arguments' --set NAME=VALUE.
 function(story recipe name)
-    if(NOT name STREQUAL "use_scene" AND NOT name MATCHES "^trust|^add")
+    if(NOT name STREQUAL "use_scene" AND NOT name MATCHES "^trust|^add|^fetch")
         if(NOT name STREQUAL "line")
             chosen("${OUT}/${name}-run/config" "${project}")
         endif()
@@ -257,6 +260,23 @@ file(READ "${OUT}/add-run/config/autana.json" kept)
 file(READ "${OUT}/add-run/config/trusted-renderers.txt" trusted)
 if(kept MATCHES "plain" OR trusted MATCHES "plain")
     message(FATAL_ERROR "add: Remove left ${OUT}/plain in the settings:\n${kept}\n${trusted}")
+endif()
+# fetch.yaml and the two after it on remote.git, whose project names it.
+checkout_files("${OUT}/remote" ${reads} pin)
+git("${OUT}/remote" "init -q -b main" "add ." "commit -q -m current" "tag v1" "init -q --bare -b main ${OUT}/remote.git"
+    "push -q --mirror ${OUT}/remote.git")
+set(project "${OUT}/fetch-project/loupe.project.toml")
+file(WRITE "${project}" "name = 'fetch'\nroots = ['${AUTANA}/launcher/demo']\nautana = 'file://${OUT}/remote.git#main'\n")
+story(fetch.yaml fetch "PROJECT=${project}")
+expect_choice("${OUT}/fetch-run/config" "${project}" "${OUT}/fetch-run/config/fetched/remote@main")
+git("${OUT}/remote" "commit -q --allow-empty -m newer" "push -q --mirror ${OUT}/remote.git")
+story(fetch_update.yaml fetch "PROJECT=${project}")
+file(WRITE "${OUT}/fetch-run/config/fetched/remote@main/own.txt" "mine\n")
+story(fetch_remove.yaml fetch "PROJECT=${project}")
+file(GLOB left "${OUT}/fetch-run/config/fetched/*")
+file(READ "${OUT}/fetch-run/config/trusted-renderers.txt" trusted)
+if(left OR trusted MATCHES "remote@main")
+    message(FATAL_ERROR "fetch: Remove left ${left}\n${trusted}")
 endif()
 project(reopen current)
 story(reopen.yaml reopen "PROJECT=${project}" "CHECKOUT=current" "SCENE=${SCENE}")

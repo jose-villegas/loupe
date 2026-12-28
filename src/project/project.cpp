@@ -289,7 +289,9 @@ read_project(const fs::path& file, std::string* why) {
             return std::nullopt;
         }
         // "0.1" is reserved for the version a project needs, and is no folder.
-        if (autana->find_first_not_of("0123456789.") != std::string::npos || autana->front() == '.') {
+        if (is_git_address(*autana)) {
+            project.autana_address = read_address(*autana);
+        } else if (autana->find_first_not_of("0123456789.") != std::string::npos || autana->front() == '.') {
             project.autana = resolved(absolute.parent_path(), from_utf8(*autana));
         }
     }

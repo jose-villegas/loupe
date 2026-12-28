@@ -13,6 +13,7 @@
 #include "checks.hpp"
 #include "engine/renderer.hpp"
 #include "packages/packages.hpp"
+#include "tools.hpp"
 
 namespace fs = std::filesystem;
 
@@ -40,6 +41,19 @@ ensure(const fs::path& archive, const fs::path& folder) {
     return ok;
 }
 
+bool
+its_head(const loupe::packages::Version& version, const fs::path& out) {
+    if (loupe::autana_dir().empty()) {
+        return true;
+    }
+    const loupe::Head head = loupe::packages::bundled_head();
+    const auto now = loupe::head_of(loupe::autana_dir(), out / "head.log");
+    fs::remove(out / "head.log");
+    return check(now && version.commit.starts_with(now->commit) && head.date == now->date
+                     && head.subject == now->subject && !head.subject.empty(),
+                 "and says when that was committed, and as what: " + head.date + " " + head.subject);
+}
+
 } // namespace
 
 int
@@ -58,6 +72,7 @@ main(int argc, char** argv) try {
     bool ok = true;
 
     ok &= check(!archive.empty(), "the build carries its autana " + version.commit);
+    ok &= its_head(version, out);
     ok &= check(ensure(archive, folder) && unpacked(folder), "unpacked on first use, marked done");
     const auto renderer = "autana-render-" + version.commit + fs::path(loupe::RENDER_FILE).extension().string();
     ok &= check(fs::is_regular_file(archive.parent_path() / renderer)

@@ -33,6 +33,14 @@ text_width(const char* text) {
     return ImGui::CalcTextSize(text).x;
 }
 
+std::string
+label_of(std::string text) {
+    for (size_t at = text.find("##"); at != std::string::npos; at = text.find("##", at + 1)) {
+        text.insert(at + 1, "\\");
+    }
+    return text;
+}
+
 void
 hint(const char* text) {
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
