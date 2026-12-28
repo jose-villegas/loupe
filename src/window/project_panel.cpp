@@ -169,16 +169,6 @@ drop_row(ProjectView& view, const fs::path& folder) {
     }
 }
 
-// `why` as a tooltip holds it: of a program that broke, its last line, which says what went wrong.
-std::string
-briefly(const std::string& why) {
-    if (why.find("Traceback (most recent call last)") == std::string::npos) {
-        return why;
-    }
-    const size_t end = why.find_last_not_of("\r\n");
-    return why.substr(why.rfind('\n', end) + 1, end - why.rfind('\n', end)) + "\nThe Console has the rest.";
-}
-
 // How the import of `asset` stands, as an icon after its name, or a bar while
 // it is made, the tooltip saying it in words and why; nothing once it is imported.
 void
@@ -198,7 +188,7 @@ draw_import_state(const ProjectView& view, const project::Asset& asset) {
             return;
         case project::ImportStage::Failed:
             shown = icon::INVALID;
-            said = "Import failed: " + briefly(state.why);
+            said = "Import failed: " + state.why;
             break;
         default: break;
     }
@@ -210,7 +200,11 @@ draw_import_state(const ProjectView& view, const project::Asset& asset) {
     ImGui::PushStyleColor(ImGuiCol_Text, failed ? ERROR_COLOUR : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     ImGui::TextUnformatted(shown.c_str());
     ImGui::PopStyleColor();
-    ImGui::SetItemTooltip("%s", said.c_str());
+    if (failed) {
+        failure_tooltip(said);
+    } else {
+        ImGui::SetItemTooltip("%s", said.c_str());
+    }
 }
 
 // Whether the menu of `asset` offers Import: a source that has none, or whose last one failed.

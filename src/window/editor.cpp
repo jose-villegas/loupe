@@ -199,7 +199,7 @@ draw_bake_check(const Editor& editor) {
         draw_wait_notice(wait_notice("Checking which bakes changed", editor.checking.elapsed_s()));
     } else if (editor.checked) {
         if (!editor.checked->ok) {
-            ImGui::TextWrapped("Bake check failed: %s", editor.checked->why.c_str());
+            draw_failure("Bake check failed: " + editor.checked->why);
         } else if (editor.checked->rebake_rows.empty()) {
             ImGui::TextWrapped("Re-keys no bakes");
         } else {

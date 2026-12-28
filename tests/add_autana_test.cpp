@@ -11,10 +11,14 @@
 #include "autana_folder.hpp"
 #include "checks.hpp"
 #include "engine/autana.hpp"
+#include "failure.hpp"
+#include "imgui.h"
+#include "imgui_internal.h"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "tools.hpp"
 #include "window/add_autana.hpp"
+#include "window/fonts.hpp"
 
 namespace fs = std::filesystem;
 using loupe::window::AddAutana;
@@ -24,6 +28,9 @@ namespace {
 constexpr const char TEST[] = "add_autana_test";
 constexpr loupe::test::Checks check{TEST};
 constexpr auto LANDS_WITHIN = std::chrono::seconds(60);
+// Longer than a wait goes without its bar, and Cancel.
+constexpr auto BAR_SHOWN = std::chrono::milliseconds(600);
+constexpr float DISPLAY = 512;
 
 struct Case {
     loupe::packages::Fetched store;
@@ -70,9 +77,57 @@ a_password_leaves_the_field(Case& at) {
     at.add.show("https://me:hunter2@127.0.0.1:1/autana.git#dev");
     (void)at.pressed([&] { return at.refused(); });
     bool ok = check(at.add.text() == "https://127.0.0.1:1/autana.git#dev", "the field: " + std::string(at.add.text()));
-    ok &= check(at.add.why().starts_with("Nothing answers at 127.0.0.1"), "Git was asked: " + at.add.why());
+    ok &= check(loupe::headline(at.add.why()) == "Nothing answers at 127.0.0.1", "Git was asked: " + at.add.why());
     at.add.show();
     return check(at.add.text().empty() && !at.refused(), "shown anew, it is empty") && ok;
+}
+
+// One frame of Add..., with Cancel pressed if asked for: whether the field is there.
+bool
+field_drawn(AddAutana& add, bool cancel) {
+    ImGui::NewFrame();
+    ImGui::Begin("add", nullptr, ImGuiWindowFlags_NoDecoration);
+    if (cancel) {
+        ImGui::ActivateItemByID(ImGui::GetID("Cancel")); // at the next frame
+    }
+    ImGui::LogToBuffer();
+    add.draw();
+    const std::string text = ImGui::GetCurrentContext()->LogBuffer.c_str();
+    ImGui::LogFinish();
+    ImGui::End();
+    ImGui::EndFrame();
+    return text.find("Browse...") != std::string::npos;
+}
+
+// Steps until the field is drawn, or is not.
+bool
+stepped_until(Case& at, bool field) {
+    const auto until = std::chrono::steady_clock::now() + LANDS_WITHIN;
+    while (field_drawn(at.add, false) != field && std::chrono::steady_clock::now() < until) {
+        (void)at.add.step(at.store, at.trust);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return field_drawn(at.add, false) == field;
+}
+
+// An address that would be refused, cancelled before it is: back to the field, with nothing called a failure.
+bool
+cancelled_is_no_failure(Case& at) {
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    io.IniFilename = nullptr;
+    io.DisplaySize = ImVec2(DISPLAY, DISPLAY);
+    loupe::window::load_fonts();
+    at.add.show("https://127.0.0.1:1/autana.git");
+    at.add.add();
+    bool ok = check(stepped_until(at, false), "Git is asked");
+    std::this_thread::sleep_for(BAR_SHOWN);
+    (void)field_drawn(at.add, true);
+    (void)field_drawn(at.add, false);
+    ok &= check(stepped_until(at, true) && !at.refused(), "cancelled, it says nothing: " + at.add.why());
+    ImGui::DestroyContext();
+    return ok;
 }
 
 bool
@@ -127,6 +182,7 @@ main(int argc, char** argv) {
     }
     Case at{.store = loupe::packages::Fetched(out / "fetched"), .trust = {.config = out / "config"}, .add = {}};
     bool ok = a_password_leaves_the_field(at);
+    ok &= cancelled_is_no_failure(at);
     ok &= a_folder(at, out, autana);
     ok &= an_address(at, autana);
     return ok ? 0 : 1;

@@ -8,6 +8,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "failure.hpp"
 #include "log/log.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
@@ -119,8 +120,12 @@ Autanas::keep(Kept kept, std::string* why) {
         *why = "Loupe cannot keep a path that is not UTF-8";
         return false;
     }
-    if (config_.empty() || !write_lines(config_ / AUTANA_FILE, {text})) {
-        *why = std::format("cannot write {}", utf8(config_ / AUTANA_FILE));
+    if (config_.empty()) {
+        *why = "Loupe has no settings folder";
+        return false;
+    }
+    if (std::error_code error; !write_lines(config_ / AUTANA_FILE, {text}, &error)) {
+        *why = failure(CANNOT_WRITE, error, config_ / AUTANA_FILE);
         return false;
     }
     kept_ = std::move(kept);

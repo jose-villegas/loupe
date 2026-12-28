@@ -81,7 +81,7 @@ no_compiler(const std::filesystem::path& checkout, const std::filesystem::path& 
         return false;
     }
     std::fprintf(stderr, "%s\n", why.c_str());
-    return why.find("no compiler") != std::string::npos;
+    return why.find("a compiler toolchain") != std::string::npos;
 }
 
 int

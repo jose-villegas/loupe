@@ -61,6 +61,10 @@ it, so a later Update signs in with your credential helper. An address with an
 with an `@` in its name is picked from the list instead. A repository that
 names its commits by SHA-256 cannot be fetched.
 
+What did not work is said in red, the reason first, such as `Nothing answers at
+github.com`, `Loupe cannot write: the disk is full` or `Not found: git`;
+hovering it shows what to do and the full paths.
+
 A fetch or an Update that cannot write or delete every file it has to, as on a
 full disk or with a file open in another program, is refused, naming the file.
 The copy goes back to the commit it was at. Where that file stops this too,
@@ -108,8 +112,9 @@ newer. Only trust folders whose code you would run yourself.
 **Use for this project** asks for your trust first where a folder needs it, then
 prepares the renderer. Packages shows a moving bar during configuration, which then fills with the build steps Ninja reports. A waiting scene
 shows the same progress and offers **Open Packages**. **Cancel** in either
-place stops the build without switching renderers. Packages explains failures;
-see the [Console](Console.md) for details.
+place stops the build without switching renderers. A build that fails is said in
+red, such as `Renderer not built: the disk is full`; hovering it shows more, and the
+[Console](Console.md) has all of it.
 The package cache keeps the
 result by checkout, commit and changes under `launcher` and `third_party`,
 including nested checkouts. A new build removes older, unused builds of

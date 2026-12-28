@@ -64,10 +64,11 @@ bool rename_retried(const std::filesystem::path& from, const std::filesystem::pa
 bool remove_tree(const std::filesystem::path& folder);
 // `text` as `file`, its folder made: written beside it, then renamed over it,
 // so a reader finds the old file or the new, whole. False when it cannot be
-// written, the old file then as it was.
-bool write_text(const std::filesystem::path& file, std::string_view text);
+// written, the old file then as it was; `error`, when given, says why.
+bool write_text(const std::filesystem::path& file, std::string_view text, std::error_code* error = nullptr);
 // `lines` as `file`, each ended by \n, as write_text() writes.
-bool write_lines(const std::filesystem::path& file, const std::vector<std::string>& lines);
+bool write_lines(const std::filesystem::path& file, const std::vector<std::string>& lines,
+                 std::error_code* error = nullptr);
 // `error` for a person: "the disk is full", "no permission", else the system's own text.
 std::string short_reason(const std::error_code& error);
 // Why the last call on a file failed, since clear_file_error(): what a stream that failed does not keep.

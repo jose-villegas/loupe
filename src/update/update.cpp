@@ -1,6 +1,7 @@
 #include "update/update.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +13,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "failure.hpp"
 #include "log/log.hpp"
 #include "options.hpp"
 #include "packages/packages.hpp"
@@ -155,12 +157,13 @@ struct Staged {
 };
 
 bool
-write_stage_record(const Files& files, const Offer& offer, Follow follow, const std::string& staged_by) {
+write_stage_record(const Files& files, const Offer& offer, Follow follow, const std::string& staged_by,
+                   std::error_code* error = nullptr) {
     const nlohmann::json record = {
         {"name", offer.name},    {"sha256", offer.sha256},   {"followed", FOLLOW_WORDS[static_cast<size_t>(follow)]},
         {"tag", offer.tag},      {"version", offer.version}, {"commit", offer.commit},
         {"staged_by", staged_by}};
-    return write_lines(files.record, {record.dump(2)});
+    return write_lines(files.record, {record.dump(2)}, error);
 }
 
 // The staged build; none when nothing is staged.
@@ -205,18 +208,19 @@ stage(const Copy& copy, const Files& files, const Offer& offer, Follow follow, c
     tell(report, status_of(State::Downloading, offer));
     if (!fetch(offer.url, DOWNLOAD_TYPE, files.part, &why)) {
         fs::remove(files.part, error);
-        return std::format("cannot download {}: {}", offer.url, why);
+        return std::format("{}\nDownloading {}", why, offer.url);
     }
     const std::string digest = sha256_file(files.part);
     if (digest != offer.sha256) {
         fs::remove(files.part, error);
-        return std::format("{} has SHA-256 {}, not GitHub's {}: deleted", offer.name, digest, offer.sha256);
+        return std::format("The download is not the file GitHub offers: deleted\n{} has SHA-256 {}, not GitHub's {}",
+                           offer.name, digest, offer.sha256);
     }
     clear_stage(files);
     fs::create_directories(files.staged, error);
     fs::rename(files.part, files.staged / offer.name, error);
-    if (error || !write_stage_record(files, offer, follow, copy.id.commit)) {
-        return std::format("cannot stage {} in {}", offer.name, utf8(files.staged));
+    if (error || !write_stage_record(files, offer, follow, copy.id.commit, &error)) {
+        return failure("Not kept", error, files.staged / offer.name);
     }
     tell(report, status_of(State::Ready, offer));
     return std::format("staged {}: {}", describe(offer), offer.name);
@@ -235,13 +239,19 @@ aside(const fs::path& file) {
 
 // A swap's journal, swap.json, written before its first file and again,
 // marked done, after its last: what settle() finishes or undoes after a crash.
+// False, with `why` set, when it cannot be written.
 bool
-write_journal(const Files& files, const std::vector<Swapped>& swap, bool done) {
+write_journal(const Files& files, const std::vector<Swapped>& swap, bool done, std::string* why) {
     nlohmann::json targets = nlohmann::json::array();
     for (const Swapped& swapped : swap) {
         targets.push_back({{"target", utf8(swapped.target)}, {"had_one", swapped.had_one}});
     }
-    return write_lines(files.journal, {nlohmann::json{{"files", targets}, {"done", done}}.dump(2)});
+    std::error_code error;
+    if (!write_lines(files.journal, {nlohmann::json{{"files", targets}, {"done", done}}.dump(2)}, &error)) {
+        *why = failure(CANNOT_WRITE, error, files.journal);
+        return false;
+    }
+    return true;
 }
 
 // The swap a journal holds, and whether it was done; none when there is no journal.
@@ -272,12 +282,12 @@ put(const fs::path& source, const Swapped& swapped, std::string* why) {
     if (swapped.had_one) {
         fs::rename(swapped.target, aside(swapped.target), error);
         if (error) {
-            *why = std::format("cannot rename {} aside: {}", utf8(swapped.target), error.message());
+            *why = failure("Not replaced", error, swapped.target);
             return false;
         }
     }
     if (!fs::copy_file(source, swapped.target, error)) {
-        *why = std::format("cannot write {}: {}", utf8(swapped.target), error.message());
+        *why = failure("Not replaced", error, swapped.target);
         return false;
     }
     fs::permissions(swapped.target, fs::status(source, error).permissions(), error);
@@ -345,14 +355,10 @@ begin_swap(const Files& files, const std::vector<Swapped>& swap, std::string* wh
     // Undo treats an aside as proof this swap reached its target. No aside
     // from a previous swap can remain, even for files we might never reach.
     if (fs::exists(files.journal, error) || error || !finish(swap, {})) {
-        *why = "cannot finish the previous update; close other Loupe windows and restart";
+        *why = "The last update did not finish\nClose other Loupe windows and restart.";
         return false;
     }
-    if (!write_journal(files, swap, false)) {
-        *why = std::format("cannot write {}", utf8(files.journal));
-        return false;
-    }
-    return true;
+    return write_journal(files, swap, false, why);
 }
 
 // The archive unpacked in the update folder, then each of the copy's files,
@@ -365,7 +371,7 @@ swap_portable(const Copy& copy, const Files& files, const fs::path& archive, std
     fs::remove_all(files.unpacked, error);
     fs::create_directories(files.unpacked, error);
     if (!untar(archive, files.unpacked, files.tool_log)) {
-        *why = std::format("cannot unpack {} (see {})", utf8(archive), utf8(files.tool_log));
+        *why = failure(NOT_UNPACKED, logged_reason(files.tool_log, "tar could not read it"), archive);
         return false;
     }
     const fs::path exe = find_exe(files.unpacked, copy);
@@ -403,10 +409,7 @@ swap_portable(const Copy& copy, const Files& files, const fs::path& archive, std
     for (size_t i = 0; swapped && i < swap.size(); i++) {
         swapped = put(sources[i], swap[i], why);
     }
-    if (swapped && !write_journal(files, swap, true)) {
-        swapped = false;
-        *why = std::format("cannot write {}", utf8(files.journal));
-    }
+    swapped = swapped && write_journal(files, swap, true, why);
     if (swapped ? finish(swap, copy.exe) : undo(swap)) {
         fs::remove(files.journal, error);
     }
@@ -542,27 +545,46 @@ is_newer(const Offer& offer, const BuildId& id, Follow follow) {
     return offered && own && *offered > *own;
 }
 
+namespace {
+
+// Why curl failed to fetch `url`, by its exit code and what it `said`.
+std::string
+curl_failure(const std::string& url, int code, const std::vector<std::string>& said) {
+    // It found no proxy, no host, no way to it, or no answer in time.
+    constexpr std::array<int, 4> NO_ANSWER = {5, 6, 7, 28};
+    constexpr int NOT_WRITTEN = 23;
+    const std::string last = said.empty() ? "curl gave no reason" : said.back();
+    if (std::ranges::find(NO_ANSWER, code) != NO_ANSWER.end()) {
+        const std::string host = url.substr(std::min(url.find("//"), url.size() - 2) + 2);
+        return std::format("Nothing answers at {}\nCheck that this computer is online.\n{}",
+                           host.substr(0, host.find_first_of(":/")), last);
+    }
+    return code == NOT_WRITTEN ? "The download could not be written\nThe disk may be full.\n" + last : last;
+}
+
+} // namespace
+
 Fetch
 curl(const fs::path& log, const std::stop_token& stop) {
     return [log, stop](const std::string& url, const std::string& accept, const fs::path& out, std::string* why) {
         const fs::path program = system_program("curl");
         if (program.empty()) {
-            *why = "no curl on this system";
+            *why = "Not found: curl";
             return false;
         }
         std::error_code error;
         fs::create_directories(out.parent_path(), error);
+        int code = 0;
         if (run_logged({utf8(program), "-fsSL", "--retry", "2", "--max-time", "600", "-H", "Accept: " + accept, "-o",
                         utf8(out), url},
-                       log, stop)) {
+                       log, stop, &code)) {
             return true;
         }
         if (stop.stop_requested()) {
             *why = "stopped";
             return false;
         }
-        const std::vector<std::string> said = read_lines(log);
-        *why = said.empty() ? "curl failed" : said.back();
+        *why = curl_failure(url, code, read_lines(log));
         return false;
     };
 }
@@ -580,7 +602,7 @@ check_steps(const Copy& copy, Follow follow, const Fetch& fetch, const Report& r
     const std::string release_url = std::format("{}/releases/{}", API, tag.empty() ? "latest" : "tags/" + tag);
     std::string why;
     if (!fetch(release_url, JSON_TYPE, files.release, &why)) {
-        return std::format("cannot ask {}: {}", release_url, why);
+        return std::format("{}\nAsking {}", why, release_url);
     }
     const nlohmann::json release = read_json(files.release);
     if (release.is_discarded()) {
@@ -593,7 +615,7 @@ check_steps(const Copy& copy, Follow follow, const Fetch& fetch, const Report& r
     if (follow == Follow::Main) {
         const std::string commit_url = std::format("{}/commits/{}", API, offer->tag);
         if (!fetch(commit_url, SHA_TYPE, files.commit, &why)) {
-            return std::format("cannot ask {}: {}", commit_url, why);
+            return std::format("{}\nAsking {}", why, commit_url);
         }
         const std::vector<std::string> commit = read_lines(files.commit);
         offer->commit = commit.empty() ? "" : commit[0];
@@ -667,8 +689,8 @@ apply_staged(const Copy& copy, Follow follow, std::string* why, const Launch& la
     }
     const fs::path file = files.staged / offer.name;
     // Read at the next start: a copy of another commit then is the new build.
-    if (!write_lines(files.applied, {copy.id.commit})) {
-        *why = std::format("cannot write {}", utf8(files.applied));
+    if (std::error_code failed; !write_lines(files.applied, {copy.id.commit}, &failed)) {
+        *why = failure(CANNOT_WRITE, failed, files.applied);
         return false;
     }
     const bool applied = copy.id.installed ? run_setup(file, offer.sha256, launch, why)
@@ -903,7 +925,7 @@ Updater::restart(std::string* why) {
     if (!restarted) {
         set(only(State::Failed, *why));
         // Said by About at the next start (settle()): the window is gone by now.
-        (void)write_lines(files_of(copy_).failed, {*why});
+        (void)write_lines(files_of(copy_).failed, {headline(*why)});
     }
     return restarted;
 }

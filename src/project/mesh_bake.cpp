@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "failure.hpp"
 #include "log/log.hpp"
 #include "pack.hpp"
 #include "packages/packages.hpp"
@@ -218,7 +219,7 @@ make(const Made& made, const Importer& importer, const fs::path& kept, std::stri
     clear_left(folder);
     const Scratch making(folder, MAKING);
     if (making.path().empty()) {
-        *why = std::format("cannot write in {}", utf8(folder));
+        *why = failure("Not made", making.error(), folder);
         return std::nullopt;
     }
     const fs::path log = making.path() / IMPORT_LOG;
@@ -233,7 +234,7 @@ make(const Made& made, const Importer& importer, const fs::path& kept, std::stri
     const fs::path mesh = making.path() / made.mesh.filename();
     std::string line = file_stamp(mesh);
     if (!rename_retried(mesh, made.mesh, error)) {
-        *why = std::format("cannot write {}: {}", utf8(made.mesh), error.message());
+        *why = failure("Not made", error, made.mesh);
         return std::nullopt;
     }
     return line;

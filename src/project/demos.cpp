@@ -6,6 +6,7 @@
 #include <system_error>
 #include <utility>
 
+#include "failure.hpp"
 #include "log/log.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
@@ -27,6 +28,8 @@ constexpr const char LOCK_TEXT[] = "# Marks this folder as laid out as autana's,
 // Between a file's SHA-256 and its path in DEMOS_FILE.
 constexpr std::string_view GAP = "  ";
 constexpr size_t SHA_DIGITS = 64;
+constexpr const char NOT_COPIED[] = "Not copied";
+constexpr const char NOT_REFRESHED[] = "Not refreshed";
 
 std::string
 slashed(const fs::path& path) {
@@ -79,7 +82,8 @@ originals(std::string* why, const std::stop_token& stop) {
 
 // The copy made in the new folder `into`, DEMOS_FILE last, so a folder holding one is whole.
 bool
-write_copy(const fs::path& into, std::string* why, const std::stop_token& stop) {
+write_copy(const fs::path& into, // NOLINT(bugprone-easily-swappable-parameters): the copy, then what it becomes
+           const fs::path& folder, std::string* why, const std::stop_token& stop) {
     const fs::path from = originals(why, stop);
     if (from.empty()) {
         return false;
@@ -90,20 +94,23 @@ write_copy(const fs::path& into, std::string* why, const std::stop_token& stop) 
         fs::copy(from / DEMOS, into / DEMOS, fs::copy_options::recursive, error);
     }
     if (error) {
-        *why = "cannot copy the demos to " + utf8(into) + ": " + error.message();
+        *why = failure(NOT_COPIED, error, folder);
         return false;
     }
     const Project project{.file = {}, .name = std::string(DEMOS_NAME), .roots = {into / DEMOS}, .autana = {}};
-    if (!write_lines(into / LOCK, {LOCK_TEXT}) || !write_project(project, into / PROJECT_FILE, why)) {
-        *why = "cannot write to " + utf8(into);
+    if (!write_lines(into / LOCK, {LOCK_TEXT}, &error)) {
+        *why = failure(NOT_COPIED, error, folder);
+        return false;
+    }
+    if (!write_project(project, into / PROJECT_FILE, why)) {
         return false;
     }
     std::vector<std::string> lines = {packages::bundled_demos().commit};
     for (const auto& [file, sha] : hashed(into)) {
         lines.push_back(std::format("{}{}{}", sha, GAP, file));
     }
-    if (stop.stop_requested() || !write_lines(into / DEMOS_FILE, lines)) {
-        *why = "cannot write " + utf8(into / DEMOS_FILE);
+    if (stop.stop_requested() || !write_lines(into / DEMOS_FILE, lines, &error)) {
+        *why = stop.stop_requested() ? "stopped" : failure(NOT_COPIED, error, folder);
         return false;
     }
     return true;
@@ -120,7 +127,7 @@ demos_among(std::map<std::string, std::string, std::less<>> files) {
 fs::path
 new_copy(const fs::path& folder, std::string* why, const std::stop_token& stop) {
     fs::path made = beside(folder, "new");
-    if (!write_copy(made, why, stop)) {
+    if (!write_copy(made, folder, why, stop)) {
         std::error_code error;
         fs::remove_all(made, error);
         return {};
@@ -167,7 +174,7 @@ bool
 copy_demos(const fs::path& folder, std::string* why, const std::stop_token& stop) {
     std::error_code error;
     if (fs::exists(folder, error) && (!fs::is_directory(folder, error) || !fs::is_empty(folder, error))) {
-        *why = utf8(folder) + " is not an empty folder: pick a new one";
+        *why = "Not an empty folder: pick a new one\n" + utf8(folder);
         return false;
     }
     fs::create_directories(folder.parent_path(), error);
@@ -178,7 +185,7 @@ copy_demos(const fs::path& folder, std::string* why, const std::stop_token& stop
     // An empty folder picked gives way; one something was put in since does not go.
     fs::remove(folder, error);
     if (!rename_retried(made, folder, error)) {
-        *why = "cannot make " + utf8(folder) + ": " + error.message();
+        *why = failure(NOT_COPIED, error, folder);
         fs::remove_all(made, error);
         return false;
     }
@@ -223,7 +230,7 @@ refresh_demos(const fs::path& folder, const std::stop_token& stop) {
     }
     const fs::path old = beside(folder, "old");
     if (!rename_retried(folder, old, error)) {
-        return left(DemoRefresh::Failed, "cannot move " + utf8(folder) + ": " + error.message());
+        return left(DemoRefresh::Failed, failure(NOT_REFRESHED, error, folder));
     }
     // Puts the old copy back; what went wrong if it stays aside, empty when it does not.
     const auto back = [&]() -> std::string {
@@ -235,9 +242,9 @@ refresh_demos(const fs::path& folder, const std::stop_token& stop) {
         return left(aside.empty() ? DemoRefresh::Edited : DemoRefresh::Failed, aside);
     }
     if (!rename_retried(made, folder, error)) {
-        why = "cannot put the new demos in " + utf8(folder) + ": " + error.message();
+        why = failure(NOT_REFRESHED, error, folder);
         const std::string aside = back();
-        return left(DemoRefresh::Failed, aside.empty() ? why : why + "; " + aside);
+        return left(DemoRefresh::Failed, aside.empty() ? why : aside + "\n" + why);
     }
     opened.refresh = DemoRefresh::Refreshed;
     if (fs::remove_all(old, error); error) {

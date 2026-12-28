@@ -28,6 +28,23 @@ namespace loupe::window {
 // Errors, in the colour editors give them: the Console's error lines, an import's refusal.
 inline constexpr ImVec4 ERROR_COLOUR(1.0F, 0.42F, 0.4F, 1.0F);
 
+// Why something was not done (failure.hpp): its first line in that colour, the rest as its tooltip.
+void draw_failure(const std::string& why);
+// All of it as the tooltip of the item before, for one with no room for the line.
+void failure_tooltip(const std::string& why);
+
+// Why something did not open, or what it waits for; `files` when a scene's own
+// files are why (build_pack(), tools.hpp), which a fresh demo project is free of.
+struct Refusal {
+    std::string why = {};
+    bool files = false;
+    bool waits = false;              // for an answer or for work under way: no failure
+    std::filesystem::path file = {}; // what did not open, where the refusal is about one
+};
+
+// A refusal as draw_failure() draws it, or dimmed while it waits.
+void draw_refusal(const Refusal& refusal);
+
 struct Timeline {
     bool playing = false;
     // A frame to seek to, from the scrubber or the step buttons.
@@ -132,7 +149,7 @@ bool draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows
 // The window without a project: New Project..., Open Project..., Open demo project and the
 // recent projects, then Open... and the recent files; `refusal` says why the
 // last file picked did not open, with Open Packages under it when `packages`.
-void draw_start(const Library& library, const std::string& refusal, bool packages, Start& start);
+void draw_start(const Library& library, const Refusal& refusal, bool packages, Start& start);
 // The boards to record from: List boards, then each with its port and Record when free.
 void draw_attach(Attach& attach);
 // Record or Stop recording, Freeze or Unfreeze, Step, and the stream's frame

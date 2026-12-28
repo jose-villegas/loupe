@@ -13,6 +13,7 @@
 #include "paths.hpp"
 #include "window/flow.hpp"
 #include "window/icons.hpp"
+#include "window/panels.hpp"
 #include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
@@ -118,7 +119,7 @@ draw_demo_dialog(DemoProject& demos) {
     if (copying) {
         draw_wait_notice(wait_notice("Copying the demo project", demos.job.elapsed_s()));
     } else if (!demos.why.empty()) {
-        ImGui::TextUnformatted(demos.why.c_str());
+        draw_failure(demos.why);
     }
     ImGui::PopTextWrapPos();
     if (demos.close) {
@@ -137,10 +138,8 @@ draw_demo_notice(const project::DemosOpened& opened) {
                      .c_str());
             break;
         case project::DemoRefresh::Failed:
-            hint(std::format("This Loupe carries other demos than this copy, but could not refresh it. It is left as "
-                             "it is:\n{}",
-                             opened.why)
-                     .c_str());
+            draw_failure(opened.why);
+            hint("This Loupe carries other demos than this copy, which is left as it is.");
             break;
         case project::DemoRefresh::Current:
         case project::DemoRefresh::Refreshed: return false;

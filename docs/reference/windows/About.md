@@ -26,7 +26,7 @@ The update's line says where it stands:
 | Up to date | the channel offers nothing newer than this copy |
 | Downloading | a newer build is on its way |
 | Ready | a newer build is downloaded and checked; Restart to update puts it in |
-| Failed | a check or a restart did not go through, with the reason |
+| Failed | a check or a restart did not go through, with the reason, in red; hovering it shows more |
 
 An update that did not go in, as when a second Loupe window was open, is said under
 the version line at the next start. Close every window and restart to update again.

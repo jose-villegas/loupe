@@ -19,6 +19,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "failure.hpp"
 #include "log/log.hpp"
 #include "packages/changes.hpp"
 #include "packages/packages.hpp"
@@ -139,9 +140,10 @@ start_repository(const Remote& remote, const fs::path& folder, std::string* why)
                                            "[advice]\n\tdetachedHead = false\n"
                                            "[remote \"origin\"]\n\turl = {}\n",
                                            read_text(git / "config"), config_quoted(remote.address.url));
-    if (!write_text(git / "config", config)
-        || !write_lines(git / "info" / "attributes", {"* -filter -text -ident !working-tree-encoding"})) {
-        *why = std::format("Loupe cannot write in {}.", shown(folder));
+    std::error_code error;
+    if (!write_text(git / "config", config, &error)
+        || !write_lines(git / "info" / "attributes", {"* -filter -text -ident !working-tree-encoding"}, &error)) {
+        *why = failure(CANNOT_WRITE, error, folder);
         return false;
     }
     return true;
@@ -200,7 +202,8 @@ struct Move {
 };
 
 bool
-write_source(const fs::path& folder, const Source& source, const std::optional<Move>& move = std::nullopt) {
+write_source(const fs::path& folder, const Source& source, std::string* why,
+             const std::optional<Move>& move = std::nullopt) {
     nlohmann::json record = {{ADDRESS, source.address.url},
                              {REF, source.address.ref},
                              {KIND, KINDS.at(static_cast<size_t>(source.kind))},
@@ -210,11 +213,16 @@ write_source(const fs::path& folder, const Source& source, const std::optional<M
         record[Move::TO] = move->to;
         record[Move::BY] = move->by;
     }
+    std::error_code error;
     try {
-        return write_lines(folder / ".git" / RECORD, {record.dump(2)});
+        if (write_lines(folder / ".git" / RECORD, {record.dump(2)}, &error)) {
+            return true;
+        }
     } catch (const nlohmann::json::type_error&) {
-        return false; // an address that is not UTF-8
+        error = std::make_error_code(std::errc::illegal_byte_sequence); // an address that is not UTF-8
     }
+    *why = failure(CANNOT_WRITE, error, folder);
+    return false;
 }
 
 std::optional<Source>
@@ -405,13 +413,13 @@ check_out(const Remote& remote, const fs::path& folder, const Step& step, bool f
     const auto files = changed_files(folder, {"--untracked-files=no"}, {}, remote.log(), why, remote.stop);
     auto wrong = left_behind(folder, step, remote.log());
     if (!files || !wrong) {
-        *why = "Git cannot tell whether every file was written: the disk may be full.";
+        *why = "Git cannot tell whether every file was written\nThe disk may be full.";
         return false;
     }
     std::ranges::transform(*files, std::back_inserter(*wrong), &Change::path);
     if (!wrong->empty()) {
-        *why = std::format("{} could not be written or deleted: a program may be using it, the disk may be full, or it "
-                           "may not take such a name.",
+        *why = std::format("{} could not be written or deleted\nA program may be using it, the disk may be full, or "
+                           "it may not take such a name.",
                            some_of(*wrong));
     }
     return wrong->empty();
@@ -464,7 +472,7 @@ publish(const fs::path& folder, // NOLINT(bugprone-easily-swappable-parameters):
             break;
         }
     }
-    *why = std::format("Loupe cannot keep it as {}: {}.", shown(name), error.message());
+    *why = failure("Loupe cannot keep it", error, name);
     return {};
 }
 
@@ -572,7 +580,7 @@ Fetched::fetch(const Remote& remote, const Ref& ref, bool by_default, const Rend
     sweep();
     std::error_code error;
     if (fs::create_directories(folder_, error); error) {
-        *why = std::format("Loupe cannot make {}: {}.", shown(folder_), error.message());
+        *why = failure(CANNOT_WRITE, error, folder_);
         return {};
     }
     const Partial partial(folder_);
@@ -599,8 +607,8 @@ Fetched::fetch(const Remote& remote, const Ref& ref, bool by_default, const Rend
             || !fetch_commit(remote, at, what, Bring::Whole, why))) {
         return {};
     }
-    if (whole && !write_text(at / ".git" / "config", config)) {
-        *why = std::format("Loupe cannot write in {}.", shown(at));
+    if (whole && !write_text(at / ".git" / "config", config, &error)) {
+        *why = failure(CANNOT_WRITE, error, folder_);
         return {};
     }
     const std::string in = utf8(at);
@@ -615,8 +623,7 @@ Fetched::fetch(const Remote& remote, const Ref& ref, bool by_default, const Rend
                         .kind = ref.kind,
                         .by_default = by_default,
                         .commit = *commit};
-    if (!write_source(at, source)) {
-        *why = std::format("Loupe cannot write in {}.", shown(at));
+    if (!write_source(at, source, why)) {
         return {};
     }
     if (remote.stop.stop_requested()) {
@@ -700,27 +707,26 @@ Fetched::move(const Remote& remote, const fs::path& folder, const std::string& c
 
     const Counted counted;
     auto source = this->source(folder);
-    if (!source || !write_source(folder, *source, Move{.to = commit, .by = own_process()})) {
-        *why = std::format("Loupe cannot write in {}.", shown(folder));
+    if (!source) {
+        *why = std::format("{} is not one Loupe fetched.", shown(folder));
+        return false;
+    }
+    if (!write_source(folder, *source, why, Move{.to = commit, .by = own_process()})) {
         return false;
     }
     if (check_out_fit(remote, folder, {.from = source->commit, .to = commit}, force, why)) {
         source->commit = commit;
-        if (!write_source(folder, *source)) {
-            *why = std::format("Loupe cannot write in {}.", shown(folder));
-            return false;
-        }
-        return true;
+        return write_source(folder, *source, why);
     }
     std::string back;
     if (check_out(remote, folder, {.from = commit, .to = source->commit}, true, &back)
-        && write_source(folder, *source)) {
-        *why +=
-            std::format(" {} is back at {}: Update tries again.", shown(folder.filename()), short_hash(source->commit));
+        && write_source(folder, *source, &back)) {
+        *why += std::format("\n{} is back at {}: Update tries again.", shown(folder.filename()),
+                            short_hash(source->commit));
         return false;
     }
-    (void)write_source(folder, *source, Move{.to = commit, .by = 0});
-    *why += std::format(" {} now has files of two commits, {} and {}: Update tries again to finish.",
+    (void)write_source(folder, *source, &back, Move{.to = commit, .by = 0});
+    *why += std::format("\n{} now has files of two commits, {} and {}: Update tries again to finish.",
                         shown(folder.filename()), short_hash(source->commit), short_hash(commit));
     return false;
 }
@@ -746,10 +752,10 @@ Fetched::finish_move(const fs::path& folder, std::string* why) const {
         changed_since(folder, {.from = source->commit, .to = there ? cut_short->to : source->commit}, scratch.path());
     if (!changed || !changed->empty()) {
         *why = std::format("The last Update of {} ended part way, and {}", shown(folder.filename()),
-                           changed ? std::format("{} was changed since. Move that away or delete it: Update then "
+                           changed ? std::format("{} was changed since\nMove that away or delete it: Update then "
                                                  "finishes.",
                                                  some_of(*changed))
-                                   : "Git cannot tell what was changed since: the disk may be full.");
+                                   : "Git cannot tell what was changed since\nThe disk may be full.");
         return false;
     }
     const Remote remote{.address = source->address, .scratch = scratch.path(), .stop = {}, .observe = {}};
@@ -777,7 +783,7 @@ Fetched::take_out(const fs::path& folder, std::string* why) const {
     fs::path taken = folder_ / partial_name();
     std::error_code error;
     if (!rename_retried(folder, taken, error)) {
-        *why = std::format("{} cannot be deleted while a program uses it: {}.", shown(folder), error.message());
+        *why = failure("Not deleted", "a program uses it", folder) + ": " + error.message();
         return {};
     }
     return taken;

@@ -6,6 +6,7 @@
 #include <string_view>
 #include <system_error>
 
+#include "failure.hpp"
 #include "log/log.hpp"
 #include "packages/changes.hpp"
 #include "packages/packages.hpp"
@@ -40,8 +41,9 @@ namespace {
 constexpr char SOURCE[] = "launcher/tools/render";
 constexpr char TARGET[] = "autana_render";
 constexpr const char TRUSTED_FILE[] = "trusted-renderers.txt";
-constexpr char COMPILER[] = "no compiler toolchain found for autana: put GCC (MinGW-w64 on Windows), G++, "
-                            "CMake and Ninja on PATH, or use bundled";
+constexpr char COMPILER[] = "Not found: a compiler toolchain for autana\nPut GCC (MinGW-w64 on Windows), G++, CMake "
+                            "and Ninja on PATH, or use bundled.";
+constexpr char NOT_BUILT[] = "Renderer not built";
 
 struct Revision {
     fs::path log;
@@ -63,12 +65,12 @@ Revision::fingerprint(const fs::path& root, const std::vector<Change>& changes) 
         if (fs::exists(file, error)) {
             const auto digest = fs::is_directory(file, error) ? read(file, true) : update::sha256_file(file, stop);
             if (digest.empty()) {
-                *why = "cannot fingerprint " + utf8(file) + "; check for a changed submodule";
+                *why = failure(NOT_BUILT, "a file of autana does not read", file) + "\nCheck for a changed submodule.";
                 return {};
             }
             inputs += digest;
         } else if (error) {
-            *why = error.message();
+            *why = failure(NOT_BUILT, error, file);
             return {};
         }
     }
@@ -84,7 +86,7 @@ Revision::read(const fs::path& root, bool nested) const {
     }
     auto commit = git_in(root, {"rev-parse", "HEAD"}, log, why, stop).value_or("");
     if (commit.empty() || commit.find_first_not_of("0123456789abcdef") != std::string::npos) {
-        *why = path_programs("gcc").empty() ? COMPILER : "cannot identify the autana revision: " + *why;
+        *why = path_programs("gcc").empty() ? COMPILER : std::format("{}: {}", NOT_BUILT, *why);
         return {};
     }
     const auto paths = nested ? std::vector<std::string>{} : std::vector<std::string>{"launcher", "third_party"};
@@ -110,7 +112,7 @@ build_error(const fs::path& file) {
             continue;
         }
         if (after_location || log::level_of(line, log::Level::Info) == log::Level::Error) {
-            return ": " + line.substr(first);
+            return line.substr(first);
         }
         after_location = line.starts_with("CMake Error");
     }
@@ -144,7 +146,8 @@ compile(const fs::path& root, const fs::path& into, std::string* why, const std:
                            }
                            return false;
                        })) {
-        *why = "could not build the autana renderer" + build_error(log) + "; see Console or use bundled";
+        *why = std::format("{}: {}\nThe Console has the rest. Or use bundled.", NOT_BUILT,
+                           logged_reason(log, build_error(log)));
         return false;
     }
     return true;
@@ -181,12 +184,12 @@ publish(const fs::path& work, const fs::path& library, std::string* why) {
         prune(folder);
         return true;
     }
-    const auto message = error.message();
+    const auto failed = error;
     fs::remove(temporary, error);
     if (fs::is_regular_file(library, error)) {
         return true;
     }
-    *why = "cannot cache " + utf8(library) + ": " + message;
+    *why = failure("Renderer not kept", failed, library);
     return false;
 }
 
@@ -281,7 +284,8 @@ prepare_renderer(const RendererTrust& trust, const fs::path& checkout, const fs:
     const Scratch scratch("render-");
     const fs::path& work = scratch.path();
     if (work.empty()) {
-        *why = "cannot create a temporary renderer build folder";
+        std::error_code none;
+        *why = failure(NOT_BUILT, scratch.error(), fs::temp_directory_path(none));
         return {};
     }
     const Revision revision{.log = work / "revision.log", .why = why, .stop = stop};

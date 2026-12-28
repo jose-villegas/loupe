@@ -26,6 +26,7 @@
 
 #include "commits.inc"
 #include "engine/renderer.hpp"
+#include "failure.hpp"
 #include "log/log.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
@@ -46,6 +47,7 @@ constexpr const char PYTHON[] = "python";
 constexpr const char DONE[] = "done";
 // An unpacking under way, beside the folder it becomes: FOLDER.partial-<random>.
 constexpr const char PARTIAL[] = ".partial-";
+
 // autana's build_pack.py --export writes one, which the system's tar unpacks everywhere.
 constexpr const char ARCHIVE_SUFFIX[] = ".tar.gz";
 constexpr std::string_view RENDER_PREFIX = "autana-render-";
@@ -99,10 +101,10 @@ class UnpackLock {
         return held_;
     }
 
-    // Why it is not held; "stopped" when a request on `stop` ended the wait.
-    [[nodiscard]] std::string
-    why() const {
-        return error_ ? "cannot make " + utf8(file_) + ": " + error_.message() : "stopped";
+    // Why it is not held; none when a request on `stop` ended the wait.
+    [[nodiscard]] const std::error_code&
+    error() const {
+        return error_;
     }
 
   private:
@@ -191,15 +193,15 @@ unpack(const fs::path& archive, const fs::path& into, const std::string& sha, st
        const std::stop_token& stop) {
     std::error_code error;
     if (fs::create_directories(into, error), error) {
-        *why = "cannot make " + utf8(into) + ": " + error.message();
+        *why = failure(NOT_UNPACKED, error, into);
         return false;
     }
     const fs::path log = into.parent_path() / (utf8(into.filename()) + ".log");
     const bool ok = untar(archive, into, log, stop);
     if (!ok) {
-        *why = "cannot unpack " + utf8(archive) + ":\n" + read_text(log);
-    } else if (!write_lines(into / DONE, {sha})) {
-        *why = "cannot write " + utf8(into / DONE);
+        *why = failure(NOT_UNPACKED, logged_reason(log, "tar could not read it"), archive) + '\n' + read_text(log);
+    } else if (!write_lines(into / DONE, {sha}, &error)) {
+        *why = failure(NOT_UNPACKED, error, into);
     }
     fs::remove(log, error);
     return ok && why->empty();
@@ -213,11 +215,11 @@ put_in_place(const fs::path& partial, const fs::path& folder, std::string* why) 
     const fs::path old = folder.parent_path() / partial_name(folder);
     const bool replaces = fs::exists(folder, error);
     if (replaces && !rename_retried(folder, old, error)) {
-        *why = "cannot replace " + utf8(folder) + ", which something has open: " + error.message();
+        *why = failure(NOT_UNPACKED, "a program has the last one open", folder) + ": " + error.message();
         return false;
     }
     if (!rename_retried(partial, folder, error)) {
-        *why = "cannot move " + utf8(partial) + " to " + utf8(folder) + ": " + error.message();
+        *why = failure(NOT_UNPACKED, error, folder);
         if (replaces) {
             rename_retried(old, folder, error);
         }
@@ -341,8 +343,8 @@ bool
 ensure_cached(const Version& version, std::string* why, const std::stop_token& stop) {
     const fs::path from = archive(version);
     if (from.empty()) {
-        *why = "this Loupe carries no " + version.package + " " + version.commit + " (" + version.package + "-"
-               + version.commit + ARCHIVE_SUFFIX + " beside it): reinstall it";
+        *why = "This Loupe carries no " + version.package + ": reinstall it\nIts packages folder has no "
+               + version.package + "-" + version.commit + ARCHIVE_SUFFIX;
         return false;
     }
     return ensure_unpacked(from, cached(version), why, stop);
@@ -352,17 +354,20 @@ bool
 ensure_unpacked(const fs::path& archive, const fs::path& folder, std::string* why, const std::stop_token& stop) {
     const std::string sha = update::sha256_file(archive);
     if (sha.empty()) {
-        *why = "cannot read " + utf8(archive);
+        *why = failure(NOT_UNPACKED, "it does not read", archive);
         return false;
     }
     if (holds(folder, sha)) {
         return true;
     }
     std::error_code error;
-    fs::create_directories(folder.parent_path(), error);
+    if (fs::create_directories(folder.parent_path(), error), error) {
+        *why = failure(NOT_UNPACKED, error, folder);
+        return false;
+    }
     const UnpackLock lock(folder, stop);
     if (!lock.held()) {
-        *why = "cannot unpack into " + utf8(folder) + ": " + lock.why();
+        *why = lock.error() ? failure(NOT_UNPACKED, lock.error(), folder) : "stopped";
         return false;
     }
     // Another Loupe, or another job of this one, may have unpacked it meanwhile.

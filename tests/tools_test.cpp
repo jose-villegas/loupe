@@ -17,6 +17,7 @@
 #include <string>
 
 #include "checks.hpp"
+#include "failure.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "project/mesh_bake.hpp"
@@ -172,6 +173,20 @@ whose_python(const fs::path& out) {
     ok &= check(!on_carried(), "with one there, it runs on that");
     loupe::set_tool_checkout({});
     return ok;
+}
+
+// With no Git on PATH, the line a window shows says that, and the rest how to get it.
+bool
+no_git(const fs::path& out) {
+    if (loupe::pinned_tools()) {
+        return true;
+    }
+    const Kept path("PATH");
+    path.set(loupe::utf8(out / "nothing"));
+    std::string why;
+    return check(!loupe::git({"--version"}, out / "git.log", &why) && loupe::headline(why) == "Not found: git"
+                     && contains(loupe::detail(why), "install"),
+                 "no Git: " + why);
 }
 
 // The pin's headers, read as a checkout's are before its pack is built, give
@@ -416,6 +431,7 @@ main(int argc, char** argv) {
     const fs::path autana = fs::absolute(argv[2]);
     bool ok = versions();
     ok &= whose_python(*out); // first: a Python once found on PATH is kept for the run
+    ok &= no_git(*out);
     ok &= bundled(*out, autana);
     ok &= formats(autana);
     ok &= runs_no_program_of_the_project(*out);
