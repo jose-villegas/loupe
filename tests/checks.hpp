@@ -63,6 +63,13 @@ write_file(const std::filesystem::path& path, const std::string& text) {
     std::ofstream(path, std::ios::binary) << text;
 }
 
+// Writes `text` as the file at `path`, its folders made first.
+inline void
+put(const std::filesystem::path& path, const std::string& text) {
+    std::filesystem::create_directories(path.parent_path());
+    write_file(path, text);
+}
+
 // Makes `link` lead to the folder `target`: a junction on Windows, which needs no rights, else a symbolic link.
 inline bool
 link_folder(const std::filesystem::path& target, // NOLINT(bugprone-easily-swappable-parameters): as create_symlink()

@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_error.h>
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_surface.h>
 
@@ -262,6 +263,13 @@ click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     });
 }
 
+// A step that does `Act` alone to its item.
+template <auto Act>
+bool
+item_step(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    return on_item(ctx, value, why, [ctx](const char* ref) { Act(ctx, ref); });
+}
+
 bool
 visible(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     const std::string ref = value.is_string() ? value.get<std::string>() : "";
@@ -276,18 +284,69 @@ visible(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
 }
 
 bool
-double_click(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemDoubleClick(ref); });
+drag_item(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const std::string from = member(value, "from");
+    const std::string to = member(value, "to");
+    if (from.empty() || to.empty()) {
+        *why = "loupe.drag_item needs {from: ITEM, to: ITEM}";
+        return false;
+    }
+    ctx->ItemDragAndDrop(from.c_str(), to.c_str());
+    return true;
 }
 
+// Drops files on the middle of an item, in the events SDL gives a drop from the system's file manager.
 bool
-check(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemCheck(ref); });
+drop_files(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const std::string to = member(value, "to");
+    std::vector<std::string> files;
+    for (const nlohmann::json& file : value.value("files", nlohmann::json::array())) {
+        files.push_back(file.is_string() ? file.get<std::string>() : "");
+    }
+    if (to.empty() || files.empty() || std::ranges::find(files, "") != files.end()) {
+        *why = "loupe.drop_files needs {files: [FILE, ...], to: ITEM}";
+        return false;
+    }
+    const ImGuiTestItemInfo item = ctx->ItemInfo(to.c_str());
+    if (item.ID == 0) {
+        return false; // the engine said there is no such item
+    }
+    const ImVec2 at = item.RectClipped.GetCenter();
+    const auto send = [&at](SDL_EventType type, const char* file) {
+        SDL_Event event = {};
+        event.drop.type = type;
+        event.drop.x = at.x;
+        event.drop.y = at.y;
+        event.drop.data = file;
+        SDL_PushEvent(&event);
+    };
+    send(SDL_EVENT_DROP_BEGIN, nullptr);
+    send(SDL_EVENT_DROP_POSITION, nullptr);
+    ctx->Yield(2); // held over it, as a person holds them
+    for (const std::string& file : files) {
+        send(SDL_EVENT_DROP_FILE, file.c_str());
+    }
+    send(SDL_EVENT_DROP_COMPLETE, nullptr);
+    ctx->Yield(2); // the window has read the names, which end with this step
+    return true;
 }
 
+// Copies a file as another program would, over one that is there.
 bool
-uncheck(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
-    return on_item(ctx, value, why, [ctx](const char* ref) { ctx->ItemUncheck(ref); });
+copy_file(ImGuiTestContext* /*ctx*/, const nlohmann::json& value, std::string* why) {
+    const std::string from = member(value, "from");
+    const std::string to = member(value, "to");
+    if (from.empty() || to.empty()) {
+        *why = "loupe.copy_file needs {from: FILE, to: FILE}";
+        return false;
+    }
+    std::error_code error;
+    std::filesystem::copy_file(from_utf8(from), from_utf8(to), std::filesystem::copy_options::overwrite_existing,
+                               error);
+    if (error) {
+        *why = std::format("cannot copy {} to {}: {}", from, to, error.message());
+    }
+    return !error;
 }
 
 bool
@@ -352,9 +411,21 @@ clipboard_holds(const std::string& wanted, bool exact, std::string* why) {
 }
 
 constexpr std::array INPUT_STEPS = {
-    InputStep{.key = "loupe.click", .run = click},     InputStep{.key = "loupe.check", .run = check},
-    InputStep{.key = "loupe.uncheck", .run = uncheck}, InputStep{.key = "loupe.input", .run = input},
-    InputStep{.key = "loupe.key", .run = key},         InputStep{.key = "loupe.double_click", .run = double_click},
+    InputStep{.key = "loupe.click", .run = click},
+    InputStep{.key = "loupe.check",
+              .run = item_step<[](ImGuiTestContext* ctx, const char* ref) { ctx->ItemCheck(ref); }>},
+    InputStep{.key = "loupe.uncheck",
+              .run = item_step<[](ImGuiTestContext* ctx, const char* ref) { ctx->ItemUncheck(ref); }>},
+    InputStep{.key = "loupe.input", .run = input},
+    InputStep{.key = "loupe.key", .run = key},
+    InputStep{.key = "loupe.double_click",
+              .run = item_step<[](ImGuiTestContext* ctx, const char* ref) { ctx->ItemDoubleClick(ref); }>},
+    InputStep{
+        .key = "loupe.right_click",
+        .run = item_step<[](ImGuiTestContext* ctx, const char* ref) { ctx->ItemClick(ref, ImGuiMouseButton_Right); }>},
+    InputStep{.key = "loupe.drag_item", .run = drag_item},
+    InputStep{.key = "loupe.drop_files", .run = drop_files},
+    InputStep{.key = "loupe.copy_file", .run = copy_file},
     InputStep{.key = "loupe.visible", .run = visible},
 };
 

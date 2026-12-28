@@ -42,6 +42,10 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.update_copy: DIR` | About shows the update of the copy whose settings folder is DIR, relative to the recipe, as a main build of a fixed commit; it is never checked or applied. `tests/stories/update` holds a staged build |
 | `loupe.click: ITEM` | clicks an item: `//Window/label`, ImGui's id path, such as `//Outliner/tour`; `//Window` alone clicks a docked panel's tab. A row a long list draws only in sight is scrolled to first, as with `check`, `uncheck` and `double_click` |
 | `loupe.double_click: ITEM` | double-clicks an item, as the Project panel opens a scene |
+| `loupe.right_click: ITEM` | right-clicks an item, which opens its menu: the next step's `//$FOCUSED/Rename` clicks one of its items |
+| `loupe.drag_item: {from: ITEM, to: ITEM}` | drags one item onto another |
+| `loupe.drop_files: {files: [FILE, ...], to: ITEM}` | drops files on an item, as from the system's file manager |
+| `loupe.copy_file: {from: FILE, to: FILE}` | copies a file as another program would, over one there |
 | `loupe.visible: ITEM` | checks that the whole item fits inside its panel without scrolling to it |
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
@@ -79,7 +83,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 
 | Field | Is |
 |---|---|
-| `screen` | `start`, `scene`, `live` or `source` |
+| `screen` | `start`, `scene`, `empty` (a scene that draws no mesh yet), `live` or `source` |
 | `refusal` | what the start panel says did not open, empty when nothing |
 | `packages` | while [Packages](../reference/windows/Packages.md) is open, each row as `autana COPY COMMIT FORMATS TREE`, joined by a space |
 | `packages_selected` | its selected row, the same way |
@@ -99,6 +103,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `project_file` | the open project's `loupe.project.toml`; empty with none, or one kept in memory |
 | `demos` | what became of a demo project as it opened: `current`, `refreshed`, `edited` or `failed`; empty for another project |
 | `demos_edited` | for `edited`, the files that were, by path under the project |
+| `imports` | the meshes an import was asked of, or that came into the project: each file's name and `waiting`, `importing`, `imported`, `failed` or `refused` |
 | `ready_made` | whether the scene opened from an existing sample or matching firmware pack |
 | `eye` | where the camera the shown frame drew through stands, `[x, y, z]` |
 | `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |

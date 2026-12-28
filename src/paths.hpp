@@ -35,12 +35,19 @@ std::string path_tag(std::string_view text);
 bool is_path_tag(std::string_view name);
 // `text` with its ASCII letters lowered.
 std::string lowered(std::string_view text);
+// `file` as its file system tells it from others: lexically normal and, on
+// Windows, lowered, as its files differ by their letters, not their case.
+std::string told_apart(const std::filesystem::path& file);
 // `folder`'s path_tag: absolute, lexically normal and, on Windows, lowered, so
 // one folder has one tag however it was spelled.
 std::string folder_tag(const std::filesystem::path& folder);
 std::filesystem::path from_utf8(std::string_view text);
 // The whole of `file` as bytes; empty when it cannot be read.
 std::string read_text(const std::filesystem::path& file);
+// `file`'s size and the time it was last written, as finely as its system
+// keeps it, in a text that changes with either, as when an older file is copied
+// over a newer; "none" when it cannot be read.
+std::string file_stamp(const std::filesystem::path& file);
 // `file`'s lines without their line ends, \n or \r\n; none when it cannot be read.
 std::vector<std::string> read_lines(const std::filesystem::path& file);
 // The same of a C header in a folder nobody vouched for: a regular file alone,

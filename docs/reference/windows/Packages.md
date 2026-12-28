@@ -87,8 +87,8 @@ git address. Loupe does not follow either by itself: the
 [Viewport](Viewport.md) says what the file names and what trusting it means,
 and asks. It contacts an address only once you press **Fetch...**, and asks
 about the folder it was fetched into after that. It asks the same about a
-folder you chose and have not trusted. Until you answer, no scene opens and
-nothing in the folder runs. A link or junction is trusted for the folder it
+folder you chose and have not trusted. Until you answer, no scene opens, no
+mesh is imported and nothing in the folder runs. A link or junction is trusted for the folder it
 leads to, which the question names; led elsewhere later, it asks again.
 
 | Answer | Does |

@@ -21,7 +21,10 @@ capybara's move handles, the Inspector and the Frame debugger](../shots/editor.p
 
 Every key is in [Shortcuts](../reference/Shortcuts.md).
 
-The undo stack is the open scene's: closing the scene drops it.
+The undo stack is the project's. Closing a scene drops its moves, fields and
+keys, saved or not. It keeps the [Outliner](../reference/windows/Outliner.md)'s
+changes to objects: undoing one opens the scene it was made in. Which autana
+the project uses is a [setting](../reference/windows/Packages.md), not an edit.
 
 The frame shows the object where it is now on every frame sought or played;
 each move of a drag draws one engine frame, from a checkpoint held just before

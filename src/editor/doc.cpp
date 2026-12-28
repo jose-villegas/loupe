@@ -47,9 +47,37 @@ Place::undo(Docs& docs) {
 }
 
 void
-EditStack::clear() {
-    edits_.clear();
-    done_ = 0;
+EditStack::drop_scene() {
+    std::vector<std::unique_ptr<Edit>> kept;
+    std::unique_ptr<Edit> saves; // of the file's last edit, until its place comes
+    const auto place = [&kept, &saves] {
+        if (saves != nullptr) {
+            kept.push_back(std::exchange(saves, nullptr));
+        }
+    };
+    size_t done = 0;
+    for (size_t i = 0; i < edits_.size(); i++) {
+        if (i == done_) { // the file holds what was saved, whether or not its edits are undone since
+            place();
+            done = kept.size();
+        }
+        std::unique_ptr<Edit> edit = std::move(edits_[i]);
+        // The save's place: where the scene's own edits were, and before the file's next.
+        if (edit->on_scene() || (saves != nullptr && edit->file() == saves->file())) {
+            place();
+        }
+        if (!edit->on_scene()) {
+            std::unique_ptr<Edit> taken = edit->take_saves();
+            kept.push_back(std::move(edit));
+            if (taken != nullptr) {
+                place();
+                saves = std::move(taken);
+            }
+        }
+    }
+    place();
+    done_ = done_ == edits_.size() ? kept.size() : done;
+    edits_ = std::move(kept);
 }
 
 void
@@ -88,6 +116,40 @@ EditStack::can_undo() const {
 bool
 EditStack::can_redo() const {
     return done_ < edits_.size();
+}
+
+bool
+EditStack::redo_on_scene() const {
+    return can_redo() && edits_[done_]->on_scene();
+}
+
+std::filesystem::path
+EditStack::undo_file() const {
+    return can_undo() ? edits_[done_ - 1]->file() : std::filesystem::path();
+}
+
+std::filesystem::path
+EditStack::redo_file() const {
+    return can_redo() ? edits_[done_]->file() : std::filesystem::path();
+}
+
+void
+EditStack::moved(const project::Renamed& renamed) {
+    for (const std::unique_ptr<Edit>& edit : edits_) {
+        edit->moved(renamed);
+    }
+}
+
+bool
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): from, then to.
+EditStack::saved(const std::filesystem::path& file, const std::string& from, const std::string& to) {
+    for (size_t i = done_; i > 0; i--) {
+        if (edits_[i - 1]->file() == file) {
+            edits_[i - 1]->saved(from, to);
+            return true;
+        }
+    }
+    return false;
 }
 
 } // namespace loupe::editor

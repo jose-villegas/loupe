@@ -296,7 +296,7 @@ def scan_kinds(project_cpp: str, pack_hpp: str, icons: str, pieces: Pieces) -> d
     by_enum = {}
     for m in re.finditer(r"case AssetKind::(\w+):\s*(?:return \"([^\"]+)\"|break)", body):
         by_enum[m.group(1)] = m.group(2) or fallback
-    consts = dict(re.findall(r'(\w+_SUFFIX) = "([^"]+)"', pack_hpp))
+    consts = dict(re.findall(r'(\w+_SUFFIX) = "([^"]+)"', pack_hpp + project_cpp))
     wants: dict[str, list[str]] = {name: [] for name in by_enum.values()}
     for m in re.finditer(r"\.suffix = (?:\"([^\"]+)\"|(\w+)), \.kind = AssetKind::(\w+)", project_cpp):
         wants[by_enum[m.group(3)]].append(m.group(1) or consts[m.group(2)])

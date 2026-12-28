@@ -1,4 +1,4 @@
-// A folder of a run's own files, under the system's temporary folder.
+// A folder of a run's own files, under the system's temporary folder or another.
 #pragma once
 
 #include <filesystem>
@@ -11,6 +11,8 @@ namespace loupe {
 class Scratch {
   public:
     explicit Scratch(std::string_view prefix = "loupe-");
+    // The same in the folder `parent`, from where its files can be renamed into place.
+    Scratch(const std::filesystem::path& parent, std::string_view prefix);
     ~Scratch();
     Scratch(const Scratch&) = delete;
     Scratch& operator=(const Scratch&) = delete;

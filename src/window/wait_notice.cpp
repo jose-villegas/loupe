@@ -20,6 +20,15 @@ constexpr int PERCENT = 100;
 constexpr double SWEEP_S = 1.6;
 // The bar's least width in ems, so most labels share one width.
 constexpr float LEAST_EMS = 20;
+// A row's bar, in ems.
+constexpr float ROW_EMS = 4;
+
+void
+draw_bar(const WaitNotice& notice, const ImVec2& size) {
+    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+    ImGui::ProgressBar(bar_fraction(notice), size, "");
+    ImGui::PopStyleColor();
+}
 
 } // namespace
 
@@ -69,9 +78,7 @@ draw_wait_notice(const WaitNotice& notice, bool cancel, float width) {
     }
     const ImVec2 pad = ImGui::GetStyle().FramePadding;
     const ImVec2 size = width > 0 ? ImVec2(width, ImGui::GetFrameHeight()) : wait_size(notice, cancel);
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-    ImGui::ProgressBar(bar_fraction(notice), size, "");
-    ImGui::PopStyleColor();
+    draw_bar(notice, size);
     // ProgressBar's own words would move with the fill.
     const ImVec2 least = ImGui::GetItemRectMin(), most = ImGui::GetItemRectMax();
     const ImVec2 at(least.x + pad.x, least.y + pad.y);
@@ -88,6 +95,16 @@ draw_wait_notice(const WaitNotice& notice, bool cancel, float width) {
     }
     flow(button_width("Cancel"));
     return ImGui::Button("Cancel");
+}
+
+void
+draw_row_wait(const WaitNotice& notice) {
+    if (notice.text.empty()) {
+        return;
+    }
+    ImGui::SameLine();
+    draw_bar(notice, ImVec2(ImGui::GetFontSize() * ROW_EMS, ImGui::GetTextLineHeight()));
+    ImGui::SetItemTooltip("%s", notice.text.c_str());
 }
 
 } // namespace loupe::window

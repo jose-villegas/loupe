@@ -47,11 +47,31 @@ constexpr const char* GIT = "";
 #if defined(_WIN32)
 // python.exe is the name python.org's installer puts on PATH.
 constexpr std::array<const char*, 2> PYTHON_NAMES = {"python", "python3"};
+// The carried Python's program, in its folder of the package cache.
+constexpr const char CARRIED_PROGRAM[] = "python.exe";
 constexpr const char GET_GIT[] = "install it from https://git-scm.com/downloads/win (or: winget install Git.Git)";
 #else
 constexpr std::array<const char*, 2> PYTHON_NAMES = {"python3", "python"};
+constexpr const char CARRIED_PROGRAM[] = "bin/python3";
 constexpr const char GET_GIT[] = "install your system's git package";
 #endif
+
+// Starts a script given with -c, for which Python looks for modules first in
+// the folder Loupe was started in: it may be a project's that somebody else
+// made. Python's own -P does this from 3.11 on only.
+constexpr const char NOT_FROM_HERE[] = "import sys; sys.path[:] = [p for p in sys.path if p]; ";
+// Prints what autana's mesh importer imports and this Python lacks, by the names pip knows.
+constexpr const char LACKING[] = "import importlib.util as u; print(*[p for m, p in (('numpy', 'numpy'), "
+                                 "('scipy', 'scipy'), ('PIL', 'pillow')) if not u.find_spec(m)])";
+// Runs the script after it, as Python alone does, where no compiler need be:
+// autana's importer looks for one even when the libraries it would compile
+// are built, as the bundled autana's are, and Python stands in for one it
+// would not find.
+constexpr const char WITHOUT_COMPILER[] =
+    "import os, runpy, shutil; del sys.argv[0]; sys.path.insert(0, os.path.dirname(sys.argv[0])); "
+    "[os.environ.update({v: sys.executable}) for v, names in (('CC', ('cc', 'gcc', 'clang')), "
+    "('CXX', ('c++', 'g++', 'clang++'))) if not any(n and shutil.which(n) for n in (os.environ.get(v), *names))]; "
+    "runpy.run_path(sys.argv[0], run_name='__main__')";
 
 // The open project's checkout, read by the tools' threads too; empty for the pinned one.
 std::mutex checkout_lock;
@@ -112,12 +132,9 @@ find_python(const std::string& min) {
     return {};
 }
 
-// The Python that runs `tools`' scripts: the pinned one, or the one found for its minimum version.
+// The Python on PATH for `tools`' minimum version; empty for none.
 fs::path
-python_for(const fs::path& tools) {
-    if (LOUPE_PINNED_TOOLS) {
-        return PYTHON;
-    }
+found_python(const fs::path& tools) {
     const std::string min = python_min(tools);
     const std::scoped_lock hold(found_lock);
     if (const auto known = pythons.find(min); known != pythons.end()) {
@@ -128,6 +145,39 @@ python_for(const fs::path& tools) {
         pythons.emplace(min, python);
     }
     return python;
+}
+
+// Whether `tools`' scripts run on the Python this Loupe carries: the bundled
+// autana's always, where it carries one; a checkout's, which may ask for
+// packages of its own, when none on PATH will do.
+bool
+on_carried(const fs::path& tools) {
+    if (LOUPE_PINNED_TOOLS || packages::archive(packages::carried_python()).empty()) {
+        return false;
+    }
+    return packages::is_bundled(tools)
+           || (found_python(tools).empty() && version_at_least(LOUPE_CARRIED_PYTHON, python_min(tools)));
+}
+
+// The Python that runs `tools`' scripts: the pinned one, the carried one, once
+// unpacked() has it there, or the one found on PATH.
+fs::path
+python_for(const fs::path& tools) {
+    if (LOUPE_PINNED_TOOLS) {
+        return PYTHON;
+    }
+    return on_carried(tools) ? packages::cached(packages::carried_python()) / CARRIED_PROGRAM : found_python(tools);
+}
+
+// `tools`' Python with `args`, as run() runs it. The carried one reads neither
+// this machine's Python settings nor its packages.
+bool
+run_python(const fs::path& tools, std::vector<std::string> args, const fs::path& log, const std::stop_token& stop = {},
+           int* exit_code = nullptr) {
+    if (on_carried(tools)) {
+        args.insert(args.begin(), {"-E", "-s"});
+    }
+    return run(python_for(tools), args, log, stop, exit_code);
 }
 
 fs::path
@@ -180,18 +230,35 @@ missing_lines(const fs::path& tools, bool git) {
     return missing;
 }
 
-// `tools` ready to run: the bundled autana is unpacked first, when it is not
-// already; false, with `why` set, when it cannot be.
+// The carried Python in the package cache, looked at whole once a run of Loupe
+// and after that only for its program; false, with `why` set, when it does not unpack.
+bool
+carried_unpacked(std::string* why, const std::stop_token& stop) {
+    static std::mutex lock;
+    static bool whole = false;
+    const packages::Version carried = packages::carried_python();
+    const std::scoped_lock hold(lock);
+    std::error_code error;
+    if (!whole || !fs::is_regular_file(packages::cached(carried) / CARRIED_PROGRAM, error)) {
+        whole = packages::ensure_cached(carried, why, stop);
+    }
+    return whole;
+}
+
+// `tools` ready to run: the bundled autana, and the carried Python where it
+// runs them, are unpacked first, when they are not already; false, with `why`
+// set, when they cannot be.
 bool
 unpacked(const fs::path& tools, std::string* why, const std::stop_token& stop) {
-    return !packages::is_bundled(tools) || packages::ensure_cached(packages::bundled(), why, stop);
+    return (!packages::is_bundled(tools) || packages::ensure_cached(packages::bundled(), why, stop))
+           && (!on_carried(tools) || carried_unpacked(why, stop));
 }
 
 // `script` (a path under launcher/tools) of `tools` on its Python with
-// `args`, as autana_tool() runs it.
+// `args`, as autana_tool() runs it; with `launcher`, Python code that runs it.
 std::optional<std::string>
 run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::string>& args, const fs::path& log,
-         std::string* why, const std::stop_token& stop = {}) {
+         std::string* why, const std::stop_token& stop = {}, const char* launcher = nullptr) {
     if (!unpacked(tools, why, stop)) {
         return std::nullopt;
     }
@@ -200,8 +267,11 @@ run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::s
         return std::nullopt;
     }
     std::vector<std::string> line = {utf8(tools / "launcher" / "tools" / script)};
+    if (launcher != nullptr) {
+        line.insert(line.begin(), {"-c", std::string(NOT_FROM_HERE) + launcher});
+    }
     line.insert(line.end(), args.begin(), args.end());
-    const bool ok = run(python_for(tools), line, log, stop);
+    const bool ok = run_python(tools, line, log, stop);
     std::string out = read_trimmed(log);
     if (!ok) {
         *why = utf8(script.filename()) + " failed:\n" + out;
@@ -434,7 +504,7 @@ build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop
         line.push_back(utf8(build.scene));
     }
     int exit_code = 0;
-    if (!run(python_for(build.checkout), line, log, stop, &exit_code)) {
+    if (!run_python(build.checkout, line, log, stop, &exit_code)) {
         const bool refused = exit_code == BUILD_PACK_REFUSED;
         *why = refused ? refused_files(build, read_trimmed(log)) : "build_pack.py failed:\n" + read_text(log);
         if (files_refused != nullptr) {
@@ -452,7 +522,7 @@ pack_of(const PackBuild& build, const std::string& entry, std::string* why, cons
     }
     const fs::path script = build.checkout / "launcher" / "tools" / "r3d" / "build_pack.py";
     const fs::path log = build.folder / "pack_of.log";
-    if (!run(python_for(build.checkout), {utf8(script), "--pack-of", entry, utf8(build.scene)}, log, stop)) {
+    if (!run_python(build.checkout, {utf8(script), "--pack-of", entry, utf8(build.scene)}, log, stop)) {
         *why = "build_pack.py --pack-of failed:\n" + read_text(log);
         return std::nullopt;
     }
@@ -528,6 +598,33 @@ autana_read(const AutanaRead& read, std::string* why) {
         return std::nullopt;
     }
     return read_text(json);
+}
+
+bool
+import_mesh(const fs::path& tools, const MeshImport& asked, const fs::path& log, std::string* why,
+            const std::stop_token& stop) {
+    const fs::path python = on_carried(tools) ? fs::path() : python_for(tools); // the carried one lacks nothing
+    if (!python.empty() && run(python, {"-c", std::string(NOT_FROM_HERE) + LACKING}, log, stop)) {
+        if (const std::string lacking = read_trimmed(log); !lacking.empty()) {
+            // Quoted only when it must be: PowerShell does not run a quoted program.
+            const std::string program = utf8(python);
+            *why = std::format("autana imports a mesh with Python packages this Python lacks. Install them with:\n"
+                               "{} -m pip install {}",
+                               program.find(' ') == std::string::npos ? program : "\"" + program + "\"", lacking);
+#if defined(_WIN32)
+            if (program.find(' ') != std::string::npos) {
+                *why += "\nIn PowerShell, put & and a space before it.";
+            }
+#else
+            *why += "\nor, where the system manages its Python, as the system's packages of them";
+#endif
+            return false;
+        }
+    }
+    return run_tool(tools, fs::path("r3d") / "mesh_import.py",
+                    {utf8(asked.import), "--mesh=" + asked.mesh, "--out", utf8(asked.out)}, log, why, stop,
+                    packages::is_bundled(tools) ? WITHOUT_COMPILER : nullptr)
+        .has_value();
 }
 
 bool

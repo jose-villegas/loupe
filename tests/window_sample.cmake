@@ -3,7 +3,9 @@
 # and the packages this build carries (CARRIED) in PACKAGES, both beside it,
 # relative. SCENE is as Loupe ships it, so the window opens that
 # pack, drawing TICKS ticks offscreen (offscreen.cmake). A copy of SCENE's
-# folder with an edit must be built, and is refused for the Python missing.
+# folder with an edit must be built: it is refused for the Python missing, or,
+# with CARRIED_PYTHON, for its baked lighting, which only an autana checkout
+# makes, before any Python runs; package_smoke.sh runs the one carried.
 include("${CMAKE_CURRENT_LIST_DIR}/offscreen.cmake")
 file(REMOVE_RECURSE "${OUT}")
 draw_offscreen("${OUT}/data" TRUE)
@@ -30,8 +32,13 @@ file(APPEND "${OUT}/edited/${demo}/${scene}" "# an edit\n")
 execute_process(COMMAND "${OUT}/bin/${name}" "${OUT}/edited/${demo}/${scene}" --ticks "${TICKS}"
                 RESULT_VARIABLE status OUTPUT_VARIABLE edited ERROR_VARIABLE edited)
 message("${edited}")
-if(status EQUAL 0 OR NOT edited MATCHES "Python [0-9.]+ or newer on PATH")
-    message(FATAL_ERROR "loupe on the edited ${scene}: exit ${status}, and it must name the Python missing")
+if(CARRIED_PYTHON)
+    set(wanted "has bake = true, and lighting is baked only for scenes in an autana checkout")
+else()
+    set(wanted "Python [0-9.]+ or newer on PATH")
+endif()
+if(status EQUAL 0 OR NOT edited MATCHES "${wanted}")
+    message(FATAL_ERROR "loupe on the edited ${scene}: exit ${status}, and it must say: ${wanted}")
 endif()
 fail_on_validation("${edited}")
 fail_on_validation("${out}")

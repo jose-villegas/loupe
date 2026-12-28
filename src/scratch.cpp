@@ -8,10 +8,23 @@ namespace fs = std::filesystem;
 
 namespace loupe {
 
-Scratch::Scratch(std::string_view prefix) {
+namespace {
+
+// The system's temporary folder; empty for none.
+fs::path
+temporary() {
     std::error_code error;
-    const fs::path folder = fs::temp_directory_path(error) / std::format("{}{:08x}", prefix, std::random_device{}());
-    if (!error && fs::create_directory(folder, error)) {
+    return fs::temp_directory_path(error);
+}
+
+} // namespace
+
+Scratch::Scratch(std::string_view prefix) : Scratch(temporary(), prefix) {}
+
+Scratch::Scratch(const fs::path& parent, std::string_view prefix) {
+    std::error_code error;
+    const fs::path folder = parent / std::format("{}{:08x}", prefix, std::random_device{}());
+    if (!parent.empty() && fs::create_directory(folder, error)) {
         path_ = folder;
     }
 }

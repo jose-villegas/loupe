@@ -1,13 +1,16 @@
 // The Project panel: the open project's roots as a folder tree, each file with
 // its kind, a filter in the Console's syntax, and a watch that keeps the tree
 // as the files on disk are. A click selects an asset; a double-click opens a
-// scene, a pack or a recording (project::opens).
+// scene, a pack or a recording (project::opens); a right-click has the file's
+// or folder's menu (project_menu.hpp). Files dropped on it go in the folder they
+// are dropped on, and a source's row says how its import stands (imports.hpp).
 #pragma once
 
 #include <filesystem>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -16,13 +19,17 @@
 #include "project/import_read.hpp"
 #include "project/project.hpp"
 #include "project/watcher.hpp"
+#include "window/gpu.hpp"
+#include "window/imports.hpp"
+#include "window/project_menu.hpp"
 
 namespace loupe::window {
 
-// A folder of the tree: its subfolders, then its files (indices into the
+// A folder of the tree: its path, its subfolders, then its files (indices into the
 // assets), each by name; and whether it holds a file the filter keeps.
 struct Folder {
     std::string name;
+    std::filesystem::path path;
     std::vector<Folder> folders;
     std::vector<size_t> files;
     bool shown = true;
@@ -51,8 +58,16 @@ struct ProjectView {
     std::vector<bool> kept;
     std::optional<std::string> filtered_for;
     std::filesystem::path selected;
-    std::map<std::filesystem::path, ImportShown> imports;
+    std::filesystem::path reveal; // the file to select and bring into sight as the rows are next drawn
+    std::map<std::filesystem::path, ImportShown> read_imports;
     std::filesystem::path picked_import;
+    ProjectMenu menu;
+    std::set<std::filesystem::path> unimported; // the sources no import names, as last scanned, but a checkout's
+    // Where files are held over the window, or were dropped this tick; and the
+    // folder under it, empty when that is not the panel.
+    std::optional<Place> held_over;
+    std::filesystem::path drop_into;
+    Imports imports;
 
     ProjectView() = default;
     ProjectView(const ProjectView&) = delete;
@@ -62,18 +77,22 @@ struct ProjectView {
     ~ProjectView() = default;
 };
 
-// What the panel asked this tick: an asset to open, and whether one was selected.
+// What the panel asked this tick: an asset to open, what was renamed, and whether an asset was selected.
 struct ProjectAsk {
     std::optional<std::filesystem::path> open;
+    std::optional<project::Renamed> renamed;
     bool selected = false;
 };
 
-// Makes `view` the view of `opened`, scanned, its roots watched.
-void open_view(ProjectView& view, project::Project opened);
+// Makes `view` the view of `opened`, scanned, its roots watched; with
+// `takes_new`, sources that come into it later are imported on their own.
+void open_view(ProjectView& view, project::Project opened, bool takes_new);
 // Scans again when the watch heard changes, dropping a selection that went;
 // true when it did.
 bool refresh(ProjectView& view);
-// The panel's contents, inside its window.
-ProjectAsk draw_project(ProjectView& view);
+// Scans again now, for what Loupe itself did to the files.
+void rescan(ProjectView& view);
+// The panel's contents, inside its window. `open_scene` is the scene the window shows.
+ProjectAsk draw_project(ProjectView& view, const OpenScene& open_scene);
 
 } // namespace loupe::window

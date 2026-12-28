@@ -27,13 +27,13 @@ constexpr const char USED_BY[] = "Used by";
 // `import`, read the first time since the last scan.
 const ImportShown&
 shown(ProjectView& view, const fs::path& import, const fs::path& folder) {
-    const auto found = view.imports.find(import);
-    if (found != view.imports.end()) {
+    const auto found = view.read_imports.find(import);
+    if (found != view.read_imports.end()) {
         return found->second;
     }
     ImportShown read;
     read.read = project::read_import(import, folder, &read.why);
-    return view.imports.emplace(import, std::move(read)).first->second;
+    return view.read_imports.emplace(import, std::move(read)).first->second;
 }
 
 // The asset at `path` among the view's, or none.

@@ -9,6 +9,7 @@
 
 #include "engine/autana.hpp"
 #include "paths.hpp"
+#include "project/mesh_bake.hpp"
 #include "tools.hpp"
 
 namespace fs = std::filesystem;
@@ -30,6 +31,9 @@ built_for(const fs::path& folder, const std::string& commit) {
            && read_text(folder / FIRMWARE_STAMP) == commit;
 }
 
+// imports_folder()'s name.
+constexpr const char IMPORTS_DIR[] = "imports";
+
 // `path`'s file name without `suffix`, or empty when it does not end in it.
 std::string
 stem_before(const fs::path& path, std::string_view suffix) {
@@ -38,7 +42,8 @@ stem_before(const fs::path& path, std::string_view suffix) {
                                                                  : std::string();
 }
 
-// Builds `scene_toml`'s pack `id` with `checkout`'s tool, one cache folder per scene file.
+// Builds `scene_toml`'s pack `id` with `checkout`'s tools, the meshes of its own imports first, one cache
+// folder per scene file.
 std::optional<ScenePack>
 built_pack(const fs::path& scene_toml, const std::string& id, const fs::path& checkout, std::string* why,
            const std::stop_token& stop, bool* files_refused, const FormatVersions* reader) {
@@ -50,6 +55,9 @@ built_pack(const fs::path& scene_toml, const std::string& id, const fs::path& ch
     }
     // One cache folder per scene file and checkout building it, wherever two scenes share a name.
     const fs::path folder = pack_cache() / (id + "-" + path_tag(utf8(scene) + '\n' + utf8(checkout)));
+    if (!project::make_meshes(scene, checkout, imports_folder(), why, stop)) {
+        return std::nullopt;
+    }
     return build_scene_pack({.checkout = checkout, .scene = scene, .folder = folder, .reader = reader}, id, why, stop,
                             files_refused);
 }
@@ -86,6 +94,11 @@ build_scene_pack(const PackBuild& build, const std::string& id, std::string* why
         return std::nullopt;
     }
     return scene_in(build.folder, *name, id);
+}
+
+fs::path
+imports_folder() {
+    return pack_cache() / IMPORTS_DIR;
 }
 
 std::string

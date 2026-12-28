@@ -1,0 +1,60 @@
+; FBX 7.4.0 project file
+; shape.obj's pyramid, written by hand for the tests.
+FBXHeaderExtension:  {
+	FBXHeaderVersion: 1003
+	FBXVersion: 7400
+}
+GlobalSettings:  {
+	Version: 1000
+	Properties70:  {
+		P: "UpAxis", "int", "Integer", "",1
+		P: "UpAxisSign", "int", "Integer", "",1
+		P: "FrontAxis", "int", "Integer", "",2
+		P: "FrontAxisSign", "int", "Integer", "",1
+		P: "CoordAxis", "int", "Integer", "",0
+		P: "CoordAxisSign", "int", "Integer", "",1
+		P: "UnitScaleFactor", "double", "Number", "",100
+	}
+}
+Objects:  {
+	Geometry: 1001, "Geometry::shape", "Mesh" {
+		Vertices: *15 {
+			a: -1,0,-1,1,0,-1,1,0,1,-1,0,1,0,1.5,0
+		}
+		PolygonVertexIndex: *16 {
+			a: 0,1,2,-4,1,0,-5,2,1,-5,3,2,-5,0,3,-5
+		}
+		GeometryVersion: 124
+		LayerElementMaterial: 0 {
+			Version: 101
+			Name: ""
+			MappingInformationType: "AllSame"
+			ReferenceInformationType: "IndexToDirect"
+			Materials: *1 {
+				a: 0
+			}
+		}
+		Layer: 0 {
+			Version: 100
+			LayerElement:  {
+				Type: "LayerElementMaterial"
+				TypedIndex: 0
+			}
+		}
+	}
+	Model: 1002, "Model::shape", "Mesh" {
+		Version: 232
+	}
+	Material: 1003, "Material::clay", "" {
+		Version: 102
+		ShadingModel: "lambert"
+		Properties70:  {
+			P: "DiffuseColor", "Color", "", "A",0.8,0.5,0.3
+		}
+	}
+}
+Connections:  {
+	C: "OO",1002,0
+	C: "OO",1001,1002
+	C: "OO",1003,1002
+}

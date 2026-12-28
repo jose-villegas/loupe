@@ -111,6 +111,9 @@ Head bundled_head();
 // autana's demo scenes at that same commit, carried as an archive of their
 // own: what a demo project is a copy of (project/demos.hpp).
 Version bundled_demos();
+// The Python the downloads carry for that autana's tools (cmake/carried_python.cmake);
+// a Loupe that carries none has no archive() of it.
+Version carried_python();
 std::string renderer_name(const std::string& commit);
 // Retire obsolete renderers beside the installed tools, never in the build cache.
 void retire_renderers(const std::filesystem::path& exe, const std::string& commit);
@@ -135,8 +138,8 @@ std::filesystem::path archive(const Version& version);
 bool ensure_cached(const Version& version, std::string* why, const std::stop_token& stop = {});
 // The same for any archive and folder: `folder` holds `archive` once its
 // `done` file names the archive's SHA-256. Otherwise the archive is unpacked
-// beside `folder`, marked done last and renamed into place, so two unpacking
-// at once both end with it whole.
+// beside `folder`, marked done last and renamed into place, by one at a time
+// of any Loupe's: another waits for it, and both end with the folder whole.
 bool ensure_unpacked(const std::filesystem::path& archive, const std::filesystem::path& folder, std::string* why,
                      const std::stop_token& stop = {});
 

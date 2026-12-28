@@ -481,8 +481,9 @@ main(int argc, char** argv) {
                           .why = ""});
         asking = {};
         (void)fits("inspector", width, out, [&] { loupe::window::draw_inspector(editor); });
+        loupe::window::OutlinerMenu outliner_menu;
         (void)fits(
-            "outliner", width, out, [&] { loupe::window::draw_outliner(editor); },
+            "outliner", width, out, [&] { loupe::window::draw_outliner(editor, outliner_menu); },
             ImGuiWindowFlags_HorizontalScrollbar);
         (void)fits("handle_bar", width, out, [&] { loupe::window::draw_handle_bar(editor); });
         const loupe::window::WaitNotice moving = loupe::window::wait_notice("Building renderer", WAITED_S);

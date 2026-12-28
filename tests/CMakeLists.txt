@@ -47,6 +47,9 @@ set(renderer_jobs untrusted nested submodule lfs cancel broken)
 if(NOT WIN32 OR CMAKE_VERSION VERSION_GREATER_EQUAL 4.2)
     list(APPEND renderer_jobs letters) # MinGW's linker needs CMake's short object names
 endif()
+if(WIN32)
+    list(APPEND renderer_jobs planted) # which looks for programs in the current folder first
+endif()
 foreach(job IN LISTS renderer_jobs)
     add_test(NAME renderer_${job} COMMAND "${CMAKE_COMMAND}" "-DJOB=${job}"
              "-DTEST=$<TARGET_FILE:renderer_jobs_test>" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/renderer-${job}"
@@ -82,7 +85,7 @@ endfunction()
 # tools in a source build, on the ones found at run time in the downloads.
 parity(scene_toml "${sponza_toml}" "")
 refused(textured_missing "${sponza}|--textured|camera|-o|out.bmp" 1 "renderer 'camera' has no textures")
-if(NOT LOUPE_PINNED_TOOLS)
+if(NOT LOUPE_PINNED_TOOLS AND NOT LOUPE_CARRIED_PYTHON)
     string(REPLACE "." "\." python_min_regex "${python_min}")
     # With no Python on PATH: refused, saying what is missing and how to get it.
     refused(scene_toml_missing "${sponza_toml}|-o|out.bmp" 1 "Python ${python_min_regex} or newer on PATH" EMPTY_PATH)
@@ -219,6 +222,11 @@ add_executable(autana_choice_test autana_choice_test.cpp)
 target_link_libraries(autana_choice_test PRIVATE loupe_core loupe_window)
 target_include_directories(autana_choice_test SYSTEM PRIVATE $<TARGET_PROPERTY:autana_render,INCLUDE_DIRECTORIES>)
 add_test(NAME autana_choice COMMAND autana_choice_test "${CMAKE_CURRENT_BINARY_DIR}/autana_choice")
+# A project's meshes are made by the autana it chose, trusted, and by no other.
+add_executable(imports_test imports_test.cpp)
+target_link_libraries(imports_test PRIVATE loupe_core loupe_window)
+target_include_directories(imports_test SYSTEM PRIVATE $<TARGET_PROPERTY:autana_render,INCLUDE_DIRECTORIES>)
+add_test(NAME imports COMMAND imports_test "${CMAKE_CURRENT_BINARY_DIR}/imports")
 add_executable(packages_panel_test packages_panel_test.cpp)
 target_link_libraries(packages_panel_test PRIVATE loupe_core loupe_window)
 add_test(NAME packages_panel COMMAND packages_panel_test)
@@ -294,7 +302,12 @@ add_test(NAME run_logged COMMAND process_test "${CMAKE_CURRENT_BINARY_DIR}/run_l
 # The pack tool's programs: the pinned ones, or found at run time by a download.
 add_executable(tools_test tools_test.cpp)
 target_link_libraries(tools_test PRIVATE loupe_core)
-add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AUTANA_DIR}")
+# It imports meshes too, where the importer was built (cmake/autana_package.cmake).
+set(importer_meshes "")
+if(importer_libraries)
+    set(importer_meshes "${CMAKE_CURRENT_SOURCE_DIR}/stories/authoring/mesh")
+endif()
+add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AUTANA_DIR}" ${importer_meshes})
 
 # The editor: its documents, undo and matrices; Frames::place on the sponza
 # pack; and a save through autana's scene_edit.py on a copy of the capybara
@@ -302,6 +315,9 @@ add_test(NAME tools COMMAND tools_test "${CMAKE_CURRENT_BINARY_DIR}/tools" "${AU
 add_executable(editor_test editor_test.cpp)
 target_link_libraries(editor_test PRIVATE loupe_core loupe_window)
 add_test(NAME editor_docs COMMAND editor_test)
+add_executable(name_field_test name_field_test.cpp)
+target_link_libraries(name_field_test PRIVATE loupe_core loupe_window)
+add_test(NAME name_field COMMAND name_field_test)
 # Camera paths: the curve against autana's camera_keys.py, the key edits, and
 # scene_edit.py's path arguments and parses.
 add_executable(camera_path_test camera_path_test.cpp)
@@ -351,9 +367,19 @@ add_test(NAME library COMMAND library_test "${CMAKE_CURRENT_BINARY_DIR}/library"
 
 # Projects: the file, the scan, untitled projects and the checkout; and the
 # watch on the roots, on the system's own file events.
+add_executable(scene_text_test scene_text_test.cpp)
+target_link_libraries(scene_text_test PRIVATE loupe_core)
+add_test(NAME scene_text COMMAND scene_text_test)
 add_executable(project_test project_test.cpp)
 target_link_libraries(project_test PRIVATE loupe_core)
 add_test(NAME project COMMAND project_test "${CMAKE_CURRENT_BINARY_DIR}/project")
+# What comes into a project: files dropped on it, and which sources are imported when.
+add_executable(take_in_test take_in_test.cpp)
+target_link_libraries(take_in_test PRIVATE loupe_core)
+add_test(NAME project_take_in COMMAND take_in_test "${CMAKE_CURRENT_BINARY_DIR}/take_in")
+add_executable(import_queue_test import_queue_test.cpp)
+target_link_libraries(import_queue_test PRIVATE loupe_core)
+add_test(NAME import_queue COMMAND import_queue_test "${CMAKE_CURRENT_BINARY_DIR}/import_queue")
 
 # Demo projects: the copy, its edits, and its refresh.
 add_executable(demos_test demos_test.cpp)
@@ -422,11 +448,12 @@ set_tests_properties(shaders_current PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 if(NOT LOUPE_PINNED_TOOLS)
     # A demo's .scene.toml with no Python on PATH: the window opens the ready-made
     # pack installed beside loupe while the scene is as shipped (run_window.cpp),
-    # and names the Python missing once it is edited.
+    # and once it is edited names the Python missing, or, with one carried, refuses its bakes.
     add_test(NAME window_sample
              COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DSCENE=${sponza_toml}" "-DSAMPLE=${sponza}"
                      "-DSAMPLES=${samples_from_exe}" "-DTICKS=${window_ticks}"
                      "-DCARRIED=${autana_packages}" "-DPACKAGES=${packages_from_exe}"
+                     "-DCARRIED_PYTHON=${LOUPE_CARRIED_PYTHON}"
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/window_sample" -P "${CMAKE_CURRENT_SOURCE_DIR}/window_sample.cmake")
     on_packs(window_sample)
     set_tests_properties(window_sample PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
@@ -476,6 +503,15 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/timeline" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/timeline/run.cmake")
     on_packs(timeline)
     set_tests_properties(timeline PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
+# A project made from the start panel, the Project panel's right-click menus,
+# a mesh dropped on the Outliner, and files dropped on the window from outside
+# and copied in by another program (stories/authoring/run.cmake).
+if(LOUPE_STORYBOARD)
+    add_test(NAME authoring
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/authoring" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/authoring/run.cmake")
+    set_tests_properties(authoring PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # The demo project, from a copy of the storyboard laid out as the downloads
 # are: copied, opened, edited, refreshed (stories/demos/run.cmake).

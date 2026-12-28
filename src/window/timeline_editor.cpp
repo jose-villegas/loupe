@@ -635,7 +635,7 @@ draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::op
     }
     ImGui::SameLine();
     if (ImGui::Button("Save")) {
-        apply(editor, EditAsk{.save = true});
+        apply(editor, EditAsk{.save = true, .as_step = false});
     }
     if (!edit.error.empty()) {
         ImGui::TextColored(ImVec4(1.0F, 0.45F, 0.4F, 1.0F), "Not played: %s", edit.error.c_str());

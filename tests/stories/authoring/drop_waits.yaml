@@ -1,0 +1,23 @@
+# A mesh dropped on ${PROJECT}, whose file names an autana nobody has answered
+# about: no scene opens, an empty one neither, and the mesh waits. Use bundled
+# opens the scene and imports the mesh. run.cmake looks that the autana named ran nothing.
+- name: A project that asks which autana it uses
+  loupe.open: ${PROJECT}
+- loupe.wait: {until: [{loupe.autana_question: ~, match: "names an autana"}], timeout_s: 30}
+- loupe.double_click: "//Project/$$0/files/main.scene.toml"
+  check:
+  - {loupe.screen: ~, eq: start}
+  - {loupe.autana_question: ~, match: "names an autana"}
+- name: A mesh dropped before the answer
+  loupe.drop_files: {files: ["${OUTSIDE}/shape.obj"], to: "//Project/$$0/files/props"}
+- loupe.wait: {until: [{loupe.imports: ~, eq: ["shape.obj waiting"]}], timeout_s: 30}
+- loupe.wait: 4
+  check: [{loupe.imports: ~, eq: ["shape.obj waiting"]}]
+- loupe.screenshot: waiting.png
+- name: The answer
+  loupe.click: "//Viewport/Use bundled"
+- loupe.wait: {until: [{loupe.imports: ~, eq: ["shape.obj imported"]}], timeout_s: 240}
+  check:
+  - {loupe.screen: ~, eq: empty}
+  - {loupe.autana_question: ~, eq: ""}
+  - {loupe.refusal: ~, eq: ""}

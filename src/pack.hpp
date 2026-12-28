@@ -38,6 +38,8 @@ std::filesystem::path pack_file(const ScenePack& pack);
 // `stop` ends the build, and it counts as failed. `files_refused` as build_pack()'s.
 std::optional<ScenePack> build_scene_pack(const PackBuild& build, const std::string& id, std::string* why,
                                           const std::stop_token& stop = {}, bool* files_refused = nullptr);
+// Where the pack cache keeps the importer's logs, and what each import's meshes were made from.
+std::filesystem::path imports_folder();
 // The scene id a .apak or .scene.toml file names: its file name without the
 // suffix; empty for any other file.
 std::string scene_id(const std::filesystem::path& file);

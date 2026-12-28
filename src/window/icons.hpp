@@ -21,6 +21,7 @@ constexpr const char FOLDER_OPEN[] = ICON_LC_FOLDER_OPEN;
 // The actions'.
 constexpr const char OPEN[] = ICON_LC_FOLDER_OPEN;
 constexpr const char DEMOS[] = ICON_LC_CLAPPERBOARD;
+constexpr const char NEW[] = ICON_LC_FOLDER_PLUS;
 constexpr const char SAVE[] = ICON_LC_SAVE;
 constexpr const char UNDO[] = ICON_LC_UNDO_2;
 constexpr const char REDO[] = ICON_LC_REDO_2;
@@ -36,6 +37,10 @@ constexpr const char VIEW_LIVE[] = ICON_LC_MONITOR_PLAY;
 constexpr const char RECORD[] = ICON_LC_CIRCLE_DOT;
 constexpr const char STOP[] = ICON_LC_SQUARE;
 constexpr const char FREEZE[] = ICON_LC_SNOWFLAKE;
+// Beside a mesh in the Project panel: its import waits its turn, or it has none.
+// One being made has a bar, one that failed INVALID.
+constexpr const char WAITING[] = ICON_LC_CLOCK;
+constexpr const char NOT_IMPORTED[] = ICON_LC_CIRCLE_DASHED;
 // The Inspector's validity line for an import: accepted, or refused.
 constexpr const char VALID[] = ICON_LC_CIRCLE_CHECK;
 constexpr const char INVALID[] = ICON_LC_CIRCLE_ALERT;
@@ -121,5 +126,7 @@ constexpr auto PACKAGES = window_id(ICON_LC_PACKAGE, "Packages");
 constexpr auto PROJECT = window_id(ICON_LC_FOLDER_TREE, "Project");
 constexpr auto ABOUT = window_id(ICON_LC_INFO, "About");
 constexpr auto DEMO_PROJECT = window_id(ICON_LC_CLAPPERBOARD, "Demo project");
+constexpr auto NEW_PROJECT = window_id(ICON_LC_FOLDER_PLUS, "New project");
+constexpr auto DELETE_FILE = window_id(ICON_LC_TRASH_2, "Delete file");
 
 } // namespace loupe::window

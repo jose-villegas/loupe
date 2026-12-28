@@ -15,6 +15,8 @@ endif()
 option(LOUPE_PINNED_TOOLS "Run the pinned checkout's pack tool on this build's Python and git; OFF finds them at run time" ON)
 # The release's samples: the demo project's ready-made packs (cmake/package.cmake).
 option(LOUPE_SAMPLES "Install the three demo scenes' ready-made packs" OFF)
+# The downloads' own Python, which the build fetches (cmake/carried_python.cmake).
+option(LOUPE_CARRIED_PYTHON "Carry a Python for autana's tools, so none need be installed" OFF)
 # loupe-storyboard, which runs a recipe through the real window: Dear ImGui's
 # test engine drives it (third_party/CMakeLists.txt). Off, as its licence is not
 # the GPL's; the development presets turn it on, the downloads never do.
@@ -69,7 +71,9 @@ add_library(loupe_core OBJECT
     src/editor/camera_path.cpp
     src/editor/tracks.cpp
     src/editor/doc.cpp
+    src/editor/file_edit.cpp
     src/editor/placement.cpp
+    src/editor/scene_text.cpp
     src/editor/scene_tool.cpp
     src/engine/engine_frame.cpp
     src/engine/frames.cpp
@@ -89,10 +93,16 @@ add_library(loupe_core OBJECT
     src/packages/render_build.cpp
     src/paths.cpp
     src/process.cpp
+    src/project/authoring.cpp
     src/project/demos.cpp
+    src/project/file_ops.cpp
+    src/project/import_queue.cpp
     src/project/import_read.cpp
     src/project/project.cpp
     src/project/lighting.cpp
+    src/project/mesh_bake.cpp
+    src/project/new_import.cpp
+    src/project/take_in.cpp
     src/project/toml_file.cpp
     src/project/watcher.cpp
     src/record/live_meter.cpp
@@ -177,6 +187,7 @@ set_property(SOURCE src/pack.cpp APPEND PROPERTY COMPILE_DEFINITIONS "LOUPE_FIRM
 # into its package cache (src/packages/cache.cpp) and installs beside the
 # samples (cmake/package.cmake). Written on every build, as the pin can move.
 include(cmake/autana_package.cmake)
+include(cmake/carried_python.cmake)
 
 # A source mesh drawn on a Vulkan device its caller opened: no window, SDL or
 # ImGui, which this library's includes do not reach.
@@ -196,7 +207,10 @@ add_library(loupe_window OBJECT
     src/window/fonts.cpp
     src/window/frame_texture.cpp
     src/window/gpu.cpp
+    src/window/imports.cpp
+    src/window/new_project.cpp
     src/window/mesh_view.cpp
+    src/window/name_field.cpp
     src/window/compare_view.cpp
     src/window/progressive.cpp
     src/window/observer.cpp
@@ -205,6 +219,7 @@ add_library(loupe_window OBJECT
     src/window/autana_question.cpp
     src/window/fetched_row.cpp
     src/window/packages_panel.cpp
+    src/window/outliner_menu.cpp
     src/window/panels.cpp
     src/window/path_editor.cpp
     src/window/timeline_editor.cpp
@@ -215,6 +230,7 @@ add_library(loupe_window OBJECT
     src/window/wait_notice.cpp
     src/window/board_link.cpp
     src/window/wide_pipe.cpp
+    src/window/project_menu.cpp
     src/window/project_panel.cpp
     src/window/run_window.cpp)
 target_link_libraries(loupe_window PUBLIC loupe_core loupe_draw imgui imguizmo implot icon_font_headers)

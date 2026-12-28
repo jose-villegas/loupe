@@ -140,7 +140,12 @@ struct Gpu::State {
     // TRANSFER_SRC where the surface allows it, so a presented picture can be read back.
     VkImageUsageFlags image_usage = 0;
     bool rebuild = false;
-    std::optional<std::filesystem::path> dropped;
+    // The drop under way: its files so far, and where it is held; then the last one done.
+    std::vector<std::filesystem::path> dropping;
+    std::optional<Place> held_over;
+    std::optional<Dropped> dropped;
+
+    void take_drop(const SDL_Event& event);
     // What before_panels() was given this tick.
     std::vector<std::function<void(VkCommandBuffer)>> ahead;
     // The read-back: asked of the frame being drawn, recorded into its
@@ -512,9 +517,7 @@ Gpu::begin_frame() {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event);
-            if (event.type == SDL_EVENT_DROP_FILE) {
-                s.dropped = from_utf8(event.drop.data);
-            }
+            s.take_drop(event);
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 return false;
             }
@@ -625,9 +628,32 @@ Gpu::before_panels(std::function<void(VkCommandBuffer)> draw) {
     state_->ahead.push_back(std::move(draw));
 }
 
-std::optional<std::filesystem::path>
+// SDL says where it is held, then each file, then that it is done; a drag that leaves is done with no file.
+void
+Gpu::State::take_drop(const SDL_Event& event) {
+    const SDL_DropEvent& drop = event.drop; // read only for an event of a drop
+    switch (event.type) {
+        case SDL_EVENT_DROP_BEGIN: dropping.clear(); break;
+        case SDL_EVENT_DROP_POSITION: held_over = Place{.x = drop.x, .y = drop.y}; break;
+        case SDL_EVENT_DROP_FILE: dropping.push_back(from_utf8(drop.data)); break;
+        case SDL_EVENT_DROP_COMPLETE:
+            held_over.reset();
+            if (!dropping.empty()) {
+                dropped = Dropped{.files = std::exchange(dropping, {}), .x = drop.x, .y = drop.y};
+            }
+            break;
+        default: break;
+    }
+}
+
+std::optional<Dropped>
 Gpu::take_dropped() {
     return std::exchange(state_->dropped, std::nullopt);
+}
+
+std::optional<Place>
+Gpu::held_over() const {
+    return state_->held_over;
 }
 
 void

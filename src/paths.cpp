@@ -4,6 +4,16 @@ extern "C" {
 #include "hash/name_hash64.h"
 }
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX // MinGW's C++ library defines it
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -182,6 +192,15 @@ absolute_path(const fs::path& path) {
 }
 
 std::string
+told_apart(const fs::path& file) {
+#if defined(_WIN32)
+    return lowered(utf8(file.lexically_normal()));
+#else
+    return utf8(file.lexically_normal());
+#endif
+}
+
+std::string
 folder_tag(const fs::path& folder) {
     const std::string text = utf8(absolute_path(folder));
 #if defined(_WIN32)
@@ -248,6 +267,26 @@ read_text(const std::filesystem::path& file) {
     std::ostringstream text;
     text << in.rdbuf();
     return text.str();
+}
+
+std::string
+file_stamp(const fs::path& file) {
+#if defined(_WIN32)
+    // Asked of Windows: its C++ library gives a file's time in whole seconds.
+    WIN32_FILE_ATTRIBUTE_DATA data = {};
+    if (GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &data) == 0) {
+        return "none";
+    }
+    const ULARGE_INTEGER size = {{.LowPart = data.nFileSizeLow, .HighPart = data.nFileSizeHigh}};
+    const ULARGE_INTEGER at = {
+        {.LowPart = data.ftLastWriteTime.dwLowDateTime, .HighPart = data.ftLastWriteTime.dwHighDateTime}};
+    return std::format("{} {}", size.QuadPart, at.QuadPart);
+#else
+    std::error_code error;
+    const auto size = fs::file_size(file, error);
+    const fs::file_time_type at = fs::last_write_time(file, error);
+    return error ? "none" : std::format("{} {}", size, static_cast<long long>(at.time_since_epoch().count()));
+#endif
 }
 
 namespace {

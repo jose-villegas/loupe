@@ -10,3 +10,6 @@ shellcheck-py==0.11.0.1
 -r ../../third_party/autana/launcher/tools/render/requirements.txt
 # tomlkit for autana's scene_edit.py, which the editor saves a scene file through: autana's pin.
 -r ../../third_party/autana/launcher/tools/scene/requirements.txt
+# scipy for autana's mesh_import.py, which a mesh of a project's own is imported with: its r3d/requirements.txt's
+# pin, without the renderers that file asks for.
+scipy==1.17.1

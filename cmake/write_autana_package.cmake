@@ -16,12 +16,20 @@ list(REMOVE_ITEM others "${archive}" "${demos}" "${renderer}")
 if(others)
     file(REMOVE ${others})
 endif()
-execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${archive}.new"
+set(exported "${OUT}/exported.tar.gz")
+execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${exported}"
                 COMMAND_ERROR_IS_FATAL ANY)
+# With IMPORTER, the folder of the mesh importer's built libraries, they and their sources go in too.
+if(IMPORTER)
+    execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/add_importer.py" "${exported}"
+                            "${AUTANA_DIR}/third_party/upstream" "${IMPORTER}" "${exported}.new"
+                    COMMAND_ERROR_IS_FATAL ANY)
+    file(RENAME "${exported}.new" "${exported}")
+endif()
 file(REMOVE "${OUT}/autana_render${extension}")
 file(COPY_FILE "${RENDERER}" "${renderer}" ONLY_IF_DIFFERENT)
-file(COPY_FILE "${archive}.new" "${archive}" ONLY_IF_DIFFERENT)
-file(REMOVE "${archive}.new")
+file(COPY_FILE "${exported}" "${archive}" ONLY_IF_DIFFERENT)
+file(REMOVE "${exported}")
 # Read the git blobs so an LFS checkout and a pointer checkout ship identical demos.
 execute_process(COMMAND "${GIT}" -C "${AUTANA_DIR}" -c filter.lfs.smudge= -c filter.lfs.process=
                         -c filter.lfs.required=false -c core.autocrlf=false -c core.eol=lf

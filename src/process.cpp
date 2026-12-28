@@ -86,8 +86,13 @@ command_line(const std::vector<std::string>& args) {
     return line;
 }
 
-// This process's variables without REPOSITORY_VARIABLES and with `over` over
-// them, as CreateProcess takes them: NAME=VALUE each, in the order of their names.
+// Keeps Windows from looking for a program named without its folder in the
+// current one first, in a run and in what that starts: Loupe may have been
+// started in a project's folder that somebody else made.
+constexpr const wchar_t ON_PATH_ALONE[] = L"NoDefaultCurrentDirectoryInExePath";
+
+// This process's variables without REPOSITORY_VARIABLES, with ON_PATH_ALONE and
+// with `over` over them, as CreateProcess takes them: NAME=VALUE each, in the order of their names.
 std::wstring
 environment_block(const Environment& over) {
     const auto before = [](const std::wstring& a, const std::wstring& b) {
@@ -108,6 +113,7 @@ environment_block(const Environment& over) {
     for (const std::string_view name : REPOSITORY_VARIABLES) {
         all.erase(from_utf8(name).wstring());
     }
+    all.insert_or_assign(ON_PATH_ALONE, L"1");
     for (const auto& [name, value] : over) {
         all.insert_or_assign(from_utf8(name).wstring(), from_utf8(value).wstring());
     }
