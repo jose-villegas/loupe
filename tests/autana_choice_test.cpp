@@ -9,6 +9,7 @@
 #include <thread>
 
 #include "checks.hpp"
+#include "engine/autana.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "tools.hpp"
@@ -34,7 +35,8 @@ struct Case {
         : out(loupe::real_path(folder)), autana(out / "autana"), config(out / "config") {
         const fs::path header = autana / "launcher" / "tools" / "render" / "render_library.h";
         fs::create_directories(header.parent_path());
-        loupe::test::write_file(header, "#define AUTANA_RENDER_INTERFACE 2u\n");
+        loupe::test::write_file(header,
+                                "#define AUTANA_RENDER_INTERFACE " + std::to_string(AUTANA_RENDER_INTERFACE) + "u\n");
         const fs::path tool = autana / fs::path(loupe::packages::PACK_TOOL);
         fs::create_directories(tool.parent_path());
         loupe::test::write_file(tool, "");

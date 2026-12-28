@@ -1,5 +1,6 @@
 # Sponza's tour: its path and keys, the path seen from outside, a key's eye
-# moved, and the frame at 18 s on the path before and after the move.
+# moved, the wireframe view flown through, and the frame at 18 s on the path
+# before and after the move.
 - name: The Sponza scene
   loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --dt 100
 - name: The tour selected
@@ -20,6 +21,17 @@
 - name: Key 3's eye moved across the atrium
   loupe.input: {ref: "//Inspector/eye/$$0", value: "500"}
 - loupe.screenshot: key-moved.png
+
+- name: The scene once more, through its first camera
+  loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --camera camera --dt 100
+- name: Free view, flown a little on
+  loupe.check: "//Viewport/Free view"
+- loupe.hold: {key: W, ticks: 10}
+- name: The wireframe view picked, Free view still on
+  loupe.click: "//Frame debugger/view"
+- loupe.click: //##Combo_00/wireframe
+- loupe.hold: {key: D, ticks: 10}
+- loupe.screenshot: wireframe.png
 
 - name: Through the tour
   loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --camera tour --dt 100

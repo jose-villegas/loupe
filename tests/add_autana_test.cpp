@@ -10,6 +10,7 @@
 
 #include "autana_folder.hpp"
 #include "checks.hpp"
+#include "engine/autana.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "tools.hpp"
@@ -115,7 +116,8 @@ main(int argc, char** argv) {
     const fs::path header = autana / fs::path(loupe::packages::RENDER_HEADER);
     fs::create_directories(header.parent_path());
     fs::create_directories(out / "plain");
-    loupe::test::write_file(header, "#define AUTANA_RENDER_INTERFACE 2u\n");
+    loupe::test::write_file(header,
+                            "#define AUTANA_RENDER_INTERFACE " + std::to_string(AUTANA_RENDER_INTERFACE) + "u\n");
     if (!git(autana, {{"init", "-q", "-b", "main"},
                       {"add", "launcher"},
                       {"commit", "-q", "-m", "one"},

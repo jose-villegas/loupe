@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "checks.hpp"
+#include "engine/autana.hpp"
 #include "log/log.hpp"
 #include "packages/fetched.hpp"
 #include "packages/packages.hpp"
@@ -59,7 +60,7 @@ struct Case {
         fs::create_directories(work);
         (void)git({"init", "-q", "-b", "main", loupe::utf8(work)});
         write("launcher/tools/r3d/build_pack.py", "");
-        write(HEADER, "#define AUTANA_RENDER_INTERFACE 2u\n");
+        write(HEADER, "#define AUTANA_RENDER_INTERFACE " + std::to_string(AUTANA_RENDER_INTERFACE) + "u\n");
         write(".gitattributes", "*.h filter=evil\n*.bin filter=lfs\n");
         write("art.bin", "version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 1\n");
         write(".gitignore", "build/\n");

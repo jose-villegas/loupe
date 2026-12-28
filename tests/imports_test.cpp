@@ -10,6 +10,7 @@
 #include <thread>
 
 #include "checks.hpp"
+#include "engine/autana.hpp"
 #include "imgui.h"
 #include "packages/packages.hpp"
 #include "paths.hpp"
@@ -65,7 +66,8 @@ struct Case {
     autana(const std::string& name) const {
         const fs::path folder = loupe::real_path(out) / name;
         const fs::path tools = folder / "launcher" / "tools";
-        loupe::test::put(tools / "render" / "render_library.h", "#define AUTANA_RENDER_INTERFACE 2u\n");
+        loupe::test::put(tools / "render" / "render_library.h",
+                         "#define AUTANA_RENDER_INTERFACE " + std::to_string(AUTANA_RENDER_INTERFACE) + "u\n");
         loupe::test::put(tools / "r3d" / "build_pack.py", "");
         loupe::test::put(tools / "r3d" / "mesh_import.py", IMPORTER);
         return folder;
