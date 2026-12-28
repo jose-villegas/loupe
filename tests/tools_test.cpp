@@ -111,28 +111,35 @@ bundled(const fs::path& out, const fs::path& autana) {
     return ok;
 }
 
-// PATH as it was, put back when this goes.
-class Path {
+// The variable `name` as it was, put back when this goes.
+class Kept {
   public:
-    Path() : was_(std::getenv("PATH")) {}
+    explicit Kept(const char* name) : name_(name) {
+        if (const char* was = std::getenv(name)) {
+            was_ = was;
+        }
+    }
 
-    ~Path() { set(was_); }
+    ~Kept() { set(was_); }
 
-    Path(const Path&) = delete;
-    Path& operator=(const Path&) = delete;
-    Path(Path&&) = delete;
-    Path& operator=(Path&&) = delete;
+    Kept(const Kept&) = delete;
+    Kept& operator=(const Kept&) = delete;
+    Kept(Kept&&) = delete;
+    Kept& operator=(Kept&&) = delete;
 
-    static void
-    set(const std::string& value) {
+    // Empty for a variable that is not there.
+    void
+    set(const std::string& value) const {
 #if defined(_WIN32)
-        (void)_putenv_s("PATH", value.c_str());
+        (void)_putenv_s(name_, value.c_str());
 #else
-        (void)setenv("PATH", value.c_str(), 1); // NOLINT(concurrency-mt-unsafe): a test's one thread
+        // NOLINTNEXTLINE(concurrency-mt-unsafe): a test's one thread
+        (void)(value.empty() ? unsetenv(name_) : setenv(name_, value.c_str(), 1));
 #endif
     }
 
   private:
+    const char* name_;
     std::string was_;
 };
 
@@ -156,8 +163,8 @@ whose_python(const fs::path& out) {
     bool ok = true;
     {
         // No bare name: Linux looks in the current folder for an empty PATH.
-        const Path path;
-        Path::set(loupe::utf8(out / "nothing"));
+        const Kept path("PATH");
+        path.set(loupe::utf8(out / "nothing"));
         ok &= check(on_carried(), "with no Python on PATH, a chosen autana runs on the carried one");
         ok &= check(loupe::missing_tools(false, loupe::packages::bundled_folder()).empty(),
                     "and the bundled autana misses none");
@@ -241,6 +248,31 @@ runs_nothing_of_the_project(const fs::path& out, const fs::path& meshes) {
     bool ok = check(!fs::exists(ran), "a project's own modules do not run: "
                                           + (fs::exists(ran) ? loupe::test::read_file(ran) : std::string()));
     ok &= check(made, "and its mesh is imported: " + why);
+    return ok;
+}
+
+// Nor is a program there named as a compiler: autana's importer runs the first
+// it finds, as this tool does, and Windows looks in the current folder first.
+bool
+runs_no_program_of_the_project(const fs::path& out) {
+    const fs::path chosen = out / "compiling_autana";
+    loupe::test::put(chosen / "launcher" / "tools" / "compile.py",
+                     "import shutil, subprocess\nfound = shutil.which('cc')\n"
+                     "if found:\n    subprocess.run([found, '--version'])\nprint('looked')\n");
+    const fs::path folder = out / "planted_program";
+    loupe::test::put(folder / "cc.bat", "@echo ran> ran\r\n");
+    // A shell may have set it already, which would hide what this looks for.
+    const Kept elsewhere("NoDefaultCurrentDirectoryInExePath");
+    elsewhere.set("");
+    loupe::set_tool_checkout(chosen);
+    const fs::path was = fs::current_path();
+    fs::current_path(folder);
+    std::string why;
+    const std::string said = loupe::autana_tool("compile.py", {}, out / "compile.log", &why).value_or("");
+    fs::current_path(was);
+    loupe::set_tool_checkout({});
+    bool ok = check(said.ends_with("looked"), "a tool that looks for a compiler runs: " + why);
+    ok &= check(!fs::exists(folder / "ran"), "and none of the project's is run");
     return ok;
 }
 
@@ -386,6 +418,7 @@ main(int argc, char** argv) {
     ok &= whose_python(*out); // first: a Python once found on PATH is kept for the run
     ok &= bundled(*out, autana);
     ok &= formats(autana);
+    ok &= runs_no_program_of_the_project(*out);
     if (argc == 4) {
         ok &= runs_nothing_of_the_project(*out, argv[3]);
         ok &= imports(*out, argv[3], ".fbx");
