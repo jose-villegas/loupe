@@ -1,0 +1,31 @@
+# The autana a project's file names is asked about in the viewport, before
+# anything in it runs and before a scene is opened. The scene asks again, one
+# click trusts and uses it, and the scene opens. Check the button before
+# clicking it: a click would scroll a clipped item into view.
+- loupe.open: ${PROJECT}
+  check:
+  - {loupe.autana_question: ~, match: "project's file names an autana[^|]*current\n\nNothing from this folder has run"}
+  - {loupe.project_checkout: ~, eq: bundled}
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.refusal: ~, match: "names an autana[^|]*Trusting it lets its build scripts"}], timeout_s: 30}
+- loupe.visible: "//Viewport/Trust and use it"
+- loupe.visible: "//Viewport/Use bundled"
+- loupe.screenshot: {out: question.png, crop: Viewport}
+- loupe.key: ctrl+shift+p
+- loupe.wait: {until: [{loupe.packages_selected: ~, match: "^autana current"}], timeout_s: 60}
+  check:
+  - {loupe.packages_status: ~, eq: "Needs your trust before it can draw"}
+  - {loupe.packages_from: ~, eq: "named by project trust"}
+- loupe.click: "//Viewport/Trust and use it"
+- loupe.wait: {until: [{loupe.packages_status: ~, match: "Building renderer.*[1-9][0-9]?%"}], timeout_s: 15}
+- loupe.screenshot: {out: building.png, crop: Packages}
+- loupe.visible: "//Packages/Cancel"
+- loupe.wait: {until: [{loupe.packages_selected: ~, match: "^autana current [0-9a-f]+ match clean$"}, {loupe.screen: ~, eq: scene}], timeout_s: 120}
+- loupe.screenshot: {out: ready.png, crop: Packages}
+  check:
+  - {loupe.packages_status: ~, eq: ""}
+  - {loupe.refusal: ~, eq: ""}
+  - {loupe.autana_question: ~, eq: ""}
+  - {loupe.project_checkout: ~, eq: current}
+  - {loupe.packages_from: ~, eq: "added by you, named by project trust"}

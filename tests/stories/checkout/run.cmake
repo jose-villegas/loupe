@@ -8,6 +8,7 @@
 #   cmake -DSTORYBOARD=... -DAUTANA=third_party/autana -DGIT=git -DOUT=... -P tests/stories/checkout/run.cmake
 cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/../../offscreen.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../renderer.cmake")
 
 set(SCENE water/water.scene.toml)
 
@@ -27,9 +28,11 @@ if(NOT DEFINED reads)
 endif()
 
 # Makes the checkout OUT/NAME, its scene format at WRITES, and a project on it
-# in OUT/NAME-project, then runs stale.yaml expecting ADVICE.
-function(run name writes advice)
+# in OUT/NAME-project, then runs stale.yaml.
+function(run name writes)
     set(checkout "${OUT}/${name}")
+    renderer("${checkout}")
+    file(WRITE "${OUT}/${name}-run/config/trusted-renderers.txt" "${checkout}\n")
     string(REGEX REPLACE "(#define[ \t]+SCENE_ASSET_VERSION[ \t]+)[0-9]+" "\\1${writes}" text "${scene_text}")
     file(WRITE "${checkout}/${scene_header}" "${text}")
     file(WRITE "${checkout}/launcher/tools/r3d/build_pack.py" "import sys\nsys.exit('${name}\\'s build_pack.py ran')\n")
@@ -42,10 +45,11 @@ function(run name writes advice)
     endforeach()
     set(project "${OUT}/${name}-project/loupe.project.toml")
     file(WRITE "${project}" "name = '${name}'\nroots = ['${AUTANA}/launcher/demo']\nautana = '../${name}'\n")
+    chosen("${OUT}/${name}-run/config" "${project}")
     execute_process(
         COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/stale.yaml" -o "${OUT}/${name}-run"
                 --set "PROJECT=${project}" --set "CHECKOUT=${name}" --set "SCENE=${SCENE}" --set "READS=${reads}"
-                --set "WRITES=${writes}" --set "ADVICE=${advice}"
+                --set "WRITES=${writes}"
         RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
     file(WRITE "${OUT}/${name}.log" "${out}")
     message("${out}")
@@ -57,8 +61,5 @@ endfunction()
 
 math(EXPR older "${reads} - 1")
 math(EXPR newer "${reads} + 1")
-run(older_autana ${older}
-    "update that checkout, or use the autana bundled with Loupe \\([0-9a-f]+\\): remove the project's autana$")
-# A source build, the one that runs recipes, moves its pin; a download updates.
-run(newer_autana ${newer}
-    "move the autana this Loupe is built against \\(.+\\) up to that checkout, or use the autana bundled with Loupe \\([0-9a-f]+\\): remove the project's autana$")
+run(older_autana ${older})
+run(newer_autana ${newer})

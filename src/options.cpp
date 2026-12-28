@@ -150,7 +150,7 @@ parse_b_args(const std::string& text, RenderFlags* flags, std::string* why) {
             return false;
         }
         if (!flags->set(given[i], given[i + 1])) {
-            *why = "--b-args takes --object, --camera, --view and --set, not " + given[i];
+            *why = "--b-args takes --object, --textured, --camera, --view and --set, not " + given[i];
             return false;
         }
     }
@@ -194,6 +194,8 @@ bool
 RenderFlags::set(std::string_view flag, const std::string& value) {
     if (flag == "--object") {
         objects.push_back(value);
+    } else if (flag == "--textured") {
+        textured = value;
     } else if (flag == "--camera") {
         camera = value;
     } else if (flag == "--view") {
@@ -217,6 +219,7 @@ RenderFlags::args() const {
     for (const std::string& object : objects) {
         add("--object", object);
     }
+    add("--textured", textured);
     add("--camera", camera);
     add("--view", view);
     for (const std::string& assignment : sets) {
@@ -235,7 +238,7 @@ parse_count(const std::string& text, long long least, long long most, long long*
 const char*
 usage() {
     return "usage: loupe [SCENE.apak | SCENE.scene.toml | loupe.project.toml] [--object NAME ...] [--camera NAME] "
-           "[--view NAME]\n"
+           "[--view NAME] [--textured NAME]\n"
            "             [--frames N] [--dt MS] [--set owner.name=value ...] [-o out.bmp] [--video out.avi]\n"
            "             [--record out.framerec] [--checkpoint-mb MB] [--ticks N]\n"
            "       loupe RECORDING.framerec [--checkpoint-mb MB] [--ticks N]\n"

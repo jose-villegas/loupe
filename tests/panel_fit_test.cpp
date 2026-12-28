@@ -25,6 +25,7 @@
 #include "window/editor.hpp"
 #include "window/panels.hpp"
 #include "window/project_panel.hpp"
+#include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
 
@@ -58,6 +59,8 @@ constexpr const char PACKS_AUTANA[] = "b71ea7171";
 constexpr const char LOG[] =
     "C:\\Users\\someone\\AppData\\Roaming\\autana\\loupe\\recordings\\907069FEA308-20261117-214512.framerec.log";
 constexpr int WAITED_MS = 2400;
+// A wait long enough to show its seconds, its segment mid-bar.
+constexpr double WAITED_S = 12;
 
 bool
 expect(bool ok, const std::string& what) {
@@ -483,6 +486,10 @@ main(int argc, char** argv) {
             "outliner", width, out, [&] { loupe::window::draw_outliner(editor, outliner_menu); },
             ImGuiWindowFlags_HorizontalScrollbar);
         (void)fits("handle_bar", width, out, [&] { loupe::window::draw_handle_bar(editor); });
+        const loupe::window::WaitNotice moving = loupe::window::wait_notice("Building renderer", WAITED_S);
+        const loupe::window::WaitNotice filled = loupe::window::wait_notice("Building renderer", WAITED_S, 0.33F);
+        (void)fits("wait_moving", width, out, [&] { (void)loupe::window::draw_wait_notice(moving, true); });
+        (void)fits("wait_filled", width, out, [&] { (void)loupe::window::draw_wait_notice(filled, true); });
         for (const auto& [name, wait] : wait_shots()) {
             (void)fits(name.c_str(), width, out, [&] { loupe::window::draw_waiting(wait); });
         }

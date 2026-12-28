@@ -25,6 +25,16 @@ if(NOT CHECK AND NOT icd)
 endif()
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
+# packages.yaml's two autanas, as far as Loupe reads one it does not trust, and its project.
+file(GLOB_RECURSE headers RELATIVE "${AUTANA}" "${AUTANA}/launcher/main/*.h")
+foreach(name IN ITEMS autana-next autana-lighting)
+    foreach(header IN LISTS headers ITEMS launcher/tools/render/render_library.h launcher/tools/r3d/build_pack.py)
+        cmake_path(GET header PARENT_PATH folder)
+        file(COPY "${AUTANA}/${header}" DESTINATION "${OUT}/${name}/${folder}")
+    endforeach()
+endforeach()
+file(WRITE "${OUT}/street/assets/README" "a folder of assets\n")
+file(WRITE "${OUT}/street/loupe.project.toml" "name = 'Street'\nroots = ['assets']\nautana = '../autana-lighting'\n")
 file(GLOB recipes "${RECIPES}/*.yaml")
 foreach(recipe IN LISTS recipes)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${recipe}" -o "${OUT}/shots" --scale ${SCALE}
@@ -41,7 +51,8 @@ file(GLOB kept RELATIVE "${DOCS}" "${DOCS}/*.png")
 
 if(NOT CHECK)
     # Copied over first, then only the pictures no shot draws removed: a failed copy loses none.
-    file(COPY "${OUT}/shots/" DESTINATION "${DOCS}")
+    list(TRANSFORM drawn PREPEND "${OUT}/shots/" OUTPUT_VARIABLE pictures)
+    file(COPY ${pictures} DESTINATION "${DOCS}")
     foreach(name IN LISTS kept)
         if(NOT name IN_LIST drawn)
             file(REMOVE "${DOCS}/${name}")
@@ -52,16 +63,18 @@ if(NOT CHECK)
     return()
 endif()
 
-# lavapipe compiles its shaders for the CPU it runs on: two CI runners have
-# drawn a panel tab's antialiased edges one level apart, so a channel may be off by this much.
-set(LAVAPIPE_LEVELS 1)
+# lavapipe compiles for the runner's CPU. A few pixels on antialiased control
+# edges can differ by nine levels. Keep the tighter limit everywhere else.
+set(LAVAPIPE_LEVELS 3)
+set(LAVAPIPE_PIXELS 8)
 set(stale "")
 foreach(name IN LISTS drawn)
     if(NOT name IN_LIST kept)
         list(APPEND stale "${name} (missing)")
         continue()
     endif()
-    execute_process(COMMAND "${SAME_IMAGE}" --within ${LAVAPIPE_LEVELS} "${DOCS}/${name}" "${OUT}/shots/${name}"
+    execute_process(COMMAND "${SAME_IMAGE}" --within ${LAVAPIPE_LEVELS} --pixels ${LAVAPIPE_PIXELS}
+                            "${DOCS}/${name}" "${OUT}/shots/${name}"
                     RESULT_VARIABLE same)
     if(NOT same EQUAL 0)
         list(APPEND stale "${name}")

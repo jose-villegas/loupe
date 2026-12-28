@@ -4,6 +4,11 @@
 # defines SCENE_ASSET_VERSION:
 #
 #   notice.yaml   a checkout one version older, whose build_pack.py fails if run
+#   trust.yaml    the autana a project's file names: asked about in the
+#                 viewport, trusted and used, at both storyboard scales
+#   line.yaml     the same for one trusted before, its line removed from the file
+#   add.yaml      Add... refusing what is no autana, taking one, and Remove
+#   building.yaml a scene asked for during a build that fails
 #   refresh.yaml  super/autana, a submodule at that older commit, whose
 #                 upstream has moved it to the pin's version and a
 #                 build_pack.py that runs the pin's: refused with a change
@@ -14,14 +19,13 @@
 #   bundled.yaml  a project naming no checkout, inside that older checkout:
 #                 the scene opens on the bundled autana, from the package cache
 #   use_bundled.yaml  a project on the older checkout: Use bundled, on the
-#                 refusal's notice, drops it and opens the scene
-#   use_bundled_row.yaml  the same with Packages' Use bundled for this project
-#                 on the older checkout's row
+#                 refusal's notice, chooses it and opens the scene
+#   use_bundled_row.yaml  the same with Use for this project on the bundled row
 #   reopen.yaml   a checkout at the pin's version: its scene stays open
 #                 through a Refresh that is refused
-#   ../project/undo.yaml  the same checkout swapped by Use for this project
-#                 for plain, which a recent project uses, undone, redone and
-#                 undone; the project file then names current again
+#   ../project/choose.yaml  the same checkout swapped by Use for this project
+#                 for plain, which a recent project names, then for the
+#                 bundled autana and plain again; no project file changes
 #   ../project/use_scene.yaml  current chosen with a scene open: kept while
 #                 it has unsaved changes, opened again once saved
 #
@@ -30,6 +34,7 @@
 #   cmake -DSTORYBOARD=... -DAUTANA=third_party/autana -DGIT=git -DOUT=... -P tests/stories/packages/run.cmake
 cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/../../offscreen.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../renderer.cmake")
 
 set(SCENE water/water.scene.toml)
 
@@ -66,6 +71,7 @@ endfunction()
 # Writes into the folder DIR AUTANA's scene header at VERSION and a
 # build_pack.py: one that fails (fail) or runs the pin's (pin).
 function(checkout_files dir version build)
+    renderer("${dir}")
     string(REGEX REPLACE "(#define[ \t]+SCENE_ASSET_VERSION[ \t]+)[0-9]+" "\\1${version}" text "${scene_text}")
     file(WRITE "${dir}/${scene_header}" "${text}")
     if(build STREQUAL "fail")
@@ -85,7 +91,20 @@ endfunction()
 
 # Runs RECIPE as the run NAME with the further arguments' --set NAME=VALUE.
 function(story recipe name)
+    if(NOT name STREQUAL "use_scene" AND NOT name MATCHES "^trust|^add")
+        if(NOT name STREQUAL "line")
+            chosen("${OUT}/${name}-run/config" "${project}")
+        endif()
+        file(WRITE "${OUT}/${name}-run/config/trusted-renderers.txt"
+             "${OUT}/older_autana\n${OUT}/current\n${OUT}/plain\n${OUT}/${name}/super/autana\n")
+        if(NOT name STREQUAL "parent")
+            file(APPEND "${OUT}/${name}-run/config/trusted-renderers.txt" "${OUT}/${name}/super\n")
+        endif()
+    endif()
     set(sets "")
+    if(name STREQUAL "trust_large")
+        list(APPEND sets --scale 1.5)
+    endif()
     foreach(set IN LISTS ARGN)
         list(APPEND sets --set "${set}")
     endforeach()
@@ -112,14 +131,15 @@ file(WRITE "${OUT}/older_autana/bundled-project/loupe.project.toml"
 story(bundled.yaml bundled "PROJECT=${OUT}/older_autana/bundled-project/loupe.project.toml"
       "CHECKOUT=older_autana" "SCENE=${SCENE}")
 
-# use_bundled.yaml and use_bundled_row.yaml on older_autana; Use bundled
-# leaves the project file naming no checkout.
+# use_bundled.yaml and use_bundled_row.yaml on older_autana: the choice goes
+# to the settings, and the project file stays as it was.
 foreach(run IN ITEMS use_bundled use_bundled_row)
     project(${run} older_autana)
     story(${run}.yaml ${run} "PROJECT=${project}" "CHECKOUT=older_autana" "SCENE=${SCENE}")
-    file(READ "${project}" written)
-    if(written MATCHES "autana *=")
-        message(FATAL_ERROR "${run}: ${project} still names a checkout:\n${written}")
+    expect_choice("${OUT}/${run}-run/config" "${project}" "")
+    file(READ "${project}" kept)
+    if(NOT kept MATCHES "autana = '../older_autana'\n$")
+        message(FATAL_ERROR "${run}: Loupe wrote ${project}:\n${kept}")
     endif()
 endforeach()
 
@@ -153,6 +173,9 @@ function(superproject name)
 endfunction()
 
 set(refused "SCREEN=start" "FORMATS=older")
+
+superproject(parent)
+story(parent.yaml parent "PROJECT=${project}")
 
 superproject(refresh_dirty)
 file(APPEND "${super}/README" "a change\n")
@@ -192,33 +215,63 @@ project(refresh_plain plain)
 story(refresh.yaml refresh_plain "PROJECT=${project}" "CHECKOUT=plain" "SUPER=plain" "SCENE=${SCENE}" "TREE=clean"
       "REFRESHED=^Refreshed plain: [0-9a-f]+ to [0-9a-f]+$" "SCREEN=scene" "FORMATS=match")
 
+# Leave time to open a scene and follow the notice back to Packages.
+checkout_files("${OUT}/broken" ${reads} pin)
+file(APPEND "${OUT}/broken/launcher/tools/render/CMakeLists.txt"
+     "execute_process(COMMAND \"${CMAKE_COMMAND}\" -E sleep 5)\nmessage(FATAL_ERROR \"broken renderer\")\n")
+git("${OUT}/broken" "init -q" "add ." "commit -q -m broken")
+project(building broken)
+story(building.yaml trust_broken "PROJECT=${project}" "SCENE=${SCENE}")
+
 # reopen.yaml on current, a checkout at the pin's version whose branch follows
 # no upstream: its scene opens, Refresh closes it, is refused, and opens it again.
 checkout_files("${OUT}/current" ${reads} pin)
+# Two ordered Ninja steps: keep a measured build on screen between them.
+file(APPEND "${OUT}/current/launcher/tools/render/CMakeLists.txt"
+     "add_custom_target(first COMMAND \"${CMAKE_COMMAND}\" -E sleep 1)\n"
+     "add_custom_target(second COMMAND \"${CMAKE_COMMAND}\" -E sleep 2)\n"
+     "add_dependencies(second first)\nadd_dependencies(autana_render second)\n")
 git("${OUT}/current" "init -q" "add ." "commit -q -m current")
+project(trust current)
+story(trust.yaml trust "PROJECT=${project}" "SCENE=${SCENE}")
+expect_choice("${OUT}/trust-run/config" "${project}" "${OUT}/current")
+# A cached renderer would skip the second scale's progress check.
+git("${OUT}/current" "commit -q --allow-empty -m second-scale")
+story(trust.yaml trust_large "PROJECT=${project}" "SCENE=${SCENE}")
+# line.yaml: the line alone goes, a comment stays.
+project(line current)
+file(APPEND "${project}" "# a comment\n")
+story(line.yaml line "PROJECT=${project}" "SCENE=${SCENE}")
+file(READ "${project}" kept)
+if(NOT kept STREQUAL "name = 'line'\nroots = ['${AUTANA}/launcher/demo']\n# a comment\n")
+    message(FATAL_ERROR "line: ${project} holds:\n${kept}")
+endif()
+expect_choice("${OUT}/line-run/config" "${project}" "${OUT}/current")
+# add.yaml: a project naming current, and plain added; Remove leaves its folder.
+project(add current)
+story(add.yaml add "PROJECT=${project}" "FOLDER=${OUT}/plain" "NONE=${OUT}/add-project")
+if(NOT EXISTS "${OUT}/plain/launcher/tools/r3d/build_pack.py")
+    message(FATAL_ERROR "add: Remove deleted ${OUT}/plain")
+endif()
+file(READ "${OUT}/add-run/config/autana.json" kept)
+file(READ "${OUT}/add-run/config/trusted-renderers.txt" trusted)
+if(kept MATCHES "plain" OR trusted MATCHES "plain")
+    message(FATAL_ERROR "add: Remove left ${OUT}/plain in the settings:\n${kept}\n${trusted}")
+endif()
 project(reopen current)
 story(reopen.yaml reopen "PROJECT=${project}" "CHECKOUT=current" "SCENE=${SCENE}")
 
-# ../project/undo.yaml on current, with plain listed by a recent project in
-# the run's settings; Loupe rewrites the file, which names current once the
-# last undo has written it.
-project(undo_plain plain)
-file(WRITE "${OUT}/undo-run/config/projects.txt" "${project}\n")
-project(undo current)
-file(APPEND "${project}" "# as run.cmake wrote it\n")
-story(../project/undo.yaml undo "PROJECT=${project}" "CHECKOUT=current" "OTHER=plain")
-file(READ "${project}" written)
-if(written MATCHES "as run.cmake wrote it")
-    message(FATAL_ERROR "undo: Loupe never wrote ${project}")
+# ../project/choose.yaml on current, with plain named by a recent project.
+project(choose_plain plain)
+file(WRITE "${OUT}/choose-run/config/projects.txt" "${project}\n")
+project(choose current)
+file(READ "${project}" before)
+story(../project/choose.yaml choose "PROJECT=${project}" "CHECKOUT=current" "OTHER=plain")
+file(READ "${project}" after)
+if(NOT after STREQUAL before)
+    message(FATAL_ERROR "choose: Loupe wrote ${project}:\n${after}")
 endif()
-if(NOT written MATCHES "autana = [\"']([^\"']*)[\"']")
-    message(FATAL_ERROR "undo: ${project} names no autana:\n${written}")
-endif()
-file(REAL_PATH "${CMAKE_MATCH_1}" named BASE_DIRECTORY "${OUT}/undo-project")
-file(REAL_PATH "${OUT}/current" current)
-if(NOT named STREQUAL current)
-    message(FATAL_ERROR "undo: ${project} names ${named}, not ${current}")
-endif()
+expect_choice("${OUT}/choose-run/config" "${project}" "${OUT}/plain")
 
 # ../project/use_scene.yaml on the pin's scene as an untitled project, with
 # current, which writes this Loupe's formats, listed by a recent project.

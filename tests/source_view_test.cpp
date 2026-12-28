@@ -146,12 +146,17 @@ kept_settings(const fs::path& out) {
     const fs::path config = out / "made" / "config";
     const fs::path file = out / "model.obj";
     const ViewSettings none = view_settings(config, file);
+    const fs::path scene = out / "demo.apak";
+    check(view_settings(config, scene).textured, "a scene shows textures by default");
     check(none.up == Up::PlusY && none.textures.empty(), "a file not turned yet stands on +Y");
     std::string why;
     check(keep_view_settings(config, file, {.up = Up::MinusZ, .textures = out / "found"}, &why)
               && keep_view_settings(config, out / "other.obj", {.up = Up::PlusX, .textures = {}}, &why),
           "two files' settings are kept, the folder made " + why);
     const ViewSettings kept = view_settings(config, file);
+    check(keep_view_settings(config, scene, {.textures = {}, .textured = false}, &why)
+              && !view_settings(config, scene).textured && kept.textured,
+          "the scene's texture choice stays with that file");
     check(kept.up == Up::MinusZ && kept.textures == out / "found", "each file has its own back");
     loupe::test::write_file(config / "sources.json", "{ not json");
     check(view_settings(config, file).up == Up::PlusY, "a file that does not parse is as none");

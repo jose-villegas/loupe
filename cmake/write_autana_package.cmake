@@ -9,21 +9,16 @@ execute_process(COMMAND "${GIT}" -C "${AUTANA_DIR}" rev-parse --short=9 HEAD OUT
                 OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 set(archive "${OUT}/autana-${commit}.tar.gz")
 set(demos "${OUT}/autana-demos-${commit}.tar.gz")
+get_filename_component(extension "${RENDERER}" LAST_EXT)
+set(renderer "${OUT}/autana-render-${commit}${extension}")
 file(GLOB others "${OUT}/autana-*")
-list(REMOVE_ITEM others "${archive}" "${demos}")
+list(REMOVE_ITEM others "${archive}" "${demos}" "${renderer}")
 if(others)
     file(REMOVE ${others})
 endif()
-# Remove this backport when the pin includes autana #1853. Other checkouts
-# (including the nightly) keep their own exporter and FFmpeg version.
 set(exported "${OUT}/exported.tar.gz")
-if(commit STREQUAL "6981b0bc1")
-    execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/export_6981b0bc1.py" "${AUTANA_DIR}" "${exported}"
-                    COMMAND_ERROR_IS_FATAL ANY)
-else()
-    execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${exported}"
-                    COMMAND_ERROR_IS_FATAL ANY)
-endif()
+execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" --export "${exported}"
+                COMMAND_ERROR_IS_FATAL ANY)
 # With IMPORTER, the folder of the mesh importer's built libraries, they and their sources go in too.
 if(IMPORTER)
     execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/add_importer.py" "${exported}"
@@ -31,6 +26,8 @@ if(IMPORTER)
                     COMMAND_ERROR_IS_FATAL ANY)
     file(RENAME "${exported}.new" "${exported}")
 endif()
+file(REMOVE "${OUT}/autana_render${extension}")
+file(COPY_FILE "${RENDERER}" "${renderer}" ONLY_IF_DIFFERENT)
 file(COPY_FILE "${exported}" "${archive}" ONLY_IF_DIFFERENT)
 file(REMOVE "${exported}")
 # Read the git blobs so an LFS checkout and a pointer checkout ship identical demos.

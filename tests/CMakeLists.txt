@@ -16,7 +16,7 @@ add_test(NAME packs COMMAND "${Python3_EXECUTABLE}" "${AUTANA_DIR}/launcher/tool
                             "${sponza_toml}" "${demo}/water/water.scene.toml")
 set_tests_properties(packs PROPERTIES FIXTURES_SETUP packs)
 
-# A test on the packs, one at a time: each run sets the process's asset dir and draws the same scene.
+# A test on the packs, one at a time: each run draws the same scene.
 function(on_packs test)
     set_tests_properties(${test} PROPERTIES FIXTURES_REQUIRED packs RESOURCE_LOCK sponza)
 endfunction()
@@ -31,6 +31,28 @@ add_test(NAME include_gate COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${PROJECT_SO
 add_test(NAME manual_complete COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/docs/manual_gate.py"
                                       "${PROJECT_SOURCE_DIR}")
 
+add_executable(renderer_test renderer_test.cpp)
+target_link_libraries(renderer_test PRIVATE loupe_core)
+target_include_directories(renderer_test SYSTEM PRIVATE $<TARGET_PROPERTY:autana_render,INCLUDE_DIRECTORIES>)
+add_test(NAME renderer COMMAND renderer_test)
+add_test(NAME renderer_no_compiler COMMAND renderer_test "${AUTANA_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/no-compiler")
+set_tests_properties(renderer_no_compiler PROPERTIES ENVIRONMENT "PATH=")
+add_test(NAME renderer_checkout COMMAND renderer_test "${AUTANA_DIR}" "${sponza}"
+         "${CMAKE_CURRENT_BINARY_DIR}/renderer.bmp")
+on_packs(renderer_checkout)
+add_executable(renderer_jobs_test renderer_jobs_test.cpp)
+target_link_libraries(renderer_jobs_test PRIVATE loupe_core)
+set(renderer_jobs untrusted nested submodule lfs cancel broken)
+if(NOT WIN32 OR CMAKE_VERSION VERSION_GREATER_EQUAL 4.2)
+    list(APPEND renderer_jobs letters) # MinGW's linker needs CMake's short object names
+endif()
+foreach(job IN LISTS renderer_jobs)
+    add_test(NAME renderer_${job} COMMAND "${CMAKE_COMMAND}" "-DJOB=${job}"
+             "-DTEST=$<TARGET_FILE:renderer_jobs_test>" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/renderer-${job}"
+             "-DGIT=${GIT_EXECUTABLE}" "-DPYTHON=${Python3_EXECUTABLE}" "-DAUTANA=${AUTANA_DIR}"
+             "-DLIBRARY=$<TARGET_FILE:autana_render>" -P "${CMAKE_CURRENT_SOURCE_DIR}/renderer_jobs.cmake")
+endforeach()
+
 # loupe on SCENE and autana's scene_viewer.sh on sponza's .scene.toml, same arguments; ARGS are |-separated.
 function(parity name scene args)
     add_test(NAME parity_${name} COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DSH=${SH}"
@@ -39,6 +61,7 @@ function(parity name scene args)
     on_packs(parity_${name})
 endfunction()
 parity(defaults "${sponza}" "")
+parity(textured "${sponza}" "--textured|atrium_fitted_full|--frames|3|--video")
 parity(every_flag "${sponza}"
        "--object|atrium_fitted_full|--camera|tour|--view|meshlets|--set|render.batched=0|--frames|4|--dt|50|--video")
 
@@ -57,6 +80,7 @@ endfunction()
 # The scene file renders as the viewer renders it: on the pinned checkout's
 # tools in a source build, on the ones found at run time in the downloads.
 parity(scene_toml "${sponza_toml}" "")
+refused(textured_missing "${sponza}|--textured|camera|-o|out.bmp" 1 "renderer 'camera' has no textures")
 if(NOT LOUPE_PINNED_TOOLS AND NOT LOUPE_CARRIED_PYTHON)
     string(REPLACE "." "\." python_min_regex "${python_min}")
     # With no Python on PATH: refused, saying what is missing and how to get it.
@@ -81,6 +105,8 @@ set_tests_properties(wrong_version_refused PROPERTIES FIXTURES_REQUIRED "packs;n
 # is nothing against the same pack and something under other flags.
 add_executable(same_image same_image.cpp)
 target_link_libraries(same_image PRIVATE SDL3::SDL3-static)
+add_test(NAME same_image_limits COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/same_image_test.py"
+         "$<TARGET_FILE:same_image>" "${CMAKE_CURRENT_BINARY_DIR}/same_image_limits")
 add_executable(path_timing_test path_timing_test.cpp)
 target_link_libraries(path_timing_test PRIVATE loupe_core loupe_path)
 add_test(NAME path_timing COMMAND path_timing_test)
@@ -115,6 +141,7 @@ if(LOUPE_PINNED_TOOLS)
     endfunction()
     path_video(compare_same "" same)
     path_video(compare_view "--view meshlets" differ)
+    path_video(compare_textures "--textured atrium_fitted_full" differ)
     refused(compare_bad_rev "${sponza_toml}|--camera|${sponza_camera}|--compare|no-such-rev|--frame|1|-o|f.png" 2
             "not a revision or directory: no-such-rev")
     # A folder that is no checkout of the scene: this test's own.
@@ -163,15 +190,21 @@ add_executable(live_meter_test live_meter_test.cpp)
 target_link_libraries(live_meter_test PRIVATE loupe_core)
 add_test(NAME live_meter COMMAND live_meter_test)
 
-# The panels drawn headless at several widths fit them, and are kept as BMPs to look at.
-add_executable(spinner_test spinner_test.cpp)
-target_link_libraries(spinner_test PRIVATE loupe_core loupe_window)
-add_test(NAME spinner COMMAND spinner_test)
+# A wait's bar keeps its size and its words' place as it becomes measurable.
+add_executable(wait_notice_test wait_notice_test.cpp)
+target_link_libraries(wait_notice_test PRIVATE loupe_core loupe_window)
+add_test(NAME wait_notice COMMAND wait_notice_test)
 # Packages' listing state, with no window.
 add_executable(package_cache_test package_cache_test.cpp)
 target_link_libraries(package_cache_test PRIVATE loupe_core)
 add_test(NAME package_cache COMMAND package_cache_test "${CMAKE_CURRENT_BINARY_DIR}/package_cache")
 
+add_executable(autanas_test autanas_test.cpp)
+target_link_libraries(autanas_test PRIVATE loupe_core)
+add_test(NAME autanas COMMAND autanas_test "${CMAKE_CURRENT_BINARY_DIR}/autanas")
+add_executable(autana_choice_test autana_choice_test.cpp)
+target_link_libraries(autana_choice_test PRIVATE loupe_core loupe_window)
+add_test(NAME autana_choice COMMAND autana_choice_test "${CMAKE_CURRENT_BINARY_DIR}/autana_choice")
 add_executable(packages_panel_test packages_panel_test.cpp)
 target_link_libraries(packages_panel_test PRIVATE loupe_core loupe_window)
 add_test(NAME packages_panel COMMAND packages_panel_test)
@@ -180,6 +213,7 @@ add_executable(background_job_test background_job_test.cpp)
 target_link_libraries(background_job_test PRIVATE loupe_core loupe_window)
 add_test(NAME background_job COMMAND background_job_test)
 
+# The panels drawn headless at several widths fit them, and are kept as BMPs to look at.
 add_executable(panel_fit_test panel_fit_test.cpp)
 target_link_libraries(panel_fit_test PRIVATE loupe_core loupe_window)
 add_test(NAME panel_fit COMMAND panel_fit_test "${sponza}" "${CMAKE_CURRENT_BINARY_DIR}/panel_fit")
@@ -359,9 +393,6 @@ window_smoke(window_start "")
 # million triangles counted by the GPU.
 add_executable(path_trace_test path_trace_test.cpp)
 target_link_libraries(path_trace_test PRIVATE loupe_draw)
-# The CPU-only test has no engine calls to pull render_watch from loupe_core
-# before the static C++ runtime makes its first wrapped allocation.
-target_link_options(path_trace_test PRIVATE "-Wl,-u,__wrap_malloc")
 add_test(NAME path_trace COMMAND path_trace_test "${AUTANA_DIR}/launcher/demo/bistro/bistro.scene.toml")
 
 add_executable(mesh_drawing_test mesh_drawing_test.cpp)
@@ -471,13 +502,13 @@ endif()
 if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     add_test(NAME stale_checkout
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"
-                     "-DGIT=${GIT_EXECUTABLE}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/stale_checkout"
+                     "-DGIT=${GIT_EXECUTABLE}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/stale_checkout" "-DRENDERER=$<TARGET_FILE:autana_render>"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/checkout/run.cmake")
     set_tests_properties(stale_checkout PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
     # Window > Packages: the refusal's Open Packages, and Refresh moving a superproject.
     add_test(NAME packages
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"
-                     "-DGIT=${GIT_EXECUTABLE}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/packages"
+                     "-DGIT=${GIT_EXECUTABLE}" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/packages" "-DRENDERER=$<TARGET_FILE:autana_render>"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/packages/run.cmake")
     set_tests_properties(packages PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()

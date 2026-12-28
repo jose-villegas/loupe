@@ -1,5 +1,5 @@
 # Each reference accumulates independently. Movement resets full-resolution accumulation.
-- loupe.open: props.scene.toml
+- loupe.open: props.scene.toml --frames 100000
 - loupe.click: //Viewport/Compare
 - loupe.click: //$FOCUSED/Compare with source
 - loupe.wait: {until: [{loupe.compare: ~, eq: prop.obj}], timeout_s: 60}
@@ -7,6 +7,12 @@
 - loupe.wait: {until: [{loupe.compare_samples: ~, gt: 1}], timeout_s: 60}
 - loupe.screenshot: {out: compare.png, crop: Viewport}
 - loupe.check: //Viewport/Free view
+- name: The timeline runs while Free view stands still
+  loupe.click: "//Frame debugger/play"
+- loupe.wait: {until: [{loupe.drawn: ~, gt: 10}], timeout_s: 60}
+- loupe.wait: {until: [{loupe.compare_samples: ~, gt: 1}], timeout_s: 60}
+- loupe.screenshot: {out: playing.png, crop: Viewport}
+- loupe.click: "//Frame debugger/play"
 - loupe.hold: {key: W, ticks: 15}
   check: [{loupe.held_samples: ~, eq: 0}]
 - loupe.uncheck: //Viewport/Free view

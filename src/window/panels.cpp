@@ -18,7 +18,7 @@
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
-#include "window/spinner.hpp"
+#include "window/wait_notice.hpp"
 
 namespace loupe::window {
 
@@ -124,10 +124,9 @@ holder_text(const Board& board) {
     return board.busy.empty() ? "  (held)" : std::format("  ({})", board.busy);
 }
 
-// Whole seconds since `since`, for a waiting step's line.
-int64_t
+double
 seconds_since(std::chrono::steady_clock::time_point since) {
-    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - since).count();
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - since).count();
 }
 
 // The menu bar's menus; whether About was clicked.
@@ -174,24 +173,30 @@ status_line(const update::Status& status) {
     switch (status.state) {
         case update::State::Off: return "Updates are off";
         case update::State::Idle: return "Not checked yet";
-        case update::State::Checking: return "Checking for updates...";
+        case update::State::Cancelled: return "Cancelled";
+        case update::State::Checking: return "Checking for updates";
         case update::State::UpToDate: return std::format("Up to date: the channel offers {}{}", status.version, commit);
-        case update::State::Downloading: return std::format("Downloading {}{}...", status.version, commit);
+        case update::State::Downloading: return std::format("Downloading {}{}", status.version, commit);
         case update::State::Ready: return std::format("Ready: {}{}", status.version, commit);
         case update::State::Failed: return std::format("Failed: {}", status.why);
     }
     return "";
 }
 
-// The update's line, Check now, and Restart to update once a build is ready.
+// The update's line, with Cancel while a check runs, Check now, and Restart to update once a build is ready.
 void
 draw_update(About& about) {
     const update::State state = about.status.state;
     ImGui::PushTextWrapPos(ImGui::GetFontSize() * ABOUT_WRAP_LINES);
-    ImGui::TextUnformatted(status_line(about.status).c_str());
+    const bool busy = state == update::State::Checking || state == update::State::Downloading;
+    if (busy) {
+        about.cancel = draw_wait_notice(
+            wait_notice(status_line(about.status), about.status.elapsed_s, about.status.fraction), true);
+    } else {
+        ImGui::TextUnformatted(status_line(about.status).c_str());
+    }
     ImGui::PopTextWrapPos();
-    ImGui::BeginDisabled(state == update::State::Off || state == update::State::Checking
-                         || state == update::State::Downloading);
+    ImGui::BeginDisabled(state == update::State::Off || busy);
     about.check_now = ImGui::Button("Check now");
     ImGui::EndDisabled();
     if (state == update::State::Ready) {
@@ -247,6 +252,7 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
     const EditKeys keys = read_shortcuts(edit, windows);
     // Opened outside the menu bar, whose ID scope the modal is not in.
     about.check_now = false;
+    about.cancel = false;
     about.restart = false;
     if (draw_menu_bar(file, edit, windows, about.status.state == update::State::Ready)) {
         ImGui::OpenPopup(ABOUT.title.data());
@@ -342,10 +348,8 @@ draw_attach(Attach& attach) {
     attach.refresh = ImGui::Button(attach.listed ? LIST_AGAIN.data() : LIST.data());
     ImGui::EndDisabled();
     if (listing) {
-        const std::string asking = spinning(std::format(
-            "{} ({} s)", attach.listed ? "refreshing" : "asking the board pool", seconds_since(attach.listing_since)));
-        flow(text_width(asking.c_str()));
-        hint(asking.c_str());
+        draw_wait_notice(wait_notice(attach.listed ? "Refreshing boards" : "Asking the board pool",
+                                     seconds_since(attach.listing_since)));
     }
     if (!attach.list.why.empty()) {
         ImGui::TextWrapped("%s", attach.list.why.c_str());
@@ -366,7 +370,7 @@ draw_attach(Attach& attach) {
         ImGui::TreePop();
     }
     if (reserving) {
-        hint(spinning(std::format("readying the live view ({} s)", seconds_since(attach.reserving_since))).c_str());
+        draw_wait_notice(wait_notice("Preparing the live view", seconds_since(attach.reserving_since)));
     }
 }
 
@@ -399,8 +403,11 @@ draw_board_controls(const Frames::StreamState& stream, const BoardLink::Status& 
     if (stream.refused) {
         ImGui::TextWrapped("Refused: %s", stream.why.c_str());
     }
-    if (saving == StreamSaver::State::Waiting) {
-        hint("Recording starts at the board's next keyframe");
+    if (saving == StreamSaver::State::Waiting && status.running) {
+        controls.waiting_since = controls.waiting_since.value_or(ImGui::GetTime());
+        draw_wait_notice(wait_notice("Waiting for a keyframe to record", ImGui::GetTime() - *controls.waiting_since));
+    } else {
+        controls.waiting_since.reset();
     }
     if (!status.running) {
         ImGui::TextWrapped("The link ended (exit %d): %s", status.exit.value_or(-1), status.last_line.c_str());
@@ -548,28 +555,36 @@ waiting_for_frames(const BoardLink::Status& status, const Frames::StreamState& s
     }
     if (status.received > 0) {
         return {.phase = Waiting::Reading,
-                .text = std::format("Reading {}'s stream, {} bytes ({:.0f} s)", board, status.received, seconds)};
+                .text = std::format("Reading {}'s stream, {} bytes", board, status.received),
+                .elapsed_s = seconds};
     }
     if (status.began) {
-        return {.phase = Waiting::Linked,
-                .text = std::format("{} is live, first frame next ({:.0f} s)", board, seconds)};
+        return {
+            .phase = Waiting::Linked, .text = std::format("{} is live, first frame next", board), .elapsed_s = seconds};
     }
     if (!status.latest.empty()) {
-        return {.phase = Waiting::Autana, .text = std::format("autana: {} ({:.0f} s)", status.latest, seconds)};
+        return {.phase = Waiting::Autana, .text = "autana: " + status.latest, .elapsed_s = seconds};
     }
-    return {.phase = Waiting::Starting, .text = std::format("Starting the live view on {} ({:.0f} s)", board, seconds)};
+    return {.phase = Waiting::Starting, .text = "Starting the live view on " + board, .elapsed_s = seconds};
 }
 
 void
 draw_waiting(const WaitLine& line) {
-    // A step still under way turns; an end or a refusal stands still.
+    // A step still under way has the bar; an end or a refusal is words alone.
     const bool going = line.phase != Waiting::Ended && line.phase != Waiting::Refused;
-    const std::string text = going ? spinning(line.text) : line.text;
+    const auto notice = going ? wait_notice(line.text, line.elapsed_s) : WaitNotice{};
+    if (going && notice.text.empty()) {
+        return;
+    }
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const ImVec2 at = ImGui::GetCursorPos();
-    const ImVec2 size = ImGui::CalcTextSize(text.c_str(), nullptr, false, room.x);
-    ImGui::SetCursorPos(ImVec2(at.x, at.y + std::max(0.0F, (room.y - size.y) / 2)));
-    ImGui::TextWrapped("%s", text.c_str());
+    const float tall = going ? wait_size(notice).y : ImGui::CalcTextSize(line.text.c_str(), nullptr, false, room.x).y;
+    ImGui::SetCursorPos(ImVec2(at.x, at.y + std::max(0.0F, (room.y - tall) / 2)));
+    if (going) {
+        draw_wait_notice(notice);
+    } else {
+        ImGui::TextWrapped("%s", line.text.c_str());
+    }
 }
 
 float

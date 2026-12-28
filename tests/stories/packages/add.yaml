@@ -1,0 +1,37 @@
+# Add... refuses a folder that holds no autana, and a git address, in a
+# sentence, and takes ${FOLDER}, whose row says it is the user's own beside the
+# bundled autana and the one the project names. Used, it says its branch and
+# last commit; Remove takes it out and the project back to the bundled autana.
+- loupe.open: ${PROJECT}
+- loupe.key: ctrl+shift+p
+- loupe.wait: {until: [{loupe.packages: ~, match: "^autana bundled [^-]* match - autana current "}], timeout_s: 60}
+  check: [{loupe.packages_from: ~, eq: "named by project add"}]
+- loupe.click: "//Packages/Add..."
+- loupe.input: {ref: "//Packages/Folder", value: "${NONE}"}
+  check: [{loupe.packages_add: ~, match: "is not an autana: it has no launcher/tools/r3d/build_pack.py"}]
+- loupe.input: {ref: "//Packages/Folder", value: "https://github.com/OWNER/autana.git#feature/name"}
+  check: [{loupe.packages_add: ~, match: "cannot fetch a git address yet"}]
+- loupe.screenshot: {out: refused.png, crop: Packages}
+- loupe.pick: ${FOLDER}
+- loupe.click: "//Packages/Browse..."
+- loupe.wait: {until: [{loupe.packages_add: ~, eq: ""}], timeout_s: 10}
+- loupe.screenshot: {out: field.png, crop: Packages}
+- loupe.click: "//Packages/Add"
+- loupe.wait: {until: [{loupe.packages_selected: ~, match: "^autana plain"}], timeout_s: 60}
+  check:
+  - {loupe.packages_from: ~, eq: "added by you"}
+  - {loupe.packages_add: ~, eq: ""}
+  - {loupe.packages_use: ~, eq: use}
+- loupe.screenshot: {out: rows.png, crop: Packages}
+- name: Used, after a click that trusts it
+  loupe.click: "//Packages/###Use for this project"
+- loupe.click: "//Packages/Trust this checkout"
+- loupe.wait: {until: [{loupe.project_checkout: ~, eq: plain}, {loupe.packages_selected: ~, match: "^autana plain [0-9a-f]+ match clean$"}], timeout_s: 120}
+  check:
+  - {loupe.packages_head: ~, match: "^ma[a-z]+: current$"}
+  - {loupe.autana_question: ~, eq: ""}
+- loupe.screenshot: {out: used.png, crop: Packages}
+- name: Removed
+  loupe.click: "//Packages/Remove"
+  check: [{loupe.project_checkout: ~, eq: bundled}]
+- loupe.wait: {until: [{loupe.packages_selected: ~, match: "^autana bundled"}, {loupe.packages: ~, match: "^autana bundled [0-9a-f]+ match - autana current - match not trusted$"}], timeout_s: 60}

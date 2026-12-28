@@ -65,6 +65,7 @@ endif()
 add_custom_target(autana_package ALL
     COMMAND "${CMAKE_COMMAND}" "-DGIT=${GIT_EXECUTABLE}" "-DPYTHON=${Python3_EXECUTABLE}"
             "-DAUTANA_DIR=${AUTANA_DIR}" "-DOUT=${autana_packages}" "-DIMPORTER=${importer}"
+            "-DRENDERER=$<TARGET_FILE:autana_render>"
             -P "${PROJECT_SOURCE_DIR}/cmake/write_autana_package.cmake"
     DEPENDS ${importer_libraries}
     VERBATIM)

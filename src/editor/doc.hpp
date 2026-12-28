@@ -213,23 +213,6 @@ using SetKeys = SetList<CameraPath, std::vector<CameraKey>, &Docs::paths, &Camer
 // A director's tracks, by the director's name.
 using SetTracks = SetList<Timeline, std::vector<Track>, &Docs::timelines, &Timeline::tracks>;
 
-// Sets the autana checkout the project's tools run from, its `autana`, from
-// `before` to `after`.
-class SetCheckout final : public Edit {
-  public:
-    SetCheckout(std::filesystem::path before, std::filesystem::path after);
-    void apply(Docs& docs) override;
-    void undo(Docs& docs) override;
-
-    bool
-    on_scene() const override {
-        return false;
-    }
-
-  private:
-    std::filesystem::path before_, after_;
-};
-
 // The one undo history. A push applies the edit and drops whatever was
 // undone past it.
 class EditStack {

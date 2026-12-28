@@ -29,7 +29,9 @@ if(WIN32)
     # One key and one folder for every version, so a new one replaces the old.
     set(CPACK_PACKAGE_INSTALL_DIRECTORY Loupe)
     set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY Loupe)
-    set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
+    # CPack's .onInit would run the previous (possibly unguarded) uninstaller
+    # before the destination is known. preinstall.nsh runs it after both checks.
+    set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL OFF)
     # Beside loupe.exe in an installed copy only: how a build knows it was installed.
     set(CPACK_NSIS_UNINSTALL_NAME Uninstall)
     set_property(SOURCE src/version.cpp APPEND PROPERTY COMPILE_DEFINITIONS
@@ -47,12 +49,13 @@ if(WIN32)
     set(CPACK_PACKAGE_EXECUTABLES loupe Loupe)
     set(CPACK_NSIS_EXECUTABLES_DIRECTORY .)
     # The shortcuts and the .apak association; NSIS wants backslashes.
-    foreach(step install uninstall)
+    foreach(step guard preinstall install uninstall)
         set(${step}_nsh "${CMAKE_CURRENT_LIST_DIR}/nsis/${step}.nsh")
         cmake_path(NATIVE_PATH ${step}_nsh ${step}_nsh)
     endforeach()
     # install.nsh reads the setup's options with FileFunc's GetOptions.
-    set(CPACK_NSIS_DEFINES "!include FileFunc.nsh")
+    set(CPACK_NSIS_DEFINES "!include FileFunc.nsh\n!include \"${guard_nsh}\"")
+    set(CPACK_NSIS_EXTRA_PREINSTALL_COMMANDS "!include \"${preinstall_nsh}\"")
     set(CPACK_NSIS_EXTRA_INSTALL_COMMANDS "!include \"${install_nsh}\"")
     set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS "!include \"${uninstall_nsh}\"")
     # CPack removes Software\<vendor>\Loupe after the commands above, and

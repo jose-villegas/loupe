@@ -26,6 +26,7 @@
 #include <format>
 #include <fstream>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <stop_token>
 #include <string>
@@ -35,6 +36,7 @@
 #include <nlohmann/json.hpp>
 
 #include "checks.hpp"
+#include "engine/renderer.hpp"
 #include "paths.hpp"
 #include "process.hpp"
 #include "update/sha256.hpp"
@@ -55,6 +57,20 @@ constexpr const char NEW_EXE[] = "the new build";
 constexpr const char SETUP_OUT[] = "UPDATE_TEST_SETUP_OUT";
 
 constexpr loupe::test::Checks check{TEST};
+
+fs::path
+renderer(const std::string& commit) {
+    return "autana-render-" + commit + fs::path(loupe::RENDER_FILE).extension().string();
+}
+
+fs::path
+packages_in(const fs::path& root) {
+#if defined(_WIN32)
+    return root / "packages";
+#else
+    return root / "share/loupe/packages";
+#endif
+}
 
 void
 write(const fs::path& file, const std::string& text) {
@@ -319,6 +335,7 @@ make_archive(const std::string& name, const fs::path& dir, const std::string& bi
     write(top / bin / loupe::exe_path().filename(), NEW_EXE);
     write(top / "scenes" / "a.apak", "new");
     write(top / "scenes" / "b.apak", "new");
+    write(packages_in(top) / renderer(NEW_COMMIT), "new renderer");
     const fs::path archive = dir / name;
     return check(pack(dir / "archive", "loupe-9.9.9", archive), "the test archive is made in " + loupe::utf8(dir))
                ? archive
@@ -337,6 +354,10 @@ check_swap(const fs::path& out, const std::string& name, const std::string& bin)
     fs::create_directories(exe.parent_path());
     fs::copy_file(loupe::exe_path(), exe, fs::copy_options::overwrite_existing);
     write(root / "scenes" / "a.apak", "old");
+    const auto packages = packages_in(root);
+    write(packages / loupe::RENDER_FILE, "legacy");
+    write(packages / renderer(OWN_COMMIT), "previous");
+    write(packages / renderer("notes"), "unrelated");
     const loupe::update::Copy copy = copy_of(loupe::Channel::Releases, exe, config);
     const std::string layout = bin.empty() ? " beside its samples" : " in " + bin;
     bool ok = check(staged_offer(copy, name, archive), "staged for the swap" + layout);
@@ -351,10 +372,23 @@ check_swap(const fs::path& out, const std::string& name, const std::string& bin)
 
     loupe::update::Copy swapped = copy;
     swapped.id.commit = NEW_COMMIT;
+    swapped.id.autana_commit = NEW_COMMIT;
     const std::optional<std::string> settled = loupe::update::settle(swapped);
     ok &= check(settled && *settled == std::string("Updated to ") + OWN_VERSION + " (" + NEW_COMMIT + ")",
                 "the next start says it was updated: " + settled.value_or("nothing"));
     ok &= check(!fs::exists(aside), "and removes the old one");
+    ok &= check(loupe::read_text(packages / renderer(NEW_COMMIT)) == "new renderer", "the renderer was installed");
+    // Both archive layouts swap, but only the native one is searched at startup.
+#if defined(_WIN32)
+    const bool native = bin.empty();
+#else
+    const bool native = !bin.empty();
+#endif
+    if (native) {
+        ok &= check(!fs::exists(packages / loupe::RENDER_FILE) && !fs::exists(packages / renderer(OWN_COMMIT))
+                        && fs::exists(packages / renderer("notes")),
+                    "only obsolete bundled renderers are retired");
+    }
     ok &= check(!loupe::update::settle(swapped), "once");
     return ok;
 }
@@ -402,19 +436,28 @@ check_rollback(const fs::path& out, const std::string& name) {
     const fs::path top = dir / "archive" / "loupe-9.9.9";
     write(top / loupe::exe_path().filename(), NEW_EXE);
     write(top / "LICENSE", "new");
+    write(top / "packages" / renderer(NEW_COMMIT), "new renderer");
     write(top / "zblock" / "inner", "new");
+    write(top / "zzlast", "new last");
     const fs::path archive = dir / name;
     bool ok = check(pack(dir / "archive", "loupe-9.9.9", archive), "the blocked archive is made");
     const fs::path root = dir / "copy";
     const fs::path exe = root / loupe::exe_path().filename();
     write(exe, "old exe");
     write(root / "LICENSE", "old");
+    write(root / "packages" / renderer(OWN_COMMIT), "working renderer");
+    write(root / "zzlast", "current");
+    write(root / "zzlast.old", "stale");
     write(root / "zblock", "old");
     const loupe::update::Copy copy = copy_of(loupe::Channel::Releases, exe, dir / "config");
     ok &= check(staged_offer(copy, name, archive), "staged");
     std::string why;
     const bool applied = loupe::update::apply_staged(copy, Follow::Releases, &why);
     ok &= check(!applied && !why.empty(), "the swap fails: " + why);
+    ok &= check(!fs::exists(root / "packages" / renderer(NEW_COMMIT))
+                    && loupe::read_text(root / "packages" / renderer(OWN_COMMIT)) == "working renderer"
+                    && loupe::read_text(root / "zzlast") == "current",
+                "rollback drops the new renderer and never restores a stale backup");
     ok &= check(loupe::read_text(exe) == "old exe" && loupe::read_text(root / "LICENSE") == "old"
                     && loupe::read_text(root / "zblock") == "old",
                 "every file is as it was");
@@ -560,6 +603,37 @@ check_shared_folder_settled(const fs::path& out) {
     write(shared / "staged" / ("loupe-9.9.9" + std::string(loupe::update::asset_suffix(installed))), "its setup");
     ok &= settled(installed, "the installed copy, its setup still staged, says so");
     return ok;
+}
+
+// A nonempty directory makes removal fail on every platform, as a loaded DLL does on Windows.
+bool
+check_locked_backup(const fs::path& out, const std::string& name, const fs::path& archive, bool restart) {
+    const auto root = out / (restart ? "locked" : "retry");
+    const auto copy = copy_of(loupe::Channel::Releases, root / loupe::exe_path().filename(), root / "config");
+    const auto journal = copy.config / "update" / loupe::folder_tag(root) / "swap.json";
+    const auto file = packages_in(root) / renderer(OWN_COMMIT);
+    const auto backup = fs::path(file) += ".old";
+    write(copy.exe, "running");
+    write(file, "current");
+    write(backup / "lock", "loaded");
+    write(journal,
+          nlohmann::json{{"files", {{{"target", loupe::utf8(file)}, {"had_one", true}}}}, {"done", true}}.dump());
+    (void)loupe::update::settle(copy);
+    bool ok = check(fs::exists(journal), "a locked backup keeps its completed journal");
+    std::string why;
+    ok &= check(staged_offer(copy, name, archive) && !loupe::update::apply_staged(copy, Follow::Releases, &why)
+                    && fs::exists(journal) && loupe::read_text(file) == "current",
+                "a later update cannot roll a locked backup over the current file");
+    fs::remove(backup / "lock");
+    if (restart) {
+        (void)loupe::update::settle(copy);
+        return check(!fs::exists(backup) && !fs::exists(journal), "the next start finishes cleanup") && ok;
+    }
+    why.clear();
+    const bool applied = loupe::update::apply_staged(copy, Follow::Releases, &why);
+    return check(applied && !fs::exists(backup) && !fs::exists(journal) && loupe::read_text(copy.exe) == NEW_EXE,
+                 "after unlock the same session finishes cleanup and updates without a restart: " + why)
+           && ok;
 }
 
 // A swap killed part way: the next start puts every file back. The archive's
@@ -740,7 +814,9 @@ check_updater_off(const fs::path& out) {
 bool
 check_updater_states(const fs::path& out, const std::string& name, const fs::path& archive) {
     const fs::path config = out / "states";
-    write(config / "new.json", release_json("v9.9.9", name, loupe::update::sha256_file(archive)));
+    auto release = parsed(release_json("v9.9.9", name, loupe::update::sha256_file(archive)));
+    release["assets"][0]["size"] = fs::file_size(archive);
+    write(config / "new.json", release.dump());
     write(config / "old.json", release_json("v0.0.1", name, loupe::update::sha256_file(archive)));
     GatedGitHub github;
     github.answers = {{"/" + name, archive}, {"/releases/latest", config / "new.json"}};
@@ -758,9 +834,16 @@ check_updater_states(const fs::path& out, const std::string& name, const fs::pat
     ok &= check(eventually([&] { return github.arrived == 2; }) && updater.status().state == State::Downloading
                     && updater.status().version == "9.9.9",
                 "Check now meanwhile asks nothing more; the download is Downloading 9.9.9: " + said(updater.status()));
+    const auto part = config / "update" / loupe::folder_tag(config) / "download.part";
+    write(part, "one");
+    const auto first = updater.status().fraction;
+    write(part, "one more");
+    const auto next = updater.status().fraction;
+    ok &= check(first && next && *first > 0 && *first < *next && *next < 1, "download bytes advance the bar");
+    fs::remove(part);
     github.allowed = 2;
     ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready
-                    && updater.status().version == "9.9.9" && github.arrived == 2,
+                    && updater.status().version == "9.9.9" && github.arrived == 2 && !updater.status().fraction,
                 "the staged build is Ready 9.9.9: " + said(updater.status()));
 
     github.allowed = INT32_MAX;
@@ -853,23 +936,77 @@ check_updater_restart(const fs::path& out, const std::string& name, const fs::pa
     return ok;
 }
 
+// An installed TestCopy in `dir`, whose setup GitHub offers.
+std::unique_ptr<TestCopy>
+installed_copy(const fs::path& dir, const fs::path& archive) {
+    loupe::update::Copy kind = copy_of(loupe::Channel::Releases, {}, {});
+    kind.id.installed = true;
+    auto installed =
+        std::make_unique<TestCopy>(dir, "loupe-9.9.9" + std::string(loupe::update::asset_suffix(kind)), archive);
+    installed->copy.id.installed = true;
+    return installed;
+}
+
+// Whether a check by `updater` stages the build offered.
+bool
+stages(loupe::update::Updater& updater) {
+    updater.check();
+    return check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
+                 "staged: " + said(updater.status()));
+}
+
 // An installed copy's setup that does not start (Windows' permission
 // refused) keeps the build staged, still Ready.
 bool
 check_setup_refused(const fs::path& out, const fs::path& archive) {
-    loupe::update::Copy kind = copy_of(loupe::Channel::Releases, {}, {});
-    kind.id.installed = true;
-    TestCopy installed(out / "refused", "loupe-9.9.9" + std::string(loupe::update::asset_suffix(kind)), archive);
-    installed.copy.id.installed = true;
+    const auto installed = installed_copy(out / "refused", archive);
     const loupe::update::Launch refuse = [](const fs::path&, const std::vector<std::string>&) { return false; };
-    loupe::update::Updater updater(installed.copy, installed.github.make_fetch(), refuse);
-    updater.check();
-    bool ok = check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
-                    "staged: " + said(updater.status()));
+    loupe::update::Updater updater(installed->copy, installed->github.make_fetch(), refuse);
+    bool ok = stages(updater);
     std::string why;
     ok &= check(!updater.restart(&why) && why.find("did not start") != std::string::npos,
                 "the setup does not start: " + why);
-    ok &= check(loupe::update::staged(installed.copy, Follow::Releases).has_value(), "and the build stays staged");
+    ok &= check(loupe::update::staged(installed->copy, Follow::Releases).has_value(), "and the build stays staged");
+    return ok;
+}
+
+// Cancel ends a download under way: nothing is staged or left of it, About
+// says so, and Check now downloads again.
+bool
+check_updater_cancel(const fs::path& out, const std::string& name, const fs::path& archive) {
+    TestCopy portable(out / "cancel", name, archive);
+    GatedGitHub& github = portable.github;
+    github.allowed = 1;
+    loupe::update::Updater updater(portable.copy, github.make_fetch(), portable.launches.launch());
+    updater.check();
+    bool ok = check(eventually([&] { return github.arrived == 2; }) && updater.status().state == State::Downloading,
+                    "a download is held: " + said(updater.status()));
+    const fs::path part = portable.config / "update" / loupe::folder_tag(portable.exe.parent_path()) / "download.part";
+    write(part, "one");
+    updater.cancel();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Cancelled,
+                "Cancel ends it, and is no failure: " + said(updater.status()));
+    ok &= check(!fs::exists(part) && !loupe::update::staged(portable.copy, Follow::Releases), "nothing is kept of it");
+    github.allowed = INT32_MAX;
+    updater.check();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
+                "Check now downloads it again: " + said(updater.status()));
+    return ok;
+}
+
+// A setup that started but left this copy as it was, as one that finds a
+// second Loupe window open does: the next start says so, once.
+bool
+check_setup_left_out(const fs::path& out, const fs::path& archive) {
+    const auto installed = installed_copy(out / "left_out", archive);
+    loupe::update::Updater updater(installed->copy, installed->github.make_fetch(), installed->launches.launch());
+    bool ok = stages(updater);
+    std::string why;
+    ok &= check(updater.restart(&why) && installed->launches.started.size() == 1, "the setup starts: " + why);
+    const std::optional<std::string> said_next = loupe::update::settle(installed->copy);
+    ok &= check(said_next && said_next->starts_with("The last update did not go in")
+                    && !loupe::update::settle(installed->copy),
+                "the next start of the same build says, once, that it did not go in: " + said_next.value_or("nothing"));
     return ok;
 }
 
@@ -914,6 +1051,11 @@ check_updater_stops(const fs::path& out, const std::string& name, const fs::path
     const int before = github.arrived;
     updater.check();
     ok &= check(eventually([&] { return github.arrived == before + 1; }), "a check again, held");
+    updater.cancel();
+    ok &= check(eventually([&] { return settled(updater); }) && updater.status().state == State::Ready,
+                "Cancel ends it, the build staged before still Ready: " + said(updater.status()));
+    updater.check();
+    ok &= check(eventually([&] { return github.arrived == before + 2; }), "and once more, held");
     std::string why;
     ok &= check(updater.restart(&why) && updater.status().why.ends_with("stopped"),
                 "Restart to update stops it first: " + said(updater.status()));
@@ -978,13 +1120,17 @@ run(int argc, char** argv) {
     ok &= check_staged_by(out, name, archive);
     ok &= check_two_copies(out, name, archive);
     ok &= check_shared_folder_settled(out);
+    ok &= check_locked_backup(out, name, archive, true);
+    ok &= check_locked_backup(out, name, archive, false);
     ok &= check_crash(out, name);
     ok &= check_updater_off(out);
     ok &= check_updater_states(out, name, archive);
     ok &= check_updater_staged(out, name, archive);
     ok &= check_updater_restart(out, name, archive);
     ok &= check_updater_stops(out, name, archive);
+    ok &= check_updater_cancel(out, name, archive);
     ok &= check_setup_refused(out, archive);
+    ok &= check_setup_left_out(out, archive);
 #if defined(_WIN32)
     ok &= check_setup_folder(out);
 #endif

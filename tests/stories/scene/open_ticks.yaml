@@ -1,7 +1,7 @@
 # ${SCENE}, an edited copy of Water, opened from the Project panel
 # while its pack builds: the window keeps drawing
 # through the build, Cancel ends it, and opened again it shows. run.cmake runs
-# it on water, whose build is short.
+# it on water and holds its build (held_build/sitecustomize.py).
 - name: The edited project
   loupe.open: ["${EDITED_PROJECT}"]
 - loupe.input: {ref: "//Project/Filter", value: "scene.toml"}

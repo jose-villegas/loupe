@@ -271,6 +271,19 @@ item_step(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) 
 }
 
 bool
+visible(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const std::string ref = value.is_string() ? value.get<std::string>() : "";
+    if (!ref.empty() && ctx->ItemExists(ref.c_str())) {
+        const auto item = ctx->ItemInfo(ref.c_str());
+        if (item.RectClipped.Contains(item.RectFull)) {
+            return true;
+        }
+    }
+    *why = ref + " is missing or clipped before scrolling";
+    return false;
+}
+
+bool
 drag_item(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     const std::string from = member(value, "from");
     const std::string to = member(value, "to");
@@ -413,6 +426,7 @@ constexpr std::array INPUT_STEPS = {
     InputStep{.key = "loupe.drag_item", .run = drag_item},
     InputStep{.key = "loupe.drop_files", .run = drop_files},
     InputStep{.key = "loupe.copy_file", .run = copy_file},
+    InputStep{.key = "loupe.visible", .run = visible},
 };
 
 // Ticks for `span` by the wall clock.

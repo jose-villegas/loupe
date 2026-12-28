@@ -15,9 +15,18 @@ namespace loupe::window {
 
 // What a dialog is for: a scene file this build opens, a project file, where
 // Save Project As... writes one, the folder a new project or a demo project
-// goes in, the one a source file's images are in, or a source to compare the
-// scene with.
-enum class Dialog : uint8_t { Scene, Project, SaveProject, ProjectFolder, DemoFolder, TextureFolder, Reference };
+// goes in, the one a source file's images are in, an autana's for Packages,
+// or a source to compare the scene with.
+enum class Dialog : uint8_t {
+    Scene,
+    Project,
+    SaveProject,
+    ProjectFolder,
+    DemoFolder,
+    TextureFolder,
+    AutanaFolder,
+    Reference
+};
 
 // What the viewer picked in a dialog.
 struct Browsed {

@@ -34,24 +34,22 @@ set(DRAG_PX 100)
 # order, and each ratio is over the mean of their two flights: the reference's
 # draw time at the middle of the run, so a runner that drifts steadily during
 # the run cancels out for the two references, and for a scene the more the
-# nearer the middle it flies. Pegged from 5 CI runs on Linux with lavapipe, the one place it runs:
-# the worst first_frame_s times 1.5 (from 6 earlier runs), and the most
-# draw_ms ratio times 1.05, the most that still fails a scene drawn 20% slower
-# in every one of the 5. Every scene slowing alike leaves the ratios as they
-# were: only MIN_FPS would see that. Building the pack is autana's build_pack.py, measured
-# (pack_s) but not held. A scene with no row is run and measured, then fails:
-# add its row from the measured.txt CI prints. The pegs are the single-flight
-# ratios', kept on purpose when the references began flying twice: the means
-# only take out drift, so the ceilings stay as loose as they were.
+# nearer the middle it flies.
+#
+# Peg from measured.txt on Linux CI with lavapipe: the worst first_frame_s
+# times 1.5 and the largest draw_ms ratio times 1.05. Raise a ratio ceiling
+# only if a 20% slowdown would still fail in every sampled run. A slowdown
+# across all scenes leaves ratios unchanged: only MIN_FPS would see it.
+# pack_s is measured without a ceiling. A scene with no row runs, then fails.
 set(CEILINGS
-    "bistro 1.85 0.906"
-    "butterfly 0.79 0.726"
-    "capybara 0.37 0.726"
-    "herd 0.39 0.790"
-    "sponza 1.68 1.235"
-    "stress 3.12 2.037"
-    "stress_ring 0.78 0.748"
-    "water 0.37 0.700")
+    "bistro 1.85 0.861"
+    "butterfly 0.79 0.657"
+    "capybara 0.37 0.662"
+    "herd 0.39 0.721"
+    "sponza 1.68 1.359"
+    "stress 3.12 1.896"
+    "stress_ring 0.78 0.681"
+    "water 0.37 0.636")
 set(REFERENCE sponza)
 set(REFERENCE_OF_REFERENCE bistro)
 # Only a sanity floor: a scene drawing fewer frames a second than this has stalled.
@@ -234,6 +232,8 @@ file(COPY "${AUTANA}/launcher/demo/water" DESTINATION "${OUT}/edited/launcher/de
 file(COPY "${AUTANA}/launcher/bakes.lock" DESTINATION "${OUT}/edited/launcher")
 file(APPEND "${OUT}/edited/launcher/demo/water/water.scene.toml" "\n# Local edit\n")
 file(WRITE "${OUT}/edited/loupe.project.toml" "name = 'Edited water'\nroots = ['launcher/demo']\n")
+# held_build/sitecustomize.py holds its pack build, so Cancel meets one that is still running.
+set(ENV{PYTHONPATH} "${CMAKE_CURRENT_LIST_DIR}/held_build")
 run(open_ticks water/water.scene.toml water/water.scene.toml)
 if(failed)
     message(FATAL_ERROR "failed:${failed}")

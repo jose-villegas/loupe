@@ -88,7 +88,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         editor.selected = id == 0 ? "" : sources.parts.at(id - 1).object;
         editor.path.key.reset();
     }
-    draw_sample_count(sources);
+    trace_after_layout(sources);
     if (std::exchange(scene.flight.frame_selected, false) && !editor.selected.empty()) {
         scene.frame_object = editor.selected;
     }
@@ -141,8 +141,13 @@ draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu
         scene.focused = ImGui::IsWindowFocused();
         if (scene.sources) {
             draw_placed(scene, *scene.sources, editor, frames);
+        } else if (scene.job.running()) {
+            if (draw_reading(scene.job, "Reading the scene's sources")) {
+                // Said until Scene is asked for again, which reads anew.
+                scene.why = "The sources were not read. Click Scene to read them.";
+            }
         } else {
-            hint(scene.job.running() ? "Reading the scene's sources..." : scene.why.c_str());
+            hint(scene.why.c_str());
         }
     }
     ImGui::End();

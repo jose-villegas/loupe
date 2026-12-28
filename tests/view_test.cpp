@@ -1,5 +1,5 @@
 // Writes two frames' bytes for view_test.cmake to compare. "straight VIEW": the
-// run opens under --view VIEW and steps to SWITCH_AT, writing FRAME on the way.
+// run opens under --view VIEW or --textured and steps to SWITCH_AT, writing FRAME on the way.
 // "switched": the run steps shaded to SWITCH_AT, then for every view picks it,
 // which draws SWITCH_AT again under it, and seeks back to FRAME, which restores
 // a checkpoint and sets the view again. They agree only when picking a view
@@ -43,12 +43,20 @@ straight(loupe::Frames& frames, const std::string& out, const std::string& view)
 // Shaded to SWITCH_AT, then each view picked there and sought back to FRAME; names the views in views.txt.
 bool
 switched(loupe::Frames& frames, const std::string& out) {
+    std::string why;
+    if (!frames.step(frames.dt_ms()) || !frames.set_textures(false, &why) || frames.textures() != false) {
+        std::fprintf(stderr, "view_test: expected a textured scene: %s\n", why.c_str());
+        return false;
+    }
     frames.keep_checkpoints(std::numeric_limits<size_t>::max());
     bool ok = true;
     while (frames.index() <= SWITCH_AT) {
         ok &= frames.step(frames.dt_ms());
     }
     std::ofstream names(std::format("{}/views.txt", out));
+    ok &= frames.set_textures(true, &why) && write(frames, out + "/switched-textured-picked.bin") && frames.seek(FRAME)
+          && write(frames, out + "/switched-textured-sought.bin") && frames.set_textures(false, &why);
+    names << "textured\n";
     for (const loupe::DebugView& view : loupe::debug_views()) {
         const bool picked = frames.seek(SWITCH_AT) && frames.set_view(view.id);
         ok &= picked && write(frames, std::format("{}/switched-{}-picked.bin", out, view.name));
@@ -77,12 +85,16 @@ main(int argc, char** argv) {
     loupe::Options options;
     options.scene = argv[1];
     options.out_bmp = std::format("{}/{}.bmp", out, mode);
-    options.render.view = is_straight ? argv[4] : "";
+    const std::string view = is_straight ? argv[4] : "";
+    if (view == "textured") {
+        options.render.textured = "atrium_fitted_full";
+    } else {
+        options.render.view = view;
+    }
     std::unique_ptr<loupe::Frames> frames = loupe::test::open_or_report("view_test", options);
     if (frames == nullptr) {
         return 1;
     }
-    const bool ok =
-        frames->has_views() && (is_straight ? straight(*frames, out, options.render.view) : switched(*frames, out));
+    const bool ok = frames->has_views() && (is_straight ? straight(*frames, out, view) : switched(*frames, out));
     return frames->close() && ok ? 0 : 1;
 }

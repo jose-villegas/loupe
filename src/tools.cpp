@@ -9,12 +9,14 @@
 #include <mutex>
 #include <optional>
 #include <regex>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
 
+#include "engine/renderer.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
@@ -40,11 +42,6 @@ constexpr const char* GIT = "";
 #endif
 
 #include "commits.inc"
-
-// The format versions this Loupe reads: its pin's (cmake/formats.cmake).
-constexpr std::pair<const char*, long long> READ_FORMATS[] = {
-#include "formats.inc"
-};
 
 #if defined(_WIN32)
 // python.exe is the name python.org's installer puts on PATH.
@@ -291,30 +288,18 @@ checkout_named(const fs::path& tools, const fs::path& folder) {
     return named;
 }
 
-// The refusal of `tools` when its build_pack.py would write a format at a
-// version this Loupe does not read; empty when every format both define
-// agrees. A format only one side defines is not held: the reader says so
-// itself if the pack carries it.
+// The writer and its loaded reader must agree on every version both define.
 std::string
-stale_formats(const fs::path& tools, const fs::path& folder) {
+stale_formats(const fs::path& tools, const fs::path& folder, const FormatVersions& reader) {
     std::string rows;
-    bool older = false;
-    for (const FormatDiff& diff : format_diffs(tools)) {
-        older = older || diff.writes < diff.reads;
-        rows += std::format("\n  - {} {}, where this Loupe reads {}", diff.name, diff.writes, diff.reads);
+    for (const FormatDiff& diff : format_diffs(tools, reader)) {
+        rows += std::format("\n  - {} {}, where the renderer reads {}", diff.name, diff.writes, diff.reads);
     }
     if (rows.empty()) {
         return {};
     }
-    // Older on any format: the checkout moves; newer on all: Loupe does. The
-    // bundled autana writes what this Loupe reads either way.
-    const std::string bundled = std::string(", or use the autana bundled with Loupe (") + LOUPE_AUTANA_COMMIT
-                                + "): remove the project's autana";
-    const std::string get = older            ? "update that checkout" + bundled
-                            : pinned_tools() ? "move the autana this Loupe is built against (" + utf8(autana_dir())
-                                                   + ") up to that checkout" + bundled
-                                             : "update Loupe (About)" + bundled;
-    return checkout_named(tools, folder) + " writes packs in formats this Loupe does not read:" + rows + "\n" + get;
+    return checkout_named(tools, folder) + " writes packs in formats the loaded renderer does not read:" + rows
+           + "\nupdate that checkout, or choose Use bundled in Packages";
 }
 
 // What build_pack.py exits with when it refuses a file it was given: one
@@ -345,10 +330,10 @@ format_versions(const fs::path& tools) {
         if (it->path().extension() != ".h") {
             continue;
         }
-        for (const std::string& line : read_lines(it->path())) {
+        for (const std::string& line : header_lines(it->path())) {
             std::smatch match;
             if (line.starts_with("#define") && std::regex_search(line, match, DEFINE)
-                && !match[1].str().ends_with("_AT_VERSION")) {
+                && !match[1].str().ends_with("_AT_VERSION") && match[1] != "ASSET_DIRECTORY_HEADER_VERSION") {
                 found[match[1].str()] = std::stoll(match[2].str());
             }
         }
@@ -357,10 +342,10 @@ format_versions(const fs::path& tools) {
 }
 
 std::vector<FormatDiff>
-format_diffs(const fs::path& tools) {
+format_diffs(const fs::path& tools, const FormatVersions& reader) {
     const FormatVersions writes = format_versions(tools);
     std::vector<FormatDiff> diffs;
-    for (const auto& [name, reads] : READ_FORMATS) {
+    for (const auto& [name, reads] : reader) {
         if (const auto written = writes.find(name); written != writes.end() && written->second != reads) {
             diffs.push_back({.name = name, .writes = written->second, .reads = reads});
         }
@@ -370,7 +355,8 @@ format_diffs(const fs::path& tools) {
 
 FormatVersions
 read_formats() {
-    return {std::begin(READ_FORMATS), std::end(READ_FORMATS)};
+    std::string why;
+    return renderer_formats(bundled_renderer(&why));
 }
 
 bool
@@ -467,7 +453,8 @@ build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop
         *why = "cannot make " + utf8(build.folder) + ": " + error.message();
         return false;
     }
-    if (std::string stale = stale_formats(build.checkout, build.folder); !stale.empty()) {
+    if (std::string stale = stale_formats(build.checkout, build.folder, build.reader ? *build.reader : read_formats());
+        !stale.empty()) {
         *why = std::move(stale);
         return false;
     }
@@ -539,13 +526,15 @@ git_in(const fs::path& repo, std::vector<std::string> args, const fs::path& log,
 std::optional<Head>
 head_of(const fs::path& repo, const fs::path& log) {
     std::string why;
-    const std::optional<std::string> out = git_in(repo, {"log", "-1", "--format=%h %cs"}, log, &why);
+    const std::optional<std::string> out = git_in(repo, {"log", "-1", "--format=%h %cs %s"}, log, &why);
     if (!out) {
         return std::nullopt;
     }
-    const size_t space = out->find(' ');
-    return Head{.commit = out->substr(0, space),
-                .date = space == std::string::npos ? std::string() : out->substr(space + 1)};
+    Head head;
+    std::istringstream line(*out);
+    line >> head.commit >> head.date >> std::ws;
+    std::getline(line, head.subject);
+    return head;
 }
 
 std::optional<std::string>

@@ -14,8 +14,10 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 |---|---|
 | `settings.txt` | the settings below, one `key=value` per line |
 | `recent.txt` | the last 10 scenes, recordings and source meshes opened, most recent first |
+| `autana.json` | the autana folders you added, and the one you chose for each project; one that does not read is kept beside it as `autana.json.bad` ([Packages](windows/Packages.md#which-autana-a-project-uses)) |
+| `trusted-renderers.txt` | the autana folders you trust to run, one per line |
 | `boards.json` | the last board listing, shown at once on the next start ([View a board](../board/View-a-Board.md)) |
-| `sources.json` | for each source mesh turned or given a texture folder, its Up axis and that folder ([Open a source mesh](../editor/Open-a-Source.md)) |
+| `sources.json` | each scene's [Textures](windows/Viewport.md) choice and each [source mesh](../editor/Open-a-Source.md)'s Up axis and texture folder |
 | `projects.txt` | the last 10 projects opened, most recent first |
 | `loupe.log` | every line the [Console](windows/Console.md) shows; the last run's is kept as `loupe-prev.log` |
 | `recordings/` | each board recording, `<board>-<yyyymmdd>-<hhmmss>.framerec` ([Boards](Boards.md)) |
@@ -46,10 +48,10 @@ Each scene has a folder there, `<scene>-<id>`, with its pack and
 |---|---|
 | `name` | the project's name, shown above its files |
 | `roots` | one or more folders of assets, relative to the file; a root may sit outside the file's folder |
-| `autana` | optional: the autana checkout whose tools (`build_pack.py`, `scene_edit.py`, `bake.py`) the project runs, relative to the file. Left out, the autana bundled with Loupe ([Packages](windows/Packages.md)), even for a project inside another checkout. A checkout whose pack formats differ from this Loupe's is refused ([Open a scene](../editor/Open-a-Scene.md#a-checkout-of-another-autana)) |
+| `autana` | optional, reserved for the version of autana the project needs, as `autana = "0.1"`: not compared with anything yet, and not written by Save Project As. A folder here, from an older Loupe, is offered to you and used only if you choose it ([Packages](windows/Packages.md#which-autana-a-project-uses)) |
 
-Any other key is refused, and the message names it, as is a root or a checkout
-that is no folder.
+Any other key is refused, and the message names it, as is a root that
+is no folder.
 
 ## A demo project's folder
 

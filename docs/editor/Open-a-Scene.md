@@ -15,7 +15,7 @@ ending a live board first ([View a board](../board/View-a-Board.md)).
 A `.scene.toml`'s pack builds while the window goes on: the Viewport says how
 long it has run, and **Cancel** ends the build. A scene asked for meanwhile
 takes its place. A demo scene nobody edited needs no build: it opens on the
-pack the download ships. Packages' Refresh and Use for this project, and undo, wait for
+pack the download ships. Packages' Refresh and Use for this project wait for
 the build to end.
 
 ## Files of another autana
@@ -28,29 +28,21 @@ this Loupe's own demos instead.
 ## A checkout of another autana
 
 A `.scene.toml` opens through the pack its project's autana builds: the
-bundled one, unless the project names a checkout
-([Settings](../reference/Settings.md)), which this Loupe must read. Before
-that checkout's `build_pack.py` runs, each `#define NAME_VERSION N` in its
-`launcher/main` headers is held against this Loupe's autana's. A difference
-refuses the scene, naming the checkout, its commit and date, and each format:
+bundled one, unless you chose another in
+[Packages](../reference/windows/Packages.md#which-autana-a-project-uses). Where
+the project's file names a folder, or you have not trusted the one you chose,
+the Viewport asks first. Loupe then builds and loads that autana's renderer
+without rebuilding the editor.
 
-```text
-~/autana (autana 5fb257517 of 2026-11-02) writes packs in formats this Loupe does not read:
-  - ANIM_TRACKS_VERSION 3, where this Loupe reads 4
-  - LCOL_VERSION 1, where this Loupe reads 2
-  - SCENE_ASSET_VERSION 5, where this Loupe reads 9
-update that checkout, or use the autana bundled with Loupe (23ed258ee): remove the project's autana
-```
-
-A checkout newer on every format says instead to update Loupe from
-[About](../reference/windows/About.md), or, in a source build, to move its
-`third_party/autana` up. A format only one side defines is not compared, nor
-is an entry that carries no version.
+Before building the pack, Loupe compares the checkout's format versions
+with its renderer's. When opening a `.apak`, the renderer itself decides
+whether it can read the contents. If it refuses, try the autana that wrote
+the pack.
 
 Under the refusal, **Open Packages** opens [Packages](../reference/windows/Packages.md)
 on that checkout, where Refresh brings it up to its upstream and opens the
-scene again. **Use bundled** removes the checkout from the project instead,
-and the scene opens on the autana bundled with Loupe.
+scene again. **Use bundled** puts the project back on the autana bundled with Loupe
+instead, and the scene opens on that.
 
 ## Step through the frames
 

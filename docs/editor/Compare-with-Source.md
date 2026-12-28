@@ -35,15 +35,16 @@ Turn on **Path trace** above Compare or in the
 [Scene](../reference/windows/Scene.md) tab. Each view has its own switch.
 The label beside it shows which renderer is active:
 
-- **GPU** uses Vulkan ray queries. During flight and playback it traces
+- **GPU** uses Vulkan ray queries. During movement it traces
   one bounce at half width and height. When the view settles, it switches
   to full resolution and two bounces.
 - **CPU** is the fallback when the device lacks ray queries or the scene
   exceeds its limits. It shows the raster preview during movement and traces
   in the background once the view settles.
 
-Stop moving and pause playback to accumulate up to 64 samples per pixel.
-The counter restarts after a move, resize or placement change.
+Each view accumulates up to 64 samples per pixel, even during playback.
+The counter restarts when the camera, an object's placement, a light or
+the image size changes.
 
 **Scene** beside the count means the reference uses the scene's lights,
 including lights marked for baking. **Studio** means the file has no light rig,

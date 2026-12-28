@@ -46,19 +46,6 @@ Place::undo(Docs& docs) {
     set(docs, move_.before);
 }
 
-SetCheckout::SetCheckout(std::filesystem::path before, std::filesystem::path after)
-    : before_(std::move(before)), after_(std::move(after)) {}
-
-void
-SetCheckout::apply(Docs& docs) {
-    docs.project.autana = after_;
-}
-
-void
-SetCheckout::undo(Docs& docs) {
-    docs.project.autana = before_;
-}
-
 void
 EditStack::drop_scene() {
     std::vector<std::unique_ptr<Edit>> kept;

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "checks.hpp"
+#include "engine/renderer.hpp"
 #include "packages/packages.hpp"
 
 namespace fs = std::filesystem;
@@ -61,7 +62,7 @@ at_once(const fs::path& archive, const fs::path& folder) {
 } // namespace
 
 int
-main(int argc, char** argv) {
+main(int argc, char** argv) try {
     if (argc != 2) {
         std::fprintf(stderr, "usage: %s OUT\n", TEST);
         return 2;
@@ -77,6 +78,14 @@ main(int argc, char** argv) {
 
     ok &= check(!archive.empty(), "the build carries its autana " + version.commit);
     ok &= check(ensure(archive, folder) && unpacked(folder), "unpacked on first use, marked done");
+    const auto renderer = "autana-render-" + version.commit + fs::path(loupe::RENDER_FILE).extension().string();
+    ok &= check(fs::is_regular_file(archive.parent_path() / renderer)
+                    && !fs::exists(archive.parent_path() / loupe::RENDER_FILE)
+                    && !fs::exists(folder / loupe::RENDER_FILE),
+                "the bundled renderer names the archive's commit and lives beside it");
+    std::string why;
+    ok &= check(loupe::bundled_renderer(&why) && loupe::renderer_loaded(archive.parent_path() / renderer),
+                "the reader actually loaded is the one named for the tools");
 
     // Kept while the archive is the same: a file put in it stays.
     loupe::test::write_file(folder / "kept", "");
@@ -107,4 +116,8 @@ main(int argc, char** argv) {
     }
     ok &= check(beside.empty(), "and leave nothing beside it:" + beside);
     return ok ? 0 : 1;
+} catch (const std::exception& error) {
+
+    std::fprintf(stderr, "%s: %s\n", TEST, error.what());
+    return 1;
 }

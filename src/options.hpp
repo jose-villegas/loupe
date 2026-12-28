@@ -18,6 +18,7 @@ constexpr size_t DEFAULT_CHECKPOINT_MB = 1024;
 // The renderer's flags: what a run draws and how it looks.
 struct RenderFlags {
     std::vector<std::string> objects; // --object, repeatable
+    std::string textured;             // --textured
     std::string camera;               // --camera
     std::string view;                 // --view
     std::vector<std::string> sets;    // --set owner.name=value, repeatable

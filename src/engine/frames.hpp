@@ -15,8 +15,10 @@
 #include <vector>
 
 #include "engine/pose.hpp"
+#include "engine/renderer.hpp"
 #include "options.hpp"
 #include "pack.hpp"
+#include "packages/render_build.hpp"
 
 namespace loupe {
 
@@ -51,15 +53,17 @@ class Frames {
     struct BuiltPack {
         ScenePack pack;
         double seconds = 0.0;
+        RendererPtr renderer = {};
     };
 
     // `scene`'s pack through resolve_scene on `checkout`, and the seconds
-    // that took; a request on `stop` ends the build. It runs no engine and
-    // reads no tool checkout set since, so it may run off the thread that
+    // that took; a request on `stop` ends the build. It prepares the module
+    // without changing dispatch, so it may run off the thread that
     // opens it. `files_refused` is build_pack()'s (tools.hpp).
-    static std::optional<BuiltPack> build(const std::filesystem::path& scene, const std::filesystem::path& checkout,
-                                          std::string* why, const std::stop_token& stop = {},
-                                          bool* files_refused = nullptr);
+    static std::optional<BuiltPack> build(const packages::RendererTrust& trust, const std::filesystem::path& scene,
+                                          const std::filesystem::path& checkout, std::string* why,
+                                          const std::stop_token& stop = {}, bool* files_refused = nullptr,
+                                          packages::BuildProgress* progress = nullptr);
     // The scene provider on `options`' scene, built by build().
     static std::unique_ptr<Frames> open(const Options& options, std::string* why);
     // The same on `built`, a pack already built for `options`' scene.
@@ -101,6 +105,10 @@ class Frames {
     // saved with, so every restore sets it again. Observing, the redraw stops it. False
     // without a render context.
     bool set_view(int view);
+    // Set first at FIRST_SEEKABLE: frame zero moves mesh colours, and checkpoints keep the tints made from them.
+    // Empty for scenes without textures and for streams.
+    std::optional<bool> textures() const;
+    bool set_textures(bool on, std::string* why);
     // Whether the view draws a second view (render_debug_view_t.second_view), which observe() moves.
     bool can_observe() const;
     // Draws the shown frame again with the view's second view seen from `pose`,

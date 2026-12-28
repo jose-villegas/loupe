@@ -3,11 +3,13 @@
 #pragma once
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <sstream>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace loupe::test {
@@ -68,6 +70,37 @@ put(const std::filesystem::path& path, const std::string& text) {
     write_file(path, text);
 }
 
+// Makes `link` lead to the folder `target`: a junction on Windows, which needs no rights, else a symbolic link.
+inline bool
+link_folder(const std::filesystem::path& target, // NOLINT(bugprone-easily-swappable-parameters): as create_symlink()
+            const std::filesystem::path& link) {
+#if defined(_WIN32)
+    std::filesystem::path from = link;
+    std::filesystem::path to = target;
+    const std::string line =
+        "mklink /J \"" + from.make_preferred().string() + "\" \"" + to.make_preferred().string() + "\" >NUL";
+    return std::system(line.c_str()) == 0; // NOLINT(concurrency-mt-unsafe): a test's one thread
+#else
+    std::error_code error;
+    std::filesystem::create_directory_symlink(target, link, error);
+    return !error;
+#endif
+}
+
+// Removes the folder `path` and what is in it, each link as a link:
+// libstdc++'s remove_all() fails on a junction (link_folder()).
+inline void
+remove_tree(const std::filesystem::path& path) {
+#if defined(_WIN32)
+    if (std::filesystem::path native = path; std::filesystem::exists(native)) {
+        const std::string line = "rmdir /S /Q \"" + native.make_preferred().string() + "\"";
+        (void)std::system(line.c_str()); // NOLINT(concurrency-mt-unsafe): a test's one thread
+    }
+#else
+    std::filesystem::remove_all(path);
+#endif
+}
+
 // The folder a test given OUT_DIR as its one argument writes into, absolute,
 // emptied and made; none, with its usage said on stderr, for other arguments.
 inline std::optional<std::filesystem::path>
@@ -77,7 +110,7 @@ out_dir(int argc, char** argv, const char* test) {
         return std::nullopt;
     }
     std::filesystem::path out = std::filesystem::absolute(argv[1]);
-    std::filesystem::remove_all(out);
+    remove_tree(out);
     std::filesystem::create_directories(out);
     return out;
 }

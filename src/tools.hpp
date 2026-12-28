@@ -20,6 +20,8 @@
 
 namespace loupe {
 
+using FormatVersions = std::map<std::string, long long, std::less<>>;
+
 // One build_pack.py run: the checkout whose script builds, the .scene.toml it
 // builds (none: every pack that checkout's firmware carries), and the folder
 // the packs and build_pack.log go to.
@@ -27,6 +29,7 @@ struct PackBuild {
     std::filesystem::path checkout;
     std::filesystem::path scene;
     std::filesystem::path folder;
+    const FormatVersions* reader = nullptr;
 };
 
 // True in a source build: the tools run on the Python and git it was
@@ -47,7 +50,7 @@ std::filesystem::path autana_dir();
 // downloads, which pin no checkout.
 std::vector<std::string> autana_cli(const std::vector<std::string>& args);
 // The checkout whose tools autana_tool() and the pack build run: the open
-// project's project::checkout() (set_tool_checkout), or the bundled autana's
+// project's, as the user chose (set_tool_checkout), or the bundled autana's
 // folder in the package cache when that is empty. A run from the cache
 // unpacks it first when it is not (packages::ensure_cached()).
 std::filesystem::path tool_checkout();
@@ -59,13 +62,11 @@ void set_tool_checkout(const std::filesystem::path& checkout);
 // kept until removed by hand.
 std::filesystem::path pack_cache();
 // A format version per name: SCENE_ASSET_VERSION to 9.
-using FormatVersions = std::map<std::string, long long, std::less<>>;
 // The format versions the firmware of the checkout `tools` reads, and so its pack tool writes:
-// every `#define NAME_VERSION N` in a header under its launcher/main, as
-// cmake/formats.cmake reads them from the pin. NAME_AT_VERSION, where an
+// every `#define NAME_VERSION N` in a header under its launcher/main. NAME_AT_VERSION, where an
 // entry keeps its version, is not one.
 FormatVersions format_versions(const std::filesystem::path& tools);
-// The format versions this Loupe reads: its pin's, read when it was built.
+// The format versions reported by the bundled library.
 FormatVersions read_formats();
 
 // A format the checkout `tools` writes at another version than this Loupe reads.
@@ -76,7 +77,7 @@ struct FormatDiff {
 
 // Each format both `tools` and this Loupe define at different versions, by
 // name; empty when they agree. A format only one side defines is not held.
-std::vector<FormatDiff> format_diffs(const std::filesystem::path& tools);
+std::vector<FormatDiff> format_diffs(const std::filesystem::path& tools, const FormatVersions& reader = read_formats());
 // Runs `build`; false with `why` set when it failed, or, before it runs, when
 // its checkout writes a pack format at a version this Loupe does not read. A
 // request on `stop` ends it, and it counts as failed. `files_refused`, when
@@ -97,9 +98,9 @@ std::optional<std::string> git(const std::vector<std::string>& args, const std::
 std::optional<std::string> git_in(const std::filesystem::path& repo, std::vector<std::string> args,
                                   const std::filesystem::path& log, std::string* why, const std::stop_token& stop = {});
 
-// A commit: its short hash and its committer date (YYYY-MM-DD).
+// A commit: its short hash, its committer date (YYYY-MM-DD) and its subject.
 struct Head {
-    std::string commit, date;
+    std::string commit, date, subject;
 };
 
 // The commit `repo` has checked out; none when git cannot say.

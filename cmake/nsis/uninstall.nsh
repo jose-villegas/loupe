@@ -1,5 +1,8 @@
 ; Undoes install.nsh: .apak opens what it opened before Loupe, unless
 ; another program has taken it since.
+!insertmacro CheckLoupe "$INSTDIR"
+!insertmacro RemoveRenderers
+Delete "$INSTDIR\RemoveLoupe.exe"
 Delete "$DESKTOP\Loupe.lnk"
 DeleteRegKey SHCTX "Software\Classes\Loupe.apak"
 ReadRegStr $0 SHCTX "Software\Classes\.apak" ""

@@ -12,7 +12,6 @@
 #include "window/icons.hpp"
 #include "window/outliner_menu.hpp"
 #include "window/panels.hpp"
-#include "window/spinner.hpp"
 
 namespace fs = std::filesystem;
 
@@ -187,7 +186,7 @@ draw_import_state(const ProjectView& view, const project::Asset& asset) {
             said = "Waiting to import";
             break;
         case project::ImportStage::Importing:
-            shown = spinning("");
+            shown = icon::IMPORTING;
             said = "Importing";
             break;
         case project::ImportStage::Failed:

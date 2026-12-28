@@ -63,7 +63,7 @@ constexpr std::string_view MESH_KEY = "mesh";
 // `path` made absolute against `base` and normal, without a trailing separator.
 fs::path
 resolved(const fs::path& base, const fs::path& path) {
-    const fs::path normal = (base / path).lexically_normal();
+    const fs::path normal = is_whole(path) ? absolute_path(path) : (base / path).lexically_normal();
     return normal.has_filename() ? normal : normal.parent_path();
 }
 
@@ -352,16 +352,15 @@ read_project(const fs::path& file, std::string* why) {
     }
     project.roots = std::move(*roots);
     if (table->contains(AUTANA_KEY)) {
-        const std::optional<std::string> checkout = (*table)[AUTANA_KEY].value<std::string>();
-        std::optional<fs::path> autana =
-            checkout ? folder(absolute, AUTANA_KEY, *checkout, why) : std::optional<fs::path>();
-        if (!autana) {
-            if (!checkout) {
-                *why = std::format("{}: {} must be a string, a checkout's folder", utf8(absolute), AUTANA_KEY);
-            }
+        const std::optional<std::string> autana = (*table)[AUTANA_KEY].value<std::string>();
+        if (!autana || autana->empty()) {
+            *why = std::format("{}: {} must be a string, the version it needs", utf8(absolute), AUTANA_KEY);
             return std::nullopt;
         }
-        project.autana = std::move(*autana);
+        // "0.1" is reserved for the version a project needs, and is no folder.
+        if (autana->find_first_not_of("0123456789.") != std::string::npos || autana->front() == '.') {
+            project.autana = resolved(absolute.parent_path(), from_utf8(*autana));
+        }
     }
     return project;
 }
@@ -374,10 +373,7 @@ write_project(const Project& project, const fs::path& file, std::string* why) {
     for (const fs::path& root : project.roots) {
         roots.push_back(written_path(root, base));
     }
-    toml::table table{{NAME_KEY, project.name}, {ROOTS_KEY, std::move(roots)}};
-    if (!project.autana.empty()) {
-        table.insert(AUTANA_KEY, written_path(project.autana, base));
-    }
+    const toml::table table{{NAME_KEY, project.name}, {ROOTS_KEY, std::move(roots)}};
     std::ostringstream text;
     text << table;
     std::vector<std::string> lines;
@@ -387,6 +383,36 @@ write_project(const Project& project, const fs::path& file, std::string* why) {
     }
     if (!write_lines(absolute, lines)) {
         *why = std::format("cannot write {}", utf8(absolute));
+        return false;
+    }
+    return true;
+}
+
+bool
+drop_autana(const fs::path& file, std::string* why) {
+    const std::optional<toml::table> table = parse_file(file, why);
+    if (!table) {
+        return false;
+    }
+    const auto found = table->find(AUTANA_KEY);
+    if (found == table->end()) {
+        return true;
+    }
+    const auto first = found->first.source().begin.line;
+    const auto last = std::max(first, found->second.source().end.line);
+    const std::string text = read_text(file);
+    std::string kept;
+    toml::source_index number = 0;
+    for (size_t at = 0; at < text.size();) {
+        const size_t end = std::min(text.find('\n', at), text.size() - 1) + 1;
+        ++number;
+        if (number < first || number > last) {
+            kept += text.substr(at, end - at);
+        }
+        at = end;
+    }
+    if (!write_text(file, kept)) {
+        *why = std::format("cannot write {}", utf8(file));
         return false;
     }
     return true;
@@ -423,11 +449,6 @@ untitled(const fs::path& config, const fs::path& opened) {
         project.file = fs::absolute(file).lexically_normal();
     }
     return project;
-}
-
-fs::path
-checkout(const Project& project) {
-    return project.autana.empty() ? packages::bundled_folder() : project.autana;
 }
 
 bool

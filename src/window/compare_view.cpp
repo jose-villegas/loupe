@@ -17,6 +17,7 @@
 #include "source/view_settings.hpp"
 #include "window/flow.hpp"
 #include "window/observer.hpp"
+#include "window/wait_notice.hpp"
 
 namespace loupe::window {
 
@@ -101,6 +102,13 @@ void
 caption(const char* text) {
     ImGui::TextDisabled("%s", text);
     ImGui::SetItemTooltip("%s", text);
+}
+
+bool
+same_camera(const ViewCamera& a, const ViewCamera& b) {
+    return a.width == b.width && a.height == b.height && a.fx == b.fx && a.fy == b.fy && a.cx == b.cx && a.cy == b.cy
+           && a.near_z == b.near_z && vec3f_equal(a.eye, b.eye) && vec3f_equal(a.right, b.right)
+           && vec3f_equal(a.up, b.up) && vec3f_equal(a.forward, b.forward);
 }
 
 // Compare the decoded inputs across the GPU upload and the optional CPU reload.
@@ -201,7 +209,6 @@ draw_reference(CompareView& view, const Frames& frames,
     if (!camera) {
         return;
     }
-    view.reference->drawing().place(placed_parts(view.parts, frames));
     const float across = static_cast<float>(width) / static_cast<float>(camera->width);
     const float down = static_cast<float>(height) / static_cast<float>(camera->height);
     camera->fx *= across;
@@ -210,20 +217,41 @@ draw_reference(CompareView& view, const Frames& frames,
     camera->cy *= down;
     camera->width = width;
     camera->height = height;
-    view.reference->draw(*camera);
     view.drawn = frames.drawn();
-    view.width = width;
-    view.height = height;
+    MeshView& mesh = *view.reference;
+    auto placed = placed_parts(view.parts, frames);
+    if (!std::ranges::equal(placed, mesh.drawing().parts(), draw::same_geometry)) {
+        mesh.drawing().place(std::move(placed));
+    } else if (!mesh.waiting() && same_camera(*camera, mesh.camera())) {
+        return;
+    }
+    mesh.draw(*camera);
+}
+
+bool
+draw_reading(BackgroundJob<ReferenceRead>& job, std::string_view label) {
+    const bool ending = job.cancelled();
+    const auto wait = wait_notice(ending ? "Cancelling" : label, job.elapsed_s());
+    if (wait.text.empty()) {
+        return false;
+    }
+    if (ImGui::GetCursorPosY() > ImGui::GetCursorStartPos().y) {
+        flow(wait_size(wait, !ending).x);
+    }
+    ImGui::PushID("reading"); // the panel may show another wait's Cancel
+    const bool cancel = draw_wait_notice(wait, !ending);
+    ImGui::PopID();
+    if (cancel) {
+        job.cancel();
+    }
+    return cancel;
 }
 
 CompareAsk
-draw_compare_menu(bool comparing, std::optional<double> reading) {
+draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading) {
     CompareAsk ask = CompareAsk::None;
-    if (reading) {
-        const std::string wait = std::format("Reading the source... {:.0f} s", *reading);
-        flow(text_width(wait.c_str()));
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled("%s", wait.c_str());
+    if (reading.running()) {
+        (void)draw_reading(reading, "Reading the source");
         return ask;
     }
     flow(button_width(COMPARE));
@@ -268,10 +296,12 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
     const int width = std::max(1, static_cast<int>(size.x * pixels.x));
     const int height = std::max(1, static_cast<int>(size.y * pixels.y));
     if (!observed) {
-        if (view.drawn != frames.drawn() || view.width != width || view.height != height || view.reference->waiting()) {
+        const ViewCamera& camera = view.reference->camera();
+        if (view.drawn != frames.drawn() || camera.width != width || camera.height != height
+            || view.reference->waiting()) {
             draw_reference(view, frames, width, height);
         }
-        draw_sample_count(view);
+        trace_after_layout(view);
     }
     ImGui::SetCursorPos({right, at.y});
     caption(std::format("{}, {}", view.name,

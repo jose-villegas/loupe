@@ -1,5 +1,19 @@
 ; After the files: a desktop shortcut, and .apak files open in Loupe. The
 ; installer runs as admin, so SHCTX is HKLM and $DESKTOP the public desktop.
+; Keep CPack's shortcuts and registration pointing to the guarded entry.
+!tempfile entry
+!system '"${NSISDIR}\makensis.exe" /V2 "/DENTRY=${entry}" "${__FILEDIR__}\uninstall-entry.nsi"' = 0
+; One an uninstall could not delete would make the rename fail.
+Delete "$INSTDIR\RemoveLoupe.exe"
+ClearErrors
+Rename "$INSTDIR\Uninstall.exe" "$INSTDIR\RemoveLoupe.exe"
+${If} ${Errors}
+  MessageBox MB_OK|MB_ICONSTOP "Could not install the Loupe uninstaller." /SD IDOK
+  SetErrorLevel 1
+  Quit
+${EndIf}
+File "/oname=Uninstall.exe" "${entry}"
+!delfile "${entry}"
 CreateShortCut "$DESKTOP\Loupe.lnk" "$INSTDIR\loupe.exe"
 WriteRegStr SHCTX "Software\Classes\Loupe.apak" "" "Loupe scene pack"
 WriteRegStr SHCTX "Software\Classes\Loupe.apak\DefaultIcon" "" "$INSTDIR\loupe.exe,0"

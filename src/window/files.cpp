@@ -114,6 +114,7 @@ browse(SDL_Window* window, Dialog dialog, const std::filesystem::path& at) {
             break;
         case Dialog::ProjectFolder:
         case Dialog::DemoFolder:
+        case Dialog::AutanaFolder:
         case Dialog::TextureFolder: SDL_ShowOpenFolderDialog(on_picked, userdata, window, start, false); break;
     }
 }

@@ -9,11 +9,13 @@
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "engine/frames.hpp"
 #include "project/lighting.hpp"
 #include "source/align.hpp"
+#include "window/background_job.hpp"
 #include "window/mesh_view.hpp"
 #include "window/observed.hpp"
 #include "window/panels.hpp"
@@ -66,13 +68,12 @@ struct CompareView {
     std::unique_ptr<MeshView> reference;
     std::vector<ReferencePart> parts;
     std::optional<source::Alignment> alignment;
-    int64_t drawn = -1; // Frames::drawn() at the reference's last draw: it changes as the camera or an object moves
-    int width = 0, height = 0;
+    int64_t drawn = -1; // Frames::drawn() when the reference last checked its placements
 };
 
 // The optional lighting control shared by Scene and the Compare reference.
 void draw_lighting(CompareView& view, const Frames& frames);
-void draw_sample_count(CompareView& view);
+void trace_after_layout(CompareView& view);
 
 // `read` on the GPU; none, with `why` set, when the GPU cannot hold it.
 std::optional<CompareView> open_compare(Gpu& gpu, ReferenceRead read, std::string* why);
@@ -81,8 +82,10 @@ void draw_reference(CompareView& view, const Frames& frames, int width, int heig
 
 // What the Compare menu asked this tick.
 enum class CompareAsk : uint8_t { None, Sources, Other, Stop };
-// The Viewport bar's Compare button and its menu; `reading` seconds into a reference's reading, none when none is read.
-CompareAsk draw_compare_menu(bool comparing, std::optional<double> reading);
+// A running read's bar, `label` in it, beside the last item where it fits. Its Cancel asks the read to end: true then.
+bool draw_reading(BackgroundJob<ReferenceRead>& job, std::string_view label);
+// The Viewport bar's Compare button and its menu, or `reading`'s bar while a reference is read.
+CompareAsk draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading);
 // The frame and the reference side by side, as large as each other; where the
 // frame went. `observed`: the frame is seen from outside its camera, which the reference does not follow.
 FrameRect draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed,

@@ -1,0 +1,13 @@
+# Trust in the submodule does not let Refresh run the parent's Git hooks.
+- loupe.open: ${PROJECT}
+- loupe.key: ctrl+shift+p
+- loupe.wait: {until: [{loupe.packages_selected: ~, match: "older clean$"}], timeout_s: 60}
+- loupe.click: "//Packages/###Refresh"
+- loupe.visible: "//Packages/Trust this checkout"
+- loupe.screenshot: {out: parent.png, crop: Packages}
+- loupe.click: "//Packages/Cancel"
+  check: [{loupe.refreshed: ~, eq: ""}, {loupe.packages_selected: ~, match: "older clean$"}]
+- loupe.click: "//Packages/###Refresh"
+- loupe.click: "//Packages/Trust this checkout"
+- loupe.wait: {until: [{loupe.refreshed: ~, match: "^Refreshed autana:"}], timeout_s: 120}
+  check: [{loupe.packages_selected: ~, match: "match clean$"}]

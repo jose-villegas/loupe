@@ -72,9 +72,10 @@ then puts it in and starts it:
 | Installed | the new setup runs silently, asking Windows for permission once, and starts Loupe when done |
 
 A build never restarted for stays ready; closing the window leaves this copy as
-it is. The next start's About says what it was updated to. Loupe downloads and
-unpacks with the system's own `curl` and `tar`, nothing ever pops up, and every
-step is logged to the Console and `loupe.log` in the settings folder.
+it is. The next start's About says what it was updated to, or that the update
+did not go in. Loupe downloads and unpacks with the system's own `curl` and
+`tar`, nothing ever pops up, and every step is logged to the Console and
+`loupe.log` in the settings folder.
 
 ![About with a main build ready: Check now and Restart to update](../shots/about.png)
 

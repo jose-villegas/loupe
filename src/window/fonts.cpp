@@ -18,32 +18,8 @@ constexpr unsigned char ICONS_TTF[] = {
 #include "window/lucide.inc"
 };
 
-// A font merged into every face, its glyphs only in `ranges` (pairs, then 0),
-// each at least `min_advance` ems wide. Its em box, its ascent down to its
-// descent as an icon font's is, is set as a letter of the face's: the face's
-// em tall, its middle on the face's capitals' middle.
-struct Merged {
-    const unsigned char* bytes;
-    int size;
-    const ImWchar* ranges;
-    float min_advance;
-};
-
-// DejaVu Sans's braille patterns, for the wait spinner: no face has them. One
-// advance for all, so text after one stays put.
-constexpr unsigned char BRAILLE_TTF[] = {
-#include "window/dejavusans_braille.inc"
-};
-
 // Lucide's private-use block only: the font maps ASCII too, which stays the face's.
 constexpr ImWchar ICON_RANGES[] = {ICON_MIN_LC, ICON_MAX_16_LC, 0};
-constexpr ImWchar BRAILLE_RANGES[] = {0x2800, 0x28FF, 0};
-// Each icon an em wide, so a column of them lines up; the braille patterns at
-// their own advance.
-constexpr Merged MERGED[] = {
-    {.bytes = ICONS_TTF, .size = sizeof ICONS_TTF, .ranges = ICON_RANGES, .min_advance = 1.0F},
-    {.bytes = BRAILLE_TTF, .size = sizeof BRAILLE_TTF, .ranges = BRAILLE_RANGES, .min_advance = 0.0F},
-};
 
 // The letter a face's capitals are measured on, flat on the baseline and at
 // the cap height, as type designers measure them.
@@ -85,11 +61,12 @@ em_per_span(const stbtt_fontinfo& info) {
     return stbtt_ScaleForPixelHeight(&info, 1.0F) / stbtt_ScaleForMappingEmToPixels(&info, 1.0F);
 }
 
-// Merges every MERGED font into `face`, the face added last, at its em and
-// on its capitals' middle. Pixels are at the face's size, which ImGui scales
-// a merged font's size and offset from.
+// Merges the icons into `face`, the face added last. The icons' em box, their
+// font's ascent down to its descent, is the face's em tall with its middle on
+// the face's capitals' middle. Pixels are at the face's size, which ImGui
+// scales a merged font's size and offset from.
 void
-merge_into(ImFont* face) {
+merge_icons(ImFont* face) {
     // ImGui's own font is at ImGui's own size, which it marks implicit and so
     // refuses a font merged at a size or offset of its own: the size is fixed
     // from here, as a face's added at a size is.
@@ -109,40 +86,39 @@ merge_into(ImFont* face) {
     stbtt_GetCodepointBox(&text_info, CAPITAL, &left, &bottom, &right, &top);
     // The capitals' middle, down from the baseline as ImGui's offsets go.
     const float capitals = text.GlyphOffset.y - (text_scale * static_cast<float>(bottom + top) / 2.0F);
-    for (const Merged& merged : MERGED) {
-        stbtt_fontinfo info;
-        if (!open(merged.bytes, 0, info)) {
-            continue;
-        }
-        int ascent = 0;
-        int descent = 0;
-        int gap = 0;
-        stbtt_GetFontVMetrics(&info, &ascent, &descent, &gap);
-        const float pixels = em / em_per_span(info);
-        const float scale = pixels * stbtt_ScaleForPixelHeight(&info, 1.0F);
-        ImFontConfig config;
-        config.FontDataOwnedByAtlas = false;
-        config.MergeMode = true;
-        config.GlyphRanges = merged.ranges;
-        config.GlyphMinAdvanceX = merged.min_advance * em;
-        // The em box's middle, up from the baseline, moved onto the capitals'.
-        config.GlyphOffset.y = capitals + (scale * static_cast<float>(ascent + descent) / 2.0F);
-        ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(merged.bytes), merged.size, pixels,
-                                                   &config);
+    stbtt_fontinfo info;
+    if (!open(ICONS_TTF, 0, info)) {
+        return;
     }
+    int ascent = 0;
+    int descent = 0;
+    int gap = 0;
+    stbtt_GetFontVMetrics(&info, &ascent, &descent, &gap);
+    const float pixels = em / em_per_span(info);
+    const float scale = pixels * stbtt_ScaleForPixelHeight(&info, 1.0F);
+    ImFontConfig config;
+    config.FontDataOwnedByAtlas = false;
+    config.MergeMode = true;
+    config.GlyphRanges = ICON_RANGES;
+    // Each icon an em wide, so a column of them lines up.
+    config.GlyphMinAdvanceX = em;
+    // The em box's middle, up from the baseline, moved onto the capitals'.
+    config.GlyphOffset.y = capitals + (scale * static_cast<float>(ascent + descent) / 2.0F);
+    ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(ICONS_TTF), sizeof ICONS_TTF, pixels,
+                                               &config);
 }
 
 } // namespace
 
-// The atlas holds the faces in FontRole's order, each with MERGED merged in;
+// The atlas holds the faces in FontRole's order, each with the icons merged in;
 // a role without its own face draws in the first.
 void
 load_fonts() {
 #if LOUPE_LATIN_MODERN
-    merge_into(add(SANS_OTF, sizeof SANS_OTF, false));
-    merge_into(add(MONO_OTF, sizeof MONO_OTF, true));
+    merge_icons(add(SANS_OTF, sizeof SANS_OTF, false));
+    merge_icons(add(MONO_OTF, sizeof MONO_OTF, true));
 #else
-    merge_into(ImGui::GetIO().Fonts->AddFontDefault());
+    merge_icons(ImGui::GetIO().Fonts->AddFontDefault());
 #endif
 }
 
