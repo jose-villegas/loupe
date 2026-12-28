@@ -161,11 +161,14 @@ bool
 no_permission(const fs::path& out) {
     const loupe::test::NoWrite denied(out / "denied");
     const fs::path folder = out / "denied" / "demos";
+    if (!denied.holds()) {
+        return check(true, "this user may write in any folder: not tried");
+    }
     std::string why;
-    return !denied.holds()
-           || check(!project::copy_demos(folder, &why) && loupe::headline(why) == "Not copied: no permission"
-                        && loupe::detail(why) == loupe::shown(folder),
-                    "a folder nobody may write in: " + why);
+    const bool copied = project::copy_demos(folder, &why);
+    return check(!copied && loupe::headline(why) == "Not copied: no permission"
+                     && loupe::detail(why) == loupe::shown(folder),
+                 "a folder nobody may write in: " + why);
 }
 
 bool

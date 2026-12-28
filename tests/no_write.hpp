@@ -24,14 +24,17 @@ class NoWrite {
     NoWrite(NoWrite&&) = delete;
     NoWrite& operator=(NoWrite&&) = delete;
 
-    // Whether the system keeps to it: root writes anywhere.
+    // Whether the system keeps to it, for a file and for a folder: root writes
+    // anywhere, and an administrator of Windows may make a folder all the same.
     [[nodiscard]] bool
     holds() const {
-        const std::filesystem::path file = folder_ / "tried";
-        const bool written = std::ofstream(file).is_open();
+        const std::filesystem::path file = folder_ / "file", folder = folder_ / "folder";
         std::error_code error;
+        const bool written = std::ofstream(file).is_open();
+        const bool made = std::filesystem::create_directory(folder, error);
         std::filesystem::remove(file, error);
-        return !written;
+        std::filesystem::remove(folder, error);
+        return !written && !made;
     }
 
   private:
