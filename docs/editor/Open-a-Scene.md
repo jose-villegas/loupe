@@ -52,7 +52,8 @@ The [Frame debugger](../reference/windows/Frame-Debugger.md) drives the
 1. **Play** steps one frame per display refresh.
 2. The arrows and the timeline seek; a frame sought is the frame stepping
    straight there drew.
-3. The view picker draws the same frame again under another debug view.
+3. The view picker draws the same frame again under another debug view, such as
+   [`wireframe`](../reference/windows/Frame-Debugger.md#wireframe).
 
 ## Look from elsewhere
 

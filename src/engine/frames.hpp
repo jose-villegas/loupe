@@ -132,6 +132,7 @@ class Frames {
     // Where a flown camera stands at a clip time.
     using PoseAt = std::function<transformf_t(uint32_t t_ms)>;
     // Draws every frame, sought or stepped, with `camera`'s clip paused and the camera at pose(time_ms()).
+    // Played from the start, the frames are those of the same path in the scene; a jump is a camera cut.
     bool fly(const std::string& camera, PoseAt pose);
     // Hands a flown `camera` back to its clip, so every frame is the clip's
     // again; a camera not flying is left as it is. False when the redraw failed.

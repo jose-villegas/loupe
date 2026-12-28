@@ -1,0 +1,28 @@
+# Down the street between the props, then a look back at them.
+node = "camera"
+animation = "street"
+
+[[keys]]
+t = 0
+eye = [0.0, 1.0, -4.0]
+look_at = [0.0, 0.0, 8.0]
+
+[[keys]]
+t = 3
+eye = [0.4, 1.0, 4.0]
+look_at = [0.0, 0.0, 14.0]
+
+[[keys]]
+t = 6
+eye = [-0.4, 1.0, 12.0]
+look_at = [0.0, 0.0, 22.0]
+
+[[keys]]
+t = 9
+eye = [0.3, 1.4, 20.0]
+look_at = [0.0, 0.0, 30.0]
+
+[[keys]]
+t = 14
+eye = [0.0, 2.0, 34.0]
+look_at = [0.0, 0.0, 14.0]

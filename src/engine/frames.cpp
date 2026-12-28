@@ -1,6 +1,7 @@
 #include "engine/frames.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <climits>
 #include <cstddef>
@@ -95,6 +96,8 @@ struct Frames::State {
     // Cameras flown instead of their clips, by name, and the first frame drawn flying.
     std::map<std::string, Frames::PoseAt> flown;
     int flown_from = INT_MAX;
+    // The frame being drawn is the held one shown again: the next is drawn from the state before it, not from this one.
+    bool showing = false;
 
     // Checkpoints sit before frames FIRST_SEEKABLE, FIRST_SEEKABLE + every...
     bool
@@ -205,6 +208,15 @@ restore_keeping_view(render_host_checkpoint_t* checkpoint) {
     return true;
 }
 
+bool
+same_pose(const transformf_t& a, const transformf_t& b) {
+    const auto parts = [](const transformf_t& t) {
+        return std::array{t.position.x, t.position.y, t.position.z, t.rotation.x, t.rotation.y,
+                          t.rotation.z, t.rotation.w, t.scale.x,    t.scale.y,    t.scale.z};
+    };
+    return parts(a) == parts(b);
+}
+
 entity_t
 scene_root() {
     entity_t root = engine().camera_active();
@@ -267,7 +279,7 @@ void
 Frames::State::hold() const {
     for (const auto& [name, local] : placed) {
         const entity_t entity = entity_named(name);
-        if (!handle_is_none(entity)) {
+        if (!handle_is_none(entity) && !flown.contains(name)) { // a flight says where its camera is
             engine().transform_set_local(entity, local);
         }
     }
@@ -512,6 +524,11 @@ Frames::set_view(int view) {
 
 bool
 Frames::step(uint32_t dt_ms) {
+    const State& s = *state_;
+    // Flown while paused at the first seekable frame, it was shown without its path's history: play needs that.
+    if (s.held != nullptr && s.index - 1 == FIRST_SEEKABLE && !s.flown.empty() && !redraw_unheld()) {
+        return false;
+    }
     release_hold();
     return advance(dt_ms);
 }
@@ -562,6 +579,16 @@ Frames::advance(uint32_t dt_ms) {
 void
 Frames::fly_cameras(uint32_t dt_ms) {
     State& s = *state_;
+    const uint32_t before_ms = time_ms(s.index - 1);
+    const auto put = [&s](uint32_t t_ms) {
+        for (const auto& [name, pose] : s.flown) {
+            const entity_t entity = entity_named(name);
+            if (!handle_is_none(entity)) {
+                engine().transform_set_local(entity, pose(t_ms));
+            }
+        }
+    };
+    bool jumped = false;
     for (const auto& [name, pose] : s.flown) {
         const entity_t entity = entity_named(name);
         if (handle_is_none(entity)) {
@@ -574,8 +601,20 @@ Frames::fly_cameras(uint32_t dt_ms) {
         if (!handle_is_none(director)) {
             engine().director_pause(director);
         }
-        engine().transform_set_local(entity, pose(time_ms(s.index - 1) + dt_ms));
+        // Moving on from where this path had it a frame ago, the camera keeps the frame history, as on its clip.
+        // From anywhere else (flown while paused, a state from before the flight) it jumped: cut.
+        if (is_active(name) && !same_pose(engine().transform_local(entity), pose(before_ms))) {
+            engine().camera_cut(entity);
+            jumped = true;
+        }
     }
+    if (jumped && s.index == FIRST_SEEKABLE && !s.showing) {
+        // The state after frame 0, which no seek draws again: drawn here on this path, the history starts as the
+        // path's own does. A frame only shown leaves no history, so a camera moved while paused is drawn once.
+        put(before_ms);
+        s.step_engine(0);
+    }
+    put(before_ms + dt_ms);
 }
 
 // How many of a live stream's frames may wait before a tick seeks to the
@@ -696,7 +735,10 @@ Frames::redraw_held() {
     } else {
         return false;
     }
-    return advance(s.dt_at(shown));
+    s.showing = true;
+    const bool drew = advance(s.dt_at(shown));
+    s.showing = false;
+    return drew;
 }
 
 bool
@@ -991,10 +1033,9 @@ Frames::frame() const {
 std::vector<DebugView>
 debug_views() {
     std::vector<DebugView> views;
-    for (int id = RENDER_DEBUG_VIEW_SHADED; id <= RENDER_DEBUG_VIEW_COUNT; id++) {
-        if (const char* name = engine().render_context_debug_view_name(id)) {
-            views.push_back({.id = id, .name = name});
-        }
+    // The renderer loaded says how many there are: it may be another autana than the one built against.
+    for (int id = RENDER_DEBUG_VIEW_SHADED; const char* name = engine().render_context_debug_view_name(id); id++) {
+        views.push_back({.id = id, .name = name});
     }
     return views;
 }
