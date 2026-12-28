@@ -3,8 +3,10 @@
 // trusts; none while they have not answered; and not one they left, or whose
 // trust went, meanwhile. Each autana here is a folder whose importer writes the
 // autana's name as the mesh. And a drop's copy cancelled in its folder's row, or
-// failed, as the Project panel then says it.
+// failed, as the Project panel then says it, its rows where they were.
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -213,12 +215,12 @@ constexpr float DISPLAY = 600.0F;
 
 // One frame of `view`'s panel under the mouse at `mouse`: the item under it, 0 for none.
 ImGuiID
-panel_frame(loupe::window::ProjectView& view, ImVec2 mouse, bool down) {
+panel_frame(loupe::window::ProjectView& view, ImVec2 mouse, bool down, float width = PANEL_WIDTH) {
     ImGui::GetIO().AddMousePosEvent(mouse.x, mouse.y);
     ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, down);
     ImGui::NewFrame();
     ImGui::SetNextWindowPos({0, 0});
-    ImGui::SetNextWindowSize({PANEL_WIDTH, DISPLAY});
+    ImGui::SetNextWindowSize({width, DISPLAY});
     ImGui::Begin("Project", nullptr, ImGuiWindowFlags_NoDecoration);
     (void)loupe::window::draw_project(view, {});
     ImGui::End();
@@ -228,14 +230,14 @@ panel_frame(loupe::window::ProjectView& view, ImVec2 mouse, bool down) {
 
 // Where the first item is that a folder's row in `view` has beside it; none for rows alone.
 std::optional<ImVec2>
-beside_row(loupe::window::ProjectView& view) {
+beside_row(loupe::window::ProjectView& view, float width = PANEL_WIDTH) {
     constexpr float STEP = 4.0F;
     std::optional<ImVec2> found;
     for (float y = 0; y < DISPLAY / 4; y += STEP * 2) {
         ImGuiID row = 0;
-        for (float x = 0; x < PANEL_WIDTH; x += STEP) {
-            (void)panel_frame(view, {x, y}, false);
-            const ImGuiID at = panel_frame(view, {x, y}, false); // an overlapped item is hovered a frame later
+        for (float x = 0; x < width; x += STEP) {
+            (void)panel_frame(view, {x, y}, false, width);
+            const ImGuiID at = panel_frame(view, {x, y}, false, width); // an overlapped item is hovered a frame later
             if (!found && row != 0 && at != 0 && at != row) {
                 found = ImVec2(x + STEP, y);
             }
@@ -245,10 +247,10 @@ beside_row(loupe::window::ProjectView& view) {
     return found;
 }
 
-// A copy that goes on until it is stopped, having finished `files`, into the folder `props`.
+// A copy that goes on until it is stopped, having finished `files`, into the folder `into`.
 void
-held_copy(Case& at, std::vector<fs::path> files) {
-    at.view.imports.taking_into = at.assets / "props";
+held_copy(Case& at, std::vector<fs::path> files, const std::string& into = "props") {
+    at.view.imports.taking_into = at.assets / into;
     at.view.imports.taking.start([files = std::move(files)](const std::stop_token& stop) {
         while (!stop.stop_requested()) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -280,6 +282,50 @@ a_copy_cancelled(const fs::path& out) {
     at.view.imports.taking.cancel();
     (void)at.until([&] { return !at.view.imports.taking.running(); });
     return check(end.note == "Copy cancelled: nothing was copied", end.note) && ok;
+}
+
+// Which row of `view`'s panel, `width` wide, is at each pixel down from its top, 0 for none.
+std::vector<ImGuiID>
+rows_down(loupe::window::ProjectView& view, float width) {
+    constexpr float ARROW = 30.0F; // in from the left, where the folders of a root have their arrow
+    std::vector<ImGuiID> rows;
+    for (float y = 0; y < DISPLAY / 2; y++) {
+        (void)panel_frame(view, {ARROW, y}, false, width);
+        rows.push_back(panel_frame(view, {ARROW, y}, false, width));
+    }
+    return rows;
+}
+
+// A copy into a folder whose name leaves its row little room, or none: no row moves, and Cancel is on that row.
+bool
+rows_stay_put(const fs::path& out) {
+    bool ok = true;
+    const std::string longest = "a_folder_with_a_name_far_longer_than_the_panel_is_wide";
+    for (const std::string& name : {std::string("props"), std::string("brick_wall_textures"), longest}) {
+        for (const float width : {PANEL_WIDTH, 200.0F, 160.0F}) {
+            const std::string what = name + " in " + std::to_string(static_cast<int>(width)) + " px";
+            Case at(out / "rows" / (name.substr(0, 5) + std::to_string(static_cast<int>(width))));
+            for (const std::string& folder : {std::string("above"), name, std::string("under")}) {
+                fs::create_directories(at.assets / folder);
+            }
+            loupe::window::rescan(at.view);
+            const std::vector<ImGuiID> before = rows_down(at.view, width);
+            ok &= check(std::ranges::count(before, 0U) < static_cast<std::ptrdiff_t>(before.size()), what + ": rows");
+            held_copy(at, {}, name);
+            at.view.imports.copied.expect(4);
+            at.view.imports.copied.add(1);
+            ok &= check(rows_down(at.view, width) == before, what + ": no row moves for a copy into it");
+            const std::optional<ImVec2> cancel = beside_row(at.view, width);
+            ok &= check(cancel.has_value(), what + ": Cancel is on its row");
+            if (cancel) {
+                (void)panel_frame(at.view, *cancel, true, width);
+                (void)panel_frame(at.view, *cancel, false, width);
+            }
+            ok &= check(at.view.imports.taking.cancelled(), what + ": and takes a click");
+            ok &= check(rows_down(at.view, width) == before, what + ": nor as it is cancelled");
+        }
+    }
+    return ok;
 }
 
 bool
@@ -314,6 +360,7 @@ main(int argc, char** argv) {
     ok &= no_trust_no_run(*out);
     ok &= a_copy_cancelled(*out);
     ok &= a_copy_failed(*out);
+    ok &= rows_stay_put(*out);
     loupe::set_tool_checkout({});
     ImGui::DestroyContext();
     return ok ? 0 : 1;

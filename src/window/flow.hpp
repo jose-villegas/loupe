@@ -16,6 +16,8 @@ float button_width(const char* label);
 float check_width(const char* label);
 // How wide ImGui draws `text` as plain text.
 float text_width(const char* text);
+// `text`, its end cut for "..." when it is wider than `width`.
+std::string cut_to(const std::string& text, float width);
 // `text` from outside as a widget's label: ImGui takes what follows ## for an
 // ID and hides it, so a folder "bundled##x" would read as "bundled".
 std::string label_of(std::string text);

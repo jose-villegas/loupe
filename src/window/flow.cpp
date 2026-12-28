@@ -1,5 +1,7 @@
 #include "window/flow.hpp"
 
+#include <algorithm>
+
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -31,6 +33,18 @@ check_width(const char* label) {
 float
 text_width(const char* text) {
     return ImGui::CalcTextSize(text).x;
+}
+
+std::string
+cut_to(const std::string& text, float width) {
+    if (text_width(text.c_str()) <= width) {
+        return text;
+    }
+    constexpr const char CUT[] = "...";
+    const char* end = text.c_str();
+    ImGui::GetFont()->CalcTextSizeA(ImGui::GetFontSize(), std::max(width - text_width(CUT), 0.0F), 0, text.c_str(),
+                                    text.c_str() + text.size(), &end);
+    return std::string(text.c_str(), end) + CUT;
 }
 
 std::string

@@ -128,16 +128,21 @@ apply_filter(ProjectView& view) {
 
 // A folder's row, `name` its ID, open when `force_open`; its icon open or
 // closed as the node is, read as TreeNodeEx reads it; the icon alone while its
-// name is `edited`. Whether it is open.
+// name is `edited`. `kept` is the room at the row's end its name leaves. Whether it is open.
 bool
-folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open, bool edited) {
+folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open, bool edited, float kept) {
     if (force_open) {
         ImGui::SetNextItemOpen(true);
     }
     const bool open = ImGui::TreeNodeUpdateNextOpen(ImGui::GetID(name.c_str()), flags);
+    const std::string icon = std::string(open ? icon::FOLDER_OPEN : icon::FOLDER) + " ";
+    std::string shown = edited ? "" : name;
+    if (kept > 0) {
+        shown = cut_to(shown, ImGui::GetContentRegionAvail().x - ImGui::GetTreeNodeToLabelSpacing()
+                                  - text_width(icon.c_str()) - kept);
+    }
     // manual: data, the project's folders
-    return ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", open ? icon::FOLDER_OPEN : icon::FOLDER,
-                             edited ? "" : name.c_str());
+    return ImGui::TreeNodeEx(name.c_str(), flags, "%s%s", icon.c_str(), shown.c_str());
 }
 
 // What the rows read and ask as they are drawn.
@@ -281,28 +286,31 @@ reveals(const ProjectView& view, const fs::path& path) {
            || (!view.reveal.empty() && project::within(path, view.reveal));
 }
 
-bool
-copies_into(const Imports& imports, const fs::path& folder) {
-    return imports.taking.running() && imports.taking_into == folder;
-}
-
-// How the row of `folder` takes the mouse: all of its width, but for the Cancel of a copy into it.
-ImGuiTreeNodeFlags
-row_width(const Imports& imports, const fs::path& folder) {
-    return ImGuiTreeNodeFlags_SpanAvailWidth
-           | (copies_into(imports, folder) ? ImGuiTreeNodeFlags_AllowOverlap : ImGuiTreeNodeFlags_None);
-}
-
-// A bar and Cancel after the row of `folder` while a drop is copied into it, once that lasts.
-void
-draw_copy_state(Imports& imports, const fs::path& folder) {
-    if (!copies_into(imports, folder)) {
-        return;
+// The wait for a drop's copy into the row of `folder`, once that lasts; no words for none.
+WaitNotice
+copy_notice(const Imports& imports, const fs::path& folder) {
+    if (!imports.taking.running() || imports.taking_into != folder) {
+        return {};
     }
     const bool cancelled = imports.taking.cancelled();
-    if (draw_row_wait(wait_notice(cancelled ? "Cancelling" : "Copying", imports.taking.elapsed_s(),
-                                  cancelled ? std::nullopt : imports.copied.fraction()),
-                      !cancelled)) {
+    return wait_notice(cancelled ? "Cancelling" : "Copying", imports.taking.elapsed_s(),
+                       cancelled ? std::nullopt : imports.copied.fraction());
+}
+
+// A folder's row as folder_node() draws it, all of the panel's width, but for a copy's bar and Cancel at its end.
+bool
+folder_row(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open, const WaitNotice& copy) {
+    const bool copies = !copy.text.empty();
+    return folder_node(name,
+                       flags | ImGuiTreeNodeFlags_SpanAvailWidth
+                           | (copies ? ImGuiTreeNodeFlags_AllowOverlap : ImGuiTreeNodeFlags_None),
+                       force_open, false, copies ? row_wait_least(true) : 0);
+}
+
+// `copy`'s bar and Cancel at the end of its folder's row.
+void
+draw_copy_state(Imports& imports, const WaitNotice& copy) {
+    if (draw_row_wait(copy, !imports.taking.cancelled())) {
         imports.taking.cancel();
     }
 }
@@ -334,16 +342,17 @@ draw_folder(const Rows& rows, const Folder& folder) {
             continue;
         }
         const bool edited = menu.renaming == sub.path;
-        const ImGuiTreeNodeFlags span = edited ? ImGuiTreeNodeFlags_None : row_width(rows.view.imports, sub.path);
-        const bool open = folder_node(sub.name, ImGuiTreeNodeFlags_OpenOnArrow | span,
-                                      rows.view.filter.IsActive() || reveals(rows.view, sub.path), edited);
+        const bool shown = rows.view.filter.IsActive() || reveals(rows.view, sub.path);
+        const WaitNotice copy = copy_notice(rows.view.imports, sub.path);
+        const bool open = edited ? folder_node(sub.name, ImGuiTreeNodeFlags_OpenOnArrow, shown, true, 0)
+                                 : folder_row(sub.name, ImGuiTreeNodeFlags_OpenOnArrow, shown, copy);
         if (edited) {
             ImGui::SameLine(0.0F, 0.0F);
             draw_file_name(menu, rows.open);
         } else {
             drop_row(rows.view, sub.path);
             folder_menu(menu, sub.path, false, rows.view.assets, rows.open);
-            draw_copy_state(rows.view.imports, sub.path);
+            draw_copy_state(rows.view.imports, copy);
         }
         if (open) {
             draw_folder(rows, sub);
@@ -431,11 +440,12 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
         const Folder& root = view.roots[i];
         // Two roots may share a folder name: each keeps its own IDs and open state.
         ImGui::PushID(static_cast<int>(i));
-        const bool open = folder_node(root.name, ImGuiTreeNodeFlags_DefaultOpen | row_width(view.imports, root.path),
-                                      view.filter.IsActive() || reveals(view, root.path), false);
+        const WaitNotice copy = copy_notice(view.imports, root.path);
+        const bool open = folder_row(root.name, ImGuiTreeNodeFlags_DefaultOpen,
+                                     view.filter.IsActive() || reveals(view, root.path), copy);
         drop_row(view, root.path);
         folder_menu(menu, root.path, true, view.assets, open_scene);
-        draw_copy_state(view.imports, root.path);
+        draw_copy_state(view.imports, copy);
         if (open) {
             draw_folder(rows, root);
             ImGui::TreePop();

@@ -64,8 +64,8 @@ shows it once it is saved. Undo then still takes back objects moved and saved
 before, all at once, but not a camera path's or a timeline's keys.
 
 While a drop is copied, a bar after the name of the folder it goes into fills by the
-share copied, with the percentage beside it, or in it where the panel is narrow;
-a copy done in a moment shows none. **Cancel** after it stops the copy and leaves
+share copied, with the percentage beside it, or in it where there is no room; a
+name too long for both is cut short meanwhile. A copy done in a moment shows none. **Cancel** after it stops the copy and leaves
 nothing half copied: of several files dropped together, those already copied
 stay, and a line under the files says how many. What could not be copied is said
 there too, in red, the reason first, such as `Not copied: the disk is full
