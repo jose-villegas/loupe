@@ -205,6 +205,10 @@ add_test(NAME autanas COMMAND autanas_test "${CMAKE_CURRENT_BINARY_DIR}/autanas"
 add_executable(autana_choice_test autana_choice_test.cpp)
 target_link_libraries(autana_choice_test PRIVATE loupe_core loupe_window)
 add_test(NAME autana_choice COMMAND autana_choice_test "${CMAKE_CURRENT_BINARY_DIR}/autana_choice")
+# A project's meshes are made by the autana it chose, trusted, and by no other.
+add_executable(imports_test imports_test.cpp)
+target_link_libraries(imports_test PRIVATE loupe_core loupe_window)
+add_test(NAME imports COMMAND imports_test "${CMAKE_CURRENT_BINARY_DIR}/imports")
 add_executable(packages_panel_test packages_panel_test.cpp)
 target_link_libraries(packages_panel_test PRIVATE loupe_core loupe_window)
 add_test(NAME packages_panel COMMAND packages_panel_test)

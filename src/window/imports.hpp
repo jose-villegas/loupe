@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "packages/render_build.hpp"
 #include "project/import_queue.hpp"
 #include "project/mesh_bake.hpp"
 #include "project/take_in.hpp"
@@ -29,6 +30,7 @@ struct ImportRun {
     std::vector<std::filesystem::path> imports;
     bool wrote = false;
     bool made = false;
+    bool distrusted = false; // the tools' folder was not trusted any more: nothing ran
     project::ImportEnd end;
 };
 
@@ -39,12 +41,22 @@ struct Imports {
     BackgroundJob<project::TakenIn> taking;
     std::vector<project::Renamed> renamed; // while `taking` runs
     BackgroundJob<ImportRun> job;          // the queue's running source; one cancelled runs again
+    std::filesystem::path tools;           // the checkout `job` runs from
+};
+
+// What a tick of run_imports() came to: the imports whose meshes were made
+// anew, and whether the tools' folder turned out not to be trusted any more.
+struct ImportTick {
+    std::vector<std::filesystem::path> made;
+    bool distrusted = false;
 };
 
 // Takes what landed and starts what is next: a drop's copy, and, unless `held`,
-// an import with `checkout`'s tools. A source without an import gets one first.
-// The imports whose meshes were made anew this tick.
-std::vector<std::filesystem::path> run_imports(ProjectView& view, const std::filesystem::path& checkout, bool held);
+// an import with `checkout`'s tools, which `trust` is asked about as it starts.
+// A source without an import gets one first. An import running with other tools
+// than `checkout`'s is stopped, and runs again with those.
+ImportTick run_imports(ProjectView& view, const packages::RendererTrust& trust, const std::filesystem::path& checkout,
+                       bool held);
 // Follows a file or a folder renamed in Loupe: what waits or runs goes where it went.
 void follow_rename(ProjectView& view, const project::Renamed& renamed);
 // Puts off the import that runs when `scene` draws its mesh: opening it makes that too.

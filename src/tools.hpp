@@ -1,7 +1,7 @@
 // The programs the pack tool runs: autana's tools (build_pack.py,
 // render_compare.py, scene_edit.py, import_edit.py, bake.py) on Python, and
 // git. The tools are the autana bundled with Loupe, unpacked in the package
-// cache (packages/packages.hpp), or the checkout a project names. A source
+// cache (packages/packages.hpp), or the checkout the user chose. A source
 // build (LOUPE_PINNED_TOOLS) runs them on the Python and git it was configured
 // with. The downloads carry a Python (cmake/carried_python.cmake), unpacked in
 // the package cache on first use, which runs the bundled autana's; a checkout's

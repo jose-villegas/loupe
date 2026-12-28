@@ -97,9 +97,14 @@ start_copy(ProjectView& view) {
 
 // Makes `source`'s meshes by `imports`, or by a new import when it has none.
 ImportRun
-run_import(const fs::path& source, std::vector<fs::path> imports, const fs::path& checkout,
-           const std::stop_token& stop) {
+run_import(const fs::path& source, std::vector<fs::path> imports, const packages::RendererTrust& trust,
+           const fs::path& checkout, const std::stop_token& stop) {
     ImportRun run;
+    // Asked again, as a build asks: nobody clicks to start this.
+    if (!trust.contains(checkout)) {
+        run.distrusted = true;
+        return run;
+    }
     run.end.made_from = project::import_stamps(source, imports);
     if (imports.empty()) {
         const std::optional<fs::path> made = project::create_import(source, &run.end.why, stop);
@@ -120,20 +125,21 @@ run_import(const fs::path& source, std::vector<fs::path> imports, const fs::path
 }
 
 void
-start_import(ProjectView& view, const fs::path& checkout) {
+start_import(ProjectView& view, const packages::RendererTrust& trust, const fs::path& checkout) {
     Imports& imports = view.imports;
     const std::optional<fs::path> source = imports.queue.next(project::ImportQueue::Clock::now());
     if (!source) {
         return;
     }
     const auto asset = std::ranges::find(view.assets, *source, &project::Asset::path);
-    imports.job.start(
-        [source = *source, checkout, known = asset == view.assets.end() ? std::vector<fs::path>() : asset->imports](
-            const std::stop_token& stop) { return run_import(source, known, checkout, stop); });
+    imports.tools = checkout;
+    imports.job.start([source = *source, trust, checkout,
+                       known = asset == view.assets.end() ? std::vector<fs::path>() : asset->imports](
+                          const std::stop_token& stop) { return run_import(source, known, trust, checkout, stop); });
 }
 
 // Takes the import that landed: what it made anew.
-std::vector<fs::path>
+ImportTick
 take_import(ProjectView& view) {
     Imports& imports = view.imports;
     const bool cancelled = imports.job.cancelled();
@@ -144,7 +150,7 @@ take_import(ProjectView& view) {
     if (run->wrote) { // shown at once: the watch hears it a moment later
         rescan(view);
     }
-    if (cancelled) {
+    if (cancelled || run->distrusted) {
         imports.queue.put_back();
     } else {
         imports.queue.landed(run->end, view.assets);
@@ -154,20 +160,23 @@ take_import(ProjectView& view) {
             log::info(std::format("imported {}", utf8(run->imports.front().filename())));
         }
     }
-    return run->made ? std::move(run->imports) : std::vector<fs::path>();
+    return {.made = run->made ? std::move(run->imports) : std::vector<fs::path>(), .distrusted = run->distrusted};
 }
 
 } // namespace
 
-std::vector<fs::path>
-run_imports(ProjectView& view, const fs::path& checkout, bool held) {
+ImportTick
+run_imports(ProjectView& view, const packages::RendererTrust& trust, const fs::path& checkout, bool held) {
     take_copied(view);
     start_copy(view);
-    std::vector<fs::path> made = take_import(view);
-    if (!held && !view.imports.taking.running()) {
-        start_import(view, checkout);
+    if (view.imports.job.running() && view.imports.tools != checkout) {
+        view.imports.job.cancel(); // what it makes is another autana's than the project's
     }
-    return made;
+    ImportTick tick = take_import(view);
+    if (!held && !view.imports.taking.running()) {
+        start_import(view, trust, checkout);
+    }
+    return tick;
 }
 
 void

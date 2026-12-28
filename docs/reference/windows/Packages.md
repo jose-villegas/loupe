@@ -38,8 +38,8 @@ the bundled autana.
 A project's file may name a folder, as older versions of Loupe wrote it. Loupe
 does not follow it by itself: the [Viewport](Viewport.md) says which folder the
 file names and what trusting it means, and asks. It asks the same about a
-folder you chose and have not trusted. Until you answer, no scene opens and
-nothing in the folder runs. A link or junction is trusted for the folder it
+folder you chose and have not trusted. Until you answer, no scene opens, no
+mesh is imported and nothing in the folder runs. A link or junction is trusted for the folder it
 leads to, which the question names; led elsewhere later, it asks again.
 
 | Answer | Does |

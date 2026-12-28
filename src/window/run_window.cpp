@@ -1725,9 +1725,13 @@ Window::follow_imports() {
     if (!project_) {
         return;
     }
-    // A scene that opens makes the meshes it draws itself.
-    const std::vector<std::filesystem::path> made =
-        window::run_imports(*project_, tool_checkout(), opening_ || packages_.refreshing);
+    // A scene that opens makes the meshes it draws itself; and no mesh is made by
+    // another autana than the project's while which one that is waits for an answer.
+    const auto [made, distrusted] = window::run_imports(*project_, autana_.trusted(), tool_checkout(),
+                                                        opening_ || packages_.refreshing || !autana_.ready());
+    if (distrusted) {
+        autana_.look(); // it is asked about again
+    }
     const std::optional<Options> opened = opened_options();
     if (!opened || opened->scene != outdated_) {
         outdated_.clear(); // one opened since has the new mesh

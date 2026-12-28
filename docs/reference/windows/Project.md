@@ -55,7 +55,7 @@ numbered, and one that brings others gets a folder of its own. With no row under
 it, one scene, pack, recording or mesh is opened, not copied.
 
 Once its files have been still for a second, a mesh that came into the project is
-imported, whether it was dropped, saved there by another program or copied with
+imported by the [autana the project uses](Packages.md#which-autana-a-project-uses), whether it was dropped, saved there by another program or copied with
 the system's file manager. It gets an `.import.toml` beside it
 ([Import settings](../Import-Settings.md)), and can then be dragged onto the
 [Outliner](Outliner.md). It is imported again when it, its materials or its
@@ -68,8 +68,8 @@ An imported mesh has none.
 
 | After a mesh's name | Is |
 |---|---|
-| `clock` | waiting to be imported |
-| a spinner | being imported |
+| `clock` | waiting to be imported; until you answer, when the [Viewport](Viewport.md) asks which autana the project uses |
+| `loader` | being imported |
 | `circle-alert`, in red | failed; it is tried again when its files change, or with Import |
 | `circle-dashed` | not imported: no import names it: it was there when the project opened, or autana cannot read it as it is |
 

@@ -117,6 +117,11 @@ AutanaChoice::looking() const {
     return job_.running() && !(choice && choice->empty());
 }
 
+bool
+AutanaChoice::ready() const {
+    return !looking() && !question() && unfit().empty();
+}
+
 void
 AutanaChoice::settle() {
     changed_ = true;

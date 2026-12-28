@@ -52,6 +52,10 @@ class AutanaChoice {
     // Whether which autana to run is not known yet: no scene opens until poll() or a choice.
     bool looking() const;
 
+    // Whether what the project runs is settled and can be used, so its tools may
+    // run unasked, as an import does; not while a look or a question stands.
+    bool ready() const;
+
     double
     looking_s() const {
         return job_.elapsed_s();

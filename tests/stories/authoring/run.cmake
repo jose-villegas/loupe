@@ -2,7 +2,8 @@
 # (offscreen.cmake), each on files of its own in OUT: new_project makes a
 # project from the start panel, project_files uses the Project panel's menus,
 # drop_mesh drops mesh/shape.obj on an empty scene, and drop_files drops it on
-# the window from outside the project, then copies another in. Each run's output goes in
+# the window from outside the project, then copies another in; drop_waits drops it
+# on a project whose autana is still asked about. Each run's output goes in
 # OUT/<recipe>.log; it fails when any run failed, after running them all.
 #
 #   cmake -DSTORYBOARD=... -DOUT=... -P tests/stories/authoring/run.cmake
@@ -60,6 +61,13 @@ file(WRITE "${OUT}/outside/blue.mtl" "newmtl clay\nKd 0.1 0.2 0.9\n")
 file(WRITE "${OUT}/outside/broken.obj" "v 0 0 0\nusemtl clay\nf 1 2 3\n")
 file(WRITE "${OUT}/outside/model.blend" "none Loupe reads\n")
 story(drop_files "PROJECT=${OUT}/in/loupe.project.toml" "OUTSIDE=${OUT}/outside" "FILES=${OUT}/in/files")
+# An autana that is there and says so if its importer runs.
+file(WRITE "${OUT}/asked/other/launcher/tools/r3d/build_pack.py" "")
+file(WRITE "${OUT}/asked/other/launcher/tools/r3d/mesh_import.py" "open(r'${OUT}/asked/ran', 'w')\n")
+file(WRITE "${OUT}/asked/loupe.project.toml" "name = 'files'\nroots = ['files']\nautana = 'other'\n")
+file(WRITE "${OUT}/asked/files/main.scene.toml" "[[objects]]\nname = 'camera'\nposition = [0.0, 1.0, 5.0]\n\n[objects.camera]\n")
+file(WRITE "${OUT}/asked/files/props/notes.txt" "kept\n")
+story(drop_waits "PROJECT=${OUT}/asked/loupe.project.toml" "OUTSIDE=${OUT}/outside")
 if(failed)
     message(FATAL_ERROR "authoring recipes failed: ${failed}")
 endif()
@@ -73,3 +81,7 @@ made("${OUT}/in/files/props/shape.mtl")
 made("${OUT}/in/files/props/shape.bundle")
 made("${OUT}/in/files/other.bundle")
 made("${OUT}/in/files/model.blend")
+made("${OUT}/asked/files/props/shape.bundle")
+if(EXISTS "${OUT}/asked/ran")
+    message(FATAL_ERROR "drop_waits: the autana nobody chose ran its importer")
+endif()
