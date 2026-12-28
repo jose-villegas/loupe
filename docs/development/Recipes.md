@@ -84,9 +84,12 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `packages` | while [Packages](../reference/windows/Packages.md) is open, each row as `autana COPY COMMIT FORMATS TREE`, joined by a space |
 | `packages_selected` | its selected row, the same way |
 | `packages_status` | the renderer notice above the rows: trust needed, build progress or a failure |
+| `packages_busy` | whether its rows are being read or a renderer opens, which holds Refresh and Update |
 | `packages_from` | where the selected row comes from, as its column says it |
-| `packages_head` | the selected row's `BRANCH: SUBJECT` of its last commit |
+| `packages_head` | the selected row's `BRANCH: SUBJECT` of its last commit, the subject alone on no branch |
 | `packages_add` | why Packages' Add refused what was typed; empty when it did not |
+| `packages_refs` | the branches and tags Add offers of a git address, the picked one first |
+| `packages_notice` | what Update found, or what Remove asks, of a fetched row; empty for nothing |
 | `autana_question` | what the Viewport asks about the open project's autana; empty when nothing |
 | `refreshed` | what Packages' last Refresh did: `Refreshed`, or why not |
 | `project_checkout` | the checkout the open project's tools run from: `bundled`, or its folder's name; empty with no project |

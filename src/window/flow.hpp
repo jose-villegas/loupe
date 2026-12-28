@@ -3,6 +3,8 @@
 // never runs past the panel, whatever its width or the labels' lengths.
 #pragma once
 
+#include <string>
+
 namespace loupe::window {
 
 // Puts the next item, `width` pixels wide, beside the last item when it fits
@@ -14,6 +16,9 @@ float button_width(const char* label);
 float check_width(const char* label);
 // How wide ImGui draws `text` as plain text.
 float text_width(const char* text);
+// `text` from outside as a widget's label: ImGui takes what follows ## for an
+// ID and hides it, so a folder "bundled##x" would read as "bundled".
+std::string label_of(std::string text);
 // `text` in the disabled colour, wrapped at the panel's edge.
 void hint(const char* text);
 

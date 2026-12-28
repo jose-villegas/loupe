@@ -1,23 +1,24 @@
 // The packages Loupe runs the tools of, as Window > Packages lists them: for
 // now autana alone. Each copy is a row: the one this Loupe is built against
-// (bundled), each folder the user added, and each one a project's file names,
-// with where it comes from, its branch and last commit, whether its pack
+// (bundled), each folder the user added or had Loupe fetch, and each one a
+// project's file names, with where it comes from, its branch and last commit, whether its pack
 // formats are this Loupe's, whether its tree is clean, and the projects that use it. Refresh brings a checkout up to its upstream with
 // git, or, for a submodule, the repository holding it.
 #pragma once
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "packages/fetched.hpp"
 #include "tools.hpp"
 
 namespace loupe::packages {
 
-struct RendererTrust;
 // The tool every autana that builds packs has, under its folder.
 inline constexpr std::string_view PACK_TOOL = "launcher/tools/r3d/build_pack.py";
 // How a copy's formats stand against this Loupe's (format_diffs()).
@@ -35,6 +36,7 @@ struct Copy {
     std::string package;               // "autana"
     std::filesystem::path folder;      // empty: the copy bundled with Loupe
     bool added = false;                // the user added it
+    std::optional<Source> source;      // for one Loupe fetched
     std::vector<std::string> named_by; // the projects whose file names it
     std::string branch;                // empty when it is on none, or git cannot say
     std::string commit, date, subject; // empty when git cannot say
@@ -60,10 +62,12 @@ struct Use {
 struct Known {
     std::vector<std::filesystem::path> added; // the user's list
     std::vector<Use> uses, named;
+    Fetched store = Fetched{}; // where the fetched ones lie
 };
 
 // Every package's copies: the bundled one first, then each folder `known`
-// holds once: added, used, then named. Only trusted rows run git.
+// holds once: added, used, then named. Only trusted rows run git, and
+// fetched ones, whose .git is Loupe's work.
 // Git's logs go in `scratch`; a
 // request on `stop` ends git, and the rows it had not read say nothing of it.
 std::vector<Copy> list(const RendererTrust& trust, const Known& known, const std::filesystem::path& scratch,
@@ -73,15 +77,16 @@ std::filesystem::path checkout(const Copy& copy);
 // A checkout as the panel names it: "bundled" for an empty `folder` or
 // bundled_folder(), else the folder's name.
 std::string checkout_label(const std::filesystem::path& folder);
-// Where `copy` comes from: "bundled with Loupe", "added by you" or "named by
-// project X", both when both.
+// Where `copy` comes from: "bundled with Loupe", the address it was fetched
+// from, "added by you" or "named by project X", and that too for the others.
 std::string origin(const Copy& copy);
 // `copy` as one line, for a test to read: "autana FOLDER COMMIT FORMATS TREE",
 // FOLDER the folder's name or "bundled", TREE "-" for the bundled copy.
 std::string row_line(const Copy& copy);
 // What Refresh on `copy` moves, as its button says it: "Refresh", or
 // "Refresh (moves FOLDER)" for a submodule; empty for the bundled copy, which
-// About updates with Loupe.
+// About updates with Loupe, and for a fetched one, which Update moves
+// (Fetched::newest()).
 std::string refresh_label(const Copy& copy);
 // Brings `copy` up to its upstream: fetch, a fast-forward and the submodules.
 // A submodule moves the repository holding it. Refused, with `said` saying
@@ -101,6 +106,8 @@ struct Version {
 // The autana this Loupe is built against, which it carries as an archive
 // (cmake/autana_package.cmake): its tools write the formats this Loupe reads.
 Version bundled();
+// Its commit with the date and subject it had as this Loupe was built.
+Head bundled_head();
 // autana's demo scenes at that same commit, carried as an archive of their
 // own: what a demo project is a copy of (project/demos.hpp).
 Version bundled_demos();

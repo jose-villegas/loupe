@@ -14,7 +14,7 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 |---|---|
 | `settings.txt` | the settings below, one `key=value` per line |
 | `recent.txt` | the last 10 scenes, recordings and source meshes opened, most recent first |
-| `autana.json` | the autana folders you added, and the one you chose for each project; one that does not read is kept beside it as `autana.json.bad` ([Packages](windows/Packages.md#which-autana-a-project-uses)) |
+| `autana.json` | the autana folders you added or had fetched, and the one you chose for each project; one that does not read is kept beside it as `autana.json.bad` ([Packages](windows/Packages.md#which-autana-a-project-uses)) |
 | `trusted-renderers.txt` | the autana folders you trust to run, one per line |
 | `boards.json` | the last board listing, shown at once on the next start ([View a board](../board/View-a-Board.md)) |
 | `sources.json` | each scene's [Textures](windows/Viewport.md) choice and each [source mesh](../editor/Open-a-Source.md)'s Up axis and texture folder |
@@ -37,7 +37,7 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 |---|---|
 | `name` | the project's name, shown above its files |
 | `roots` | one or more folders of assets, relative to the file; a root may sit outside the file's folder |
-| `autana` | optional, reserved for the version of autana the project needs, as `autana = "0.1"`: not compared with anything yet, and not written by Save Project As. A folder here, from an older Loupe, is offered to you and used only if you choose it ([Packages](windows/Packages.md#which-autana-a-project-uses)) |
+| `autana` | optional, reserved for the version of autana the project needs, as `autana = "0.1"`: not compared with anything yet, and not written by Save Project As. A folder here, from an older Loupe, or a git address (`https://HOST/OWNER/autana.git#BRANCH`), is offered to you and used only if you choose it ([Packages](windows/Packages.md#which-autana-a-project-uses)) |
 
 Any other key is refused, and the message names it, as is a root that
 is no folder.

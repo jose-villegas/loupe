@@ -24,7 +24,7 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | path | the scrub bar over a selected camera's path: the frame at the time picked |
 | Open Packages | under a refusal for a checkout's pack formats: opens [Packages](Packages.md) on that checkout |
 | Use bundled | beside Open Packages, when the open project runs another autana: puts it back on the one bundled with Loupe and opens the scene again |
-| Trust and use it, Use it, Use bundled | under the question which autana the project uses, before any scene opens ([Packages](Packages.md#which-autana-a-project-uses)) |
+| Fetch..., Trust and use it, Use it, Use bundled | under the question which autana the project uses, before any scene opens ([Packages](Packages.md#which-autana-a-project-uses)) |
 | Also remove this line from loupe.project.toml | with either answer, takes the `autana` line out of the project's file |
 | Open demo project | under a refusal for a scene's own files, such as one from another version of autana: asks for a folder and opens this Loupe's demos there ([Demo project](Demo-Project.md)) |
 | Open a fresh copy | the same in a demo project, and where one was edited or could not be refreshed: puts this Loupe's demos beside it |

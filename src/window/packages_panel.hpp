@@ -1,8 +1,8 @@
 // The Packages panel (Window > Packages, Ctrl+Shift+P): a row per copy of a
 // package Loupe runs the tools of (packages/packages.hpp), with where it comes
 // from, its branch and last commit, how its pack formats stand against this
-// Loupe's and the projects that use it; Add..., which takes a folder; and the
-// selected copy's details, Use for this project, Refresh and Remove. Refresh
+// Loupe's and the projects that use it; Add... (window/add_autana.hpp); and the
+// selected copy's details, Use for this project, Refresh or Update, and Remove. Refresh
 // runs off the window's thread; the panel says it is running and, after, what
 // it did.
 #pragma once
@@ -20,7 +20,9 @@
 #include "engine/renderer.hpp"
 #include "packages/packages.hpp"
 #include "packages/render_build.hpp"
+#include "window/add_autana.hpp"
 #include "window/background_job.hpp"
+#include "window/fetched_row.hpp"
 
 namespace loupe::window {
 
@@ -39,19 +41,6 @@ struct Prepared {
     bool drop_line = false; // once in use, its line leaves the project's file
 };
 
-// How long an Add... field's text may be.
-inline constexpr size_t ADDRESS_SIZE = 1024;
-
-// Add...'s field while it shows, why its last try was refused, and what was
-// pressed this tick.
-struct AddAutana {
-    bool shown = false;
-    std::array<char, ADDRESS_SIZE> address = {};
-    std::string why;
-    bool looking = false; // Add was pressed, and the folder is being looked at
-    bool browse = false, add = false;
-};
-
 // The open project's side of the panel. Its folders are as the rows have them,
 // links followed, so the panel compares names and reads no disk.
 struct ProjectAutana {
@@ -63,6 +52,8 @@ struct ProjectAutana {
 struct Packages {
     bool open = false;
     AddAutana adding;
+    FetchedRow fetched;
+    BackgroundJob<bool> erasing;  // a removed folder's deletion
     std::filesystem::path select; // the folder whose row is selected once it is listed; empty for none
     std::vector<packages::Copy> copies;
     bool listed = false;       // the rows are listed, or being listed; false asks for a listing

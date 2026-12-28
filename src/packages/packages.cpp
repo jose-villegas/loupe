@@ -35,19 +35,56 @@ formats_of(const std::vector<FormatDiff>& diffs) {
 // `git status`'s option for tracked files alone.
 const std::vector<std::string> TRACKED = {"--untracked-files=no"};
 
+// The branch `folder` is on, or what of `source` was fetched: a branch, "tag NAME", or empty for a commit.
+std::string
+branch_of(const fs::path& folder, const std::optional<Source>& source, const fs::path& log,
+          const std::stop_token& stop) {
+    if (source) {
+        const std::string& ref = source->address.ref;
+        return source->kind == RefKind::Branch ? ref : source->kind == RefKind::Tag ? "tag " + ref : "";
+    }
+    std::string why;
+    return git_in(folder, {"symbolic-ref", "-q", "--short", "HEAD"}, log, &why, stop).value_or("");
+}
+
+// What Git says of a trusted checkout's files, and of the repository holding it, into `copy`.
+void
+read_state(Copy& copy, const fs::path& log, const std::stop_token& stop) {
+    std::string why;
+    if (const auto files = changed_files(copy.folder, TRACKED, {}, log, &why, stop)) {
+        copy.tree = files->empty() ? Tree::Clean : Tree::Dirty;
+        for (const Change& change : *files | std::views::take(DIRTY_NAMED)) {
+            copy.dirty.push_back(change.path);
+        }
+    }
+    if (const std::optional<std::string> super =
+            git_in(copy.folder, {"rev-parse", "--show-superproject-working-tree"}, log, &why, stop);
+        super && !super->empty()) {
+        copy.superproject = fs::path(*super);
+    }
+}
+
 Copy
-checkout_copy(const RendererTrust& trust, const fs::path& folder, const fs::path& scratch, const std::stop_token& stop,
-              const FormatVersions& reader) {
+checkout_copy(const RendererTrust& trust, const fs::path& folder, const Fetched& store, const fs::path& scratch,
+              const std::stop_token& stop, const FormatVersions& reader) {
     Copy copy;
     copy.package = AUTANA;
     copy.folder = folder;
     std::error_code error;
     copy.builds = fs::exists(folder / PACK_TOOL, error);
-    copy.incompatible = renderer_error(folder);
+    if (std::string cut_short; !store.finish_move(folder, &cut_short)) {
+        copy.incompatible = cut_short;
+    } else {
+        copy.incompatible = renderer_error(folder);
+    }
     copy.diffs = format_diffs(folder, reader);
     copy.formats = formats_of(copy.diffs);
-    if (!trust.contains(folder)) {
+    copy.source = store.source(folder);
+    const bool trusted = trust.contains(folder);
+    if (!trusted) {
         copy.tree = Tree::Untrusted;
+    }
+    if (!trusted && !copy.source) {
         return copy;
     }
     if (!fs::exists(folder / ".git", error)) {
@@ -59,18 +96,9 @@ checkout_copy(const RendererTrust& trust, const fs::path& folder, const fs::path
         copy.date = head->date;
         copy.subject = head->subject;
     }
-    std::string why;
-    copy.branch = git_in(folder, {"symbolic-ref", "-q", "--short", "HEAD"}, log, &why, stop).value_or("");
-    if (const auto files = changed_files(folder, TRACKED, {}, log, &why, stop)) {
-        copy.tree = files->empty() ? Tree::Clean : Tree::Dirty;
-        for (const Change& change : *files | std::views::take(DIRTY_NAMED)) {
-            copy.dirty.push_back(change.path);
-        }
-    }
-    if (const std::optional<std::string> super =
-            git_in(folder, {"rev-parse", "--show-superproject-working-tree"}, log, &why, stop);
-        super && !super->empty()) {
-        copy.superproject = fs::path(*super);
+    copy.branch = branch_of(folder, copy.source, log, stop);
+    if (trusted) {
+        read_state(copy, log, stop);
     }
     return copy;
 }
@@ -110,7 +138,10 @@ list(const RendererTrust& trust, const Known& known, const fs::path& scratch, co
     std::vector<Copy> copies;
     Copy& bundled = copies.emplace_back();
     bundled.package = AUTANA;
-    bundled.commit = packages::bundled().commit;
+    const Head head = bundled_head();
+    bundled.commit = head.commit;
+    bundled.date = head.date;
+    bundled.subject = head.subject;
     bundled.builds = true;
     const auto pin = read_formats();
     const auto& loaded = reader.empty() ? pin : reader;
@@ -129,7 +160,9 @@ list(const RendererTrust& trust, const Known& known, const fs::path& scratch, co
             return copies.front();
         }
         const auto same = std::ranges::find_if(copies, [&](const Copy& copy) { return copy.folder == folder; });
-        return same != copies.end() ? *same : copies.emplace_back(checkout_copy(trust, folder, scratch, stop, loaded));
+        return same != copies.end()
+                   ? *same
+                   : copies.emplace_back(checkout_copy(trust, folder, known.store, scratch, stop, loaded));
     };
     for (const fs::path& folder : known.added) {
         row(folder).added = true;
@@ -158,7 +191,9 @@ origin(const Copy& copy) {
     if (copy.folder.empty()) {
         return "bundled with Loupe";
     }
-    std::string text = copy.added ? "added by you" : "";
+    std::string text = copy.source  ? shown(std::string_view(copy.source->address.url))
+                       : copy.added ? "added by you"
+                                    : "";
     for (const std::string& project : copy.named_by) {
         text += (text.empty() ? "named by project " : ", named by project ") + shown(std::string_view(project));
     }
@@ -174,7 +209,7 @@ row_line(const Copy& copy) {
 
 std::string
 refresh_label(const Copy& copy) {
-    if (copy.folder.empty()) {
+    if (copy.folder.empty() || copy.source) {
         return {};
     }
     return copy.superproject.empty() ? "Refresh" : "Refresh (moves " + shown(copy.superproject) + ")";

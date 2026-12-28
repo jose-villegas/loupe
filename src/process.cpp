@@ -1,10 +1,12 @@
 #include "process.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
 #include <format>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -19,12 +21,14 @@
 // After windows.h, which it needs.
 #include <shellapi.h>
 #else
+#include <cerrno>
 #include <csignal>
 #include <thread>
 
 #include <fcntl.h>
 #include <spawn.h>
 #include <sys/wait.h>
+#include <unistd.h>
 extern char** environ;
 #endif
 
@@ -36,6 +40,17 @@ namespace fs = std::filesystem;
 namespace loupe {
 
 namespace {
+
+// What Git hands a hook, or a command of its own, to name the repository it
+// ran in: a program Loupe starts is told which one it is for by its folder.
+constexpr std::array<std::string_view, 14> REPOSITORY_VARIABLES = {
+    "GIT_DIR",          "GIT_WORK_TREE",
+    "GIT_COMMON_DIR",   "GIT_INDEX_FILE",
+    "GIT_NAMESPACE",    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE", "GIT_OBJECT_DIRECTORY",
+    "GIT_GRAFT_FILE",   "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_ATTR_SOURCE",  "GIT_QUARANTINE_PATH",
+    "GIT_DEFAULT_HASH", "GIT_IMPLICIT_WORK_TREE"};
 
 #if defined(_WIN32)
 // One argument as the C runtime splits a command line back into argv; one
@@ -71,6 +86,38 @@ command_line(const std::vector<std::string>& args) {
     return line;
 }
 
+// This process's variables without REPOSITORY_VARIABLES and with `over` over
+// them, as CreateProcess takes them: NAME=VALUE each, in the order of their names.
+std::wstring
+environment_block(const Environment& over) {
+    const auto before = [](const std::wstring& a, const std::wstring& b) {
+        return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+    };
+    std::map<std::wstring, std::wstring, decltype(before)> all(before);
+    wchar_t* const ours = GetEnvironmentStringsW();
+    for (const wchar_t* at = ours; at != nullptr && *at != L'\0';) {
+        const std::wstring_view each = at;
+        // cmd's own start with an equals sign: "=C:=C:\\folder".
+        const size_t equals = each.find(L'=', 1);
+        if (equals != std::wstring_view::npos) {
+            all.emplace(each.substr(0, equals), each.substr(equals + 1));
+        }
+        at += each.size() + 1;
+    }
+    FreeEnvironmentStringsW(ours);
+    for (const std::string_view name : REPOSITORY_VARIABLES) {
+        all.erase(from_utf8(name).wstring());
+    }
+    for (const auto& [name, value] : over) {
+        all.insert_or_assign(from_utf8(name).wstring(), from_utf8(value).wstring());
+    }
+    std::wstring block;
+    for (const auto& [name, value] : all) {
+        block.append(name).append(1, L'=').append(value).append(1, L'\0');
+    }
+    return block + L'\0';
+}
+
 // How often a waiting run_logged() reads its program's output into the log.
 constexpr DWORD OUTPUT_POLL_MS = 50;
 
@@ -82,11 +129,19 @@ inheritable(HANDLE handle) {
            && (flags & HANDLE_FLAG_INHERIT) != 0;
 }
 
+// Whether every process in `job` is to end once no program holds `job`, as when Loupe ends in any way.
+bool
+end_with_loupe(HANDLE job, bool end) {
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {};
+    limits.BasicLimitInformation.LimitFlags = end ? JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE : 0;
+    return SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof limits) != 0;
+}
+
 // Starts `args` with `startup`'s standard handles and no other: a run started
 // at the same time on another thread must not inherit this one's log and hold
 // it open after this one ends. The process, or none.
 std::optional<PROCESS_INFORMATION>
-start(const std::vector<std::string>& args, STARTUPINFOA& startup, HANDLE job) {
+start(const std::vector<std::string>& args, STARTUPINFOA& startup, HANDLE job, const Environment& environment) {
     std::vector<HANDLE> handles;
     for (const HANDLE handle : {startup.hStdInput, startup.hStdOutput, startup.hStdError}) {
         if (inheritable(handle) && std::ranges::find(handles, handle) == handles.end()) {
@@ -106,13 +161,15 @@ start(const std::vector<std::string>& args, STARTUPINFOA& startup, HANDLE job) {
     extended.lpAttributeList = attributes;
     PROCESS_INFORMATION process = {};
     std::string line = command_line(args);
+    std::wstring variables = environment_block(environment);
     // Loupe is a GUI program: a console program it starts would get a console window of its own.
     const bool started =
         UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, static_cast<void*>(handles.data()),
                                   handles.size() * sizeof(HANDLE), nullptr, nullptr)
         && CreateProcessA(args[0].c_str(), line.data(), nullptr, nullptr, TRUE,
-                          CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED, nullptr, nullptr,
-                          &extended.StartupInfo, &process);
+                          CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED
+                              | CREATE_UNICODE_ENVIRONMENT,
+                          variables.data(), nullptr, &extended.StartupInfo, &process);
     DeleteProcThreadAttributeList(attributes);
     if (!started) {
         return std::nullopt;
@@ -128,6 +185,23 @@ start(const std::vector<std::string>& args, STARTUPINFOA& startup, HANDLE job) {
     return process;
 }
 #else
+// This process's variables without REPOSITORY_VARIABLES and with `over` over them, NAME=VALUE each.
+std::vector<std::string>
+environment_lines(const Environment& over) {
+    std::vector<std::string> lines;
+    for (char* const* at = environ; *at != nullptr; ++at) {
+        const std::string_view each = *at;
+        const std::string_view name = each.substr(0, each.find('='));
+        if (!over.contains(name) && std::ranges::find(REPOSITORY_VARIABLES, name) == REPOSITORY_VARIABLES.end()) {
+            lines.emplace_back(each);
+        }
+    }
+    for (const auto& [name, value] : over) {
+        lines.emplace_back(name).append("=").append(value);
+    }
+    return lines;
+}
+
 // How often a waiting run_logged() looks for a stop request and reads its program's output into the log.
 constexpr auto STOP_POLL = std::chrono::milliseconds(50);
 #endif
@@ -159,7 +233,7 @@ argv_of(const std::vector<std::string>& args) {
 
 bool
 run_logged(const std::vector<std::string>& args, const fs::path& log, const std::stop_token& stop, int* exit_code,
-           const std::function<void(std::string_view)>& observe) {
+           const log::Observe& observe, const Environment& environment, Lifetime lifetime) {
     const auto began = std::chrono::steady_clock::now();
     int code = -1;
     // NOLINTNEXTLINE(misc-const-correctness): set where the program ends, below.
@@ -184,7 +258,8 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
         CloseHandle(file);
         return false;
     }
-    if (const std::optional<PROCESS_INFORMATION> process = start(args, startup, job)) {
+    const bool with_loupe = lifetime == Lifetime::WithLoupe && end_with_loupe(job, true);
+    if (const std::optional<PROCESS_INFORMATION> process = start(args, startup, job, environment)) {
         {
             const std::stop_callback end(stop, [job] { TerminateJobObject(job, 1); });
             while (WaitForSingleObject(process->hProcess, OUTPUT_POLL_MS) == WAIT_TIMEOUT) {
@@ -196,12 +271,18 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
         }
         CloseHandle(process->hProcess);
     }
+    if (with_loupe) {
+        (void)end_with_loupe(job, false); // what the program left running on purpose stays
+    }
     CloseHandle(job);
     CloseHandle(file);
     output.poll(true, observe);
     return timed(args, began, ended == 0);
 #else
+    (void)lifetime;
     std::vector<char*> argv = argv_of(args);
+    const std::vector<std::string> variables = environment_lines(environment);
+    std::vector<char*> envp = argv_of(variables);
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_addopen(&actions, 1, log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -216,7 +297,7 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
     // Interactive tools keep the terminal and Ctrl+C. Only a cancellable job
     // needs a group of its own, without a controlling terminal.
     const bool started = (!stop.stop_possible() || posix_spawnattr_setflags(&group, POSIX_SPAWN_SETSID) == 0)
-                         && posix_spawn(&pid, args[0].c_str(), &actions, &group, argv.data(), environ) == 0;
+                         && posix_spawn(&pid, args[0].c_str(), &actions, &group, argv.data(), envp.data()) == 0;
     posix_spawnattr_destroy(&group);
     posix_spawn_file_actions_destroy(&actions);
     if (!started) {
@@ -242,6 +323,30 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
         ended = WEXITSTATUS(status);
     }
     return timed(args, began, ended == 0);
+#endif
+}
+
+int64_t
+own_process() {
+#if defined(_WIN32)
+    return GetCurrentProcessId();
+#else
+    return getpid();
+#endif
+}
+
+bool
+process_runs(int64_t pid) {
+#if defined(_WIN32)
+    const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, static_cast<DWORD>(pid));
+    if (process == nullptr) {
+        return GetLastError() == ERROR_ACCESS_DENIED;
+    }
+    const bool runs = WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+    CloseHandle(process);
+    return runs;
+#else
+    return kill(static_cast<pid_t>(pid), 0) == 0 || errno == EPERM;
 #endif
 }
 
