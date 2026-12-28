@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
-#include <format>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -62,11 +61,12 @@ paused_flights(loupe::Options options, const std::string& camera, const std::str
     if (!check(picked != views.end() && frames->set_view(picked->id), view + " is a view to pick")) {
         return false;
     }
+    const std::string through = view + ", " + camera + " paused at frame ";
     for (const int at : PAUSED) {
         ok &= frames->land(camera) && frames->seek(at);
         for (const int to : FLOWN_TO) {
             const std::string flight =
-                std::format("{}, {} paused at frame {}, flown to frame {}'s view: ", view, camera, at, to);
+                through + std::to_string(at) + ", flown to frame " + std::to_string(to) + "'s view: ";
             // The first pose holds the state later ones are redrawn from: taken off, then flown.
             ok &= frames->fly(camera, still(stood.at(frames->time_ms(at))));
             const std::vector<uint8_t> was = loupe::test::pixels(*frames);

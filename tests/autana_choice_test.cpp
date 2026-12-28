@@ -3,7 +3,6 @@
 // stays put when nothing can be written or a folder does not answer.
 #include <chrono>
 #include <filesystem>
-#include <format>
 #include <future>
 #include <optional>
 #include <string>
@@ -36,7 +35,8 @@ struct Case {
         : out(loupe::real_path(folder)), autana(out / "autana"), config(out / "config") {
         const fs::path header = autana / "launcher" / "tools" / "render" / "render_library.h";
         fs::create_directories(header.parent_path());
-        loupe::test::write_file(header, std::format("#define AUTANA_RENDER_INTERFACE {}u\n", AUTANA_RENDER_INTERFACE));
+        loupe::test::write_file(header,
+                                "#define AUTANA_RENDER_INTERFACE " + std::to_string(AUTANA_RENDER_INTERFACE) + "u\n");
         const fs::path tool = autana / fs::path(loupe::packages::PACK_TOOL);
         fs::create_directories(tool.parent_path());
         loupe::test::write_file(tool, "");

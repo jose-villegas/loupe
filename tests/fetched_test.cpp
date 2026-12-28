@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <optional>
 #include <stop_token>
@@ -61,7 +60,7 @@ struct Case {
         fs::create_directories(work);
         (void)git({"init", "-q", "-b", "main", loupe::utf8(work)});
         write("launcher/tools/r3d/build_pack.py", "");
-        write(HEADER, std::format("#define AUTANA_RENDER_INTERFACE {}u\n", AUTANA_RENDER_INTERFACE));
+        write(HEADER, "#define AUTANA_RENDER_INTERFACE " + std::to_string(AUTANA_RENDER_INTERFACE) + "u\n");
         write(".gitattributes", "*.h filter=evil\n*.bin filter=lfs\n");
         write("art.bin", "version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 1\n");
         write(".gitignore", "build/\n");
