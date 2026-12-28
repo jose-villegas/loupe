@@ -61,10 +61,12 @@ it, so a later Update signs in with your credential helper. An address with an
 with an `@` in its name is picked from the list instead. A repository that
 names its commits by SHA-256 cannot be fetched.
 
-A fetch or an Update that cannot write every file, as on a full disk or with a
-file open in another program, is refused, naming the file. The copy goes back
-to the commit it was at. An Update that ended with Loupe is finished the next
-time Loupe looks at the copy.
+A fetch or an Update that cannot write or delete every file it has to, as on a
+full disk or with a file open in another program, is refused, naming the file.
+The copy goes back to the commit it was at. Where that file stops this too,
+Loupe says so, and finishes the next time it looks at the copy, as it does
+with an Update that ended with Loupe. A file you changed in between is never
+overwritten: Loupe names it and waits until you have moved or deleted it.
 
 To import meshes with a fetched autana's own `mesh_import.py` in a terminal, run
 `git submodule update --init third_party/upstream/meshoptimizer` in its folder

@@ -7,8 +7,10 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <stop_token>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -542,10 +544,14 @@ an_update(const fs::path& out) {
 class Held {
   public:
     explicit Held(const fs::path& file) : folder_(file.parent_path()), open_(file) {
-        fs::permissions(folder_, fs::perms::owner_write, fs::perm_options::remove);
+        std::error_code error;
+        fs::permissions(folder_, fs::perms::owner_write, fs::perm_options::remove, error);
     }
 
-    ~Held() { fs::permissions(folder_, fs::perms::owner_write, fs::perm_options::add); }
+    ~Held() {
+        std::error_code error;
+        fs::permissions(folder_, fs::perms::owner_write, fs::perm_options::add, error);
+    }
 
     Held(const Held&) = delete;
     Held& operator=(const Held&) = delete;
@@ -564,6 +570,52 @@ whole_at(Case& at, const fs::path& folder, const std::string& commit) {
     const std::string head = at.git({"-C", loupe::utf8(folder), "rev-parse", "HEAD"});
     return check(own.empty() && head == commit && at.commit_of(folder) == commit,
                  "whole at " + commit + ": " + head + ", recorded " + at.commit_of(folder) + ", with \"" + own + "\"");
+}
+
+// Git ends well over a file it could not delete, too: one the new commit has
+// not, or one of the new commit's on the way back.
+bool
+files_that_stay_behind(Case& at, const fs::path& folder, const std::string& second) {
+    const GitAddress address = at.address();
+    const Remote remote{.address = address, .scratch = at.scratch, .stop = {}, .observe = {}};
+    fs::remove_all(at.work / "launcher" / "x");
+    at.write("launcher/y/y.c", "one");
+    const std::string third = at.commit("Without x.c");
+    at.push();
+    bool ok = check(at.store.newest(folder, remote, &at.why).has_value(), "a commit without x.c: " + at.why);
+    {
+        const Held held(folder / "launcher" / "x" / "x.c");
+        ok &= check(!at.store.move_to(folder, third, remote, &at.why), "one held that it deletes stops Update");
+        ok &= check(at.why.find("x.c") != std::string::npos, "and is named: " + at.why);
+        ok &= whole_at(at, folder, second);
+    }
+    ok &= check(at.store.move_to(folder, third, remote, &at.why), "let go, it goes through: " + at.why);
+    ok &= whole_at(at, folder, third);
+
+    at.write("launcher/y/y.c", "two");
+    at.write("launcher/z/z.c", "new");
+    const std::string fourth = at.commit("With z.c");
+    at.push();
+    ok &= check(at.store.newest(folder, remote, &at.why).has_value(), "a commit with z.c: " + at.why);
+    {
+        const Held held(folder / "launcher" / "y" / "y.c");
+        const fs::path added = folder / "launcher" / "z" / "z.c";
+        std::optional<Held> too;
+        std::jthread holder([&](const std::stop_token& stop) {
+            while (!stop.stop_requested() && !too) {
+                if (loupe::test::read_file(added) == "new") {
+                    too.emplace(added);
+                }
+            }
+        });
+        ok &= check(!at.store.move_to(folder, fourth, remote, &at.why), "y.c is held");
+        holder.request_stop();
+        holder.join();
+        ok &= check(too && fs::exists(added) && at.why.find("two commits") != std::string::npos,
+                    "and z.c on the way back, which is said: " + at.why);
+    }
+    ok &= check(at.store.newest(folder, remote, &at.why).has_value(), "both let go, the next look finishes: " + at.why);
+    return whole_at(at, folder, fourth) && ok;
 }
 
 // Git ends well over files it could not write.
@@ -598,7 +650,10 @@ files_that_cannot_be_written(const fs::path& out) {
                 "let go, Update goes through: " + at.why);
     ok &= whole_at(at, folder, second);
 
+    ok &= files_that_stay_behind(at, folder, second);
+
     // Longer than any disk takes.
+    const std::string before = at.commit_of(folder);
     const std::string blob = at.in_work({"rev-parse", "HEAD:.gitignore"});
     (void)at.in_work({"update-index", "--add", "--cacheinfo", "100644," + blob + ",launcher/" + std::string(300, 'n')});
     (void)at.in_work({"commit", "-q", "-m", "Three"});
@@ -606,7 +661,7 @@ files_that_cannot_be_written(const fs::path& out) {
     at.push();
     ok &= check(at.store.newest(folder, remote, &at.why) && !at.store.move_to(folder, third, remote, &at.why),
                 "nor does Update leave out a file of too long a name: " + at.why);
-    ok &= whole_at(at, folder, second);
+    ok &= whole_at(at, folder, before);
     return check(at.fetched(address).empty() && at.kept() == 1, "nor a fetch: " + at.why) && ok;
 }
 
@@ -630,9 +685,20 @@ a_move_cut_short(const fs::path& out) {
         loupe::test::write_file(record, text);
     };
     cut(second);
-    loupe::test::write_file(folder / "art.bin", "tw");
     loupe::test::write_file(folder / "launcher" / "new.c", "new");
     loupe::test::write_file(folder / ".git" / "index.lock", "");
+    // What the person wrote since stays: over a file of one commit, of both, or of the new one alone.
+    for (const char* name : {"art.bin", HEADER, "launcher/new.c"}) {
+        const std::string had = loupe::test::read_file(folder / name);
+        loupe::test::write_file(folder / name, "mine");
+        const std::string said = row_of(at, folder).incompatible;
+        ok &= check(said.find(fs::path(name).filename().string()) != std::string::npos
+                        && loupe::test::read_file(folder / name) == "mine",
+                    std::string(name) + ", changed since, stays and is named: " + said);
+        ok &= check(!at.store.newest(folder, remote, &at.why) && at.commit_of(folder) == first, "as Update says");
+        loupe::test::write_file(folder / name, had);
+    }
+    loupe::test::write_file(folder / "art.bin", ""); // made, and not written yet
     ok &= check(row_of(at, folder).incompatible.empty() && loupe::test::read_file(folder / "art.bin") == "two",
                 "cut short among its files, the next look finishes it");
     ok &= whole_at(at, folder, second);
@@ -770,6 +836,7 @@ own_settings(const fs::path& out) {
     std::string mark = filter_mark;
     std::ranges::replace(mark, '\\', '/');
     loupe::test::write_file(out / "gitconfig",
+                            "[remote \"origin\"]\n\tfetch = +refs/heads/*:refs/heads/*\n"
                             "[user]\n\tname = Test\n\temail = test@example.invalid\n[core]\n"
                             "\thooksPath = "
                                 + hooks + "\n\tautocrlf = true\n\texcludesFile = " + ignored

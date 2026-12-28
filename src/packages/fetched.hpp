@@ -86,13 +86,13 @@ class Fetched {
     // also when that commit does not fit this Loupe, or own_work() is not empty.
     std::optional<Newer> newest(const std::filesystem::path& folder, const Remote& remote, std::string* why) const;
     // Puts `folder` at `commit`, which newest() fetched; back where it was,
-    // with `why` naming the file, when one cannot be written.
+    // with `why` naming the file, when one cannot be written or deleted.
     bool move_to(const std::filesystem::path& folder, const std::string& commit, const Remote& remote,
                  std::string* why) const;
 
     // Finishes a move_to() that ended part way, as Loupe did, or takes it back;
-    // false when neither can be done yet. True for any other folder, at the
-    // cost of reading its record.
+    // false when neither can be done yet, or would overwrite a file changed
+    // since. True for any other folder, at the cost of reading its record.
     bool finish_move(const std::filesystem::path& folder, std::string* why) const;
 
     // What is in `folder` that Loupe did not fetch, "changes in src/a.c and 2

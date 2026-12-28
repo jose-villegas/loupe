@@ -8,7 +8,11 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <functional>
+#include <iterator>
+#include <map>
 #include <random>
+#include <set>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -152,8 +156,9 @@ enum class Bring : uint8_t {
 // `git fetch` of one commit.
 bool
 fetch_commit(const Remote& remote, const fs::path& folder, const std::string& what, Bring bring, std::string* why) {
-    std::vector<std::string> args = {"-C", utf8(folder), "fetch",  "--progress", "--depth",
-                                     "1",  "--no-tags",  "origin", what};
+    // The person's own settings can name refs for any "origin" to be kept in: into none here.
+    std::vector<std::string> args = {"-C", utf8(folder), "fetch",     "--progress", "--depth",
+                                     "1",  "--no-tags",  "--refmap=", "origin",     what};
     if (bring != Bring::Whole) {
         // On no branch, Git would not say by itself what it has.
         args.insert(args.end() - 2, bring == Bring::Outline ? "--filter=blob:none" : "--negotiation-tip=HEAD");
@@ -258,11 +263,135 @@ under_way(const Move& move, const fs::path& folder) {
     return move.by != 0 && process_runs(move.by) && !error && fs::file_time_type::clock::now() - since < LONGEST;
 }
 
-// `folder`'s files as `commit` has them, whatever is there with `force`; false
-// with `why` naming one that could not be written, over which Git ends well.
+// The commit a folder's files are of, empty for a new folder, and the one they are to be of.
+struct Step {
+    std::string from, to;
+};
+
+using Names = std::set<std::string, std::less<>>;
+
+// What Git wrote with a NUL after each.
+std::vector<std::string>
+nul_ended(std::string_view text) {
+    std::vector<std::string> all;
+    while (!text.empty()) {
+        const size_t end = std::min(text.find('\0'), text.size());
+        all.emplace_back(text.substr(0, end));
+        text.remove_prefix(std::min(end + 1, text.size()));
+    }
+    return all;
+}
+
+// Each file `step` touches: 'A' for one it adds, 'D' for one it deletes, another letter for one it changes.
+std::optional<std::map<std::string, char, std::less<>>>
+touched(const fs::path& folder, const Step& step, const fs::path& log) {
+    std::string why;
+    const auto said =
+        git_in(folder, {"diff-tree", "-r", "-z", "--no-renames", "--name-status", step.from, step.to, "--"}, log, &why);
+    if (!said) {
+        return std::nullopt;
+    }
+    std::map<std::string, char, std::less<>> files;
+    const std::vector<std::string> parts = nul_ended(*said);
+    for (size_t i = 0; i + 1 < parts.size(); i += 2) {
+        files.emplace(parts[i + 1], parts[i].empty() ? ' ' : parts[i].front());
+    }
+    return files;
+}
+
+// Whether `folder` has the commit `name`.
 bool
-check_out(const Remote& remote, const fs::path& folder, const std::string& commit, bool force, std::string* why) {
-    std::vector<std::string> args = {"-C", utf8(folder), "checkout", "-q", "--progress", "--detach", commit};
+has_commit(const fs::path& folder, const std::string& name, const fs::path& log) {
+    std::string why;
+    return git_in(folder, {"cat-file", "-e", name + "^{commit}"}, log, &why).has_value();
+}
+
+// The files `step` deletes that are there all the same; none when Git cannot tell.
+std::optional<std::vector<std::string>>
+left_behind(const fs::path& folder, const Step& step, const fs::path& log) {
+    std::vector<std::string> left;
+    if (step.from.empty()) {
+        return left;
+    }
+    const auto files = touched(folder, step, log);
+    if (!files) {
+        // Nothing can be left of a commit that was never there.
+        return has_commit(folder, step.from, log) ? std::nullopt : std::optional(left);
+    }
+    std::string why;
+    const auto others = git_in(folder, {"ls-files", "--others", "-z"}, log, &why);
+    if (!others) {
+        return std::nullopt;
+    }
+    for (std::string& name : nul_ended(*others)) {
+        if (const auto file = files->find(name); file != files->end() && file->second == 'D') {
+            left.push_back(std::move(name));
+        }
+    }
+    return left;
+}
+
+// The files of `commit` that are in `folder` with other bytes. An index in `scratch` is asked, not the folder's own.
+std::optional<Names>
+unlike(const fs::path& folder, const std::string& commit, const fs::path& scratch) {
+    const fs::path index = scratch / "other.index", log = scratch / "other.log";
+    std::error_code error;
+    fs::remove(index, error);
+    const auto run = [&](std::vector<std::string> args) {
+        std::string why;
+        args.insert(args.begin(), {"-C", utf8(folder)});
+        return git(args, log, &why, {}, {{"GIT_INDEX_FILE", utf8(index)}});
+    };
+    if (!run({"read-tree", commit})) {
+        return std::nullopt;
+    }
+    (void)run({"update-index", "-q", "--refresh"}); // fails for a file that differs, which the next one names
+    const auto said = run({"diff-files", "--name-only", "-z", "--diff-filter=d"});
+    if (!said) {
+        return std::nullopt;
+    }
+    const std::vector<std::string> names = nul_ended(*said);
+    return Names(names.begin(), names.end());
+}
+
+// The files a Git that ended during `step` cannot have left as they are: those
+// with neither commit's bytes. One it had made and not written yet is empty.
+std::optional<std::vector<std::string>>
+changed_since(const fs::path& folder, const Step& step, const fs::path& scratch) {
+    const auto files = touched(folder, step, scratch / "other.log");
+    const auto from = unlike(folder, step.from, scratch), to = unlike(folder, step.to, scratch);
+    if (!files || !from || !to) {
+        return std::nullopt;
+    }
+    const auto letter = [&files](const std::string& name) {
+        const auto file = files->find(name);
+        return file == files->end() ? '\0' : file->second;
+    };
+    std::vector<std::string> changed;
+    std::ranges::copy_if(*from, std::back_inserter(changed),
+                         [&](const std::string& name) { return to->contains(name) || letter(name) == 'D'; });
+    std::ranges::copy_if(*to, std::back_inserter(changed),
+                         [&](const std::string& name) { return letter(name) == 'A'; });
+    std::erase_if(changed, [&](const std::string& name) {
+        std::error_code error;
+        const auto size = fs::file_size(folder / from_utf8(name), error);
+        return !error && size == 0 && letter(name) != '\0' && letter(name) != 'D';
+    });
+    return changed;
+}
+
+// "src/a.c and 2 more".
+std::string
+some_of(const std::vector<std::string>& names) {
+    return shown(std::string_view(names.front()))
+           + (names.size() > 1 ? std::format(" and {} more", names.size() - 1) : "");
+}
+
+// `folder`'s files as `step` has them, whatever is there with `force`; false
+// with `why` naming one that could not be written or deleted, over which Git ends well.
+bool
+check_out(const Remote& remote, const fs::path& folder, const Step& step, bool force, std::string* why) {
+    std::vector<std::string> args = {"-C", utf8(folder), "checkout", "-q", "--progress", "--detach", step.to};
     if (force) {
         args.insert(args.end() - 1, "--force");
     }
@@ -270,25 +399,28 @@ check_out(const Remote& remote, const fs::path& folder, const std::string& commi
     // already, once it has written the rest: with its index there, it looks.
     std::string ignored;
     if (!remote.run(args, why)
-        && !(force && remote.run({"-C", utf8(folder), "reset", "-q", "--mixed", commit}, &ignored))) {
+        && !(force && remote.run({"-C", utf8(folder), "reset", "-q", "--mixed", step.to}, &ignored))) {
         return false;
     }
     const auto files = changed_files(folder, {"--untracked-files=no"}, {}, remote.log(), why, remote.stop);
-    if (!files) {
+    auto wrong = left_behind(folder, step, remote.log());
+    if (!files || !wrong) {
         *why = "Git cannot tell whether every file was written: the disk may be full.";
-    } else if (!files->empty()) {
-        *why = std::format("{}{} could not be written: a program may be using it, the disk may be full, or it may not "
-                           "take such a name.",
-                           shown(std::string_view(files->front().path)),
-                           files->size() > 1 ? std::format(" and {} more", files->size() - 1) : "");
+        return false;
     }
-    return files && files->empty();
+    std::ranges::transform(*files, std::back_inserter(*wrong), &Change::path);
+    if (!wrong->empty()) {
+        *why = std::format("{} could not be written or deleted: a program may be using it, the disk may be full, or it "
+                           "may not take such a name.",
+                           some_of(*wrong));
+    }
+    return wrong->empty();
 }
 
 // check_out() of a commit this Loupe can use, which its headers say once they are there.
 bool
-check_out_fit(const Remote& remote, const fs::path& folder, const std::string& commit, bool force, std::string* why) {
-    if (!check_out(remote, folder, commit, force, why)) {
+check_out_fit(const Remote& remote, const fs::path& folder, const Step& step, bool force, std::string* why) {
+    if (!check_out(remote, folder, step, force, why)) {
         return false;
     }
     const std::string unfit = renderer_error(folder);
@@ -472,7 +604,7 @@ Fetched::fetch(const Remote& remote, const Ref& ref, bool by_default, const Rend
         return {};
     }
     const std::string in = utf8(at);
-    if (!check_out_fit(remote, at, FETCH_HEAD, false, why)) {
+    if (!check_out_fit(remote, at, {.from = {}, .to = FETCH_HEAD}, false, why)) {
         return {};
     }
     const auto commit = remote.run({"-C", in, "rev-parse", "HEAD"}, why);
@@ -515,8 +647,9 @@ Fetched::own_work(const fs::path& folder, // NOLINT(bugprone-easily-swappable-pa
         return "what Git cannot tell";
     }
     if (!files->empty()) {
-        return std::format("changes in {}{}", shown(std::string_view(files->front().path)),
-                           files->size() > 1 ? std::format(" and {} more", files->size() - 1) : "");
+        std::vector<std::string> names;
+        std::ranges::transform(*files, std::back_inserter(names), &Change::path);
+        return "changes in " + some_of(names);
     }
     return *commit != source->commit || !refs->empty() ? "commits or tags of your own" : "";
 }
@@ -571,7 +704,7 @@ Fetched::move(const Remote& remote, const fs::path& folder, const std::string& c
         *why = std::format("Loupe cannot write in {}.", shown(folder));
         return false;
     }
-    if (check_out_fit(remote, folder, commit, force, why)) {
+    if (check_out_fit(remote, folder, {.from = source->commit, .to = commit}, force, why)) {
         source->commit = commit;
         if (!write_source(folder, *source)) {
             *why = std::format("Loupe cannot write in {}.", shown(folder));
@@ -580,7 +713,8 @@ Fetched::move(const Remote& remote, const fs::path& folder, const std::string& c
         return true;
     }
     std::string back;
-    if (check_out(remote, folder, source->commit, true, &back) && write_source(folder, *source)) {
+    if (check_out(remote, folder, {.from = commit, .to = source->commit}, true, &back)
+        && write_source(folder, *source)) {
         *why +=
             std::format(" {} is back at {}: Update tries again.", shown(folder.filename()), short_hash(source->commit));
         return false;
@@ -606,6 +740,18 @@ Fetched::finish_move(const fs::path& folder, std::string* why) const {
     std::error_code error;
     fs::remove(folder / ".git" / "index.lock", error); // the ended Git's
     const Scratch scratch("git-");
+    // One whose commit is not there wrote nothing.
+    const bool there = has_commit(folder, cut_short->to, scratch.path() / "other.log");
+    const auto changed =
+        changed_since(folder, {.from = source->commit, .to = there ? cut_short->to : source->commit}, scratch.path());
+    if (!changed || !changed->empty()) {
+        *why = std::format("The last Update of {} ended part way, and {}", shown(folder.filename()),
+                           changed ? std::format("{} was changed since. Move that away or delete it: Update then "
+                                                 "finishes.",
+                                                 some_of(*changed))
+                                   : "Git cannot tell what was changed since: the disk may be full.");
+        return false;
+    }
     const Remote remote{.address = source->address, .scratch = scratch.path(), .stop = {}, .observe = {}};
     return move(remote, folder, cut_short->to, true, why) || !read_move(folder);
 }
