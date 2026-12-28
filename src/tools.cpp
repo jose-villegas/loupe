@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "engine/renderer.hpp"
+#include "failure.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
@@ -204,17 +205,25 @@ missing_python(const fs::path& tools) {
     return "Python " + version + " or newer on PATH: " + get;
 }
 
-// The refusal naming each of `missing`; empty when nothing is.
+// The refusal naming each of `missing`, how to get it on the lines after; empty when nothing is.
 std::string
 refusal(const std::vector<std::string>& missing) {
     if (missing.empty()) {
         return {};
     }
-    std::string text = "the pack tool, which builds a .scene.toml's pack with autana's build_pack.py, needs:";
+    std::string names;
+    std::string text = "\nthe pack tool, which builds a .scene.toml's pack with autana's build_pack.py, needs:";
     for (const std::string& line : missing) {
+        names += (names.empty() ? "" : ", ") + line.substr(0, line.find(" on PATH"));
         text += "\n  - " + line;
     }
-    return text;
+    return "Not found: " + names + text;
+}
+
+// Why `program` failed, by what it wrote in `log`, all of that after it.
+std::string
+broke(const std::string& program, const fs::path& log) {
+    return logged_reason(log) + "\n" + program + " failed:\n" + read_trimmed(log);
 }
 
 // What running `tools`' scripts misses, and git too with `git`: a line for each.
@@ -274,7 +283,7 @@ run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::s
     const bool ok = run_python(tools, line, log, stop);
     std::string out = read_trimmed(log);
     if (!ok) {
-        *why = utf8(script.filename()) + " failed:\n" + out;
+        *why = broke(utf8(script.filename()), log);
         return std::nullopt;
     }
     return out;
@@ -304,7 +313,8 @@ stale_formats(const fs::path& tools, const fs::path& folder, const FormatVersion
     if (rows.empty()) {
         return {};
     }
-    return checkout_named(tools, folder) + " writes packs in formats the loaded renderer does not read:" + rows
+    return "This autana writes packs this Loupe does not read\n" + checkout_named(tools, folder)
+           + " writes packs in formats the loaded renderer does not read:" + rows
            + "\nupdate that checkout, or choose Use bundled in Packages";
 }
 
@@ -347,7 +357,7 @@ refused_files(const PackBuild& build, const std::string& reason) {
     const std::string tools = packages::is_bundled(build.checkout)
                                   ? std::string("this Loupe's autana (") + LOUPE_AUTANA_COMMIT + ")"
                                   : checkout_named(build.checkout, build.folder);
-    return std::format("The files of {} are not in the form {} reads. They are from another version of autana, or an "
+    return std::format("The files of {} are not in the form {} reads\nThey are from another version of autana, or an "
                        "edit broke them:\n{}",
                        build.scene.empty() ? "its firmware" : utf8(build.scene.filename()), tools, reason);
 }
@@ -489,7 +499,7 @@ build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop
     }
     std::error_code error;
     if (fs::create_directories(build.folder, error), error) {
-        *why = "cannot make " + utf8(build.folder) + ": " + error.message();
+        *why = failure("Not built", error, build.folder);
         return false;
     }
     if (std::string stale = stale_formats(build.checkout, build.folder, build.reader ? *build.reader : read_formats());
@@ -506,7 +516,7 @@ build_pack(const PackBuild& build, std::string* why, const std::stop_token& stop
     int exit_code = 0;
     if (!run_python(build.checkout, line, log, stop, &exit_code)) {
         const bool refused = exit_code == BUILD_PACK_REFUSED;
-        *why = refused ? refused_files(build, read_trimmed(log)) : "build_pack.py failed:\n" + read_text(log);
+        *why = refused ? refused_files(build, read_trimmed(log)) : broke("build_pack.py", log);
         if (files_refused != nullptr) {
             *files_refused = refused;
         }
@@ -523,7 +533,7 @@ pack_of(const PackBuild& build, const std::string& entry, std::string* why, cons
     const fs::path script = build.checkout / "launcher" / "tools" / "r3d" / "build_pack.py";
     const fs::path log = build.folder / "pack_of.log";
     if (!run_python(build.checkout, {utf8(script), "--pack-of", entry, utf8(build.scene)}, log, stop)) {
-        *why = "build_pack.py --pack-of failed:\n" + read_text(log);
+        *why = broke("build_pack.py --pack-of", log);
         return std::nullopt;
     }
     // It prints the pack's name alone, on its last line.
@@ -554,7 +564,7 @@ git(const std::vector<std::string>& args, const fs::path& log, std::string* why,
     const bool ok = run(git_program(), args, log, stop, nullptr, environment, observe, lifetime);
     std::string out = read_trimmed(log);
     if (!ok) {
-        *why = "git failed:\n" + out;
+        *why = broke("git", log);
         return std::nullopt;
     }
     return out;
@@ -608,9 +618,10 @@ import_mesh(const fs::path& tools, const MeshImport& asked, const fs::path& log,
         if (const std::string lacking = read_trimmed(log); !lacking.empty()) {
             // Quoted only when it must be: PowerShell does not run a quoted program.
             const std::string program = utf8(python);
-            *why = std::format("autana imports a mesh with Python packages this Python lacks. Install them with:\n"
-                               "{} -m pip install {}",
-                               program.find(' ') == std::string::npos ? program : "\"" + program + "\"", lacking);
+            *why =
+                std::format("Not found: the Python packages {0}\nautana imports a mesh with them. Install them with:\n"
+                            "{1} -m pip install {0}",
+                            lacking, program.find(' ') == std::string::npos ? program : "\"" + program + "\"");
 #if defined(_WIN32)
             if (program.find(' ') != std::string::npos) {
                 *why += "\nIn PowerShell, put & and a space before it.";

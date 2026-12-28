@@ -8,6 +8,7 @@
 #include <system_error>
 #include <utility>
 
+#include "failure.hpp"
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "process.hpp"
@@ -207,20 +208,6 @@ each_line(std::string_view text, Take take) {
     }
 }
 
-// The first line of `said` in which Git gives a reason.
-std::string
-reason(std::string_view said) {
-    std::string first;
-    each_line(said, [&first](std::string_view line) {
-        for (const std::string_view start : {"fatal: ", "error: ", "ERROR: "}) {
-            if (first.empty() && line.starts_with(start)) {
-                first = line.substr(start.size());
-            }
-        }
-    });
-    return first;
-}
-
 } // namespace
 
 fs::path
@@ -231,11 +218,14 @@ Remote::log() const {
 std::optional<std::string>
 Remote::run(const std::vector<std::string>& args, std::string* why) const {
     if (const std::string missing = missing_git(); !missing.empty()) {
-        *why = "Fetching an autana needs " + missing + ".";
+        *why = "Not found: git\nFetching an autana needs " + missing + ".";
         return std::nullopt;
     }
     std::error_code error;
-    fs::create_directories(scratch, error);
+    if (fs::create_directories(scratch, error), error) {
+        *why = failure("Git has no temporary folder", error, scratch);
+        return std::nullopt;
+    }
     fs::remove(log(), error);
     std::vector<std::string> line = {"-C", utf8(scratch)};
     line.insert(line.end(), args.begin(), args.end());
@@ -257,10 +247,14 @@ Remote::run(const std::vector<std::string>& args, std::string* why) const {
     }
     if (!said) {
         const std::string text = read_text(log());
+
         if (data) {
             each_line(text, loupe::log::error);
         }
-        *why = git_refusal(address, text);
+        // A disk with no room takes nothing of what Git says, either.
+        *why = text.empty() ? std::format("Git failed: {}\nIt was reading {}.", logged_reason(log()),
+                                          shown(std::string_view(address.url)))
+                            : git_refusal(address, text);
     }
     return said;
 }
@@ -340,32 +334,31 @@ git_refusal(const GitAddress& address, std::string_view said) {
                            shown(name.substr(0, name.find('\''))));
     }
     if (says({"Host key verification failed"})) {
-        return std::format("SSH does not know {} yet: connect to it once in a terminal and accept its key.", host);
+        return std::format("SSH does not know {} yet\nConnect to it once in a terminal and accept its key.", host);
     }
     if (says({"Could not resolve", "Failed to connect", "Could not connect", "connect to host", "timed out",
               "Network is unreachable"})) {
-        return std::format("Nothing answers at {}: check the address, and that this computer is online.", host);
+        return std::format("Nothing answers at {}\nCheck the address, and that this computer is online.", host);
     }
     if (says({"returned error: 30"})) {
-        return std::format("{} sends Git on to another address, where Loupe does not take your password: give that "
+        return std::format("{} sends Git on to another address\nLoupe does not take your password there: give that "
                            "address.",
                            at);
     }
     if (says({"couldn't find remote ref", "not our ref"})) {
         return std::format("What was asked for is not there any more at {}.", at);
     }
-    if (says({"Permission denied", "Authentication failed", "could not read Username", "could not read Password",
-              "returned error: 401", "returned error: 403"})) {
-        return std::format("{} did not let Loupe in, or is not there: sign in to it with Git first, or give your SSH "
+    // SSH ends its line otherwise than the system does for a file.
+    if (says({"Permission denied (", "Permission denied, ", "Authentication failed", "could not read Username",
+              "could not read Password", "returned error: 401", "returned error: 403"})) {
+        return std::format("{} did not let Loupe in, or is not there\nSign in to it with Git first, or give your SSH "
                            "agent the key.",
                            at);
     }
     if (says({"does not appear to be a git repository", "Repository not found", "' not found"})) {
         return std::format("{} {}, or none open to you.", NO_REPOSITORY, at);
     }
-    const std::string first = reason(said);
-    return first.empty() ? std::format("Git could not read {}; the Console has what it said.", at)
-                         : std::format("Git could not read {}: {}", at, shown(std::string_view(first)));
+    return std::format("Git failed: {}\nIt was reading {}; the Console has what it said.", said_reason(said), at);
 }
 
 } // namespace loupe::packages

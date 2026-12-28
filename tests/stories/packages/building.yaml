@@ -22,8 +22,8 @@
 - loupe.click: "//Viewport/###Open Packages"
 - loupe.wait: {until: [{loupe.packages_status: ~, match: "cancelled"}], timeout_s: 15}
 - loupe.click: "//Packages/###Use for this project"
-- loupe.wait: {until: [{loupe.packages_status: ~, match: "could not build the autana renderer"}], timeout_s: 60}
+- loupe.wait: {until: [{loupe.packages_status: ~, match: "^Renderer not built: "}], timeout_s: 60}
 - loupe.screenshot: {out: failed.png, crop: Packages}
   check:
   - {loupe.packages_status: ~, match: "broken renderer"}
-  - {loupe.refusal: ~, match: "could not build.*Open Packages"}
+  - {loupe.refusal: ~, match: "^Renderer not built: "}

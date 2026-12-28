@@ -352,31 +352,39 @@ remove_tree(const fs::path& folder) {
 }
 
 bool
-write_text(const fs::path& file, std::string_view text) {
-    std::error_code error;
-    fs::create_directories(file.parent_path(), error);
+write_text(const fs::path& file, std::string_view text, std::error_code* error) {
+    std::error_code failed;
+    std::error_code ignored;
+    fs::create_directories(file.parent_path(), ignored);
     const fs::path temp = fs::path(file) += ".tmp";
+    clear_file_error();
     std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    const bool opened = out.is_open();
+    if (opened) {
+        out << text;
+        // Closing writes what is buffered: only then is a full disk known.
+        out.close();
+    }
     if (!out) {
-        return false;
+        failed = file_error();
     }
-    out << text;
-    // Closing writes what is buffered: only then is a full disk known.
-    out.close();
-    if (!out || !rename_retried(temp, file, error)) {
-        fs::remove(temp, error);
-        return false;
+    const bool written = out && rename_retried(temp, file, failed);
+    if (opened && !written) { // what did not open is not Loupe's to remove
+        fs::remove(temp, ignored);
     }
-    return true;
+    if (error != nullptr) {
+        *error = failed;
+    }
+    return written;
 }
 
 bool
-write_lines(const fs::path& file, const std::vector<std::string>& lines) {
+write_lines(const fs::path& file, const std::vector<std::string>& lines, std::error_code* error) {
     std::string text;
     for (const std::string& line : lines) {
         text += line + '\n';
     }
-    return write_text(file, text);
+    return write_text(file, text, error);
 }
 
 std::string

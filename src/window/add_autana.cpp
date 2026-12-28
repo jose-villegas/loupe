@@ -276,7 +276,7 @@ AddAutana::draw() {
         case Stage::Fetching: draw_fetching(); break;
     }
     if (!why_.empty()) {
-        ImGui::TextWrapped("%s", why_.c_str());
+        draw_failure(why_);
     }
 }
 

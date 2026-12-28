@@ -37,6 +37,7 @@
 
 #include "checks.hpp"
 #include "engine/renderer.hpp"
+#include "failure.hpp"
 #include "paths.hpp"
 #include "process.hpp"
 #include "update/sha256.hpp"
@@ -466,7 +467,8 @@ check_rollback(const fs::path& out, const std::string& name) {
         ok &= check(entry.path().extension() != ".old", "nothing is left aside: " + loupe::utf8(entry.path()));
     }
     const bool again = loupe::update::apply_staged(copy, Follow::Releases, &why);
-    ok &= check(!again && why.find("cannot") != std::string::npos, "the stage is kept for the next restart: " + why);
+    ok &= check(!again && (why.starts_with("Not replaced: ") || why.starts_with("The last update did not finish\n")),
+                "the stage is kept for the next restart: " + why);
     return ok;
 }
 
@@ -1057,7 +1059,7 @@ check_updater_stops(const fs::path& out, const std::string& name, const fs::path
     updater.check();
     ok &= check(eventually([&] { return github.arrived == before + 2; }), "and once more, held");
     std::string why;
-    ok &= check(updater.restart(&why) && updater.status().why.ends_with("stopped"),
+    ok &= check(updater.restart(&why) && loupe::headline(updater.status().why) == "stopped",
                 "Restart to update stops it first: " + said(updater.status()));
     ok &= check(loupe::read_text(portable.exe) == NEW_EXE && portable.launches.started.size() == 1,
                 "then applies: " + why);

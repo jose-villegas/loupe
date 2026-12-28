@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <format>
 
+#include "failure.hpp"
 #include "imgui.h"
 #include "paths.hpp"
 #include "tools.hpp"
@@ -218,7 +219,7 @@ draw_trust(Packages& panel) {
 std::string
 renderer_notice(const Packages& panel) {
     if (!panel.failed.empty()) {
-        return packages::checkout_label(panel.failed) + ": " + panel.failure;
+        return failure_of(panel.failed, panel.failure);
     }
     if (panel.selected && *panel.selected < panel.copies.size() && needs_trust(panel.copies[*panel.selected])) {
         return "Needs your trust before it can draw";
@@ -287,8 +288,10 @@ draw_status(Packages& panel) {
         return;
     }
     panel.status = renderer_notice(panel);
-    if (!panel.status.empty()) {
-        ImGui::TextWrapped("%s", panel.status.c_str());
+    if (!panel.failed.empty() && !panel.cancelled) {
+        draw_failure(panel.status);
+    } else if (!panel.status.empty()) {
+        ImGui::TextWrapped("%s", headline(panel.status).c_str());
     }
 }
 
@@ -331,7 +334,11 @@ draw_packages(Packages& panel, const std::optional<ProjectAutana>& project) {
         draw_selected(panel, copy, running || panel.opening);
     }
     if (!panel.refreshing && !panel.refreshed.empty()) {
-        ImGui::TextWrapped("%s", panel.refreshed.c_str());
+        if (panel.unkept) {
+            draw_failure(panel.refreshed);
+        } else {
+            ImGui::TextWrapped("%s", panel.refreshed.c_str());
+        }
     }
 }
 

@@ -8,6 +8,7 @@
 #include "paths.hpp"
 #include "scratch.hpp"
 #include "window/flow.hpp"
+#include "window/panels.hpp"
 #include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
@@ -83,9 +84,11 @@ FetchedRow::step(const packages::Fetched& store) {
             commit_ = newer_->commit;
             reveal_ = REVEAL_FRAMES;
         } else if (found->newer) {
+            failed_ = false;
             said_ = std::format("{} is at the newest commit of {}.", shown(folder_.filename()),
                                 shown(std::string_view(source_.address.ref)));
         } else if (!look_.cancelled()) {
+            failed_ = true;
             said_ = std::move(found->why);
             log::error(said_);
         }
@@ -169,7 +172,12 @@ FetchedRow::draw_update(const packages::Copy& copy, bool held) {
 
 void
 FetchedRow::draw_said(const packages::Copy& copy) const {
-    if (!said_.empty() && folder_ == copy.folder) {
+    if (said_.empty() || folder_ != copy.folder) {
+        return;
+    }
+    if (failed_) {
+        draw_failure(said_);
+    } else {
         ImGui::TextWrapped("%s", said_.c_str());
     }
 }

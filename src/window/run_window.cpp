@@ -19,6 +19,7 @@
 #include "editor/file_edit.hpp"
 #include "editor/scene_text.hpp"
 #include "engine/frames.hpp"
+#include "failure.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 // After imgui.h, whose types its header uses without including it.
@@ -106,12 +107,7 @@ constexpr const char RECORDING_NO_EDITOR[] = "a recording has no scene file to e
 // The Console's share of the viewport's height, when it opens under it.
 constexpr float CONSOLE_SHARE = 0.35F;
 
-// Why something did not open; `files` when that is a scene's own files
-// (build_pack(), tools.hpp), which a fresh demo project is free of.
-struct Refusal {
-    std::string why;
-    bool files = false;
-};
+using window::Refusal;
 
 // What opening a scene brought: its pack, ready-made or built, or why there is none.
 struct Built {
@@ -701,7 +697,7 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem:
     draw_textures(shown, config);
     if (editor) {
         if (!shown.compare_why.empty()) {
-            window::hint(shown.compare_why.c_str());
+            window::draw_failure(shown.compare_why);
         }
         window::draw_path_scrub(*editor, *shown.frames, &shown.timeline.seek_to);
     }
@@ -959,10 +955,10 @@ change_refused(const SceneText& scene, const window::ObjectAsk& ask, const std::
     return why;
 }
 
-// Whether `refused` is about `file`, empty for none: a refusal begins with the file it names.
+// Whether `refused` is about `file`, empty for none: one that does not say begins with the file it names.
 bool
 is_about(const Refusal& refused, const std::filesystem::path& file) {
-    return !file.empty() && refused.why.starts_with(utf8(file));
+    return !file.empty() && (refused.file == file || refused.why.starts_with(utf8(file)));
 }
 
 // Why `ask` cannot take its object's name from the scene: a track of one of
@@ -1205,6 +1201,7 @@ class Window {
     // `drop_line`: once `folder` is in use, its line leaves the project's file.
     void prepare_package(const std::filesystem::path& folder, bool drop_line = false);
     void take_renderer();
+    void say_no_renderer(const window::Prepared& got, bool cancelled);
     void use_renderer(const window::Prepared& got);
     void choose_package();
     void confirm_package();
@@ -1425,7 +1422,7 @@ Window::tick(std::optional<window::Picture>* picture) {
         follow_files();
         back = draw_docked(menu);
     } else {
-        window::draw_start(library_, refusal_.why, reopen_.has_value(), start);
+        window::draw_start(library_, refusal_, reopen_.has_value(), start);
         if (demos_.job.running() && !demos_.job.cancelled() && !demos_.from_dialog) {
             window::draw_wait_notice(window::wait_notice("Opening the demo project", demos_.job.elapsed_s()));
         }
@@ -1820,7 +1817,8 @@ Window::follow_drop() {
         return first / project::PROJECT_FILE;
     }
     if (!opens) {
-        say_refusal({.why = "Open a project or make one first: what is dropped on the window goes into it"});
+        say_refusal(
+            {.why = "Open a project or make one first: what is dropped on the window goes into it", .waits = true});
         return std::nullopt;
     }
     return first;
@@ -1993,7 +1991,7 @@ Window::draw_refusal() {
     const bool building = packages_.preparing.running();
     if (const auto question = building ? std::nullopt : autana_.question()) {
         if (!refusal_.why.empty() && refusal_.why != window::question_text(*question)) {
-            window::hint(refusal_.why.c_str());
+            window::draw_refusal(refusal_);
         }
         answer(*question, window::draw_question(*question, &autana_.ticked));
         return;
@@ -2007,7 +2005,7 @@ Window::draw_refusal() {
             return;
         }
     } else {
-        window::hint(refusal_.why.c_str());
+        window::draw_refusal(refusal_);
         if (project_ && is_about(refusal_, project_->work.edits.undo_file())) {
             window::hint("Edit > Undo takes back the last change to it");
         }
@@ -2270,6 +2268,7 @@ Window::answer(const window::AutanaQuestion& question, window::AutanaAnswer answ
 void
 Window::say_unkept(const std::string& why) {
     packages_.refreshed = why;
+    packages_.unkept = true;
     if (!shown_ && !source_) {
         refusal_ = {.why = why};
     }
@@ -2308,7 +2307,7 @@ Window::prepare_package(const std::filesystem::path& folder, bool drop_line) {
     packages_.refreshed.clear();
     packages_.renderer_folder = folder;
     if (reopen_) {
-        refusal_ = {.why = BUILDING_RENDERER};
+        refusal_ = {.why = BUILDING_RENDERER, .waits = true};
     }
     packages_.preparing.start(
         [folder, drop_line, trust = autana_.trusted(), &progress = packages_.progress](const std::stop_token& stop) {
@@ -2339,15 +2338,21 @@ Window::take_renderer() {
         refusal_ = {};
     }
     if (cancelled || !got->renderer) {
-        packages_.failed = got->folder;
-        packages_.failure = cancelled ? "Renderer build cancelled" : got->why;
-        if (reopen_ || autana_.question()) {
-            refusal_ = {.why = packages_.failure + ". Open Packages to try again."};
-        }
-        (cancelled ? log::info : log::error)(packages_.failure);
-        return;
+        say_no_renderer(*got, cancelled);
+    } else {
+        use_renderer(*got);
     }
-    use_renderer(*got);
+}
+
+void
+Window::say_no_renderer(const window::Prepared& got, bool cancelled) {
+    packages_.failed = got.folder;
+    packages_.cancelled = cancelled;
+    packages_.failure = cancelled ? "Renderer build cancelled" : got.why;
+    if (reopen_ || autana_.question()) {
+        refusal_ = {.why = packages_.failure + (cancelled ? ". Open Packages to try again." : ""), .waits = cancelled};
+    }
+    (cancelled ? log::info : log::error)(packages_.failure);
 }
 
 void
@@ -2381,6 +2386,7 @@ Window::take_packages() {
     if (packages_.refreshing) {
         packages_.refreshing = false;
         packages_.refreshed = got->refreshed;
+        packages_.unkept = !got->moved;
         (got->moved ? log::info : log::error)(got->refreshed);
         autana_.look();
         // Moved or not, the scene Refresh closed opens again; one its formats refused is refused again.
@@ -3007,7 +3013,8 @@ Window::say_refusal(Refusal refused) {
 void
 Window::refuse(const Options& options, const Refusal& refused) {
     // A refusal of the scene's own files names them already.
-    say_refusal(refused.files ? refused : Refusal{.why = std::format("{}: {}", utf8(options.scene), refused.why)});
+    say_refusal(refused.files ? refused
+                              : Refusal{.why = failure_of(options.scene, refused.why), .file = options.scene});
     // Packages can move a checkout whose formats this Loupe does not read, then open the scene again.
     const std::filesystem::path& checkout = autana_.tools();
     reopen_.reset();
@@ -3022,12 +3029,13 @@ Window::waiting_for_packages(const Options& options) {
         if (!shown_ && !source_) {
             reopen_ = Reopen{.options = options, .checkout = packages_.renderer_folder};
         }
-        say_refusal({.why = BUILDING_RENDERER});
+        say_refusal({.why = BUILDING_RENDERER, .waits = true});
         return true;
     }
     // Git is moving a checkout: its tools wait, and Refresh opens the scene it closed when done.
     if (packages_.refreshing) {
-        say_refusal({.why = std::format("{}: Packages is refreshing; open it once that is done", utf8(options.scene))});
+        say_refusal({.why = std::format("Packages is refreshing: open {} once that is done", utf8(options.scene)),
+                     .waits = true});
         return true;
     }
     return false;
@@ -3043,7 +3051,8 @@ Window::open_scene(const Options& options) {
     close();
     stop_opening();
     if (scratch_.path().empty()) {
-        show_opened(options, nullptr, {.why = "cannot make a scratch folder for its frames"}, asked_at, false);
+        show_opened(options, nullptr, {.why = "Loupe has no temporary folder: " + short_reason(scratch_.error())},
+                    asked_at, false);
         return;
     }
     if (utf8(options.scene.filename()).ends_with(RECORDING_SUFFIX)) {
@@ -3068,12 +3077,12 @@ Window::open_scene(const Options& options) {
     }
     if (const auto question = autana_.question()) {
         reopen_ = Reopen{.options = options, .checkout = question->folder};
-        say_refusal({.why = window::question_text(*question)});
+        say_refusal({.why = window::question_text(*question), .waits = true});
         landed_ = false;
         return;
     }
     if (!autana_.unfit().empty()) {
-        show_opened(options, nullptr, {.why = shown(autana_.tools()) + ": " + autana_.unfit()}, asked_at, false);
+        show_opened(options, nullptr, {.why = autana_.unfit() + "\n" + shown(autana_.tools())}, asked_at, false);
         return;
     }
     if (open_empty(options)) {
@@ -3117,6 +3126,7 @@ Window::take_open() {
     } else if (!packages::is_bundled(tool_checkout())) {
         packages_.failed = tool_checkout();
         packages_.failure = refused.why;
+        packages_.cancelled = false;
         autana_.look(); // gone, or no longer trusted, it is asked about
     }
     const bool textured = !opening->options.render.textured.empty()
@@ -3132,7 +3142,7 @@ Window::take_open() {
 void
 Window::open_source(const Options& options, std::chrono::steady_clock::time_point asked_at) {
     if (!source::reads(options.scene)) {
-        say_refusal({.why = std::format("{}: {}", utf8(options.scene), BLEND_REFUSED)});
+        say_refusal({.why = failure_of(options.scene, BLEND_REFUSED), .file = options.scene});
         landed_ = false;
         return;
     }
@@ -3162,7 +3172,7 @@ Window::take_source() {
         window::open_source_view(gpu_, file, source::view_settings(folders_.config, file), std::move(*read), &why);
     landed_ = source_.has_value();
     if (!source_) {
-        say_refusal({.why = std::format("{}: {}", utf8(file), why)});
+        say_refusal({.why = failure_of(file, why), .file = file});
         return;
     }
     refusal_ = {};

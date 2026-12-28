@@ -22,7 +22,7 @@ What the window shows with no project open: at start without a file, and after
 | Recent files | the last 10 scenes and recordings opened, most recent first |
 
 A click on a row opens it; hovering shows its file. A file that does not open
-says why above the lists. The lists are kept in the settings folder
+says why above the lists, in red, and hovering that shows more. The lists are kept in the settings folder
 ([Settings](../Settings.md)).
 
 See also: [Open a scene](../../editor/Open-a-Scene.md), [Projects](../../editor/Projects.md), [View a board](../../board/View-a-Board.md), [Boards](../Boards.md).

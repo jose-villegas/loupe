@@ -78,7 +78,7 @@ An imported mesh has none.
 |---|---|
 | `clock` | waiting to be imported; until you answer, when the [Viewport](Viewport.md) asks which autana the project uses |
 | a moving bar | being imported |
-| `circle-alert`, in red | failed; it is tried again when its files change, or with Import |
+| `circle-alert`, in red | failed, the reason first when hovered; it is tried again when its files change, or with Import |
 | `circle-dashed` | not imported: no import names it: it was there when the project opened, or autana cannot read it as it is |
 
 autana imports `.glb`, `.fbx` and `.obj`. Export a `.blend` or a `.gltf` as one

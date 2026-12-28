@@ -42,8 +42,8 @@ bool pinned_tools();
 // `min` (3.12) or newer, as version_parts() reads both; any is, for no `min`.
 bool version_at_least(std::string version, const std::string& min);
 // What the pack tool of the checkout `tools` misses, and git too with `git`:
-// a line for each, saying how to get it; empty when nothing is missing, and
-// always in a source build.
+// their names on the first line, then how to get each; empty when nothing is
+// missing, and always in a source build.
 std::string missing_tools(bool git, const std::filesystem::path& tools);
 // The autana checkout loupe is built against, whose CLI drives the boards; empty in the downloads.
 std::filesystem::path autana_dir();

@@ -77,6 +77,7 @@ class FetchedRow {
     std::filesystem::path folder_;
     packages::Source source_; // folder_'s, before it moves
     std::string commit_, said_, own_;
+    bool failed_ = false; // what said_ says
     std::optional<packages::Newer> newer_;
     Pressed pressed_ = Pressed::None;
     bool remove_ = false;

@@ -66,11 +66,13 @@ struct Packages {
     bool confirm_refresh = false;
     std::filesystem::path failed;
     std::string failure;
-    std::string status; // the renderer notice drawn above the rows
+    bool cancelled = false; // the build of `failed`: no failure
+    std::string status;     // the renderer notice drawn above the rows
     bool confirmed = false;
     bool refreshing = false;        // `job` is a Refresh
     bool opening = false;           // a scene's pack builds on the tools Refresh and Use would change
     std::string refreshed;          // what the last Refresh did, or why it did not
+    bool unkept = false;            // `refreshed` is why something was not done
     std::optional<size_t> selected; // the row the details show
     bool refresh = false;           // Refresh was pressed on the selected row this tick
     bool use = false;               // Use for this project was pressed on the selected row this tick

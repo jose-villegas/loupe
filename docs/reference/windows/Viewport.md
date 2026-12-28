@@ -35,6 +35,9 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 The handles, Free view, Scene and Compare show only for a `.scene.toml` while
 the Frame debugger's observer is off. A drag of a handle is one undo step.
 
+What did not open is said in red, the reason first, such as `Not found: Python
+3.12 or newer (atrium.scene.toml)`; hovering it shows the full path and what to do.
+
 If a texture cannot open, the scene stays plain and the [Console](Console.md)
 says why. Reopen the scene to try the textures again.
 

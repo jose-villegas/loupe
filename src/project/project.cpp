@@ -11,6 +11,7 @@
 #include <toml++/toml.hpp>
 #include <utility>
 
+#include "failure.hpp"
 #include "log/log.hpp"
 #include "pack.hpp"
 #include "packages/packages.hpp"
@@ -383,8 +384,8 @@ write_project(const Project& project, const fs::path& file, std::string* why) {
     for (std::string line; std::getline(split, line);) {
         lines.push_back(line);
     }
-    if (!write_lines(absolute, lines)) {
-        *why = std::format("cannot write {}", utf8(absolute));
+    if (std::error_code error; !write_lines(absolute, lines, &error)) {
+        *why = failure("Not saved", error, absolute);
         return false;
     }
     return true;

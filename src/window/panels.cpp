@@ -12,6 +12,7 @@
 #include <string_view>
 #include <utility>
 
+#include "failure.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "paths.hpp"
@@ -41,6 +42,8 @@ counts_line(const Frames::StreamState& stream) {
 constexpr auto ABOUT_READY_ITEM = joined(ABOUT.name, " (update ready)###", ABOUT.name);
 // How wide About's lines may run, in lines' heights, before a failure's reason wraps.
 constexpr float ABOUT_WRAP_LINES = 32.0F;
+// The same of a failure's tooltip, which holds whole paths.
+constexpr float TOOLTIP_WRAP_LINES = 40.0F;
 // Shows or hides the Console, as in Unity.
 constexpr ImGuiKeyChord CONSOLE_KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_C;
 // Shows or hides Packages, as Unity's Package Manager.
@@ -192,6 +195,8 @@ draw_update(About& about) {
     if (busy) {
         about.cancel = draw_wait_notice(
             wait_notice(status_line(about.status), about.status.elapsed_s, about.status.fraction), true);
+    } else if (state == update::State::Failed) {
+        draw_failure(status_line(about.status));
     } else {
         ImGui::TextUnformatted(status_line(about.status).c_str());
     }
@@ -206,6 +211,39 @@ draw_update(About& about) {
 }
 
 } // namespace
+
+void
+draw_failure(const std::string& why) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ERROR_COLOUR);
+    ImGui::TextWrapped("%s", headline(why).c_str());
+    ImGui::PopStyleColor();
+    if (const std::string more = detail(why); !more.empty() && ImGui::BeginItemTooltip()) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * TOOLTIP_WRAP_LINES);
+        ImGui::TextUnformatted(more.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+}
+
+void
+failure_tooltip(const std::string& why) {
+    if (ImGui::BeginItemTooltip()) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * TOOLTIP_WRAP_LINES);
+        draw_failure(why);
+        ImGui::TextUnformatted(detail(why).c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+}
+
+void
+draw_refusal(const Refusal& refusal) {
+    if (refusal.waits) {
+        hint(refusal.why.c_str());
+    } else {
+        draw_failure(refusal.why);
+    }
+}
 
 BoardRows
 board_rows(const BoardList& list) {
@@ -292,15 +330,15 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
 }
 
 void
-draw_start(const Library& library, const std::string& refusal, bool packages, Start& start) {
+draw_start(const Library& library, const Refusal& refusal, bool packages, Start& start) {
     ImGui::PushID(START_PANEL);
     start.new_project = ImGui::Button(titled(icon::NEW, "New Project...").data());
     ImGui::SameLine();
     start.browse_project = ImGui::Button(labeled(PROJECT.icon, "Open Project...").data());
     ImGui::SameLine();
     start.demos = ImGui::Button(titled(icon::DEMOS, "Open demo project").data());
-    if (!refusal.empty()) {
-        ImGui::TextWrapped("%s", refusal.c_str());
+    if (!refusal.why.empty()) {
+        draw_refusal(refusal);
         start.packages = packages && ImGui::Button(titled(PACKAGES.icon, "Open Packages").data());
     }
     using Labelled = std::pair<std::string, std::filesystem::path>;
@@ -352,7 +390,7 @@ draw_attach(Attach& attach) {
                                      seconds_since(attach.listing_since)));
     }
     if (!attach.list.why.empty()) {
-        ImGui::TextWrapped("%s", attach.list.why.c_str());
+        draw_failure(attach.list.why);
     } else if (attach.listed && attach.list.boards.empty()) {
         ImGui::TextDisabled("none");
     }

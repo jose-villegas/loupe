@@ -17,6 +17,8 @@
 #include <vector>
 
 #include "checks.hpp"
+#include "failure.hpp"
+#include "no_write.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "project/demos.hpp"
@@ -156,6 +158,20 @@ copies(const fs::path& out) {
 }
 
 bool
+no_permission(const fs::path& out) {
+    const loupe::test::NoWrite denied(out / "denied");
+    const fs::path folder = out / "denied" / "demos";
+    if (!denied.holds()) {
+        return check(true, "this user may write in any folder: not tried");
+    }
+    std::string why;
+    const bool copied = project::copy_demos(folder, &why);
+    return check(!copied && loupe::headline(why) == "Not copied: no permission"
+                     && loupe::detail(why) == loupe::shown(folder),
+                 "a folder nobody may write in: " + why);
+}
+
+bool
 refreshes(const fs::path& out) {
     const fs::path folder = out / "refresh" / project::DEMOS_NAME;
     bool ok = copied(folder);
@@ -212,6 +228,7 @@ main(int argc, char** argv) {
         return 2;
     }
     bool ok = copies(*out);
+    ok &= no_permission(*out);
     ok &= refreshes(*out);
     return ok ? 0 : 1;
 }

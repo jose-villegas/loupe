@@ -91,6 +91,7 @@ add_library(loupe_core OBJECT
     src/packages/packages.cpp
     src/packages/remote.cpp
     src/packages/render_build.cpp
+    src/failure.cpp
     src/paths.cpp
     src/process.cpp
     src/project/authoring.cpp

@@ -9,6 +9,7 @@
 #include <system_error>
 #include <toml++/toml.hpp>
 
+#include "failure.hpp"
 #include "paths.hpp"
 #include "project/authoring.hpp"
 #include "project/project.hpp"
@@ -237,15 +238,17 @@ create_import(const fs::path& source, std::string* why, const std::stop_token& s
         name = std::format("{}_{}", base, i);
     }
     fs::path file = folder / (name + std::string(IMPORT_SUFFIX));
-    if (!write_lines(file, {
-                               "[source]",
-                               "path = " + toml_string(slashed(source.filename())),
-                               "credit = " + toml_string(std::string(CREDIT)),
-                               "",
-                               "[output]",
-                               "name = " + toml_string(name),
-                           })) {
-        *why = std::format("cannot write {}", utf8(file));
+    if (!write_lines(file,
+                     {
+                         "[source]",
+                         "path = " + toml_string(slashed(source.filename())),
+                         "credit = " + toml_string(std::string(CREDIT)),
+                         "",
+                         "[output]",
+                         "name = " + toml_string(name),
+                     },
+                     &error)) {
+        *why = failure("Not made", error, file);
         return std::nullopt;
     }
     return file;
