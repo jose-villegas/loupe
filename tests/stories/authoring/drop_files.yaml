@@ -12,6 +12,8 @@
   check: [{loupe.imports: ~, eq: []}]
 - name: A mesh dropped on a folder
   loupe.drop_files: {files: ["${OUTSIDE}/shape.obj"], to: "//Project/$$0/files/props"}
+- loupe.wait: {until: [{loupe.imports: ~, eq: ["shape.obj importing"]}], timeout_s: 60}
+- loupe.screenshot: importing.png
 - loupe.wait: {until: [{loupe.imports: ~, eq: ["shape.obj imported"]}], timeout_s: 240}
   check:
   - {loupe.refusal: ~, eq: ""}

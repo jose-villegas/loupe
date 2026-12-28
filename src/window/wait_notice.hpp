@@ -30,5 +30,8 @@ ImVec2 wait_size(const WaitNotice& notice, bool cancel = false);
 // True if Cancel was pressed. A fixed width keeps the bar one line tall, so a
 // trace's camera stays put; words past its end are cut with an ellipsis.
 bool draw_wait_notice(const WaitNotice& notice, bool cancel = false, float width = 0);
+// The unmeasured bar alone, `elapsed_s` into its wait, for a row of a list: one
+// line of text tall, with no words.
+void draw_row_wait(double elapsed_s);
 
 } // namespace loupe::window

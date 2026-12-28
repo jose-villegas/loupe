@@ -12,6 +12,7 @@
 #include "window/icons.hpp"
 #include "window/outliner_menu.hpp"
 #include "window/panels.hpp"
+#include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
 
@@ -173,8 +174,8 @@ briefly(const std::string& why) {
     return why.substr(why.rfind('\n', end) + 1, end - why.rfind('\n', end)) + "\nThe Console has the rest.";
 }
 
-// How the import of `asset` stands, as an icon after its name, its tooltip
-// saying it in words and why; nothing once it is imported.
+// How the import of `asset` stands, as an icon after its name, or a bar while
+// it is made, the tooltip saying it in words and why; nothing once it is imported.
 void
 draw_import_state(const ProjectView& view, const project::Asset& asset) {
     const project::ImportQueue::State state = view.imports.queue.state(asset.path);
@@ -186,9 +187,10 @@ draw_import_state(const ProjectView& view, const project::Asset& asset) {
             said = "Waiting to import";
             break;
         case project::ImportStage::Importing:
-            shown = icon::IMPORTING;
-            said = "Importing";
-            break;
+            ImGui::SameLine();
+            draw_row_wait(view.imports.job.elapsed_s());
+            ImGui::SetItemTooltip("Importing");
+            return;
         case project::ImportStage::Failed:
             shown = icon::INVALID;
             said = "Import failed: " + briefly(state.why);

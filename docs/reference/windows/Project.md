@@ -63,13 +63,13 @@ import change, and the open scene shows the new mesh; one with changes not saved
 shows it once it is saved. Undo then still takes back objects moved and saved
 before, all at once, but not a camera path's or a timeline's keys.
 
-An icon after a mesh's name shows how its import stands, and hovering it says why.
+An icon or a bar after a mesh's name shows how its import stands, and hovering it says why.
 An imported mesh has none.
 
 | After a mesh's name | Is |
 |---|---|
 | `clock` | waiting to be imported; until you answer, when the [Viewport](Viewport.md) asks which autana the project uses |
-| `loader` | being imported |
+| a moving bar | being imported |
 | `circle-alert`, in red | failed; it is tried again when its files change, or with Import |
 | `circle-dashed` | not imported: no import names it: it was there when the project opened, or autana cannot read it as it is |
 
