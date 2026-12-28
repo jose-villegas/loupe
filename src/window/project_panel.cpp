@@ -187,9 +187,9 @@ draw_import_state(const ProjectView& view, const project::Asset& asset) {
             said = "Waiting to import";
             break;
         case project::ImportStage::Importing:
-            ImGui::SameLine();
-            draw_row_wait(view.imports.job.elapsed_s());
-            ImGui::SetItemTooltip("Importing");
+            // At once, where the clock was: the row had an icon until now.
+            draw_row_wait(
+                {.text = "Importing", .widest = {}, .fraction = {}, .elapsed_s = view.imports.job.elapsed_s()});
             return;
         case project::ImportStage::Failed:
             shown = icon::INVALID;
@@ -281,6 +281,14 @@ reveals(const ProjectView& view, const fs::path& path) {
            || (!view.reveal.empty() && project::within(path, view.reveal));
 }
 
+// A bar after the row of `folder` while a drop is copied into it, once that lasts.
+void
+draw_copy_state(const Imports& imports, const fs::path& folder) {
+    if (imports.taking.running() && imports.taking_into == folder) {
+        draw_row_wait(wait_notice("Copying", imports.taking.elapsed_s(), imports.copied.fraction()));
+    }
+}
+
 // `folder`'s subfolders, then its files, those the filter keeps; every folder open while it filters.
 void
 draw_folder(const Rows& rows, const Folder& folder) {
@@ -299,6 +307,7 @@ draw_folder(const Rows& rows, const Folder& folder) {
         } else {
             drop_row(rows.view, sub.path);
             folder_menu(menu, sub.path, false, rows.view.assets, rows.open);
+            draw_copy_state(rows.view.imports, sub.path);
         }
         if (open) {
             draw_folder(rows, sub);
@@ -390,6 +399,7 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
                                       view.filter.IsActive() || reveals(view, root.path), false);
         drop_row(view, root.path);
         folder_menu(menu, root.path, true, view.assets, open_scene);
+        draw_copy_state(view.imports, root.path);
         if (open) {
             draw_folder(rows, root);
             ImGui::TreePop();

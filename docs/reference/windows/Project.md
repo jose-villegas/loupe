@@ -63,6 +63,9 @@ import change, and the open scene shows the new mesh; one with changes not saved
 shows it once it is saved. Undo then still takes back objects moved and saved
 before, all at once, but not a camera path's or a timeline's keys.
 
+While a drop is copied, a bar after the name of the folder it goes into fills by the
+share copied; a copy done in a moment shows none.
+
 An icon or a bar after a mesh's name shows how its import stands, and hovering it says why.
 An imported mesh has none.
 

@@ -37,6 +37,19 @@ namespace {
 constexpr size_t BLOCK = size_t{64} * 1024;
 constexpr const char STOPPED[] = "stopped";
 
+// What a copy heeds: a request to stop, and, when given, who follows it.
+struct Watched {
+    const std::stop_token& stop;
+    CopyProgress* progress;
+
+    void
+    add(std::uintmax_t bytes) const {
+        if (progress != nullptr) {
+            progress->add(bytes);
+        }
+    }
+};
+
 // A file to copy, and its place under the folder it goes in.
 struct Part {
     fs::path from, at;
@@ -120,20 +133,21 @@ parts_of(const fs::path& file, std::vector<std::string>& left) {
     return parts;
 }
 
-// Copies the file `from` as `to`, in blocks, so a request on `stop` ends a long
+// Copies the file `from` as `to`, in blocks, so a request to stop ends a long
 // one. Why it was not copied; empty when it was.
 std::string
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): from, then to.
-copy_blocks(const fs::path& from, const fs::path& to, const std::stop_token& stop) {
+copy_blocks(const fs::path& from, const fs::path& to, const Watched& watched) {
     std::ifstream in(from, std::ios::binary);
     std::ofstream out(to, std::ios::binary);
     std::vector<char> block(BLOCK);
     while (in && out) {
-        if (stop.stop_requested()) {
+        if (watched.stop.stop_requested()) {
             return STOPPED;
         }
         in.read(block.data(), static_cast<std::streamsize>(block.size()));
         out.write(block.data(), in.gcount());
+        watched.add(static_cast<std::uintmax_t>(in.gcount()));
     }
     out.close();
     if (!out) {
@@ -146,14 +160,14 @@ copy_blocks(const fs::path& from, const fs::path& to, const std::stop_token& sto
 bool
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the folder copied in, then the one they end in.
 place(const std::vector<Part>& parts, const fs::path& folder, const fs::path& into, std::string* why,
-      const std::stop_token& stop) {
+      const Watched& watched) {
     const Scratch making(folder, MAKING);
     if (making.path().empty()) {
         *why = std::format("cannot write in {}", utf8(folder));
         return false;
     }
     for (size_t i = 0; i < parts.size(); i++) {
-        if (const std::string left = copy_blocks(parts[i].from, making.path() / std::to_string(i), stop);
+        if (const std::string left = copy_blocks(parts[i].from, making.path() / std::to_string(i), watched);
             !left.empty()) {
             *why = std::format("cannot copy {} into {}: {}", utf8(parts[i].from), utf8(folder), left);
             return false;
@@ -178,10 +192,10 @@ place(const std::vector<Part>& parts, const fs::path& folder, const fs::path& in
 // Takes `file` with what it brings: the files copied, empty for none.
 std::vector<Part>
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): what is taken, then where, as in take_in().
-take_file(const fs::path& file, const fs::path& folder, TakenIn& out, const std::stop_token& stop) {
+take_file(const fs::path& file, const fs::path& folder, TakenIn& out, const Watched& watched) {
     std::vector<Part> parts = parts_of(file, out.left);
     fs::path into = folder;
-    if (!std::ranges::all_of(parts, [&](const Part& part) { return fits(part, folder, stop); })) {
+    if (!std::ranges::all_of(parts, [&](const Part& part) { return fits(part, folder, watched.stop); })) {
         const std::string suffix = kept_suffix(file);
         const std::string name = utf8(file.filename());
         const std::string stem = name.substr(0, name.size() - suffix.size());
@@ -192,7 +206,7 @@ take_file(const fs::path& file, const fs::path& folder, TakenIn& out, const std:
         }
     }
     std::string why;
-    if (!place(parts, folder, into, &why, stop)) {
+    if (!place(parts, folder, into, &why, watched)) {
         out.left.push_back(why);
         return {};
     }
@@ -262,28 +276,41 @@ files_in(const fs::path& from, std::vector<std::string>& left) {
     return parts;
 }
 
+// How many bytes `parts` hold.
+std::uintmax_t
+bytes_in(const std::vector<Part>& parts) {
+    std::uintmax_t bytes = 0;
+    for (const Part& part : parts) {
+        std::error_code error;
+        const std::uintmax_t size = fs::file_size(part.from, error);
+        bytes += error ? 0 : size;
+    }
+    return bytes;
+}
+
 // Copies `parts` into the new folder `copy`. Why not all were; empty when they were.
 std::string
-copy_all(const std::vector<Part>& parts, const fs::path& copy, const std::stop_token& stop) {
+copy_all(const std::vector<Part>& parts, const fs::path& copy, const Watched& watched) {
     std::error_code error;
     fs::create_directories(copy, error);
     for (const Part& part : parts) {
         fs::create_directories((copy / part.at).parent_path(), error);
-        if (const std::string why = copy_blocks(part.from, copy / part.at, stop); !why.empty()) {
+        if (const std::string why = copy_blocks(part.from, copy / part.at, watched); !why.empty()) {
             return std::format("{}: {}", utf8(part.at), why);
         }
     }
-    return stop.stop_requested() ? STOPPED : "";
+    return watched.stop.stop_requested() ? STOPPED : "";
 }
 
 void
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the same.
-take_folder(const fs::path& from, const fs::path& folder, TakenIn& out, const std::stop_token& stop) {
+take_folder(const fs::path& from, const fs::path& folder, TakenIn& out, const Watched& watched) {
     const std::vector<Part> parts = files_in(from, out.left);
     const fs::path same = folder / from.filename();
     std::error_code none;
     if (fs::is_directory(same, none)
-        && std::ranges::all_of(parts, [&](const Part& part) { return there(part, same, stop); })) {
+        && std::ranges::all_of(parts, [&](const Part& part) { return there(part, same, watched.stop); })) {
+        watched.add(bytes_in(parts));
         for (const Part& part : parts) { // as a file that is there already
             out.files.push_back(same / part.at);
         }
@@ -295,7 +322,7 @@ take_folder(const fs::path& from, const fs::path& folder, TakenIn& out, const st
         return;
     }
     const fs::path copy = making.path() / "copy";
-    std::string why = copy_all(parts, copy, stop);
+    std::string why = copy_all(parts, copy, watched);
     const fs::path to = folder / from_utf8(free_name(folder, utf8(from.filename()), ""));
     std::error_code error;
     if (why.empty() && !rename_retried(copy, to, error)) {
@@ -355,10 +382,42 @@ refused(const fs::path& item, const fs::path& folder) {
     return "";
 }
 
+// How many bytes take_in() copies of `items` into `folder`, as it goes through them.
+std::uintmax_t
+bytes_to_copy(const std::vector<fs::path>& items, const fs::path& folder, const std::stop_token& stop) {
+    std::uintmax_t bytes = 0;
+    std::set<std::string> brought;
+    std::vector<std::string> left; // said when they are taken
+    for (const fs::path& item : items) {
+        if (stop.stop_requested() || brought.contains(told_apart(item)) || !refused(item, folder).empty()
+            || same_folder(item.parent_path(), folder)) {
+            continue;
+        }
+        std::error_code error;
+        const bool all = fs::is_directory(item, error);
+        const std::vector<Part> parts = all ? files_in(item, left) : parts_of(item, left);
+        bytes += bytes_in(parts);
+        for (const Part& part : all ? std::vector<Part>() : parts) {
+            brought.insert(told_apart(part.from));
+        }
+    }
+    return bytes;
+}
+
 } // namespace
 
+std::optional<float>
+CopyProgress::fraction() const {
+    const std::uintmax_t total = total_;
+    // More is copied than was counted when a file grows meanwhile.
+    return total == 0 ? std::nullopt
+                      : std::optional(static_cast<float>(static_cast<double>(std::min<std::uintmax_t>(copied_, total))
+                                                         / static_cast<double>(total)));
+}
+
 TakenIn
-take_in(const std::vector<fs::path>& dropped, const fs::path& folder, const std::stop_token& stop) {
+take_in(const std::vector<fs::path>& dropped, const fs::path& folder, const std::stop_token& stop,
+        CopyProgress* progress) {
     // What one brings is not taken again on its own.
     std::vector<fs::path> items;
     for (const fs::path& each : dropped) {
@@ -366,6 +425,10 @@ take_in(const std::vector<fs::path>& dropped, const fs::path& folder, const std:
         items.push_back(item.has_filename() ? item : item.parent_path());
     }
     std::ranges::stable_sort(items, {}, turn);
+    const Watched watched{.stop = stop, .progress = progress};
+    if (progress != nullptr) {
+        progress->expect(bytes_to_copy(items, folder, stop));
+    }
     std::set<std::string> brought; // as told_apart
     TakenIn out;
     for (const fs::path& item : items) {
@@ -378,9 +441,9 @@ take_in(const std::vector<fs::path>& dropped, const fs::path& folder, const std:
         } else if (same_folder(item.parent_path(), folder)) {
             out.files.push_back(folder / item.filename());
         } else if (fs::is_directory(item, error)) {
-            take_folder(item, folder, out, stop);
+            take_folder(item, folder, out, watched);
         } else {
-            for (const Part& part : take_file(item, folder, out, stop)) {
+            for (const Part& part : take_file(item, folder, out, watched)) {
                 brought.insert(told_apart(part.from));
             }
         }

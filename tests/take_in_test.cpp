@@ -1,6 +1,7 @@
 // Files dropped on a project: each copied whole under its name; an .obj with
 // its materials and their textures; a taken name numbered, or a set given a
-// folder of its own; a folder copied with all in it; and nothing written over.
+// folder of its own; a folder copied with all in it; nothing written over; and
+// how much of it is copied.
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
@@ -17,6 +18,7 @@
 #include "project/take_in.hpp"
 
 namespace fs = std::filesystem;
+using loupe::project::CopyProgress;
 using loupe::project::take_in;
 using loupe::project::TakenIn;
 using loupe::test::put;
@@ -199,6 +201,40 @@ stopped(const fs::path& from, const fs::path& into) {
     return ok;
 }
 
+// The share copied, as another thread reads it: of everything dropped, never back, and whole at the end.
+bool
+shares(const fs::path& from, const fs::path& into) {
+    constexpr std::uintmax_t LARGE = std::uintmax_t{1} << 26U;
+    for (const fs::path& file : {from / "set" / "a.bin", from / "set" / "deep" / "b.bin", from / "c.bin"}) {
+        put(file, "");
+        fs::resize_file(file, LARGE);
+    }
+    CopyProgress progress;
+    bool ok = check(!progress.fraction(), "no share before a drop's size is known");
+    std::vector<float> seen;
+    std::jthread reader([&progress, &seen](const std::stop_token& done) {
+        while (!done.stop_requested()) {
+            if (const std::optional<float> now = progress.fraction(); now && (seen.empty() || *now != seen.back())) {
+                seen.push_back(*now);
+            }
+            std::this_thread::yield();
+        }
+    });
+    TakenIn taken = take_in({from / "set", from / "c.bin"}, into, {}, &progress);
+    reader.request_stop();
+    reader.join();
+    ok &= check(taken.files.size() == 3 && progress.fraction() == 1.0F, "all of it at the end: " + said(taken));
+    ok &= check(seen.size() > 2 && std::ranges::is_sorted(seen) && seen.back() <= 1.0F
+                    && std::ranges::any_of(seen, [](float share) { return share > 0 && share < 1; }),
+                "and more and more of it before: " + std::to_string(seen.size()) + " shares");
+    taken = take_in({from / "set"}, into, {}, &progress);
+    ok &= check(taken.files.size() == 2 && progress.fraction() == 1.0F, "a folder there already is all there");
+    fs::remove_all(from);
+    fs::remove_all(into / "set");
+    fs::remove(into / "c.bin");
+    return ok;
+}
+
 } // namespace
 
 int
@@ -215,5 +251,6 @@ main(int argc, char** argv) {
     ok &= together(*out / "together" / "deep", into);
     ok &= left_out(*out / "left", into);
     ok &= stopped(*out / "stopped", into);
+    ok &= shares(*out / "shares", into);
     return ok ? 0 : 1;
 }

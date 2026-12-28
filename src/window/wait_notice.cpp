@@ -98,9 +98,13 @@ draw_wait_notice(const WaitNotice& notice, bool cancel, float width) {
 }
 
 void
-draw_row_wait(double elapsed_s) {
-    draw_bar({.text = {}, .widest = {}, .fraction = {}, .elapsed_s = elapsed_s},
-             ImVec2(ImGui::GetFontSize() * ROW_EMS, ImGui::GetTextLineHeight()));
+draw_row_wait(const WaitNotice& notice) {
+    if (notice.text.empty()) {
+        return;
+    }
+    ImGui::SameLine();
+    draw_bar(notice, ImVec2(ImGui::GetFontSize() * ROW_EMS, ImGui::GetTextLineHeight()));
+    ImGui::SetItemTooltip("%s", notice.text.c_str());
 }
 
 } // namespace loupe::window

@@ -38,6 +38,8 @@ struct ImportRun {
 struct Imports {
     project::ImportQueue queue;
     std::deque<Drop> drops;
+    project::CopyProgress copied; // of the drop `taking` copies, which it outlives
+    std::filesystem::path taking_into;
     BackgroundJob<project::TakenIn> taking;
     std::vector<project::Renamed> renamed; // while `taking` runs
     BackgroundJob<ImportRun> job;          // the queue's running source; one cancelled runs again

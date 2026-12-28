@@ -78,20 +78,23 @@ start_copy(ProjectView& view) {
     if (imports.drops.empty() || imports.taking.running()) {
         return;
     }
-    imports.taking.start([drop = std::move(imports.drops.front())](const std::stop_token& stop) {
-        project::TakenIn taken = project::take_in(drop.files, drop.into, stop);
-        std::vector<std::string> refused;
-        for (const fs::path& file : taken.files) {
-            if (project::kind_of(file) != project::AssetKind::Source || project::locked(file)) {
-                continue;
+    imports.copied.reset();
+    imports.taking_into = imports.drops.front().into;
+    imports.taking.start(
+        [drop = std::move(imports.drops.front()), &copied = imports.copied](const std::stop_token& stop) {
+            project::TakenIn taken = project::take_in(drop.files, drop.into, stop, &copied);
+            std::vector<std::string> refused;
+            for (const fs::path& file : taken.files) {
+                if (project::kind_of(file) != project::AssetKind::Source || project::locked(file)) {
+                    continue;
+                }
+                if (std::string why = project::import_refused(file, stop); !why.empty()) {
+                    refused.push_back(std::move(why));
+                }
             }
-            if (std::string why = project::import_refused(file, stop); !why.empty()) {
-                refused.push_back(std::move(why));
-            }
-        }
-        std::ranges::move(refused, std::back_inserter(taken.left));
-        return taken;
-    });
+            std::ranges::move(refused, std::back_inserter(taken.left));
+            return taken;
+        });
     imports.drops.pop_front();
 }
 
@@ -194,6 +197,7 @@ follow_rename(ProjectView& view, const project::Renamed& renamed) {
     }
     if (imports.taking.running()) {
         imports.renamed.push_back(renamed);
+        imports.taking_into = project::moved(imports.taking_into, renamed);
     }
     if (imports.queue.renamed(renamed)) {
         imports.job.cancel(); // its files are elsewhere now: it runs again from there
