@@ -1,12 +1,14 @@
 // Selection, nested repositories, Git LFS files without git-lfs, failed
-// publication and cancelling CMake.
+// publication, a program planted where Loupe was started, and cancelling CMake.
 #include "packages/packages.hpp"
 #include "packages/render_build.hpp"
 #include "paths.hpp"
+#include "process.hpp"
 #include "window/background_job.hpp"
 
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <thread>
 
@@ -109,6 +111,27 @@ lfs(const loupe::packages::RendererTrust& trust, const fs::path& root, const fs:
     return ok;
 }
 
+#if defined(_WIN32)
+// The name CMake asks for a linker by.
+constexpr std::string_view PLANTED = "ld";
+
+// Builds from a folder with this program in it as the linker, which then says it ran.
+bool
+planted(const loupe::packages::RendererTrust& trust, const fs::path& root, const fs::path& out) {
+    const fs::path folder = out / "planted";
+    fs::create_directories(folder);
+    fs::copy_file(loupe::exe_path(), folder / (std::string(PLANTED) + ".exe"));
+    // A shell may have set it already, which would hide what this looks for.
+    (void)_putenv_s("NoDefaultCurrentDirectoryInExePath", "");
+    fs::current_path(folder);
+    std::string why;
+    const bool built = loupe::packages::prepare_renderer(trust, root, out, &why, {}) != nullptr;
+    const bool ran = fs::exists(folder / "ran");
+    std::fprintf(stderr, "built %d, planted linker ran %d %s\n", built, ran, why.c_str());
+    return built && !ran;
+}
+#endif
+
 bool
 exercise(std::string_view job, const fs::path& out) {
     const auto root = out / "checkout";
@@ -131,6 +154,11 @@ exercise(std::string_view job, const fs::path& out) {
     if (job == "cancel") {
         return cancel(out);
     }
+#if defined(_WIN32)
+    if (job == "planted") {
+        return planted(trust, root, out);
+    }
+#endif
     if (job == "lfs") {
         return lfs(trust, root, out);
     }
@@ -162,5 +190,11 @@ exercise(std::string_view job, const fs::path& out) {
 
 int
 main(int argc, char** argv) {
+#if defined(_WIN32)
+    if (loupe::exe_path().stem() == PLANTED) {
+        std::ofstream(loupe::exe_path().parent_path() / "ran") << argc;
+        return 1;
+    }
+#endif
     return argc == 3 && exercise(argv[1], argv[2]) ? 0 : 1;
 }

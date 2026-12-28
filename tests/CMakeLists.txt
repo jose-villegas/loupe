@@ -46,6 +46,9 @@ set(renderer_jobs untrusted nested submodule lfs cancel broken)
 if(NOT WIN32 OR CMAKE_VERSION VERSION_GREATER_EQUAL 4.2)
     list(APPEND renderer_jobs letters) # MinGW's linker needs CMake's short object names
 endif()
+if(WIN32)
+    list(APPEND renderer_jobs planted) # which looks for programs in the current folder first
+endif()
 foreach(job IN LISTS renderer_jobs)
     add_test(NAME renderer_${job} COMMAND "${CMAKE_COMMAND}" "-DJOB=${job}"
              "-DTEST=$<TARGET_FILE:renderer_jobs_test>" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/renderer-${job}"

@@ -227,6 +227,23 @@ check_ends_with_loupe(const fs::path& folder) {
 }
 #endif
 
+#if defined(_WIN32)
+// What a run starts by name alone is not looked for in the current folder.
+bool
+check_planted(const fs::path& folder) {
+    const fs::path here = folder / "planted";
+    fs::create_directories(here);
+    std::ofstream(here / "loupe_planted.bat") << "@echo ran> ran\r\n";
+    set_variable("NoDefaultCurrentDirectoryInExePath", nullptr); // which a shell may have set
+    const fs::path was = fs::current_path();
+    fs::current_path(here);
+    const std::string shell = loupe::utf8(loupe::system_program("cmd"));
+    (void)loupe::run_logged({shell, "/c", "loupe_planted"}, folder / "planted.log");
+    fs::current_path(was);
+    return check(!shell.empty() && !fs::exists(here / "ran"), "no program of the current folder is run by its name");
+}
+#endif
+
 bool
 check_unwaited(const fs::path& folder) {
     const fs::path copy = copy_in(folder);
@@ -291,6 +308,7 @@ main(int argc, char** argv) {
     ok &= check_unwaited(folder);
 #if defined(_WIN32)
     ok &= check_ends_with_loupe(folder);
+    ok &= check_planted(folder);
 #endif
     return ok ? 0 : 1;
 }

@@ -177,11 +177,7 @@ run_python(const fs::path& tools, std::vector<std::string> args, const fs::path&
     if (on_carried(tools)) {
         args.insert(args.begin(), {"-E", "-s"});
     }
-    // Windows looks for a program named without its folder in the current one first,
-    // which may be a project's that somebody else made: with this it does not, in
-    // the tool and in what that starts. Elsewhere it means nothing.
-    const Environment on_path_alone = {{"NoDefaultCurrentDirectoryInExePath", "1"}};
-    return run(python_for(tools), args, log, stop, exit_code, on_path_alone);
+    return run(python_for(tools), args, log, stop, exit_code);
 }
 
 fs::path

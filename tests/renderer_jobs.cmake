@@ -14,6 +14,10 @@ elseif(JOB STREQUAL broken)
     set(command "\"${CMAKE_COMMAND}\" -E touch ${name}")
 endif()
 set(lists "cmake_minimum_required(VERSION 3.21)\nproject(reader NONE)\nadd_custom_target(autana_render COMMAND ${command} VERBATIM)\n")
+if(JOB STREQUAL planted)
+    # Configuring for a compiler, CMake asks for a linker by its bare name.
+    string(REPLACE "reader NONE" "reader C" lists "${lists}")
+endif()
 if(JOB STREQUAL letters)
     # A source whose path goes into its object file's name, as CMake has it by default.
     file(WRITE "${root}/launcher/main/häst жук/part.c" "int part(void) { return 1; }\n")

@@ -18,7 +18,8 @@ namespace loupe {
 // into `args`, which must outlive it.
 std::vector<char*> argv_of(const std::vector<std::string>& args);
 // Variables by name, for a run to have over Loupe's own environment, of which
-// it never gets those that name a git repository.
+// it never gets those that name a git repository. On Windows a run, and what it
+// starts, looks for no program in the current folder.
 using Environment = std::map<std::string, std::string, std::less<>>;
 // Whether a run goes on when Loupe ends before it, or ends with it, which Windows alone sees to.
 enum class Lifetime : uint8_t { Own, WithLoupe };
