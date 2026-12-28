@@ -36,6 +36,9 @@ namespace {
 
 constexpr size_t BLOCK = size_t{64} * 1024;
 constexpr const char STOPPED[] = "stopped";
+// How many names a line of told() has, and how many files its paths are of.
+constexpr size_t NAMED = 3;
+constexpr size_t PATHS = 8;
 
 // What a copy heeds: a request to stop, and, when given, who follows it.
 struct Watched {
@@ -54,6 +57,13 @@ struct Watched {
 struct Part {
     fs::path from, at;
 };
+
+// `item`, called `name`, not copied into `folder` as `why` says.
+NotCopied
+not_copied(std::string why, std::string name, const fs::path& item, const fs::path& folder) {
+    return {
+        .why = std::move(why), .name = std::move(name), .paths = std::format("{}\ninto {}", utf8(item), utf8(folder))};
+}
 
 // Whether the files `a` and `b` hold the same bytes; not, when a request on `stop` ends the look.
 bool
@@ -111,15 +121,19 @@ brought_by(const fs::path& file) {
 // The dropped `file` and what it brings, itself last, so a watch that sees it
 // finds the rest there. What it names and cannot bring goes in `left`.
 std::vector<Part>
-parts_of(const fs::path& file, std::vector<std::string>& left) {
+parts_of(const fs::path& file, std::vector<NotCopied>& left) {
     std::map<fs::path, fs::path> brought; // by place, as a texture is named by many materials
     for (const fs::path& each : brought_by(file)) {
         const fs::path at = each.lexically_normal().lexically_relative(file.parent_path());
         std::error_code error;
         if (!fs::is_regular_file(each, error)) {
-            left.push_back(std::format("{} names {}, which is not there", utf8(file.filename()), utf8(each)));
+            left.push_back({.why = "it is not there",
+                            .name = std::format("{}, which {} names", utf8(each.filename()), utf8(file.filename())),
+                            .paths = utf8(each)});
         } else if (at.empty() || *at.begin() == "..") {
-            left.push_back(std::format("{} names {}, outside its folder", utf8(file.filename()), utf8(each)));
+            left.push_back({.why = std::format("it is outside the folder of {}, which names it", utf8(file.filename())),
+                            .name = utf8(each.filename()),
+                            .paths = utf8(each)});
         } else {
             brought.emplace(at, each);
         }
@@ -134,11 +148,15 @@ parts_of(const fs::path& file, std::vector<std::string>& left) {
 }
 
 // Copies the file `from` as `to`, in blocks, so a request to stop ends a long
-// one. Why it was not copied; empty when it was.
+// one. Why it was not copied, STOPPED for a request; empty when it was.
 std::string
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): from, then to.
 copy_blocks(const fs::path& from, const fs::path& to, const Watched& watched) {
+    clear_file_error();
     std::ifstream in(from, std::ios::binary);
+    if (!in) {
+        return short_reason(file_error());
+    }
     std::ofstream out(to, std::ios::binary);
     std::vector<char> block(BLOCK);
     while (in && out) {
@@ -149,44 +167,48 @@ copy_blocks(const fs::path& from, const fs::path& to, const Watched& watched) {
         out.write(block.data(), in.gcount());
         watched.add(static_cast<std::uintmax_t>(in.gcount()));
     }
-    out.close();
-    if (!out) {
-        return "it cannot be written";
+    if (out) {
+        out.close();
     }
-    return in.eof() ? "" : "it cannot be read";
+    return out && in.eof() ? "" : short_reason(file_error());
 }
 
-// Copies `parts` into `into`, under `folder`, those there already left as they are. False with `why` set.
-bool
+// Copies `parts` into `into`, under `folder`, those there already left as they are. What was not copied; none for all.
+std::optional<NotCopied>
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the folder copied in, then the one they end in.
-place(const std::vector<Part>& parts, const fs::path& folder, const fs::path& into, std::string* why,
-      const Watched& watched) {
+place(const std::vector<Part>& parts, const fs::path& folder, const fs::path& into, const Watched& watched) {
+    const auto failed = [&into](std::string why, const Part& part) {
+        return not_copied(std::move(why), utf8(part.from.filename()), part.from, into);
+    };
     const Scratch making(folder, MAKING);
     if (making.path().empty()) {
-        *why = std::format("cannot write in {}", utf8(folder));
-        return false;
+        return failed(short_reason(making.error()), parts.back());
     }
     for (size_t i = 0; i < parts.size(); i++) {
-        if (const std::string left = copy_blocks(parts[i].from, making.path() / std::to_string(i), watched);
-            !left.empty()) {
-            *why = std::format("cannot copy {} into {}: {}", utf8(parts[i].from), utf8(folder), left);
-            return false;
+        if (std::string why = copy_blocks(parts[i].from, making.path() / std::to_string(i), watched); !why.empty()) {
+            return failed(std::move(why), parts[i]);
         }
     }
     std::error_code error;
     if (!fs::is_directory(folder, error)) { // renamed since: it is not made anew
-        *why = std::format("{} is not there", utf8(folder));
-        return false;
+        return failed("its folder is gone", parts.back());
     }
     for (size_t i = 0; i < parts.size(); i++) {
         const fs::path to = into / parts[i].at;
         fs::create_directories(to.parent_path(), error);
         if (!fs::exists(to, error) && !rename_retried(making.path() / std::to_string(i), to, error)) {
-            *why = std::format("cannot write {}: {}", utf8(to), error.message());
-            return false;
+            return failed(short_reason(error), parts[i]);
         }
     }
-    return true;
+    return std::nullopt;
+}
+
+// Adds `one` to what was not copied, unless it was stopped.
+void
+leave(TakenIn& out, NotCopied one) {
+    if (one.why != STOPPED) {
+        out.left.push_back(std::move(one));
+    }
 }
 
 // Takes `file` with what it brings: the files copied, empty for none.
@@ -205,9 +227,8 @@ take_file(const fs::path& file, const fs::path& folder, TakenIn& out, const Watc
             into /= from_utf8(free_name(folder, stem, ""));
         }
     }
-    std::string why;
-    if (!place(parts, folder, into, &why, watched)) {
-        out.left.push_back(why);
+    if (std::optional<NotCopied> left = place(parts, folder, into, watched)) {
+        leave(out, std::move(*left));
         return {};
     }
     for (const Part& part : parts) {
@@ -240,7 +261,7 @@ is_link(const fs::path& folder) {
 // `parts`; what is neither, but the hidden, in `left`.
 void
 sort_entry(const fs::directory_entry& entry, const fs::path& from, std::vector<fs::path>& folders,
-           std::vector<Part>& parts, std::vector<std::string>& left) {
+           std::vector<Part>& parts, std::vector<NotCopied>& left) {
     const fs::path& path = entry.path();
     if (hidden(path)) {
         return;
@@ -252,25 +273,27 @@ sort_entry(const fs::directory_entry& entry, const fs::path& from, std::vector<f
     } else if (!folder && entry.is_regular_file(unread)) {
         parts.push_back({.from = path, .at = path.lexically_relative(from)});
     } else {
-        left.push_back(std::format("{} is not taken: it is no file, or a link to a folder", utf8(path)));
+        left.push_back(
+            {.why = "it is no file, or a link to a folder", .name = utf8(path.filename()), .paths = utf8(path)});
     }
 }
 
 // Every file of the folder `from`, but the hidden ones, with its place under
-// it. What else is there, or cannot be read, goes in `left`.
+// it, as far as a request on `stop` lets it look. What else is there, or cannot be read, goes in `left`.
 std::vector<Part>
-files_in(const fs::path& from, std::vector<std::string>& left) {
+files_in(const fs::path& from, std::vector<NotCopied>& left, const std::stop_token& stop) {
     std::vector<Part> parts;
     std::vector<fs::path> folders = {from};
-    while (!folders.empty()) {
+    while (!folders.empty() && !stop.stop_requested()) {
         const fs::path folder = std::move(folders.back());
         folders.pop_back();
         std::error_code error;
-        for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+        for (fs::directory_iterator it(folder, error), end; !error && it != end && !stop.stop_requested();
+             it.increment(error)) {
             sort_entry(*it, from, folders, parts, left);
         }
         if (error) {
-            left.push_back(std::format("cannot read all of {}: {}", utf8(folder), error.message()));
+            left.push_back({.why = short_reason(error), .name = utf8(folder.filename()), .paths = utf8(folder)});
         }
     }
     return parts;
@@ -288,15 +311,17 @@ bytes_in(const std::vector<Part>& parts) {
     return bytes;
 }
 
-// Copies `parts` into the new folder `copy`. Why not all were; empty when they were.
+// Copies `parts` into the new folder `copy`. Why not all were, `at` then the one
+// it ended at; empty when they were.
 std::string
-copy_all(const std::vector<Part>& parts, const fs::path& copy, const Watched& watched) {
+copy_all(const std::vector<Part>& parts, const fs::path& copy, const Watched& watched, fs::path& at) {
     std::error_code error;
     fs::create_directories(copy, error);
     for (const Part& part : parts) {
         fs::create_directories((copy / part.at).parent_path(), error);
-        if (const std::string why = copy_blocks(part.from, copy / part.at, watched); !why.empty()) {
-            return std::format("{}: {}", utf8(part.at), why);
+        if (std::string why = copy_blocks(part.from, copy / part.at, watched); !why.empty()) {
+            at = part.at;
+            return why;
         }
     }
     return watched.stop.stop_requested() ? STOPPED : "";
@@ -305,7 +330,7 @@ copy_all(const std::vector<Part>& parts, const fs::path& copy, const Watched& wa
 void
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the same.
 take_folder(const fs::path& from, const fs::path& folder, TakenIn& out, const Watched& watched) {
-    const std::vector<Part> parts = files_in(from, out.left);
+    const std::vector<Part> parts = files_in(from, out.left, watched.stop);
     const fs::path same = folder / from.filename();
     std::error_code none;
     if (fs::is_directory(same, none)
@@ -318,18 +343,20 @@ take_folder(const fs::path& from, const fs::path& folder, TakenIn& out, const Wa
     }
     const Scratch making(folder, MAKING);
     if (making.path().empty()) {
-        out.left.push_back(std::format("cannot write in {}", utf8(folder)));
+        leave(out, not_copied(short_reason(making.error()), utf8(from.filename()), from, folder));
         return;
     }
     const fs::path copy = making.path() / "copy";
-    std::string why = copy_all(parts, copy, watched);
+    fs::path at;
+    std::string why = copy_all(parts, copy, watched, at);
     const fs::path to = folder / from_utf8(free_name(folder, utf8(from.filename()), ""));
     std::error_code error;
     if (why.empty() && !rename_retried(copy, to, error)) {
-        why = error.message();
+        why = short_reason(error);
     }
     if (!why.empty()) {
-        out.left.push_back(std::format("cannot copy {} into {}: {}", utf8(from), utf8(folder), why));
+        const std::string name = utf8(from.filename()) + (at.empty() ? "" : ", at " + utf8(at.filename()));
+        leave(out, not_copied(std::move(why), name, from / at, folder));
         return;
     }
     for (const Part& part : parts) {
@@ -371,13 +398,13 @@ std::string
 refused(const fs::path& item, const fs::path& folder) {
     std::error_code error;
     if (!fs::exists(item, error)) {
-        return std::format("{} is not there", utf8(item));
+        return "it is not there";
     }
     if (hidden(item)) {
-        return std::format("{} starts with a dot, and a project shows no such file", utf8(item.filename()));
+        return "a project shows no file whose name starts with a dot";
     }
     if (fs::is_directory(item, error) && around(item, folder)) {
-        return std::format("{} holds the folder it was dropped on", utf8(item.filename()));
+        return "it holds the folder it was dropped on";
     }
     return "";
 }
@@ -387,7 +414,7 @@ std::uintmax_t
 bytes_to_copy(const std::vector<fs::path>& items, const fs::path& folder, const std::stop_token& stop) {
     std::uintmax_t bytes = 0;
     std::set<std::string> brought;
-    std::vector<std::string> left; // said when they are taken
+    std::vector<NotCopied> left; // said when they are taken
     for (const fs::path& item : items) {
         if (stop.stop_requested() || brought.contains(told_apart(item)) || !refused(item, folder).empty()
             || same_folder(item.parent_path(), folder)) {
@@ -395,7 +422,7 @@ bytes_to_copy(const std::vector<fs::path>& items, const fs::path& folder, const 
         }
         std::error_code error;
         const bool all = fs::is_directory(item, error);
-        const std::vector<Part> parts = all ? files_in(item, left) : parts_of(item, left);
+        const std::vector<Part> parts = all ? files_in(item, left, stop) : parts_of(item, left);
         bytes += bytes_in(parts);
         for (const Part& part : all ? std::vector<Part>() : parts) {
             brought.insert(told_apart(part.from));
@@ -411,7 +438,7 @@ take_one(const fs::path& item, const fs::path& folder, TakenIn& out, std::set<st
          const Watched& watched) {
     std::error_code error;
     if (std::string why = refused(item, folder); !why.empty()) {
-        out.left.push_back(std::move(why));
+        leave(out, not_copied(std::move(why), utf8(item.filename()), item, folder));
     } else if (same_folder(item.parent_path(), folder)) {
         out.files.push_back(folder / item.filename());
     } else if (fs::is_directory(item, error)) {
@@ -423,7 +450,46 @@ take_one(const fs::path& item, const fs::path& folder, TakenIn& out, std::set<st
     }
 }
 
+// What was not copied for one reason.
+struct Reason {
+    std::string why, names;
+    size_t files = 0;
+
+    void
+    add(const std::string& name) {
+        if (files++ < NAMED) {
+            names += (names.empty() ? "" : ", ") + name;
+        }
+    }
+
+    std::string
+    line() const {
+        const std::string more = files > NAMED ? std::format(" and {} more", files - NAMED) : "";
+        return std::format("Not copied: {} ({}{})", why, names, more);
+    }
+};
+
 } // namespace
+
+Told
+told(const std::vector<NotCopied>& left) {
+    std::vector<Reason> reasons;
+    Told all;
+    for (const NotCopied& one : left) {
+        auto reason = std::ranges::find(reasons, one.why, &Reason::why);
+        if (reason == reasons.end()) {
+            reason = reasons.insert(reasons.end(), Reason{.why = one.why, .names = ""});
+        }
+        reason->add(one.name);
+    }
+    for (const Reason& reason : reasons) {
+        all.lines += (all.lines.empty() ? "" : "\n") + reason.line();
+    }
+    for (size_t i = 0; i < std::min(left.size(), PATHS); i++) {
+        all.paths += (i == 0 ? "" : "\n") + left[i].paths;
+    }
+    return all;
+}
 
 std::optional<float>
 CopyProgress::fraction() const {

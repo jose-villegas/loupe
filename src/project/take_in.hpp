@@ -13,12 +13,25 @@
 
 namespace loupe::project {
 
+// A file or folder that was not copied: why, in few words; its name; and in full where it is and was to go.
+struct NotCopied {
+    std::string why, name, paths;
+};
+
 // What came of a drop: every file now in the project, those that were there
-// already among them, and a line for each thing that was not taken.
+// already among them, and what was not copied, but for a request to stop.
 struct TakenIn {
     std::vector<std::filesystem::path> files;
-    std::vector<std::string> left;
+    std::vector<NotCopied> left;
 };
+
+// `left` for a person: a line for each reason, which comes first, with the
+// names it left; and the paths of the first of them.
+struct Told {
+    std::string lines, paths;
+};
+
+Told told(const std::vector<NotCopied>& left);
 
 // How much of a drop is copied: told by the thread that copies, read by the window's.
 class CopyProgress {

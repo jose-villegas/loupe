@@ -30,6 +30,11 @@ draw_bar(const WaitNotice& notice, const ImVec2& size) {
     ImGui::PopStyleColor();
 }
 
+std::string
+percentage(float fraction) {
+    return std::format("{}%", static_cast<int>(fraction * PERCENT));
+}
+
 } // namespace
 
 WaitNotice
@@ -39,7 +44,7 @@ wait_notice(std::string_view label, double elapsed_s, std::optional<float> fract
     }
     auto text = std::string(label);
     if (fraction) {
-        text += std::format("  {}%", static_cast<int>(*fraction * PERCENT));
+        text += "  " + percentage(*fraction);
     }
     if (elapsed_s >= SHOW_SECONDS_S) {
         text += std::format("  {} s", static_cast<int64_t>(elapsed_s));
@@ -97,14 +102,37 @@ draw_wait_notice(const WaitNotice& notice, bool cancel, float width) {
     return ImGui::Button("Cancel");
 }
 
-void
-draw_row_wait(const WaitNotice& notice) {
+bool
+draw_row_wait(const WaitNotice& notice, bool cancel) {
     if (notice.text.empty()) {
-        return;
+        return false;
     }
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const float after = cancel ? button_width("Cancel") + gap : 0;
     ImGui::SameLine();
+    // No padding: what follows the bar would stand that much lower than the row.
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(ImGui::GetStyle().FramePadding.x, 0));
     draw_bar(notice, ImVec2(ImGui::GetFontSize() * ROW_EMS, ImGui::GetTextLineHeight()));
+    ImGui::PopStyleVar();
     ImGui::SetItemTooltip("%s", notice.text.c_str());
+    const ImVec2 least = ImGui::GetItemRectMin(), most = ImGui::GetItemRectMax();
+    const float widest = text_width("100%");
+    const float right = ImGui::GetCurrentWindow()->WorkRect.Max.x;
+    const bool beside = most.x + gap + widest + after <= right;
+    if (notice.fraction) {
+        const std::string share = percentage(*notice.fraction);
+        const float x = beside ? most.x + gap : (least.x + most.x - text_width(share.c_str())) / 2;
+        ImGui::GetWindowDrawList()->AddText(ImVec2(x, least.y), ImGui::GetColorU32(ImGuiCol_Text), share.c_str());
+    }
+    if (!cancel) {
+        return false;
+    }
+    // Where the percentage goes stays free while there is none, so Cancel does not move.
+    const float before = gap + (beside ? widest + gap : 0);
+    if (most.x + before + button_width("Cancel") <= right) {
+        ImGui::SameLine(0, before);
+    }
+    return ImGui::SmallButton("Cancel");
 }
 
 } // namespace loupe::window

@@ -281,12 +281,48 @@ reveals(const ProjectView& view, const fs::path& path) {
            || (!view.reveal.empty() && project::within(path, view.reveal));
 }
 
-// A bar after the row of `folder` while a drop is copied into it, once that lasts.
+bool
+copies_into(const Imports& imports, const fs::path& folder) {
+    return imports.taking.running() && imports.taking_into == folder;
+}
+
+// How the row of `folder` takes the mouse: all of its width, but for the Cancel of a copy into it.
+ImGuiTreeNodeFlags
+row_width(const Imports& imports, const fs::path& folder) {
+    return ImGuiTreeNodeFlags_SpanAvailWidth
+           | (copies_into(imports, folder) ? ImGuiTreeNodeFlags_AllowOverlap : ImGuiTreeNodeFlags_None);
+}
+
+// A bar and Cancel after the row of `folder` while a drop is copied into it, once that lasts.
 void
-draw_copy_state(const Imports& imports, const fs::path& folder) {
-    if (imports.taking.running() && imports.taking_into == folder) {
-        draw_row_wait(wait_notice("Copying", imports.taking.elapsed_s(), imports.copied.fraction()));
+draw_copy_state(Imports& imports, const fs::path& folder) {
+    if (!copies_into(imports, folder)) {
+        return;
     }
+    const bool cancelled = imports.taking.cancelled();
+    if (draw_row_wait(wait_notice(cancelled ? "Cancelling" : "Copying", imports.taking.elapsed_s(),
+                                  cancelled ? std::nullopt : imports.copied.fraction()),
+                      !cancelled)) {
+        imports.taking.cancel();
+    }
+}
+
+// What came of the last drop's copy, under the files, until a row is `selected` after it was read.
+void
+draw_copy_end(CopyEnd& end, bool selected) {
+    if (selected && end.told) {
+        end = {};
+    }
+    if (!end.failed.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ERROR_COLOUR);
+        ImGui::TextWrapped("%s", end.failed.c_str());
+        ImGui::PopStyleColor();
+        ImGui::SetItemTooltip("%s", end.paths.c_str());
+    }
+    if (!end.note.empty()) {
+        hint(end.note.c_str());
+    }
+    end.told = true;
 }
 
 // `folder`'s subfolders, then its files, those the filter keeps; every folder open while it filters.
@@ -298,7 +334,7 @@ draw_folder(const Rows& rows, const Folder& folder) {
             continue;
         }
         const bool edited = menu.renaming == sub.path;
-        const ImGuiTreeNodeFlags span = edited ? ImGuiTreeNodeFlags_None : ImGuiTreeNodeFlags_SpanAvailWidth;
+        const ImGuiTreeNodeFlags span = edited ? ImGuiTreeNodeFlags_None : row_width(rows.view.imports, sub.path);
         const bool open = folder_node(sub.name, ImGuiTreeNodeFlags_OpenOnArrow | span,
                                       rows.view.filter.IsActive() || reveals(rows.view, sub.path), edited);
         if (edited) {
@@ -395,7 +431,7 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
         const Folder& root = view.roots[i];
         // Two roots may share a folder name: each keeps its own IDs and open state.
         ImGui::PushID(static_cast<int>(i));
-        const bool open = folder_node(root.name, ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth,
+        const bool open = folder_node(root.name, ImGuiTreeNodeFlags_DefaultOpen | row_width(view.imports, root.path),
                                       view.filter.IsActive() || reveals(view, root.path), false);
         drop_row(view, root.path);
         folder_menu(menu, root.path, true, view.assets, open_scene);
@@ -423,6 +459,7 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
     if (menu.told) {
         hint(menu.why.c_str());
     }
+    draw_copy_end(view.imports.copy_end, ask.selected);
     draw_delete_dialog(menu, open_scene);
     take_changes(view, ask);
     return ask;

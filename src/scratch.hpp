@@ -3,6 +3,7 @@
 
 #include <filesystem>
 #include <string_view>
+#include <system_error>
 
 namespace loupe {
 
@@ -25,6 +26,12 @@ class Scratch {
         return path_;
     }
 
+    // Why it could not be made.
+    const std::error_code&
+    error() const {
+        return error_;
+    }
+
     // Leaves the folder in place when this goes.
     void
     keep() {
@@ -33,6 +40,7 @@ class Scratch {
 
   private:
     std::filesystem::path path_;
+    std::error_code error_;
     bool kept_ = false;
 };
 
