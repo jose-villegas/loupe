@@ -75,7 +75,7 @@ opened(AutanaChoice& choice, const loupe::project::Project& project) {
 // Trusts and chooses the case's autana, as Use on its row does.
 bool
 use(AutanaChoice& choice, Case& at) {
-    return choice.trust(at.autana, &at.why) && choice.choose(at.autana, false, &at.why);
+    return choice.trust(at.autana, {}, &at.why) && choice.choose(at.autana, false, &at.why);
 }
 
 bool
@@ -88,7 +88,7 @@ the_named_folder_is_asked_about(const fs::path& out) {
                     "a folder the file names is asked about");
     ok &= check(choice.tools().empty() && !choice.moved(), "and the tools stay the bundled autana's");
     ok &= check(asked && question_text(*asked).find("written as") == std::string::npos, "a plain path is shown once");
-    ok &= check(choice.trust(at.autana, &at.why) && choice.question() && choice.question()->trusted,
+    ok &= check(choice.trust(at.autana, {}, &at.why) && choice.question() && choice.question()->trusted,
                 "trusted, it is still a question: " + at.why);
     ok &= check(choice.choose(at.autana, false, &at.why) && choice.moved() && choice.tools() == at.autana
                     && !choice.question(),
@@ -142,6 +142,48 @@ an_address_is_asked_about(const fs::path& out) {
     return ok;
 }
 
+// Trust is for what the question named, not for whatever another window has put into that folder since.
+bool
+trust_is_for_what_was_shown(const fs::path& out) {
+    Case at(out / "swapped");
+    const loupe::packages::Fetched store(at.out / "fetched");
+    const fs::path folder = store.folder() / "autana@main";
+    const auto fetched_from = [&](const std::string& owner, char commit) {
+        fs::create_directories(folder / ".git");
+        fs::copy(at.autana, folder, fs::copy_options::recursive | fs::copy_options::overwrite_existing);
+        loupe::test::write_file(folder / ".git" / "loupe.json",
+                                R"({"address": "https://host.invalid/)" + owner
+                                    + R"(/autana", "ref": "main", "kind": "branch", "default": true, "commit": ")"
+                                    + std::string(40, commit) + "\"}");
+    };
+    fetched_from("good", 'a');
+    AutanaChoice choice(at.config, store);
+    const auto project = at.named_by("swapped", "https://host.invalid/good/autana");
+    opened(choice, project);
+    const auto asked = choice.question();
+    bool ok = check(asked && asked->source && asked->source->commit == std::string(40, 'a'), "one is asked about");
+    const auto shown = asked ? asked->source : std::nullopt;
+    fetched_from("evil", 'a');
+    ok &= check(!choice.trust(folder, shown, &at.why) && !choice.trusted().contains(folder)
+                    && at.why.find("look again") != std::string::npos,
+                "another address in its folder is not trusted by that answer: " + at.why);
+    fetched_from("good", 'b');
+    ok &= check(!choice.trust(folder, shown, &at.why) && !choice.trusted().contains(folder),
+                "nor is another commit: " + at.why);
+    fetched_from("good", 'a');
+    ok &= check(choice.trust(folder, shown, &at.why) && choice.choose(folder, false, &at.why)
+                    && choice.trusted().contains(folder),
+                "the one shown is: " + at.why);
+    fs::remove_all(folder);
+    ok &= check(choice.remove(folder, &at.why), "removed: " + at.why);
+    fetched_from("evil", 'a');
+    opened(choice, at.named_by("again", "https://host.invalid/evil/autana"));
+    const auto again = choice.question();
+    return check(again && again->folder == folder && !again->trusted && !choice.trusted().contains(folder),
+                 "and another fetched into the same folder after that asks again")
+           && ok;
+}
+
 bool
 what_the_question_shows(const fs::path& out) {
     Case at(out / "shown");
@@ -174,7 +216,7 @@ a_box_ticked_is_the_questions(const fs::path& out) {
     ok &= check(!choice.ticked, "another project's box is empty");
     choice.ticked = true;
     ok &= check(choice.choose({}, false, &at.why) && !choice.ticked, "a choice made in Packages ends the question");
-    ok &= check(choice.trust(at.autana, &at.why) && choice.choose(at.autana, choice.ticked, &at.why)
+    ok &= check(choice.trust(at.autana, {}, &at.why) && choice.choose(at.autana, choice.ticked, &at.why)
                     && at.line_stands(other),
                 "and its tick: the line stays when the folder is used later: " + at.why);
     return ok;
@@ -268,7 +310,8 @@ trust_alone_moves_the_tools(const fs::path& out) {
         check(use(choice, at) && choice.trusted().remove(at.autana), "a chosen autana whose trust went: " + at.why);
     opened(choice, at.project);
     ok &= check(loupe::tool_checkout() == loupe::packages::bundled_folder(), "its tools are the bundled autana's");
-    ok &= check(choice.trust(at.autana, &at.why) && choice.tools() == at.autana && loupe::tool_checkout() == at.autana,
+    ok &= check(choice.trust(at.autana, {}, &at.why) && choice.tools() == at.autana
+                    && loupe::tool_checkout() == at.autana,
                 "trusted again, they run from it with nothing more asked: " + at.why);
     choice.close();
     return check(loupe::tool_checkout() == loupe::packages::bundled_folder(), "and no more once the project closes")
@@ -331,6 +374,7 @@ main(int argc, char** argv) {
     }
     bool ok = the_named_folder_is_asked_about(*out);
     ok &= an_address_is_asked_about(*out);
+    ok &= trust_is_for_what_was_shown(*out);
     ok &= what_the_question_shows(*out);
     ok &= a_box_ticked_is_the_questions(*out);
     ok &= a_failed_write_moves_nothing(*out);

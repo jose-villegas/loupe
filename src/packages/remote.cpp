@@ -22,7 +22,7 @@ namespace {
 constexpr std::string_view HEADS = "refs/heads/";
 constexpr std::string_view TAGS = "refs/tags/";
 constexpr std::string_view HEX = "0123456789abcdef";
-// A commit's hash, by SHA-1 and by SHA-256, and the shortest part of one Git writes.
+// A commit's hash, by SHA-1 and by SHA-256, and as much of one as is shown.
 constexpr size_t HASH = 40, LONG_HASH = 64, SHORT_HASH = 9;
 
 std::string
@@ -50,8 +50,16 @@ base64(std::string_view bytes) {
     return out;
 }
 
+// Whether `ssh`, a command or a program, takes OpenSSH's options, as Git tells
+// it: PuTTY's do not, and a script that takes none is said to be simple.
+bool
+takes_options(std::string_view ssh) {
+    const std::string variant = lowered(variable("GIT_SSH_VARIANT"));
+    return variant.empty() || variant == "auto" ? lowered(ssh).find("plink") == std::string::npos : variant == "ssh";
+}
+
 // The ssh Git runs, never asking for a passphrase or whether to accept a key:
-// the person's own command when they set one, empty to leave GIT_SSH theirs.
+// the person's own command or program when they set one; empty to leave GIT_SSH theirs.
 std::string
 ssh_command(const fs::path& scratch) {
     std::string command = variable("GIT_SSH_COMMAND");
@@ -59,11 +67,17 @@ ssh_command(const fs::path& scratch) {
         std::string none;
         command = git_in(scratch, {"config", "--get", "core.sshCommand"}, scratch / "ssh.log", &none).value_or("");
     }
-    if (command.empty() && !variable("GIT_SSH").empty()) {
-        return {};
+    if (const std::string program = variable("GIT_SSH"); command.empty() && !program.empty()) {
+        if (!takes_options(program)) {
+            return {};
+        }
+        // A program's path becomes a word of the command, which a shell reads.
+        for (const char c : program) {
+            command += c == '\'' ? "'\\''" : std::string{c};
+        }
+        command = "'" + command + "'";
     }
-    // PuTTY's plink has no such option, and Git runs its window's one with -batch.
-    if (lowered(command).find("plink") != std::string::npos) {
+    if (!takes_options(command)) {
         return command;
     }
     return (command.empty() ? "ssh" : command) + " -oBatchMode=yes";
@@ -93,9 +107,15 @@ environment(const Remote& remote) {
         const std::string had = variable("GIT_CONFIG_COUNT");
         int count = 0;
         (void)std::from_chars(had.data(), had.data() + had.size(), count);
-        set["GIT_CONFIG_COUNT"] = std::to_string(count + 1);
-        set[std::format("GIT_CONFIG_KEY_{}", count)] = std::format("http.{}.extraHeader", remote.address.url);
-        set[std::format("GIT_CONFIG_VALUE_{}", count)] = "Authorization: Basic " + base64(remote.address.login);
+        // The header would go along to any host this one sends Git on to.
+        for (const auto& [key, value] : {std::pair<std::string, std::string>{
+                                             "extraHeader", "Authorization: Basic " + base64(remote.address.login)},
+                                         {"followRedirects", "false"}}) {
+            set[std::format("GIT_CONFIG_KEY_{}", count)] = std::format("http.{}.{}", remote.address.url, key);
+            set[std::format("GIT_CONFIG_VALUE_{}", count)] = value;
+            ++count;
+        }
+        set["GIT_CONFIG_COUNT"] = std::to_string(count);
     }
     return set;
 }
@@ -123,7 +143,7 @@ named(Listing& listing, const GitAddress& address, std::string* why) {
     }
     if (ref.size() >= LEAST_HASH && is_hex(ref)) {
         std::string commit;
-        if (ref.size() == HASH || ref.size() == LONG_HASH) {
+        if (ref.size() == HASH) {
             commit = ref;
         } else if (const auto at = std::ranges::find_if(
                        listing.refs, [ref](const Ref& each) { return each.commit.starts_with(ref); });
@@ -222,13 +242,15 @@ Remote::run(const std::vector<std::string>& args, std::string* why) const {
     std::string failed;
     const bool data =
         std::ranges::any_of(args, [](std::string_view arg) { return arg == "ls-remote" || arg == "cat-file"; });
-    std::optional<std::string> said =
-        git(line, log(), &failed, stop, environment(*this), [this, data](std::string_view text) {
+    std::optional<std::string> said = git(
+        line, log(), &failed, stop, environment(*this),
+        [this, data](std::string_view text) {
             if (observe) {
                 observe(text);
             }
             return data;
-        });
+        },
+        Lifetime::WithLoupe);
     if (stop.stop_requested()) {
         *why = "Stopped.";
         return std::nullopt;
@@ -249,6 +271,10 @@ list_refs(const Remote& remote, std::string* why) {
         *why = "An address cannot start with -.";
         return std::nullopt;
     }
+    if (!remote.address.refused.empty()) {
+        *why = remote.address.refused;
+        return std::nullopt;
+    }
     const auto said = remote.run({"ls-remote", "--symref", "--sort=-version:refname", "--", remote.address.url, "HEAD",
                                   std::string(HEADS) + "*", std::string(TAGS) + "*"},
                                  why);
@@ -259,6 +285,11 @@ list_refs(const Remote& remote, std::string* why) {
     each_line(*said, [&raw](std::string_view line) { raw.read(line); });
     if (raw.branches.empty() && raw.tags.empty()) {
         *why = std::format("{} is empty: it has no branch and no tag.", shown(std::string_view(remote.address.url)));
+        return std::nullopt;
+    }
+    if ((raw.branches.empty() ? raw.tags : raw.branches).front().commit.size() == LONG_HASH) {
+        *why = std::format("{} names its commits by SHA-256, which Loupe cannot fetch yet.",
+                           shown(std::string_view(remote.address.url)));
         return std::nullopt;
     }
     std::ranges::sort(raw.branches, {}, &Ref::name);
@@ -314,6 +345,11 @@ git_refusal(const GitAddress& address, std::string_view said) {
     if (says({"Could not resolve", "Failed to connect", "Could not connect", "connect to host", "timed out",
               "Network is unreachable"})) {
         return std::format("Nothing answers at {}: check the address, and that this computer is online.", host);
+    }
+    if (says({"returned error: 30"})) {
+        return std::format("{} sends Git on to another address, where Loupe does not take your password: give that "
+                           "address.",
+                           at);
     }
     if (says({"couldn't find remote ref", "not our ref"})) {
         return std::format("What was asked for is not there any more at {}.", at);

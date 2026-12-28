@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -18,6 +20,7 @@
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "process.hpp"
+#include "scratch.hpp"
 
 namespace fs = std::filesystem;
 
@@ -33,8 +36,6 @@ constexpr std::array<std::string_view, 3> KINDS = {"branch", "tag", "commit"}; /
 // A folder being fetched or deleted: partial-<process>-<random>, so a later Loupe knows whose it was.
 constexpr std::string_view PARTIAL = "partial-";
 constexpr const char FETCH_HEAD[] = "FETCH_HEAD";
-
-// How much of a commit's hash a person is shown.
 
 std::string
 partial_name() {
@@ -118,7 +119,8 @@ config_quoted(std::string_view value) {
 
 // `folder` as an empty repository of `remote`'s. What the person's own Git
 // settings would run in it, hooks, filters, a watcher, a cleaner in the
-// background, is off, and links come as the text they are.
+// background, is off, and so is their list of files to ignore. Files come byte
+// for byte as the commit has them, and links as the text they are.
 bool
 start_repository(const Remote& remote, const fs::path& folder, std::string* why) {
     if (!remote.run({"init", "-q", "--template=", utf8(folder)}, why)) {
@@ -127,13 +129,14 @@ start_repository(const Remote& remote, const fs::path& folder, std::string* why)
     const fs::path git = folder / ".git";
     const std::string config = std::format("{}"
                                            "[core]\n\thooksPath = .git/hooks\n\tfsmonitor = false\n\tsymlinks = false\n"
-                                           "\tlongpaths = true\n\tautocrlf = false\n\teol = lf\n"
+                                           "\tlongpaths = true\n\tautocrlf = false\n\teol = lf\n\texcludesFile =\n"
                                            "[submodule]\n\trecurse = false\n[fetch]\n\trecurseSubmodules = false\n"
                                            "[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n"
                                            "[advice]\n\tdetachedHead = false\n"
                                            "[remote \"origin\"]\n\turl = {}\n",
                                            read_text(git / "config"), config_quoted(remote.address.url));
-    if (!write_text(git / "config", config) || !write_lines(git / "info" / "attributes", {"* -filter"})) {
+    if (!write_text(git / "config", config)
+        || !write_lines(git / "info" / "attributes", {"* -filter -text -ident !working-tree-encoding"})) {
         *why = std::format("Loupe cannot write in {}.", shown(folder));
         return false;
     }
@@ -183,13 +186,25 @@ fits(const Remote& remote, const fs::path& folder, const std::string& revision, 
     return unfit.empty();
 }
 
+// The commit a folder is being put at, and the process that does; 0 for one
+// that gave up. The record has it while the files are between two commits.
+struct Move {
+    static constexpr std::string_view TO = "to", BY = "by";
+    std::string to;
+    int64_t by = 0;
+};
+
 bool
-write_source(const fs::path& folder, const Source& source) {
-    const nlohmann::json record = {{ADDRESS, source.address.url},
-                                   {REF, source.address.ref},
-                                   {KIND, KINDS.at(static_cast<size_t>(source.kind))},
-                                   {DEFAULT, source.by_default},
-                                   {COMMIT, source.commit}};
+write_source(const fs::path& folder, const Source& source, const std::optional<Move>& move = std::nullopt) {
+    nlohmann::json record = {{ADDRESS, source.address.url},
+                             {REF, source.address.ref},
+                             {KIND, KINDS.at(static_cast<size_t>(source.kind))},
+                             {DEFAULT, source.by_default},
+                             {COMMIT, source.commit}};
+    if (move) {
+        record[Move::TO] = move->to;
+        record[Move::BY] = move->by;
+    }
     try {
         return write_lines(folder / ".git" / RECORD, {record.dump(2)});
     } catch (const nlohmann::json::type_error&) {
@@ -215,6 +230,72 @@ read_source(const fs::path& folder) {
                   .kind = static_cast<RefKind>(kind - KINDS.begin()),
                   .by_default = record.value(DEFAULT, nlohmann::json()) == true,
                   .commit = text(COMMIT)};
+}
+
+std::optional<Move>
+read_move(const fs::path& folder) {
+    const nlohmann::json record = nlohmann::json::parse(read_text(folder / ".git" / RECORD), nullptr, false);
+    if (!record.is_object() || !record.contains(Move::TO) || !record[Move::TO].is_string()) {
+        return std::nullopt;
+    }
+    const nlohmann::json by = record.value(Move::BY, nlohmann::json(0));
+    return Move{.to = record[Move::TO], .by = by.is_number_integer() ? by.get<int64_t>() : 0};
+}
+
+// How many moves this process makes now: a full disk can keep one that gave up from saying so in its record.
+std::atomic<int> moves = 0;
+
+// Whether the process that writes `folder`'s files still does. A process's
+// number is given again, so one that has taken too long for that is another.
+bool
+under_way(const Move& move, const fs::path& folder) {
+    constexpr auto LONGEST = std::chrono::minutes(10);
+    if (move.by == own_process() && moves == 0) {
+        return false;
+    }
+    std::error_code error;
+    const auto since = fs::last_write_time(folder / ".git" / RECORD, error);
+    return move.by != 0 && process_runs(move.by) && !error && fs::file_time_type::clock::now() - since < LONGEST;
+}
+
+// `folder`'s files as `commit` has them, whatever is there with `force`; false
+// with `why` naming one that could not be written, over which Git ends well.
+bool
+check_out(const Remote& remote, const fs::path& folder, const std::string& commit, bool force, std::string* why) {
+    std::vector<std::string> args = {"-C", utf8(folder), "checkout", "-q", "--progress", "--detach", commit};
+    if (force) {
+        args.insert(args.end() - 1, "--force");
+    }
+    // Forced, Git fails over a file held open even when it has the right bytes
+    // already, once it has written the rest: with its index there, it looks.
+    std::string ignored;
+    if (!remote.run(args, why)
+        && !(force && remote.run({"-C", utf8(folder), "reset", "-q", "--mixed", commit}, &ignored))) {
+        return false;
+    }
+    const auto files = changed_files(folder, {"--untracked-files=no"}, {}, remote.log(), why, remote.stop);
+    if (!files) {
+        *why = "Git cannot tell whether every file was written: the disk may be full.";
+    } else if (!files->empty()) {
+        *why = std::format("{}{} could not be written: a program may be using it, the disk may be full, or it may not "
+                           "take such a name.",
+                           shown(std::string_view(files->front().path)),
+                           files->size() > 1 ? std::format(" and {} more", files->size() - 1) : "");
+    }
+    return files && files->empty();
+}
+
+// check_out() of a commit this Loupe can use, which its headers say once they are there.
+bool
+check_out_fit(const Remote& remote, const fs::path& folder, const std::string& commit, bool force, std::string* why) {
+    if (!check_out(remote, folder, commit, force, why)) {
+        return false;
+    }
+    const std::string unfit = renderer_error(folder);
+    if (!unfit.empty()) {
+        *why = std::format("{}: {}.", shown(remote.address), unfit);
+    }
+    return unfit.empty();
 }
 
 // Whether `source` is what `address` names.
@@ -391,7 +472,7 @@ Fetched::fetch(const Remote& remote, const Ref& ref, bool by_default, const Rend
         return {};
     }
     const std::string in = utf8(at);
-    if (!remote.run({"-C", in, "checkout", "-q", "--progress", "--detach", FETCH_HEAD}, why)) {
+    if (!check_out_fit(remote, at, FETCH_HEAD, false, why)) {
         return {};
     }
     const auto commit = remote.run({"-C", in, "rev-parse", "HEAD"}, why);
@@ -423,9 +504,13 @@ Fetched::own_work(const fs::path& folder, // NOLINT(bugprone-easily-swappable-pa
     }
     const fs::path log = scratch / "own.log";
     std::string why;
+    if (!finish_move(folder, &why)) {
+        return "files an Update left half written";
+    }
     const auto files = changed_files(folder, {"--untracked-files=all"}, {}, log, &why, {});
     const auto commit = git_in(folder, {"rev-parse", "HEAD"}, log, &why);
-    const auto refs = git_in(folder, {"for-each-ref", "--count=1", "refs/heads", "refs/stash"}, log, &why);
+    // Loupe fetches into none: a branch, a tag or a stash is the person's.
+    const auto refs = git_in(folder, {"for-each-ref", "--count=1"}, log, &why);
     if (!files || !commit || !refs) {
         return "what Git cannot tell";
     }
@@ -433,7 +518,7 @@ Fetched::own_work(const fs::path& folder, // NOLINT(bugprone-easily-swappable-pa
         return std::format("changes in {}{}", shown(std::string_view(files->front().path)),
                            files->size() > 1 ? std::format(" and {} more", files->size() - 1) : "");
     }
-    return *commit != source->commit || !refs->empty() ? "commits of your own" : "";
+    return *commit != source->commit || !refs->empty() ? "commits or tags of your own" : "";
 }
 
 std::optional<Newer>
@@ -441,6 +526,9 @@ Fetched::newest(const fs::path& folder, const Remote& remote, std::string* why) 
     const auto source = this->source(folder);
     if (!source || source->kind != RefKind::Branch) {
         *why = std::format("{} stays at its commit.", shown(folder.filename()));
+        return std::nullopt;
+    }
+    if (!finish_move(folder, why)) {
         return std::nullopt;
     }
     if (const std::string own = own_work(folder, remote.scratch); !own.empty()) {
@@ -464,21 +552,74 @@ Fetched::newest(const fs::path& folder, const Remote& remote, std::string* why) 
 }
 
 bool
-Fetched::move_to(const fs::path& folder, const std::string& commit, const Remote& remote, std::string* why) const {
+Fetched::move(const Remote& remote, const fs::path& folder, const std::string& commit, bool force,
+              std::string* why) const {
+    struct Counted {
+        Counted() { ++moves; }
+
+        ~Counted() { --moves; }
+
+        Counted(const Counted&) = delete;
+        Counted& operator=(const Counted&) = delete;
+        Counted(Counted&&) = delete;
+        Counted& operator=(Counted&&) = delete;
+    };
+
+    const Counted counted;
     auto source = this->source(folder);
-    if (const std::string own = own_work(folder, remote.scratch); !source || !own.empty()) {
-        *why = std::format("{} has {}, which Update would not keep.", shown(folder.filename()), own);
-        return false;
-    }
-    if (!remote.run({"-C", utf8(folder), "checkout", "-q", "--progress", "--detach", commit}, why)) {
-        return false;
-    }
-    source->commit = commit;
-    if (!write_source(folder, *source)) {
+    if (!source || !write_source(folder, *source, Move{.to = commit, .by = own_process()})) {
         *why = std::format("Loupe cannot write in {}.", shown(folder));
         return false;
     }
-    return true;
+    if (check_out_fit(remote, folder, commit, force, why)) {
+        source->commit = commit;
+        if (!write_source(folder, *source)) {
+            *why = std::format("Loupe cannot write in {}.", shown(folder));
+            return false;
+        }
+        return true;
+    }
+    std::string back;
+    if (check_out(remote, folder, source->commit, true, &back) && write_source(folder, *source)) {
+        *why +=
+            std::format(" {} is back at {}: Update tries again.", shown(folder.filename()), short_hash(source->commit));
+        return false;
+    }
+    (void)write_source(folder, *source, Move{.to = commit, .by = 0});
+    *why += std::format(" {} now has files of two commits, {} and {}: Update tries again to finish.",
+                        shown(folder.filename()), short_hash(source->commit), short_hash(commit));
+    return false;
+}
+
+bool
+Fetched::finish_move(const fs::path& folder, std::string* why) const {
+    const auto source = this->source(folder);
+    const auto cut_short = source ? read_move(folder) : std::nullopt;
+    if (!cut_short) {
+        return true;
+    }
+    if (under_way(*cut_short, folder)) {
+        *why = std::format("A Loupe is updating {} right now.", shown(folder.filename()));
+        return false;
+    }
+    log::info(std::format("finishing the update of {}, which ended part way", utf8(folder)));
+    std::error_code error;
+    fs::remove(folder / ".git" / "index.lock", error); // the ended Git's
+    const Scratch scratch("git-");
+    const Remote remote{.address = source->address, .scratch = scratch.path(), .stop = {}, .observe = {}};
+    return move(remote, folder, cut_short->to, true, why) || !read_move(folder);
+}
+
+bool
+Fetched::move_to(const fs::path& folder, const std::string& commit, const Remote& remote, std::string* why) const {
+    if (!finish_move(folder, why)) {
+        return false;
+    }
+    if (const std::string own = own_work(folder, remote.scratch); !own.empty()) {
+        *why = std::format("{} has {}, which Update would not keep.", shown(folder.filename()), own);
+        return false;
+    }
+    return move(remote, folder, commit, false, why);
 }
 
 fs::path

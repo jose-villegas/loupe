@@ -6,6 +6,7 @@
 #include <chrono>
 #include <future>
 #include <optional>
+#include <stdexcept>
 #include <stop_token>
 #include <thread>
 
@@ -93,6 +94,14 @@ a_start_replaces_the_running_one() {
     return ok;
 }
 
+// What a repository holds can make a job throw; the window must not end for it.
+bool
+one_that_throws_lands() {
+    loupe::window::BackgroundJob<int> job;
+    job.start([](const std::stop_token&) -> int { throw std::out_of_range("a number too large"); });
+    return check(landed(job) == 0, "a job that throws brings nothing, and lands");
+}
+
 } // namespace
 
 int
@@ -101,5 +110,6 @@ main() {
     ok &= cancel_ends_it();
     ok &= stop_waits_and_drops();
     ok &= a_start_replaces_the_running_one();
+    ok &= one_that_throws_lands();
     return ok ? 0 : 1;
 }

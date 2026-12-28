@@ -113,8 +113,8 @@ led_to(const fs::path& whole) {
 #endif
 
 #if !defined(_WIN32)
-const fs::path&
-unlimited(const fs::path& path) {
+fs::path
+unlimited(fs::path path) {
     return path;
 }
 

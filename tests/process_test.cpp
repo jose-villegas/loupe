@@ -3,7 +3,8 @@
 // outside any one Windows code page, runs the copy with an argument holding a
 // space and a quote, and the copy writes it with C's fopen, as autana opens
 // its packs, beside itself, then says so on stdout); a run is given variables
-// over Loupe's own; a stop request ends a tool still running; and start_unwaited() passes a plain switch as it is,
+// over Loupe's own, none of which names a git repository; one that is to end
+// with Loupe does; a stop request ends a tool still running; and start_unwaited() passes a plain switch as it is,
 // unquoted, as NSIS's /S must arrive.
 #include <array>
 #include <chrono>
@@ -15,6 +16,7 @@
 #include <sstream>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <thread>
 
 #if defined(_WIN32)
@@ -113,7 +115,8 @@ check_logged(const fs::path& folder) {
 // The child: says each of the variables check_environment() sets, or that it has none.
 int
 variables_child() {
-    for (const char* name : {"LOUPE_TEST_SET", "LOUPE_TEST_EMPTY", "LOUPE_TEST_HAD", "LOUPE_TEST_KEPT"}) {
+    for (const char* name :
+         {"LOUPE_TEST_SET", "LOUPE_TEST_EMPTY", "LOUPE_TEST_HAD", "LOUPE_TEST_KEPT", "GIT_DIR", "GIT_INDEX_FILE"}) {
         const char* value = std::getenv(name); // NOLINT(concurrency-mt-unsafe): a test's one thread
         std::printf("%s=%s\n", name, value == nullptr ? "(none)" : value);
     }
@@ -135,6 +138,8 @@ check_environment(const fs::path& folder) {
     const fs::path log = folder / "variables.log";
     set_variable("LOUPE_TEST_HAD", "before");
     set_variable("LOUPE_TEST_KEPT", "kept");
+    set_variable("GIT_DIR", "another");
+    set_variable("GIT_INDEX_FILE", "another/index");
     const loupe::Environment given = {
         {"LOUPE_TEST_SET", FOLDER}, {"LOUPE_TEST_EMPTY", ""}, {"LOUPE_TEST_HAD", "after"}};
     const bool ran = loupe::run_logged({loupe::utf8(copy_in(folder)), VARIABLES}, log, {}, nullptr, {}, given);
@@ -143,8 +148,9 @@ check_environment(const fs::path& folder) {
     bool ok = check(ran
                         && said
                                == std::string("LOUPE_TEST_SET=") + FOLDER
-                                      + "\nLOUPE_TEST_EMPTY=\nLOUPE_TEST_HAD=after\nLOUPE_TEST_KEPT=kept\n",
-                    "a run's variables go over ours, an empty one too: " + said);
+                                      + "\nLOUPE_TEST_EMPTY=\nLOUPE_TEST_HAD=after\nLOUPE_TEST_KEPT=kept\n"
+                                        "GIT_DIR=(none)\nGIT_INDEX_FILE=(none)\n",
+                    "a run's variables go over ours, an empty one too, and no repository is named by one: " + said);
     const char* had = std::getenv("LOUPE_TEST_HAD"); // NOLINT(concurrency-mt-unsafe): a test's one thread
 #if defined(_WIN32)
     std::array<char, 16> now = {};
@@ -167,6 +173,59 @@ check_stopped(const fs::path& folder) {
     const bool ran = loupe::run_logged({loupe::utf8(copy), SLEEP}, folder / "sleep.log", stop.get_token());
     return check(!ran && steady_clock::now() - start < PATIENCE, "a stop request ends a child still running");
 }
+
+#if defined(_WIN32)
+constexpr std::string_view KEEPER = "--keeper", KEPT = "--kept";
+
+// The child: runs kept_child() with `lifetime`, and ends at once, as a crash does, when that has started.
+int
+keeper_child(const fs::path& pid, loupe::Lifetime lifetime) {
+    std::thread([&] {
+        (void)loupe::run_logged({loupe::utf8(loupe::exe_path()), std::string(KEPT), loupe::utf8(pid), "-"},
+                                fs::path(pid) += ".log", {}, nullptr, {}, {}, lifetime);
+    }).detach();
+    while (!fs::exists(pid)) {
+        std::this_thread::sleep_for(POLL);
+    }
+    std::_Exit(0);
+}
+
+// The child of the child: says its number in `pid`, and stays.
+int
+kept_child(const fs::path& pid) {
+    const fs::path temp = fs::path(pid) += ".tmp";
+    std::ofstream(temp) << loupe::own_process();
+    fs::rename(temp, pid);
+    std::this_thread::sleep_for(PATIENCE);
+    return 0;
+}
+
+int
+keeper_or_kept(const std::string& which, const fs::path& pid, const std::string& lifetime) {
+    return which == KEPT ? kept_child(pid)
+                         : keeper_child(pid, lifetime == "with" ? loupe::Lifetime::WithLoupe : loupe::Lifetime::Own);
+}
+
+bool
+check_ends_with_loupe(const fs::path& folder) {
+    bool ok = true;
+    for (const bool with : {true, false}) {
+        const fs::path pid = folder / (with ? "with.txt" : "own.txt");
+        ok &= check(loupe::run_logged(
+                        {loupe::utf8(copy_in(folder)), std::string(KEEPER), loupe::utf8(pid), with ? "with" : "own"},
+                        folder / "keeper.log"),
+                    "one that runs another ended");
+        const int64_t kept = std::atoll(read_all(pid).c_str());
+        const steady_clock::time_point deadline = steady_clock::now() + std::chrono::seconds(2);
+        while (loupe::process_runs(kept) && steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(POLL);
+        }
+        ok &= check(kept != 0 && loupe::process_runs(kept) != with,
+                    with ? "and what was to end with it did" : "and what has its own end goes on");
+    }
+    return ok;
+}
+#endif
 
 bool
 check_unwaited(const fs::path& folder) {
@@ -202,6 +261,11 @@ main(int argc, char** argv) {
         std::this_thread::sleep_for(CHILD_SLEEP);
         return 0;
     }
+#if defined(_WIN32)
+    if (argc == 4 && (std::string(argv[1]) == KEEPER || std::string(argv[1]) == KEPT)) {
+        return keeper_or_kept(argv[1], loupe::from_utf8(argv[2]), argv[3]);
+    }
+#endif
     if (argc >= 3 && std::string(argv[1]) == LINE) {
         return line_child(argc, argv, loupe::from_utf8(argv[2]));
     }
@@ -225,5 +289,8 @@ main(int argc, char** argv) {
     ok &= check_environment(folder);
     ok &= check_stopped(folder);
     ok &= check_unwaited(folder);
+#if defined(_WIN32)
+    ok &= check_ends_with_loupe(folder);
+#endif
     return ok ? 0 : 1;
 }

@@ -11,7 +11,7 @@
 namespace loupe::packages {
 
 // Why this Loupe cannot load the renderer of the autana in `checkout`, in one
-// sentence; empty when its interface is one it reads.
+// sentence; empty when its interface is one it reads, and its headers' format versions are numbers.
 std::string renderer_error(const std::filesystem::path& checkout);
 // The header that names an autana's interface, under its folder, and the same
 // answer from a copy of it; that of an autana with none for a file that is not there.

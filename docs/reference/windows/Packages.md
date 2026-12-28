@@ -31,7 +31,7 @@ folder and changed files:
 | Trust this checkout | lets this folder's build scripts run and its native code load into Loupe, including after updates |
 | Refresh | brings a trusted checkout up to its upstream, as below; the bundled autana has none |
 | Update | on a fetched branch: brings what its newest commit adds and says which commit it is. A copy with changes of yours is not moved. A fetched tag or commit stays where it is |
-| Update to …, Not now | moves the copy to the commit Update found, or leaves it |
+| Update to …, Not now | moves the copy to the commit Update found, whose code then runs with your permissions if you trust the copy; or leaves it |
 
 ## Fetch an autana
 
@@ -53,8 +53,18 @@ which may open a window of its own, or your SSH agent. Loupe never asks for a
 password itself, so an SSH key with a passphrase has to be in the agent, and a
 host SSH has not met has to be accepted in a terminal first. `http://` and
 `git://` are not taken: anyone on the way could change the code. A password in
-an https address goes to Git for that fetch alone. Loupe keeps, shows and logs
-the address without it, so a later Update signs in with your credential helper.
+an https address (`https://NAME:PASSWORD@HOST/...`) goes to Git for that fetch
+alone, and to that host alone. Loupe keeps, shows and logs the address without
+it, so a later Update signs in with your credential helper. An address with an
+`@` behind its host, where an unescaped `/` in a password puts it, or with a
+`?`, is refused unasked: write `/` as `%2F` and `@` as `%40`. A branch or tag
+with an `@` in its name is picked from the list instead. A repository that
+names its commits by SHA-256 cannot be fetched.
+
+A fetch or an Update that cannot write every file, as on a full disk or with a
+file open in another program, is refused, naming the file. The copy goes back
+to the commit it was at. An Update that ended with Loupe is finished the next
+time Loupe looks at the copy.
 
 To import meshes with a fetched autana's own `mesh_import.py` in a terminal, run
 `git submodule update --init third_party/upstream/meshoptimizer` in its folder

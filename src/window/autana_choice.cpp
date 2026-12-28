@@ -101,8 +101,13 @@ AutanaChoice::look() {
             if (folder.empty()) {
                 return FolderLook{};
             }
+            std::string cut_short;
+            (void)store.finish_move(folder, &cut_short);
             FolderLook got = look(trust, folder);
             got.source = store.source(got.real);
+            if (got.unfit.empty()) {
+                got.unfit = cut_short;
+            }
             return got;
         };
         return Looks{.chosen = at(chosen), .named = at(address ? store.find(*address) : line)};
@@ -159,7 +164,8 @@ AutanaChoice::question() const {
     }
     const auto choice = this->choice();
     if (!choice && line_address_ && named_.real.empty()) {
-        return AutanaQuestion{.address = shown(*line_address_), .named = true};
+        return AutanaQuestion{
+            .address = shown(*line_address_), .named = true, .unfit = shown(std::string_view(line_address_->refused))};
     }
     const FolderLook& look = choice ? chosen_ : named_;
     if (look.real.empty() || (choice && look.trusted)) {
@@ -167,14 +173,19 @@ AutanaChoice::question() const {
     }
     return AutanaQuestion{.folder = look.real,
                           .spelled = look.spelled,
-                          .from = look.source ? said(*look.source) : "",
+                          .source = look.source,
                           .named = !choice,
                           .trusted = look.trusted,
                           .unfit = look.unfit};
 }
 
 bool
-AutanaChoice::trust(const fs::path& folder, std::string* why) {
+AutanaChoice::trust(const fs::path& folder, const std::optional<packages::Source>& source, std::string* why) {
+    if (store_.source(folder) != source) {
+        *why = std::format("{} holds another autana, or another commit, than the one shown: look again", shown(folder));
+        look();
+        return false;
+    }
     if (real_path(folder) != folder) {
         *why = std::format("{} now leads to another folder: look again", shown(folder));
         look();
@@ -210,6 +221,7 @@ AutanaChoice::choose(const fs::path& folder, bool drop_line, std::string* why) {
     if (!folder.empty()) {
         // Its renderer has just been built or found, so it fits.
         chosen_ = {.spelled = folder, .real = folder, .trusted = trust_.contains(folder), .unfit = {}};
+        chosen_.source = store_.source(folder);
     }
     if (job_.running()) {
         look();

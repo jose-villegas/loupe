@@ -28,6 +28,26 @@ authority_of(std::string_view text) {
     return Authority{.first = first, .last = std::min(text.find('/', first), text.size())};
 }
 
+// Takes out of `address`, not split at its # yet, whose host starts at `host`, what may be a password.
+void
+refuse_secrets(GitAddress& address, size_t host) {
+    std::string& url = address.url;
+    if (!is_git_address(url) || lowered(url).starts_with("file://")) {
+        return;
+    }
+    // HOST:PATH has its account before the colon.
+    const size_t past = authority_of(url) ? host : url.find(':');
+    if (const size_t at = url.rfind('@'); at != std::string::npos && at > past) {
+        url.replace(host, at - host, "...");
+        address.refused = "An @ after the host can be the end of a password. In a password, write / as %2F and @ as "
+                          "%40; to fetch a branch or tag with an @ in it, leave it out and pick it from the list.";
+    }
+    if (const size_t query = url.find('?'); query != std::string::npos) {
+        url.replace(query + 1, std::string::npos, "...");
+        address.refused = "An address with a ? is not taken: what follows it can be a password.";
+    }
+}
+
 // `text` with each %XX the byte it stands for.
 std::string
 percent_decoded(std::string_view text) {
@@ -77,6 +97,11 @@ read_address(std::string_view text) {
             address.url.replace(host, at + 1, kept);
             host += kept.size();
         }
+    }
+    refuse_secrets(address, host);
+    if (!address.refused.empty()) {
+        address.login.clear();
+        return address;
     }
     if (const size_t hash = address.url.find('#', host); hash != std::string::npos) {
         address.ref = address.url.substr(hash + 1);

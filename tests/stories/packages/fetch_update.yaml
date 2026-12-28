@@ -7,7 +7,7 @@
 - loupe.key: ctrl+shift+p
 - loupe.wait: {until: [{loupe.packages_selected: ~, match: "^autana remote@main [0-9a-f]+ match clean$"}, {loupe.packages_busy: ~, eq: false}], timeout_s: 60}
 - loupe.click: "//Packages/Update"
-- loupe.wait: {until: [{loupe.packages_notice: ~, match: "^main is now at [0-9a-f]{9} [0-9-]+\nnewer\nThis copy stays at [0-9a-f]{9} until you update it"}], timeout_s: 30}
+- loupe.wait: {until: [{loupe.packages_notice: ~, match: "^main is now at [0-9a-f]{9} [0-9-]+\nnewer\nThis copy stays at [0-9a-f]{9} until you update it.*with your permissions"}], timeout_s: 30}
   check: [{loupe.packages_head: ~, eq: "main: current"}]
 - loupe.visible: "//Packages/###Take"
 - loupe.screenshot: {out: newer.png, crop: Packages}

@@ -17,17 +17,20 @@ namespace loupe {
 // `args` as the null-ended argv posix_spawn, SDL and autana take: pointers
 // into `args`, which must outlive it.
 std::vector<char*> argv_of(const std::vector<std::string>& args);
-// Variables by name, for a run to have over Loupe's own environment.
+// Variables by name, for a run to have over Loupe's own environment, of which
+// it never gets those that name a git repository.
 using Environment = std::map<std::string, std::string, std::less<>>;
+// Whether a run goes on when Loupe ends before it, or ends with it, which Windows alone sees to.
+enum class Lifetime : uint8_t { Own, WithLoupe };
 // Runs `args` with no shell between, its output into `log` and, as it comes,
 // Loupe's log, from the source `log`'s stem; true when it exits 0. A request
 // on `stop` ends it, and it counts as failed. `exit_code`, when given, takes
 // what it exited with, -1 for one that did not start or was ended. `observe`
 // gets each line as log::Tail reads it, and can keep it out of Loupe's log.
-// `environment` is never logged.
+// `environment` is never logged. `lifetime` is of the run and all it starts.
 bool run_logged(const std::vector<std::string>& args, const std::filesystem::path& log,
                 const std::stop_token& stop = {}, int* exit_code = nullptr, const log::Observe& observe = {},
-                const Environment& environment = {});
+                const Environment& environment = {}, Lifetime lifetime = Lifetime::Own);
 // This process's number, and whether one of that number runs.
 int64_t own_process();
 bool process_runs(int64_t pid);

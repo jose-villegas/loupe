@@ -1,6 +1,7 @@
 #include "process.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
@@ -40,6 +41,17 @@ namespace loupe {
 
 namespace {
 
+// What Git hands a hook, or a command of its own, to name the repository it
+// ran in: a program Loupe starts is told which one it is for by its folder.
+constexpr std::array<std::string_view, 14> REPOSITORY_VARIABLES = {
+    "GIT_DIR",          "GIT_WORK_TREE",
+    "GIT_COMMON_DIR",   "GIT_INDEX_FILE",
+    "GIT_NAMESPACE",    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE", "GIT_OBJECT_DIRECTORY",
+    "GIT_GRAFT_FILE",   "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_ATTR_SOURCE",  "GIT_QUARANTINE_PATH",
+    "GIT_DEFAULT_HASH", "GIT_IMPLICIT_WORK_TREE"};
+
 #if defined(_WIN32)
 // One argument as the C runtime splits a command line back into argv; one
 // with no space, tab or quote as it is, since some programs read their
@@ -74,13 +86,10 @@ command_line(const std::vector<std::string>& args) {
     return line;
 }
 
-// This process's variables with `over` over them, as CreateProcess takes them:
-// NAME=VALUE each, in the order of their names; empty to hand ours on as they are.
+// This process's variables without REPOSITORY_VARIABLES and with `over` over
+// them, as CreateProcess takes them: NAME=VALUE each, in the order of their names.
 std::wstring
 environment_block(const Environment& over) {
-    if (over.empty()) {
-        return {};
-    }
     const auto before = [](const std::wstring& a, const std::wstring& b) {
         return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_LESS_THAN;
     };
@@ -96,6 +105,9 @@ environment_block(const Environment& over) {
         at += each.size() + 1;
     }
     FreeEnvironmentStringsW(ours);
+    for (const std::string_view name : REPOSITORY_VARIABLES) {
+        all.erase(from_utf8(name).wstring());
+    }
     for (const auto& [name, value] : over) {
         all.insert_or_assign(from_utf8(name).wstring(), from_utf8(value).wstring());
     }
@@ -115,6 +127,14 @@ inheritable(HANDLE handle) {
     DWORD flags = 0;
     return handle != nullptr && handle != INVALID_HANDLE_VALUE && GetHandleInformation(handle, &flags) != 0
            && (flags & HANDLE_FLAG_INHERIT) != 0;
+}
+
+// Whether every process in `job` is to end once no program holds `job`, as when Loupe ends in any way.
+bool
+end_with_loupe(HANDLE job, bool end) {
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {};
+    limits.BasicLimitInformation.LimitFlags = end ? JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE : 0;
+    return SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof limits) != 0;
 }
 
 // Starts `args` with `startup`'s standard handles and no other: a run started
@@ -149,7 +169,7 @@ start(const std::vector<std::string>& args, STARTUPINFOA& startup, HANDLE job, c
         && CreateProcessA(args[0].c_str(), line.data(), nullptr, nullptr, TRUE,
                           CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED
                               | CREATE_UNICODE_ENVIRONMENT,
-                          variables.empty() ? nullptr : variables.data(), nullptr, &extended.StartupInfo, &process);
+                          variables.data(), nullptr, &extended.StartupInfo, &process);
     DeleteProcThreadAttributeList(attributes);
     if (!started) {
         return std::nullopt;
@@ -165,18 +185,19 @@ start(const std::vector<std::string>& args, STARTUPINFOA& startup, HANDLE job, c
     return process;
 }
 #else
-// This process's variables with `over` over them, NAME=VALUE each.
+// This process's variables without REPOSITORY_VARIABLES and with `over` over them, NAME=VALUE each.
 std::vector<std::string>
 environment_lines(const Environment& over) {
     std::vector<std::string> lines;
-    for (char** at = environ; *at != nullptr; ++at) {
+    for (char* const* at = environ; *at != nullptr; ++at) {
         const std::string_view each = *at;
-        if (!over.contains(each.substr(0, each.find('=')))) {
+        const std::string_view name = each.substr(0, each.find('='));
+        if (!over.contains(name) && std::ranges::find(REPOSITORY_VARIABLES, name) == REPOSITORY_VARIABLES.end()) {
             lines.emplace_back(each);
         }
     }
     for (const auto& [name, value] : over) {
-        lines.push_back(name + "=" + value);
+        lines.emplace_back(name).append("=").append(value);
     }
     return lines;
 }
@@ -212,7 +233,7 @@ argv_of(const std::vector<std::string>& args) {
 
 bool
 run_logged(const std::vector<std::string>& args, const fs::path& log, const std::stop_token& stop, int* exit_code,
-           const log::Observe& observe, const Environment& environment) {
+           const log::Observe& observe, const Environment& environment, Lifetime lifetime) {
     const auto began = std::chrono::steady_clock::now();
     int code = -1;
     // NOLINTNEXTLINE(misc-const-correctness): set where the program ends, below.
@@ -237,6 +258,7 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
         CloseHandle(file);
         return false;
     }
+    const bool with_loupe = lifetime == Lifetime::WithLoupe && end_with_loupe(job, true);
     if (const std::optional<PROCESS_INFORMATION> process = start(args, startup, job, environment)) {
         {
             const std::stop_callback end(stop, [job] { TerminateJobObject(job, 1); });
@@ -249,11 +271,15 @@ run_logged(const std::vector<std::string>& args, const fs::path& log, const std:
         }
         CloseHandle(process->hProcess);
     }
+    if (with_loupe) {
+        (void)end_with_loupe(job, false); // what the program left running on purpose stays
+    }
     CloseHandle(job);
     CloseHandle(file);
     output.poll(true, observe);
     return timed(args, began, ended == 0);
 #else
+    (void)lifetime;
     std::vector<char*> argv = argv_of(args);
     const std::vector<std::string> variables = environment_lines(environment);
     std::vector<char*> envp = argv_of(variables);

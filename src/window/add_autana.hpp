@@ -71,16 +71,17 @@ class AddAutana {
 
     struct Asked {
         std::optional<packages::Listing> listing;
-        std::string why;
+        std::string why = packages::UNREADABLE;
     };
 
     struct Got {
         std::filesystem::path folder;
-        std::string why;
+        std::string why = packages::UNREADABLE;
     };
 
     void fill(std::string_view text);
-    void ask(packages::Named named);
+    // Asks Git what is at `address`; `no_autana` says what a folder at it lacks to be one.
+    void ask(GitAddress address, std::string no_autana);
     void fetch(const packages::Fetched& store, const packages::RendererTrust& trust);
     void press(const packages::Fetched& store, const packages::RendererTrust& trust);
     // What each job brought, once it has: the folder to put in the list, or empty.

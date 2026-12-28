@@ -1,6 +1,8 @@
 #include "tools.hpp"
 
+#include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -8,7 +10,6 @@
 #include <map>
 #include <mutex>
 #include <optional>
-#include <regex>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -65,10 +66,10 @@ std::map<std::string, fs::path> pythons;
 bool
 run(const fs::path& program, const std::vector<std::string>& args, const fs::path& log,
     const std::stop_token& stop = {}, int* exit_code = nullptr, const Environment& environment = {},
-    const log::Observe& observe = {}) {
+    const log::Observe& observe = {}, Lifetime lifetime = Lifetime::Own) {
     std::vector<std::string> line = {utf8(program)};
     line.insert(line.end(), args.begin(), args.end());
-    return run_logged(line, log, stop, exit_code, observe, environment);
+    return run_logged(line, log, stop, exit_code, observe, environment, lifetime);
 }
 
 // `log`'s text without the line ends it closes with.
@@ -237,6 +238,34 @@ stale_formats(const fs::path& tools, const fs::path& folder, const FormatVersion
            + "\nupdate that checkout, or choose Use bundled in Packages";
 }
 
+// The name and digits of a line `#define NAME_VERSION N`, or NU; empty for any other.
+std::pair<std::string_view, std::string_view>
+version_defined(std::string_view line) {
+    static constexpr std::string_view BLANK = " \t";
+    constexpr std::string_view DEFINE = "#define", VERSION = "_VERSION", DIGITS = "0123456789";
+    constexpr std::string_view NAME = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_";
+    if (!line.starts_with(DEFINE)) {
+        return {};
+    }
+    line.remove_prefix(DEFINE.size());
+    const auto word = [&line] {
+        const size_t first = std::min(line.find_first_not_of(BLANK), line.size());
+        const size_t last = std::min(line.find_first_of(BLANK, first), line.size());
+        const std::string_view found = first == 0 ? std::string_view() : line.substr(first, last - first);
+        line.remove_prefix(last);
+        return found;
+    };
+    const std::string_view name = word();
+    std::string_view number = word();
+    if (number.ends_with('U')) {
+        number.remove_suffix(1);
+    }
+    const bool is_one = name.size() > VERSION.size() && name.ends_with(VERSION)
+                        && name.find_first_not_of(NAME) == std::string_view::npos && !number.empty()
+                        && number.find_first_not_of(DIGITS) == std::string_view::npos;
+    return is_one ? std::pair(name, number) : std::pair<std::string_view, std::string_view>();
+}
+
 // What build_pack.py exits with when it refuses a file it was given: one
 // written for another autana's settings, or broken by an edit. It cannot tell
 // which, so neither does the line.
@@ -256,8 +285,7 @@ refused_files(const PackBuild& build, const std::string& reason) {
 } // namespace
 
 FormatVersions
-format_versions(const fs::path& tools) {
-    static const std::regex DEFINE(R"(^#define[ \t]+([A-Z0-9_]+_VERSION)[ \t]+([0-9]+)U?([ \t]|$))");
+format_versions(const fs::path& tools, std::string* unfit) {
     FormatVersions found;
     std::error_code error;
     for (fs::recursive_directory_iterator it(tools / "launcher" / "main", error), end; !error && it != end;
@@ -266,10 +294,16 @@ format_versions(const fs::path& tools) {
             continue;
         }
         for (const std::string& line : header_lines(it->path())) {
-            std::smatch match;
-            if (line.starts_with("#define") && std::regex_search(line, match, DEFINE)
-                && !match[1].str().ends_with("_AT_VERSION") && match[1] != "ASSET_DIRECTORY_HEADER_VERSION") {
-                found[match[1].str()] = std::stoll(match[2].str());
+            const auto [name, digits] = version_defined(line);
+            if (name.empty() || name.ends_with("_AT_VERSION") || name == "ASSET_DIRECTORY_HEADER_VERSION") {
+                continue;
+            }
+            long long version = 0;
+            if (std::from_chars(digits.data(), digits.data() + digits.size(), version).ec == std::errc{}) {
+                found[std::string(name)] = version;
+            } else if (unfit != nullptr) {
+                *unfit = std::format("Its {} gives {} a number too large to be a version", shown(it->path().filename()),
+                                     name);
             }
         }
     }
@@ -442,12 +476,12 @@ missing_git() {
 
 std::optional<std::string>
 git(const std::vector<std::string>& args, const fs::path& log, std::string* why, const std::stop_token& stop,
-    const Environment& environment, const log::Observe& observe) {
+    const Environment& environment, const log::Observe& observe, Lifetime lifetime) {
     if (std::string missing = missing_git(); !missing.empty()) {
         *why = refusal({std::move(missing)});
         return std::nullopt;
     }
-    const bool ok = run(git_program(), args, log, stop, nullptr, environment, observe);
+    const bool ok = run(git_program(), args, log, stop, nullptr, environment, observe, lifetime);
     std::string out = read_trimmed(log);
     if (!ok) {
         *why = "git failed:\n" + out;

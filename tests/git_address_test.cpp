@@ -47,7 +47,6 @@ its_parts() {
         {.text = "HTTPS://me:pw@host/a.git", .url = "HTTPS://host/a.git", .ref = "", .login = "me:pw"},
         {.text = "ssh://git@host/a.git", .url = "ssh://git@host/a.git", .ref = "", .login = ""},
         {.text = "ssh://git:pw@host/a.git", .url = "ssh://git@host/a.git", .ref = "", .login = ""},
-        {.text = "https://host/@scope/a.git", .url = "https://host/@scope/a.git", .ref = "", .login = ""},
     };
     bool ok = true;
     for (const Parts& each : cases) {
@@ -55,6 +54,22 @@ its_parts() {
         ok &= check(got.url == each.url && got.ref == each.ref && got.login == each.login,
                     each.text + " is " + got.url + " at \"" + got.ref + "\"");
         ok &= check(loupe::shown(got) == each.url + (each.ref.empty() ? "" : "#" + each.ref), "and shown so");
+    }
+    return ok;
+}
+
+// What can hold a password where Git takes none: it is shown and asked nowhere.
+bool
+what_can_be_a_password() {
+    bool ok = true;
+    for (const char* text :
+         {"https://me:p/hunter2@host/a.git", "https://me:p#w/hunter2@host/a.git", "https://hunter2/@host/a.git",
+          "me:hunter2@host/a.git", "https:/me:hunter2@host/a.git", "https::https://me:hunter2@host/a.git",
+          "ssh://git:hunter2/x@host/a.git", "https://host/a.git?token=hunter2", "https://me:pw@host/a?hunter2",
+          "https://host/a.git#main?hunter2", "https://me:p/w@host/a?hunter2"}) {
+        const GitAddress got = read_address(text);
+        const std::string all = got.url + " " + got.ref + " " + got.login + " " + loupe::shown(got);
+        ok &= check(all.find("hunter2") == std::string::npos, std::string(text) + " is " + all);
     }
     return ok;
 }
@@ -79,6 +94,7 @@ int
 main() {
     bool ok = what_is_an_address();
     ok &= its_parts();
+    ok &= what_can_be_a_password();
     ok &= where_it_is();
     return ok ? 0 : 1;
 }

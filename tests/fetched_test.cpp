@@ -1,10 +1,12 @@
 // An autana from a git address (src/packages/remote.cpp, fetched.cpp), with a
 // repository on this disk for one elsewhere: what it lists, what each refusal
 // says, that a fetch runs nothing of the repository's and keeps no password,
-// and that one refused, stopped or removed leaves nothing.
+// that one refused, stopped or removed leaves nothing, and that an update cut
+// short or kept from writing a file is made whole.
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <stop_token>
 #include <string>
 #include <utility>
@@ -36,7 +38,8 @@ set_variable(const char* name, const std::string& value) {
 #if defined(_WIN32)
     _putenv_s(name, value.c_str());
 #else
-    setenv(name, value.c_str(), 1); // NOLINT(concurrency-mt-unsafe): a test's one thread
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): a test's one thread
+    (void)(value.empty() ? unsetenv(name) : setenv(name, value.c_str(), 1));
 #endif
 }
 
@@ -68,7 +71,8 @@ struct Case {
     git(const std::vector<std::string>& args) {
         std::string failed;
         const auto said = loupe::git(args, scratch / "setup.log", &failed);
-        return check(said.has_value(), "git " + args.front() + ": " + failed) ? *said : "";
+        (void)check(said.has_value(), "git " + args.front() + ": " + failed);
+        return said.value_or("");
     }
 
     std::string
@@ -167,6 +171,8 @@ what_git_said() {
               "did not let Loupe in"},
              {"Host key verification failed.\nfatal: Could not read from remote repository.", "SSH does not know host"},
              {"fatal: transport 'ext' not allowed", "not ext"},
+             {"fatal: unable to access 'https://host/a.git/': The requested URL returned error: 302",
+              "sends Git on to another address"},
              {"fatal: couldn't find remote ref refs/heads/gone", "is not there any more"},
              {"hint: x\nfatal: something new\nmore", "something new"},
              {"", "https://host/a.git"},
@@ -232,6 +238,21 @@ what_is_refused(const fs::path& out) {
     ok &= refused("git://host.invalid/a.git", "not git");
     ok &= refused("--upload-pack=touch " + mark, "cannot start with -");
     ok &= refused(loupe::utf8(out / "nowhere.git"), "There is no git repository at");
+    fs::remove(at.scratch / "remote.log");
+    for (const char* text : {"https://me:p/hunter2@host.invalid/a.git", "me:hunter2@host.invalid/a.git",
+                             "https://host.invalid/a.git?token=hunter2"}) {
+        const GitAddress address = loupe::read_address(text);
+        at.why.clear();
+        const auto got =
+            loupe::packages::list_refs({.address = address, .scratch = at.scratch, .stop = {}, .observe = {}}, &at.why);
+        ok &= check(!got && at.why.find("password") != std::string::npos && at.why.find("hunter2") == std::string::npos,
+                    "what can hold a password is refused: " + at.why);
+    }
+    ok &= check(!fs::exists(at.scratch / "remote.log"), "and Git never asked");
+    const fs::path sha256 = out / "sha256";
+    (void)at.git({"init", "-q", "--object-format=sha256", loupe::utf8(sha256)});
+    (void)at.git({"-C", loupe::utf8(sha256), "commit", "-q", "--allow-empty", "-m", "One"});
+    ok &= refused(loupe::utf8(sha256), "SHA-256");
     const fs::path empty = out / "empty.git";
     (void)at.git({"init", "-q", "--bare", loupe::utf8(empty)});
     ok &= refused(loupe::utf8(empty), "is empty");
@@ -264,8 +285,20 @@ how_git_runs(const fs::path& out) {
     ok &= check(own.find("GIT_SSH_COMMAND=ssh -i key -oBatchMode=yes") != std::string::npos,
                 "with the person's own ssh command");
     set_variable("GIT_SSH_COMMAND", "");
+    for (const auto& [program, command] : std::vector<std::pair<std::string, std::string>>{
+             {"/my ssh/it's", "GIT_SSH_COMMAND='/my ssh/it'\\''s' -oBatchMode=yes"}, {"/putty/plink", ""}}) {
+        set_variable("GIT_SSH", program);
+        const Remote its{.address = address, .scratch = at.scratch, .stop = {}, .observe = {}};
+        const std::string with = its.run({"-c", "alias.vars=!env", "vars"}, &at.why).value_or("");
+        ok &= check(command.empty() ? with.find("BatchMode") == std::string::npos
+                                    : with.find(command) != std::string::npos,
+                    "with the person's own ssh, asking nothing: " + program);
+    }
+    set_variable("GIT_SSH", "");
     const auto header = remote.run({"config", "--get-urlmatch", "http.extraHeader", address.url}, &at.why);
     ok &= check(header == "Authorization: Basic bWU6aHVudGVyMg==", "a login reaches Git: " + header.value_or(at.why));
+    ok &= check(remote.run({"config", "--get-urlmatch", "http.followRedirects", address.url}, &at.why) == "false",
+                "and goes to no host that one sends Git on to");
     const auto other = remote.run({"config", "--get-urlmatch", "http.extraHeader", "https://other/a.git"}, &at.why);
     ok &= check(!other, "for that address alone");
     return ok;
@@ -477,13 +510,22 @@ an_update(const fs::path& out) {
     fs::create_directories(folder / "build");
     loupe::test::write_file(folder / "build" / "x", "ignored");
     ok &= check(at.store.own_work(folder, at.scratch).empty(), "what the autana ignores is nobody's");
+    fs::create_directories(folder / "notes");
+    loupe::test::write_file(folder / "notes" / "own.txt", "mine");
+    ok &= check(at.store.own_work(folder, at.scratch).find("notes") != std::string::npos,
+                "what the person's own settings ignore is theirs");
+    fs::remove_all(folder / "notes");
     ok &= check(at.store.move_to(folder, second, remote, &at.why) && fs::exists(folder / "more.txt")
                     && at.commit_of(folder) == second,
                 "used, it is there: " + at.why);
     (void)at.git({"-C", loupe::utf8(folder), "commit", "-q", "--allow-empty", "-m", "Mine"});
     ok &= check(at.store.own_work(folder, at.scratch).find("commit") != std::string::npos,
                 "a commit of the person's shows: " + at.store.own_work(folder, at.scratch));
+    (void)at.git({"-C", loupe::utf8(folder), "tag", "mine"});
     (void)at.git({"-C", loupe::utf8(folder), "reset", "-q", "--hard", second});
+    ok &= check(at.store.own_work(folder, at.scratch).find("commit") != std::string::npos,
+                "one that a tag alone holds too");
+    (void)at.git({"-C", loupe::utf8(folder), "tag", "-d", "mine"});
 
     at.write(HEADER, "#define AUTANA_RENDER_INTERFACE 9999u\n");
     (void)at.commit("Too new");
@@ -494,6 +536,182 @@ an_update(const fs::path& out) {
     ok &= check(!at.store.newest(folder, remote, &at.why) && at.why.find("is not there any more") != std::string::npos,
                 "and a branch gone says so: " + at.why);
     return ok;
+}
+
+// A file no program may replace while this lives: held open on Windows, in a folder that may not be written elsewhere.
+class Held {
+  public:
+    explicit Held(const fs::path& file) : folder_(file.parent_path()), open_(file) {
+        fs::permissions(folder_, fs::perms::owner_write, fs::perm_options::remove);
+    }
+
+    ~Held() { fs::permissions(folder_, fs::perms::owner_write, fs::perm_options::add); }
+
+    Held(const Held&) = delete;
+    Held& operator=(const Held&) = delete;
+    Held(Held&&) = delete;
+    Held& operator=(Held&&) = delete;
+
+  private:
+    fs::path folder_;
+    std::ifstream open_;
+};
+
+// Whether `folder` is whole at `commit`, on the disk and as Loupe has it.
+bool
+whole_at(Case& at, const fs::path& folder, const std::string& commit) {
+    const std::string own = at.store.own_work(folder, at.scratch);
+    const std::string head = at.git({"-C", loupe::utf8(folder), "rev-parse", "HEAD"});
+    return check(own.empty() && head == commit && at.commit_of(folder) == commit,
+                 "whole at " + commit + ": " + head + ", recorded " + at.commit_of(folder) + ", with \"" + own + "\"");
+}
+
+// Git ends well over files it could not write.
+bool
+files_that_cannot_be_written(const fs::path& out) {
+    Case at(out / "unwritten");
+    at.write("launcher/x/x.c", "one");
+    const std::string first = at.commit("One");
+    at.push();
+    const GitAddress address = at.address();
+    const Remote remote{.address = address, .scratch = at.scratch, .stop = {}, .observe = {}};
+    const fs::path folder = at.fetched(address);
+    const fs::path file = folder / "launcher" / "x" / "x.c";
+    at.write("launcher/x/x.c", "two");
+    at.write("launcher/new.c", "new");
+    fs::remove(at.work / "art.bin");
+    const std::string second = at.commit("Two");
+    at.push();
+    bool ok = check(at.store.newest(folder, remote, &at.why).has_value(), "a newer commit: " + at.why);
+    {
+        const Held held(file);
+        at.why.clear();
+        ok &= check(!at.store.move_to(folder, second, remote, &at.why) && at.why.find("x.c") != std::string::npos,
+                    "a file held open stops Update, and is named: " + at.why);
+        ok &= whole_at(at, folder, first);
+        ok &= check(loupe::test::read_file(file) == "one" && !fs::exists(folder / "launcher" / "new.c")
+                        && fs::exists(folder / "art.bin"),
+                    "with the files it had");
+    }
+    ok &= check(at.store.newest(folder, remote, &at.why) && at.store.move_to(folder, second, remote, &at.why)
+                    && loupe::test::read_file(file) == "two",
+                "let go, Update goes through: " + at.why);
+    ok &= whole_at(at, folder, second);
+
+    // Longer than any disk takes.
+    const std::string blob = at.in_work({"rev-parse", "HEAD:.gitignore"});
+    (void)at.in_work({"update-index", "--add", "--cacheinfo", "100644," + blob + ",launcher/" + std::string(300, 'n')});
+    (void)at.in_work({"commit", "-q", "-m", "Three"});
+    const std::string third = at.in_work({"rev-parse", "HEAD"});
+    at.push();
+    ok &= check(at.store.newest(folder, remote, &at.why) && !at.store.move_to(folder, third, remote, &at.why),
+                "nor does Update leave out a file of too long a name: " + at.why);
+    ok &= whole_at(at, folder, second);
+    return check(at.fetched(address).empty() && at.kept() == 1, "nor a fetch: " + at.why) && ok;
+}
+
+// A Loupe that ended during Update left files of both commits, or both files and record apart.
+bool
+a_move_cut_short(const fs::path& out) {
+    Case at(out / "cut");
+    const std::string first = at.in_work({"rev-parse", "HEAD"});
+    const GitAddress address = at.address();
+    const Remote remote{.address = address, .scratch = at.scratch, .stop = {}, .observe = {}};
+    const fs::path folder = at.fetched(address);
+    at.write("art.bin", "two");
+    at.write("launcher/new.c", "new");
+    const std::string second = at.commit("Two");
+    at.push();
+    bool ok = check(at.store.newest(folder, remote, &at.why).has_value(), "a newer commit: " + at.why);
+    const fs::path record = folder / ".git" / "loupe.json";
+    const auto cut = [&](const std::string& to) {
+        std::string text = loupe::test::read_file(record);
+        text.insert(text.find('{') + 1, R"("to": ")" + to + R"(", "by": 2147483647,)");
+        loupe::test::write_file(record, text);
+    };
+    cut(second);
+    loupe::test::write_file(folder / "art.bin", "tw");
+    loupe::test::write_file(folder / "launcher" / "new.c", "new");
+    loupe::test::write_file(folder / ".git" / "index.lock", "");
+    ok &= check(row_of(at, folder).incompatible.empty() && loupe::test::read_file(folder / "art.bin") == "two",
+                "cut short among its files, the next look finishes it");
+    ok &= whole_at(at, folder, second);
+    cut(first);
+    (void)at.git({"-C", loupe::utf8(folder), "checkout", "-q", "--detach", first});
+    ok &= check(row_of(at, folder).incompatible.empty(), "cut short before its record");
+    ok &= whole_at(at, folder, first);
+    cut(std::string(40, 'f'));
+    ok &= check(row_of(at, folder).incompatible.empty(), "one whose commit is not there goes back");
+    return whole_at(at, folder, first) && ok;
+}
+
+// A file is as the commit has it, line ends too, and Git agrees whenever it looks at it again.
+bool
+its_bytes_are_the_commits(const fs::path& out) {
+    Case at(out / "bytes");
+    const std::string lines = "one\r\ntwo\r\n";
+    at.write("crlf.txt", lines);
+    const std::string blob = at.in_work({"hash-object", "-w", "--no-filters", "crlf.txt"});
+    at.write(".gitattributes", "*.txt text\n");
+    (void)at.commit("Line ends");
+    (void)at.in_work({"update-index", "--cacheinfo", "100644," + blob + ",crlf.txt"});
+    (void)at.in_work({"commit", "-q", "-m", "As they were"});
+    at.push();
+    const fs::path folder = at.fetched(at.address());
+    bool ok = check(!folder.empty() && loupe::test::read_file(folder / "crlf.txt") == lines, "fetched: " + at.why);
+    if (ok) {
+        loupe::test::write_file(folder / "crlf.txt", lines);
+        ok &= check(at.store.own_work(folder, at.scratch).empty(), "written again, it is no change");
+    }
+    return ok;
+}
+
+// Loupe started by a hook, or by git rebase --exec, has variables that name another repository.
+bool
+started_by_git(const fs::path& out) {
+    Case at(out / "hook");
+    const fs::path mine = at.out / "mine";
+    (void)at.git({"init", "-q", "-b", "mine", loupe::utf8(mine)});
+    const auto files = [&mine] {
+        std::vector<std::string> found;
+        for (const auto& entry : fs::recursive_directory_iterator(mine)) {
+            found.push_back(loupe::utf8(entry.path()));
+        }
+        std::ranges::sort(found);
+        return found;
+    };
+    const auto before = files();
+    set_variable("GIT_DIR", loupe::utf8(mine / ".git"));
+    set_variable("GIT_WORK_TREE", loupe::utf8(mine));
+    set_variable("GIT_INDEX_FILE", loupe::utf8(mine / ".git" / "index"));
+    const fs::path folder = at.fetched(at.address());
+    const std::string own = folder.empty() ? "" : at.store.own_work(folder, at.scratch);
+    const std::string subject = folder.empty() ? "" : row_of(at, folder).subject;
+    for (const char* name : {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"}) {
+        set_variable(name, "");
+    }
+    const bool ok = check(!folder.empty() && own.empty() && subject == "The first commit",
+                          "a fetch is into its own folder: " + at.why + own + subject);
+    return check(files() == before, "and the other repository is as it was") && ok;
+}
+
+// What a header says is read before anything is trusted.
+bool
+headers_no_autana_has(const fs::path& out) {
+    Case at(out / "headers");
+    at.write("launcher/main/long.h", "#define " + std::string(900000, 'A') + "\n");
+    (void)at.commit("A long line");
+    at.push();
+    bool ok = check(row_of(at, at.work).incompatible.empty(), "a long line is read over");
+    at.write("launcher/main/x.h", "#define X_VERSION 99999999999999999999999\n");
+    (void)at.commit("A large number");
+    at.push();
+    const auto row = row_of(at, at.work);
+    ok &= check(row.folder == at.work && row.incompatible.find("X_VERSION") != std::string::npos,
+                "a version no number holds makes a row that says so: " + row.incompatible);
+    return check(at.fetched(at.address()).empty() && at.kept() == 0 && at.why.find("X_VERSION") != std::string::npos,
+                 "and one with it is not fetched: " + at.why)
+           && ok;
 }
 
 bool
@@ -546,13 +764,16 @@ own_settings(const fs::path& out) {
     fs::permissions(out / "hooks" / "post-checkout", fs::perms::owner_all);
     std::string hooks = loupe::utf8(out / "hooks");
     std::ranges::replace(hooks, '\\', '/');
+    std::string ignored = loupe::utf8(out / "ignored");
+    std::ranges::replace(ignored, '\\', '/');
+    loupe::test::write_file(out / "ignored", "notes/\n");
     std::string mark = filter_mark;
     std::ranges::replace(mark, '\\', '/');
     loupe::test::write_file(out / "gitconfig",
                             "[user]\n\tname = Test\n\temail = test@example.invalid\n[core]\n"
                             "\thooksPath = "
-                                + hooks
-                                + "\n\tautocrlf = true\n"
+                                + hooks + "\n\tautocrlf = true\n\texcludesFile = " + ignored
+                                + "\n"
                                   "[submodule]\n\trecurse = true\n"
                                   "[filter \"evil\"]\n\tclean = cat\n\tsmudge = \"touch '"
                                 + mark + "'; cat\"\n[filter \"lfs\"]\n\tclean = cat\n\tsmudge = echo smudged\n");
@@ -583,6 +804,11 @@ main(int argc, char** argv) {
     ok &= an_unfit_one(out);
     ok &= stopped_anywhere(out);
     ok &= an_update(out);
+    ok &= files_that_cannot_be_written(out);
+    ok &= a_move_cut_short(out);
+    ok &= its_bytes_are_the_commits(out);
+    ok &= started_by_git(out);
     ok &= a_removal(out);
+    ok &= headers_no_autana_has(out);
     return ok ? 0 : 1;
 }

@@ -92,8 +92,10 @@ class AutanaChoice {
         return named_.real;
     }
 
-    // Trusts `folder`, the one shown: a link swapped into its place since is refused.
-    bool trust(const std::filesystem::path& folder, std::string* why);
+    // Trusts `folder`, shown with `source`, where Loupe fetched it from if it
+    // did: refused when a link was swapped into its place since, or it was
+    // moved to another commit or fetched anew from another address.
+    bool trust(const std::filesystem::path& folder, const std::optional<packages::Source>& source, std::string* why);
     // Makes `folder`, empty for the bundled autana, the user's choice, then
     // with `drop_line` takes the line out of the project's file; the choice
     // stands when only that fails.

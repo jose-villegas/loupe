@@ -66,7 +66,8 @@ std::filesystem::path pack_cache();
 // The format versions the firmware of the checkout `tools` reads, and so its pack tool writes:
 // every `#define NAME_VERSION N` in a header under its launcher/main. NAME_AT_VERSION, where an
 // entry keeps its version, is not one.
-FormatVersions format_versions(const std::filesystem::path& tools);
+// One with a number no version can be is left out, and `unfit`, when given, takes a sentence on it.
+FormatVersions format_versions(const std::filesystem::path& tools, std::string* unfit = nullptr);
 // The format versions reported by the bundled library.
 FormatVersions read_formats();
 
@@ -94,10 +95,10 @@ std::optional<std::string> pack_of(const PackBuild& build, const std::string& en
 std::string missing_git();
 // Git with `args`, its output into `log`; the output, trailing newlines
 // dropped, or none with `why` set. A request on `stop` ends it, and it counts
-// as failed. `environment` and `observe` as run_logged() takes them.
+// as failed. `environment`, `observe` and `lifetime` as run_logged() takes them.
 std::optional<std::string> git(const std::vector<std::string>& args, const std::filesystem::path& log, std::string* why,
                                const std::stop_token& stop = {}, const Environment& environment = {},
-                               const log::Observe& observe = {});
+                               const log::Observe& observe = {}, Lifetime lifetime = Lifetime::Own);
 // git() in the repository `repo`.
 std::optional<std::string> git_in(const std::filesystem::path& repo, std::vector<std::string> args,
                                   const std::filesystem::path& log, std::string* why, const std::stop_token& stop = {});

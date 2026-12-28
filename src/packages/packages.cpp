@@ -72,7 +72,11 @@ checkout_copy(const RendererTrust& trust, const fs::path& folder, const Fetched&
     copy.folder = folder;
     std::error_code error;
     copy.builds = fs::exists(folder / PACK_TOOL, error);
-    copy.incompatible = renderer_error(folder);
+    if (std::string cut_short; !store.finish_move(folder, &cut_short)) {
+        copy.incompatible = cut_short;
+    } else {
+        copy.incompatible = renderer_error(folder);
+    }
     copy.diffs = format_diffs(folder, reader);
     copy.formats = formats_of(copy.diffs);
     copy.source = store.source(folder);

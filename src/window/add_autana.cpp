@@ -76,15 +76,14 @@ AddAutana::offered() const {
 }
 
 void
-AddAutana::ask(packages::Named named) {
-    GitAddress address = std::move(*named.address);
+AddAutana::ask(GitAddress address, std::string no_autana) {
     if (address.login.empty() && address.url == address_.url) {
         address.login = address_.login; // typed before, and taken out of the field since
     }
     fill(shown(address)); // without the login
     address_ = address;
     stage_ = Stage::Asking;
-    ask_.start([address = std::move(address), no_autana = std::move(named.why)](const std::stop_token& stop) {
+    ask_.start([address = std::move(address), no_autana = std::move(no_autana)](const std::stop_token& stop) {
         const Scratch scratch("git-");
         Asked got;
         got.listing =
@@ -138,7 +137,7 @@ AddAutana::take_look() {
         return {};
     }
     if (named->address) {
-        ask(std::move(*named));
+        ask(std::move(*named->address), std::move(named->why));
         return {};
     }
     if (named->folder.empty()) {

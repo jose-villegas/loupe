@@ -5,18 +5,21 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
+
+#include "packages/fetched.hpp"
 
 namespace loupe::window {
 
 struct AutanaQuestion {
-    std::string address = {};           // the one the file names, nothing of it fetched yet; else a folder:
-    std::filesystem::path folder = {};  // the one trusted, links followed
-    std::filesystem::path spelled = {}; // as the project's file or the settings have it
-    std::string from = {};              // where Loupe fetched it from
-    bool named = false;                 // the project's file names it; false for the user's own choice
-    bool trusted = false;               // its code may run already
-    std::string unfit = {};             // why it cannot be used; empty when it can
+    std::string address = {};                    // the one the file names, nothing of it fetched yet; else a folder:
+    std::filesystem::path folder = {};           // the one trusted, links followed
+    std::filesystem::path spelled = {};          // as the project's file or the settings have it
+    std::optional<packages::Source> source = {}; // where Loupe fetched it from
+    bool named = false;                          // the project's file names it; false for the user's own choice
+    bool trusted = false;                        // its code may run already
+    std::string unfit = {};                      // why it cannot be used; empty when it can
 };
 
 // Fetch: open Packages on the address, to choose what to fetch of it.

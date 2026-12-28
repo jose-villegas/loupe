@@ -1661,7 +1661,8 @@ Window::answer(const window::AutanaQuestion& question, window::AutanaAnswer answ
             packages_.adding.add();
             break;
         case window::AutanaAnswer::Use:
-            if (const bool drop = autana_.ticked; question.trusted || autana_.trust(question.folder, &why)) {
+            if (const bool drop = autana_.ticked;
+                question.trusted || autana_.trust(question.folder, question.source, &why)) {
                 prepare_package(question.folder, drop);
             } else {
                 say_unkept(why);
@@ -1970,7 +1971,10 @@ Window::remove_package(const packages::Copy& copy) {
 void
 Window::confirm_package() {
     const auto folder = std::exchange(packages_.confirm, {});
-    if (std::string why; !autana_.trust(folder, &why)) {
+    // The row the question was drawn from.
+    const auto row = std::ranges::find(packages_.copies, folder, &packages::Copy::folder);
+    const auto source = row != packages_.copies.end() ? row->source : std::nullopt;
+    if (std::string why; !autana_.trust(folder, source, &why)) {
         say_unkept(why);
         return;
     }

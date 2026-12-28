@@ -53,7 +53,7 @@ FetchedRow::step(const packages::Fetched& store) {
     if (std::exchange(remove_, false)) {
         own_work_.start([store, folder = folder_](const std::stop_token&) {
             const Scratch scratch("git-");
-            return store.own_work(folder, scratch.path());
+            return OwnWork{store.own_work(folder, scratch.path())};
         });
     } else if (pressed == Pressed::Look) {
         said_.clear();
@@ -90,8 +90,8 @@ FetchedRow::step(const packages::Fetched& store) {
             log::error(said_);
         }
     }
-    if (std::optional<std::string> own = own_work_.take()) {
-        own_ = std::move(*own);
+    if (std::optional<OwnWork> own = own_work_.take()) {
+        own_ = std::move(own->what);
         return own_.empty() ? Act::Remove : Act::None;
     }
     if (pressed == Pressed::Take) {
@@ -103,7 +103,8 @@ FetchedRow::step(const packages::Fetched& store) {
 
 std::string
 FetchedRow::newer_text(const packages::Newer& newer) const {
-    return std::format("{} is now at {} {}\n{}\nThis copy stays at {} until you update it.",
+    return std::format("{} is now at {} {}\n{}\nThis copy stays at {} until you update it. The new code will then run "
+                       "with your permissions, if you trust this copy.",
                        shown(std::string_view(source_.address.ref)), packages::short_hash(newer.commit),
                        newer.head.date, shown(std::string_view(newer.head.subject)),
                        packages::short_hash(source_.commit));

@@ -63,7 +63,11 @@ class FetchedRow {
 
     struct Found {
         std::optional<packages::Newer> newer;
-        std::string why;
+        std::string why = packages::UNREADABLE;
+    };
+
+    struct OwnWork {
+        std::string what = "what Loupe cannot read"; // a look that failed must not delete it
     };
 
     std::string newer_text(const packages::Newer& newer) const;
@@ -79,7 +83,7 @@ class FetchedRow {
     int reveal_ = 0;                   // frames left to scroll to the answers of what was found
     packages::FetchProgress progress_; // before the job, which writes it
     BackgroundJob<Found> look_;
-    BackgroundJob<std::string> own_work_;
+    BackgroundJob<OwnWork> own_work_;
 };
 
 } // namespace loupe::window

@@ -22,7 +22,12 @@ struct Source {
     RefKind kind = RefKind::Branch;
     bool by_default = false; // the branch was the repository's default
     std::string commit;      // the one Loupe last put there
+
+    bool operator==(const Source&) const = default;
 };
+
+// Why a job on one failed when it could not say itself.
+inline constexpr const char UNREADABLE[] = "It holds something Loupe cannot read; the Console says what.";
 
 // "ADDRESS, branch main, commit 1a2b3c4d5".
 std::string said(const Source& source);
@@ -72,7 +77,7 @@ class Fetched {
     // into a new folder here: its files at that one commit, no history, no
     // submodule (a renderer needs none), Git LFS files as pointers. An autana
     // whose renderer this Loupe cannot load is refused before its files are
-    // fetched. Stopped or failed, it leaves nothing. The folder's name is one
+    // fetched, one with a file that cannot be written after. Stopped or failed, it leaves nothing. The folder's name is one
     // `trust` does not hold.
     std::filesystem::path fetch(const Remote& remote, const Ref& ref, bool by_default, const RendererTrust& trust,
                                 std::string* why) const;
@@ -80,9 +85,15 @@ class Fetched {
     // Fetches the newest commit of `folder`'s branch and moves nothing. None
     // also when that commit does not fit this Loupe, or own_work() is not empty.
     std::optional<Newer> newest(const std::filesystem::path& folder, const Remote& remote, std::string* why) const;
-    // Puts `folder` at `commit`, which newest() fetched.
+    // Puts `folder` at `commit`, which newest() fetched; back where it was,
+    // with `why` naming the file, when one cannot be written.
     bool move_to(const std::filesystem::path& folder, const std::string& commit, const Remote& remote,
                  std::string* why) const;
+
+    // Finishes a move_to() that ended part way, as Loupe did, or takes it back;
+    // false when neither can be done yet. True for any other folder, at the
+    // cost of reading its record.
+    bool finish_move(const std::filesystem::path& folder, std::string* why) const;
 
     // What is in `folder` that Loupe did not fetch, "changes in src/a.c and 2
     // more" or "commits of your own"; empty for nothing.
@@ -97,6 +108,11 @@ class Fetched {
     void sweep() const;
 
   private:
+    // Puts `folder` at `commit`, over what is in it with `force`, or back at
+    // its record's. The record says so until its files and it agree again.
+    bool move(const Remote& remote, const std::filesystem::path& folder, const std::string& commit, bool force,
+              std::string* why) const;
+
     std::filesystem::path folder_;
 };
 

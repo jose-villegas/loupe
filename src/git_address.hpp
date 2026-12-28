@@ -12,6 +12,10 @@ struct GitAddress {
     std::string url;   // as Git takes it, with no password in it
     std::string ref;   // what followed #; empty for the default branch
     std::string login; // the NAME:PASSWORD an https address held: for Git's own use, never written or shown
+    // Why Git is not asked: what may be a password is where none belongs, and is left out of `url`. Empty for none.
+    std::string refused = {};
+
+    bool operator==(const GitAddress&) const = default;
 };
 
 // Whether `text` is an address as Git reads one, SCHEME://, HOST:PATH or
@@ -19,7 +23,8 @@ struct GitAddress {
 bool is_git_address(std::string_view text);
 // `text`, an address or the path of a repository, in its parts. An https
 // address loses its name too, which can be a token: Git's credential helper
-// knows who asks.
+// knows who asks. One with an @ past its host, where a / in a password puts it,
+// or with a ? is refused; a file:// address and a path can have both.
 GitAddress read_address(std::string_view text);
 // `address` as a person may be shown it: URL, or URL#REF.
 std::string shown(const GitAddress& address);

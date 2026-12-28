@@ -192,8 +192,8 @@ named_autana(std::string_view text) {
     }
     const auto refused = [](std::string why) { return Named{.folder = {}, .address = {}, .why = std::move(why)}; };
     if (!is_whole(from_utf8(text))) {
-        return refused(
-            std::format("{} is neither a git address nor a whole path, which starts at the disk.", shown(text)));
+        // It is not repeated: an address mistyped can hold a password.
+        return refused("That is neither a git address nor a whole path, which starts at the disk.");
     }
     std::error_code error;
     GitAddress address = read_address(text);

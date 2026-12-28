@@ -242,7 +242,11 @@ renderer_error(const fs::path& checkout) {
     if (!fs::is_directory(checkout, error)) {
         return "There is no such folder on this disk";
     }
-    return header_error(checkout / fs::path(RENDER_HEADER));
+    std::string unfit = header_error(checkout / fs::path(RENDER_HEADER));
+    if (unfit.empty()) {
+        (void)format_versions(checkout, &unfit);
+    }
+    return unfit;
 }
 
 std::string
