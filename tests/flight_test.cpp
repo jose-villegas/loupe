@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <format>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -32,18 +33,6 @@ constexpr int FLOWN_TO[] = {5, 70, 115};
 constexpr int PLAYED_ON = 8;
 
 constexpr loupe::test::Checks check{TEST};
-
-// How many of `now`'s frames are not `then`'s, the first of them said on stderr.
-int
-differing(const loupe::test::Straight& now, const loupe::test::Straight& then) {
-    int differ = 0;
-    for (const auto& [frame, bytes] : now) {
-        if (bytes != then.at(frame) && differ++ == 0) {
-            std::fprintf(stderr, "%s: frame %d is the first to differ\n", TEST, frame);
-        }
-    }
-    return differ;
-}
 
 // A camera held at `pose`, as Free view flies it.
 loupe::Frames::PoseAt
@@ -76,8 +65,8 @@ paused_flights(loupe::Options options, const std::string& camera, const std::str
     for (const int at : PAUSED) {
         ok &= frames->land(camera) && frames->seek(at);
         for (const int to : FLOWN_TO) {
-            const std::string flight = view + ", " + camera + " paused at frame " + std::to_string(at)
-                                       + ", flown to frame " + std::to_string(to) + "'s view: ";
+            const std::string flight =
+                std::format("{}, {} paused at frame {}, flown to frame {}'s view: ", view, camera, at, to);
             // The first pose holds the state later ones are redrawn from: taken off, then flown.
             ok &= frames->fly(camera, still(stood.at(frames->time_ms(at))));
             const std::vector<uint8_t> was = loupe::test::pixels(*frames);
@@ -146,7 +135,15 @@ played_on_from_start(const loupe::Options& options, const loupe::Frames::PoseAt&
 bool
 same_frames(const std::optional<loupe::test::Straight>& now, const std::optional<loupe::test::Straight>& then,
             const std::string& what) {
-    const int differ = now && then ? differing(*now, *then) : PLAYED;
+    if (!now || !then) {
+        return check(false, what + ": both runs draw");
+    }
+    int differ = 0;
+    for (const auto& [frame, bytes] : *now) {
+        if (bytes != then->at(frame) && differ++ == 0) {
+            std::fprintf(stderr, "%s: frame %d is the first to differ\n", TEST, frame);
+        }
+    }
     return check(differ == 0, what + ", " + std::to_string(differ) + " frames differ");
 }
 
