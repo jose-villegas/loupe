@@ -11,6 +11,8 @@
 #include <string_view>
 #include <vector>
 
+#include "git_address.hpp"
+
 namespace loupe::project {
 
 // The project file's name: a file of this name opens as a project.
@@ -57,6 +59,8 @@ struct Project {
     // The autana folder an older Loupe wrote into its file, or a person did;
     // empty for none. Loupe offers it and never writes one.
     std::filesystem::path autana;
+    // The git address it names in a folder's place; nothing asks there before the user does.
+    std::optional<GitAddress> autana_address = std::nullopt;
 };
 
 // The project `file` names, its keys `name` and `roots`, and `autana` when

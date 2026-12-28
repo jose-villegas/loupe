@@ -343,10 +343,33 @@ error(std::string_view text) {
     sink().write(Level::Error, LOUPE, text);
 }
 
+// `file`'s bytes from `begin` to `end`, as many as there are.
+static std::string
+read_part(const fs::path& file, uintmax_t begin, // NOLINT(bugprone-easily-swappable-parameters): in a range's order
+          uintmax_t end) {
+    std::ifstream in(file, std::ios::binary);
+    in.seekg(static_cast<std::streamoff>(begin));
+    std::string bytes(static_cast<size_t>(end - begin), '\0');
+    in.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    bytes.resize(static_cast<size_t>(in.gcount()));
+    return bytes;
+}
+
 Tail::Tail(fs::path file, std::string source, Sink& to) : file_(std::move(file)), source_(std::move(source)), to_(to) {}
 
 void
-Tail::poll(bool last, const std::function<void(std::string_view)>& observe) {
+Tail::end_line(std::string_view line, const Observe& observe) {
+    while (line.ends_with('\r')) {
+        line.remove_suffix(1);
+    }
+    line = line.substr(line.rfind('\r') + 1);
+    if (!observe || !observe(line)) {
+        to_.write(level_of(line, Level::Info), source_, line);
+    }
+}
+
+void
+Tail::poll(bool last, const Observe& observe) {
     std::error_code error;
     const uintmax_t size = fs::file_size(file_, error);
     if (error) {
@@ -356,24 +379,19 @@ Tail::poll(bool last, const std::function<void(std::string_view)>& observe) {
         read_ = 0;
         partial_.clear();
     }
-    std::string bytes;
-    if (size > read_) {
-        std::ifstream in(file_, std::ios::binary);
-        in.seekg(static_cast<std::streamoff>(read_));
-        bytes.resize(static_cast<size_t>(size - read_));
-        in.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-        bytes.resize(static_cast<size_t>(in.gcount()));
-        read_ += bytes.size();
-    }
-    const auto emit = [&](std::string_view line) {
-        to_.write(level_of(line, Level::Info), source_, line);
+    const std::string bytes = size > read_ ? read_part(file_, read_, size) : std::string();
+    read_ += bytes.size();
+    split_lines(partial_, bytes, [&](std::string_view line) { end_line(line, observe); });
+    if (const size_t end = partial_.rfind('\r'); !last && !bytes.empty() && end != std::string::npos) {
+        const size_t start = end == 0 ? 0 : partial_.rfind('\r', end - 1) + 1; // npos + 1 is the start
         if (observe) {
-            observe(line);
+            (void)observe(std::string_view(partial_).substr(start, end - start));
         }
-    };
-    split_lines(partial_, bytes, emit);
+        // One that closes what was read may be half of a line's \r\n: kept.
+        partial_.erase(0, end + 1 < partial_.size() ? end + 1 : start);
+    }
     if (last && !partial_.empty()) {
-        emit(partial_);
+        end_line(partial_, observe);
         partial_.clear();
     }
 }

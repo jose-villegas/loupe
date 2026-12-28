@@ -39,6 +39,43 @@ constexpr auto RENAME_RETRY_EVERY = std::chrono::milliseconds(10);
 constexpr size_t HEADER_BYTES = size_t{1} << 20;
 
 #if defined(_WIN32)
+// `path` past Windows' 260 letters: a deep folder's files have longer names.
+fs::path
+unlimited(const fs::path& path) {
+    const std::wstring name = absolute_path(path).make_preferred().wstring();
+    return name.starts_with(LR"(\\)") ? fs::path(LR"(\\?\UNC)" + name.substr(1)) : fs::path(LR"(\\?\)" + name);
+}
+
+// Deletes `path`, a folder with what is in it; false when something stays.
+// libstdc++ follows a junction here, so Windows is asked what is a link.
+bool
+remove_once(const fs::path& path) {
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES) {
+        const DWORD error = GetLastError();
+        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
+    }
+    if ((attributes & FILE_ATTRIBUTE_READONLY) != 0) {
+        SetFileAttributesW(path.c_str(), attributes & ~FILE_ATTRIBUTE_READONLY);
+    }
+    if ((attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+        return DeleteFileW(path.c_str()) != 0;
+    }
+    bool ok = true;
+    if ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0) {
+        WIN32_FIND_DATAW found = {};
+        const HANDLE search = FindFirstFileW((path / L"*").c_str(), &found);
+        if (search != INVALID_HANDLE_VALUE) { // NOLINT(performance-no-int-to-ptr): the Windows header's own cast
+            do {
+                const std::wstring_view name = found.cFileName;
+                ok &= name == L"." || name == L".." || remove_once(path / name);
+            } while (FindNextFileW(search, &found) != 0);
+            FindClose(search);
+        }
+    }
+    return RemoveDirectoryW(path.c_str()) != 0 && ok;
+}
+
 // `path`, which is there, as Windows names it once its links are followed;
 // empty when it cannot say. libstdc++'s canonical() follows no link there.
 fs::path
@@ -82,6 +119,28 @@ led_to(const fs::path& whole) {
         }
     }
     return whole;
+}
+#endif
+
+#if !defined(_WIN32)
+fs::path
+unlimited(fs::path path) {
+    return path;
+}
+
+// Deletes `path`, a folder with what is in it, a link as itself; false when something stays.
+bool
+remove_once(const fs::path& path) {
+    std::error_code error;
+    if (fs::is_directory(fs::symlink_status(path, error))) {
+        // What is in a folder goes only from one that may be written.
+        fs::permissions(path, fs::perms::owner_all, fs::perm_options::add | fs::perm_options::nofollow, error);
+        for (fs::directory_iterator it(path, error); !error && it != fs::directory_iterator{}; it.increment(error)) {
+            remove_once(it->path());
+        }
+    }
+    fs::remove(path, error);
+    return !fs::exists(fs::symlink_status(path, error));
 }
 #endif
 
@@ -276,6 +335,19 @@ rename_retried(const fs::path& from, const fs::path& to, std::error_code& error)
         fs::rename(from, to, error);
     }
     return !error;
+}
+
+bool
+remove_tree(const fs::path& folder) {
+    const fs::path whole = unlimited(folder);
+    const auto give_up = std::chrono::steady_clock::now() + RENAME_RETRY_FOR;
+    while (!remove_once(whole)) {
+        if (std::chrono::steady_clock::now() > give_up) {
+            return false;
+        }
+        std::this_thread::sleep_for(RENAME_RETRY_EVERY);
+    }
+    return true;
 }
 
 bool

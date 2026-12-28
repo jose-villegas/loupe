@@ -79,6 +79,7 @@ add_library(loupe_core OBJECT
     src/engine/frames.cpp
     src/engine/renderer.cpp
     src/engine/path_curve.cpp
+    src/git_address.cpp
     src/library.cpp
     src/log/log.cpp
     src/options.cpp
@@ -86,7 +87,9 @@ add_library(loupe_core OBJECT
     src/packages/autanas.cpp
     src/packages/cache.cpp
     src/packages/changes.cpp
+    src/packages/fetched.cpp
     src/packages/packages.cpp
+    src/packages/remote.cpp
     src/packages/render_build.cpp
     src/paths.cpp
     src/process.cpp
@@ -211,8 +214,10 @@ add_library(loupe_window OBJECT
     src/window/compare_view.cpp
     src/window/progressive.cpp
     src/window/observer.cpp
+    src/window/add_autana.cpp
     src/window/autana_choice.cpp
     src/window/autana_question.cpp
+    src/window/fetched_row.cpp
     src/window/packages_panel.cpp
     src/window/outliner_menu.cpp
     src/window/panels.cpp

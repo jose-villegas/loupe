@@ -4,10 +4,14 @@
 #pragma once
 
 #include <chrono>
+#include <exception>
+#include <format>
 #include <future>
 #include <optional>
 #include <stop_token>
 #include <utility>
+
+#include "log/log.hpp"
 
 namespace loupe::window {
 
@@ -16,9 +20,9 @@ namespace loupe::window {
 // dropping what it brings, as destroying it does.
 //
 // start(work) runs work(stop) on its own thread, after stop(). take() gives
-// what the job brought once it has landed, none before. running() is true
-// from start() to take() or stop(); cancelled() whether cancel() was asked;
-// elapsed_s() the seconds since start().
+// what the job brought once it has landed, T{} if it threw, none before.
+// running() is true from start() to take() or stop(); cancelled() whether
+// cancel() was asked; elapsed_s() the seconds since start().
 template <typename T> class BackgroundJob {
   public:
     BackgroundJob() = default;
@@ -50,7 +54,12 @@ template <typename T> class BackgroundJob {
         if (!job_.valid() || job_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
             return std::nullopt;
         }
-        return job_.get();
+        try {
+            return job_.get();
+        } catch (const std::exception& error) {
+            log::error(std::format("a job of the window's failed: {}", error.what()));
+            return T{};
+        }
     }
 
     void

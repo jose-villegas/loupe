@@ -1,0 +1,30 @@
+# A project whose file names a git address: nothing is asked there before a
+# click. Fetch... shows its branches and tags in Packages, the one it names
+# picked. Fetched, its row says where it is from and needs trust; Use names the
+# address, the branch and the commit; used, Update finds it at the newest.
+- loupe.open: ${PROJECT}
+  check:
+  - {loupe.autana_question: ~, match: "names an autana to fetch with Git:\nfile://.*/remote.git#main\n\nLoupe has asked nothing"}
+  - {loupe.project_checkout: ~, eq: bundled}
+- loupe.visible: "//Viewport/Use bundled"
+- loupe.screenshot: {out: question.png, crop: Viewport}
+- loupe.click: "//Viewport/Fetch..."
+- loupe.wait: {until: [{loupe.packages_refs: ~, eq: "main v1 (tag)"}], timeout_s: 30}
+- loupe.screenshot: {out: picking.png, crop: Packages}
+- loupe.click: "//Packages/Fetch"
+- loupe.wait: {until: [{loupe.packages_selected: ~, match: "^autana remote@main [0-9a-f]+ match not trusted$"}], timeout_s: 120}
+  check:
+  - {loupe.packages_add: ~, eq: ""}
+  - {loupe.packages_from: ~, match: "^file://.*/remote.git, named by project fetch$"}
+  - {loupe.packages_head: ~, eq: "main: current"}
+  - {loupe.autana_question: ~, match: "remote@main\nfetched from file://.*/remote.git, branch main, commit [0-9a-f]{9}\n\nNothing from this folder has run"}
+  - {loupe.project_checkout: ~, eq: bundled}
+- loupe.screenshot: {out: fetched.png, crop: Packages}
+- loupe.click: "//Packages/###Use for this project"
+- loupe.screenshot: {out: trust.png, crop: Packages}
+- loupe.click: "//Packages/Trust this checkout"
+- loupe.wait: {until: [{loupe.project_checkout: ~, eq: remote@main}, {loupe.packages_selected: ~, match: "^autana remote@main [0-9a-f]+ match clean$"}, {loupe.packages_busy: ~, eq: false}], timeout_s: 120}
+  check: [{loupe.autana_question: ~, eq: ""}]
+- loupe.click: "//Packages/Update"
+- loupe.wait: {until: [{loupe.packages_notice: ~, eq: "remote@main is at the newest commit of main."}], timeout_s: 30}
+- loupe.screenshot: {out: used.png, crop: Packages}

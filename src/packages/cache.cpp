@@ -236,6 +236,11 @@ bundled() {
     return {.package = AUTANA, .commit = LOUPE_AUTANA_COMMIT};
 }
 
+Head
+bundled_head() {
+    return {.commit = LOUPE_AUTANA_COMMIT, .date = LOUPE_AUTANA_DATE, .subject = LOUPE_AUTANA_SUBJECT};
+}
+
 Version
 bundled_demos() {
     return {.package = DEMOS, .commit = LOUPE_AUTANA_COMMIT};

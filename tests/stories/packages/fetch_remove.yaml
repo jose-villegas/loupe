@@ -1,0 +1,16 @@
+# The same copy with a file of the person's own in it: Remove says so and asks.
+# Kept, it stays; deleted, the project is back on the bundled autana, and its
+# file's address is not asked about again, as the bundled one is now the choice.
+- loupe.open: ${PROJECT}
+- loupe.key: ctrl+shift+p
+- loupe.wait: {until: [{loupe.packages_selected: ~, match: "^autana remote@main"}], timeout_s: 60}
+- loupe.click: "//Packages/Remove"
+- loupe.wait: {until: [{loupe.packages_notice: ~, match: "^remote@main has changes in own.txt. Remove deletes them"}], timeout_s: 30}
+- loupe.screenshot: {out: remove.png, crop: Packages}
+- loupe.click: "//Packages/Keep it"
+  check: [{loupe.packages_notice: ~, eq: ""}, {loupe.project_checkout: ~, eq: remote@main}]
+- loupe.click: "//Packages/Remove"
+- loupe.wait: {until: [{loupe.packages_notice: ~, match: "own.txt"}], timeout_s: 30}
+- loupe.click: "//Packages/Delete it all"
+- loupe.wait: {until: [{loupe.packages: ~, match: "^autana bundled [0-9a-f]+ match -$"}], timeout_s: 60}
+  check: [{loupe.project_checkout: ~, eq: bundled}, {loupe.autana_question: ~, eq: ""}]

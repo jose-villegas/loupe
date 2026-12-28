@@ -73,7 +73,7 @@ struct Case {
 
     bool
     use(const fs::path& folder) {
-        return choice.trust(folder, &why) && choice.choose(folder, false, &why);
+        return choice.trust(folder, {}, &why) && choice.choose(folder, false, &why);
     }
 
     // A mesh comes into the project, as saved there by another program.

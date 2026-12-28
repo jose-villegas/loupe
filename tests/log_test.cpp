@@ -164,6 +164,35 @@ tail_reads_whole_lines(const fs::path& out) {
     return ok;
 }
 
+// git's progress: one line written over with \r, ended once it is done.
+bool
+tail_reads_progress(const fs::path& out) {
+    const fs::path file = out / "progress.log";
+    Sink sink;
+    loupe::log::Tail tail(file, "git", sink);
+    std::vector<std::string> seen;
+    const auto observe = [&seen](std::string_view text) {
+        seen.emplace_back(text);
+        return text == "data";
+    };
+    append(file, "start\r\n 10%\r 20%\r 3");
+    tail.poll(false, observe);
+    bool ok =
+        check(seen == std::vector<std::string>{"start", " 20%"} && texts(sink) == std::vector<std::string>{"start"},
+              "a line written over is observed as it stands, and not in the log yet");
+    append(file, "0%\r100%, done\n");
+    tail.poll(false, observe);
+    ok &= check(seen.back() == "100%, done" && texts(sink) == std::vector<std::string>{"start", "100%, done"},
+                "ended, the log has what a terminal would show");
+    append(file, "data\n");
+    tail.poll(false, observe);
+    ok &=
+        check(seen.back() == "data" && texts(sink).back() == "100%, done", "a line the observer takes stays out of it");
+    append(file, " 5%\r 6%\r");
+    tail.poll(true, observe);
+    return check(texts(sink).back() == " 6%", "and one never ended is its last text") && ok;
+}
+
 bool
 stderr_reaches_the_sink() {
     Sink sink;
@@ -261,6 +290,7 @@ main(int argc, char** argv) {
     ok &= echoes_loupe_and_stderr(out);
     ok &= file_from_the_kept_lines(out);
     ok &= tail_reads_whole_lines(out);
+    ok &= tail_reads_progress(out);
     ok &= stderr_reaches_the_sink();
     ok &= console_shows_the_sinks_lines();
     ok &= two_threads_write_whole_lines();
