@@ -96,6 +96,8 @@ struct Frames::State {
     // Cameras flown instead of their clips, by name, and the first frame drawn flying.
     std::map<std::string, Frames::PoseAt> flown;
     int flown_from = INT_MAX;
+    // The frame being drawn is the held one shown again: the next is drawn from the state before it, not from this one.
+    bool showing = false;
 
     // Checkpoints sit before frames FIRST_SEEKABLE, FIRST_SEEKABLE + every...
     bool
@@ -522,6 +524,11 @@ Frames::set_view(int view) {
 
 bool
 Frames::step(uint32_t dt_ms) {
+    const State& s = *state_;
+    // Flown while paused at the first seekable frame, it was shown without its path's history: play needs that.
+    if (s.held != nullptr && s.index - 1 == FIRST_SEEKABLE && !s.flown.empty() && !redraw_unheld()) {
+        return false;
+    }
     release_hold();
     return advance(dt_ms);
 }
@@ -601,9 +608,9 @@ Frames::fly_cameras(uint32_t dt_ms) {
             jumped = true;
         }
     }
-    if (jumped && s.index == FIRST_SEEKABLE) {
+    if (jumped && s.index == FIRST_SEEKABLE && !s.showing) {
         // The state after frame 0, which no seek draws again: drawn here on this path, the history starts as the
-        // path's own does.
+        // path's own does. A frame only shown leaves no history, so a camera moved while paused is drawn once.
         put(before_ms);
         s.step_engine(0);
     }
@@ -728,7 +735,10 @@ Frames::redraw_held() {
     } else {
         return false;
     }
-    return advance(s.dt_at(shown));
+    s.showing = true;
+    const bool drew = advance(s.dt_at(shown));
+    s.showing = false;
+    return drew;
 }
 
 bool

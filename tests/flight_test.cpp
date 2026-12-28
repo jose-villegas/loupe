@@ -120,6 +120,28 @@ played(const loupe::Options& options, const loupe::Frames::PoseAt& path, bool re
     return frames->close() && ok ? std::optional(std::move(straight)) : std::nullopt;
 }
 
+// The frames after the first a seek reaches, `path` given to a camera flown about while paused there: each place it
+// was flown to took one engine frame to draw.
+std::optional<loupe::test::Straight>
+played_on_from_start(const loupe::Options& options, const loupe::Frames::PoseAt& path) {
+    const std::unique_ptr<loupe::Frames> frames = loupe::test::open_or_report(TEST, options);
+    if (frames == nullptr) {
+        return std::nullopt;
+    }
+    frames->keep_checkpoints(SIZE_MAX);
+    loupe::test::Straight straight;
+    bool ok = loupe::test::step_straight(*frames, loupe::Frames::FIRST_SEEKABLE + 1, {}, &straight);
+    straight.clear();
+    for (const int to : FLOWN_TO) {
+        const int64_t before = frames->drawn();
+        ok &= frames->fly(CAMERA, still(path(static_cast<uint32_t>(to) * DT_MS)));
+        const int64_t draws = frames->drawn() - before;
+        ok &= check(draws == 1, "paused at the first frame, a move takes one draw: " + std::to_string(draws));
+    }
+    ok &= frames->fly(CAMERA, path) && loupe::test::step_straight(*frames, PLAYED, {}, &straight);
+    return frames->close() && ok ? std::optional(std::move(straight)) : std::nullopt;
+}
+
 // Whether both runs drew, and every frame `now` holds is `then`'s byte for byte.
 bool
 same_frames(const std::optional<loupe::test::Straight>& now, const std::optional<loupe::test::Straight>& then,
@@ -166,6 +188,8 @@ main(int argc, char** argv) {
     };
     ok &= same_frames(played(options, in_scene, false), clip, "the scene's path flown is the scene's");
     ok &= same_frames(played(options, in_scene, true), clip, "the scene's path flown, rewound, is the scene's");
+    ok &= same_frames(played_on_from_start(options, in_scene), clip,
+                      "the scene's path flown from its paused first frame is the scene's");
     // An edited path's every pose is its own: a rounding away where no key moved, or elsewhere from the start on.
     for (const float aside : {1e-5F, 0.5F}) {
         const auto edited = [&in_scene, aside](uint32_t t_ms) {
