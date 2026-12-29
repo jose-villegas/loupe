@@ -17,6 +17,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "ci"))
+sys.dont_write_bytecode = True  # no __pycache__ in the source tree
 import demo_sources  # noqa: E402
 
 MESH = b"v 0 0 0\n" * 5000

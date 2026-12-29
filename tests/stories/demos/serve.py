@@ -20,6 +20,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "ci"))
+sys.dont_write_bytecode = True  # no __pycache__ in the source tree
 import demo_sources  # noqa: E402
 
 SCENES = Path(__file__).resolve().parents[1] / "source"
