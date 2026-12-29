@@ -66,17 +66,20 @@ SourceFetch::cancel(const fs::path& scene) {
     }
 }
 
-std::optional<project::DemoSources::Progress>
-SourceFetch::progress(const fs::path& scene) const {
+SourceProgress
+SourceFetch::progress(const fs::path& scene, double now_s) {
     const auto found = scenes_.find(scene);
     if (found == scenes_.end()) {
         return std::nullopt;
     }
     for (const project::DemoSource& source : found->second.missing) {
-        if (auto progress = demos_.progress(source.name)) {
-            return progress;
+        if (const auto progress = demos_.progress(source.name)) {
+            std::optional<double>& since_s = found->second.since_s;
+            since_s = since_s.value_or(now_s);
+            return wait_notice(progress->doing, now_s - *since_s, progress->fraction);
         }
     }
+    found->second.since_s.reset();
     return std::nullopt;
 }
 

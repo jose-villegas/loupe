@@ -25,3 +25,11 @@ pre-release (`tools/ci/publish_main.sh`). The tag moves to the built commit,
 the files keep their names, and the notes list the pull requests since the
 latest release. After a green nightly moves the autana pin on `main`, it
 dispatches `build.yml` to republish `main-build` with that pin.
+
+The demos' sources, which Loupe fetches for Compare, are on a pre-release of
+their own, `demo-sources`. On `main`, the `Demo sources` job
+(`tools/ci/demo_sources.py publish`) names each demo's archive by its files and
+makes only those the release lacks, so Git LFS is read once for each change of
+a source. It checks every file against its pointer before the upload, and gives
+an archive its name only once GitHub has all of it. An archive is never replaced
+or removed: an older Loupe still asks for its own.

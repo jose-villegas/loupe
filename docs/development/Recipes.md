@@ -143,7 +143,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `source_selected` | the selected object's name; empty with none |
 | `compare` | the name of the reference beside the scene; empty with none |
 | `compare_why` | why the last reference asked for did not come; empty when it did |
-| `source_fetch` | the fetch of a demo's source as its bar says it, such as `Fetching Bistro's source`; empty with none under way |
+| `source_fetch` | what the bar of a demo's source being fetched says, such as `Fetching Bistro's source 40%`; empty while none shows |
 | `compare_parts` | the scene objects the reference draws |
 | `scene_ready` | Scene is open and has drawn its sources |
 | `scene_samples`, `compare_samples` | accumulated samples per pixel in that reference, zero while showing the preview |
@@ -250,6 +250,7 @@ it:
 | `refreshed.yaml` | a copy of older demos is refreshed as it opens |
 | `retired.yaml` | a recent scene dropped during refresh leads to the current scene choices |
 | `edited.yaml` | one edited since is left alone, and Open a fresh copy puts another beside it |
+| `source.yaml` | a scene opens while its source is fetched: the bar's Cancel ends it; offline, Compare says so; asked for early, Compare waits and opens by itself; the fetch edits no file of the copy |
 | `older.yaml` | a project whose scene has a setting this autana does not know is refused in plain words, with Open demo project under it |
 | `play.yaml` | with `-DLOUPE_PINNED_TOOLS=OFF`, with no Python, git or download tool on `PATH`: the demos are copied, and each opens and plays |
 | `no_python.yaml` | on that `PATH`, an unedited demo opens, an edited one names the Python missing |

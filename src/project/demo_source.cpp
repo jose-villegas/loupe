@@ -40,7 +40,8 @@ bool
 whole(const DemoSource& source, const fs::path& folder, std::string* why, const std::stop_token& stop) {
     for (const auto& [file, listed] : source.files) {
         const fs::path at = folder / from_utf8(file);
-        const std::string sha = update::sha256_file(at, stop);
+        // A pointer is as listed too, in a checkout without its LFS files.
+        const std::string sha = lfs_pointer(at) ? std::string() : update::sha256_file(at, stop);
         std::error_code error;
         if (sha.empty() || (sha != listed && pointer_sha(sha, fs::file_size(at, error)) != listed)) {
             *why = stop.stop_requested() ? "cancelled" : "it is not the one this demo was made from\n" + file;
@@ -221,9 +222,7 @@ DemoSources::progress(const std::string& name) const {
     }
     const UnderWay& entry = found->second;
     Progress progress{.doing = std::format("{} {}", entry.unpacking ? "Unpacking" : "Fetching", named(entry.demo)),
-                      .fraction = {},
-                      .elapsed_s =
-                          std::chrono::duration<double>(std::chrono::steady_clock::now() - entry.since).count()};
+                      .fraction = {}};
     if (entry.bytes > 0) {
         std::error_code error;
         const uintmax_t came = fs::file_size(entry.part, error);

@@ -289,7 +289,7 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
                       COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
                               "-DRECIPES=${PROJECT_SOURCE_DIR}/tests/stories/doc_shots"
                               "-DDOCS=${PROJECT_SOURCE_DIR}/docs/shots" "-DOUT=${CMAKE_BINARY_DIR}/doc_shots"
-                              "-DSOURCE=${PROJECT_SOURCE_DIR}" "-DAUTANA=${AUTANA_DIR}"
+                              "-DSOURCE=${PROJECT_SOURCE_DIR}" "-DAUTANA=${AUTANA_DIR}" "-DPYTHON=${Python3_EXECUTABLE}"
                               -P "${PROJECT_SOURCE_DIR}/tests/doc_shots.cmake"
                       DEPENDS loupe-storyboard USES_TERMINAL VERBATIM)
 endif()

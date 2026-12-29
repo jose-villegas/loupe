@@ -21,6 +21,7 @@
 #include "window/observed.hpp"
 #include "window/panels.hpp"
 #include "window/progressive.hpp"
+#include "window/source_fetch.hpp"
 
 namespace loupe::window {
 
@@ -85,8 +86,6 @@ void draw_reference(CompareView& view, const Frames& frames, int width, int heig
 
 // What the Compare menu asked this tick.
 enum class CompareAsk : uint8_t { None, Sources, Other, Stop, StopFetch };
-// How the fetch of the open scene's sources goes (SourceFetch::progress()).
-using SourceProgress = std::optional<project::DemoSources::Progress>;
 // A running read's bar, `label` in it, or the fetch it waits for, beside the
 // last item where it fits. Its Cancel asks the read to end: true then.
 bool draw_reading(BackgroundJob<ReferenceRead>& job, std::string_view label, const SourceProgress& fetching);

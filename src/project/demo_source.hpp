@@ -6,7 +6,6 @@
 // there, and only a source that changed is fetched again.
 #pragma once
 
-#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -47,12 +46,11 @@ class DemoSources {
     // Makes what fetches one source, its output into `log`, ended by `stop`: update::curl().
     using MakeFetch = std::function<update::Fetch(const std::filesystem::path& log, const std::stop_token& stop)>;
 
-    // How a fetch under way goes: what it does, "Fetching Bistro's source", the
-    // share downloaded while that is known, and how long it has taken.
+    // How a fetch under way goes: what it does, "Fetching Bistro's source", and
+    // the share downloaded while that is known.
     struct Progress {
         std::string doing;
         std::optional<float> fraction;
-        double elapsed_s = 0;
     };
 
     // Without a `fetch` nothing is downloaded, as in a test's window.
@@ -79,7 +77,6 @@ class DemoSources {
         std::filesystem::path part;
         uintmax_t bytes = 0;
         bool unpacking = false;
-        std::chrono::steady_clock::time_point since = std::chrono::steady_clock::now();
     };
 
     class Waiting;

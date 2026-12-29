@@ -90,7 +90,7 @@ struct Observed {
     // another version was placed by.
     std::string compare, compare_why; // compare_why: why the last one asked for did not come
     int compare_parts = 0, compare_matched = 0;
-    std::string source_fetch; // the fetch of a demo's source as its bar says it; empty with none under way
+    std::string source_fetch; // the bar of a demo's source being fetched; empty with none, or a brief one
     // Whether the viewport shows the engine's latest frame: none drawn since its last upload.
     bool frame_current = true;
     // The share of the drawn image's height inside the Viewport, 1 with none of it scrolled away; none with no image.

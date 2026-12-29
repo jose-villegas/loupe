@@ -125,13 +125,13 @@ prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::fil
 
 void
 draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu, const std::filesystem::path& config,
-                SourceFetch& fetch) {
+                const SceneSources& from) {
     scene.focused = false;
     if (!editor.frame_object.empty()) {
         scene.focus = true;
         scene.frame_object = std::exchange(editor.frame_object, {});
     }
-    prepare_sources(scene, editor, gpu, config, fetch.demos());
+    prepare_sources(scene, editor, gpu, config, from.demos);
     if (!scene.open) {
         return;
     }
@@ -144,7 +144,7 @@ draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu
         if (scene.sources) {
             draw_placed(scene, *scene.sources, editor, frames);
         } else if (scene.job.running()) {
-            if (draw_reading(scene.job, "Reading the scene's sources", fetch.progress(editor.work.docs.scene.toml))) {
+            if (draw_reading(scene.job, "Reading the scene's sources", from.fetching)) {
                 // Said until Scene is asked for again, which reads anew.
                 scene.why = "The sources were not read. Click Scene to read them.";
             }

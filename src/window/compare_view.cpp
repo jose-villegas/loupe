@@ -235,8 +235,7 @@ draw_reference(CompareView& view, const Frames& frames,
 bool
 draw_reading(BackgroundJob<ReferenceRead>& job, std::string_view label, const SourceProgress& fetching) {
     const bool ending = job.cancelled();
-    const auto wait = fetching && !ending ? wait_notice(fetching->doing, fetching->elapsed_s, fetching->fraction)
-                                          : wait_notice(ending ? "Cancelling" : label, job.elapsed_s());
+    const auto wait = fetching && !ending ? *fetching : wait_notice(ending ? "Cancelling" : label, job.elapsed_s());
     if (wait.text.empty()) {
         return false;
     }
@@ -279,12 +278,11 @@ draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading, const S
         ImGui::EndPopup();
     }
     if (fetching) {
-        const auto wait = wait_notice(fetching->doing, fetching->elapsed_s, fetching->fraction);
-        if (!wait.text.empty()) {
-            flow(wait_size(wait, true).x);
+        if (!fetching->text.empty()) {
+            flow(wait_size(*fetching, true).x);
         }
         ImGui::PushID("fetching"); // apart from another wait's Cancel
-        ask = draw_wait_notice(wait, true) ? CompareAsk::StopFetch : ask;
+        ask = draw_wait_notice(*fetching, true) ? CompareAsk::StopFetch : ask;
         ImGui::PopID();
     }
     return ask;

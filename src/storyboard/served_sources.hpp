@@ -70,7 +70,7 @@ class ServedSources {
         const std::string name = release ? "release.json" : url.substr(url.rfind('/') + 1);
         std::error_code error;
         if (!std::filesystem::is_regular_file(served(state).first / from_utf8(name), error)) {
-            *why = "Nothing answers at api.github.com\nCheck that this computer is online.";
+            *why = "Nothing answers at api.github.com: is this computer online?";
             return false;
         }
         const std::string bytes = read_text(served(state).first / from_utf8(name));

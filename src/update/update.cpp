@@ -549,7 +549,7 @@ curl_failure(const std::string& url, int code, const std::vector<std::string>& s
     const std::string last = said.empty() ? "curl gave no reason" : said.back();
     if (std::ranges::find(NO_ANSWER, code) != NO_ANSWER.end()) {
         const std::string host = url.substr(std::min(url.find("//"), url.size() - 2) + 2);
-        return std::format("Nothing answers at {}\nCheck that this computer is online.\n{}",
+        return std::format("Nothing answers at {}: is this computer online?\n{}",
                            host.substr(0, host.find_first_of(":/")), last);
     }
     return code == NOT_WRITTEN ? "The download could not be written\nThe disk may be full.\n" + last : last;
@@ -558,8 +558,9 @@ curl_failure(const std::string& url, int code, const std::vector<std::string>& s
 } // namespace
 
 Fetch
-curl(const fs::path& log, const std::stop_token& stop) {
-    return [log, stop](const std::string& url, const std::string& accept, const fs::path& out, std::string* why) {
+curl(const fs::path& log, const std::stop_token& stop, int stalled_s) {
+    return [log, stop, stalled_s](const std::string& url, const std::string& accept, const fs::path& out,
+                                  std::string* why) {
         const fs::path program = system_program("curl");
         if (program.empty()) {
             *why = "Not found: curl";
@@ -568,9 +569,8 @@ curl(const fs::path& log, const std::stop_token& stop) {
         std::error_code error;
         fs::create_directories(out.parent_path(), error);
         int code = 0;
-        // No limit on the whole: a slow line may take long. Under 1 KB a second for a minute is a dead one.
         if (run_logged({utf8(program), "-fsSL", "--retry", "2", "--connect-timeout", "30", "--speed-limit", "1000",
-                        "--speed-time", "60", "-H", "Accept: " + accept, "-o", utf8(out), url},
+                        "--speed-time", std::to_string(stalled_s), "-H", "Accept: " + accept, "-o", utf8(out), url},
                        log, stop, &code)) {
             return true;
         }

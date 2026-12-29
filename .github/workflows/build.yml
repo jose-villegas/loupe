@@ -154,6 +154,32 @@ jobs:
             ${{ runner.temp }}/installer/smoke/renders
           if-no-files-found: ignore
 
+  # A demo's source goes up once, when the autana pin changes it
+  # (tools/ci/demo_sources.py). Beside the build, which takes far longer, so the
+  # main build that asks for it finds it there.
+  demo-sources:
+    name: Demo sources
+    if: ${{
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main' && inputs.autana-ref == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    # One run at a time, never cut short: only it uploads there.
+    concurrency:
+      group: demo-sources
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The pinned autana, its Git LFS files as pointers
+        env:
+          GIT_LFS_SKIP_SMUDGE: "1"
+        run: git submodule update --init --depth 1 third_party/autana
+      - name: Publish the sources the release does not have
+        run: python3 tools/ci/demo_sources.py publish third_party/autana "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$RUNNER_TEMP/sources"
+
   publish:
     name: GitHub Release
     needs: build

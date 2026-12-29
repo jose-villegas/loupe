@@ -62,7 +62,8 @@ demo_source(const fs::path& file, std::string* why, const std::stop_token& stop)
     }
     const fs::path checkout = autana_dir();
     const fs::path relative = fs::absolute(file).lexically_normal().lexically_relative(folder);
-    *why = std::format("{}: the demo's source is not downloaded", utf8(file.filename()));
+    *why = std::format("{}: the demo's source is not downloaded; its scene fetches it when it opens",
+                       utf8(file.filename()));
     if (checkout.empty() || !relative.generic_string().starts_with("launcher/demo/")) {
         return {};
     }

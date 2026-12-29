@@ -73,8 +73,9 @@ bool is_newer(const Offer& offer, const BuildId& id, Follow follow);
 using Fetch = std::function<bool(const std::string& url, const std::string& accept, const std::filesystem::path& out,
                                  std::string* why)>;
 // A Fetch through the system's curl, its output into `log`; a request on
-// `stop` ends a fetch under way.
-Fetch curl(const std::filesystem::path& log, const std::stop_token& stop = {});
+// `stop` ends a fetch under way. However long it takes, only one that stalls,
+// under 1 KB a second for `stalled_s`, is given up on; curl tries it twice more.
+Fetch curl(const std::filesystem::path& log, const std::stop_token& stop = {}, int stalled_s = 60);
 
 // What the release tagged `tag` (the latest one for an empty tag) offers as its
 // asset named with `suffix`, asked through `fetch`, GitHub's answer kept in the

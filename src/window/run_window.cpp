@@ -1265,6 +1265,7 @@ class Window {
     // Before shown_, whose Scene tab reads through them.
     project::DemoSources demo_sources_;
     window::SourceFetch source_fetch_{demo_sources_};
+    window::SourceProgress source_progress_; // the open scene's, this tick
     // Before shown_: the open scene's editor holds references into the project's work.
     std::optional<window::ProjectView> project_;
     std::optional<Shown> shown_;
@@ -1348,7 +1349,8 @@ Window::Window(window::Gpu& gpu, const Options& options, bool scripted, const st
         log::warn(std::format("cannot write the log in {}", utf8(copy_.config / LOG_FILE)));
     }
     if (!scripted_) {
-        demo_sources_.use(update::curl);
+        demo_sources_.use(
+            [](const std::filesystem::path& log, const std::stop_token& stop) { return update::curl(log, stop); });
     }
     about_.version = version_line(copy_.id);
     if (!scripted_ && update::can_update(copy_)) {
@@ -1907,8 +1909,10 @@ Window::draw_docked(const window::EditMenu& menu) {
     source_ask_ = {};
     compare_ask_ = window::CompareAsk::None;
     const bool back = draw_debugger_panel(status, asked);
+    source_progress_ = source_fetch_.progress(edited_scene(), ImGui::GetTime());
     if (shown_ && shown_->editor) {
-        window::draw_scene_view(shown_->scene, *shown_->editor, *shown_->frames, gpu_, folders_.config, source_fetch_);
+        window::draw_scene_view(shown_->scene, *shown_->editor, *shown_->frames, gpu_, folders_.config,
+                                {.demos = demo_sources_, .fetching = source_progress_});
     }
     const bool moved = draw_viewport_panel(status);
     draw_selection_panels(object_before);
@@ -1949,7 +1953,7 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
         draw_build_notice();
         if (shown_) {
             shown_->scene.dock = ImGui::GetWindowDockID();
-            CompareBar compare = {.reading = reference_job_, .fetching = source_fetch_.progress(edited_scene())};
+            CompareBar compare = {.reading = reference_job_, .fetching = source_progress_};
             moved = draw_viewport(*shown_, status, compare, scripted_ ? std::filesystem::path{} : folders_.config);
             compare_ask_ = compare.ask;
         } else if (source_) {
@@ -2129,9 +2133,7 @@ Window::observe() const {
     }
     if (shown_ && !shown_->link) {
         observe_scene(*shown_, seen);
-        if (const auto fetching = source_fetch_.progress(edited_scene())) {
-            seen.source_fetch = fetching->doing;
-        }
+        seen.source_fetch = source_progress_ ? source_progress_->text : "";
     }
     if (!shown_ || !shown_->link) {
         return seen;

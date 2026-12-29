@@ -15,7 +15,8 @@
 // depends on. Its starts are recorded, never made.
 //
 // usage: update_test FIXTURES OUT_DIR, which runs copies of itself as
-// update_test --swap CONFIG for the swap and update_test --touch FILE.
+// update_test --swap CONFIG for the swap and update_test --touch FILE;
+// update_test --fetch URL FILE STALLED_S downloads as an update does (stalled_download_test.py).
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -1092,6 +1093,14 @@ run(int argc, char** argv) {
         const char* ran = std::getenv(SETUP_OUT);
         write(loupe::from_utf8(ran != nullptr ? ran : ""), loupe::utf8(loupe::exe_path()));
         return 0;
+    }
+    if (argc == 5 && std::string(argv[1]) == "--fetch") {
+        std::string why;
+        const fs::path file = loupe::from_utf8(argv[3]);
+        const bool got =
+            loupe::update::curl(fs::path(file) += ".log", {}, std::atoi(argv[4]))(argv[2], "*/*", file, &why);
+        std::puts(why.c_str());
+        return got ? 0 : 1;
     }
     if (argc == 3 && std::string(argv[1]) == "--touch") {
         write(loupe::from_utf8(argv[2]), "");

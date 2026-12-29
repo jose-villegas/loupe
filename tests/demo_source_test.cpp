@@ -4,19 +4,31 @@
 // unedited. Offline, a download that is not GitHub's, an archive holding
 // another file, one cut short and a cancelled fetch each leave nothing behind
 // and say why; what a Loupe that ended part way left is removed; two at once
-// download once. Then the window's part: a scene's fetch and its progress, and a
+// download once; a disk with no room for the download, or for the files in it,
+// leaves nothing either. Then the window's part: a scene's fetch and its progress, and a
 // compare asked for early, which waits for it and reads the source.
 //
 // usage: demo_source_test OUT_DIR
+//        demo_source_test --names, which prints the release's tag and the name of
+//        each archive the demos this build carries ask for
+#if !defined(_WIN32)
+#include <csignal>
+#include <sys/resource.h>
+#endif
+
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <functional>
 #include <optional>
+#include <set>
 #include <stop_token>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #include "checks.hpp"
@@ -25,9 +37,11 @@
 #include "process.hpp"
 #include "project/demo_source.hpp"
 #include "project/demos.hpp"
+#include "scratch.hpp"
 #include "source/source_mesh.hpp"
 #include "storyboard/served_sources.hpp"
 #include "update/sha256.hpp"
+#include "update/update.hpp"
 #include "window/compare_view.hpp"
 #include "window/source_fetch.hpp"
 
@@ -198,6 +212,8 @@ broken_ones_refused(const fs::path& out, const project::DemoSource& source) {
                 "a download that is not the one offered is refused");
     ok &= fails(source, served(out / "other", source, std::string(MESH) + "# other\n"),
                 "it is not the one this demo was made from", "an archive holding another file is refused");
+    ok &= fails(source, served(out / "pointer", source, pointer(MESH)), "it is not the one this demo was made from",
+                "an archive holding the pointer itself is refused");
     ok &= fails(source, served(out / "short", source, MESH, 0.5), "did not download", "one cut short is refused");
     project::DemoSources none;
     std::string why;
@@ -205,6 +221,95 @@ broken_ones_refused(const fs::path& out, const project::DemoSource& source) {
         check(!none.ensure(source, &why) && kept(source).empty(), "a window without a fetch downloads nothing: " + why);
     return ok;
 }
+
+#if !defined(_WIN32)
+// While it lives no file grows past `bytes`, for this process or what it runs: a write past them fails as on a full disk.
+class SmallDisk {
+  public:
+    explicit SmallDisk(rlim_t bytes) : handler_(std::signal(SIGXFSZ, SIG_IGN)) {
+        getrlimit(RLIMIT_FSIZE, &before_);
+        const rlimit small = {.rlim_cur = bytes, .rlim_max = before_.rlim_max};
+        setrlimit(RLIMIT_FSIZE, &small);
+    }
+
+    SmallDisk(const SmallDisk&) = delete;
+    SmallDisk& operator=(const SmallDisk&) = delete;
+    SmallDisk(SmallDisk&&) = delete;
+    SmallDisk& operator=(SmallDisk&&) = delete;
+
+    ~SmallDisk() {
+        setrlimit(RLIMIT_FSIZE, &before_);
+        (void)std::signal(SIGXFSZ, handler_);
+    }
+
+  private:
+    rlimit before_ = {};
+    void (*handler_)(int);
+};
+
+// The system's curl and tar, which run out of room.
+bool
+full_disk(const fs::path& out) {
+    constexpr rlim_t ROOM = 4000;
+    std::string noise = MESH, blanks = MESH;
+    for (int i = 0; i < 1000; ++i) {
+        noise += std::format("# {}\n", loupe::update::sha256_text(std::to_string(i)));
+        blanks += std::string(100, ' ') + '\n';
+    }
+    bool ok = true;
+    for (const auto& [name, mesh, reason] :
+         {std::tuple("download", noise, "disk may be full"), std::tuple("files", blanks, "not unpacked")}) {
+        const project::DemoSource source = source_of(demo_copy(out / "full" / name, mesh));
+        const fs::path from = served(out / "full" / name / "served", source, mesh);
+        ok &= check((fs::file_size(from / (source.name + ".tar.gz")) > ROOM) == (mesh == noise),
+                    std::string("no room for the ") + name);
+        project::DemoSources demos([&from](const fs::path& log, const std::stop_token& stop) -> loupe::update::Fetch {
+            return [&from, curl = loupe::update::curl(log, stop)](const std::string& url, const std::string& accept,
+                                                                  const fs::path& to, std::string* why) {
+                const std::string file =
+                    url.find("/tags/") != std::string::npos ? "release.json" : url.substr(url.rfind('/') + 1);
+                return curl("file://" + loupe::utf8(from / file), accept, to, why);
+            };
+        });
+        std::string why;
+        bool got = true;
+        {
+            const SmallDisk small(ROOM);
+            got = demos.ensure(source, &why);
+        }
+        ok &= check(!got && why.find(reason) != std::string::npos && kept(source).empty(),
+                    "nothing is left of it: " + why);
+        why.clear();
+        const bool again = demos.ensure(source, &why);
+        ok &= check(again, "with room again it is fetched: " + why);
+        forget(source);
+    }
+    return ok;
+}
+#else
+// curl's answer to a full disk, after part of the download was written.
+bool
+full_disk(const fs::path& out) {
+    const project::DemoSource source = source_of(out / "copy");
+    ServedSources github;
+    github.serve(out / "good", 1);
+    project::DemoSources demos([&](const fs::path& log, const std::stop_token& stop) -> loupe::update::Fetch {
+        return [answer = github.fetch()(log, stop)](const std::string& url, const std::string& accept,
+                                                    const fs::path& to, std::string* why) {
+            if (!answer(url, accept, to, why) || url.find("/tags/") != std::string::npos) {
+                return why->empty();
+            }
+            fs::resize_file(to, fs::file_size(to) / 2);
+            *why = "The download could not be written\nThe disk may be full.";
+            return false;
+        };
+    });
+    std::string why;
+    const bool got = demos.ensure(source, &why);
+    return check(!got && why.find("disk may be full") != std::string::npos && kept(source).empty(),
+                 "nothing is left of a full disk's: " + why);
+}
+#endif
 
 bool
 cancelled_and_shared(const fs::path& out, const project::DemoSource& source) {
@@ -251,22 +356,27 @@ compare_waits(const fs::path& out, const fs::path& copy) {
     project::DemoSources demos(github.fetch());
     loupe::window::SourceFetch fetch(demos);
     fetch.start(scene);
-    bool ok = check(soon([&] { return fetch.progress(scene) && fetch.progress(scene)->fraction.value_or(0) > 0; }),
-                    "a scene that opens starts its fetch");
+    double now_s = 0;
+    const auto bar = [&] { return fetch.progress(scene, now_s); };
+    bool ok = check(soon([&] { return bar().has_value(); }) && bar()->text.empty(),
+                    "a scene that opens starts its fetch, with no bar while it is brief");
+    now_s = 1;
+    ok &= check(soon([&] { return bar()->text.ends_with(" 50%") || bar()->text.ends_with(" 49%"); }),
+                "then its bar says how far it is");
     std::optional<loupe::window::ReferenceRead> read;
     std::jthread compare([&](const std::stop_token& stop) {
         read = loupe::window::read_reference(
             {.scene = scene, .other = {}, .config = {}, .unpack = true, .demos = &demos}, stop);
     });
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
-    ok &= check(!read && fetch.progress(scene).has_value(), "a compare asked for early waits for it");
+    ok &= check(!read && bar().has_value(), "a compare asked for early waits for it");
     github.serve(out / "good", 1);
     compare.join();
     ok &= check(read && read->picture && read->why.empty() && read->name == "attic.obj",
                 "then reads the source by itself" + (read ? ": " + read->why : std::string()));
     ok &= check(soon([&] {
                     fetch.take();
-                    return !fetch.progress(scene);
+                    return !bar();
                 }),
                 "and the fetch is over");
     forget(source);
@@ -285,10 +395,38 @@ compare_waits(const fs::path& out, const fs::path& copy) {
     return ok;
 }
 
-} // namespace
+// The archives a copy of the demos this build carries asks for, as tools/ci/demo_sources.py names them.
+int
+print_names() {
+    std::string why;
+    if (!loupe::packages::ensure_cached(loupe::packages::bundled_demos(), &why)) {
+        std::fprintf(stderr, "%s\n", why.c_str());
+        return EXIT_FAILURE;
+    }
+    const loupe::Scratch scratch("loupe-demo-names-");
+    const fs::path copy = scratch.path() / "demos";
+    if (!project::copy_demos(copy, &why)) {
+        std::fprintf(stderr, "%s\n", why.c_str());
+        return EXIT_FAILURE;
+    }
+    std::set<std::string> names;
+    for (const fs::directory_entry& entry : fs::recursive_directory_iterator(copy)) {
+        if (const auto source = project::demo_source_of(entry.path()); source && project::lfs_pointer(entry.path())) {
+            names.insert(source->name + ".tar.gz");
+        }
+    }
+    std::puts(project::SOURCES_TAG);
+    for (const std::string& name : names) {
+        std::puts(name.c_str());
+    }
+    return EXIT_SUCCESS;
+}
 
 int
-main(int argc, char** argv) {
+run(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--names") {
+        return print_names();
+    }
     const std::optional<fs::path> out = loupe::test::out_dir(argc, argv, "demo_source_test");
     if (!out) {
         return EXIT_FAILURE;
@@ -302,7 +440,21 @@ main(int argc, char** argv) {
     bool ok = named_by_its_pointers(*out, copy);
     ok &= fetched_once(*out, copy);
     ok &= broken_ones_refused(*out, source);
+    ok &= full_disk(*out);
     ok &= cancelled_and_shared(*out, source);
     ok &= compare_waits(*out, copy);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+} // namespace
+
+// An exception out of a check fails the test.
+int
+main(int argc, char** argv) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "demo_source_test: FAILED by an exception: %s\n", error.what());
+        return EXIT_FAILURE;
+    }
 }
