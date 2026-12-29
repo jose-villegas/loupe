@@ -318,6 +318,7 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
         {"source_selected", observed.source_selected},
         {"compare", observed.compare},
         {"compare_why", observed.compare_why},
+        {"source_fetch", observed.source_fetch},
         {"compare_parts", observed.compare_parts},
         {"scene_ready", observed.scene_ready},
         {"scene_samples", observed.scene_samples},

@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <format>
 #include <fstream>
-#include <string_view>
 
 #include <mbedtls/sha256.h>
 
@@ -80,6 +79,13 @@ sha256_file(const std::filesystem::path& file, const std::stop_token& stop) {
         hasher.add(std::string_view(chunk.data(), static_cast<size_t>(in.gcount())));
     }
     return in.bad() ? std::string() : hasher.finish();
+}
+
+std::string
+sha256_text(std::string_view text) {
+    Hasher hasher;
+    hasher.add(text);
+    return hasher.finish();
 }
 
 bool

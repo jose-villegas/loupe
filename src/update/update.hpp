@@ -76,6 +76,15 @@ using Fetch = std::function<bool(const std::string& url, const std::string& acce
 // `stop` ends a fetch under way.
 Fetch curl(const std::filesystem::path& log, const std::stop_token& stop = {});
 
+// What the release tagged `tag` (the latest one for an empty tag) offers as its
+// asset named with `suffix`, asked through `fetch`, GitHub's answer kept in the
+// file `answer`; none, with `why` set, when it does not say.
+std::optional<Offer> ask_release(const std::string& tag, std::string_view suffix, const Fetch& fetch,
+                                 const std::filesystem::path& answer, std::string* why);
+// `offer`'s download as the file `out`, checked against its SHA-256; false,
+// with `why` set and no file left, when it did not come whole.
+bool download(const Offer& offer, const Fetch& fetch, const std::filesystem::path& out, std::string* why);
+
 // Where an update stands, as About shows it.
 enum class State : uint8_t {
     Off,         // a local build, Off, or no settings folder

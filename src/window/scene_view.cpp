@@ -95,7 +95,8 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
 }
 
 void
-prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::filesystem::path& config) {
+prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::filesystem::path& config,
+                project::DemoSources& demos) {
     if (!scene.open && scene.sources) {
         // The last frame may still have the drawing queued until end_frame.
         scene.sources.reset();
@@ -111,25 +112,26 @@ prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::fil
         scene.sources = open_compare(gpu, std::move(*read), &scene.why);
     }
     if (scene.open && !scene.sources && scene.why.empty() && !scene.job.running()) {
-        scene.job.start([ask = ReferenceAsk{.scene = editor.work.docs.scene.toml,
-                                            .other = {},
-                                            .config = config,
-                                            .unpack = !gpu.device().block_textures}](const std::stop_token& stop) {
-            return read_reference(ask, stop);
-        });
+        scene.job.start(
+            [ask = ReferenceAsk{.scene = editor.work.docs.scene.toml,
+                                .other = {},
+                                .config = config,
+                                .unpack = !gpu.device().block_textures,
+                                .demos = &demos}](const std::stop_token& stop) { return read_reference(ask, stop); });
     }
 }
 
 } // namespace
 
 void
-draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu, const std::filesystem::path& config) {
+draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu, const std::filesystem::path& config,
+                SourceFetch& fetch) {
     scene.focused = false;
     if (!editor.frame_object.empty()) {
         scene.focus = true;
         scene.frame_object = std::exchange(editor.frame_object, {});
     }
-    prepare_sources(scene, editor, gpu, config);
+    prepare_sources(scene, editor, gpu, config, fetch.demos());
     if (!scene.open) {
         return;
     }
@@ -142,7 +144,7 @@ draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu
         if (scene.sources) {
             draw_placed(scene, *scene.sources, editor, frames);
         } else if (scene.job.running()) {
-            if (draw_reading(scene.job, "Reading the scene's sources")) {
+            if (draw_reading(scene.job, "Reading the scene's sources", fetch.progress(editor.work.docs.scene.toml))) {
                 // Said until Scene is asked for again, which reads anew.
                 scene.why = "The sources were not read. Click Scene to read them.";
             }

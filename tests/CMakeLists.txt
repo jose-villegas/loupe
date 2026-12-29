@@ -389,6 +389,13 @@ add_executable(demos_test demos_test.cpp)
 target_link_libraries(demos_test PRIVATE loupe_core)
 add_test(NAME demos COMMAND demos_test "${CMAKE_CURRENT_BINARY_DIR}/demos")
 
+# A demo's source fetched, checked and compared with, from a folder standing in for GitHub.
+add_executable(demo_source_test demo_source_test.cpp)
+target_link_libraries(demo_source_test PRIVATE loupe_core loupe_window)
+add_test(NAME demo_source COMMAND demo_source_test "${CMAKE_CURRENT_BINARY_DIR}/demo_source")
+# A fetch that hangs fails here rather than holding the run.
+set_tests_properties(demo_source PROPERTIES TIMEOUT 120)
+
 add_executable(import_test import_test.cpp)
 target_link_libraries(import_test PRIVATE loupe_core)
 add_test(NAME import_settings COMMAND import_test "${CMAKE_CURRENT_BINARY_DIR}/import")

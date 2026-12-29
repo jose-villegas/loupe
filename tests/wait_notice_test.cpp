@@ -109,7 +109,7 @@ reading_frame(loupe::window::BackgroundJob<loupe::window::ReferenceRead>& job, I
     ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, down);
     ImGui::NewFrame();
     ImGui::Begin("reading", nullptr, ImGuiWindowFlags_NoDecoration);
-    *pressed = loupe::window::draw_reading(job, LABEL);
+    *pressed = loupe::window::draw_reading(job, LABEL, std::nullopt);
     const ImVec2 least = ImGui::GetItemRectMin(), most = ImGui::GetItemRectMax();
     ImGui::End();
     ImGui::EndFrame();

@@ -5,6 +5,7 @@
 #include "window/compare_view.hpp"
 #include "window/editor.hpp"
 #include "window/shot.hpp"
+#include "window/source_fetch.hpp"
 #include "window/view_flight.hpp"
 
 namespace loupe::window {
@@ -24,6 +25,6 @@ struct SceneView {
 };
 
 void draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,
-                     const std::filesystem::path& config);
+                     const std::filesystem::path& config, SourceFetch& fetch);
 
 } // namespace loupe::window

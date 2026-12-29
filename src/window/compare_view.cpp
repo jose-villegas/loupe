@@ -17,6 +17,7 @@
 #include "source/view_settings.hpp"
 #include "window/flow.hpp"
 #include "window/observer.hpp"
+#include "window/source_fetch.hpp"
 #include "window/wait_notice.hpp"
 
 namespace loupe::window {
@@ -156,6 +157,9 @@ read_reference(const ReferenceAsk& ask, const std::stop_token& stop) {
         read.why = std::format("{} draws no mesh made from a source file", utf8(ask.scene.filename()));
         return read;
     }
+    if (ask.demos != nullptr && !ensure_sources(*ask.demos, missing_sources(ask.scene), &read.why, stop)) {
+        return read;
+    }
     SourceMesh all;
     if (!(ask.other.empty() ? read_sources(ask, drawn, all, read, stop) : read_other(ask, drawn, all, read, stop))) {
         return read;
@@ -229,9 +233,10 @@ draw_reference(CompareView& view, const Frames& frames,
 }
 
 bool
-draw_reading(BackgroundJob<ReferenceRead>& job, std::string_view label) {
+draw_reading(BackgroundJob<ReferenceRead>& job, std::string_view label, const SourceProgress& fetching) {
     const bool ending = job.cancelled();
-    const auto wait = wait_notice(ending ? "Cancelling" : label, job.elapsed_s());
+    const auto wait = fetching && !ending ? wait_notice(fetching->doing, fetching->elapsed_s, fetching->fraction)
+                                          : wait_notice(ending ? "Cancelling" : label, job.elapsed_s());
     if (wait.text.empty()) {
         return false;
     }
@@ -248,10 +253,10 @@ draw_reading(BackgroundJob<ReferenceRead>& job, std::string_view label) {
 }
 
 CompareAsk
-draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading) {
+draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading, const SourceProgress& fetching) {
     CompareAsk ask = CompareAsk::None;
     if (reading.running()) {
-        (void)draw_reading(reading, "Reading the source");
+        (void)draw_reading(reading, "Reading the source", fetching);
         return ask;
     }
     flow(button_width(COMPARE));
@@ -272,6 +277,15 @@ draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading) {
             ask = CompareAsk::Stop;
         }
         ImGui::EndPopup();
+    }
+    if (fetching) {
+        const auto wait = wait_notice(fetching->doing, fetching->elapsed_s, fetching->fraction);
+        if (!wait.text.empty()) {
+            flow(wait_size(wait, true).x);
+        }
+        ImGui::PushID("fetching"); // apart from another wait's Cancel
+        ask = draw_wait_notice(wait, true) ? CompareAsk::StopFetch : ask;
+        ImGui::PopID();
     }
     return ask;
 }

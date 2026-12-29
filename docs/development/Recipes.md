@@ -40,6 +40,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 |---|---|
 | `loupe.open: FILE [flags]` | opens a scene or a `loupe.project.toml` as `loupe FILE [flags]` would, the step held until a scene's pack has built; FILE relative to the recipe |
 | `loupe.update_copy: DIR` | About shows the update of the copy whose settings folder is DIR, relative to the recipe, as a main build of a fixed commit; it is never checked or applied. `tests/stories/update` holds a staged build |
+| `loupe.demo_sources: {from: DIR, share: S}` | a demo's source comes from DIR, relative to the recipe, in place of GitHub: `release.json` is the release's answer, the archive is beside it, and no `release.json` is as offline. A download stops at the share S (all of it when left out) until a later step raises it. Without this step a run downloads nothing |
 | `loupe.click: ITEM` | clicks an item: `//Window/label`, ImGui's id path, such as `//Outliner/tour`; `//Window` alone clicks a docked panel's tab. A row a long list draws only in sight is scrolled to first, as with `check`, `uncheck` and `double_click` |
 | `loupe.double_click: ITEM` | double-clicks an item, as the Project panel opens a scene |
 | `loupe.right_click: ITEM` | right-clicks an item, which opens its menu: the next step's `//$FOCUSED/Rename` clicks one of its items |
@@ -142,6 +143,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `source_selected` | the selected object's name; empty with none |
 | `compare` | the name of the reference beside the scene; empty with none |
 | `compare_why` | why the last reference asked for did not come; empty when it did |
+| `source_fetch` | the fetch of a demo's source as its bar says it, such as `Fetching Bistro's source`; empty with none under way |
 | `compare_parts` | the scene objects the reference draws |
 | `scene_ready` | Scene is open and has drawn its sources |
 | `scene_samples`, `compare_samples` | accumulated samples per pixel in that reference, zero while showing the preview |

@@ -62,6 +62,7 @@
 #include "window/panels.hpp"
 #include "window/project_panel.hpp"
 #include "window/scene_view.hpp"
+#include "window/source_fetch.hpp"
 #include "window/source_view.hpp"
 #include "window/wait_notice.hpp"
 
@@ -645,9 +646,10 @@ draw_wait(Shown& shown, const std::optional<window::BoardLink::Status>& status) 
     return line.phase;
 }
 
-// The reference's reading, and what the Compare menu asked.
+// The reference's reading, the fetch of the scene's sources, and what the Compare menu asked.
 struct CompareBar {
     window::BackgroundJob<window::ReferenceRead>& reading;
+    window::SourceProgress fetching;
     window::CompareAsk ask = window::CompareAsk::None;
 };
 
@@ -691,7 +693,7 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem:
         window::draw_handle_bar(*editor);
         ImGui::SameLine();
         (void)window::draw_free_view_toggle(*editor, *shown.frames);
-        compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading);
+        compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading, compare.fetching);
         draw_scene_controls(shown, editor->path.free.on);
     }
     draw_textures(shown, config);
@@ -1032,6 +1034,12 @@ class Window {
     // its folder, never checked or applied.
     void show_update(update::Copy copy);
 
+    // Fetches demos' sources through `fetch`, a story's stand-in for GitHub.
+    void
+    fetch_demos(project::DemoSources::MakeFetch fetch) {
+        demo_sources_.use(std::move(fetch));
+    }
+
   private:
     // The project's docked panels and its scene's tick; true when Scenes was pressed.
     bool draw_docked(const window::EditMenu& menu);
@@ -1108,6 +1116,8 @@ class Window {
     void follow_empty();
     // The scene file the window shows; empty for none, as over a live view.
     std::filesystem::path open_scene_file() const;
+    // The scene the open editor edits, whose sources Compare and the Scene tab read; empty for none.
+    std::filesystem::path edited_scene() const;
     // What the open scene was opened with; none with none open.
     std::optional<Options> opened_options() const;
     // Puts the folder the dialog's Browse... picked in its field.
@@ -1252,6 +1262,9 @@ class Window {
     window::NewProject new_project_;
     window::OutlinerMenu outliner_;
     std::optional<window::Dropped> dropped_; // on the window this tick
+    // Before shown_, whose Scene tab reads through them.
+    project::DemoSources demo_sources_;
+    window::SourceFetch source_fetch_{demo_sources_};
     // Before shown_: the open scene's editor holds references into the project's work.
     std::optional<window::ProjectView> project_;
     std::optional<Shown> shown_;
@@ -1334,6 +1347,9 @@ Window::Window(window::Gpu& gpu, const Options& options, bool scripted, const st
     if (!scripted_ && !copy_.config.empty() && !log::sink().open_file(copy_.config / LOG_FILE)) {
         log::warn(std::format("cannot write the log in {}", utf8(copy_.config / LOG_FILE)));
     }
+    if (!scripted_) {
+        demo_sources_.use(update::curl);
+    }
     about_.version = version_line(copy_.id);
     if (!scripted_ && update::can_update(copy_)) {
         about_.updated = update::settle(copy_).value_or("");
@@ -1392,6 +1408,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     take_open();
     take_source();
     take_reference();
+    source_fetch_.take();
     take_renderer();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -1840,6 +1857,11 @@ Window::open_scene_file() const {
     return shown_ && shown_->source ? shown_->source->scene : std::filesystem::path();
 }
 
+std::filesystem::path
+Window::edited_scene() const {
+    return shown_ && shown_->editor ? shown_->editor->work.docs.scene.toml : std::filesystem::path();
+}
+
 void
 Window::follow_empty() {
     if (!empty_) {
@@ -1886,7 +1908,7 @@ Window::draw_docked(const window::EditMenu& menu) {
     compare_ask_ = window::CompareAsk::None;
     const bool back = draw_debugger_panel(status, asked);
     if (shown_ && shown_->editor) {
-        window::draw_scene_view(shown_->scene, *shown_->editor, *shown_->frames, gpu_, folders_.config);
+        window::draw_scene_view(shown_->scene, *shown_->editor, *shown_->frames, gpu_, folders_.config, source_fetch_);
     }
     const bool moved = draw_viewport_panel(status);
     draw_selection_panels(object_before);
@@ -1927,7 +1949,7 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
         draw_build_notice();
         if (shown_) {
             shown_->scene.dock = ImGui::GetWindowDockID();
-            CompareBar compare = {.reading = reference_job_};
+            CompareBar compare = {.reading = reference_job_, .fetching = source_fetch_.progress(edited_scene())};
             moved = draw_viewport(*shown_, status, compare, scripted_ ? std::filesystem::path{} : folders_.config);
             compare_ask_ = compare.ask;
         } else if (source_) {
@@ -2107,6 +2129,9 @@ Window::observe() const {
     }
     if (shown_ && !shown_->link) {
         observe_scene(*shown_, seen);
+        if (const auto fetching = source_fetch_.progress(edited_scene())) {
+            seen.source_fetch = fetching->doing;
+        }
     }
     if (!shown_ || !shown_->link) {
         return seen;
@@ -2703,6 +2728,7 @@ Window::finish() {
     open_job_.stop();
     source_job_.stop();
     reference_job_.stop();
+    source_fetch_.stop();
     demos_.job.stop();
     close_project();
     std::string why;
@@ -3215,6 +3241,7 @@ Window::follow_compare(window::CompareAsk ask) {
             shown_->compare.reset();
             shown_->compare_why.clear();
             break;
+        case window::CompareAsk::StopFetch: source_fetch_.cancel(edited_scene()); break;
     }
 }
 
@@ -3224,11 +3251,13 @@ Window::compare_with(const std::filesystem::path& other) {
         return;
     }
     shown_->compare_why.clear();
-    reference_job_.start([ask = window::ReferenceAsk{.scene = shown_->editor->work.docs.scene.toml,
+    reference_job_.start([ask = window::ReferenceAsk{.scene = edited_scene(),
                                                      .other = other,
                                                      .config = folders_.config,
-                                                     .unpack = !gpu_.device().block_textures}](
-                             const std::stop_token& stop) { return window::read_reference(ask, stop); });
+                                                     .unpack = !gpu_.device().block_textures,
+                                                     .demos = &demo_sources_}](const std::stop_token& stop) {
+        return window::read_reference(ask, stop);
+    });
 }
 
 void
@@ -3329,6 +3358,7 @@ Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, cons
                 shown_->editor->selected = again.object;
             }
         }
+        source_fetch_.start(edited_scene());
     }
 }
 
@@ -3437,6 +3467,9 @@ run_scripted(float content_scale, Script& script, const std::filesystem::path& c
         }
         if (ask.update_copy) {
             window.show_update(std::move(*ask.update_copy));
+        }
+        if (ask.demo_fetch) {
+            window.fetch_demos(std::move(*ask.demo_fetch));
         }
         if (ask.send) {
             outcome.sent = window.send_board(*ask.send);
