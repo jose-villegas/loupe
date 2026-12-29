@@ -188,7 +188,7 @@ rectangle "Loupe" <<LoupeLoupe>> as LoupeLoupe {
   rectangle "==board\\n<size:10>[2 files · 280 lines]</size>" <<LoupeLoupeC_board>> as LoupeLoupeC_board
   rectangle "==draw\\n<size:10>[12 files · 2689 lines]</size>" <<LoupeLoupeC_draw>> as LoupeLoupeC_draw
   rectangle "==editor\\n<size:10>[15 files · 2641 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
-  rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+  rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
   rectangle "==log\\n<size:10>[2 files · 636 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
   rectangle "==packages\\n<size:10>[13 files · 3063 lines]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packages>> as LoupeLoupeC_packages
   rectangle "==project\\n<size:10>[24 files · 4086 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
@@ -326,7 +326,7 @@ rectangle "Loupe" <<LoupeLoupe>> as LoupeLoupe {
   rectangle "==record\\n<size:10>[4 files · 398 lines]</size>" <<LoupeLoupeC_record>> as LoupeLoupeC_record
   rectangle "==project\\n<size:10>[24 files · 4086 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
   rectangle "==source\\n<size:10>[12 files · 1976 lines]</size>" <<LoupeLoupeC_source>> as LoupeLoupeC_source
-  rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+  rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
   rectangle "==packages\\n<size:10>[13 files · 3063 lines]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packages>> as LoupeLoupeC_packages
   rectangle "==update\\n<size:10>[4 files · 1253 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
   rectangle "==log\\n<size:10>[2 files · 636 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
@@ -533,7 +533,7 @@ rectangle "draw" <<LoupeLoupeC_draw>> as LoupeLoupeC_draw {
   rectangle "==gpu_memory\\n<size:10>[gpu_memory.cpp, gpu_memory.hpp]</size>\\n\\nBuffers and images on a Vulkan device, each with its own memory, freed as they go out of scope." <<LoupeLoupeC_drawM_gpu_memory>> as LoupeLoupeC_drawM_gpu_memory
   rectangle "==gpu_device\\n<size:10>[gpu_device.cpp, gpu_device.hpp]</size>\\n\\nThe Vulkan device what is here draws with, and what it can do beyond Vulkan 1.1." <<LoupeLoupeC_drawM_gpu_device>> as LoupeLoupeC_drawM_gpu_device
 }
-rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==project\\n<size:10>[24 files · 4086 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
 rectangle "==source\\n<size:10>[12 files · 1976 lines]</size>" <<LoupeLoupeC_source>> as LoupeLoupeC_source
 
@@ -647,7 +647,7 @@ rectangle "editor" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor {
 rectangle "==log\\n<size:10>[2 files · 636 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
 rectangle "==src\\n<size:10>[21 files · 3252 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 rectangle "==project\\n<size:10>[24 files · 4086 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
-rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_editorM_file_edit
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_editorM_scene_text
@@ -879,7 +879,7 @@ skinparam rectangle<<LoupeLoupeC_logM_log>>{
   BorderColor #475569
 }
 rectangle "==editor\\n<size:10>[15 files · 2641 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
-rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==packages\\n<size:10>[13 files · 3063 lines]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packages>> as LoupeLoupeC_packages
 rectangle "==path\\n<size:10>[2 files · 404 lines]</size>\\n\\nA scene's camera path from the command line: one frame of it, or the whole path drawn by two sides, A and B, laid out as an A | B | difference video." <<LoupeLoupeC_path>> as LoupeLoupeC_path
 rectangle "==project\\n<size:10>[24 files · 4086 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
@@ -986,7 +986,7 @@ skinparam rectangle<<LoupeLoupeC_log>>{
   FontColor #eff6ff
   BorderColor #2563eb
 }
-rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==project\\n<size:10>[24 files · 4086 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
 rectangle "==src\\n<size:10>[21 files · 3252 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 rectangle "==window\\n<size:10>[75 files · 15427 lines]</size>\\n\\nThe window: a scene's frame, a timeline and a debug-view picker, or the start panel while no scene is open." <<LoupeLoupeC_window>> as LoupeLoupeC_window
@@ -1065,7 +1065,7 @@ rectangle "path" <<LoupeLoupeC_path>> as LoupeLoupeC_path {
 
   rectangle "==path\\n<size:10>[path.cpp, path.hpp]</size>\\n\\nA scene's camera path from the command line: one frame of it, or the whole path drawn by two sides, A and B, laid out as an A | B | difference video." <<LoupeLoupeC_pathM_path>> as LoupeLoupeC_pathM_path
 }
-rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==log\\n<size:10>[2 files · 636 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
 
 LoupeLoupeC_src .[#64748b,thickness=2].> LoupeLoupeC_pathM_path
@@ -1222,7 +1222,7 @@ rectangle "project" <<LoupeLoupeC_project>> as LoupeLoupeC_project {
   rectangle "==file_ops\\n<size:10>[file_ops.cpp, file_ops.hpp]</size>\\n\\nWhat the Project panel does to a project's files: a folder made, a file or folder renamed in place, and one moved to the system's trash, from..." <<LoupeLoupeC_projectM_file_ops>> as LoupeLoupeC_projectM_file_ops
   rectangle "==authoring\\n<size:10>[authoring.cpp, authoring.hpp]</size>\\n\\nWhat a project starts from: a new project's file, a new scene with a camera and nothing else, and what such a scene holds." <<LoupeLoupeC_projectM_authoring>> as LoupeLoupeC_projectM_authoring
 }
-rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==update\\n<size:10>[4 files · 1253 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
 rectangle "==log\\n<size:10>[2 files · 636 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
 rectangle "==packages\\n<size:10>[13 files · 3063 lines]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packages>> as LoupeLoupeC_packages
@@ -1305,7 +1305,7 @@ rectangle "record" <<LoupeLoupeC_record>> as LoupeLoupeC_record {
   rectangle "==live_meter\\n<size:10>[live_meter.cpp, live_meter.hpp]</size>\\n\\nA live stream's pace as the window sees it: the frames per second over the last RATE_SPAN, how long each new frame waited to its draw from the..." <<LoupeLoupeC_recordM_live_meter>> as LoupeLoupeC_recordM_live_meter
   rectangle "==stream_saver\\n<size:10>[stream_saver.cpp, stream_saver.hpp]</size>\\n\\nSaves part of a board's live stream as a .framerec that opens on its own: the stream's opening records (HEADER, its PACKs), then whole frames from..." <<LoupeLoupeC_recordM_stream_saver>> as LoupeLoupeC_recordM_stream_saver
 }
-rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==src\\n<size:10>[21 files · 3252 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 
 LoupeLoupeC_window .[#64748b,thickness=2].> LoupeLoupeC_recordM_live_meter
@@ -1421,7 +1421,7 @@ rectangle "source" <<LoupeLoupeC_source>> as LoupeLoupeC_source {
   rectangle "==source_mesh\\n<size:10>[source_mesh.cpp, source_mesh.hpp]</size>\\n\\nA source mesh as its author saved it, read whole: every object, triangle and material of a .fbx, .obj, .glb or .gltf." <<LoupeLoupeC_sourceM_source_mesh>> as LoupeLoupeC_sourceM_source_mesh
 }
 rectangle "==log\\n<size:10>[2 files · 636 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
-rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==src\\n<size:10>[21 files · 3252 lines]</size>\\n\\n\`read_source()\` in \`src/source/source_mesh.hpp\` reads a \`.fbx\`, \`.obj\`, \`.glb\` or \`.gltf\` whole, with no GPU and no engine." <<LoupeLoupeC_src>> as LoupeLoupeC_src
 rectangle "==update\\n<size:10>[4 files · 1253 lines]</size>\\n\\nLoupe keeps itself current from its GitHub releases." <<LoupeLoupeC_update>> as LoupeLoupeC_update
 
@@ -1575,7 +1575,7 @@ skinparam rectangle<<LoupeLoupeC_srcM_pack>>{
 }
 rectangle "==board\\n<size:10>[2 files · 280 lines]</size>" <<LoupeLoupeC_board>> as LoupeLoupeC_board
 rectangle "==editor\\n<size:10>[15 files · 2641 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
-rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==log\\n<size:10>[2 files · 636 lines]</size>\\n\\nLoupe's log: one sink every line goes through, Loupe's own messages, the output of the programs it runs and what anything writes to stderr." <<LoupeLoupeC_log>> as LoupeLoupeC_log
 rectangle "==packages\\n<size:10>[13 files · 3063 lines]</size>\\n\\nThe packages Loupe runs the tools of, as Window > Packages lists them: for now autana alone." <<LoupeLoupeC_packages>> as LoupeLoupeC_packages
 rectangle "==project\\n<size:10>[24 files · 4086 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
@@ -2163,7 +2163,7 @@ rectangle "==log\\n<size:10>[2 files · 636 lines]</size>\\n\\nLoupe's log: one 
 rectangle "==project\\n<size:10>[24 files · 4086 lines]</size>\\n\\nA project: the folders of assets Loupe works on, named by a loupe.project.toml anywhere on disk, and the assets found under them." <<LoupeLoupeC_project>> as LoupeLoupeC_project
 rectangle "==draw\\n<size:10>[12 files · 2689 lines]</size>" <<LoupeLoupeC_draw>> as LoupeLoupeC_draw
 rectangle "==editor\\n<size:10>[15 files · 2641 lines]</size>" <<LoupeLoupeC_editor>> as LoupeLoupeC_editor
-rectangle "==engine\\n<size:10>[11 files · 1878 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
+rectangle "==engine\\n<size:10>[11 files · 1873 lines]</size>\\n\\nThe scene and stream providers live in a shared library, not in Loupe." <<LoupeLoupeC_engine>> as LoupeLoupeC_engine
 rectangle "==record\\n<size:10>[4 files · 398 lines]</size>" <<LoupeLoupeC_record>> as LoupeLoupeC_record
 
 LoupeLoupeC_src .[#64748b,thickness=2].> LoupeLoupeC_windowM_run_window
