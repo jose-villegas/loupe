@@ -17,6 +17,9 @@ def write_archive(source: Path, destination: Path) -> None:
                 name = item.name.removeprefix(root).replace("capybara/", walk, 1)
                 files[name] = archive.extractfile(item).read()
     files[walk + "sponza.textures.toml"] = files["sponza/sponza.textures.toml"]
+    # The scene's weld is in its meshes' keys, where autana has one.
+    if "sponza/sponza.weld.toml" in files:
+        files[walk + "sponza.weld.toml"] = files["sponza/sponza.weld.toml"]
     for path in sorted((Path(__file__).resolve().parents[1] / "demos" / walk).glob("*.toml")):
         files[walk + path.name] = path.read_text(encoding="utf-8").encode()
     # The cache uses the archive digest. Keep it independent of checkout times.

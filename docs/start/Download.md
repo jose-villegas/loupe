@@ -11,8 +11,8 @@ carries the autana tools that build scenes and import
 [meshes of your own](../reference/windows/Project.md#what-comes-in-is-imported), and the
 Python they run on, which is Loupe's alone: it is not put on `PATH`, and one
 installed here is left as it is ([Render a scene](../render/Render-a-Scene.md)).
-A mesh whose import sets `alpha_mask` needs Mitsuba, which is not carried, and
-autana makes none on Windows.
+A mesh whose import sets `alpha_mask`, `walls` or `bodies` needs Mitsuba, which is
+not carried, and autana makes none on Windows.
 
 | Download | Holds | To run it |
 |---|---|---|

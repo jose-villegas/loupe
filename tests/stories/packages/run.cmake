@@ -24,6 +24,7 @@
 #   use_bundled.yaml  a project on the older checkout: Use bundled, on the
 #                 refusal's notice, chooses it and opens the scene
 #   use_bundled_row.yaml  the same with Use for this project on the bundled row
+#   interface.yaml  a project on a checkout one renderer interface older
 #   reopen.yaml   a checkout at the pin's version: its scene stays open
 #                 through a Refresh that is refused
 #   ../project/choose.yaml  the same checkout swapped by Use for this project
@@ -99,7 +100,7 @@ function(story recipe name)
             chosen("${OUT}/${name}-run/config" "${project}")
         endif()
         file(WRITE "${OUT}/${name}-run/config/trusted-renderers.txt"
-             "${OUT}/older_autana\n${OUT}/current\n${OUT}/plain\n${OUT}/${name}/super/autana\n")
+             "${OUT}/older_autana\n${OUT}/older_interface\n${OUT}/current\n${OUT}/plain\n${OUT}/${name}/super/autana\n")
         if(NOT name STREQUAL "parent")
             file(APPEND "${OUT}/${name}-run/config/trusted-renderers.txt" "${OUT}/${name}/super\n")
         endif()
@@ -145,6 +146,22 @@ foreach(run IN ITEMS use_bundled use_bundled_row)
         message(FATAL_ERROR "${run}: Loupe wrote ${project}:\n${kept}")
     endif()
 endforeach()
+
+# interface.yaml
+checkout_files("${OUT}/older_interface" ${reads} fail)
+set(library_header "${OUT}/older_interface/launcher/tools/render/render_library.h")
+file(READ "${library_header}" text)
+if(NOT text MATCHES "#define AUTANA_RENDER_INTERFACE ([0-9]+)")
+    message(FATAL_ERROR "${library_header} defines no AUTANA_RENDER_INTERFACE")
+endif()
+set(interface "${CMAKE_MATCH_1}")
+math(EXPR older_interface "${interface} - 1")
+string(REPLACE "${CMAKE_MATCH_0}" "#define AUTANA_RENDER_INTERFACE ${older_interface}" text "${text}")
+file(WRITE "${library_header}" "${text}")
+git("${OUT}/older_interface" "init -q" "add ." "commit -q -m older")
+project(interface older_interface)
+story(interface.yaml interface "PROJECT=${project}" "CHECKOUT=older_interface" "SCENE=${SCENE}"
+      "OLDER=${older_interface}" "READS=${interface}")
 
 # refresh.yaml, each run on a fixture of its own in OUT/NAME, so one run's
 # Refresh never changes another's: autana-origin's first commit is older,

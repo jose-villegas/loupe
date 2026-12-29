@@ -219,7 +219,8 @@ cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -D
 `tests/stories/packages/run.cmake` makes the checkouts and ctest's `packages`
 runs it. `notice.yaml` opens Packages from a stale checkout's refusal.
 `use_bundled.yaml` fixes that refusal with Use bundled, `use_bundled_row.yaml`
-with Use for this project on the bundled row. `trust.yaml` and `line.yaml`
+with Use for this project on the bundled row. `interface.yaml` does so from
+a checkout one renderer interface older. `trust.yaml` and `line.yaml`
 answer the Viewport's question about the autana a project's file names, and
 `add.yaml` adds one, uses it and removes it. `bundled.yaml` opens a scene whose
 project, inside a stale checkout, names none: it builds with the bundled
