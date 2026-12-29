@@ -87,4 +87,6 @@ cmake --build build/default --target doc_shots
 
 When `doc_shots_current` fails, CI uploads the pictures it drew with the
 renders, so they can be committed from there too. Another Mesa can draw other
-pixels, so a runner image that updates it means one redraw.
+pixels, so a runner image that updates it means one redraw. Debian 13's Mesa
+25.0.7 in WSL draws black faces in a source mesh (`source.png`, `scene.png`,
+`compare.png`); Windows and CI draw them right, so take those three from CI.
