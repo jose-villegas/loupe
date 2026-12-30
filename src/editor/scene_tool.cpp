@@ -269,6 +269,83 @@ parse_path(const std::string& json, const fs::path& keys_toml, std::string* why)
     return path;
 }
 
+std::optional<ProbeSettings>
+read_probes(const ProbeAsk& ask, std::string* why, const std::stop_token& stop) {
+    const auto& [toml, pack, folder] = ask;
+    // Let the same autana that reads the settings look up the grid in the pack.
+    constexpr const char SCRIPT[] = R"py(import json, pathlib, runpy, sys
+script, command, settings, pack, out = sys.argv[1:]
+sys.argv = [script, command, settings, '-o', out]
+sys.path.insert(0, str(pathlib.Path(script).parent))
+try:
+    runpy.run_path(script, run_name='__main__')
+except SystemExit as end:
+    if end.code:
+        raise
+if pack:
+    from asset.asset_pack import parse_pack
+    from r3d.sh_probe_settings import REQUEST_SUFFIX, SUFFIX
+    grid = pathlib.Path(settings).name.removesuffix(REQUEST_SUFFIX) + SUFFIX
+    path = pathlib.Path(out)
+    data = json.loads(path.read_text(encoding='utf-8'))
+    data['baked'] = grid in parse_pack(pathlib.Path(pack).read_bytes())
+    path.write_text(json.dumps(data), encoding='utf-8')
+)py";
+    const fs::path script = folder / "read_probes.py", json = folder / "probes.json";
+    std::error_code error;
+    fs::create_directories(folder, error);
+    if (error || !write_lines(script, {SCRIPT}, &error)) {
+        *why = "Cannot read probe settings: " + error.message();
+        return std::nullopt;
+    }
+    const fs::path tools = tool_checkout();
+    const std::vector<std::string> args = {utf8(tools / "launcher" / "tools" / SCENE_EDIT), "read-probes", utf8(toml),
+                                           utf8(pack), utf8(json)};
+    if (!autana_tool(tools, script, args, folder / "probes.log", why, stop)) {
+        return std::nullopt;
+    }
+    ProbeSettings probes;
+    probes.toml = toml;
+    try {
+        const auto read = nlohmann::json::parse(read_text(json));
+        if (!read.at("valid").get<bool>()) {
+            *why = read.at("error").get<std::string>();
+            return std::nullopt;
+        }
+        probes.baked = read.value("baked", false);
+        for (const auto& item : read.at("keys")) {
+            const auto key = item.at("key").get<std::string>();
+            const auto& value = item.at("value");
+            const auto& fallback = item.at("default");
+            probes.defaults[key] = fallback.is_string() ? fallback.get<std::string>() : fallback.dump();
+            probes.values[key] = value.is_null() ? "" : value.dump();
+        }
+    } catch (const nlohmann::json::exception& e) {
+        *why = std::string("Cannot read probe settings: ") + e.what();
+        return std::nullopt;
+    }
+    if (!probes.values.contains("spacing") || !probes.values.contains("directions") || !probes.values.contains("spp")) {
+        *why = "Missing probe settings in read-probes";
+        return std::nullopt;
+    }
+    probes.saved = probes.values;
+    probes.packed = probes.values;
+    return probes;
+}
+
+bool
+save_probes(ProbeSettings& probes, const fs::path& folder, std::string* why) {
+    std::vector<std::string> args;
+    for (const auto& [key, value] : probes.values) {
+        if (value != probes.saved.at(key)) {
+            args.emplace_back(value.empty() ? "--remove" : "--set");
+            args.push_back(value.empty() ? key : std::format("{}={}", key, value));
+        }
+    }
+    return save_with("set-probes", probes.toml, std::move(args), folder, why,
+                     [&probes] { probes.saved = probes.values; });
+}
+
 std::optional<CameraPath>
 read_path(const fs::path& keys_toml, const fs::path& folder, std::string* why) {
     const std::optional<std::string> json =

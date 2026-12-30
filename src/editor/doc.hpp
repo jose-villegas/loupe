@@ -88,6 +88,21 @@ struct SceneDoc {
     bool unsaved() const;
 };
 
+// Empty values leave the key out. `packed` stays with the displayed grid
+// when a save advances `saved`.
+using ProbeValues = std::map<std::string, std::string>;
+
+struct ProbeSettings {
+    std::filesystem::path toml;
+    ProbeValues defaults, values, saved, packed;
+    bool baked = false;
+
+    bool
+    unsaved() const {
+        return values != saved;
+    }
+};
+
 // Every document the editor has open: the project, the scene (none when no
 // scene is open), each camera path it can write, by camera name, and each
 // track-form timeline, by director.
@@ -96,12 +111,14 @@ struct Docs {
     SceneDoc scene;
     std::map<std::string, CameraPath> paths;
     std::map<std::string, Timeline> timelines;
+    std::map<std::string, ProbeSettings> probes;
 
     // Whether the scene, a camera path or a timeline holds other than its file.
     bool
     unsaved() const {
         const auto differs = [](const auto& entry) { return entry.second.unsaved(); };
-        return scene.unsaved() || std::ranges::any_of(paths, differs) || std::ranges::any_of(timelines, differs);
+        return scene.unsaved() || std::ranges::any_of(paths, differs) || std::ranges::any_of(timelines, differs)
+               || std::ranges::any_of(probes, differs);
     }
 };
 
@@ -211,6 +228,7 @@ class SetList final : public Edit {
 using SetKeys = SetList<CameraPath, std::vector<CameraKey>, &Docs::paths, &CameraPath::keys>;
 // A director's tracks, by the director's name.
 using SetTracks = SetList<Timeline, std::vector<Track>, &Docs::timelines, &Timeline::tracks>;
+using SetProbes = SetList<ProbeSettings, ProbeValues, &Docs::probes, &ProbeSettings::values>;
 
 // The one undo history. A push applies the edit and drops whatever was
 // undone past it.

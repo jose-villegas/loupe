@@ -30,4 +30,33 @@ the [import settings](../Import-Settings.md).
 An object of a source mesh shows its name, triangles, size and materials; with
 none picked, the file's counts.
 
+## Probe settings
+
+Pick a `.probes.toml` in [Project](Project.md) to see its scene and the
+settings for the next bake. Grey values in the editable fields are autana's defaults.
+Clear a field to use its default again.
+
+![Sponza's probe settings](../../shots/probes.png)
+
+| Control | Does |
+|---|---|
+| Open scene | opens the scene beside the settings file so you can edit the values |
+| value | hover a field for what it sets and the default it takes when cleared |
+| Show probes | shows the baked light grid in the Viewport |
+| Hide probes | returns to the view you left |
+
+**spacing** requests a grid cell width in the source mesh's units. `automatic`
+starts at 32 times the camera's near distance. The baker widens cells if needed
+to cover the camera region, or the mesh bounds, in at most 1,024 cells.
+**directions** sets how many directions each probe samples, and **spp** how
+many independent light paths it traces per direction.
+Press Enter to finish a change, Ctrl+Z to undo and Ctrl+S to save.
+
+![A change to directions leaves the grid out of date](../../shots/probes-edited.png)
+
+Saving keeps the file's comments. The picture still uses the old grid.
+Bake the probes again in autana and reopen the scene to see the new grid.
+
+![Sponza in the probes view](../../shots/probes-view.png)
+
 See also: [Edit a scene](../../editor/Edit-a-Scene.md), [Camera paths](../../editor/Camera-Paths.md).

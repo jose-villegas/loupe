@@ -94,6 +94,8 @@ struct Editor {
     bool check_due = false;                  // a save wrote the scene since the last bake check began
     BackgroundJob<editor::Rebuild> checking; // the bake check a save starts (bake.py list --missing)
     std::optional<editor::Rebuild> checked;
+    editor::ListEdit<editor::SetProbes> probe_edit;
+    int previous_view = 0;
     PathEdit path;         // the camera paths' editing
     TimelineEdit timeline; // the track-form timelines' editing
 };
@@ -148,6 +150,7 @@ void draw_outliner(Editor& editor, OutlinerMenu& menu);
 // place shows why and is read-only; a baked renderer shows a locked badge.
 // Below it, the last save and which bakes it re-keys.
 void draw_inspector(Editor& editor);
+void draw_save_status(const Editor& editor);
 // The handle picker and the axes toggle, for the viewport's top.
 void draw_handle_bar(Editor& editor);
 // The handles on the selected object over the frame drawn at `min`..`max`,

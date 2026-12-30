@@ -1,7 +1,7 @@
 // The Project panel: the open project's roots as a folder tree, each file with
 // its kind, a filter in the Console's syntax, and a watch that keeps the tree
 // as the files on disk are. A click selects an asset; a double-click opens a
-// scene, a pack or a recording (project::opens); a right-click has the file's
+// scene, pack or recording, or toggles the probes view; a right-click has the file's
 // or folder's menu (project_menu.hpp). Files dropped on it go in the folder they
 // are dropped on, and a source's row says how its import stands (imports.hpp).
 #pragma once
@@ -49,6 +49,20 @@ struct ImportReading {
     BackgroundJob<ImportShown> job;
 };
 
+struct ProbeRead {
+    std::optional<editor::ProbeSettings> settings;
+    std::string why;
+};
+
+struct ProbePanel {
+    BackgroundJob<ProbeRead> job;
+    std::filesystem::path file, pack;
+    std::optional<ProbeRead> read;
+    std::string shown;
+    bool editable = false;
+    bool toggle = false;
+};
+
 // The open project, its assets as last scanned, each one's path under its root
 // (what the filter reads), and as a tree per root; the watch on its roots; the
 // filter, which assets it keeps and the filter text that was for, none after a
@@ -69,6 +83,7 @@ struct ProjectView {
     std::filesystem::path reveal; // the file to select and bring into sight as the rows are next drawn
     std::map<std::filesystem::path, ImportShown> read_imports;
     ImportReading reading;
+    ProbePanel probes;
     std::filesystem::path picked_import;
     ProjectMenu menu;
     std::set<std::filesystem::path> unimported; // the sources no import names, as last scanned, but a checkout's
