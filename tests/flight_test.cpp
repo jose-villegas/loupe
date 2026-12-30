@@ -145,6 +145,10 @@ free_view(const loupe::Options& options, const std::map<uint32_t, transformf_t>&
     ok &= frames->view_from(outside);
     ok &= check(frames->drawn() == before + 1 && loupe::test::pixels(*frames) != original,
                 "leaving the camera takes one draw");
+    const auto fresh = loupe::test::pixels(*frames);
+    ok &= frames->view_from(stood.at(PLAYED * DT_MS));
+    ok &= frames->view_from(outside, true);
+    ok &= check(loupe::test::pixels(*frames) == fresh, "a jump draws the new view without the old view's history");
     ok &= frames->seek(PLAYED - 1) && frames->seek(PAUSED[1]);
     const auto view = frames->view_camera();
     const auto camera = frames->local_pose(CAMERA);

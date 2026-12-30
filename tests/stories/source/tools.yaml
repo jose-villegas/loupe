@@ -56,3 +56,10 @@
 - loupe.click: "//Frame debugger/play"
 - loupe.wait: 4
   check: [{loupe.eye: ~, ne: "${ON_PATH}"}, {loupe.fly_speed: ~, eq: 0}]
+- loupe.hold: {key: W, ticks: 10, fly: Viewport}
+- loupe.keep: {AWAY: eye}
+- name: Reloading the same scene keeps the free view
+  loupe.open: props.scene.toml --dt 100
+  check: [{loupe.eye: ~, eq: "${AWAY}"}, {loupe.fly_speed: ~, gt: 0}]
+- loupe.open: ${PACKS}/water.apak
+  check: [{loupe.fly_speed: ~, eq: 0}]

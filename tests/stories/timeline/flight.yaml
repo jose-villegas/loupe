@@ -13,6 +13,7 @@
     - {loupe.director_ms: ~, gt: "${START}"}
     - {loupe.curve_v: ~, ne: "${PROP}"}
     - {loupe.track_error: ~, le: "${TOLERANCE}"}
+- loupe.keep: {AFTER: director_ms, MOVED: curve_v}
 - loupe.click: //Timeline/camera.position
   check: [{loupe.track_error: ~, le: "${TOLERANCE}"}]
 - loupe.click: //Timeline/Pause

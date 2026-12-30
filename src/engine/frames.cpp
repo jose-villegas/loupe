@@ -807,9 +807,16 @@ Frames::fly(const std::string& camera, PoseAt pose) {
 }
 
 bool
-Frames::view_from(std::optional<transformf_t> pose) {
-    if (state_->stream || handle_is_none(engine().camera_active())) {
+Frames::view_from(std::optional<transformf_t> pose, bool jump) {
+    if (state_->stream) {
         return false;
+    }
+    const entity_t camera = engine().camera_active();
+    if (handle_is_none(camera)) {
+        return false;
+    }
+    if (jump && pose && state_->view_pose) {
+        engine().camera_cut(camera);
     }
     state_->view_pose = pose;
     engine().scene_set_view_pose(pose ? &*pose : nullptr);

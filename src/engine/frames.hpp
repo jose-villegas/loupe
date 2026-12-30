@@ -134,8 +134,8 @@ class Frames {
     // Draws every frame, sought or stepped, with `camera`'s clip paused and the camera at pose(time_ms()).
     // Played from the start, the frames are those of the same path in the scene; a jump is a camera cut.
     bool fly(const std::string& camera, PoseAt pose);
-    // See the scene from a world pose, or return to its camera with none.
-    bool view_from(std::optional<transformf_t> pose);
+    // See the scene from a world pose, or return to its camera with none. A jump discards the previous view's history.
+    bool view_from(std::optional<transformf_t> pose, bool jump = false);
     bool following() const;
     // Hands a flown `camera` back to its clip, so every frame is the clip's
     // again; a camera not flying is left as it is. False when the redraw failed.

@@ -383,6 +383,7 @@ struct Asked {
     std::optional<int> view;
     bool observe = false;
     bool follow = false;
+    bool jump = false;
 };
 
 // The height of the current window's dock beyond the window: its tab bar.
@@ -877,6 +878,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
     const bool look = editing && shown.editor->handle == window::Handle::Look;
     if (flight && std::exchange(flight->frame_selected, false)) {
         frame_selection(shown, *flight);
+        asked.jump = flight->changed;
     }
     const window::FrameRect rect = shown.compare ? window::draw_compare(*shown.compare, shown.texture, *shown.frames,
                                                                         shown.observer.on, flight, look)
@@ -943,7 +945,7 @@ apply_shown(Shown& shown, const Folders& folders, Asked asked, bool moved, bool 
         *ok &= shown.frames->view_from(std::nullopt);
         shown.camera = {};
     } else if (!shown.observer.on && std::exchange(shown.camera.changed, false)) {
-        *ok &= shown.frames->view_from(shown.camera.fly.pose);
+        *ok &= shown.frames->view_from(shown.camera.fly.pose, asked.jump);
     }
     if (shown.editor) {
         edit_tick(*shown.editor, shown, menu, ok);
@@ -1496,10 +1498,21 @@ class Window {
     std::string undo_held_;           // why the last Undo or Redo waits for a save; empty for none
     std::filesystem::path undo_file_; // what it would write
 
-    // The object to select once `scene` has opened again; another's opening forgets it.
+    // The selection and free view to restore when the same scene opens again.
     struct Reselect {
         std::filesystem::path scene;
         std::string object;
+        std::optional<transformf_t> pose;
+        std::string camera;
+
+        void
+        keep_view(const Shown& shown) {
+            if (shown.source && !shown.frames->following()) {
+                scene = shown.source->scene;
+                camera = shown.source->render.camera;
+                pose = shown.camera.fly.pose;
+            }
+        }
     } reselect_;
 
     std::filesystem::path outdated_; // the open scene, when a mesh it draws was made since it opened; empty for none
@@ -1968,7 +1981,8 @@ Window::follow_imports() {
     outdate(made, opened->scene);
     if (!outdated_.empty() && !scene_unsaved() && !packages_.refreshing && !in_hand()) {
         outdated_.clear();
-        reselect_ = {.scene = opened->scene, .object = selected_object()};
+        reselect_.scene = opened->scene;
+        reselect_.object = selected_object();
         if (shown_ && shown_->editor) {
             window::keep_saves(*shown_->editor);
         }
@@ -3110,6 +3124,7 @@ Window::close() {
                 (void)remember(folders_, shown_->saver.file());
             }
         }
+        reselect_.keep_view(*shown_);
         ok_ &= shown_->frames->close();
         if (engine_out_) {
             engine_out_->poll(true);
@@ -3144,6 +3159,7 @@ Window::close_project() {
     close();
     stop_opening();
     reopen_.reset();
+    reselect_ = {};
     outliner_ = {};
     autana_.close();
     demos_.opened.reset();
@@ -3371,6 +3387,9 @@ Window::open_scene(const Options& options) {
     }
     const auto asked_at = std::chrono::steady_clock::now();
     close();
+    if (reselect_.scene != options.scene) {
+        reselect_ = {};
+    }
     stop_opening();
     if (scratch_.path().empty()) {
         show_opened(options, nullptr, {.why = "Loupe has no temporary folder: " + short_reason(scratch_.error())},
@@ -3641,7 +3660,13 @@ Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, cons
         (void)remember(folders_, options.scene);
     }
     gpu_.set_title(std::format("{}: {}", TITLE, frames->scene_id()));
+    window::ViewFlight camera;
+    if (again.pose && (options.render.camera.empty() || options.render.camera == again.camera)) {
+        window::start_camera(camera, *again.pose, frames->scene_box());
+        ok_ &= frames->view_from(again.pose);
+    }
     shown_.emplace(gpu_, std::move(frames), asked_at);
+    shown_->camera = camera;
     ++scene_opens_;
     shown_->source = options;
     if (!read) {

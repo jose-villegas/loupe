@@ -38,6 +38,9 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 Hold the right button over the picture and use **W/A/S/D** to fly, **Q/E** to
 descend or climb. Play leaves the camera button as it is.
 Changing tools or debug views also leaves it alone.
+Reloading or rebuilding the scene keeps your viewpoint. If you fly up to an
+animal far from the scene camera, it still moves in the steps that camera
+gives it.
 
 **F** frames the selected object's origin with a radius of 5% of the scene's
 diagonal. With nothing selected it frames the whole scene.

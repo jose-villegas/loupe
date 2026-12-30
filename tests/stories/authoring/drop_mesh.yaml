@@ -16,10 +16,15 @@
   - {loupe.scene_opens: ~, eq: 2}
 - loupe.click: //Outliner/shape
 - loupe.screenshot: dropped.png
+- loupe.hold: {key: W, ticks: 10, fly: Viewport}
+- loupe.keep: {AWAY: eye}
 - name: Copied
   loupe.right_click: //Outliner/shape
 - loupe.click: "//$FOCUSED/Duplicate"
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}], timeout_s: 240}
+  check: [{loupe.eye: ~, eq: "${AWAY}"}, {loupe.fly_speed: ~, gt: 0}]
+- loupe.click: //Viewport/Camera
+  check: [{loupe.fly_speed: ~, eq: 0}]
 - loupe.click: //Outliner/shape_2
 - name: Moved, not saved
   loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
