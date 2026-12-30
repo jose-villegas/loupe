@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <random>
 #include <string>
 #include <system_error>
@@ -186,25 +187,34 @@ holds(const fs::path& folder, const std::string& sha) {
     return !done.empty() && done.front() == sha;
 }
 
-// `archive` unpacked into the new folder `into` by the system's tar, its log
-// beside it, then marked done with `sha`.
+// An archive to unpack: its file, its SHA-256, and what looks its files over, when something does.
+struct Unpacking {
+    fs::path archive;
+    std::string sha;
+    std::function<bool(const fs::path& unpacked, std::string* why)> check = {};
+};
+
+// `from`'s archive unpacked into the new folder `into` by the system's tar, its
+// log beside it, checked, then marked done.
 bool
-unpack(const fs::path& archive, const fs::path& into, const std::string& sha, std::string* why,
-       const std::stop_token& stop) {
+unpack(const Unpacking& from, const fs::path& into, std::string* why, const std::stop_token& stop) {
     std::error_code error;
     if (fs::create_directories(into, error), error) {
         *why = failure(NOT_UNPACKED, error, into);
         return false;
     }
     const fs::path log = into.parent_path() / (utf8(into.filename()) + ".log");
-    const bool ok = untar(archive, into, log, stop);
+    bool ok = untar(from.archive, into, log, stop);
     if (!ok) {
-        *why = failure(NOT_UNPACKED, logged_reason(log, "tar could not read it"), archive) + '\n' + read_text(log);
-    } else if (!write_lines(into / DONE, {sha}, &error)) {
+        *why = failure(NOT_UNPACKED, logged_reason(log, "tar could not read it"), from.archive) + '\n' + read_text(log);
+    } else if (from.check && !from.check(into, why)) {
+        ok = false;
+    } else if (!write_lines(into / DONE, {from.sha}, &error)) {
         *why = failure(NOT_UNPACKED, error, into);
+        ok = false;
     }
     fs::remove(log, error);
-    return ok && why->empty();
+    return ok;
 }
 
 // `partial` renamed `folder`. What was there goes aside whole first, and
@@ -229,6 +239,52 @@ put_in_place(const fs::path& partial, const fs::path& folder, std::string* why) 
         log::warn("cannot remove " + utf8(old) + ", which no Loupe uses: " + error.message());
     }
     return true;
+}
+
+// `from` unpacked beside `folder`, marked done last and renamed into place, so
+// a folder in place is whole; nothing left beside it when that fails.
+bool
+place(const Unpacking& from, const fs::path& folder, std::string* why, const std::stop_token& stop) {
+    const fs::path partial = folder.parent_path() / partial_name(folder);
+    if (unpack(from, partial, why, stop) && put_in_place(partial, folder, why)) {
+        return true;
+    }
+    std::error_code error;
+    fs::remove_all(partial, error);
+    return false;
+}
+
+// Runs `work` as the one, of any Loupe's, that fills `folder`; false, with
+// `why` set, when it may not write there or `stop` ended the wait.
+bool
+alone(const fs::path& folder, const std::function<bool()>& work, std::string* why, const std::stop_token& stop) {
+    std::error_code error;
+    if (fs::create_directories(folder.parent_path(), error), error) {
+        *why = failure(NOT_UNPACKED, error, folder);
+        return false;
+    }
+    const UnpackLock lock(folder, stop);
+    if (!lock.held()) {
+        *why = lock.error() ? failure(NOT_UNPACKED, lock.error(), folder) : "stopped";
+        return false;
+    }
+    return work();
+}
+
+// Removes what a Loupe that ended part way left beside `folder`, whose lock is held.
+void
+sweep(const fs::path& folder) {
+    const std::string partial = utf8(folder.filename()) + PARTIAL;
+    std::vector<fs::path> left;
+    std::error_code error;
+    for (fs::directory_iterator it(folder.parent_path(), error), end; !error && it != end; it.increment(error)) {
+        if (utf8(it->path().filename()).starts_with(partial)) {
+            left.push_back(it->path());
+        }
+    }
+    for (const fs::path& each : left) {
+        fs::remove_all(each, error);
+    }
 }
 
 } // namespace
@@ -357,32 +413,34 @@ ensure_unpacked(const fs::path& archive, const fs::path& folder, std::string* wh
         *why = failure(NOT_UNPACKED, "it does not read", archive);
         return false;
     }
-    if (holds(folder, sha)) {
-        return true;
-    }
-    std::error_code error;
-    if (fs::create_directories(folder.parent_path(), error), error) {
-        *why = failure(NOT_UNPACKED, error, folder);
-        return false;
-    }
-    const UnpackLock lock(folder, stop);
-    if (!lock.held()) {
-        *why = lock.error() ? failure(NOT_UNPACKED, lock.error(), folder) : "stopped";
-        return false;
-    }
-    // Another Loupe, or another job of this one, may have unpacked it meanwhile.
-    if (holds(folder, sha)) {
-        return true;
-    }
-    // Unpacked and marked done beside the folder, then renamed into place, so a folder in place is whole.
-    const fs::path partial = folder.parent_path() / partial_name(folder);
-    std::string failed;
-    if (unpack(archive, partial, sha, &failed, stop) && put_in_place(partial, folder, &failed)) {
-        return true;
-    }
-    *why = failed;
-    fs::remove_all(partial, error);
-    return false;
+    // Asked again once alone: another Loupe, or another job of this one, may have unpacked it meanwhile.
+    return holds(folder, sha)
+           || alone(
+               folder, [&] { return holds(folder, sha) || place({.archive = archive, .sha = sha}, folder, why, stop); },
+               why, stop);
+}
+
+bool
+is_done(const fs::path& folder) {
+    return !read_lines(folder / DONE).empty();
+}
+
+bool
+ensure_got(const Away& away, const fs::path& folder, std::string* why, const std::stop_token& stop) {
+    const auto fill = [&] {
+        if (is_done(folder)) {
+            return true;
+        }
+        sweep(folder);
+        const fs::path archive = folder.parent_path() / (partial_name(folder) + ARCHIVE_SUFFIX);
+        const bool placed =
+            away.get(archive, why)
+            && place({.archive = archive, .sha = update::sha256_file(archive), .check = away.check}, folder, why, stop);
+        std::error_code error;
+        fs::remove(archive, error);
+        return placed;
+    };
+    return is_done(folder) || alone(folder, fill, why, stop);
 }
 
 } // namespace loupe::packages

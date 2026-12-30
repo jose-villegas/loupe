@@ -39,12 +39,6 @@ toml_string(const std::string& text) {
     return out.str();
 }
 
-std::string
-slashed(const fs::path& path) {
-    const std::u8string text = path.generic_u8string();
-    return {text.begin(), text.end()};
-}
-
 // `source`'s extension, in lower case.
 std::string
 extension(const fs::path& source) {

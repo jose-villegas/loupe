@@ -11,6 +11,7 @@
 #                 (bare_path()); only where the pack tool is found at run time (not PINNED)
 #   bistro.yaml, capybara.yaml  a copy edited, saved and opened again: camera and position keys
 #   refreshed.yaml, edited.yaml  a copy from older demos: refreshed; left alone once edited, a fresh one put beside it
+#   source.yaml   a copy with one scene more, whose source is fetched from a folder (serve.py) and compared with
 #   older.yaml    a project whose scene has a setting this autana does not know
 #   no_python.yaml  a copy with one scene edited, on a bare PATH; only when not PINNED
 #
@@ -118,6 +119,14 @@ story(bistro.yaml bistro "FOLDER=${worked}" "NAME=${NAME}")
 edited("${worked}" "${DEMO}/bistro/street.keys.toml")
 story(capybara.yaml capybara "PROJECT=${worked}/loupe.project.toml")
 edited("${worked}" "${DEMO}/bistro/street.keys.toml\n${DEMO}/capybara_sponza/stroll.keys.toml")
+
+# A source fetched: no file of the copy counts as edited but the one serve.py edits.
+set(fetched "${OUT}/fetched/${NAME}")
+file(COPY "${untouched}" DESTINATION "${OUT}/fetched")
+execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/serve.py" attic "${fetched}" "${AUTANA}" "${OUT}/served"
+                COMMAND_ERROR_IS_FATAL ANY)
+story(source.yaml source "PROJECT=${fetched}/loupe.project.toml" "SERVED=${OUT}/served")
+edited("${fetched}" "${DEMO}/bistro/street.keys.toml")
 
 # Copies of older demos, with and without an edit.
 file(COPY "${untouched}" DESTINATION "${OUT}/refreshed")

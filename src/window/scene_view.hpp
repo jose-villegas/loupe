@@ -23,7 +23,13 @@ struct SceneView {
     std::string selection;
 };
 
+// What fetches a demo scene's sources before they are read, and how that goes this tick.
+struct SceneSources {
+    project::DemoSources& demos;
+    const SourceProgress& fetching;
+};
+
 void draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,
-                     const std::filesystem::path& config);
+                     const std::filesystem::path& config, const SceneSources& from);
 
 } // namespace loupe::window

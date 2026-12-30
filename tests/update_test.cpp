@@ -15,7 +15,8 @@
 // depends on. Its starts are recorded, never made.
 //
 // usage: update_test FIXTURES OUT_DIR, which runs copies of itself as
-// update_test --swap CONFIG for the swap and update_test --touch FILE.
+// update_test --swap CONFIG for the swap and update_test --touch FILE;
+// update_test --fetch URL FILE STALLED_S downloads as an update does (stalled_download_test.py).
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -1076,6 +1077,22 @@ swap_self(const fs::path& config) {
     return swapped ? 0 : 1;
 }
 
+// A child that swaps `exe`, a copy with its staged update in `config`.
+int
+apply_to(const fs::path& exe, const fs::path& config) {
+    std::string why;
+    return loupe::update::apply_staged(copy_of(loupe::Channel::Releases, exe, config), Follow::Releases, &why) ? 0 : 1;
+}
+
+// A child that downloads `url` to `file`, and prints why when it does not.
+int
+fetch_to(const fs::path& file, const std::string& url, int stalled_s) {
+    std::string why;
+    const bool got = loupe::update::curl(fs::path(file) += ".log", {}, stalled_s)(url, "*/*", file, &why);
+    std::puts(why.c_str());
+    return got ? 0 : 1;
+}
+
 // The test as main() runs it, whatever it was run as.
 int
 run(int argc, char** argv) {
@@ -1083,15 +1100,15 @@ run(int argc, char** argv) {
         return swap_self(loupe::from_utf8(argv[2]));
     }
     if (argc == 4 && std::string(argv[1]) == "--apply") {
-        std::string why;
-        const loupe::update::Copy copy =
-            copy_of(loupe::Channel::Releases, loupe::from_utf8(argv[3]), loupe::from_utf8(argv[2]));
-        return loupe::update::apply_staged(copy, Follow::Releases, &why) ? 0 : 1;
+        return apply_to(loupe::from_utf8(argv[3]), loupe::from_utf8(argv[2]));
     }
     if (argc == 3 && std::string(argv[1]) == "/S" && std::string(argv[2]) == "/relaunch") {
         const char* ran = std::getenv(SETUP_OUT);
         write(loupe::from_utf8(ran != nullptr ? ran : ""), loupe::utf8(loupe::exe_path()));
         return 0;
+    }
+    if (argc == 5 && std::string(argv[1]) == "--fetch") {
+        return fetch_to(loupe::from_utf8(argv[3]), argv[2], std::atoi(argv[4]));
     }
     if (argc == 3 && std::string(argv[1]) == "--touch") {
         write(loupe::from_utf8(argv[2]), "");

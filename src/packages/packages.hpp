@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <stop_token>
 #include <string>
@@ -142,5 +143,21 @@ bool ensure_cached(const Version& version, std::string* why, const std::stop_tok
 // of any Loupe's: another waits for it, and both end with the folder whole.
 bool ensure_unpacked(const std::filesystem::path& archive, const std::filesystem::path& folder, std::string* why,
                      const std::stop_token& stop = {});
+// Whether `folder` was put in place whole: it has its `done` file.
+bool is_done(const std::filesystem::path& folder);
+
+// An archive not on this computer: `get` makes it the file it is given, and
+// `check` looks over the folder it unpacked into. False, with `why` set, from
+// either leaves nothing.
+struct Away {
+    std::function<bool(const std::filesystem::path& archive, std::string* why)> get;
+    std::function<bool(const std::filesystem::path& unpacked, std::string* why)> check;
+};
+
+// The same for `away`'s archive, got only while `folder` is not done: by one
+// at a time of any Loupe's, which the others wait for, and not kept once
+// unpacked. What a Loupe that ended part way left of `folder` is removed.
+bool ensure_got(const Away& away, const std::filesystem::path& folder, std::string* why,
+                const std::stop_token& stop = {});
 
 } // namespace loupe::packages

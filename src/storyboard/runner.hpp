@@ -13,6 +13,7 @@
 #include "options.hpp"
 #include "storyboard/check.hpp"
 #include "storyboard/recipe.hpp"
+#include "storyboard/served_sources.hpp"
 #include "window/run_window.hpp"
 
 struct ImGuiTestEngine;
@@ -60,7 +61,7 @@ class Runner final : public Script {
         std::string text;
     };
 
-    using Request = std::variant<Options, Shot, update::Copy, Line>;
+    using Request = std::variant<Options, Shot, update::Copy, Line, DemoFetch>;
 
     // What a step's handler takes: the step's value; false, with `why` set, when it failed.
     using Handler = bool(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
@@ -83,6 +84,8 @@ class Runner final : public Script {
     // Runs Loupe's autana, again until its output matches when asked to.
     Handler autana;
     Handler update_copy;
+    // {from: DIR, share: S}: demos' sources come from DIR, not GitHub, up to a share of each.
+    Handler demo_sources;
     // The file the next dialog is answered with.
     Handler pick;
     // A line to the live board's console, as its controls send theirs.
@@ -116,6 +119,7 @@ class Runner final : public Script {
     // The last hold's or drag's: the camera as it began, and how long or far.
     StepMotion motion_;
     int autana_runs_ = 0;
+    ServedSources served_;
     bool ok_ = true;
 };
 

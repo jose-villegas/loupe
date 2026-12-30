@@ -95,6 +95,7 @@ add_library(loupe_core OBJECT
     src/paths.cpp
     src/process.cpp
     src/project/authoring.cpp
+    src/project/demo_source.cpp
     src/project/demos.cpp
     src/project/file_ops.cpp
     src/project/import_queue.cpp
@@ -224,6 +225,7 @@ add_library(loupe_window OBJECT
     src/window/panels.cpp
     src/window/path_editor.cpp
     src/window/timeline_editor.cpp
+    src/window/source_fetch.cpp
     src/window/source_view.cpp
     src/window/scene_view.cpp
     src/window/shot.cpp
@@ -287,7 +289,7 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
                       COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
                               "-DRECIPES=${PROJECT_SOURCE_DIR}/tests/stories/doc_shots"
                               "-DDOCS=${PROJECT_SOURCE_DIR}/docs/shots" "-DOUT=${CMAKE_BINARY_DIR}/doc_shots"
-                              "-DSOURCE=${PROJECT_SOURCE_DIR}" "-DAUTANA=${AUTANA_DIR}"
+                              "-DSOURCE=${PROJECT_SOURCE_DIR}" "-DAUTANA=${AUTANA_DIR}" "-DPYTHON=${Python3_EXECUTABLE}"
                               -P "${PROJECT_SOURCE_DIR}/tests/doc_shots.cmake"
                       DEPENDS loupe-storyboard USES_TERMINAL VERBATIM)
 endif()

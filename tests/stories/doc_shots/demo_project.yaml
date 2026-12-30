@@ -14,5 +14,12 @@
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 600}
 - loupe.click: //Outliner/street_fitted_full
 - loupe.screenshot: demo-bistro.png
+- name: Its source on its way, for docs/editor/Compare-with-Source.md
+  loupe.demo_sources: {from: "${OUT}/sources", share: "0.4", waited_s: 1}
+- loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Compare with source
+- loupe.wait: {until: [{loupe.source_fetch: ~, match: "Fetching Bistro's source  40%$"}], timeout_s: 60}
+- loupe.screenshot: {out: compare-fetching.png, crop: Viewport}
+- loupe.click: //Viewport/reading/Cancel
 - loupe.uncheck: //Viewport/Textures
   check: [{loupe.unsaved: ~, eq: false}, {loupe.frame_current: ~, eq: true}]

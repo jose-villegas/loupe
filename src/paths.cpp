@@ -257,6 +257,12 @@ utf8(const fs::path& path) {
     return {text.begin(), text.end()};
 }
 
+std::string
+slashed(const fs::path& path) {
+    const std::u8string text = path.generic_u8string();
+    return {text.begin(), text.end()};
+}
+
 fs::path
 from_utf8(std::string_view text) {
     return {std::u8string(text.begin(), text.end())};

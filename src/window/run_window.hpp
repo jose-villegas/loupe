@@ -7,6 +7,7 @@
 #include <string>
 
 #include "options.hpp"
+#include "project/demo_source.hpp"
 #include "update/update.hpp"
 #include "window/gpu.hpp"
 #include "window/observed.hpp"
@@ -23,12 +24,21 @@ bool run_window(const Options& options);
 // tick's outcome, and stops before the window goes down.
 class Script {
   public:
+    // What demos' sources are fetched through, and the seconds their bar says
+    // it waited; the run's own when left out.
+    struct DemoFetch {
+        project::DemoSources::MakeFetch fetch;
+        std::optional<double> waited_s;
+    };
+
     // Before a tick: a scene to open first, a copy whose update About shows
-    // (never checked or applied), a line to the live board's console, whether
-    // to read the tick's picture back, or the end of the run.
+    // (never checked or applied), how demos' sources are fetched, a line to
+    // the live board's console, whether to read the tick's picture back, or
+    // the end of the run.
     struct Ask {
         std::optional<Options> open;
         std::optional<update::Copy> update_copy;
+        std::optional<DemoFetch> demo_fetch;
         std::optional<std::string> send;
         bool picture = false;
         bool done = false;
