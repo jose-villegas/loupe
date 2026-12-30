@@ -143,7 +143,7 @@ reads_both_forms(const std::filesystem::path& folder) {
 bool
 refuses(const std::filesystem::path& folder) {
     const std::filesystem::path scene = make_scene(folder);
-    std::stop_source stop;
+    const std::stop_source stop;
     stop.request_stop();
     bool ok = check(!read_all(scene, folder, stop.get_token()).scene, "a read asked to stop gives none");
     loupe::test::write_file(scene, "[[objects]]\n");
