@@ -247,6 +247,13 @@ class SmallDisk {
     void (*handler_)(int);
 };
 
+// The file in `folder` that stands in for what `url` asks GitHub for.
+std::string
+file_url(const fs::path& folder, const std::string& url) {
+    const std::string file = url.find("/tags/") != std::string::npos ? "release.json" : url.substr(url.rfind('/') + 1);
+    return "file://" + loupe::utf8(folder / file);
+}
+
 // The system's curl and tar, which run out of room.
 bool
 full_disk(const fs::path& out) {
@@ -266,9 +273,7 @@ full_disk(const fs::path& out) {
         project::DemoSources demos([&from](const fs::path& log, const std::stop_token& stop) -> loupe::update::Fetch {
             return [&from, curl = loupe::update::curl(log, stop)](const std::string& url, const std::string& accept,
                                                                   const fs::path& to, std::string* why) {
-                const std::string file =
-                    url.find("/tags/") != std::string::npos ? "release.json" : url.substr(url.rfind('/') + 1);
-                return curl("file://" + loupe::utf8(from / file), accept, to, why);
+                return curl(file_url(from, url), accept, to, why);
             };
         });
         std::string why;
