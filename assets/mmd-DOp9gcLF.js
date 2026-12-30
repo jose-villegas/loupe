@@ -365,25 +365,25 @@ graph TB
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   subgraph LoupeLoupeC_project["\`project\`"]
     LoupeLoupeC_project.M_lighting@{ shape: rectangle, label: "lighting" }
+    LoupeLoupeC_project.M_project@{ shape: rectangle, label: "project" }
     LoupeLoupeC_project.M_demo_source@{ shape: rectangle, label: "demo_source" }
     LoupeLoupeC_project.M_demos@{ shape: rectangle, label: "demos" }
     LoupeLoupeC_project.M_mesh_bake@{ shape: rectangle, label: "mesh_bake" }
-    LoupeLoupeC_project.M_project@{ shape: rectangle, label: "project" }
     LoupeLoupeC_project.M_import_read@{ shape: rectangle, label: "import_read" }
     LoupeLoupeC_project.M_import_queue@{ shape: rectangle, label: "import_queue" }
     LoupeLoupeC_project.M_take_in@{ shape: rectangle, label: "take_in" }
     LoupeLoupeC_project.M_watcher@{ shape: rectangle, label: "watcher" }
-    LoupeLoupeC_project.M_new_import@{ shape: rectangle, label: "new_import" }
     LoupeLoupeC_project.M_toml_file@{ shape: rectangle, label: "toml_file" }
+    LoupeLoupeC_project.M_new_import@{ shape: rectangle, label: "new_import" }
     LoupeLoupeC_project.M_file_ops@{ shape: rectangle, label: "file_ops" }
     LoupeLoupeC_project.M_authoring@{ shape: rectangle, label: "authoring" }
   end
   LoupeLoupeC_engine@{ shape: rectangle, label: "engine" }
-  LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   LoupeLoupeC_log@{ shape: rectangle, label: "log" }
   LoupeLoupeC_packages@{ shape: rectangle, label: "packages" }
+  LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   LoupeLoupeC_draw -.-> LoupeLoupeC_project.M_lighting
-  LoupeLoupeC_editor -.-> LoupeLoupeC_project.M_toml_file
+  LoupeLoupeC_editor -.-> LoupeLoupeC_project.M_project
   LoupeLoupeC_source -.-> LoupeLoupeC_project.M_demo_source
   LoupeLoupeC_src -.-> LoupeLoupeC_project.M_demos
   LoupeLoupeC_src -.-> LoupeLoupeC_project.M_mesh_bake

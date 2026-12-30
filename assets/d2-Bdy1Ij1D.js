@@ -608,6 +608,9 @@ LoupeLoupeC_project: {
   M_lighting: {
     label: "lighting"
   }
+  M_project: {
+    label: "project"
+  }
   M_demo_source: {
     label: "demo_source"
   }
@@ -616,9 +619,6 @@ LoupeLoupeC_project: {
   }
   M_mesh_bake: {
     label: "mesh_bake"
-  }
-  M_project: {
-    label: "project"
   }
   M_import_read: {
     label: "import_read"
@@ -632,11 +632,11 @@ LoupeLoupeC_project: {
   M_watcher: {
     label: "watcher"
   }
-  M_new_import: {
-    label: "new_import"
-  }
   M_toml_file: {
     label: "toml_file"
+  }
+  M_new_import: {
+    label: "new_import"
   }
   M_file_ops: {
     label: "file_ops"
@@ -648,18 +648,18 @@ LoupeLoupeC_project: {
 LoupeLoupeC_engine: {
   label: "engine"
 }
-LoupeLoupeC_update: {
-  label: "update"
-}
 LoupeLoupeC_log: {
   label: "log"
 }
 LoupeLoupeC_packages: {
   label: "packages"
 }
+LoupeLoupeC_update: {
+  label: "update"
+}
 
 LoupeLoupeC_draw -> LoupeLoupeC_project.M_lighting
-LoupeLoupeC_editor -> LoupeLoupeC_project.M_toml_file
+LoupeLoupeC_editor -> LoupeLoupeC_project.M_project
 LoupeLoupeC_source -> LoupeLoupeC_project.M_demo_source
 LoupeLoupeC_src -> LoupeLoupeC_project.M_demos
 LoupeLoupeC_src -> LoupeLoupeC_project.M_mesh_bake
