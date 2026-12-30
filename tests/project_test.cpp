@@ -370,7 +370,7 @@ new_scene(const fs::path& out) {
     }
     std::optional<loupe::project::Outline> outline = loupe::project::read_outline(*file, &why);
     ok &= check(outline && !outline->draws && outline->objects.size() == 1 && outline->objects[0].name == "camera"
-                    && outline->objects[0].kind == "camera",
+                    && outline->objects[0].components == std::vector<std::string>{"camera"},
                 "it holds one camera and draws no mesh: " + why);
     why.clear();
     ok &=

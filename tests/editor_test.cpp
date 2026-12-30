@@ -37,7 +37,7 @@ loupe::editor::Object
 object(const char* path, const char* parent, const char* locked) {
     return {.path = path,
             .parent = parent,
-            .kind = "mesh_renderer",
+            .components = {"mesh_renderer"},
             .local = {},
             .saved = {},
             .baked = false,
@@ -218,9 +218,9 @@ reads_parse_the_tools_output() {
                         && doc->objects[0].saved == doc->objects[0].local && doc->objects[0].locked.empty()
                         && doc->objects[1].locked == "'sun' is a light" && doc->objects[1].parent.empty(),
                     "the read's JSON becomes the document, saved as read, with autana's lock reasons");
-    ok &= check(doc && doc->objects[0].kind == "mesh_renderer" && !doc->objects[0].baked
-                    && doc->objects[1].kind == "light" && doc->objects[2].baked,
-                "an object's kind is its components; a renderer with bake = true is baked");
+    ok &= check(doc && doc->objects[0].components == std::vector<std::string>{"mesh_renderer"} && !doc->objects[0].baked
+                    && doc->objects[1].components == std::vector<std::string>{"light"} && doc->objects[2].baked,
+                "each object's components; a renderer with bake = true is baked");
     ok &= check(!loupe::editor::parse_scene("scene_edit: refused\n", "x.scene.toml", &why) && !why.empty(),
                 "anything but the JSON is refused, saying why");
     ok &= check(!loupe::editor::parse_scene("{\"objects\": [{\"name\": \"lid\"}]}", "x.scene.toml", &why),
@@ -242,8 +242,8 @@ outliner_tree_is_built_once() {
                    object("knob", "lid", ""), object("stray", "gone", "")};
     loupe::editor::Work project;
     const loupe::window::Editor editor = loupe::window::editor_over(project, std::move(doc));
-    return check(editor.roots == std::vector<size_t>{0, 2, 4} && editor.children[0] == std::vector<size_t>{1}
-                     && editor.children[1] == std::vector<size_t>{3} && editor.children[2].empty()
+    return check(editor.tree.roots == std::vector<size_t>{0, 2, 4} && editor.tree.children[0] == std::vector<size_t>{1}
+                     && editor.tree.children[1] == std::vector<size_t>{3} && editor.tree.children[2].empty()
                      && editor.sent.size() == 5,
                  "the outliner's roots and children, an object whose parent is not in the file a root");
 }

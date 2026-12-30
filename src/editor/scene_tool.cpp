@@ -180,7 +180,7 @@ read_object(const nlohmann::json& item, Roles& roles) {
     const nlohmann::json& locked = item.at("locked");
     Object object{.path = item.at("name").get<std::string>(),
                   .parent = item.at("parent").is_null() ? std::string() : item.at("parent").get<std::string>(),
-                  .kind = {},
+                  .components = {},
                   .local = {.position = read_vector(transform.at("position")),
                             .rotation_deg = read_vector(transform.at("rotation")),
                             .scale = read_vector(transform.at("scale"))},
@@ -189,7 +189,7 @@ read_object(const nlohmann::json& item, Roles& roles) {
                   .locked = locked.contains(TRANSFORM) ? locked.at(TRANSFORM).get<std::string>() : std::string(),
                   .path_source = std::nullopt};
     for (const auto& [name, fields] : item.at("components").items()) {
-        object.kind += (object.kind.empty() ? "" : ", ") + name;
+        object.components.push_back(name);
         object.baked |= fields.is_object() && fields.contains("bake") && fields.at("bake").get<bool>();
         if (name == CAMERA) {
             roles.cameras.insert(object.path);

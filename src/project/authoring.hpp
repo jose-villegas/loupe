@@ -40,9 +40,10 @@ std::optional<std::filesystem::path> create_scene(const std::filesystem::path& f
                                                   std::string* why);
 
 // One object of a scene file: its name, its parent's, empty for none, and its
-// components in the file's order, comma-separated.
+// components in the file's order.
 struct OutlineRow {
-    std::string name, parent, kind;
+    std::string name, parent;
+    std::vector<std::string> components;
 };
 
 // A scene file's objects, and whether any draws a mesh.

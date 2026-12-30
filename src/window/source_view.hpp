@@ -8,8 +8,10 @@
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <vector>
 
 #include "engine/pose.hpp"
+#include "imgui.h"
 #include "source/view_settings.hpp"
 #include "window/mesh_view.hpp"
 #include "window/observed.hpp"
@@ -28,6 +30,8 @@ struct SourceView {
     std::unique_ptr<MeshView> view;
     ViewFlight flight;
     std::optional<size_t> selected; // in mesh.objects
+    std::string filtered_for;
+    std::vector<size_t> matches;
 
     // Its objects, rows and materials, as the drawing keeps them.
     const source::SourceMesh&
@@ -49,7 +53,7 @@ struct SourceAsk {
 // The Viewport: the Up menu, what is missing, and the picture, flown as the observer is; a click selects an object.
 SourceAsk draw_source(SourceView& shown);
 // The Outliner: the file's objects, in its order.
-void draw_source_outliner(SourceView& shown);
+void draw_source_outliner(SourceView& shown, const ImGuiTextFilter& filter);
 // The Inspector: the selected object's triangles, size and materials, or the file's totals.
 void draw_source_inspector(const SourceView& shown);
 // Turns the file so `up` points up, and sees it whole again.
