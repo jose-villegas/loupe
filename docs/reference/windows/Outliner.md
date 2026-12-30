@@ -34,6 +34,8 @@ tooltips, ignoring case. As in [Project](Project.md), separate alternatives
 with commas and start an exclusion with `-`. A matching child keeps its
 parents in view. A row being renamed stays visible until the edit ends.
 
+![Searching for “animated model” leaves the capybara in view](../../shots/outliner-filter.png)
+
 | Control | Where | Does |
 |---|---|---|
 | Duplicate | an object's right-click menu | adds a copy right after it, with the same parent, its name numbered |
