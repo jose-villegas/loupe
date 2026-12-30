@@ -143,8 +143,11 @@ folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open, 
         shown = cut_to(shown, ImGui::GetContentRegionAvail().x - ImGui::GetTreeNodeToLabelSpacing()
                                   - text_width(icon.c_str()) - kept);
     }
+    begin_tree_row(false);
     // manual: data, the project's folders
-    return ImGui::TreeNodeEx(name.c_str(), flags, "%s%s", icon.c_str(), shown.c_str());
+    const bool expanded = ImGui::TreeNodeEx(name.c_str(), flags, "%s%s", icon.c_str(), shown.c_str());
+    end_tree_row(false);
+    return expanded;
 }
 
 // What the rows read and ask as they are drawn.
@@ -250,16 +253,12 @@ draw_file(const Rows& rows, size_t index) {
         flags |= ImGuiTreeNodeFlags_SpanAvailWidth;
     }
     const bool selected = !edited && rows.view.selected == asset.path;
-    if (selected) {
-        tree_selection();
-    }
+    begin_tree_row(selected);
     ImGui::PushStyleColor(ImGuiCol_Text, file_colour(asset.kind));
     // manual: data, the project's files
     ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", icon::of(asset.kind), edited ? "" : name.c_str());
     ImGui::PopStyleColor();
-    if (selected) {
-        selection_edge();
-    }
+    end_tree_row(selected);
     if (edited) {
         ImGui::SameLine(0.0F, 0.0F);
         draw_file_name(rows.view.menu, rows.open);

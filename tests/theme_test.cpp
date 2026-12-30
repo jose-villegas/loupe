@@ -70,9 +70,16 @@ palette() {
     check(contrast(ImGui::ColorConvertU32ToFloat4(BLOCK_TEXT), ImGui::ColorConvertU32ToFloat4(BLOCK_COLOUR)) >= 4.5F,
           "clip names");
     const auto selected = ink[ImGuiCol_Header];
-    const auto hover = ink[ImGuiCol_HeaderHovered];
-    check(contrast(hover, selected) >= 1.4F, "hover lightens the selected row");
-    for (auto fill : {selected, hover, panel, ink[ImGuiCol_CheckboxSelectedBg], ink[ImGuiCol_FrameBgActive]}) {
+    const auto hover = ImGui::ColorConvertU32ToFloat4(ROW_HOVER);
+    const auto both = ImGui::ColorConvertU32ToFloat4(SELECTED_ROW_HOVER);
+    check(luminance(panel) < luminance(hover) && luminance(hover) < luminance(selected)
+              && luminance(selected) < luminance(both) && contrast(hover, selected) >= 1.15F
+              && contrast(both, selected) >= 1.15F,
+          "row hover stays quieter than selection and lightens a selected row");
+    for (auto fill : {selected, hover, both}) {
+        check(contrast(ink[ImGuiCol_TextDisabled], fill) >= 4.5F, "secondary row text");
+    }
+    for (auto fill : {selected, hover, both, panel, ink[ImGuiCol_CheckboxSelectedBg], ink[ImGuiCol_FrameBgActive]}) {
         check(contrast(ink[ImGuiCol_NavCursor], fill) >= 3 && contrast(ink[ImGuiCol_CheckMark], fill) >= 3,
               "focus, selection edge and tick");
     }

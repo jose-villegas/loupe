@@ -681,12 +681,14 @@ draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
     const bool selected = name == edit.track;
     const float height = ImGui::GetFrameHeight();
     ImGui::SetCursorScreenPos({axis.x0 - names_width(), y});
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, selected ? SELECTED_ROW_HOVER : ROW_HOVER);
     // manual: data, the timeline's tracks
     if (ImGui::Selectable(name.c_str(), selected, ImGuiSelectableFlags_None,
                           {names_width() - ImGui::GetStyle().ItemSpacing.x, height})) {
         edit.track = name;
         edit.key = 0;
     }
+    ImGui::PopStyleColor();
     if (selected) {
         selection_edge();
     }

@@ -111,6 +111,8 @@ const ImU32 BLOCK_COLOUR = IM_COL32(66, 56, 91, 255);
 const ImU32 BLOCK_TEXT = IM_COL32(227, 213, 255, 255);
 const ImU32 ROW_COLOUR = IM_COL32(16, 16, 16, 255);
 const ImU32 SELECTED_ROW_COLOUR = SELECTED;
+const ImU32 ROW_HOVER = IM_COL32(35, 35, 35, 255);
+const ImU32 SELECTED_ROW_HOVER = IM_COL32(59, 59, 59, 255);
 const ImU32 ZOOM_GRIP = GRIP;
 const ImU32 ZOOM_ACTIVE = ACCENT;
 const ImU32 CONTROL_OUTLINE = IM_COL32(112, 112, 112, 255);
@@ -181,12 +183,26 @@ file_colour(project::AssetKind kind) {
     }
 }
 
-// Unframed tree rows have square corners. Paint their selection under the label.
+// Unframed tree rows have square corners. Paint a rounded fill under the label.
 void
-tree_selection() {
+begin_tree_row(bool selected) {
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const ImVec2 end(at.x + ImGui::GetContentRegionAvail().x, at.y + ImGui::GetTextLineHeight());
-    ImGui::GetWindowDrawList()->AddRectFilled(at, end, SELECTED, ImGui::GetStyle().SelectableRounding);
+    const bool hovered = ImGui::IsMouseHoveringRect(at, end) && ImGui::IsWindowHovered();
+    if (selected || hovered) {
+        const auto fill = hovered ? (selected ? SELECTED_ROW_HOVER : ROW_HOVER) : SELECTED;
+        ImGui::GetWindowDrawList()->AddRectFilled(at, end, fill, ImGui::GetStyle().SelectableRounding);
+    }
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, HIDDEN);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, HIDDEN);
+}
+
+void
+end_tree_row(bool selected) {
+    ImGui::PopStyleColor(2);
+    if (selected) {
+        selection_edge();
+    }
 }
 
 float

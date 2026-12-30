@@ -163,17 +163,13 @@ outliner_node(Editor& editor, OutlinerMenu& menu, size_t index) {
     }
     const bool edited = menu.renaming == object.path;
     const bool selected = !edited && editor.selected == object.path;
-    if (selected) {
-        tree_selection();
-    }
     if (edited) {
         flags &= ~ImGuiTreeNodeFlags_SpanAvailWidth; // the field has the rest of the row
     }
+    begin_tree_row(selected);
     // manual: data, the scene's objects
     const bool open = ImGui::TreeNodeEx(object.path.c_str(), flags, "%s", edited ? "" : object.path.c_str());
-    if (selected) {
-        selection_edge();
-    }
+    end_tree_row(selected);
     if (edited) {
         ImGui::SameLine(0.0F, 0.0F);
         draw_object_name(menu);
