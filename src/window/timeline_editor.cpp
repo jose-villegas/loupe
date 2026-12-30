@@ -546,7 +546,7 @@ draw_speed_match(const TimeAxis& axis, const Track& position, const Track* block
         last = now;
     }
     ImPlot::SetupAxes("s", "m/s");
-    ImPlot::SetupLegend(ImPlotLocation_East, ImPlotLegendFlags_Outside);
+    ImPlot::SetupLegend(ImPlotLocation_NorthEast, ImPlotLegendFlags_Horizontal);
     ImPlot::SetupAxisLimits(ImAxis_X1, static_cast<double>(axis.lo_s), static_cast<double>(axis.hi_s),
                             ImPlotCond_Always);
     ImPlot::PlotLine("path speed", times.data(), speeds.data(), static_cast<int>(times.size()));
@@ -687,16 +687,9 @@ draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
     const bool selected = name == edit.track;
     const float height = ImGui::GetFrameHeight();
     ImGui::SetCursorScreenPos({axis.x0 - names_width(), y});
-    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, selected ? SELECTED_ROW_HOVER : ROW_HOVER);
-    // manual: data, the timeline's tracks
-    if (ImGui::Selectable(name.c_str(), selected, ImGuiSelectableFlags_None,
-                          {names_width() - ImGui::GetStyle().ItemSpacing.x, height})) {
+    if (selectable_row(name.c_str(), selected, {names_width() - ImGui::GetStyle().ItemSpacing.x, height})) {
         edit.track = name;
         edit.key = 0;
-    }
-    ImGui::PopStyleColor();
-    if (selected) {
-        selection_edge();
     }
     ImGui::SetCursorScreenPos({axis.x0, y});
     const ImRect row({axis.x0, y}, {axis.x1, y + height});

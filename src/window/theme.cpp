@@ -42,7 +42,7 @@ controls(ImGuiStyle& style) {
     ink[ImGuiCol_BorderShadow] = rgba(HIDDEN);
     ink[ImGuiCol_FrameBg] = rgba(FIELD);
     ink[ImGuiCol_FrameBgHovered] = rgba(HOVER);
-    ink[ImGuiCol_FrameBgActive] = rgba(ACTIVE);
+    ink[ImGuiCol_FrameBgActive] = rgba(IM_COL32(28, 28, 28, 255));
     ink[ImGuiCol_TitleBg] = ink[ImGuiCol_TitleBgActive] = ink[ImGuiCol_TitleBgCollapsed] = rgba(BAR);
     ink[ImGuiCol_MenuBarBg] = rgba(IM_COL32(17, 17, 17, 255));
     ink[ImGuiCol_ScrollbarBg] = rgba(ROW_COLOUR);
@@ -52,7 +52,7 @@ controls(ImGuiStyle& style) {
     ink[ImGuiCol_CheckMark] = rgba(ACCENT);
     ink[ImGuiCol_CheckboxSelectedBg] = rgba(SELECTED);
     ink[ImGuiCol_SliderGrab] = ink[ImGuiCol_ScrollbarGrab];
-    ink[ImGuiCol_SliderGrabActive] = rgba(ACTIVE);
+    ink[ImGuiCol_SliderGrabActive] = rgba(IM_COL32(106, 106, 106, 255));
     ink[ImGuiCol_Button] = rgba(EDGE);
     ink[ImGuiCol_ButtonHovered] = rgba(HOVER);
     ink[ImGuiCol_ButtonActive] = rgba(ACTIVE);
@@ -197,6 +197,20 @@ begin_tree_row(bool selected) {
     ImGui::PushStyleColor(ImGuiCol_HeaderActive, HIDDEN);
 }
 
+float
+playhead_width() {
+    return STROKE * ImGui::GetStyle().FontScaleDpi;
+}
+
+static void
+selection_edge() {
+    const ImVec2 at = ImGui::GetItemRectMin();
+    const float width = STROKE * ImGui::GetStyle().FontScaleDpi;
+    const float inset = width * 0.5F;
+    ImGui::GetWindowDrawList()->AddRectFilled({at.x, at.y + width}, {at.x + width, ImGui::GetItemRectMax().y - width},
+                                              ACCENT, inset);
+}
+
 void
 end_tree_row(bool selected) {
     ImGui::PopStyleColor(2);
@@ -205,18 +219,16 @@ end_tree_row(bool selected) {
     }
 }
 
-float
-playhead_width() {
-    return STROKE * ImGui::GetStyle().FontScaleDpi;
-}
-
-void
-selection_edge() {
-    const ImVec2 at = ImGui::GetItemRectMin();
-    const float width = STROKE * ImGui::GetStyle().FontScaleDpi;
-    const float inset = width * 0.5F;
-    ImGui::GetWindowDrawList()->AddRectFilled({at.x, at.y + width}, {at.x + width, ImGui::GetItemRectMax().y - width},
-                                              ACCENT, inset);
+bool
+selectable_row(const char* label, bool selected, ImVec2 size) {
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, selected ? SELECTED_ROW_HOVER : ROW_HOVER);
+    // manual: data, the object's or track's name
+    const bool clicked = ImGui::Selectable(label, selected, ImGuiSelectableFlags_None, size);
+    ImGui::PopStyleColor();
+    if (selected) {
+        selection_edge();
+    }
+    return clicked;
 }
 
 // Docking squares the windows. Outline their inner rectangles without taking space from the contents.
@@ -244,17 +256,19 @@ panel_frames() {
     }
 }
 
-// ImCurveEdit hard-codes its point outlines and selection box. Keep their antialiased edges.
+// ImCurveEdit's DrawPoint and selection box use literal RGB. Keep their antialiased edges.
 void
 curve_marks(ImGuiID graph) {
+    constexpr ImU32 POINT = 0x0080ffU, HOVERED_POINT = 0x80b0ffU, SELECTION_BOX = 0xff0000U;
+    constexpr ImU32 PICKED_POINT_OR_CURVE = 0xffffffU;
     for (auto* child : ImGui::GetCurrentWindow()->DC.ChildWindows) {
         if (child->ChildId != graph) {
             continue;
         }
         for (auto& vertex : child->DrawList->VtxBuffer) {
             const auto ink = vertex.col & ~IM_COL32_A_MASK;
-            if (ink == 0x0080ffU || ink == 0x80b0ffU || ink == 0xff0000U) {
-                const auto mark = ink == 0x0080ffU ? KEY_COLOUR : PICKED_KEY_COLOUR;
+            if (ink == POINT || ink == HOVERED_POINT || ink == SELECTION_BOX || ink == PICKED_POINT_OR_CURVE) {
+                const auto mark = ink == POINT ? KEY_COLOUR : PICKED_KEY_COLOUR;
                 vertex.col = (vertex.col & IM_COL32_A_MASK) | (mark & ~IM_COL32_A_MASK);
             }
         }

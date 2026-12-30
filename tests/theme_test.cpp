@@ -5,9 +5,11 @@
 
 #include "checks.hpp"
 #include "imgui.h"
+#include "imgui_internal.h"
 #include "implot.h"
 #include "window/theme.hpp"
 // After imgui.h, whose types it uses.
+#include "ImCurveEdit.h"
 #include "ImGuizmo.h"
 
 namespace {
@@ -46,12 +48,88 @@ readable(ImVec4 text, ImGuiCol surface, const char* role) {
           std::format("{} on {}: {:.2f}, disabled {:.2f}", role, ImGui::GetStyleColorName(surface), normal, disabled));
 }
 
+// A key in the centre of ImCurveEdit's inclusive frame range.
+struct OneKey final : ImCurveEdit::Delegate {
+    ImVec2 low{0, 0}, high{9, 10}, point{5, 5};
+
+    size_t
+    GetCurveCount() override {
+        return 1;
+    }
+
+    ImVec2&
+    GetMin() override {
+        return low;
+    }
+
+    ImVec2&
+    GetMax() override {
+        return high;
+    }
+
+    size_t
+    GetPointCount(size_t) override {
+        return 1;
+    }
+
+    uint32_t
+    GetCurveColor(size_t) override {
+        return HIDDEN;
+    }
+
+    ImVec2*
+    GetPoints(size_t) override {
+        return &point;
+    }
+
+    int
+    EditPoint(size_t, int, ImVec2) override {
+        return 0;
+    }
+
+    void
+    AddPoint(size_t, ImVec2) override {}
+};
+
+void
+points() {
+    auto& io = ImGui::GetIO();
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    io.IniFilename = nullptr;
+    io.DisplaySize = {400, 400};
+    OneKey key;
+    const auto draw = [&key](ImU32 colour) {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowSize({300, 300});
+        ImGui::Begin("Curve");
+        const auto graph = ImGui::GetID("graph");
+        ImGui::SetCursorScreenPos({100, 100});
+        ImCurveEdit::Edit(key, {100, 100}, graph);
+        curve_marks(graph);
+        const auto& vertices = ImGui::GetCurrentWindow()->DC.ChildWindows.back()->DrawList->VtxBuffer;
+        const bool found = std::ranges::any_of(vertices, [colour](const ImDrawVert& v) { return v.col == colour; });
+        ImGui::End();
+        ImGui::Render();
+        return found;
+    };
+    check(draw(KEY_COLOUR), "normal curve point");
+    io.AddMousePosEvent(150, 150);
+    io.AddMouseButtonEvent(0, true);
+    check(draw(PICKED_KEY_COLOUR), "hovered curve point");
+    io.AddMouseButtonEvent(0, false);
+    io.AddMousePosEvent(110, 110);
+    check(draw(PICKED_KEY_COLOUR), "picked curve point");
+}
+
 void
 palette() {
     const auto& ink = ImGui::GetStyle().Colors;
     const auto panel = ink[ImGuiCol_WindowBg];
     check(panel.x == panel.y && panel.y == panel.z, "neutral surround");
     check(contrast(ImGui::ColorConvertU32ToFloat4(CONTROL_OUTLINE), panel) >= 3, "off controls stand out");
+    const auto grab = ink[ImGuiCol_SliderGrabActive];
+    check(contrast(grab, ink[ImGuiCol_FrameBgActive]) >= 3 && contrast(ink[ImGuiCol_Text], grab) >= 4.5F,
+          "dragged scrubber and the value over it");
     for (auto surface : {ImGuiCol_WindowBg, ImGuiCol_PopupBg, ImGuiCol_Header, ImGuiCol_HeaderHovered,
                          ImGuiCol_HeaderActive, ImGuiCol_Button, ImGuiCol_ButtonHovered, ImGuiCol_ButtonActive,
                          ImGuiCol_FrameBg, ImGuiCol_FrameBgHovered, ImGuiCol_FrameBgActive, ImGuiCol_TextSelectedBg,
@@ -113,6 +191,7 @@ main() {
               "scaled corners");
         if (scale == 1) {
             palette();
+            points();
         }
         ImPlot::DestroyContext();
         ImGui::DestroyContext();

@@ -21,7 +21,7 @@ bool radio_button(const char* label, int* value, int choice);
 ImVec4 file_colour(project::AssetKind kind);
 void begin_tree_row(bool selected);
 void end_tree_row(bool selected);
-void selection_edge();
+bool selectable_row(const char* label, bool selected, ImVec2 size = {});
 float playhead_width();
 void panel_frames();
 void curve_marks(ImGuiID graph);

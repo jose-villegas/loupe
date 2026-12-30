@@ -874,9 +874,8 @@ draw_empty_outliner(EmptyScene& scene, window::OutlinerMenu& menu) {
         if (menu.renaming == row.name) {
             draw_object_name(menu);
         } else {
-            // manual: data, the scene's objects
-            if (ImGui::Selectable(row.name.c_str(), scene.selected == row.name, ImGuiSelectableFlags_None,
-                                  ImGui::CalcTextSize(row.name.c_str()))) {
+            if (window::selectable_row(row.name.c_str(), scene.selected == row.name,
+                                       ImGui::CalcTextSize(row.name.c_str()))) {
                 scene.selected = row.name;
             }
             object_menu(menu, row.name);
