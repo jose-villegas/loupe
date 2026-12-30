@@ -14,7 +14,7 @@ namespace {
 
 using namespace loupe::window;
 using loupe::project::AssetKind;
-loupe::test::Tally check{"theme"};
+loupe::test::Tally check{.test = "theme"};
 
 float
 linear(float value) {
@@ -91,7 +91,7 @@ palette() {
 
 int
 main() {
-    for (float scale : {1.0F, 1.5F, 2.0F}) {
+    for (const float scale : {1.0F, 1.5F, 2.0F}) {
         ImGui::CreateContext();
         ImPlot::CreateContext();
         auto original = ImGui::GetStyle();
