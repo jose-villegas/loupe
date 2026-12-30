@@ -40,6 +40,7 @@ struct Observed {
     // The project's sources an import was asked of or came to: each one's name and how it stands (project::stage_name()).
     std::vector<std::string> imports;
     std::string import_read; // the import the Inspector shows and how its read stands (import_read_state())
+    std::string probes, debug_view;
     // Whether the open scene's pack is the ready-made one this Loupe ships; false for one built, or for no scene.
     bool ready_made = false;
     // The scenes this window has opened, and whether the open one's editor holds unsaved changes.

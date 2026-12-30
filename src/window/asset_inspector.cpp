@@ -1,13 +1,16 @@
 #include "window/asset_inspector.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "imgui.h"
+#include "pack.hpp"
 #include "paths.hpp"
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
@@ -144,10 +147,182 @@ draw_used_by(const project::Asset* import) {
     return open;
 }
 
+// Ignore a read overtaken by a new selection, scene open or project scan.
+const ProbeRead*
+read_settings(ProbePanel& panel, const fs::path& file, const fs::path& pack, const fs::path& folder) {
+    if (file != panel.file || pack != panel.pack) {
+        panel.job.cancel();
+        panel.read.reset();
+    }
+    if (auto result = panel.job.take(); result && !panel.job.cancelled()) {
+        panel.read = std::move(result);
+    }
+    if (panel.read) {
+        return &*panel.read;
+    }
+    if (!panel.job.running()) {
+        panel.file = file;
+        panel.pack = pack;
+        panel.job.start([file, pack, folder](const std::stop_token& stop) {
+            ProbeRead result;
+            result.settings = editor::read_probes({.toml = file, .pack = pack, .folder = folder}, &result.why, stop);
+            return result;
+        });
+    }
+    panel.shown = "reading";
+    draw_wait_notice(wait_notice_at_once("Reading probe settings", panel.job.elapsed_s()));
+    return nullptr;
+}
+
+const char*
+probe_tip(std::string_view key) {
+    if (key == "spacing") {
+        return "Requested grid cell width in the source mesh's units.\n"
+               "Automatic starts at 32 times the camera's near distance.\n"
+               "The baker widens cells as needed to fit the camera region\n"
+               "or the mesh bounds in at most 1,024 cells.";
+    }
+    if (key == "directions") {
+        return "How many directions each probe samples around it.";
+    }
+    return "How many independent light paths to trace in each direction.";
+}
+
+bool
+probe_field(const char* label, float column, std::string& value, const std::string& fallback) {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    ImGui::SetItemTooltip("%s", probe_tip(label));
+    ImGui::SameLine(column + ImGui::GetStyle().WindowPadding.x);
+    ImGui::SetNextItemWidth(-1.0F);
+    std::array<char, 64> text{};
+    std::copy_n(value.begin(), std::min(value.size(), text.size() - 1), text.begin());
+    const FontScope mono(FontRole::Mono);
+    const auto flags = ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_CharsScientific;
+    ImGui::PushID(label);
+    const bool changed = ImGui::InputTextWithHint("##value", fallback.c_str(), text.data(), text.size(), flags);
+    if (changed) {
+        value = text.data();
+    }
+    if (ImGui::BeginItemTooltip()) {
+        ImGui::TextUnformatted(probe_tip(label));
+        ImGui::TextDisabled("Clear to use %s", fallback.c_str());
+        ImGui::EndTooltip();
+    }
+    ImGui::PopID();
+    return changed;
+}
+
+void
+probe_rows(ProbePanel& panel, Editor* editor, const editor::ProbeSettings& settings, const std::string& name) {
+    constexpr std::array labels = {"spacing", "directions", "spp"};
+    const float column = field_column(labels);
+    editor::ProbeValues values = editor == nullptr ? settings.values : editor->probe_edit.shown(editor->work, name);
+    for (const char* label : labels) {
+        std::string& value = values.at(label);
+        const std::string& fallback = settings.defaults.at(label);
+        const std::string shown = value.empty() ? fallback + " (default)" : value;
+        panel.shown += " " + shown;
+        if (editor == nullptr) {
+            ImGui::TextWrapped("%s: %s", label, shown.c_str());
+            ImGui::SetItemTooltip("%s", probe_tip(label));
+            continue;
+        }
+        if (probe_field(label, column, value, fallback)) {
+            editor->probe_edit.set(editor->work, name, values);
+        }
+        if (ImGui::IsItemDeactivatedAfterEdit() || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S)) {
+            editor->probe_edit.end(editor->work);
+        }
+    }
+    if (editor != nullptr && std::ranges::any_of(values, [](const auto& entry) { return entry.second.empty(); })) {
+        hint("Grey values are defaults.");
+    }
+}
+
+void
+probe_view(ProbePanel& panel, Editor& editor, const InspectorScene& scene, const editor::ProbeSettings& settings) {
+    const bool toggle = std::exchange(panel.toggle, false);
+    const auto row = std::ranges::find(scene.views, "probes", &DebugView::name);
+    if (!settings.baked) {
+        hint("No baked probes in this scene.");
+        panel.shown += " No baked probes";
+    } else if (row != scene.views.end()) {
+        const int view = scene.frames->view();
+        const bool showing = view == row->id;
+        if (showing && (ImGui::Button("Hide probes") || toggle)) {
+            scene.pick = editor.previous_view;
+        } else if (!showing && (ImGui::Button("Show probes") || toggle)) {
+            editor.previous_view = view;
+            scene.pick = row->id;
+        }
+        panel.shown += " baked";
+    }
+}
+
+void
+probe_status(ProbePanel& panel, const Editor& editor, const editor::ProbeSettings& settings) {
+    if (settings.baked && (settings.values != settings.packed || editor.probe_edit.open())) {
+        constexpr const char* older =
+            "The light grid is older than these settings. Bake the probes again, then open the scene again.";
+        ImGui::TextWrapped("%s", older);
+        panel.shown += " ";
+        panel.shown += older;
+    }
+    draw_save_status(editor);
+}
+
+std::optional<fs::path>
+draw_probes(ProjectView& view, const fs::path& folder, const InspectorScene& scene) {
+    ProbePanel& panel = view.probes;
+    fs::path owner = view.selected;
+    owner.replace_extension().replace_extension(SCENE_SUFFIX);
+    const std::string name = utf8(owner.filename());
+    ImGui::TextWrapped("Scene: %s", name.c_str());
+    ImGui::SetItemTooltip("%s", utf8(owner).c_str());
+    ImGui::SeparatorText("Probe settings");
+    Editor* editor = view.work.docs.scene.toml == owner ? scene.editor : nullptr;
+    const fs::path pack = editor != nullptr ? pack_file(scene.frames->built().pack) : fs::path{};
+    auto& docs = view.work.docs.probes;
+    if (editor == nullptr || !docs.contains(name)) {
+        if (editor == nullptr) {
+            panel.toggle = false;
+        }
+        const ProbeRead* read = read_settings(panel, view.selected, pack, folder);
+        if (read == nullptr) {
+            return std::nullopt;
+        }
+        if (!read->settings) {
+            draw_failure(read->why);
+            panel.shown = read->why;
+            return std::nullopt;
+        }
+        if (editor == nullptr) {
+            panel.shown = name;
+            probe_rows(panel, nullptr, *read->settings, name);
+            panel.shown += " read-only";
+            hint("Open to edit.");
+            flow(button_width("Open scene"));
+            if (ImGui::Button("Open scene")) {
+                return owner;
+            }
+            return std::nullopt;
+        }
+        docs.emplace(name, *read->settings);
+    }
+    panel.shown = name;
+    panel.editable = true;
+    const auto& settings = docs.at(name);
+    probe_rows(panel, editor, settings, name);
+    probe_view(panel, *editor, scene, settings);
+    probe_status(panel, *editor, settings);
+    return std::nullopt;
+}
+
 } // namespace
 
 std::optional<fs::path>
-draw_asset_inspector(ProjectView& view, const fs::path& folder) {
+draw_asset_inspector(ProjectView& view, const fs::path& folder, const InspectorScene& scene) {
     const project::Asset* asset = asset_at(view, view.selected);
     if (asset == nullptr) {
         return std::nullopt;
@@ -163,6 +338,9 @@ draw_asset_inspector(ProjectView& view, const fs::path& folder) {
             utf8(view.work.docs.project.roots[asset->root].filename()) + "/" + view.texts[index];
         ImGui::TextWrapped("%s", under_root.c_str());
         ImGui::SetItemTooltip("%s", utf8(asset->path).c_str());
+    }
+    if (asset->kind == project::AssetKind::Probes) {
+        return draw_probes(view, folder, scene);
     }
     const std::optional<fs::path> import = project::shown_import(*asset, view.picked_import);
     if (!import) {
