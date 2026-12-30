@@ -15,6 +15,13 @@
 - loupe.wait: {until: [{loupe.drawn: ~, eq: 50}], timeout_s: 30}
   check: [{loupe.eye: ~, near: [[300, 180, 190], 0.001]}]
 - loupe.keep: {KEY: eye}
+- name: Scrub back through the checkpoint saved before choosing tour
+  loupe.input: {ref: //Timeline/Time, value: "0"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 2}], timeout_s: 15}
+  check: [{loupe.eye: ~, eq: "${TOUR}"}, {loupe.eye: ~, ne: "${START}"}, {loupe.scene_selected: ~, eq: lion}]
+- loupe.input: {ref: //Timeline/Time, value: "5"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 50}], timeout_s: 30}
+  check: [{loupe.eye: ~, eq: "${KEY}"}]
 - loupe.hold: {key: W, ticks: 10, fly: Viewport}
   check: [{loupe.eye: ~, ne: "${KEY}"}]
 - loupe.click: //Viewport/Camera

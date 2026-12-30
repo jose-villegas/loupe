@@ -195,7 +195,7 @@ context() {
     return provider->render_context != nullptr ? provider->render_context() : nullptr;
 }
 
-// Restores `checkpoint`. It holds the view it was saved with; the view picked now stays.
+// A checkpoint stores its camera and debug view. Keep the ones the user picked since.
 bool
 restore_keeping_view(render_host_checkpoint_t* checkpoint) {
     render_context_t* drawing = context();
