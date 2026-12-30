@@ -320,14 +320,10 @@ draw_marker(ImDrawList& draw, const PathView& on_frame, const std::vector<Camera
 // A click on the frame, off the handle, near one of `keys`' points picks it; true when one did.
 bool
 click_picks(Editor& editor, const PathView& on_frame, const std::vector<CameraKey>& keys) {
-    const ImVec2 mouse = ImGui::GetIO().MousePos;
-    const FrameRect& frame = on_frame.frame;
-    const bool inside =
-        mouse.x >= frame.min.x && mouse.x < frame.max.x && mouse.y >= frame.min.y && mouse.y < frame.max.y;
-    if (!inside || !pick_click(editor) || (editor.handle != Handle::Look && ImGuizmo::IsOver())) {
+    if (!pick_click(editor, on_frame.frame) || (editor.handle != Handle::Look && ImGuizmo::IsOver())) {
         return false;
     }
-    const std::optional<KeyPick> near = nearest_point(on_frame, keys, editor.selected, mouse);
+    const std::optional<KeyPick> near = nearest_point(on_frame, keys, editor.selected, ImGui::GetIO().MousePos);
     if (near) {
         editor.path.key = near;
     }

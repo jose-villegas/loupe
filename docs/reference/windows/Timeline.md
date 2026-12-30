@@ -11,7 +11,8 @@ longest director, even when the active camera stands still.
 Selecting a camera path sets the ruler's length. With no path selected,
 the ruler follows the path of the camera in the Viewport when it has one.
 
-A long seek replays one frame per window tick. The Viewport shows progress.
+A long seek replays frames for about 10 ms of each window tick, at least
+one frame, so the window stays responsive. The Viewport shows progress.
 Click **Cancel** to stop on the current frame.
 
 ![The Timeline at 2 s, the clip track picked](../../shots/timeline.png)

@@ -199,7 +199,7 @@ class Frames {
     // cannot restore. A seek re-draws frames, so do not mix it with -o or --video.
     // Observing, the shown frame is first drawn again without the observer.
     bool seek(int index);
-    // One replay frame toward `index` per window tick. Done when index() == index + 1.
+    // One replay frame toward `index`. Done when index() == index + 1.
     bool seek_tick(int index);
     // The first frame seek() reaches: FIRST_SEEKABLE for a scene, 0 for a stream.
     int first_seekable() const;

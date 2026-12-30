@@ -615,14 +615,20 @@ draw_toolbox(Editor& editor) {
 }
 
 bool
-pick_click(const Editor& editor) {
-    if (ImGui::GetIO().KeyAlt || ImGui::IsMouseDown(ImGuiMouseButton_Right) || !ImGui::IsWindowHovered()) {
+pick_click(const Editor& editor, const FrameRect& frame) {
+    const ImGuiIO& io = ImGui::GetIO();
+    const auto inside = [&frame](ImVec2 at) {
+        return at.x >= frame.min.x && at.x < frame.max.x && at.y >= frame.min.y && at.y < frame.max.y;
+    };
+    if (!inside(io.MousePos) || io.KeyAlt || ImGui::IsMouseDown(ImGuiMouseButton_Right) || !ImGui::IsWindowHovered()) {
         return false;
     }
     if (editor.handle != Handle::Look) {
         return ImGui::IsMouseClicked(ImGuiMouseButton_Left);
     }
-    return ImGui::IsMouseReleased(ImGuiMouseButton_Left) && !ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left);
+    // Look picks on the release, of a press that began on the picture too.
+    return ImGui::IsMouseReleased(ImGuiMouseButton_Left) && inside(io.MouseClickedPos[ImGuiMouseButton_Left])
+           && !ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left);
 }
 
 void
@@ -658,10 +664,8 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame) {
     ImGuizmo::ViewManipulate(cube_view.data(), CUBE_DISTANCE,
                              ImVec2(max.x - CUBE_PX - CUBE_INSET_PX, min.y + CUBE_INSET_PX), ImVec2(CUBE_PX, CUBE_PX),
                              HIDDEN);
-    const ImVec2 mouse = ImGui::GetIO().MousePos;
-    const bool inside = mouse.x >= min.x && mouse.x < max.x && mouse.y >= min.y && mouse.y < max.y;
-    if (inside && pick_click(editor) && !over_handles && !editor.handles_held && !ImGuizmo::IsViewManipulateHovered()) {
-        pick(editor, frames, mat4f_mul(projection, view), frame, mouse);
+    if (pick_click(editor, frame) && !over_handles && !editor.handles_held && !ImGuizmo::IsViewManipulateHovered()) {
+        pick(editor, frames, mat4f_mul(projection, view), frame, ImGui::GetIO().MousePos);
     }
     // ImGuizmo clips to the frame alone (its rect, which also places its projection): a frame scrolled past the
     // window's edge would put its handles over the panels beside it, so what they drew keeps to the window too.

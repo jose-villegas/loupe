@@ -31,7 +31,7 @@ main(int argc, char** argv) {
     }
     ok &= loupe::test::same_each(TEST, *frames, TARGETS, straight, "straight");
 
-    // Interrupt a long seek, then replay from the first checkpoint one frame per tick.
+    // Interrupt a long seek, then replay from the first checkpoint one frame at a time.
     ok &= frames->seek(1);
     ok &= frames->seek_tick(STRAIGHT_TO) && frames->index() == 3;
     for (const int target : {1, EVERY - 1}) {

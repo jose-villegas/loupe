@@ -7,11 +7,6 @@
 - loupe.absent: //Viewport/Cameras
 - loupe.wait: {until: [{loupe.playhead_ms: ~, near: [32, 0.01]}], timeout_s: 5}
   check: [{loupe.key_marks_ms: ~, near: [[0, 2000, 4000], 0.01]}]
-- loupe.input: {ref: //Timeline/Time, value: "3.5"}
-  check: [{loupe.drawn: ~, lt: 219}, {loupe.frame_current: ~, eq: true}]
-- loupe.keep: {DURING: drawn}
-- loupe.wait: 3
-  check: [{loupe.drawn: ~, gt: "${DURING}"}, {loupe.drawn: ~, lt: 219}]
 - loupe.input: {ref: //Timeline/Time, value: "0.16"}
 - loupe.wait: {until: [{loupe.drawn: ~, eq: 10}], timeout_s: 10}
 - loupe.wait: 3
@@ -60,3 +55,14 @@
 - loupe.wait: {until: [{loupe.drawn: ~, eq: 41}], timeout_s: 10}
 - loupe.input: {ref: //Timeline/Time, value: "2"}
 - loupe.wait: {until: [{loupe.drawn: ~, eq: 20}], timeout_s: 10}
+- name: A long seek yields to the window, several frames a tick, and a newer one replaces it
+  loupe.open: props.scene.toml --dt 1 --frames 4000
+- loupe.input: {ref: //Timeline/Time, value: "3.9"}
+  check: [{loupe.drawn: ~, lt: 3900}, {loupe.frame_current: ~, eq: true}]
+- loupe.keep: {DURING: drawn}
+- loupe.wait: 3
+  check: [{loupe.drawn: ~, gt: "${DURING}"}, {loupe.drawn: ~, lt: 3900}]
+- loupe.input: {ref: //Timeline/Time, value: "0.16"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 160}], timeout_s: 10}
+- loupe.wait: 3
+  check: [{loupe.drawn: ~, eq: 160}, {loupe.playhead_ms: ~, near: [160, 0.01]}]

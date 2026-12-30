@@ -150,7 +150,7 @@ void draw_outliner(Editor& editor, OutlinerMenu& menu);
 void draw_inspector(Editor& editor);
 const char* tool_name(Handle handle);
 void draw_toolbox(Editor& editor);
-bool pick_click(const Editor& editor);
+bool pick_click(const Editor& editor, const FrameRect& frame);
 // The handles on the selected object over the frame drawn at `min`..`max`,
 // and the view cube in its corner; a finished drag pushes one Place edit.
 void draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame);

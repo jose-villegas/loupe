@@ -880,7 +880,10 @@ draw_camera_row(Editor& editor, const Frames& frames, const CameraRow& row, floa
     const float mid = strip.GetCenter().y;
     ImGui::GetWindowDrawList()->AddLine({axis.x0, mid}, {end, mid}, CURVE_COLOUR);
     const auto& key = editor.path.key;
-    const auto picked = key && key->camera == row.camera ? std::optional(key->index) : std::nullopt;
+    std::optional<size_t> picked;
+    if (key && key->camera == row.camera) {
+        picked = key->index;
+    }
     draw_keys(*keys, axis, strip, picked, drawn);
 }
 

@@ -102,6 +102,8 @@ constexpr float OUTLINER_SHARE = 0.22F;
 constexpr float INSPECTOR_SHARE = 0.26F;
 // At 1280 × 800 and 150%, leave the 368 px image at full size below the tools.
 constexpr float BOTTOM_SHARE = 0.365F;
+// How long a tick may replay a seek's frames.
+constexpr std::chrono::milliseconds SEEK_SPAN(10);
 // The outliner's line for a recording, which draws no scene file.
 constexpr const char RECORDING_NO_EDITOR[] = "a recording has no scene file to edit";
 // The Console's share of the viewport's height, when it opens under it.
@@ -381,7 +383,10 @@ struct Asked {
 };
 
 struct TimePanels {
+    std::filesystem::path scene; // whose panels these are: opened again, it keeps them
     bool timeline = false, curves = false, opening = false;
+    void leave(const std::filesystem::path& next);
+    void open(const std::filesystem::path& file, bool stream);
     void draw(Shown* shown, const window::WindowMenu& menu);
     void draw_curves(Shown* shown, window::Editor* editor, bool focus);
 };
@@ -396,6 +401,20 @@ draw_playback(Shown* shown, window::Editor* editor) {
     ImGui::BeginDisabled(shown->observer.on);
     window::draw_timeline(editor, *shown->frames, shown->timeline);
     ImGui::EndDisabled();
+}
+
+void
+TimePanels::leave(const std::filesystem::path& next) {
+    if (scene != next) {
+        *this = {};
+    }
+}
+
+void
+TimePanels::open(const std::filesystem::path& file, bool stream) {
+    if (scene != file) {
+        *this = {.scene = file, .timeline = !stream, .curves = !stream, .opening = !stream};
+    }
 }
 
 // Let a click, a menu or a field being typed in finish before a new tab takes focus.
@@ -496,9 +515,14 @@ observe_scene(const Shown& shown, Observed& seen) {
     }
 }
 
+// Replays frames toward `target` for SEEK_SPAN, at least one, so the window stays live however long the seek.
 void
 seek_tick(Frames& frames, window::Timeline& timeline, int target, bool* ok) {
-    const bool drew = frames.seek_tick(target);
+    const auto end = std::chrono::steady_clock::now() + SEEK_SPAN;
+    bool drew = false;
+    do {
+        drew = frames.seek_tick(target);
+    } while (drew && frames.index() - 1 != target && std::chrono::steady_clock::now() < end);
     *ok &= drew;
     if (!drew || frames.index() - 1 == target) {
         timeline.seek_to.reset();
@@ -1917,6 +1941,7 @@ Window::follow_rename(const project::Renamed& renamed) {
     }
     project_->work.edits.moved(renamed);
     reselect_.scene = project::moved(reselect_.scene, renamed);
+    time_panels_.scene = project::moved(time_panels_.scene, renamed);
     if (reopen_) {
         reopen_->options.scene = project::moved(reopen_->options.scene, renamed);
     }
@@ -1971,7 +1996,7 @@ Window::open_empty(const Options& options) {
         return false;
     }
     empty_ = EmptyScene{.options = options, .objects = std::move(outline->objects), .selected = {}};
-    time_panels_ = {.timeline = true, .curves = true, .opening = true};
+    time_panels_.open(options.scene, false);
     refusal_ = {};
     reopen_.reset();
     landed_ = true;
@@ -2121,6 +2146,7 @@ Window::follow_empty() {
     std::error_code error;
     if (!std::filesystem::exists(options.scene, error)) {
         close();
+        time_panels_ = {};
         return;
     }
     std::string why;
@@ -3130,7 +3156,6 @@ Window::view_asked() {
 
 void
 Window::close() {
-    time_panels_ = {};
     if (source_) {
         log::info(std::format("closed {}", utf8(source_->file.filename())));
         source_.reset();
@@ -3190,6 +3215,7 @@ Window::close_project() {
     stop_opening();
     reopen_.reset();
     reselect_ = {};
+    time_panels_ = {};
     outliner_ = {};
     autana_.close();
     demos_.opened.reset();
@@ -3418,6 +3444,7 @@ Window::open_scene(const Options& options) {
     const auto asked_at = std::chrono::steady_clock::now();
     const bool rebuilding = options.scene == open_scene_file();
     close();
+    time_panels_.leave(options.scene);
     if (reselect_.scene != options.scene) {
         reselect_ = {};
     }
@@ -3705,8 +3732,7 @@ Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, cons
     }
     shown_.emplace(gpu_, std::move(frames), asked_at);
     shown_->camera = camera;
-    const bool scene = !shown_->frames->stream_state();
-    time_panels_ = {.timeline = scene, .curves = scene, .opening = scene};
+    time_panels_.open(options.scene, shown_->frames->stream_state().has_value());
     ++scene_opens_;
     shown_->source = options;
     if (!read) {

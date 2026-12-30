@@ -43,7 +43,7 @@ void draw_refusal(const Refusal& refusal);
 
 struct Timeline {
     bool playing = false;
-    // The target stays set while one replay frame is drawn each tick.
+    // The target stays set while frames are replayed, some each tick.
     std::optional<int> seek_to;
     std::optional<double> seeking_since;
     int from = 0;
