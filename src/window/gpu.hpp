@@ -70,6 +70,8 @@ class Gpu {
     // Where files are held over the window, about to be dropped; none when none are.
     std::optional<Place> held_over() const;
     void set_title(const std::string& title);
+    // Brings the window back from the taskbar, where begin_frame() waits.
+    void restore();
     SDL_Window* sdl_window() const;
 
   private:

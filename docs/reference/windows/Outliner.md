@@ -33,7 +33,8 @@ digit. One that another object has is refused, and the panel says why.
 Each of these is written to the scene's file at once, after any moves not saved
 yet, and the scene opens again. Undo takes it back, one change at a time; moves
 saved this way are one change of their own. While a camera path or a timeline has
-changes not saved, Undo of one of these waits until you save them. A file edited in another program
+changes not saved, Undo of one of these waits until you save them, and during
+a save until it is done; the panel says so. A file edited in another program
 since is left as it is, and the panel says so.
 
 The selection is the window's one selection: an object picked here or in the

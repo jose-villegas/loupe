@@ -1,0 +1,30 @@
+# A director's edit refused, then a second director's that plays: the first
+# one's "Not played" is still said when the Timeline shows it again. A refused
+# edit fails the run, so run.cmake looks for DONE, kept once every step passed.
+- loupe.open: ${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+- loupe.click: //Timeline/prop.position
+- loupe.input: {ref: //Timeline/Time, value: "1.5"}
+- loupe.click: //Curves
+- loupe.input: {ref: //Curves/Key, value: "1"}
+- name: The first director's edit refused
+  loupe.copy_file: {from: "${RULES}/refuse.txt", to: "${HELD}/rule.txt"}
+- loupe.input: {ref: "//Curves/Value/$$1", value: "5"}
+- loupe.wait: {until: [{loupe.not_played: ~, match: "held_save: refused"}], timeout_s: 60}
+- loupe.copy_file: {from: "${RULES}/allow.txt", to: "${HELD}/rule.txt"}
+- name: The second one's plays
+  loupe.click: //Timeline
+- loupe.click: //Timeline/Director
+- loupe.click: //##Combo_00/second
+  check: [{loupe.not_played: ~, eq: ""}]
+- loupe.click: //Timeline/prop.scale
+- loupe.click: //Curves
+- loupe.input: {ref: "//Curves/Value/$$0", value: "2"}
+  check: [{loupe.track_error: ~, ge: 0.9}]
+- loupe.wait: {until: [{loupe.track_error: ~, le: "${TOLERANCE}"}], timeout_s: 60}
+- name: The first one's is still said
+  loupe.click: //Timeline
+- loupe.click: //Timeline/Director
+- loupe.click: //##Combo_00/camera
+  check: [{loupe.not_played: ~, match: "held_save: refused"}]
+- loupe.keep: {DONE: not_played}

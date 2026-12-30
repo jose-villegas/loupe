@@ -57,7 +57,7 @@ sequenceDiagram
     Note over S: a newer edit or a Save ends it, and it starts again
     S->>F: set_tracks: the director plays it
     Note over F: set again after every checkpoint restore
-    E->>S: set-tracks, on Save: the keys file
+    E->>S: set-tracks, on Save, in the background: the keys file
 ```
 
 A name track, whose keys are names rather than numbers, shows on its row and

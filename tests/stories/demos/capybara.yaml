@@ -23,7 +23,7 @@
 - loupe.input: {ref: "//Curves/Value/$$1", value: "25"}
   check: [{loupe.unsaved: ~, eq: true}]
 - loupe.key: ctrl+s
-  check: [{loupe.unsaved: ~, eq: false}]
+- loupe.wait: {until: [{loupe.unsaved: ~, eq: false}], timeout_s: 60}
 - loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
 - loupe.double_click: //Project/$$0/demo/capybara_sponza/sponza.scene.toml
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}

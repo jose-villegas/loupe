@@ -45,6 +45,9 @@ struct Observed {
     // The scenes this window has opened, and whether the open one's editor holds unsaved changes.
     int scene_opens = 0;
     bool unsaved = false;
+    // Whether its save is under way or waits, what the last one came to, and what the Outliner says was not done.
+    bool scene_saving = false;
+    std::string save_status, outliner_why;
     // Whether a scene's pack is building for it to open, and the ticks the window has drawn.
     bool opening = false;
     int ticks = 0;
@@ -110,6 +113,7 @@ struct Observed {
     bool director_playing = false;
     std::vector<double> key_v, curve_v;
     std::optional<double> track_error;
+    std::string not_played; // why the engine refused the shown director's edited tracks; empty when it did not
     // The times the Timeline's ruler reads where it drew its playhead and the
     // selected track's key diamonds, in milliseconds; none, and empty, before it drew them.
     std::optional<double> playhead_ms;

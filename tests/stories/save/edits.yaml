@@ -1,0 +1,21 @@
+# The prop moved to x = 1 and saved, and moved to 2 while that save is held: the
+# window ticks on, the save writes 1, 2 stays unsaved, and the next save writes
+# it. Moved to 4 during that one and undone, it is saved. run.cmake reads what
+# each save wrote.
+- loupe.include: open.yaml
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+- loupe.key: ctrl+s
+  check: [{loupe.scene_saving: ~, eq: true}]
+- loupe.keep: {TICKS: ticks}
+- name: Moved on during the save
+  loupe.input: {ref: "//Inspector/position/$$0", value: "2"}
+  check: [{loupe.scene_saving: ~, eq: true}, {loupe.ticks: ~, ne: "${TICKS}"}]
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+  check: [{loupe.unsaved: ~, eq: true}, {loupe.save_status: ~, eq: "Saved timeline.scene.toml"}]
+- name: The next save writes it, a move undone meanwhile
+  loupe.key: ctrl+s
+- loupe.input: {ref: "//Inspector/position/$$0", value: "4"}
+- loupe.key: ctrl+z
+  check: [{loupe.scene_saving: ~, eq: true}]
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.scene_opens: ~, eq: 1}]

@@ -20,7 +20,7 @@
 - loupe.screenshot: edited.png
 - name: Saved
   loupe.key: ctrl+s
-  check: [{loupe.unsaved: ~, eq: false}]
+- loupe.wait: {until: [{loupe.unsaved: ~, eq: false}], timeout_s: 60}
 - name: The project closed and opened again
   loupe.click: //Frame debugger/Scenes
 - loupe.wait: {until: [{loupe.project_file: ~, eq: ""}], timeout_s: 60}

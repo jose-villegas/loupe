@@ -83,9 +83,9 @@ struct BuiltTracks {
 // The Timeline's state: the shown director and the selected track
 // (Track::name()) and key, the time field, the edit under way, the tracks
 // last tried for each director, played or refused (a pack's own at open), the
-// timeline whose tracks are being built, the last refusal of trck or set_tracks,
-// shown until an edit plays, the seconds both panels show (the whole timeline
-// until zoomed), and what this frame drew.
+// timeline whose tracks are being built, each director's last refusal of trck
+// or set_tracks, until an edit of its plays, the seconds both panels show (the
+// whole timeline until zoomed), and what this frame drew.
 struct TimelineEdit {
     std::string director, track;
     int key = 0;
@@ -95,7 +95,7 @@ struct TimelineEdit {
     std::map<std::string, std::vector<editor::Track>> sent;
     editor::Timeline asked;
     BackgroundJob<BuiltTracks> building; // `asked`'s, by scene_edit.py trck
-    std::string error;
+    std::map<std::string, std::string> refused;
     float lo_s = 0.0F, hi_s = 0.0F;
     TimelineDrawn drawn;
 };
@@ -110,9 +110,9 @@ void open_timelines(Editor& editor, std::map<std::string, editor::Timeline> time
 bool key_here(Editor& editor, std::string* why);
 // Gives the engine each director's tracks that changed since they were
 // last tried, no edit being under way: scene_edit.py trck in the background,
-// one director at a time, then Frames::set_tracks on the tick it lands. A
+// one director at a time and none during a save, then Frames::set_tracks on the tick it lands. A
 // build of tracks changed since is dropped, and the newest are built. False
-// when one was refused (TimelineEdit::error says why).
+// when one was refused (TimelineEdit::refused says why).
 bool sync_timelines(Editor& editor, Frames& frames, const std::filesystem::path& folder);
 
 // Takes the shown director's clock as the panels' time while it plays; once a

@@ -1,0 +1,12 @@
+# A project closed during a save that is refused (stories/save/held_save), so
+# the scene's file stays as it is: the dialog says why and asks.
+- name: The capybara scene
+  loupe.open: ../../../third_party/autana/launcher/demo/capybara/capybara.scene.toml
+- loupe.click: //Outliner/capybara
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+- loupe.key: ctrl+s
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+- loupe.screenshot: saving.png
+- loupe.click: "//Saving/Close without saving"

@@ -1,0 +1,31 @@
+# An object duplicated after one move saved and one not: that is saved first, then the
+# scene opens with both. During the next save an undo of the move goes on, one
+# of the duplicate says that it waits, and is taken once the save is done.
+- loupe.include: open.yaml
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+- loupe.key: ctrl+s
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1.5"}
+- loupe.right_click: //Outliner/prop
+- loupe.click: //$FOCUSED/Duplicate
+  check: [{loupe.scene_saving: ~, eq: true}, {loupe.scene_opens: ~, eq: 1}, {loupe.outliner_why: ~, eq: ""}]
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}, {loupe.screen: ~, eq: scene}], timeout_s: 300}
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.refusal: ~, eq: ""}]
+- name: Moved, saved, and undone during the save
+  loupe.click: //Outliner/prop
+- loupe.input: {ref: "//Inspector/position/$$0", value: "2"}
+- loupe.key: ctrl+s
+- loupe.key: ctrl+z
+  check: [{loupe.scene_saving: ~, eq: true}, {loupe.outliner_why: ~, eq: ""}]
+- loupe.key: ctrl+z
+  check: [{loupe.outliner_why: ~, match: "is being saved"}, {loupe.scene_opens: ~, eq: 2}]
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+- loupe.wait: 2
+  check: [{loupe.outliner_why: ~, eq: ""}, {loupe.unsaved: ~, eq: true}]
+- loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}, {loupe.screen: ~, eq: scene}], timeout_s: 300}
+  check: [{loupe.refusal: ~, eq: ""}]
+- name: Both saves are one step, back to the file as it was
+  loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 4}, {loupe.screen: ~, eq: scene}], timeout_s: 300}
+  check: [{loupe.refusal: ~, eq: ""}, {loupe.unsaved: ~, eq: false}]

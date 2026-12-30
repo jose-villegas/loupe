@@ -1,0 +1,41 @@
+# A save that fails names the file and why and keeps the move, and the save
+# asked for meanwhile does not run. Closing the project during another waits,
+# says why it failed, and Keep open keeps the scene; then Close without saving
+# closes it, the file as it was.
+- loupe.include: open.yaml
+- loupe.copy_file: {from: "${RULES}/refuse.txt", to: "${HELD}/rule.txt"}
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+- loupe.key: ctrl+s
+- loupe.input: {ref: "//Inspector/position/$$0", value: "2"}
+- loupe.key: ctrl+s
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+  check:
+  - {loupe.unsaved: ~, eq: true}
+  - {loupe.save_status: ~, match: "^Not saved: timeline.scene.toml: (.|\n)*held_save: refused"}
+- name: The project closed during a save that fails
+  loupe.key: ctrl+s
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+  check: [{loupe.screen: ~, eq: scene}]
+- loupe.screenshot: refused.png
+- name: Kept open
+  loupe.click: //Saving/Keep open
+- loupe.wait: 5
+  check: [{loupe.screen: ~, eq: scene}, {loupe.unsaved: ~, eq: true}]
+- name: A scene dropped on the window while the dialog asks
+  loupe.key: ctrl+s
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+- loupe.drop_files: {files: ["${SCENE}"], to: //Outliner/prop}
+- loupe.wait: 5
+  check: [{loupe.scene_opens: ~, eq: 1}, {loupe.unsaved: ~, eq: true}]
+- loupe.click: //Saving/Keep open
+- name: Closed without saving
+  loupe.key: ctrl+s
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+- loupe.click: //Saving/Close without saving
+- loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 10}
