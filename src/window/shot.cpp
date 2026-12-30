@@ -11,8 +11,12 @@
 #include <utility>
 #include <vector>
 
+#include "commits.inc"
 #include "imgui.h"
 #include "nlohmann/json.hpp"
+#include "packages/packages.hpp"
+#include "update/sha256.hpp"
+#include "version.hpp"
 #include "window/flow.hpp"
 #include "window/mesh_view.hpp"
 
@@ -102,7 +106,26 @@ release(void* data) {
     const std::unique_ptr<Bytes> owned(static_cast<Bytes*>(data));
 }
 
-std::string
+nlohmann::json
+known(const std::string& value) {
+    return value.empty() || value == "unknown" ? nlohmann::json(nullptr) : nlohmann::json(value);
+}
+
+nlohmann::json
+versions(const ShotVersions& pack) {
+    const BuildId id = build_id({});
+    nlohmann::json autana = {{"commit", known(id.autana_commit)}, {"dirty", LOUPE_AUTANA_DIRTY}};
+    if (!pack.checkout.empty()) {
+        const nlohmann::json checkout = {{"commit", known(pack.checkout)}, {"dirty", pack.dirty}};
+        autana = checkout;
+        autana["tools"] = checkout;
+    }
+    return {{"loupe", {{"commit", known(id.commit)}, {"channel", channel_name(id.built_for)}}},
+            {"autana", autana},
+            {"pack", {{"source", pack.built ? "built" : "apak"}, {"sha256", known(pack.hash)}}}};
+}
+
+nlohmann::json
 description(const Frames& frames, const ScenePicture* scene, const Frames::Raster& raster, const ViewCamera& camera) {
     const ScenePack& pack = frames.built().pack;
     const int index = scene ? scene->frame : frames.index() - 1;
@@ -126,7 +149,7 @@ description(const Frames& frames, const ScenePicture* scene, const Frames::Raste
     } else {
         context["debug_view"] = frames.view();
     }
-    return context.dump(-1, ' ', true);
+    return context;
 }
 
 Bytes
@@ -169,7 +192,9 @@ copy_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
     if (!surface) {
         return SDL_GetError();
     }
-    Bytes png = encode(surface.get(), pose, description(frames, scene, raster, camera));
+    auto context = description(frames, scene, raster, camera);
+    context["versions"] = versions(last.versions);
+    Bytes png = encode(surface.get(), pose, context.dump(-1, ' ', true));
     if (png.empty()) {
         return "Cannot encode PNG";
     }
@@ -179,11 +204,27 @@ copy_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
     if (!SDL_SetClipboardData(provide, release, std::make_unique<Bytes>(std::move(png)).release(), types, 1)) {
         return SDL_GetError();
     }
-    last.pose = pose;
+    last.pose = pose + "# " + context["versions"].dump() + "\n";
     return "PNG copied";
 }
 
 } // namespace
+
+ShotVersions
+shot_versions(const Frames::BuiltPack& pack, bool built, const std::filesystem::path& checkout,
+              const std::stop_token& stop) {
+    constexpr size_t DIGITS = 16;
+    ShotVersions result;
+    result.hash = update::sha256_file(pack_file(pack.pack), stop).substr(0, DIGITS);
+    result.built = built;
+    if (pack.renderer && !packages::is_bundled(checkout)) {
+        // Frames::build prepares the renderer and runs the tools from the same checkout.
+        const auto& version = renderer_version(pack.renderer);
+        result.checkout = version.substr(0, version.find(' '));
+        result.dirty = version.ends_with(" (changes)");
+    }
+    return result;
+}
 
 void
 draw_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {

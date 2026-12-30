@@ -9,8 +9,6 @@
 
 namespace loupe {
 
-namespace {
-
 const char*
 channel_name(Channel channel) {
     switch (channel) {
@@ -20,6 +18,8 @@ channel_name(Channel channel) {
     }
     return "local build";
 }
+
+namespace {
 
 // An installed copy: the installer's uninstaller beside loupe.
 bool
