@@ -14,14 +14,12 @@ capybara's move handles, the Inspector and the Frame debugger](docs/shots/editor
 - **Watch a real board:** see its frames live and record them.
 - **Render without a window:** make pictures and videos from the command line.
 
-| | |
-|---|---|
-| ![Sponza's tour selected: its curve and keys over the frame](docs/shots/path-keys.png) | ![Key 3's eye moved: the curve bends to it](docs/shots/key-moved.png) |
-| A camera's path: its curve, its keys and the scrub bar | A key's eye moved: the curve bends to it |
-| ![Through the tour at 18 s, the path as packed](docs/shots/tour-before.png) | ![Through the tour at 18 s, key 3 moved](docs/shots/tour-after.png) |
-| Through the tour at 18 s, on the path the pack was built with | The same frame, the camera flying the edited path |
-| ![The baked meadow selected: the Inspector shows it locked](docs/shots/editor-baked.png) | ![Free view flown back: the whole tour in sight](docs/shots/free-view.png) |
-| A baked renderer, locked where its lighting was traced | Free view, flown back so the whole tour is in sight |
+| | | |
+|---|---|---|
+| ![Sponza's tour selected: its curve and keys over the frame](docs/shots/path-keys.png) | ![Key 3's eye moved: the curve bends to it](docs/shots/key-moved.png) | ![The whole tour in sight](docs/shots/free-view.png) |
+| A camera's path: its curve and its keys | A key's eye moved: the curve bends to it | The whole tour seen from outside |
+| ![Through the tour at 18 s, the path as packed](docs/shots/tour-before.png) | ![Through the tour at 18 s, key 3 moved](docs/shots/tour-after.png) | ![The baked meadow selected: the Inspector shows it locked](docs/shots/editor-baked.png) |
+| Through the tour at 18 s, on the path the pack was built with | The same frame, the camera flying the edited path | A baked renderer, locked where its lighting was traced |
 
 ## Quick start
 
