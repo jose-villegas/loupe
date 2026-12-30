@@ -28,7 +28,7 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Also remove this line from loupe.project.toml | with either answer, takes the `autana` line out of the project's file |
 | Open demo project | under a refusal for a scene's own files, such as one from another version of autana: asks for a folder and opens this Loupe's demos there ([Demo project](Demo-Project.md)) |
 | Open a fresh copy | the same in a demo project, and where one was edited or could not be refreshed: puts this Loupe's demos beside it |
-| Cancel | while a scene's pack builds and its files are read, or a source is read, alone or for Compare: ends it, and nothing opens |
+| Cancel | while a scene's pack builds and its files are read, or a source is read, alone or for Compare: ends it, and nothing opens; while a [demo's source is fetched](../../editor/Compare-with-Source.md): ends that, until Compare or Scene asks for it |
 | Up | over a source mesh: the axis of the file that points up, kept for that file |
 | Locate textures... | over a source mesh, while images are missing: picks the folder they are in, and reads the file again |
 

@@ -206,15 +206,8 @@ stage(const Copy& copy, const Files& files, const Offer& offer, Follow follow, c
     std::error_code error;
     fs::remove(files.part, error);
     tell(report, status_of(State::Downloading, offer));
-    if (!fetch(offer.url, DOWNLOAD_TYPE, files.part, &why)) {
-        fs::remove(files.part, error);
-        return std::format("{}\nDownloading {}", why, offer.url);
-    }
-    const std::string digest = sha256_file(files.part);
-    if (digest != offer.sha256) {
-        fs::remove(files.part, error);
-        return std::format("The download is not the file GitHub offers: deleted\n{} has SHA-256 {}, not GitHub's {}",
-                           offer.name, digest, offer.sha256);
+    if (!download(offer, fetch, files.part, &why)) {
+        return why;
     }
     clear_stage(files);
     fs::create_directories(files.staged, error);
@@ -556,7 +549,7 @@ curl_failure(const std::string& url, int code, const std::vector<std::string>& s
     const std::string last = said.empty() ? "curl gave no reason" : said.back();
     if (std::ranges::find(NO_ANSWER, code) != NO_ANSWER.end()) {
         const std::string host = url.substr(std::min(url.find("//"), url.size() - 2) + 2);
-        return std::format("Nothing answers at {}\nCheck that this computer is online.\n{}",
+        return std::format("Nothing answers at {}: is this computer online?\n{}",
                            host.substr(0, host.find_first_of(":/")), last);
     }
     return code == NOT_WRITTEN ? "The download could not be written\nThe disk may be full.\n" + last : last;
@@ -565,8 +558,9 @@ curl_failure(const std::string& url, int code, const std::vector<std::string>& s
 } // namespace
 
 Fetch
-curl(const fs::path& log, const std::stop_token& stop) {
-    return [log, stop](const std::string& url, const std::string& accept, const fs::path& out, std::string* why) {
+curl(const fs::path& log, const std::stop_token& stop, int stalled_s) {
+    return [log, stop, stalled_s](const std::string& url, const std::string& accept, const fs::path& out,
+                                  std::string* why) {
         const fs::path program = system_program("curl");
         if (program.empty()) {
             *why = "Not found: curl";
@@ -575,8 +569,8 @@ curl(const fs::path& log, const std::stop_token& stop) {
         std::error_code error;
         fs::create_directories(out.parent_path(), error);
         int code = 0;
-        if (run_logged({utf8(program), "-fsSL", "--retry", "2", "--max-time", "600", "-H", "Accept: " + accept, "-o",
-                        utf8(out), url},
+        if (run_logged({utf8(program), "-fsSL", "--retry", "2", "--connect-timeout", "30", "--speed-limit", "1000",
+                        "--speed-time", std::to_string(stalled_s), "-H", "Accept: " + accept, "-o", utf8(out), url},
                        log, stop, &code)) {
             return true;
         }
@@ -591,6 +585,50 @@ curl(const fs::path& log, const std::stop_token& stop) {
 
 namespace {
 
+// Where GitHub answers for the release tagged `tag`, the latest one for an empty tag.
+std::string
+release_address(const std::string& tag) {
+    return std::format("{}/releases/{}", API, tag.empty() ? "latest" : "tags/" + tag);
+}
+
+} // namespace
+
+std::optional<Offer>
+ask_release(const std::string& tag, std::string_view suffix, const Fetch& fetch, const fs::path& answer,
+            std::string* why) {
+    const std::string address = release_address(tag);
+    if (!fetch(address, JSON_TYPE, answer, why)) {
+        *why = std::format("{}\nAsking {}", *why, address);
+        return std::nullopt;
+    }
+    const nlohmann::json release = read_json(answer);
+    if (release.is_discarded()) {
+        *why = std::format("{} answered no JSON", address);
+        return std::nullopt;
+    }
+    return parse_offer(release, suffix, why);
+}
+
+bool
+download(const Offer& offer, const Fetch& fetch, const fs::path& out, std::string* why) {
+    std::error_code error;
+    if (!fetch(offer.url, DOWNLOAD_TYPE, out, why)) {
+        fs::remove(out, error);
+        *why = std::format("{}\nDownloading {}", *why, offer.url);
+        return false;
+    }
+    const std::string digest = sha256_file(out);
+    if (digest != offer.sha256) {
+        fs::remove(out, error);
+        *why = std::format("The download is not the file GitHub offers: deleted\n{} has SHA-256 {}, not GitHub's {}",
+                           offer.name, digest, offer.sha256);
+        return false;
+    }
+    return true;
+}
+
+namespace {
+
 // check()'s steps; what it did, as one line, and Ready or UpToDate told to `report`.
 std::string
 check_steps(const Copy& copy, Follow follow, const Fetch& fetch, const Report& report) {
@@ -599,16 +637,8 @@ check_steps(const Copy& copy, Follow follow, const Fetch& fetch, const Report& r
     }
     const Files files = files_of(copy);
     const std::string tag = follow == Follow::Releases ? std::string() : LOUPE_MAIN_TAG;
-    const std::string release_url = std::format("{}/releases/{}", API, tag.empty() ? "latest" : "tags/" + tag);
     std::string why;
-    if (!fetch(release_url, JSON_TYPE, files.release, &why)) {
-        return std::format("{}\nAsking {}", why, release_url);
-    }
-    const nlohmann::json release = read_json(files.release);
-    if (release.is_discarded()) {
-        return std::format("{} answered no JSON", release_url);
-    }
-    std::optional<Offer> offer = parse_offer(release, asset_suffix(copy), &why);
+    std::optional<Offer> offer = ask_release(tag, asset_suffix(copy), fetch, files.release, &why);
     if (!offer) {
         return why;
     }
@@ -623,7 +653,7 @@ check_steps(const Copy& copy, Follow follow, const Fetch& fetch, const Report& r
     if (!is_newer(*offer, copy.id, follow)) {
         clear_stage(files);
         tell(report, status_of(State::UpToDate, *offer));
-        return std::format("up to date: {} offers {}", release_url, describe(*offer));
+        return std::format("up to date: {} offers {}", release_address(tag), describe(*offer));
     }
     return stage(copy, files, *offer, follow, fetch, report);
 }

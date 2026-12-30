@@ -59,6 +59,7 @@ constexpr int OBSERVE_LAG_TICKS = 2;
 constexpr const char CLIPBOARD[] = "loupe.clipboard";
 // About on the copy whose settings folder it names, as a main build would show it.
 constexpr const char UPDATE_COPY[] = "loupe.update_copy";
+constexpr const char DEMO_SOURCES[] = "loupe.demo_sources";
 constexpr const char SEND[] = "loupe.send";
 constexpr const char PICK[] = "loupe.pick";
 constexpr const char KEEP[] = "loupe.keep";
@@ -502,6 +503,8 @@ Runner::before_tick() {
             }
         } else if (const update::Copy* copy = std::get_if<update::Copy>(&*pending_)) {
             ask.update_copy = *copy;
+        } else if (const auto* fetch = std::get_if<Script::DemoFetch>(&*pending_)) {
+            ask.demo_fetch = *fetch;
         } else if (const Line* line = std::get_if<Line>(&*pending_)) {
             ask.send = line->text;
         } else {
@@ -530,7 +533,7 @@ Runner::after_tick(const Ask& asked, Outcome outcome) {
         follow_open(outcome);
         return;
     }
-    if (asked.update_copy) {
+    if (asked.update_copy || asked.demo_fetch) {
         pending_why_.clear();
         pending_.reset();
         return;
@@ -595,6 +598,7 @@ Runner::run_step(ImGuiTestContext* ctx, const std::string& key, const nlohmann::
         Step{.key = UPDATE_COPY, .run = &Runner::update_copy},
         Step{.key = WAIT, .run = &Runner::wait},
         Step{.key = AUTANA, .run = &Runner::autana},
+        Step{.key = DEMO_SOURCES, .run = &Runner::demo_sources},
         Step{.key = SEND, .run = &Runner::send},
         Step{.key = PICK, .run = &Runner::pick},
         Step{.key = CLIPBOARD, .run = &Runner::clipboard},
@@ -811,6 +815,20 @@ Runner::update_copy(ImGuiTestContext* ctx, const nlohmann::json& value, std::str
         config = recipe_.path.parent_path() / config;
     }
     *why = request(ctx, update::Copy{.id = STORY_BUILD, .exe = {}, .config = config});
+    return why->empty();
+}
+
+bool
+Runner::demo_sources(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const std::string from = member(value, "from");
+    const std::optional<double> share = value.contains("share") ? number_of(value["share"]) : 1.0;
+    const std::optional<double> waited_s = value.contains("waited_s") ? number_of(value["waited_s"]) : std::nullopt;
+    if (from.empty() || !share || (value.contains("waited_s") && !waited_s)) {
+        *why = "loupe.demo_sources needs {from: DIR}, and may have share: S and waited_s: T";
+        return false;
+    }
+    served_.serve(recipe_.path.parent_path() / from_utf8(from), static_cast<float>(*share));
+    *why = request(ctx, DemoFetch{.fetch = served_.fetch(), .waited_s = waited_s});
     return why->empty();
 }
 

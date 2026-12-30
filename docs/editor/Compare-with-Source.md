@@ -20,6 +20,22 @@ The [Console](../reference/windows/Console.md) says how it was placed, such as
 `placed by 1227 shared names, size x62.5`. A file that shares too few names, or
 whose objects do not line up, is refused: Loupe does not guess.
 
+The source of a demo scene is large, so Loupe does not carry it: it fetches it
+in the background when the scene opens, once (Bistro 32 MB, Sponza 80 MB). A bar
+beside **Compare** shows how far it is, and its **Cancel** ends it. The scene can
+be used meanwhile.
+
+![Bistro open while its source is fetched: a bar at 40% with Cancel](../shots/compare-fetching.png)
+
+| | |
+|---|---|
+| **Compare with source** before it is there | shows the bar, then the source by itself |
+| Offline, or a download that failed | the scene works as ever; Compare says why there is no source, and tries again each time you ask |
+| Later scenes and Loupe updates | use the one kept; it is fetched again only when the demo's source changes |
+
+It is kept beside Loupe's [packages](../reference/windows/Packages.md), not in
+your demo project, whose files stay as they are.
+
 The source starts under a single preview light. Turn on **Path trace** to
 compare lighting as well.
 

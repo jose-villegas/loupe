@@ -15,7 +15,9 @@
 
 #include <ufbx.h>
 
+#include "packages/packages.hpp"
 #include "paths.hpp"
+#include "project/demo_source.hpp"
 #include "project/demos.hpp"
 #include "source/mesh_builder.hpp"
 #include "tools.hpp"
@@ -44,17 +46,9 @@ format_of(const fs::path& file) {
     return found == FORMATS.end() ? nullptr : found;
 }
 
-// Whether `file` is what Git LFS leaves in place of a file it has not fetched.
-bool
-lfs_pointer(const fs::path& file) {
-    constexpr std::string_view POINTER = "version https://git-lfs.github.com/spec/";
-    std::string head(POINTER.size(), '\0');
-    std::ifstream(file, std::ios::binary).read(head.data(), static_cast<std::streamsize>(head.size()));
-    return head == POINTER;
-}
-
-// A bundled demo is a copy without Git. Its source may already be in the
-// checkout this build uses. Keep the pointer intact for demo refreshes.
+// The file the pointer `file` of a demo's copy stands for: in the source kept
+// once fetched (project/demo_source.hpp), or in the checkout this build uses.
+// The pointer stays, for demo refreshes.
 fs::path
 demo_source(const fs::path& file, std::string* why, const std::stop_token& stop) {
     const fs::path folder = project::demos_around(file);
@@ -63,11 +57,13 @@ demo_source(const fs::path& file, std::string* why, const std::stop_token& stop)
                            utf8(file.filename()));
         return {};
     }
+    if (const auto kept = project::demo_source_of(file); kept && packages::is_done(kept->folder)) {
+        return kept->file;
+    }
     const fs::path checkout = autana_dir();
     const fs::path relative = fs::absolute(file).lexically_normal().lexically_relative(folder);
-    *why = std::format(
-        "{}: this demo contains only a Git LFS pointer. Open the source in a checkout with the art fetched.",
-        utf8(file.filename()));
+    *why = std::format("{}: the demo's source is not downloaded; its scene fetches it when it opens",
+                       utf8(file.filename()));
     if (checkout.empty() || !relative.generic_string().starts_with("launcher/demo/")) {
         return {};
     }
@@ -360,7 +356,7 @@ read_source(const fs::path& file, std::string* why, const std::stop_token& stop)
     std::string reason;
     std::optional<SourceMesh> mesh;
     try {
-        const fs::path source = lfs_pointer(file) ? demo_source(file, why, stop) : file;
+        const fs::path source = project::lfs_pointer(file) ? demo_source(file, why, stop) : file;
         if (source.empty()) {
             return std::nullopt;
         }

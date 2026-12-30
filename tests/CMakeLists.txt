@@ -393,6 +393,16 @@ add_executable(demos_test demos_test.cpp)
 target_link_libraries(demos_test PRIVATE loupe_core)
 add_test(NAME demos COMMAND demos_test "${CMAKE_CURRENT_BINARY_DIR}/demos")
 
+# A demo's source fetched, checked and compared with, from a folder standing in for GitHub.
+add_executable(demo_source_test demo_source_test.cpp)
+target_link_libraries(demo_source_test PRIVATE loupe_core loupe_window)
+add_test(NAME demo_source COMMAND demo_source_test "${CMAKE_CURRENT_BINARY_DIR}/demo_source")
+# A fetch that hangs fails here rather than holding the run.
+set_tests_properties(demo_source PROPERTIES TIMEOUT 120)
+# What makes and publishes those archives (tools/ci/demo_sources.py), named as the test above asks for them.
+add_test(NAME demo_archives COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/demo_sources_test.py"
+                                    "${AUTANA_DIR}" $<TARGET_FILE:demo_source_test>)
+
 add_executable(import_test import_test.cpp)
 target_link_libraries(import_test PRIVATE loupe_core)
 add_test(NAME import_settings COMMAND import_test "${CMAKE_CURRENT_BINARY_DIR}/import")
@@ -474,7 +484,7 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
                      "-DSAME_IMAGE=$<TARGET_FILE:same_image>" "-DRECIPES=${CMAKE_CURRENT_SOURCE_DIR}/stories/doc_shots"
                      "-DDOCS=${PROJECT_SOURCE_DIR}/docs/shots" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/doc_shots" -DCHECK=ON
-                     "-DSOURCE=${PROJECT_SOURCE_DIR}" "-DAUTANA=${AUTANA_DIR}"
+                     "-DSOURCE=${PROJECT_SOURCE_DIR}" "-DAUTANA=${AUTANA_DIR}" "-DPYTHON=${Python3_EXECUTABLE}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/doc_shots.cmake")
     on_packs(doc_shots_current)
     set_tests_properties(doc_shots_current PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
@@ -581,6 +591,9 @@ set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION
 add_executable(update_test update_test.cpp)
 target_link_libraries(update_test PRIVATE loupe_core)
 add_test(NAME update COMMAND update_test "${CMAKE_CURRENT_SOURCE_DIR}/update" "${CMAKE_CURRENT_BINARY_DIR}/update")
+add_test(NAME stalled_download COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/stalled_download_test.py"
+                                       $<TARGET_FILE:update_test> "${CMAKE_CURRENT_BINARY_DIR}/stalled_download")
+set_tests_properties(stalled_download PROPERTIES TIMEOUT 200)
 # The main build's tag is the one build.yml publishes.
 file(READ "${PROJECT_SOURCE_DIR}/.github/workflows/build.yml" build_yml)
 string(FIND "${build_yml}" "publish_main.sh ${LOUPE_MAIN_TAG} " published)

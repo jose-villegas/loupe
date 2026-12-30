@@ -15,6 +15,8 @@
 namespace loupe {
 
 std::string utf8(const std::filesystem::path& path);
+// The same with forward slashes on every system, as a list of files spells it.
+std::string slashed(const std::filesystem::path& path);
 // `text` with each control character written as \\xNN, so a name cannot start a line of its own.
 std::string shown(std::string_view text);
 std::string shown(const std::filesystem::path& path);

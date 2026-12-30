@@ -28,15 +28,9 @@ the window goes on, and **Cancel** ends it.
 Loupe keeps the axis and the folder for each file. To see a source beside the
 scene made from it, [compare the two](Compare-with-Source.md).
 
-The bundled demo project contains Git LFS pointers for Bistro and Sponza.
-A local build also looks in its pinned autana checkout. It reads a mesh
-there only when its SHA-256 matches the pointer, and loads textures beside
-that mesh. This leaves the demo copy unchanged. To fetch both meshes and
-their textures from the Loupe repository root:
-
-```bash
-git -C third_party/autana lfs pull -I "launcher/demo/bistro/source/**,launcher/demo/sponza/source/**" -X ""
-```
+The meshes of the demo project's Bistro and Sponza, `bistro.obj` and
+`sponza.obj`, open once Loupe has fetched them, which it does by itself when
+[their scene opens](Compare-with-Source.md).
 
 | Not read | Instead |
 |---|---|

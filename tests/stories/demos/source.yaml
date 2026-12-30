@@ -1,0 +1,52 @@
+# The scene serve.py adds to the demo project ${PROJECT}, its source from ${SERVED}: it
+# opens while that is on its way, the bar beside Compare says how far it is, and
+# its Cancel ends it. Offline, Compare says what is missing. Asked for early, it
+# waits with the bar, and opens by itself.
+- loupe.demo_sources: {from: "${SERVED}", share: "0.4"}
+- loupe.open: ["${PROJECT}"]
+  check: [{loupe.demos: ~, eq: edited}]
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: The scene opens at once, its source on its way
+  loupe.double_click: //Project/$$0/demo/attic/attic.scene.toml
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+- loupe.wait: {until: [{loupe.source_fetch: ~, match: "Fetching Attic's source  (39|40)%"}], timeout_s: 60}
+  check: [{loupe.compare: ~, eq: ""}, {loupe.compare_why: ~, eq: ""}, {loupe.refusal: ~, eq: ""}]
+- loupe.screenshot: fetching.png
+- name: Cancel ends it
+  loupe.click: //Viewport/fetching/Cancel
+- loupe.wait: {until: [{loupe.source_fetch: ~, eq: ""}], timeout_s: 60}
+- name: Offline, Compare says so and the scene stays
+  loupe.demo_sources: {from: "${SERVED}/nothing"}
+- loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Compare with source
+- loupe.wait: {until: [{loupe.compare_why: ~, match: "Attic's source did not download: nothing answers"}], timeout_s: 60}
+  check: [{loupe.compare: ~, eq: ""}, {loupe.screen: ~, eq: scene}]
+- loupe.screenshot: offline.png
+- name: Asked again, it is fetched
+  loupe.demo_sources: {from: "${SERVED}", share: "0.4"}
+- loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Compare with source
+- loupe.wait: {until: [{loupe.source_fetch: ~, match: "(39|40)%"}], timeout_s: 60}
+  check: [{loupe.compare_why: ~, eq: ""}]
+- name: Its Cancel ends that wait too
+  loupe.click: //Viewport/reading/Cancel
+- loupe.wait: {until: [{loupe.source_fetch: ~, eq: ""}], timeout_s: 60}
+  check: [{loupe.compare: ~, eq: ""}]
+- name: The project opened again starts its fetch again
+  loupe.click: //Frame debugger/Scenes
+- loupe.wait: {until: [{loupe.project_file: ~, eq: ""}], timeout_s: 60}
+- loupe.open: ["${PROJECT}"]
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.double_click: //Project/$$0/demo/attic/attic.scene.toml
+- loupe.wait: {until: [{loupe.source_fetch: ~, match: "(39|40)%"}], timeout_s: 300}
+- name: Compare asked for early waits for it
+  loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Compare with source
+- loupe.wait: 30
+  check: [{loupe.source_fetch: ~, match: "(39|40)%"}, {loupe.compare: ~, eq: ""}]
+- loupe.screenshot: waiting.png
+- name: And opens by itself
+  loupe.demo_sources: {from: "${SERVED}"}
+- loupe.wait: {until: [{loupe.compare: ~, eq: prop.obj}], timeout_s: 60}
+  check: [{loupe.compare_why: ~, eq: ""}, {loupe.source_fetch: ~, eq: ""}]
+- loupe.screenshot: compared.png

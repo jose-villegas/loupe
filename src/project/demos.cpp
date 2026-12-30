@@ -31,12 +31,6 @@ constexpr size_t SHA_DIGITS = 64;
 constexpr const char NOT_COPIED[] = "Not copied";
 constexpr const char NOT_REFRESHED[] = "Not refreshed";
 
-std::string
-slashed(const fs::path& path) {
-    const std::u8string text = path.generic_u8string();
-    return {text.begin(), text.end()};
-}
-
 // Every file under `folder`, by its path under it, a link to a folder as one; none when it cannot be read whole.
 std::optional<std::vector<std::string>>
 files_in(const fs::path& folder) {

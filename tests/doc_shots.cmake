@@ -35,6 +35,9 @@ foreach(name IN ITEMS autana-next autana-lighting)
 endforeach()
 file(WRITE "${OUT}/street/assets/README" "a folder of assets\n")
 file(WRITE "${OUT}/street/loupe.project.toml" "name = 'Street'\nroots = ['assets']\nautana = '../autana-lighting'\n")
+# demo_project.yaml's download of a source, which stops part way.
+execute_process(COMMAND "${PYTHON}" "${RECIPES}/../demos/serve.py" named "${AUTANA}" "${OUT}/sources"
+                COMMAND_ERROR_IS_FATAL ANY)
 file(GLOB recipes "${RECIPES}/*.yaml")
 foreach(recipe IN LISTS recipes)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${recipe}" -o "${OUT}/shots" --scale ${SCALE}

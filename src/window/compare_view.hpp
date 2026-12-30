@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "engine/frames.hpp"
+#include "project/demo_source.hpp"
 #include "project/lighting.hpp"
 #include "source/align.hpp"
 #include "window/background_job.hpp"
@@ -20,6 +21,7 @@
 #include "window/observed.hpp"
 #include "window/panels.hpp"
 #include "window/progressive.hpp"
+#include "window/source_fetch.hpp"
 
 namespace loupe::window {
 
@@ -28,8 +30,9 @@ namespace loupe::window {
 struct ReferenceAsk {
     std::filesystem::path scene;
     std::filesystem::path other;
-    std::filesystem::path config; // where the folders a source's images are in are kept
-    bool unpack = false;          // the GPU has no block formats
+    std::filesystem::path config;          // where the folders a source's images are in are kept
+    bool unpack = false;                   // the GPU has no block formats
+    project::DemoSources* demos = nullptr; // what fetches a demo's sources first; none reads what is there
 };
 
 // A scene object's share of the reference: the objects it draws, and what
@@ -51,7 +54,8 @@ struct ReferenceRead : SourceRead {
     std::optional<source::Alignment> alignment; // none for the scene's own sources, placed exactly
 };
 
-// Off the window's thread. Another version is laid over the source whose
+// Off the window's thread. A demo's source that is not kept yet is waited for,
+// or fetched. Another version is laid over the source whose
 // objects it shares the most names with, and refused when it lines up with none.
 ReferenceRead read_reference(const ReferenceAsk& ask, const std::stop_token& stop);
 
@@ -81,11 +85,13 @@ std::optional<CompareView> open_compare(Gpu& gpu, ReferenceRead read, std::strin
 void draw_reference(CompareView& view, const Frames& frames, int width, int height);
 
 // What the Compare menu asked this tick.
-enum class CompareAsk : uint8_t { None, Sources, Other, Stop };
-// A running read's bar, `label` in it, beside the last item where it fits. Its Cancel asks the read to end: true then.
-bool draw_reading(BackgroundJob<ReferenceRead>& job, std::string_view label);
-// The Viewport bar's Compare button and its menu, or `reading`'s bar while a reference is read.
-CompareAsk draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading);
+enum class CompareAsk : uint8_t { None, Sources, Other, Stop, StopFetch };
+// A running read's bar, `label` in it, or the fetch it waits for, beside the
+// last item where it fits. Its Cancel asks the read to end: true then.
+bool draw_reading(BackgroundJob<ReferenceRead>& job, std::string_view label, const SourceProgress& fetching);
+// The Viewport bar's Compare button and its menu, a background fetch's bar
+// beside it, or `reading`'s bar while a reference is read.
+CompareAsk draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading, const SourceProgress& fetching);
 // The frame and the reference side by side, as large as each other; where the
 // frame went. `observed`: the frame is seen from outside its camera, which the reference does not follow.
 FrameRect draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed,
