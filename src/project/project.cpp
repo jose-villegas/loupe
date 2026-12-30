@@ -39,7 +39,7 @@ constexpr std::array SUFFIXES = {
     Suffix{.suffix = ".import.toml", .kind = AssetKind::Import},
     Suffix{.suffix = ".textures.toml", .kind = AssetKind::Texture},
     Suffix{.suffix = ANIM_SUFFIX, .kind = AssetKind::Animation},
-    Suffix{.suffix = ".keys.toml", .kind = AssetKind::Animation},
+    Suffix{.suffix = ".keys.toml", .kind = AssetKind::Keys},
     Suffix{.suffix = ".probes.toml", .kind = AssetKind::Probes},
     Suffix{.suffix = ".blend", .kind = AssetKind::Source},
     Suffix{.suffix = ".png", .kind = AssetKind::Texture},
@@ -201,7 +201,7 @@ constexpr std::array LINKS = {
     Link{.naming = AssetKind::Scene, .named = AssetKind::Import, .names = &scene_meshes, .links = &Asset::used_by},
     Link{
         .naming = AssetKind::Scene, .named = AssetKind::Animation, .names = &scene_timelines, .links = &Asset::used_by},
-    Link{.naming = AssetKind::Animation, .named = AssetKind::Animation, .names = &anim_keys, .links = &Asset::used_by},
+    Link{.naming = AssetKind::Animation, .named = AssetKind::Keys, .names = &anim_keys, .links = &Asset::used_by},
 };
 
 // Each asset of kind `kind`, by its path as told_apart, to its place in `assets`:
@@ -308,6 +308,7 @@ kind_name(AssetKind kind) {
         case AssetKind::Source: return "source";
         case AssetKind::Texture: return "texture";
         case AssetKind::Animation: return "animation";
+        case AssetKind::Keys: return "keys";
         case AssetKind::Probes: return "probes";
         case AssetKind::Pack: return "pack";
         case AssetKind::Recording: return "recording";

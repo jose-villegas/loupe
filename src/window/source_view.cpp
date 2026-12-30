@@ -14,6 +14,7 @@
 #include "imgui_internal.h"
 #include "window/flow.hpp"
 #include "window/observer.hpp"
+#include "window/theme.hpp"
 
 namespace loupe::window {
 
@@ -286,7 +287,7 @@ draw_source_outliner(SourceView& shown) {
             const auto object = static_cast<size_t>(i);
             ImGui::PushID(i); // two objects may share a name
             // manual: data, the file's objects
-            if (ImGui::Selectable(shown.mesh().objects[object].name.c_str(), shown.selected == object)) {
+            if (selectable_row(shown.mesh().objects[object].name.c_str(), shown.selected == object)) {
                 select(shown, object);
             }
             ImGui::PopID();

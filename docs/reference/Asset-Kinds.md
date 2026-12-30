@@ -11,7 +11,8 @@ there holds its keys.
 | import | `.import.toml` | `file-input` | the Inspector shows its [settings](Import-Settings.md) and the scenes that use it | [Mesh import](../../third_party/autana/docs/render/offline/Mesh-Import.md) |
 | source | `.fbx`, `.obj`, `.glb`, `.gltf`, `.blend` | `box` | double-click [opens it](../editor/Open-a-Source.md), all but a `.blend`; the Inspector shows the settings of the import that names it | [Mesh import](../../third_party/autana/docs/render/offline/Mesh-Import.md) |
 | texture | `.textures.toml`, `.png`, `.jpg` | `image` | listed | [Image entries](../../third_party/autana/docs/assets/Image-Entries.md) |
-| animation | `.anim.toml`, `.keys.toml` | `spline` | listed; a camera's `.keys.toml` is edited from the scene ([Camera paths](../editor/Camera-Paths.md)) | [Animation tracks](../../third_party/autana/docs/render/animation/Animation-Tracks.md) |
+| animation | `.anim.toml` | `spline` | listed in lilac | [Animation tracks](../../third_party/autana/docs/render/animation/Animation-Tracks.md) |
+| keys | `.keys.toml` | `spline` | listed in gold; edit a camera's keys from the scene ([Camera paths](../editor/Camera-Paths.md)) | [Animation tracks](../../third_party/autana/docs/render/animation/Animation-Tracks.md) |
 | probes | `.probes.toml` | `lightbulb` | listed | [SH probes](../../third_party/autana/docs/render/offline/SH-Probes.md) |
 | pack | `.apak` | `package` | double-click opens it, without the editor | [Building packs](../../third_party/autana/docs/assets/Building-Packs.md) |
 | recording | `.framerec` | `circle-dot` | listed | [Frame record format](../../third_party/autana/docs/tools/Frame-Record-Format.md) |

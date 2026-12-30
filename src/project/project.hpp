@@ -26,7 +26,8 @@ enum class AssetKind : uint8_t {
     Import,    // .import.toml
     Source,    // .fbx .obj .glb .gltf .blend: a mesh as its author saved it
     Texture,   // .png .jpg .textures.toml
-    Animation, // .anim.toml .keys.toml
+    Animation, // .anim.toml
+    Keys,      // .keys.toml
     Probes,    // .probes.toml
     Pack,      // .apak
     Recording, // .framerec
