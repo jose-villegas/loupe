@@ -88,16 +88,6 @@ name_made(ProjectMenu& menu, const fs::path& made) {
 }
 
 void
-make_scene(ProjectMenu& menu, const fs::path& folder) {
-    menu.why.clear();
-    const std::string name = project::free_name(folder, NEW_SCENE, SCENE_SUFFIX);
-    menu.done.made_scene = project::create_scene(folder, name, &menu.why);
-    if (menu.done.made_scene) {
-        name_made(menu, *menu.done.made_scene);
-    }
-}
-
-void
 make_folder(ProjectMenu& menu, const fs::path& folder) {
     menu.why.clear();
     if (const auto made = project::make_folder(folder, project::free_name(folder, NEW_FOLDER, ""), &menu.why)) {
@@ -129,7 +119,7 @@ folder_items(ProjectMenu& menu, const fs::path& folder, bool root, const std::ve
              const OpenScene& open) {
     const std::string held = held_by_open(FileTask::NewScene, folder, open);
     if (ImGui::MenuItem("New Scene", nullptr, false, held.empty())) {
-        make_scene(menu, folder);
+        menu.new_scene = folder;
     }
     say_held(held);
     if (ImGui::MenuItem("New Folder")) {
@@ -162,6 +152,18 @@ give_name(ProjectMenu& menu, const OpenScene& open) {
 
 } // namespace
 
+std::optional<fs::path>
+make_scene(ProjectMenu& menu, const fs::path& folder) {
+    menu.why.clear();
+    const std::string name = project::free_name(folder, NEW_SCENE, SCENE_SUFFIX);
+    const auto made = project::create_scene(folder, name, &menu.why);
+    if (made) {
+        menu.reveal = true;
+        rename_file(menu, *made, {}, {});
+    }
+    return made;
+}
+
 std::string
 unsaved_refused(const fs::path& open) {
     return std::format("{} has changes not saved: save or undo them first", utf8(open.filename()));
@@ -175,7 +177,7 @@ saving_refused(const fs::path& open) {
 std::string
 held_by_open(FileTask task, const fs::path& target, const OpenScene& open) {
     if (task == FileTask::NewScene) {
-        return open.busy;
+        return open.refreshing ? open.busy : "";
     }
     // Through a link too: what it stands in is moved, not what it leads to.
     const fs::path itself = project::resolved(target.parent_path()) / target.filename();

@@ -45,6 +45,7 @@ struct Observed {
     // The scenes this window has opened, and whether the open one's editor holds unsaved changes.
     int scene_opens = 0;
     bool unsaved = false;
+    bool quit = false;
     // Whether its save is under way or waits, what the last one came to, and what the Outliner says was not done.
     bool scene_saving = false;
     std::string save_status, outliner_why;

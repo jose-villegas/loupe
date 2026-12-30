@@ -27,18 +27,23 @@ set(calls_queue "begin set${SET}1,[^\n]*\nend set${SET}1,[^\n]*\nbegin set${SET}
 set(calls_refused "begin set${SET}1,[^\n]*\nrefuse[^\n]*\nbegin set${SET}2,[^\n]*\nrefuse[^\n]*\nbegin set${SET}2,[^\n]*\nrefuse[^\n]*\nbegin set${SET}2,[^\n]*\nrefuse[^\n]*\n")
 set(calls_closing "begin set${SET}1,[^\n]*\nend set[^\n]*\n(bake[^\n]*\n)?begin set${SET}2,[^\n]*\nend set[^\n]*\n(bake[^\n]*\n)?")
 set(calls_leaves "${calls_closing}")
+set(calls_during "${calls_closing}")
+set(calls_quit_save "begin set${SET}1,[^\n]*\nend set[^\n]*\n(bake[^\n]*\n)?")
+set(calls_switch_save "${calls_quit_save}")
 set(calls_steps "begin set${SET}1,[^\n]*\nend set[^\n]*\n(bake[^\n]*\n)?begin set${SET}1.5,[^\n]*\nend set[^\n]*\n(bake[^\n]*\n)?begin set${SET}2,[^\n]*\nend set[^\n]*\n(bake[^\n]*\n)?")
 set(calls_builds "begin trck[^\n]*\nbegin set-tracks[^\n]*\nend set-tracks[^\n]*\n(bake[^\n]*\n)?begin trck[^\n]*\n(bake[^\n]*\n)?end trck[^\n]*\n(bake[^\n]*\n)?")
 set(calls_directors "begin trck[^\n]*\nrefuse trck[^\n]*\nbegin trck[^\n]*\nend trck[^\n]*\n")
 
 set(failed "")
-foreach(recipe IN ITEMS edits queue refused closing leaves steps builds directors)
+foreach(recipe IN ITEMS quit_save quit_discard quit_cancel switch_save switch_discard switch_cancel project_cancel clean during
+                        edits queue refused closing leaves steps builds directors)
     set(copy "${OUT}/${recipe}")
     file(COPY "${FIXTURE}/" DESTINATION "${copy}")
     file(READ "${copy}/timeline.scene.toml" scene)
     string(REGEX REPLACE "mesh = \"(\\.[^\"]+)\"" "mesh = \"${FIXTURE}/\\1\"" scene "${scene}")
     string(APPEND scene "\n[[objects]]\nname = \"second\"\n[objects.director]\ntimeline = \"grow\"\nbind = { prop = \"prop\" }\n")
     file(WRITE "${copy}/timeline.scene.toml" "${scene}")
+    file(WRITE "${copy}/other.scene.toml" "[[objects]]\nname = \"camera\"\n[objects.camera]\n")
     file(READ "${copy}/path.anim.toml" clip)
     string(REPLACE "path" "grow" clip "${clip}")
     file(WRITE "${copy}/grow.anim.toml" "${clip}")
@@ -48,6 +53,7 @@ foreach(recipe IN ITEMS edits queue refused closing leaves steps builds director
     execute_process(
         COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${recipe}.yaml" -o "${OUT}/${recipe}-run"
                 --set "SCENE=${copy}/timeline.scene.toml" --set "TOLERANCE=${TOLERANCE}"
+                --set "OTHER=${copy}/other.scene.toml"
                 --set "HELD=${OUT}/${recipe}-held" --set "RULES=${OUT}/rules"
         RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
     file(WRITE "${OUT}/${recipe}.log" "${out}")
@@ -69,7 +75,13 @@ foreach(recipe IN ITEMS edits queue refused closing leaves steps builds director
     elseif(NOT calls MATCHES "^${calls_${recipe}}$")
         message("${recipe}: FAILED: its calls are not those wanted:\n${calls}")
         list(APPEND failed "${recipe}")
-    elseif((recipe STREQUAL "steps" AND NOT left STREQUAL scene) OR (recipe STREQUAL "leaves" AND NOT named EQUAL 2))
+    elseif(EXISTS "${OUT}/${recipe}-held/Another")
+        message("${recipe}: FAILED: Cancel created the project")
+        list(APPEND failed "${recipe}")
+    elseif((recipe MATCHES "^(steps|clean|refused|.*_discard|.*_cancel)$" AND NOT left STREQUAL scene)
+           OR (recipe MATCHES "_save$" AND NOT left MATCHES "position = \\[1[.,]")
+           OR (recipe STREQUAL "during" AND NOT left MATCHES "position = \\[2[.,]")
+           OR (recipe STREQUAL "leaves" AND NOT named EQUAL 2))
         message("${recipe}: FAILED: the scene was left as:\n${left}")
         list(APPEND failed "${recipe}")
     else()

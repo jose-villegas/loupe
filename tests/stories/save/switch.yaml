@@ -1,0 +1,3 @@
+- loupe.include: move.yaml
+- loupe.drop_files: {files: ["${OTHER}"], to: //Outliner/prop}
+  check: [{loupe.unsaved: ~, eq: true}, {loupe.opening: ~, eq: false}]

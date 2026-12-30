@@ -9,6 +9,8 @@ Ctrl+Shift+Z and the letters do nothing; Ctrl+S is read whatever has it.
 | Ctrl+Z | a project open | undo |
 | Ctrl+Y, Ctrl+Shift+Z | a project open | redo |
 | Ctrl+S | a `.scene.toml` open | save |
+| Enter | [Saving](windows/Saving.md) asks about changes | save and continue |
+| Escape | [Saving](windows/Saving.md) | cancel the close |
 | Ctrl+Shift+C | anywhere | shows or hides the [Console](windows/Console.md) |
 | Ctrl+Shift+P | anywhere | shows or hides [Packages](windows/Packages.md) |
 | Escape | a project open | clears the selection: the object, the picked key, or the file |

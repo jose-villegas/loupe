@@ -304,7 +304,7 @@ closing_a_scene_keeps_the_projects_edits() {
 }
 
 // The Project panel's menus wait for the open scene: it is not deleted, and
-// while it has changes not saved it is not renamed and no new one takes its place.
+// while it has changes not saved it is not renamed. New Scene can ask first.
 bool
 the_open_scene_holds_the_menus() {
     using loupe::window::FileTask;
@@ -317,8 +317,8 @@ the_open_scene_holds_the_menus() {
     const auto held = [](FileTask task, const char* target, const loupe::window::OpenScene& open) {
         return !loupe::window::held_by_open(task, target, open).empty();
     };
-    bool ok = check(held(FileTask::NewScene, "/p", moved) && !held(FileTask::NewScene, "/p", saved),
-                    "a new scene waits for the open one's changes");
+    bool ok = check(!held(FileTask::NewScene, "/p", moved) && !held(FileTask::NewScene, "/p", saved),
+                    "New Scene is available with changes to save");
     ok &= check(!held(FileTask::Rename, "/p/levels", saved)
                     && !held(FileTask::Rename, "/p/levels/first.scene.toml", saved),
                 "the open scene and its folder are renamed");

@@ -1,0 +1,5 @@
+- loupe.include: open.yaml
+- loupe.drop_files: {files: ["${OTHER}"], to: //Outliner/prop}
+  check: [{loupe.scene_opens: ~, eq: 2}, {loupe.screen: ~, eq: empty}]
+- loupe.close_window: ~
+  check: [{loupe.quit: ~, eq: true}]

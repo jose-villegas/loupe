@@ -127,6 +127,8 @@ autana even when the version numbers match.
 
 ## Refresh
 
+If Refresh closes the scene, Loupe [asks about unsaved changes](Saving.md) first.
+
 ```mermaid
 flowchart LR
     R[Refresh] --> X[the open scene closes,<br/>if it builds from it]

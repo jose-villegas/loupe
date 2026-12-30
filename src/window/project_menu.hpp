@@ -27,13 +27,12 @@ struct OpenScene {
     std::string busy;
     std::vector<std::filesystem::path> edited;
     std::vector<std::filesystem::path> project;
+    bool refreshing = false;
 };
 
-// What the menus did to the disk this tick: whether anything, the scene made,
-// to be opened, and where a file or folder went by a rename.
+// What the menus did to the disk this tick and where a file or folder went by a rename.
 struct FilesChanged {
     bool any = false;
-    std::optional<std::filesystem::path> made_scene;
     std::optional<project::Renamed> renamed;
 };
 
@@ -50,8 +49,12 @@ struct ProjectMenu {
     std::string why;      // why the last task was not done
     bool told = false;    // that is shown under the files
     FilesChanged done;
-    std::optional<std::filesystem::path> import; // the source whose Import was picked this tick
+    std::optional<std::filesystem::path> new_scene; // the folder picked for New Scene
+    std::optional<std::filesystem::path> import;    // the source whose Import was picked this tick
 };
+
+// Makes a scene and starts editing its name.
+std::optional<std::filesystem::path> make_scene(ProjectMenu& menu, const std::filesystem::path& folder);
 
 // The last item's menu, as the row of the folder `folder`, a root of the project or under one.
 void folder_menu(ProjectMenu& menu, const std::filesystem::path& folder, bool root,
@@ -74,9 +77,8 @@ void draw_file_name(ProjectMenu& menu, const OpenScene& open);
 std::string unsaved_refused(const std::filesystem::path& open);
 // Why what would write or close `open`, whose save is under way, is not done.
 std::string saving_refused(const std::filesystem::path& open);
-// Why `task` on `target` waits for `open`; empty when it can be done. A new
-// scene opens in its place and a renamed one opens again, so both wait while
-// it is busy; the open scene and the folders it is in are not deleted, and what
+// Why `task` on `target` waits for `open`; empty when it can be done. A renamed
+// scene opens again, so it waits while busy. The open scene and the folders it is in are not deleted, and what
 // it edits beside it is neither renamed nor deleted, nor is a folder the project's
 // file or a root of it is in.
 std::string held_by_open(FileTask task, const std::filesystem::path& target, const OpenScene& open);

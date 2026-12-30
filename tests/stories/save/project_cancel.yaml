@@ -1,0 +1,13 @@
+# Neither a new project nor a return to the start panel takes the move away.
+- loupe.include: move.yaml
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/New Project..."
+- loupe.input: {ref: "//New project/Location", value: "${HELD}"}
+- loupe.input: {ref: "//New project/Name", value: "Another"}
+- loupe.click: "//New project/Create"
+- loupe.click: //Saving/Cancel
+  check: [{loupe.screen: ~, eq: scene}, {loupe.unsaved: ~, eq: true}]
+- loupe.click: //Frame debugger
+- loupe.click: //Frame debugger/Scenes
+- loupe.click: //Saving/Cancel
+  check: [{loupe.screen: ~, eq: scene}, {loupe.unsaved: ~, eq: true}]

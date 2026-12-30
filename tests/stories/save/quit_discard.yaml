@@ -1,0 +1,5 @@
+- loupe.include: move.yaml
+- loupe.close_window: ~
+  check: [{loupe.quit: ~, eq: false}]
+- loupe.click: "//Saving/Don't save"
+  check: [{loupe.quit: ~, eq: true}]
