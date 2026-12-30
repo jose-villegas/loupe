@@ -129,6 +129,7 @@ apply_theme(float scale) {
     style.WindowRounding = 11;
     style.ChildRounding = 9;
     style.FrameRounding = style.MenuItemRounding = style.SelectableRounding = 7;
+    style.FramePadding.x = style.FrameRounding;
     style.PopupRounding = 10;
     style.ScrollbarRounding = 12;
     style.GrabRounding = style.TabRounding = 8;
@@ -157,6 +158,7 @@ outline() {
 bool
 checkbox(const char* label, bool* value) {
     outline();
+    // manual: data, the caller's label
     const bool changed = ImGui::Checkbox(label, value);
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();
@@ -166,6 +168,7 @@ checkbox(const char* label, bool* value) {
 bool
 radio_button(const char* label, int* value, int choice) {
     outline();
+    // manual: data, the caller's label
     const bool changed = ImGui::RadioButton(label, value, choice);
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();
@@ -221,10 +224,17 @@ end_tree_row(bool selected) {
 
 bool
 selectable_row(const char* label, bool selected, ImVec2 size) {
+    // Selectable extends its fill into half the gap between items.
+    const auto& style = ImGui::GetStyle();
+    const float inset = style.SelectableRounding - style.ItemSpacing.x * 0.5F;
+    const float width = size.x > 0 ? size.x : ImGui::GetContentRegionAvail().x;
+    const float slack = width - ImGui::CalcTextSize(label, nullptr, true).x;
+    ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, {slack > inset ? inset / slack : 0.0F, 0.5F});
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, selected ? SELECTED_ROW_HOVER : ROW_HOVER);
     // manual: data, the object's or track's name
     const bool clicked = ImGui::Selectable(label, selected, ImGuiSelectableFlags_None, size);
     ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
     if (selected) {
         selection_edge();
     }

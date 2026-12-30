@@ -687,6 +687,7 @@ draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
     const bool selected = name == edit.track;
     const float height = ImGui::GetFrameHeight();
     ImGui::SetCursorScreenPos({axis.x0 - names_width(), y});
+    // manual: data, the timeline's tracks
     if (selectable_row(name.c_str(), selected, {names_width() - ImGui::GetStyle().ItemSpacing.x, height})) {
         edit.track = name;
         edit.key = 0;

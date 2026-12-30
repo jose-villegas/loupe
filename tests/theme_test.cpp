@@ -183,6 +183,7 @@ main() {
         original.ScaleAllSizes(scale);
         apply_theme(scale);
         const auto& style = ImGui::GetStyle();
+        check(style.FramePadding.x == style.FrameRounding, "labels start at the corner centre");
         check(style.FramePadding.y == original.FramePadding.y && style.ItemSpacing.y == original.ItemSpacing.y,
               "row height");
         check(style.FrameRounding == std::floor(7 * scale) && style.TabRounding == 8 * scale

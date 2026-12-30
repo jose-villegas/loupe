@@ -286,6 +286,7 @@ draw_source_outliner(SourceView& shown) {
         for (int i = rows.DisplayStart; i < rows.DisplayEnd; i++) {
             const auto object = static_cast<size_t>(i);
             ImGui::PushID(i); // two objects may share a name
+            // manual: data, the file's objects
             if (selectable_row(shown.mesh().objects[object].name.c_str(), shown.selected == object)) {
                 select(shown, object);
             }

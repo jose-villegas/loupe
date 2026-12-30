@@ -110,6 +110,7 @@ constexpr const char RECORDING_NO_EDITOR[] = "a recording has no scene file to e
 // The Console's share of the viewport's height, when it opens under it.
 constexpr float CONSOLE_SHARE = 0.35F;
 
+using window::checkbox;
 using window::Refusal;
 
 // What opening a scene brought: its pack, ready-made or built, or why there is
@@ -706,7 +707,7 @@ draw_textures(Shown& shown, const std::filesystem::path& config) {
     if (shown.editor) {
         window::flow(window::check_width("Textures"));
     }
-    if (!window::checkbox("Textures", &*on)) {
+    if (!checkbox("Textures", &*on)) {
         return;
     }
     std::string why;
