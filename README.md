@@ -1,20 +1,18 @@
 # Loupe
 
-Loupe is a frame debugger and scene editor for the
-[autana](https://github.com/jose-villegas/autana) engine. It runs autana's own
-drawing code on a desktop, so the frame it shows is the frame the device draws.
-It opens a scene in a window with a timeline and a debug-view picker, moves the
-scene's objects and saves them back, or renders it to an image or a video from
-the command line. It also shows a board's frames live, drawn again from the
-render input the board streams, and records them for later. A scene is an asset pack (`.apak`), or a `.scene.toml` Loupe
-builds the pack of first.
+Loupe is the desktop editor for [autana](https://github.com/jose-villegas/autana),
+an engine for ESP32-S3 boards. It runs autana's own drawing code, so what you
+see is what the board draws.
+
+**[Download for Windows or Linux](https://github.com/jose-villegas/loupe/releases)**
 
 ![Loupe editing the capybara scene: the Outliner, the Viewport with the
 capybara's move handles, the Inspector and the Frame debugger](docs/shots/editor.png)
 
-Every picture of the window here is drawn by Loupe itself: a recipe in
-[`tests/stories/doc_shots`](tests/stories/doc_shots) clicks and types its way
-to it on the real window ([Recipes](docs/development/Recipes.md)).
+- **Edit scenes:** move objects, shape camera paths and animations, and save.
+- **Look inside a frame:** wireframe, overdraw, depth and more.
+- **Watch a real board:** see its frames live and record them.
+- **Render without a window:** make pictures and videos from the command line.
 
 | | |
 |---|---|
