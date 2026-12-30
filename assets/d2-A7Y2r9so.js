@@ -1106,9 +1106,6 @@ LoupeLoupeC_window: {
   M_fonts: {
     label: "fonts"
   }
-  M_key_colours: {
-    label: "key_colours"
-  }
   M_observed: {
     label: "observed"
   }
@@ -1117,6 +1114,9 @@ LoupeLoupeC_window: {
   }
   M_flow: {
     label: "flow"
+  }
+  M_theme: {
+    label: "theme"
   }
   M_frame_texture: {
     label: "frame_texture"
@@ -1137,9 +1137,6 @@ LoupeLoupeC_update: {
 LoupeLoupeC_source: {
   label: "source"
 }
-LoupeLoupeC_project: {
-  label: "project"
-}
 LoupeLoupeC_log: {
   label: "log"
 }
@@ -1154,6 +1151,9 @@ LoupeLoupeC_engine: {
 }
 LoupeLoupeC_record: {
   label: "record"
+}
+LoupeLoupeC_project: {
+  label: "project"
 }
 
 LoupeLoupeC_src -> LoupeLoupeC_window.M_run_window
@@ -1192,12 +1192,12 @@ LoupeLoupeC_window.M_mesh_view -> LoupeLoupeC_window.M_gpu
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_icons
 LoupeLoupeC_window.M_imports -> LoupeLoupeC_window.M_project_panel
 LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_imports
-LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_key_colours
 LoupeLoupeC_window.M_shot -> LoupeLoupeC_window.M_mesh_view
 LoupeLoupeC_window.M_view_flight -> LoupeLoupeC_window.M_mesh_view
 LoupeLoupeC_window.M_project_menu -> LoupeLoupeC_window.M_name_field
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_new_project
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_observed
+LoupeLoupeC_window.M_observer -> LoupeLoupeC_window.M_theme
 LoupeLoupeC_window.M_view_flight -> LoupeLoupeC_window.M_observer
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_outliner_menu
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_packages_panel
@@ -1227,6 +1227,7 @@ LoupeLoupeC_window.M_run_window -> LoupeLoupeC_packages
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_update
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_project
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_source
+LoupeLoupeC_window.M_theme -> LoupeLoupeC_project
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_editor
 `;case`c_storyboard_config`:return`direction: down
 
