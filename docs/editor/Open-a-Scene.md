@@ -12,11 +12,11 @@ picked there opens in a [project](Projects.md) around its folder, with the
 scene's own defaults. The Frame debugger's **Scenes** goes back to the panel,
 ending a live board first ([View a board](../board/View-a-Board.md)).
 
-A `.scene.toml`'s pack builds while the window goes on: the Viewport says how
-long it has run, and **Cancel** ends the build. A scene asked for meanwhile
-takes its place. A demo scene nobody edited needs no build: it opens on the
-pack the download ships. Packages' Refresh and Use for this project wait for
-the build to end.
+A `.scene.toml`'s pack builds, and its objects, camera paths and timelines are
+read beside it, while the window goes on: the Viewport says how long that has
+run, and **Cancel** ends it. A scene asked for meanwhile takes its place. A demo
+scene nobody edited needs no build, only the read: it opens on the pack the
+download ships. Packages' Refresh and Use for this project wait for both to end.
 
 ## Files of another autana
 

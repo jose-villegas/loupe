@@ -17,9 +17,6 @@
 
 namespace loupe::editor {
 
-// The scene's objects as scene_edit.py reads them; none with `why` set.
-std::optional<SceneDoc> read_scene(const std::filesystem::path& toml, const std::filesystem::path& folder,
-                                   std::string* why);
 // The moved fields written into `doc.toml`, then every object's `saved` set
 // to its `local`. False with `why` set, the file and `doc` untouched.
 bool save_scene(SceneDoc& doc, const std::filesystem::path& folder, std::string* why);
@@ -39,7 +36,7 @@ Rebuild rebuild(const std::filesystem::path& toml, const std::filesystem::path& 
 // --set NAME.FIELD=X,Y,Z each, each number in the fewest digits that read
 // back as the same float.
 std::vector<std::string> save_args(const SceneDoc& doc);
-// read_scene's parse of scene_edit.py read's JSON; none with `why` set.
+// read_all's parse of scene_edit.py read's JSON; none with `why` set.
 std::optional<SceneDoc> parse_scene(const std::string& json, const std::filesystem::path& toml, std::string* why);
 // The camera path in `keys_toml` as scene_edit.py read-keys reads it, each
 // key's `from` its place in the file; none with `why` set.
@@ -55,15 +52,30 @@ bool save_path(CameraPath& path, const std::filesystem::path& folder, std::strin
 std::vector<std::string> path_args(const CameraPath& path);
 // read_path's parse of read-keys' JSON; none with `why` set.
 std::optional<CameraPath> parse_path(const std::string& json, const std::filesystem::path& keys_toml, std::string* why);
-// Whether `keys_toml` is a track-form keys file (it has a tracks list), which
-// read_timeline reads; a camera-form one is read_path's. False with `why` set
-// when it does not parse.
-bool is_track_form(const std::filesystem::path& keys_toml, std::string* why);
-// The track-form timeline of `source`, a director, as scene_edit.py read-tracks
-// reads its keys file; none with `why` set, as for a camera-form file, which
-// read_path reads.
-std::optional<Timeline> read_timeline(const DirectorSource& source, const std::filesystem::path& folder,
-                                      std::string* why);
+
+// What the editor opens a scene with: its objects, none with `why` set; the
+// path of each camera on a camera-form keys file, and the timeline of each
+// director on a track-form one (it has a tracks list), by name. `unread` says of
+// each keys file that did not read why, empty when all did.
+struct SceneRead {
+    std::optional<SceneDoc> scene;
+    std::string why;
+    std::map<std::string, CameraPath> paths;
+    std::map<std::string, Timeline> timelines;
+    std::string unread;
+};
+
+// A read of the scene `toml` by the autana in `tools`, its log and JSON in `folder`.
+struct SceneAsk {
+    std::filesystem::path toml, tools, folder;
+};
+
+// Reads all of a scene in one start of Python, which is most of what a read
+// costs. A request on `stop` ends it, and it counts as failed.
+SceneRead read_all(const SceneAsk& ask, const std::stop_token& stop = {});
+// read_all's parse of what its Python writes.
+SceneRead parse_all(const std::string& json, const std::filesystem::path& toml);
+
 // `timeline`'s tracks written into its file through scene_edit.py set-tracks
 // when they changed, then `saved` set to them. False with `why` set, the file
 // and `timeline` untouched.
@@ -88,7 +100,7 @@ save_each(std::map<std::string, Doc>& docs, bool (*save)(Doc&, const std::filesy
 // trck), for Frames::set_tracks; none with `why` set.
 std::optional<std::vector<uint8_t>> timeline_trck(const Timeline& timeline, const std::filesystem::path& folder,
                                                   std::string* why);
-// read_timeline's parse of read-tracks' JSON; none with `why` set.
+// read_all's parse of read-tracks' JSON; none with `why` set.
 std::optional<Timeline> parse_timeline(const std::string& json, const DirectorSource& source, std::string* why);
 // rebuild's parse of bake.py list's output: the first column of each
 // tab-separated row; other lines are notes.

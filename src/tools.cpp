@@ -598,6 +598,12 @@ autana_tool(const fs::path& script, const std::vector<std::string>& args, const 
 }
 
 std::optional<std::string>
+autana_tool(const fs::path& tools, const fs::path& script, const std::vector<std::string>& args, const fs::path& log,
+            std::string* why, const std::stop_token& stop) {
+    return run_tool(tools, script, args, log, why, stop);
+}
+
+std::optional<std::string>
 autana_read(const AutanaRead& read, std::string* why, const std::stop_token& stop) {
     std::error_code error;
     fs::create_directories(read.folder, error);

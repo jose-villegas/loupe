@@ -4,17 +4,21 @@
 // as it was. Run as `scene_save_test COPY/capybara.scene.toml`.
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "checks.hpp"
 #include "editor/doc.hpp"
 #include "editor/scene_tool.hpp"
 #include "scratch.hpp"
+#include "tools.hpp"
 
 namespace {
 
@@ -24,6 +28,14 @@ constexpr loupe::test::Checks check{TEST};
 
 using loupe::test::lines;
 using loupe::test::read_file;
+
+std::optional<loupe::editor::SceneDoc>
+read_scene(const char* scene, const std::filesystem::path& folder, std::string* why) {
+    loupe::editor::SceneRead read =
+        loupe::editor::read_all({.toml = scene, .tools = loupe::tool_checkout(), .folder = folder});
+    *why = read.why;
+    return std::move(read.scene);
+}
 
 } // namespace
 
@@ -37,7 +49,7 @@ main(int argc, char** argv) {
     const std::string before = read_file(scene);
     const loupe::Scratch logs("scene_save_test-");
     std::string why;
-    std::optional<loupe::editor::SceneDoc> doc = loupe::editor::read_scene(scene, logs.path(), &why);
+    std::optional<loupe::editor::SceneDoc> doc = read_scene(scene, logs.path(), &why);
     if (!check(doc.has_value(), "the scene reads: " + why) || !doc) {
         return 1;
     }
@@ -67,7 +79,7 @@ main(int argc, char** argv) {
     ok &= check(kept == old_lines
                     && added == std::vector<std::string>{"position = [0.5, 0.0, -0.25]", "scale = [1.5, 1.5, 1.5]"},
                 "the file gains the capybara's two lines and nothing else changes");
-    std::optional<loupe::editor::SceneDoc> again = loupe::editor::read_scene(scene, logs.path(), &why);
+    std::optional<loupe::editor::SceneDoc> again = read_scene(scene, logs.path(), &why);
     ok &= check(again && again->find("capybara")->local == moved, "the read sees the saved placement");
     const std::string saved = read_file(scene);
     docs.scene.find("meadow")->local.position = {1.0F, 0.0F, 0.0F};

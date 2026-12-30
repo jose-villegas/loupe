@@ -5,6 +5,7 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -17,10 +18,10 @@ constexpr float TIME_STEP_S = 1e-3F;
 // Milliseconds in a second: the keys' times are seconds, play's milliseconds.
 constexpr uint32_t MS_PER_S = 1000;
 
-// An id no row has had yet this run.
+// An id no row has had yet this run, on any thread: a scene's files are read off the window's.
 inline uint32_t
 next_key_id() {
-    static uint32_t last = 0;
+    static std::atomic<uint32_t> last = 0;
     return ++last;
 }
 
