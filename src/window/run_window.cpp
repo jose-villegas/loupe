@@ -1710,10 +1710,6 @@ Window::tick(std::optional<window::Picture>* picture) {
     draw_packages();
     end_frame(gpu_, picture);
     follow_closing();
-    if (leaving_ && (!shown_ || !shown_->link || !shown_->link->status().running)) {
-        leaving_.reset();
-        close_project();
-    }
     list_boards();
     view_asked();
     count_frames();
@@ -2576,6 +2572,10 @@ Window::follow_closing() {
     // A change of the Outliner's that waited for the same save is made first.
     if (closing_ && !scene_saving() && !outliner_.held && (!failed || leave_unsaved_)) {
         std::exchange(closing_, nullptr)();
+    }
+    if (leaving_ && (!shown_ || !shown_->link || !shown_->link->status().running)) {
+        leaving_.reset();
+        close_project();
     }
 }
 
