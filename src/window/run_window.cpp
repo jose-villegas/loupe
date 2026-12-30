@@ -1104,6 +1104,7 @@ class Window {
     // Does `then` once the scene is saved or its changes discarded. Cancel drops the request.
     void when_saved(std::function<void()> then);
     void open_file(const Options& asked);
+    window::Closing draw_closing() const;
     void follow_closing(window::Closing pressed);
     // What the menus, the start panel, the panels and the dialogs asked, after the tick.
     void follow(const window::FileMenu& file, const window::Start& start);
@@ -1504,8 +1505,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     }
     window::draw_demo_dialog(demos_);
     window::draw_new_project(new_project_);
-    const window::Closing pressed =
-        window::draw_saving(closing_ && shown_ && shown_->editor ? &*shown_->editor : nullptr);
+    const window::Closing pressed = draw_closing();
     ImGui::End();
     draw_console();
     draw_packages();
@@ -1534,8 +1534,8 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
     }
     follow_demos(start.demos);
     follow_new_project(start.new_project || file.new_project);
-    if (project_ && project_->menu.new_scene) {
-        when_saved([this, folder = *std::exchange(project_->menu.new_scene, std::nullopt)] {
+    if (project_ && !project_->menu.new_scene.empty()) {
+        when_saved([this, folder = std::exchange(project_->menu.new_scene, {})] {
             if (const auto made = window::make_scene(project_->menu, folder)) {
                 window::rescan(*project_);
                 Options options;
@@ -2366,6 +2366,11 @@ Window::when_saved(std::function<void()> then) {
     }
 }
 
+window::Closing
+Window::draw_closing() const {
+    return window::draw_saving(closing_ && shown_ && shown_->editor ? &*shown_->editor : nullptr);
+}
+
 void
 Window::follow_closing(window::Closing pressed) {
     if (!closing_) {
@@ -2822,9 +2827,10 @@ Window::refresh_package(const packages::Copy& copy) {
 void
 Window::move_package(const std::filesystem::path& folder,
                      std::function<bool(const std::filesystem::path&, const std::stop_token&, std::string*)> work) {
-    if (shown_ && shown_->source && same_folder(tool_checkout(), folder)) {
-        when_saved([this, folder, source = *shown_->source, work = std::move(work)] {
-            reopen_ = Reopen{.options = source, .checkout = folder};
+    if (const Options* source = shown_ && shown_->source ? &*shown_->source : nullptr;
+        source != nullptr && same_folder(tool_checkout(), folder)) {
+        when_saved([this, folder, options = *source, work = std::move(work)] {
+            reopen_ = Reopen{.options = options, .checkout = folder};
             close();
             move_package(folder, work);
         });

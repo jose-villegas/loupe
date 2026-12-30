@@ -487,6 +487,24 @@ finish_saves(Editor& editor) {
     }
 }
 
+static Closing
+ask_save(const Editor& editor) {
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * SAVING_WIDTH);
+    if (!editor.save_failed.empty()) {
+        ImGui::TextUnformatted(editor.status.c_str());
+    }
+    ImGui::Text("Save changes to %s?", utf8(editor.work.docs.scene.toml.filename()).c_str());
+    ImGui::PopTextWrapPos();
+    const bool save = ImGui::Button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    ImGui::SameLine();
+    const bool leave = ImGui::Button("Don't save");
+    ImGui::SameLine();
+    if (save) {
+        return Closing::Save;
+    }
+    return leave ? Closing::Leave : Closing::Wait;
+}
+
 Closing
 draw_saving(const Editor* editor) {
     const char* const title = SAVING.title.data();
@@ -502,20 +520,7 @@ draw_saving(const Editor* editor) {
     }
     Closing pressed = Closing::Wait;
     if (asking) {
-        ImGui::PushTextWrapPos(ImGui::GetFontSize() * SAVING_WIDTH);
-        if (!editor->save_failed.empty()) {
-            ImGui::TextUnformatted(editor->status.c_str());
-        }
-        ImGui::Text("Save changes to %s?", utf8(editor->work.docs.scene.toml.filename()).c_str());
-        ImGui::PopTextWrapPos();
-        if (ImGui::Button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
-            pressed = Closing::Save;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Don't save")) {
-            pressed = Closing::Leave;
-        }
-        ImGui::SameLine();
+        pressed = ask_save(*editor);
     } else if (editor != nullptr) {
         draw_wait_notice(
             wait_notice_at_once("Saving " + utf8(editor->work.docs.scene.toml.filename()), editor->saving.elapsed_s()),

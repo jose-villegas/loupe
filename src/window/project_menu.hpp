@@ -49,8 +49,8 @@ struct ProjectMenu {
     std::string why;      // why the last task was not done
     bool told = false;    // that is shown under the files
     FilesChanged done;
-    std::optional<std::filesystem::path> new_scene; // the folder picked for New Scene
-    std::optional<std::filesystem::path> import;    // the source whose Import was picked this tick
+    std::filesystem::path new_scene;             // the folder picked for New Scene
+    std::optional<std::filesystem::path> import; // the source whose Import was picked this tick
 };
 
 // Makes a scene and starts editing its name.
