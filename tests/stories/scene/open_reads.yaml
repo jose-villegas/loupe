@@ -1,0 +1,23 @@
+# ${SCENE}, an edited copy of Water, opened from the Project panel while the
+# editor's read of it is held past its pack's build: the window keeps drawing
+# under the opening's bar, Cancel ends it, and opened again it shows with the
+# objects read. run.cmake holds the read (held_read/sitecustomize.py).
+- name: The edited project
+  loupe.open: ["${EDITED_PROJECT}"]
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- name: ${SCENE} asked to open from the panel
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.opening: ~, eq: true}], timeout_s: 10}
+- loupe.keep: {TICKS: ticks}
+- name: The window ticking on through the read, the pack built meanwhile
+  loupe.wait: {while: [{loupe.opening: ~, eq: true}], for_s: 9}
+  check: [{loupe.ticks: ~, ne: "${TICKS}"}, {loupe.screen: ~, eq: start}]
+- name: Cancel ends the read, and nothing opens
+  loupe.click: //Viewport/Cancel
+  check: [{loupe.opening: ~, eq: false}, {loupe.scene_opens: ~, eq: 0}]
+- name: ${SCENE} asked again, and shown once read
+  loupe.double_click: //Project/$$0/demo/${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 300}
+  check: [{loupe.refusal: ~, eq: ""}, {loupe.opening: ~, eq: false}, {loupe.scene_opens: ~, eq: 1}]
+- name: Its objects are there to edit
+  loupe.click: //Outliner/tank

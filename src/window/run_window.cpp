@@ -110,11 +110,13 @@ constexpr float CONSOLE_SHARE = 0.35F;
 
 using window::Refusal;
 
-// What opening a scene brought: its pack, ready-made or built, or why there is none.
+// What opening a scene brought: its pack, ready-made or built, or why there is
+// none, and with a pack, what the editor opens over it.
 struct Built {
     std::optional<Frames::BuiltPack> pack;
     bool ready_made = false;
     Refusal refused;
+    editor::SceneRead read;
 };
 
 // `scene`'s pack, off the window's thread: `sample`, the ready-made one, while
@@ -135,6 +137,30 @@ build_scene(const packages::RendererTrust& trust, const std::filesystem::path& s
     }
     log::info(std::format("building the pack of {}", utf8(scene.filename())));
     built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
+    return built;
+}
+
+// build_scene() with the editor's read of `scene` run beside it, which ends when
+// there is no pack to edit over. An untrusted checkout runs neither: the build refuses it.
+Built
+build_and_read(const packages::RendererTrust& trust, const std::filesystem::path& scene,
+               const std::filesystem::path& checkout, const std::optional<ScenePack>& sample,
+               const std::stop_token& stop, packages::BuildProgress& progress) {
+    if (!trust.contains(checkout)) {
+        return build_scene(trust, scene, checkout, sample, stop, progress);
+    }
+    std::stop_source unread;
+    const std::stop_callback both(stop, [&unread] { unread.request_stop(); });
+    std::future<editor::SceneRead> read =
+        std::async(std::launch::async, [&scene, &checkout, ended = unread.get_token()] {
+            return window::read_for_editor(scene, checkout, ended);
+        });
+    Built built = build_scene(trust, scene, checkout, sample, stop, progress);
+    if (built.pack) {
+        built.read = read.get();
+    } else {
+        unread.request_stop();
+    }
     return built;
 }
 
@@ -1133,10 +1159,10 @@ class Window {
     bool waiting_for_packages(const Options& options);
     // Takes the open's build once it has landed, and shows its scene.
     void take_open();
-    // Shows `frames`, `options`' scene opened `asked_at`, as the open one;
-    // refused for `why` when null.
+    // Shows `frames`, `options`' scene opened `asked_at`, as the open one, its
+    // editor over what was `read`, none for a recording; refused for `why` when null.
     void show_opened(const Options& options, std::unique_ptr<Frames> frames, const Refusal& refused,
-                     std::chrono::steady_clock::time_point asked_at, bool recording);
+                     std::chrono::steady_clock::time_point asked_at, std::optional<editor::SceneRead> read = {});
     // Opens `options`' source file in place of the open scene, read off this thread (take_source()).
     void open_source(const Options& options, std::chrono::steady_clock::time_point asked_at);
     // Takes the source file once it has been read, and shows it.
@@ -1285,7 +1311,7 @@ class Window {
     window::Console console_;
     window::Packages packages_;
 
-    // A scene being opened, its pack building in open_job_: what was asked, and when.
+    // A scene being opened, its pack building and its files read in open_job_: what was asked, and when.
     struct Opening {
         Options options;
         std::chrono::steady_clock::time_point asked_at;
@@ -1988,8 +2014,8 @@ Window::draw_opening(const std::filesystem::path& scene) {
     const auto fraction = open_progress_.fraction();
     const auto notice = source_job_.running() && !source_job_.cancelled()
                             ? window::wait_notice("Reading " + name, source_job_.elapsed_s())
-                            : window::wait_notice(fraction ? "Building renderer" : "Preparing " + name,
-                                                  open_job_.elapsed_s(), fraction);
+                            : window::wait_notice_at_once(fraction ? "Building renderer" : "Preparing " + name,
+                                                          open_job_.elapsed_s(), fraction);
     if (window::draw_wait_notice(notice, true)) {
         stop_opening();
     }
@@ -3087,7 +3113,7 @@ Window::open_scene(const Options& options) {
     stop_opening();
     if (scratch_.path().empty()) {
         show_opened(options, nullptr, {.why = "Loupe has no temporary folder: " + short_reason(scratch_.error())},
-                    asked_at, false);
+                    asked_at);
         return;
     }
     if (utf8(options.scene.filename()).ends_with(RECORDING_SUFFIX)) {
@@ -3097,7 +3123,7 @@ Window::open_scene(const Options& options) {
         if (const auto packs = firmware_packs(copy_.id.autana_commit, firmware_dir(folders_), &why)) {
             frames = open_recording(frame_options(options), *packs, utf8(options.scene.stem()), &why);
         }
-        show_opened(options, std::move(frames), {.why = why}, asked_at, true);
+        show_opened(options, std::move(frames), {.why = why}, asked_at);
         return;
     }
     if (project::kind_of(options.scene) == project::AssetKind::Source) {
@@ -3117,7 +3143,7 @@ Window::open_scene(const Options& options) {
         return;
     }
     if (!autana_.unfit().empty()) {
-        show_opened(options, nullptr, {.why = autana_.unfit() + "\n" + shown(autana_.tools())}, asked_at, false);
+        show_opened(options, nullptr, {.why = autana_.unfit() + "\n" + shown(autana_.tools())}, asked_at);
         return;
     }
     if (open_empty(options)) {
@@ -3137,7 +3163,7 @@ Window::open_scene(const Options& options) {
     // The checkouts are taken here, so the build reads nothing this thread sets.
     open_job_.start([trust = autana_.trusted(), scene, checkout = tool_checkout(), sample,
                      &progress = open_progress_](const std::stop_token& stop) {
-        return build_scene(trust, scene, checkout, sample, stop, progress);
+        return build_and_read(trust, scene, checkout, sample, stop, progress);
     });
 }
 
@@ -3168,7 +3194,7 @@ Window::take_open() {
                           || source::view_settings(folders_.config, opening->options.scene).textured;
     std::unique_ptr<Frames> frames =
         built->pack ? open_run(frame_options(opening->options), textured, *built->pack, &refused.why) : nullptr;
-    show_opened(opening->options, std::move(frames), refused, opening->asked_at, false);
+    show_opened(opening->options, std::move(frames), refused, opening->asked_at, std::move(built->read));
     if (shown_) {
         shown_->ready_made = built->ready_made;
     }
@@ -3338,7 +3364,7 @@ Window::stop_opening() {
 
 void
 Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, const Refusal& refused,
-                    std::chrono::steady_clock::time_point asked_at, bool recording) {
+                    std::chrono::steady_clock::time_point asked_at, std::optional<editor::SceneRead> read) {
     landed_ = frames != nullptr;
     const Reselect again = std::exchange(reselect_, {});
     if (frames == nullptr) {
@@ -3357,11 +3383,11 @@ Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, cons
     shown_.emplace(gpu_, std::move(frames), asked_at);
     ++scene_opens_;
     shown_->source = options;
-    if (recording) {
+    if (!read) {
         shown_->editor_why = RECORDING_NO_EDITOR;
     } else if (project_) {
         if (std::optional<window::Editor> made =
-                window::open_editor(options.scene, project_->work, &shown_->editor_why)) {
+                window::open_editor(std::move(*read), project_->work, &shown_->editor_why)) {
             shown_->editor.emplace(std::move(*made));
             if (again.scene == options.scene && project_->work.docs.scene.find(again.object) != nullptr) {
                 shown_->editor->selected = again.object;

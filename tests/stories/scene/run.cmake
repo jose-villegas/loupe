@@ -1,7 +1,8 @@
 # Every scene the pinned autana ships, each .scene.toml in its launcher/demo,
 # opened and flown by loupe-storyboard (STORYBOARD) offscreen
 # (offscreen.cmake): fly.yaml on each file, project.yaml on the first from
-# the demo project's Project panel, and open_ticks.yaml on water. Each run's output goes in
+# the demo project's Project panel, and open_ticks.yaml and open_reads.yaml on
+# water. Each run's output goes in
 # OUT/<recipe>-<scene>.log, and a line per scene of what it measured in
 # OUT/measured.txt with each scene's draw_ms ratio, and the runner's CPU; it
 # fails when any run failed or a ratio is over its ceiling, after running them all.
@@ -235,6 +236,9 @@ file(WRITE "${OUT}/edited/loupe.project.toml" "name = 'Edited water'\nroots = ['
 # held_build/sitecustomize.py holds its pack build, so Cancel meets one that is still running.
 set(ENV{PYTHONPATH} "${CMAKE_CURRENT_LIST_DIR}/held_build")
 run(open_ticks water/water.scene.toml water/water.scene.toml)
+# And held_read/sitecustomize.py the editor's read of the scene, well past its pack build.
+set(ENV{PYTHONPATH} "${CMAKE_CURRENT_LIST_DIR}/held_read")
+run(open_reads water/water.scene.toml water/water.scene.toml)
 if(failed)
     message(FATAL_ERROR "failed:${failed}")
 endif()

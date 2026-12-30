@@ -21,7 +21,6 @@
 #include <nlohmann/json.hpp>
 
 #include "paths.hpp"
-#include "project/toml_file.hpp"
 #include "tools.hpp"
 
 namespace fs = std::filesystem;
@@ -32,6 +31,41 @@ namespace {
 
 constexpr const char* SCENE_EDIT = "scene/scene_edit.py";
 constexpr const char* BAKE = "bake/bake.py";
+
+// The script read_all() runs, on scene_edit.py, a scene and where to write: the
+// scene's read, then the read of its form on each keys file the scene's
+// directors play, as {scene, keys: [{file, tracks, read or why}]}. It fails when
+// the scene does not read; a keys file that does not only says `why`.
+constexpr const char READ_ALL_SCRIPT[] = "scene_edit_read.py";
+constexpr const char READ_ALL[] = R"py(import contextlib, io, json, os, runpy, sys, tomllib
+script, scene, out = sys.argv[1:]
+sys.path.insert(0, os.path.dirname(script))
+def read(command, file):
+    sys.argv = [script, command, file]
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        try:
+            runpy.run_path(script, run_name='__main__')
+        except SystemExit as end:
+            if end.code:
+                raise
+    return json.loads(said.getvalue())
+def read_keys(file):
+    tracks, why = False, io.StringIO()
+    try:
+        with open(file, 'rb') as text:
+            tracks = 'tracks' in tomllib.load(text)
+    except (OSError, ValueError):
+        pass  # the read below says why
+    try:
+        with contextlib.redirect_stderr(why):
+            return dict(file=file, tracks=tracks, read=read('read-tracks' if tracks else 'read-keys', file))
+    except (Exception, SystemExit) as error:
+        return dict(file=file, tracks=tracks, why=why.getvalue().strip() or repr(error))
+objects = read('read', scene)
+files = [item['components'].get('director', {}).get('keys_file') for item in objects['objects']]
+with open(out, 'w', encoding='utf-8') as file:
+    json.dump(dict(scene=objects, keys=[read_keys(name) for name in dict.fromkeys(files) if name]), file)
+)py";
 
 // set-keys' FROM for a key added since the file was read.
 constexpr const char* NEW_KEY = "new";
@@ -81,19 +115,6 @@ scene_edit(const char* command, const fs::path& toml, std::vector<std::string> a
            std::string* why) {
     args.insert(args.begin(), {command, utf8(toml)});
     return autana_tool(SCENE_EDIT, args, folder / "scene_edit.log", why).has_value();
-}
-
-// `toml` read by scene_edit.py `command` and its JSON parsed by `parse`; none with `why` set.
-template <typename Doc>
-std::optional<Doc>
-read_with(const char* command, const fs::path& toml, const fs::path& folder, std::string* why,
-          std::optional<Doc> (*parse)(const std::string&, const fs::path&, std::string*)) {
-    const std::optional<std::string> json =
-        autana_read({.script = SCENE_EDIT, .command = command, .file = toml, .folder = folder}, why);
-    if (!json) {
-        return std::nullopt;
-    }
-    return parse(*json, toml, why);
 }
 
 // scene_edit.py `command` on `toml` with `args`, then `saved` to mark the
@@ -207,11 +228,6 @@ parse_scene(const std::string& json, const fs::path& toml, std::string* why) {
     return doc;
 }
 
-std::optional<SceneDoc>
-read_scene(const fs::path& toml, const fs::path& folder, std::string* why) {
-    return read_with<SceneDoc>("read", toml, folder, why, &parse_scene);
-}
-
 std::vector<std::string>
 save_args(const SceneDoc& doc) {
     std::vector<std::string> args;
@@ -254,7 +270,9 @@ parse_path(const std::string& json, const fs::path& keys_toml, std::string* why)
 
 std::optional<CameraPath>
 read_path(const fs::path& keys_toml, const fs::path& folder, std::string* why) {
-    return read_with<CameraPath>("read-keys", keys_toml, folder, why, &parse_path);
+    const std::optional<std::string> json =
+        autana_read({.script = SCENE_EDIT, .command = "read-keys", .file = keys_toml, .folder = folder}, why);
+    return json ? parse_path(*json, keys_toml, why) : std::nullopt;
 }
 
 std::vector<std::string>
@@ -520,20 +538,90 @@ parse_timeline(const std::string& json, const DirectorSource& source, std::strin
     return timeline;
 }
 
-bool
-is_track_form(const fs::path& keys_toml, std::string* why) {
-    const std::optional<toml::table> keys = project::parse_file(keys_toml, why);
-    return keys && keys->contains("tracks");
+namespace {
+
+// A keys file that read, as READ_ALL gives it: its form, and its read's JSON.
+struct KeysRead {
+    bool tracks = false;
+    std::string json;
+};
+
+// READ_ALL's `keys` that read, by file; the others' reasons go to `unread`.
+std::map<fs::path, KeysRead>
+parse_keys(const nlohmann::json& keys, std::string& unread) {
+    std::map<fs::path, KeysRead> read;
+    for (const nlohmann::json& item : keys) {
+        if (item.contains("read")) {
+            read[from_utf8(item.at("file").get<std::string>())] = {.tracks = item.at("tracks").get<bool>(),
+                                                                   .json = item.at("read").dump()};
+        } else {
+            unread += (unread.empty() ? "" : "; ") + item.at("why").get<std::string>();
+        }
+    }
+    return read;
 }
 
-std::optional<Timeline>
-read_timeline(const DirectorSource& source, const fs::path& folder, std::string* why) {
-    const std::optional<std::string> json =
-        autana_read({.script = SCENE_EDIT, .command = "read-tracks", .file = source.keys, .folder = folder}, why);
-    if (!json) {
-        return std::nullopt;
+// Adds `doc` to `docs` as `name`, or, when it did not parse, `why` to `unread`.
+template <class Doc>
+void
+take_doc(const std::string& name, std::optional<Doc> doc, std::map<std::string, Doc>& docs, const std::string& why,
+         std::string& unread) {
+    if (doc) {
+        docs.insert_or_assign(name, std::move(*doc));
+    } else {
+        unread += (unread.empty() ? "" : "; ") + why;
     }
-    return parse_timeline(*json, source, why);
+}
+
+} // namespace
+
+SceneRead
+parse_all(const std::string& json, const fs::path& toml) {
+    SceneRead read;
+    std::map<fs::path, KeysRead> keys;
+    try {
+        const nlohmann::json parsed = nlohmann::json::parse(json);
+        read.scene = parse_scene(parsed.at("scene").dump(), toml, &read.why);
+        keys = parse_keys(parsed.at("keys"), read.unread);
+    } catch (const nlohmann::json::exception& error) {
+        read.scene.reset();
+        read.why = std::string("scene_edit.py's reads gave no scene: ") + error.what();
+    }
+    if (!read.scene) {
+        return read;
+    }
+    for (const DirectorSource& source : read.scene->directors) {
+        if (const auto found = keys.find(source.keys); found != keys.end() && found->second.tracks) {
+            std::string why;
+            std::optional<Timeline> timeline = parse_timeline(found->second.json, source, &why);
+            take_doc(source.director, std::move(timeline), read.timelines, why, read.unread);
+        }
+    }
+    for (const Object& object : read.scene->objects) {
+        const auto found = object.path_source ? keys.find(object.path_source->keys) : keys.end();
+        if (found != keys.end() && !found->second.tracks) {
+            std::string why;
+            std::optional<CameraPath> path = parse_path(found->second.json, found->first, &why);
+            take_doc(object.path, std::move(path), read.paths, why, read.unread);
+        }
+    }
+    return read;
+}
+
+SceneRead
+read_all(const SceneAsk& ask, const std::stop_token& stop) {
+    SceneRead read;
+    const fs::path script = ask.folder / READ_ALL_SCRIPT, json = ask.folder / "scene.json";
+    if (std::error_code error; !write_lines(script, {READ_ALL}, &error)) {
+        read.why = "cannot write " + utf8(script) + ": " + error.message();
+        return read;
+    }
+    const std::vector<std::string> args = {utf8(ask.tools / "launcher" / "tools" / SCENE_EDIT), utf8(ask.toml),
+                                           utf8(json)};
+    if (!autana_tool(ask.tools, script, args, ask.folder / "scene_edit.log", &read.why, stop)) {
+        return read;
+    }
+    return parse_all(read_text(json), ask.toml);
 }
 
 bool

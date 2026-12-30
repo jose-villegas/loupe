@@ -23,6 +23,7 @@ namespace loupe::window {
 namespace {
 
 constexpr char SCENE_SUFFIX[] = ".scene.toml";
+constexpr const char NO_SCRATCH[] = "cannot make a scratch folder for the scene tool's logs";
 // Where the handles' depth range ends, in near planes: past any scene's far wall.
 constexpr float FAR_IN_NEARS = 1e6F;
 // The view cube's side and its inset from the frame's top right, in screen pixels.
@@ -255,28 +256,39 @@ editor_over(editor::Work& work, editor::SceneDoc doc) {
     return editor;
 }
 
-std::optional<Editor>
-open_editor(const std::filesystem::path& scene, editor::Work& work, std::string* why) {
+editor::SceneRead
+read_for_editor(const std::filesystem::path& scene, const std::filesystem::path& tools, const std::stop_token& stop) {
+    editor::SceneRead read;
     if (!is_scene_file(scene)) {
-        *why = "a pack has no scene file to edit; open its .scene.toml to place objects";
+        read.why = "a pack has no scene file to edit; open its .scene.toml to place objects";
+        return read;
+    }
+    const Scratch scratch("loupe-scene-read-");
+    if (scratch.path().empty()) {
+        read.why = NO_SCRATCH;
+        return read;
+    }
+    return editor::read_all({.toml = scene, .tools = tools, .folder = scratch.path()}, stop);
+}
+
+std::optional<Editor>
+open_editor(editor::SceneRead read, editor::Work& work, std::string* why) {
+    if (!read.scene) {
+        *why = std::move(read.why);
         return std::nullopt;
     }
     auto scratch = std::make_unique<Scratch>("loupe-editor-");
     if (scratch->path().empty()) {
-        *why = "cannot make a scratch folder for the scene tool's logs";
+        *why = NO_SCRATCH;
         return std::nullopt;
     }
-    std::optional<editor::SceneDoc> doc = editor::read_scene(scene, scratch->path(), why);
-    if (!doc) {
-        return std::nullopt;
+    Editor editor = editor_over(work, std::move(*read.scene));
+    open_timelines(editor, std::move(read.timelines));
+    for (auto& [camera, path] : read.paths) {
+        open_path(editor, camera, std::move(path));
     }
-    Editor editor = editor_over(work, std::move(*doc));
-    if (std::string untracked; !load_timelines(editor, scratch->path(), &untracked)) {
-        editor.status = "Timelines not read: " + untracked;
-        log::error(editor.status);
-    }
-    if (std::string unread; !load_paths(editor, scratch->path(), &unread)) {
-        editor.status = "Paths not read: " + unread;
+    if (!read.unread.empty()) {
+        editor.status = "Keys files not read: " + read.unread;
         log::error(editor.status);
     }
     editor.scratch = std::move(scratch);

@@ -110,7 +110,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `eye` | where the camera the shown frame drew through stands, `[x, y, z]` |
 | `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |
 | `unsaved` | whether the open scene's editor holds changes not saved |
-| `opening` | whether a scene's pack is building for it to open |
+| `opening` | whether a scene is opening: its pack building, or its files being read |
 | `ticks` | the ticks the window has drawn |
 | `boards` | the boards listed, their serials joined by a space |
 | `busy` | each listed board a command holds: its serial, who holds it and when the pool expects it free |
@@ -174,8 +174,9 @@ times WANTED's largest of its own. A value not known yet fails every check.
 ## Every scene, opened and flown
 
 `tests/stories/scene/run.cmake` runs `fly.yaml` on every `.scene.toml` in
-the pinned autana's `launcher/demo`, and `project.yaml` on the first, offscreen
-as the doc pictures are. ctest's `scene_fly` runs it, so a pin move runs it on
+the pinned autana's `launcher/demo`, `project.yaml` on the first, and
+`open_ticks.yaml` and `open_reads.yaml` on an edited Water, offscreen as the
+doc pictures are. ctest's `scene_fly` runs it, so a pin move runs it on
 every scene that autana ships. The reference scenes the draw times are
 compared with fly first and again last, the second time in reverse order, and
 each ratio is over the mean of their two flights: the reference's draw time at
@@ -191,6 +192,8 @@ cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -D
 |---|---|
 | `fly.yaml` | opens the scene with nothing refused, turns Free view on, holds each fly key (W, S, D, A, E, Q) for 2 s and drags right-button to look, each moving the camera as the observer's spec says |
 | `project.yaml` | opens the demo project and the scene from its Project panel, with nothing refused |
+| `open_ticks.yaml` | with the pack's build held, the window ticks on, Cancel ends the open, and opened again the scene shows |
+| `open_reads.yaml` | the same with the editor's read of the scene held past its build |
 
 The observer's spec and each scene's ceilings are variables at the top of
 `run.cmake`. The spec is pinned there, not read from the flight, so a flight

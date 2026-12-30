@@ -120,6 +120,10 @@ std::optional<Head> head_of(const std::filesystem::path& repo, const std::filesy
 std::optional<std::string> autana_tool(const std::filesystem::path& script, const std::vector<std::string>& args,
                                        const std::filesystem::path& log, std::string* why,
                                        const std::stop_token& stop = {});
+// The same on the checkout `tools`, whichever the open project's is by then.
+std::optional<std::string> autana_tool(const std::filesystem::path& tools, const std::filesystem::path& script,
+                                       const std::vector<std::string>& args, const std::filesystem::path& log,
+                                       std::string* why, const std::stop_token& stop = {});
 
 // One run of an autana reader: `script` (scene_edit.py, import_edit.py)
 // running `command` on `file`, with `-o` a JSON file in `folder`.

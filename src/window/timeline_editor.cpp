@@ -747,34 +747,18 @@ observe_drawn(const TimelineEdit& edit, Observed& seen) {
 
 } // namespace
 
-bool
-load_timelines(Editor& editor, const std::filesystem::path& folder, std::string* why) {
-    std::vector<std::string> unread;
-    for (const editor::DirectorSource& source : editor.work.docs.scene.directors) {
-        std::string failed;
-        if (source.keys.empty() || !editor::is_track_form(source.keys, &failed)) {
-            if (!failed.empty()) {
-                unread.push_back(source.director + "'s keys file: " + failed);
-            }
-            continue;
-        }
-        editor.timeline.track_files.insert(source.keys);
-        std::optional<editor::Timeline> timeline = editor::read_timeline(source, folder, &failed);
-        if (!timeline) {
-            unread.push_back(source.director + "'s timeline: " + failed);
-            continue;
-        }
-        // The pack the scene opened with plays these.
-        editor.timeline.sent[source.director] = timeline->tracks;
-        if (editor.timeline.director.empty()) {
-            editor.timeline.director = source.director;
-        }
-        editor.work.docs.timelines[source.director] = std::move(*timeline);
+void
+open_timelines(Editor& editor, std::map<std::string, editor::Timeline> timelines) {
+    const std::vector<editor::DirectorSource>& directors = editor.work.docs.scene.directors;
+    const auto first = std::ranges::find_if(
+        directors, [&](const editor::DirectorSource& source) { return timelines.contains(source.director); });
+    if (first != directors.end()) {
+        editor.timeline.director = first->director;
     }
-    for (const std::string& line : unread) {
-        *why += (why->empty() ? "" : "; ") + line;
+    for (auto& [director, timeline] : timelines) {
+        editor.timeline.sent[director] = timeline.tracks;
+        editor.work.docs.timelines[director] = std::move(timeline);
     }
-    return unread.empty();
 }
 
 bool

@@ -74,10 +74,15 @@ struct Editor {
     TimelineEdit timeline; // the track-form timelines' editing
 };
 
-// The editor over `scene`, its documents read into `docs` and its edits on
-// `edits`; none, with `why` set, for a pack (.apak), which has no scene file
-// to write, or when autana's tool cannot read it.
-std::optional<Editor> open_editor(const std::filesystem::path& scene, editor::Work& work, std::string* why);
+// What open_editor() needs of `scene`'s files, read by the autana in `tools`. It
+// runs that autana's Python, so it is for a job's thread and a trusted checkout;
+// no scene, with its `why` set, for a pack (.apak), which has no scene file to
+// write, or when the tool cannot read it. A request on `stop` ends it.
+editor::SceneRead read_for_editor(const std::filesystem::path& scene, const std::filesystem::path& tools,
+                                  const std::stop_token& stop);
+// The editor over what was `read`, its documents put in `work`; none, with
+// `why` set, when that holds no scene.
+std::optional<Editor> open_editor(editor::SceneRead read, editor::Work& work, std::string* why);
 // The editor over `doc` as read, put in `work`: nothing moved, the outliner's
 // tree built, its edits on the project's stack.
 Editor editor_over(editor::Work& work, editor::SceneDoc doc);

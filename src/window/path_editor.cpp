@@ -11,7 +11,6 @@
 
 #include "editor/doc.hpp"
 #include "editor/placement.hpp"
-#include "editor/scene_tool.hpp"
 #include "engine/engine_frame.hpp"
 #include "window/editor.hpp"
 #include "window/flow.hpp"
@@ -263,26 +262,6 @@ void
 open_path(Editor& editor, const std::string& camera, editor::CameraPath path) {
     editor.path.packed[camera] = path.keys;
     editor.work.docs.paths[camera] = std::move(path);
-}
-
-bool
-load_paths(Editor& editor, const std::filesystem::path& folder, std::string* why) {
-    for (const editor::Object& object : editor.work.docs.scene.objects) {
-        if (!object.path_source || object.path_source->keys.empty()) {
-            continue;
-        }
-        // A track-form file is the Timeline's (load_timelines, which ran first).
-        if (editor.timeline.track_files.contains(object.path_source->keys)) {
-            continue;
-        }
-        std::optional<editor::CameraPath> path = editor::read_path(object.path_source->keys, folder, why);
-        if (!path) {
-            *why = object.path + "'s path: " + *why;
-            return false;
-        }
-        open_path(editor, object.path, std::move(*path));
-    }
-    return true;
 }
 
 const editor::CameraPath*

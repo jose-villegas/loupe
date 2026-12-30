@@ -12,7 +12,6 @@
 #include <filesystem>
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -75,9 +74,8 @@ struct TimelineDrawn {
 // The Timeline's state: the shown director and the selected track
 // (Track::name()) and key, the time field, the edit under way, the tracks the
 // engine was last given for each director (a pack's own at open), the last
-// refusal of trck or set_tracks, shown until an edit plays, the keys files
-// found track form, which the path editor leaves to the Timeline, the seconds
-// both panels show (the whole timeline until zoomed), and what this frame drew.
+// refusal of trck or set_tracks, shown until an edit plays, the seconds both
+// panels show (the whole timeline until zoomed), and what this frame drew.
 struct TimelineEdit {
     std::string director, track;
     int key = 0;
@@ -86,15 +84,13 @@ struct TimelineEdit {
     editor::ListEdit<editor::SetTracks> drag;
     std::map<std::string, std::vector<editor::Track>> sent;
     std::string error;
-    std::set<std::filesystem::path> track_files;
     float lo_s = 0.0F, hi_s = 0.0F;
     TimelineDrawn drawn;
 };
 
-// Reads the track-form keys file of each of the scene's directors (a
-// camera-form one is the path editor's), so load_paths runs after it. False
-// with `why` naming each one not read; the others are read.
-bool load_timelines(Editor& editor, const std::filesystem::path& folder, std::string* why);
+// Opens `timelines`, by director, as the pack the scene opened with plays them,
+// showing the first of the scene's.
+void open_timelines(Editor& editor, std::map<std::string, editor::Timeline> timelines);
 // Keys the selected track at the time field: the selected object's placement
 // (as the Inspector shows it) with the track's offset taken off. False with
 // `why` set when no track is selected, its object is not the selected one, or
