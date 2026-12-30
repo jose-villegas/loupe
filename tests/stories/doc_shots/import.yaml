@@ -7,6 +7,7 @@
 - loupe.input: {ref: "//Project/Filter", value: "bistro.import,bistro.obj"}
 - name: bistro's import, selected
   loupe.click: //Project/$$0/demo/bistro/bistro.import.toml
+- loupe.wait: {until: [{loupe.import_read: ~, eq: bistro.import.toml read}], timeout_s: 60}
 - name: A string row
   loupe.click: //Inspector/source/path
 - loupe.clipboard: {toml: &bistro ../../../third_party/autana/launcher/demo/bistro/bistro.import.toml, key: source.path}

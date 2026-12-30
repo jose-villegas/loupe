@@ -67,8 +67,8 @@ struct ImportTick {
     bool distrusted = false;
 };
 
-// Stops an import running with `folder`'s tools, as that folder is about to
-// move or go; it runs again after.
+// Stops an import running with `folder`'s tools, and the Inspector's read, as
+// that folder is about to move or go; each runs again after.
 void let_go(ProjectView& view, const std::filesystem::path& folder);
 // Takes what landed and starts what is next: a drop's copy, and, unless `held`,
 // an import with `checkout`'s tools, which `trust` is asked about as it starts.

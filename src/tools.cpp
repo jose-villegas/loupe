@@ -598,13 +598,13 @@ autana_tool(const fs::path& script, const std::vector<std::string>& args, const 
 }
 
 std::optional<std::string>
-autana_read(const AutanaRead& read, std::string* why) {
+autana_read(const AutanaRead& read, std::string* why, const std::stop_token& stop) {
     std::error_code error;
     fs::create_directories(read.folder, error);
     const fs::path json = read.folder / (read.command + ".json");
     fs::remove(json, error);
     const fs::path log = read.folder / (utf8(read.script.stem()) + ".log");
-    if (!autana_tool(read.script, {read.command, utf8(read.file), "-o", utf8(json)}, log, why)) {
+    if (!autana_tool(read.script, {read.command, utf8(read.file), "-o", utf8(json)}, log, why, stop)) {
         return std::nullopt;
     }
     return read_text(json);

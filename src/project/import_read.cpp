@@ -161,9 +161,9 @@ parse_import_read(const std::string& json, std::string* why) {
 }
 
 std::optional<ImportRead>
-read_import(const fs::path& import, const fs::path& folder, std::string* why) {
+read_import(const fs::path& import, const fs::path& folder, std::string* why, const std::stop_token& stop) {
     const std::optional<std::string> json =
-        autana_read({.script = IMPORT_EDIT, .command = "read", .file = import, .folder = folder}, why);
+        autana_read({.script = IMPORT_EDIT, .command = "read", .file = import, .folder = folder}, why, stop);
     if (!json) {
         return std::nullopt;
     }

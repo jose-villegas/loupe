@@ -185,6 +185,7 @@ take_import(ProjectView& view) {
 
 void
 let_go(ProjectView& view, const fs::path& folder) {
+    view.reading.job.cancel(); // the Inspector asks again
     if (view.imports.job.running() && same_folder(view.imports.tools, folder)) {
         view.imports.job.cancel();
     }

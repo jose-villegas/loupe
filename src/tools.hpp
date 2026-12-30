@@ -132,8 +132,9 @@ struct AutanaRead {
 
 // Runs `read`, its folder made when missing and its log there too: the JSON's
 // text, or none with `why` set. A JSON left by an earlier run is removed
-// first, so a failed run never reads it.
-std::optional<std::string> autana_read(const AutanaRead& read, std::string* why);
+// first, so a failed run never reads it. A request on `stop` ends it, and it
+// counts as failed.
+std::optional<std::string> autana_read(const AutanaRead& read, std::string* why, const std::stop_token& stop = {});
 
 // One mesh of an .import.toml: its variant's name or its own, written into the folder `out`.
 struct MeshImport {

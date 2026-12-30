@@ -37,12 +37,14 @@ constexpr float DISPLAY = 1024.0F;
 constexpr float FRAME_S = 1.0F / 60;
 
 using loupe::window::wait_notice;
+using loupe::window::wait_notice_at_once;
 using loupe::window::WaitNotice;
 
 bool
 words() {
     bool ok = check(wait_notice(LABEL, EARLY).text.empty() && wait_notice(LABEL, EARLY, QUARTER).text.empty(),
                     "brief waits show nothing");
+    ok &= check(wait_notice_at_once(LABEL, EARLY).text == LABEL, "but one asked for at once shows");
     const auto first = wait_notice(LABEL, SHOWN);
     ok &= check(first.text == LABEL && !first.fraction && wait_notice(LABEL, LATER).text.ends_with("  3 s"),
                 "unmeasured work gives no percentage, and its seconds after three");

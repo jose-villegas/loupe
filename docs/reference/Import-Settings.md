@@ -19,6 +19,7 @@ from autana's `import_edit.py read`, and they are read-only.
 A value too long for the panel ends in an ellipsis. Hovering shows it whole,
 with its line in the file, and a click copies it. Only the keys the file sets
 show, not the defaults of those it leaves out. Each selection reads the file
-once, and again after any change under the project's roots.
+once, and again after any change under the project's roots. A bar stands in for
+the rows while it is read, and the window goes on.
 
 What each key means is autana's: [Mesh import](../../third_party/autana/docs/render/offline/Mesh-Import.md).
