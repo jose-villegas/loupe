@@ -115,6 +115,7 @@ using window::Refusal;
 // none, and with a pack, what the editor opens over it.
 struct Built {
     std::optional<Frames::BuiltPack> pack;
+    window::ShotVersions versions;
     bool ready_made = false;
     Refusal refused;
     editor::SceneRead read;
@@ -3292,7 +3293,12 @@ Window::open_scene(const Options& options) {
     // The checkouts are taken here, so the build reads nothing this thread sets.
     open_job_.start([trust = autana_.trusted(), scene, checkout = tool_checkout(), sample,
                      &progress = open_progress_](const std::stop_token& stop) {
-        return build_and_read(trust, scene, checkout, sample, stop, progress);
+        Built built = build_and_read(trust, scene, checkout, sample, stop, progress);
+        if (built.pack) {
+            const bool baked = !built.ready_made && utf8(scene.filename()).ends_with(SCENE_SUFFIX);
+            built.versions = window::shot_versions(*built.pack, baked, checkout, stop);
+        }
+        return built;
     });
 }
 
@@ -3326,6 +3332,7 @@ Window::take_open() {
     show_opened(opening->options, std::move(frames), refused, opening->asked_at, std::move(built->read));
     if (shown_) {
         shown_->ready_made = built->ready_made;
+        shown_->scene.shot.versions = std::move(built->versions);
     }
 }
 

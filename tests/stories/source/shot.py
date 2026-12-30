@@ -1,8 +1,11 @@
 """Replay metadata from the actual PNG bytes SDL returned offscreen."""
 
+import getpass
+import hashlib
 import json
 import math
 import pathlib
+import re
 import sys
 
 from PIL import Image
@@ -11,6 +14,12 @@ sys.path.insert(0, sys.argv[2])
 from r3d.poses import parse_pose_rows
 
 folder = pathlib.Path(sys.argv[1])
+build = pathlib.Path(sys.argv[3]).parent
+stamp = (build / "generated/commits.inc").read_text()
+commits = {k: None if v == "unknown" else v for k, v in re.findall(r'#define LOUPE_(\w*COMMIT) "(.+)"', stamp)}
+channel = re.search(r"^LOUPE_CHANNEL:STRING=(\w+)", (build / "CMakeCache.txt").read_text(), re.M)[1]
+channels = {"None": "local build", "Releases": "release", "Main": "main build"}
+packs = {hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in (build / "packs").glob("props-*/props.apak")}
 
 
 def shot(name, scene=False):
@@ -18,11 +27,20 @@ def shot(name, scene=False):
         image.load()
         text = image.info["AutanaPose"]
         assert text.isascii() and text.count("\n") == 3 and text.endswith("\n")
+        context = json.loads(image.info["Loupe"])
+        versions = context["versions"]
+        assert versions["loupe"] == {"commit": commits["COMMIT"], "channel": channels[channel]}
+        dirty = json.loads(re.search(r"#define LOUPE_AUTANA_DIRTY (\w+)", stamp)[1].replace("nullptr", "null"))
+        assert versions["autana"] == {"commit": commits["AUTANA_COMMIT"], "dirty": dirty}
+        digest = versions["pack"]["sha256"]
+        assert digest in packs and versions["pack"] == {"source": "built", "sha256": digest}
+        assert not any(s in image.info["Loupe"] for s in ("/", "\\", json.dumps(getpass.getuser())))
         if name != "start.png":
-            assert (folder / name).with_suffix(".txt").read_bytes() == text.encode("ascii")
+            copied = (folder / name).with_suffix(".txt").read_text("ascii")
+            assert copied.startswith(text + "# ") and copied.count("\n") == 4
+            assert json.loads(copied[len(text) + 2:]) == versions
         w, h, lens, near, (pose,) = parse_pose_rows(text)
         assert math.isclose(math.hypot(*pose[3:]), 1, abs_tol=1e-6)
-        context = json.loads(image.info["Loupe"])
         assert context["render_size"] == [w, h] and tuple(context["png_size"]) == image.size
         assert context["scene"] == context["pack"] == "props"
         assert context["orientation"] == "upright"
@@ -36,14 +54,16 @@ def shot(name, scene=False):
             assert (w, h) == (224, 184) and image.size == (448, 368)
             assert lens == 0.5 and math.isclose(near, 0.05, rel_tol=1e-6)
         assert any(lo != hi for lo, hi in image.getextrema())
-        return pose, image.tobytes()
+        return pose, image.tobytes(), digest
 
 
-start, before = shot("start.png")
-flown, after = shot("flown.png")
+start, before, original = shot("start.png")
+flown, after, same = shot("flown.png")
+assert original == same
 assert start[2] < flown[2] < 0 and flown[5] > 0 and before != after
 assert (folder / "preserved.png").read_bytes() == (folder / "flown.png").read_bytes()
-shot("scene.png", True)
+assert shot("scene.png", True)[2] == original
+assert shot("other.png")[2] != original
 
 lighting = folder.parent / "lighting"
 with Image.open(lighting / "lit.png") as lit, Image.open(lighting / "moved.png") as moved:

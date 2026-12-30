@@ -17,11 +17,19 @@ file(WRITE "${OUT}/slow/loupe.project.toml"
 set(broken "${OUT}/broken/sponza.apak")
 execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/../textures/broken_texture.py" "${TOOLS}" "${PACKS}/sponza.apak"
                         "${broken}" COMMAND_ERROR_IS_FATAL ANY)
+# Bake props again with a different sky, keeping both scene and pack names.
+set(other "${OUT}/other")
+file(COPY "${CMAKE_CURRENT_LIST_DIR}/tour.anim.toml" "${CMAKE_CURRENT_LIST_DIR}/tour.keys.toml" DESTINATION "${other}")
+file(READ "${CMAKE_CURRENT_LIST_DIR}/props.scene.toml" props)
+file(RELATIVE_PATH tools_root "${other}" "${TOOLS}/../..")
+string(REPLACE "../../../third_party/autana" "${tools_root}" props "${props}")
+string(REPLACE "0x9CC0E6" "0x112233" props "${props}")
+file(WRITE "${other}/props.scene.toml" "${props}")
 foreach(path open compare scene shot lighting ../textures/textures)
     get_filename_component(recipe "${path}" NAME)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${path}.yaml" -o "${OUT}/${recipe}"
                             --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"
-                            --set "PACKS=${PACKS}" --set "BROKEN=${broken}"
+                            --set "PACKS=${PACKS}" --set "BROKEN=${broken}" --set "OTHER=${other}"
                     RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
     message("${out}")
     if(NOT status EQUAL 0)
@@ -40,5 +48,5 @@ foreach(path open compare scene shot lighting ../textures/textures)
         endforeach()
     endif()
 endforeach()
-execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/shot.py" "${OUT}/shot" "${TOOLS}"
+execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/shot.py" "${OUT}/shot" "${TOOLS}" "${STORYBOARD}"
                 COMMAND_ERROR_IS_FATAL ANY)

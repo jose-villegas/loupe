@@ -54,7 +54,7 @@ In Free view or Scene, **Copy Shot** puts the rendered picture on the clipboard
 as `image/png` (registered `PNG` on Windows), without the window controls.
 Paste it first. Some apps accept only bitmaps or re-encode pasted images,
 including chat uploads. If the metadata disappears, **Copy Pose** replaces the
-clipboard with the last successful shot's three lines, even after you move.
+clipboard with the last successful shot's pose, even after you move.
 Shifted lenses, roll, vertical views and second views cannot be replayed.
 
 For a Bistro shot rendered at 224×184, paste **Copy Pose** into `pose.txt` or extract it
@@ -67,6 +67,10 @@ scene_viewer_render --scene bistro --quarter 1 --size 184x224 --camera-poses - -
 
 Skip the first command if you pasted the text.
 The separate `Loupe` JSON gives the scene, pack, view, time and quarter.
+Its `versions` field gives Loupe's commit and channel, the autana renderer
+and tools commits and any local changes known at build time. The pack's
+source and first 16 SHA-256 digits distinguish bakes of the same scene.
+**Copy Pose** adds `versions` as a fourth line that the viewer ignores.
 The pose uses the upright `render_size` before upscaling. The clipboard keeps
 the full `png_size` (448×368 in this example).
 For upright `size W H`, use `--quarter 0 --size WxH` or `--quarter 1 --size HxW`.
