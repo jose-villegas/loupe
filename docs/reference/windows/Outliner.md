@@ -11,7 +11,7 @@ name for the whole name.
 
 Before the name, look for a camera, light, mesh or animated model, in that
 order. A folder takes their place if none applies. Other components go on
-the right, with a lock for a baked mesh. The [Inspector](Inspector.md)
+the right, with a stamp for a baked mesh. The [Inspector](Inspector.md)
 shows the same icons beside the component names.
 
 | Icon | Meaning | Component in the scene file |
@@ -27,7 +27,7 @@ shows the same icons beside the component names.
 | Target | Turns towards another object | `aim_constraint` |
 | Circular arrow | Hinge | `hinge` |
 | Four diamonds | Another component | Its name on hover |
-| Lock | Baked: locked | `bake = true` |
+| Stamp | Baked lighting: locked | `bake = true` |
 
 **Search** matches object names, component names and the words on the icons'
 tooltips, ignoring case. As in [Project](Project.md), separate alternatives

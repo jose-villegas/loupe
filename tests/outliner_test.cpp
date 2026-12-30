@@ -58,8 +58,8 @@ rows(float scale) {
     const std::string row = logged();
     bool ok =
         check(row.find(ICON_LC_BOX) < row.find("a_") && row.find("a_") != std::string::npos
-                  && row.find(ICON_LC_LOCK) != std::string::npos && row.find("mesh_renderer") == std::string::npos,
-              "the mesh precedes the name and the lock replaces baked");
+                  && row.find(ICON_LC_STAMP) != std::string::npos && row.find("mesh_renderer") == std::string::npos,
+              "the mesh precedes the name and a stamp marks baked lighting");
     float front = end, right = at.x, left = end, last = at.x;
     for (int i = first; i < ink.Size; i++) {
         if (ink[i].col == ImGui::GetColorU32(ImGuiCol_Text)) {
@@ -85,8 +85,16 @@ rows(float scale) {
     ImGui::Begin("rows", nullptr, ImGuiWindowFlags_NoDecoration);
     ImGui::LogToBuffer();
     loupe::window::draw_outliner(editor, menu);
-    ok &= check(logged().find("Baked: locked") != std::string::npos && editor.selected == object.path,
-                "hover names the lock and clicking it selects the object");
+    ok &= check(logged().find("Baked lighting: locked") != std::string::npos && editor.selected == object.path,
+                "hover explains the stamp and clicking it selects the object");
+    ImGui::LogToBuffer();
+    loupe::window::draw_inspector(editor);
+    ok &= check(logged().find(ICON_LC_STAMP " Baked lighting: locked") != std::string::npos,
+                "the Inspector identifies baked lighting with the same stamp");
+    ImGui::End();
+    ImGui::EndFrame();
+    ImGui::NewFrame();
+    ImGui::Begin("rows", nullptr, ImGuiWindowFlags_NoDecoration);
     auto& item = work.docs.scene.objects.front();
     item.path = "eye";
     item.baked = false;

@@ -489,7 +489,9 @@ draw_inspector(Editor& editor) {
         ImGui::TextWrapped("%s", object->path.c_str());
         component_names(object->components);
         if (object->baked) {
-            ImGui::TextColored(WARNING_COLOUR, "%s %s", icon::BAKED.glyph, icon::BAKED.name);
+            ImGui::PushStyleColor(ImGuiCol_Text, WARNING_COLOUR);
+            ImGui::TextWrapped("%s %s", icon::BAKED.glyph, icon::BAKED.name);
+            ImGui::PopStyleColor();
         }
         if (!editor::placeable(*object)) {
             hint(object->locked.c_str());

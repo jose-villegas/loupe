@@ -70,7 +70,7 @@ constexpr std::array COMPONENTS = {
     Component{.key = "hinge", .glyph = ICON_LC_ROTATE_CW, .name = "Hinge"},
 };
 constexpr Component GROUP{.key = "", .glyph = FOLDER, .name = "Group"};
-constexpr Component BAKED{.key = "", .glyph = READ_ONLY, .name = "Baked: locked"};
+constexpr Component BAKED{.key = "", .glyph = ICON_LC_STAMP, .name = "Baked lighting: locked"};
 constexpr char SEARCH[] = ICON_LC_SEARCH " Search";
 
 // An unknown component borrows its name from the scene.
