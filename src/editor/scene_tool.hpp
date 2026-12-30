@@ -97,9 +97,9 @@ save_each(std::map<std::string, Doc>& docs, bool (*save)(Doc&, const std::filesy
 }
 
 // The TRCK entry a pack would hold for `timeline`'s tracks (scene_edit.py
-// trck), for Frames::set_tracks; none with `why` set.
+// trck), for Frames::set_tracks; none with `why` set. A request on `stop` ends it.
 std::optional<std::vector<uint8_t>> timeline_trck(const Timeline& timeline, const std::filesystem::path& folder,
-                                                  std::string* why);
+                                                  std::string* why, const std::stop_token& stop = {});
 // read_all's parse of read-tracks' JSON; none with `why` set.
 std::optional<Timeline> parse_timeline(const std::string& json, const DirectorSource& source, std::string* why);
 // rebuild's parse of bake.py list's output: the first column of each

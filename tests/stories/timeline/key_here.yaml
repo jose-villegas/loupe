@@ -26,9 +26,8 @@
 - name: Left and back
   loupe.input: {ref: //Timeline/Time, value: "0"}
 - loupe.input: {ref: //Timeline/Time, value: "0.75"}
-  check:
-  - {loupe.curve_v: ~, near: [[1, 5, -1], "${TOLERANCE}"]}
-  - {loupe.track_error: ~, le: "${TOLERANCE}"}
+  check: [{loupe.curve_v: ~, near: [[1, 5, -1], "${TOLERANCE}"]}]
+- loupe.wait: {until: [{loupe.track_error: ~, le: "${TOLERANCE}"}], timeout_s: 60}
 - name: Undone
   loupe.key: ctrl+z
   check: [{loupe.track_keys: ~, eq: 3}]

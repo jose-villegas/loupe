@@ -22,9 +22,8 @@
 - name: Played at the key's time
   loupe.click: //Timeline
 - loupe.input: {ref: //Timeline/Time, value: "1.5"}
-  check:
-  - {loupe.curve_v: ~, near: [[3, 6, 0], "${TOLERANCE}"]}
-  - {loupe.track_error: ~, le: "${TOLERANCE}"}
+  check: [{loupe.curve_v: ~, near: [[3, 6, 0], "${TOLERANCE}"]}]
+- loupe.wait: {until: [{loupe.track_error: ~, le: "${TOLERANCE}"}], timeout_s: 60}
 - name: Saved
   loupe.click: //Timeline/Save
   check: [{loupe.unsaved: ~, eq: false}]

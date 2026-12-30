@@ -1,0 +1,44 @@
+# ${SCENE}'s second position key edited twice while autana's build of the
+# edited tracks is held (held_trck/sitecustomize.py): the window ticks on with
+# the edit in Curves, the engine still on the tracks before it (track_error),
+# and only the second edit plays. A Save meanwhile writes it, and an undo leaves
+# the engine on the tracks it plays. curve_v and the track's offset are as in
+# edit_key.yaml.
+- name: ${SCENE} opened
+  loupe.open: ${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+  check: [{loupe.refusal: ~, eq: ""}]
+- name: The second key of the prop's position, at its time
+  loupe.click: //Timeline/prop.position
+- loupe.input: {ref: //Timeline/Time, value: "1.5"}
+- loupe.click: //Curves
+- loupe.input: {ref: //Curves/Key, value: "1"}
+  check: [{loupe.track_error: ~, le: "${TOLERANCE}"}]
+- name: Its y set to 4, which stays on screen, not played yet
+  loupe.input: {ref: "//Curves/Value/$$1", value: "4"}
+  check: [{loupe.curve_v: ~, near: [[3, 6, 0], "${TOLERANCE}"]}, {loupe.track_error: ~, ge: 2.9}]
+- loupe.keep: {TICKS: ticks}
+- name: The window ticking on through the build
+  loupe.wait: {while: [{loupe.track_error: ~, ge: 2.9}], for_s: 2}
+  check: [{loupe.ticks: ~, ne: "${TICKS}"}]
+- name: Its y set to 5 meanwhile
+  loupe.input: {ref: "//Curves/Value/$$1", value: "5"}
+- name: The first edit's build never plays
+  loupe.wait: {while: [{loupe.track_error: ~, ge: 3.9}], for_s: 5}
+- name: The second plays, and stays
+  loupe.wait: {until: [{loupe.track_error: ~, le: "${TOLERANCE}"}], timeout_s: 60}
+  check: [{loupe.curve_v: ~, near: [[3, 7, 0], "${TOLERANCE}"]}]
+- loupe.wait: {while: [{loupe.track_error: ~, le: "${TOLERANCE}"}], for_s: 7}
+- name: Its y set to 2, and saved before it plays
+  loupe.input: {ref: "//Curves/Value/$$1", value: "2"}
+- loupe.key: ctrl+s
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.track_error: ~, ge: 2.9}]
+- name: It plays after the save
+  loupe.wait: {until: [{loupe.track_error: ~, le: "${TOLERANCE}"}], timeout_s: 60}
+  check: [{loupe.curve_v: ~, near: [[3, 4, 0], "${TOLERANCE}"]}]
+- name: Its y set to 6, and undone before it plays
+  loupe.input: {ref: "//Curves/Value/$$1", value: "6"}
+  check: [{loupe.track_error: ~, ge: 3.9}]
+- loupe.key: ctrl+z
+  check: [{loupe.track_error: ~, le: "${TOLERANCE}"}]
+- loupe.wait: {while: [{loupe.track_error: ~, le: "${TOLERANCE}"}], for_s: 7}

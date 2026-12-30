@@ -1,8 +1,9 @@
 # The timeline recipes run by loupe-storyboard (STORYBOARD) offscreen
 # (offscreen.cmake), each on its own copy in OUT of its scene, so a save writes
-# the copy: scrub, edit_key and key_here on autana's (AUTANA) timeline fixture,
-# clips on clips/ here. The copy's mesh is the scene's, by its absolute path. Each run's output
-# goes in OUT/<recipe>.log; it fails when any run failed, after running them all.
+# the copy: clips on clips/ here, the others on autana's (AUTANA) timeline
+# fixture, edit_waits with its builds held (held_trck/sitecustomize.py). The
+# copy's mesh is the scene's, by its absolute path. Each run's output goes in
+# OUT/<recipe>.log; it fails when any run failed, after running them all.
 #
 #   cmake -DSTORYBOARD=... -DAUTANA=third_party/autana -DOUT=... -P tests/stories/timeline/run.cmake
 cmake_minimum_required(VERSION 3.25)
@@ -15,12 +16,15 @@ set(TOLERANCE 0.001)
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
 set(failed "")
-foreach(recipe IN ITEMS scrub replay edit_key key_here clips)
+foreach(recipe IN ITEMS scrub replay edit_key key_here clips edit_waits)
     set(from "${FIXTURE}")
     set(name "timeline.scene.toml")
     if(recipe STREQUAL "clips")
         set(from "${CMAKE_CURRENT_LIST_DIR}/clips")
         set(name "clips.scene.toml")
+    endif()
+    if(recipe STREQUAL "edit_waits") # the last, so no other is held
+        set(ENV{PYTHONPATH} "${CMAKE_CURRENT_LIST_DIR}/held_trck")
     endif()
     set(copy "${OUT}/${recipe}")
     file(COPY "${from}/" DESTINATION "${copy}")

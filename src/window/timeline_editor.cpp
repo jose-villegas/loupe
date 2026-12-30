@@ -23,6 +23,7 @@
 #include "window/flow.hpp"
 #include "window/key_colours.hpp"
 #include "window/panels.hpp"
+#include "window/wait_notice.hpp"
 // After imgui.h, whose types their headers use without including it.
 #include "ImCurveEdit.h"
 #include "ImZoomSlider.h"
@@ -129,6 +130,8 @@ constexpr std::array<float, 12> TICK_STEPS_S = {0.01F, 0.02F, 0.05F, 0.1F,  0.2F
 constexpr float MIN_TICK_PX = 64.0F;
 // The names column both panels keep left of their time axis, in font sizes.
 constexpr float NAMES_EM = 16.0F;
+// The most an edit's wait takes of its line, in font sizes.
+constexpr float EDIT_WAIT_EM = 14.0F;
 // A key's diamond's half size, and how near a click picks one, in pixels.
 constexpr float DIAMOND_PX = 5.0F;
 constexpr ImU32 RULER_COLOUR = IM_COL32(45, 45, 52, 255);
@@ -466,6 +469,18 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s, Curv
     }
 }
 
+// The wait for the last edit to play, in the room left on the last item's line, so nothing moves.
+void
+draw_edit_wait(const TimelineEdit& edit) {
+    if (!edit.building.running() || edit.building.landed()) {
+        return;
+    }
+    ImGui::SameLine();
+    const float room = std::max(ImGui::GetContentRegionAvail().x, 1.0F);
+    draw_wait_notice(wait_notice("Applying the edit", edit.building.elapsed_s()), false,
+                     std::min(room, ImGui::GetFontSize() * EDIT_WAIT_EM));
+}
+
 // The selected key's index, time and value fields, and its tangents for a
 // track that keeps them; a change moves the track's edit.
 void
@@ -475,6 +490,7 @@ draw_key_fields(Editor& editor, Track track) {
     if (ImGui::InputInt("Key", &edit.key)) {
         edit.key = std::clamp(edit.key, 0, static_cast<int>(track.keys.size()) - 1);
     }
+    draw_edit_wait(edit);
     edit.key = std::clamp(edit.key, 0, std::max(0, static_cast<int>(track.keys.size()) - 1));
     if (track.keys.empty()) {
         return;
@@ -604,7 +620,7 @@ resume_director(Frames& frames, const std::string& director) {
     return frames.play_director(director);
 }
 
-// Play or Pause, the time field, Key here and Save, and the last refusal to play.
+// Play or Pause, the time field, Key here and Save, the wait for an edit to play, and the last refusal to.
 void
 draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::optional<Frames::DirectorClock>& clock) {
     const TimelineEdit& edit = editor.timeline;
@@ -637,6 +653,7 @@ draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::op
     if (ImGui::Button("Save")) {
         apply(editor, EditAsk{.save = true, .as_step = false});
     }
+    draw_edit_wait(edit);
     if (!edit.error.empty()) {
         ImGui::TextColored(ImVec4(1.0F, 0.45F, 0.4F, 1.0F), "Not played: %s", edit.error.c_str());
     }
@@ -745,6 +762,26 @@ observe_drawn(const TimelineEdit& edit, Observed& seen) {
     }
 }
 
+// Gives the engine the tracks built, once they are, unless their build was
+// cancelled. False when they are refused, by trck or the engine.
+bool
+play_built(TimelineEdit& edit, Frames& frames) {
+    std::optional<BuiltTracks> built = edit.building.take();
+    if (!built || edit.building.cancelled()) {
+        return true;
+    }
+    const std::string& director = edit.asked.director;
+    // Tried once per change: a refusal stays on screen until the tracks change again.
+    edit.sent[director] = edit.asked.tracks;
+    if (built->trck && frames.set_tracks(director, std::move(*built->trck), &built->why)) {
+        edit.error.clear();
+        return true;
+    }
+    edit.error = built->why.empty() ? "the Console says why" : built->why;
+    log::error(std::format("{}'s timeline does not play: {}", director, edit.error));
+    return false;
+}
+
 } // namespace
 
 void
@@ -795,25 +832,26 @@ key_here(Editor& editor, std::string* why) {
 bool
 sync_timelines(Editor& editor, Frames& frames, const std::filesystem::path& folder) {
     TimelineEdit& edit = editor.timeline;
-    if (edit.drag.open()) {
-        return true;
+    const std::map<std::string, editor::Timeline>& timelines = editor.work.docs.timelines;
+    if (edit.building.running()) {
+        const auto now = timelines.find(edit.asked.director);
+        if (now == timelines.end() || now->second.tracks != edit.asked.tracks) {
+            edit.building.cancel();
+        }
     }
-    bool ok = true;
-    for (const auto& [director, timeline] : editor.work.docs.timelines) {
-        if (edit.sent[director] == timeline.tracks) {
-            continue;
-        }
-        // Tried once per change: a refusal stays on screen until the tracks change again.
-        edit.sent[director] = timeline.tracks;
-        std::string why;
-        std::optional<std::vector<uint8_t>> trck = editor::timeline_trck(timeline, folder, &why);
-        if (!trck || !frames.set_tracks(director, std::move(*trck), &why)) {
-            edit.error = why;
-            log::error(std::format("{}'s timeline does not play: {}", director, why));
-            ok = false;
-            continue;
-        }
-        edit.error.clear();
+    const bool ok = play_built(edit, frames);
+    if (edit.building.running() || edit.drag.open()) {
+        return ok;
+    }
+    const auto changed = std::ranges::find_if(
+        timelines, [&](const auto& entry) { return edit.sent[entry.first] != entry.second.tracks; });
+    if (changed != timelines.end()) {
+        edit.asked = changed->second;
+        edit.building.start([timeline = edit.asked, folder](const std::stop_token& stop) {
+            BuiltTracks built;
+            built.trck = editor::timeline_trck(timeline, folder, &built.why, stop);
+            return built;
+        });
     }
     return ok;
 }

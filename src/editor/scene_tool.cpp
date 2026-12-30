@@ -109,12 +109,13 @@ key_text(const CameraPath& path, const CameraKey& key) {
     return std::format("{}:{}:{}:{}", from, number_text(key.t), vector_text(key.eye), vector_text(key.look_at));
 }
 
-// scene_edit.py `command` on `toml`, `args` after it, logged in `folder`.
+// scene_edit.py `command` on `toml`, `args` after it, its log and temporary files in `folder`; a request on `stop`
+// ends it, which leaves those files there.
 bool
 scene_edit(const char* command, const fs::path& toml, std::vector<std::string> args, const fs::path& folder,
-           std::string* why) {
+           std::string* why, const std::stop_token& stop = {}) {
     args.insert(args.begin(), {command, utf8(toml)});
-    return autana_tool(SCENE_EDIT, args, folder / "scene_edit.log", why).has_value();
+    return autana_tool(SCENE_EDIT, args, folder / "scene_edit.log", why, stop, {{"TMPDIR", utf8(folder)}}).has_value();
 }
 
 // scene_edit.py `command` on `toml` with `args`, then `saved` to mark the
@@ -637,11 +638,11 @@ save_timeline(Timeline& timeline, const fs::path& folder, std::string* why) {
 }
 
 std::optional<std::vector<uint8_t>>
-timeline_trck(const Timeline& timeline, const fs::path& folder, std::string* why) {
+timeline_trck(const Timeline& timeline, const fs::path& folder, std::string* why, const std::stop_token& stop) {
     const fs::path given = write_tracks(timeline, folder, why);
     const fs::path out = folder / "edited.trck";
     if (given.empty()
-        || !scene_edit("trck", timeline.keys_toml, {"--tracks", utf8(given), "--out", utf8(out)}, folder, why)) {
+        || !scene_edit("trck", timeline.keys_toml, {"--tracks", utf8(given), "--out", utf8(out)}, folder, why, stop)) {
         return std::nullopt;
     }
     std::ifstream in(out, std::ios::binary);
