@@ -862,45 +862,38 @@ draw_project_panel(window::ProjectView& view, window::Editor* editor, const wind
 // refuses one: what opened it, its objects as its file has them, and the one selected.
 struct EmptyScene {
     Options options;
-    std::vector<project::OutlineRow> objects;
+    std::vector<editor::Object> objects;
+    window::ObjectTree tree;
     std::string selected;
-};
 
-// The Outliner of `scene`: a row an object; a click selects, a right-click opens `menu`.
-void
-draw_empty_outliner(EmptyScene& scene, window::OutlinerMenu& menu) {
-    for (size_t i = 0; i < scene.objects.size(); i++) {
-        const project::OutlineRow& row = scene.objects[i];
-        ImGui::PushID(static_cast<int>(i));
-        if (menu.renaming == row.name) {
-            draw_object_name(menu);
-        } else {
-            if (window::selectable_row(row.name.c_str(), scene.selected == row.name,
-                                       ImGui::CalcTextSize(row.name.c_str()))) {
-                scene.selected = row.name;
-            }
-            object_menu(menu, row.name);
-            ImGui::SameLine();
-            window::hint(row.kind.c_str());
+    void
+    update(project::Outline outline) {
+        objects.clear();
+        for (auto& row : outline.objects) {
+            auto& object = objects.emplace_back();
+            object.path = std::move(row.name);
+            object.parent = std::move(row.parent);
+            object.components = std::move(row.components);
         }
-        ImGui::PopID();
+        tree = window::object_tree(objects);
     }
-    window::outliner_background(menu, scene.selected, false);
-}
+};
 
 // The Outliner: `source`'s objects, or `editor`'s, or `empty`'s, or why `shown` has none; empty with nothing
 // shown. Under them, why the last change asked of `menu` was not made.
 void
 draw_outliner_panel(const Shown* shown, window::Editor* editor, window::SourceView* source, EmptyScene* empty,
                     window::OutlinerMenu& menu) {
-    // A tree row cannot wrap: an object named wider than the panel scrolls sideways.
-    if (ImGui::Begin(window::OUTLINER.title.data(), nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
+    if (ImGui::Begin(window::OUTLINER.title.data())) {
+        if (source != nullptr || editor != nullptr || empty != nullptr) {
+            window::filter_box(menu.filter, window::icon::SEARCH);
+        }
         if (source != nullptr) {
-            window::draw_source_outliner(*source);
+            window::draw_source_outliner(*source, menu.filter);
         } else if (editor != nullptr) {
             window::draw_outliner(*editor, menu);
         } else if (empty != nullptr) {
-            draw_empty_outliner(*empty, menu);
+            window::draw_objects(empty->tree, empty->objects, menu, empty->selected, nullptr);
         } else if (shown != nullptr) {
             ImGui::TextWrapped("%s", shown->editor_why.c_str());
         }
@@ -1795,7 +1788,9 @@ Window::open_empty(const Options& options) {
     if (!outline || outline->draws) {
         return false;
     }
-    empty_ = EmptyScene{.options = options, .objects = std::move(outline->objects), .selected = {}};
+    empty_.emplace();
+    empty_->options = options;
+    empty_->update(std::move(*outline));
     refusal_ = {};
     reopen_.reset();
     landed_ = true;
@@ -1953,7 +1948,7 @@ Window::follow_empty() {
     } else if (outline->draws) {
         open_scene(options);
     } else {
-        empty_->objects = std::move(outline->objects);
+        empty_->update(std::move(*outline));
     }
 }
 
@@ -2998,6 +2993,7 @@ Window::close() {
     // A name being edited, and why one was refused, were of what closed.
     outliner_.renaming.clear();
     outliner_.why.clear();
+    outliner_.filter.Clear();
     outliner_.held.reset();
 }
 

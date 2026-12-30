@@ -336,6 +336,10 @@ add_executable(tracks_test tracks_test.cpp)
 target_link_libraries(tracks_test PRIVATE loupe_core)
 add_test(NAME tracks COMMAND tracks_test)
 # Every icon IconsLucide.h names is in every face load_fonts() builds.
+add_executable(outliner_test outliner_test.cpp)
+target_link_libraries(outliner_test PRIVATE loupe_core loupe_window)
+add_test(NAME outliner COMMAND outliner_test)
+
 add_executable(icons_test icons_test.cpp)
 target_link_libraries(icons_test PRIVATE loupe_core loupe_window)
 add_test(NAME icons COMMAND icons_test "${PROJECT_SOURCE_DIR}/third_party/IconFontCppHeaders/IconsLucide.h")

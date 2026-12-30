@@ -9,7 +9,7 @@
 - loupe.wait: {until: [{loupe.screen: ~, eq: empty}], timeout_s: 30}
 - loupe.screenshot: before.png
 - name: A mesh dropped in
-  loupe.drag_item: {from: "//Project/$$0/files/shape.obj", to: "//Outliner/$$0/camera"}
+  loupe.drag_item: {from: "//Project/$$0/files/shape.obj", to: //Outliner/camera}
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 240}
   check:
   - {loupe.refusal: ~, eq: ""}

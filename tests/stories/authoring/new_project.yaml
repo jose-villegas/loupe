@@ -17,7 +17,7 @@
   - {loupe.project_checkout: ~, eq: bundled}
   - {loupe.refusal: ~, eq: ""}
 - name: Its camera
-  loupe.click: "//Outliner/$$0/camera"
+  loupe.click: //Outliner/camera
 - loupe.screenshot: empty.png
 - name: Its scene, renamed where it is
   loupe.right_click: "//Project/$$0/${NAME}/main.scene.toml"
@@ -29,15 +29,16 @@
   - {loupe.screen: ~, eq: empty}
   - {loupe.refusal: ~, eq: ""}
 - name: Its camera, renamed in the Outliner
-  loupe.right_click: "//Outliner/$$0/camera"
+  loupe.right_click: //Outliner/camera
 - loupe.click: "//$FOCUSED/Rename"
 - loupe.input: {ref: "//Outliner/##Name", value: eye}
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}], timeout_s: 30}
-- loupe.click: "//Outliner/$$0/eye"
+- loupe.input: {ref: "//Outliner/Filter", value: "camera"}
+- loupe.click: //Outliner/eye
 - name: Undone, in the scene as it is now called
   loupe.key: ctrl+z
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 4}], timeout_s: 30}
-- loupe.click: "//Outliner/$$0/camera"
+- loupe.click: //Outliner/camera
 - name: The same name again
   loupe.click: "//loupe/##MenuBar/File"
 - loupe.click: "//$FOCUSED/New Project..."

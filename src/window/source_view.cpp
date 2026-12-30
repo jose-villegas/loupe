@@ -14,6 +14,7 @@
 #include "imgui_internal.h"
 #include "window/flow.hpp"
 #include "window/observer.hpp"
+#include "window/outliner.hpp"
 #include "window/theme.hpp"
 
 namespace loupe::window {
@@ -277,17 +278,34 @@ draw_source(SourceView& shown) {
     return ask;
 }
 
+static void
+filter_objects(SourceView& shown, const ImGuiTextFilter& filter) {
+    if (!filter.IsActive() || shown.filtered_for == filter.InputBuf) {
+        return;
+    }
+    shown.filtered_for = filter.InputBuf;
+    shown.matches.clear();
+    const auto& objects = shown.mesh().objects;
+    for (size_t i = 0; i < objects.size(); i++) {
+        if (mesh_matches(filter, objects[i].name)) {
+            shown.matches.push_back(i);
+        }
+    }
+}
+
 void
-draw_source_outliner(SourceView& shown) {
+draw_source_outliner(SourceView& shown, const ImGuiTextFilter& filter) {
+    filter_objects(shown, filter);
+    const auto& objects = shown.mesh().objects;
     // A file holds thousands of objects: only the rows in sight are drawn.
     ImGuiListClipper rows;
-    rows.Begin(static_cast<int>(shown.mesh().objects.size()));
+    rows.Begin(static_cast<int>(filter.IsActive() ? shown.matches.size() : objects.size()));
     while (rows.Step()) {
         for (int i = rows.DisplayStart; i < rows.DisplayEnd; i++) {
-            const auto object = static_cast<size_t>(i);
-            ImGui::PushID(i); // two objects may share a name
-            // manual: data, the file's objects
-            if (selectable_row(shown.mesh().objects[object].name.c_str(), shown.selected == object)) {
+            const auto index = static_cast<size_t>(i);
+            const size_t object = filter.IsActive() ? shown.matches[index] : index;
+            ImGui::PushID(static_cast<int>(object)); // two objects may share a name
+            if (mesh_row(objects[object].name, shown.selected == object)) {
                 select(shown, object);
             }
             ImGui::PopID();

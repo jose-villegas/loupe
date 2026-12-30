@@ -159,9 +159,9 @@ void draw_timeline(const Frames& frames, Timeline& timeline);
 float view_picker_width(const std::vector<DebugView>& views);
 // The debug-view picker; true when `view` changed.
 bool draw_view_picker(const std::vector<DebugView>& views, int* view);
-// A filter box across the panel, labelled Filter: ImGuiTextFilter's syntax,
+// A filter box across the panel, labelled Filter or with an inline hint:
 // "a,b" keeping lines holding either and "-a" dropping those holding a.
-void filter_box(ImGuiTextFilter& filter);
+void filter_box(ImGuiTextFilter& filter, const char* hint = nullptr);
 
 // What the frame debugger shows: the run, its views, and for a stream its
 // counts and, while it is live, the board's link and the save.

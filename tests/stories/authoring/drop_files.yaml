@@ -20,7 +20,7 @@
   - {loupe.project_selected: ~, eq: shape.obj}
 - loupe.screenshot: imported.png
 - name: Drawn
-  loupe.drag_item: {from: "//Project/$$0/files/props/shape.obj", to: "//Outliner/$$0/camera"}
+  loupe.drag_item: {from: "//Project/$$0/files/props/shape.obj", to: //Outliner/camera}
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 240}
   check: [{loupe.scene_opens: ~, eq: 2}]
 - loupe.screenshot: drawn.png

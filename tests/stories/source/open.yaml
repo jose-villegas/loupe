@@ -19,12 +19,14 @@
 - name: Forward, at the pace that crosses the courtyard in 20 s
   loupe.hold: {key: W, ticks: 30}
   check: [{loupe.crossing_s: ~, near: [20, 0.05]}]
+- loupe.input: {ref: "//Outliner/Filter", value: "FEN"}
 - name: The fence, by its name
   loupe.click: "//Outliner/$$12/Fence"
   check: [{loupe.source_selected: ~, eq: Fence}]
 - name: An object picked takes the Inspector from the file selected in the Project panel
   loupe.click: //Project/$$0/source/courtyard.gltf
   check: [{loupe.project_selected: ~, eq: courtyard.gltf}]
+- loupe.input: {ref: "//Outliner/Filter", value: "mesh"}
 - loupe.click: "//Outliner/$$11/Fountain"
   check: [{loupe.project_selected: ~, eq: ""}, {loupe.source_selected: ~, eq: Fountain}]
 - name: Stood on +Z
