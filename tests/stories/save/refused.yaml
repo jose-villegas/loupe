@@ -1,6 +1,6 @@
 # A save that fails names the file and why and keeps the move, and the save
 # asked for meanwhile does not run. Closing the project during another waits,
-# says why it failed, and Keep open keeps the scene; then Close without saving
+# says why it failed, and Cancel keeps the scene; then Don't save
 # closes it, the file as it was.
 - loupe.include: open.yaml
 - loupe.copy_file: {from: "${RULES}/refuse.txt", to: "${HELD}/rule.txt"}
@@ -20,7 +20,7 @@
   check: [{loupe.screen: ~, eq: scene}]
 - loupe.screenshot: refused.png
 - name: Kept open
-  loupe.click: //Saving/Keep open
+  loupe.click: //Saving/Cancel
 - loupe.wait: 5
   check: [{loupe.screen: ~, eq: scene}, {loupe.unsaved: ~, eq: true}]
 - name: A scene dropped on the window while the dialog asks
@@ -31,11 +31,13 @@
 - loupe.drop_files: {files: ["${SCENE}"], to: //Outliner/prop}
 - loupe.wait: 5
   check: [{loupe.scene_opens: ~, eq: 1}, {loupe.unsaved: ~, eq: true}]
-- loupe.click: //Saving/Keep open
+- loupe.click: //Saving/Cancel
 - name: Closed without saving
-  loupe.key: ctrl+s
-- loupe.click: "//loupe/##MenuBar/File"
+  loupe.click: "//loupe/##MenuBar/File"
 - loupe.click: "//$FOCUSED/Close Project"
+- loupe.click: //Saving/Save
+  check: [{loupe.scene_saving: ~, eq: true}]
 - loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
-- loupe.click: //Saving/Close without saving
+  check: [{loupe.screen: ~, eq: scene}, {loupe.unsaved: ~, eq: true}]
+- loupe.click: "//Saving/Don't save"
 - loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 10}

@@ -134,11 +134,9 @@ void finish_saves(Editor& editor);
 // The save's wait; empty for none, or a brief one.
 WaitNotice save_notice(const Editor& editor);
 
-enum class Closing : uint8_t { Wait, KeepOpen, Leave };
+enum class Closing : uint8_t { Wait, Save, Leave, Cancel };
 
-// The dialog over a scene that closes once `editor`'s save is done: its wait
-// and Keep open; after a save that failed, why, and Close without saving. What
-// was pressed. With none it closes.
+// Asks about unsaved changes, shows a save's progress or says why it failed.
 Closing draw_saving(const Editor* editor);
 // Makes the saves no step holds one step, so the undo of their moves outlives
 // the scene's close. The moves' own steps go with it.

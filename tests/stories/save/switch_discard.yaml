@@ -1,0 +1,3 @@
+- loupe.include: switch.yaml
+- loupe.click: "//Saving/Don't save"
+  check: [{loupe.scene_opens: ~, eq: 2}, {loupe.screen: ~, eq: empty}]

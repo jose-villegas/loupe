@@ -43,10 +43,6 @@ file(COPY "${AUTANA}/launcher/demo/sponza" DESTINATION "${OUT}/probes/launcher/d
 file(COPY "${AUTANA}/launcher/bakes.lock" DESTINATION "${OUT}/probes/launcher")
 file(APPEND "${OUT}/probes/launcher/demo/sponza/sponza.probes.toml" "\ndirections = 512\nspp = 4\n")
 file(WRITE "${OUT}/probes/loupe.project.toml" "name = 'Sponza'\nroots = ['launcher/demo']\n")
-# saving.yaml's save, refused as by a file nobody may write.
-file(WRITE "${OUT}/held/rule.txt" "set \n[Errno 13] Permission denied: 'capybara.scene.toml'")
-set(ENV{LOUPE_HELD} "${OUT}/held")
-set(ENV{PYTHONPATH} "${RECIPES}/../save/held_save")
 file(GLOB recipes "${RECIPES}/*.yaml")
 foreach(recipe IN LISTS recipes)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${recipe}" -o "${OUT}/shots" --scale ${SCALE}

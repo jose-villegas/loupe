@@ -68,7 +68,7 @@ class Script {
 };
 
 // Runs the window, hidden, its panels at `content_scale`, as `script` asks
-// until it is done or the window closes; its settings and recordings in
+// until it is done, even after a close request; its settings and recordings in
 // `config`, and View recording inside the hold `lock_token` names when it is
 // not empty. False when no window opened or a run failed.
 bool run_scripted(float content_scale, Script& script, const std::filesystem::path& config,

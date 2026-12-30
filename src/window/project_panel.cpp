@@ -384,9 +384,6 @@ take_changes(ProjectView& view, ProjectAsk& ask) {
         view.imports.queue.want(*source);
     }
     FilesChanged done = std::exchange(view.menu.done, {});
-    if (done.made_scene) {
-        ask.open = std::move(done.made_scene);
-    }
     if (done.renamed) {
         view.selected = project::moved(view.selected, *done.renamed);
         follow_rename(view, *done.renamed);

@@ -13,10 +13,12 @@ Names a project and makes it. **New Project...** on the
 | Create | makes the folder with its `loupe.project.toml` and a scene, `main.scene.toml`, and opens it |
 | Cancel | closes the dialog and makes nothing |
 
+× and Escape also cancel. While typing, Escape leaves the field first.
+
 A folder that holds a project already is refused and left as it is. One that
 holds only assets becomes a project with them in it; when there is a scene
-among them, no `main.scene.toml` is added. While the open scene has changes not
-saved, Create makes nothing and says so.
+among them, no `main.scene.toml` is added. **Create** [asks about unsaved
+changes](Saving.md) before making the project.
 
 The first scene can be renamed in the [Project](Project.md) panel whenever you
 like. It holds a camera and no mesh: the [Outliner](Outliner.md) lists the

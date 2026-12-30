@@ -1,6 +1,7 @@
 # Menus
 
-The window's menu bar, on the start panel and over a project alike.
+The window's menu bar, on the start panel and over a project alike. Before a
+command closes a scene, Loupe [asks about unsaved changes](windows/Saving.md).
 
 ![The menu bar over the start panel: File, Window and About](../shots/start-panel.png)
 

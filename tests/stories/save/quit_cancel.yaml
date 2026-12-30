@@ -1,0 +1,12 @@
+- loupe.include: move.yaml
+- loupe.close_window: ~
+- loupe.click: //Saving/Cancel
+  check: [{loupe.quit: ~, eq: false}, {loupe.unsaved: ~, eq: true}]
+- loupe.close_window: ~
+- loupe.click: "//Saving/#CLOSE"
+  check: [{loupe.quit: ~, eq: false}, {loupe.unsaved: ~, eq: true}]
+- loupe.click: //Outliner/prop
+- loupe.close_window: ~
+- loupe.key: Escape
+  check: [{loupe.quit: ~, eq: false}, {loupe.unsaved: ~, eq: true}, {loupe.scene_selected: ~, eq: prop}]
+- loupe.click: //Outliner/prop

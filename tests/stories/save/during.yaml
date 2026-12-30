@@ -1,0 +1,9 @@
+- loupe.include: move.yaml
+- loupe.key: ctrl+s
+- loupe.input: {ref: "//Inspector/position/$$0", value: "2"}
+- loupe.close_window: ~
+  check: [{loupe.scene_saving: ~, eq: true}]
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+  check: [{loupe.quit: ~, eq: false}, {loupe.unsaved: ~, eq: true}]
+- loupe.click: //Saving/Save
+- loupe.wait: {until: [{loupe.quit: ~, eq: true}], timeout_s: 60}

@@ -7,6 +7,31 @@
 
 namespace loupe::window {
 
+Modal
+begin_modal(const char* title) {
+    if (!ImGui::IsPopupOpen(title)) {
+        return Modal::Closed;
+    }
+    bool open = true;
+    if (!ImGui::BeginPopupModal(title, &open, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return open ? Modal::Closed : Modal::Dismissed;
+    }
+    if (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        // About closes before the panels read their keys.
+        ImGui::SetKeyOwner(ImGuiKey_Escape, ImGui::GetCurrentWindow()->ID, ImGuiInputFlags_LockUntilRelease);
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return Modal::Dismissed;
+    }
+    return Modal::Open;
+}
+
+bool
+clear_selection_key() {
+    return !ImGui::GetIO().WantTextInput && ImGui::GetTopMostPopupModal() == nullptr
+           && ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+}
+
 void
 flow(float width) {
     // Past the last item the cursor starts the next line, so it and the room

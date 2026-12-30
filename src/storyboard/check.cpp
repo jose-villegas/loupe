@@ -283,6 +283,7 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
         {"scene_opens", observed.scene_opens},
         {"unsaved", observed.unsaved},
         {"scene_saving", observed.scene_saving},
+        {"quit", observed.quit},
         {"save_status", observed.save_status},
         {"outliner_why", observed.outliner_why},
         {"opening", observed.opening},

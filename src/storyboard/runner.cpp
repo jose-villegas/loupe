@@ -411,7 +411,17 @@ clipboard_holds(const std::string& wanted, bool exact, std::string* why) {
     return true;
 }
 
+bool
+close_window(ImGuiTestContext* ctx, const nlohmann::json&, std::string*) {
+    SDL_Event event = {};
+    event.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+    SDL_PushEvent(&event);
+    ctx->Yield(2);
+    return true;
+}
+
 constexpr std::array INPUT_STEPS = {
+    InputStep{.key = "loupe.close_window", .run = close_window},
     InputStep{.key = "loupe.click", .run = click},
     InputStep{.key = "loupe.check",
               .run = item_step<[](ImGuiTestContext* ctx, const char* ref) { ctx->ItemCheck(ref); }>},

@@ -1,0 +1,4 @@
+- loupe.include: switch.yaml
+- loupe.key: Enter
+  check: [{loupe.scene_saving: ~, eq: true}, {loupe.scene_opens: ~, eq: 1}]
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}, {loupe.screen: ~, eq: empty}], timeout_s: 60}

@@ -7,6 +7,7 @@
 #include "paths.hpp"
 #include "project/authoring.hpp"
 #include "window/demo_project.hpp"
+#include "window/flow.hpp"
 #include "window/icons.hpp"
 
 namespace fs = std::filesystem;
@@ -61,7 +62,7 @@ draw_new_project(NewProject& dialog) {
         ImGui::OpenPopup(NEW_PROJECT.title.data());
         dialog.ask = false;
     }
-    if (!ImGui::BeginPopupModal(NEW_PROJECT.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (begin_modal(NEW_PROJECT.title.data()) != Modal::Open) {
         return;
     }
     const float width = ImGui::GetFontSize() * DIALOG_WIDTH;

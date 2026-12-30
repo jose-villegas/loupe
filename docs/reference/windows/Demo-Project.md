@@ -14,6 +14,8 @@ Where a copy of autana's demo scenes goes, and what makes it. The start panel's
 | Open | in place of Copy and open, for a folder that holds a copy already |
 | Cancel | closes the dialog; a copy under way stops and leaves nothing |
 
+× and Escape also cancel. While typing, Escape leaves the field first.
+
 A folder holding other files is refused and left as it is. The dialog says so in
 red, as it does of a copy that failed, such as `Not copied: the disk is full`;
 hovering it shows the full path.

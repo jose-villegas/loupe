@@ -1,11 +1,17 @@
-// Rows of widgets that wrap at the panel's edge: each item after a row's first
-// goes beside the last one when it fits, else starts the next line, so a row
-// never runs past the panel, whatever its width or the labels' lengths.
+// Shared ImGui controls and layout for panels and dialogs.
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace loupe::window {
+
+enum class Modal : uint8_t { Closed, Open, Dismissed };
+
+// Only Open needs EndPopup(). The title bar's close button and Escape dismiss.
+Modal begin_modal(const char* title);
+// Escape outside a text field or dialog.
+bool clear_selection_key();
 
 // Puts the next item, `width` pixels wide, beside the last item when it fits
 // before the panel's right edge, else on the next line.
