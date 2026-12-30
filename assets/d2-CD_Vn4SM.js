@@ -1128,14 +1128,14 @@ LoupeLoupeC_window: {
 LoupeLoupeC_board: {
   label: "board"
 }
+LoupeLoupeC_source: {
+  label: "source"
+}
 LoupeLoupeC_packages: {
   label: "packages"
 }
 LoupeLoupeC_update: {
   label: "update"
-}
-LoupeLoupeC_source: {
-  label: "source"
 }
 LoupeLoupeC_log: {
   label: "log"
@@ -1223,8 +1223,8 @@ LoupeLoupeC_window.M_outliner_menu -> LoupeLoupeC_src
 LoupeLoupeC_window.M_progressive -> LoupeLoupeC_draw
 LoupeLoupeC_window.M_project_menu -> LoupeLoupeC_src
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_board
-LoupeLoupeC_window.M_run_window -> LoupeLoupeC_packages
-LoupeLoupeC_window.M_run_window -> LoupeLoupeC_update
+LoupeLoupeC_window.M_shot -> LoupeLoupeC_packages
+LoupeLoupeC_window.M_shot -> LoupeLoupeC_update
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_project
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_source
 LoupeLoupeC_window.M_theme -> LoupeLoupeC_project
