@@ -1,5 +1,4 @@
 #include "window/panels.hpp"
-#include "window/theme.hpp"
 
 #include <algorithm>
 #include <array>
@@ -20,6 +19,7 @@
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace loupe::window {

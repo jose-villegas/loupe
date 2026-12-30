@@ -25,7 +25,7 @@
 
 namespace loupe::window {
 
-// Why something was not done (failure.hpp): its first line in that colour, the rest as its tooltip.
+// Why something was not done (failure.hpp): its first line in ERROR_COLOUR, the rest as its tooltip.
 void draw_failure(const std::string& why);
 // All of it as the tooltip of the item before, for one with no room for the line.
 void failure_tooltip(const std::string& why);

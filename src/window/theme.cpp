@@ -104,7 +104,8 @@ const ImVec4 WARNING_COLOUR = rgba(IM_COL32(255, 214, 143, 255));
 const ImVec4 VALID_COLOUR = rgba(SCENE);
 const ImU32 HIDDEN = IM_COL32(0, 0, 0, 0);
 const ImU32 KEY_COLOUR = IM_COL32(246, 206, 132, 255);
-const ImU32 PICKED_KEY_COLOUR = ACCENT;
+const ImU32 PICKED_KEY_COLOUR = TEXT;
+const ImU32 MARKER_RIM = PANEL;
 const ImU32 NOW_COLOUR = IM_COL32(255, 177, 138, 255);
 const ImU32 CURVE_COLOUR = ANIMATION;
 const ImU32 BLOCK_COLOUR = IM_COL32(66, 56, 91, 255);
@@ -276,11 +277,15 @@ curve_marks(ImGuiID graph) {
             continue;
         }
         for (auto& vertex : child->DrawList->VtxBuffer) {
-            const auto ink = vertex.col & ~IM_COL32_A_MASK;
-            if (ink == POINT || ink == HOVERED_POINT || ink == SELECTION_BOX || ink == PICKED_POINT_OR_CURVE) {
-                const auto mark = ink == POINT ? KEY_COLOUR : PICKED_KEY_COLOUR;
-                vertex.col = (vertex.col & IM_COL32_A_MASK) | (mark & ~IM_COL32_A_MASK);
+            ImU32 mark = ACCENT;
+            switch (vertex.col & ~IM_COL32_A_MASK) {
+                case POINT: mark = KEY_COLOUR; break;
+                case PICKED_POINT_OR_CURVE: mark = PICKED_KEY_COLOUR; break;
+                case HOVERED_POINT:
+                case SELECTION_BOX: break;
+                default: continue;
             }
+            vertex.col = (vertex.col & IM_COL32_A_MASK) | (mark & ~IM_COL32_A_MASK);
         }
     }
 }
