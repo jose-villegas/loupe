@@ -1,6 +1,8 @@
 // Loupe's dark theme. The frame around the render stays neutral.
 #include "window/theme.hpp"
 
+#include <format>
+
 #include "imgui_internal.h"
 #include "implot.h"
 // After imgui.h, whose types it uses.
@@ -121,17 +123,18 @@ const std::array<ImU32, 4> COMPONENT_COLOURS = {IM_COL32(255, 128, 128, 255), IM
                                                 IM_COL32(139, 184, 255, 255), TEXT};
 
 bool
-tool_button(const char* label, const char* tip, bool active, float width) {
+tool_button(const char* label, const char* glyph, bool active, const char* tip, float width) {
     ImGui::PushStyleColor(ImGuiCol_Button, active ? ACTIVE : FIELD);
     if (active) {
         ImGui::PushStyleColor(ImGuiCol_Text, ACCENT);
     }
     const float side = ImGui::GetFrameHeight();
+    const auto id = std::format("{}###{}", glyph, label);
     // manual: data, the tool's icon and stable name
-    const bool clicked = ImGui::Button(label, {width > 0 ? width : side, side});
+    const bool clicked = ImGui::Button(id.c_str(), {width > 0 ? width : side, side});
     ImGui::PopStyleColor(active ? 2 : 1);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled)) {
-        ImGui::SetTooltip("%s", tip);
+        ImGui::SetTooltip("%s", tip ? tip : label);
     }
     return clicked;
 }

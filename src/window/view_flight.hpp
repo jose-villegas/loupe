@@ -20,6 +20,7 @@ struct ViewFlight {
 // Start at the scale of the framed object, keeping the user's wheel adjustment.
 void start_flight(ViewFlight& flight, transformf_t pose, box3f_t box, float distance);
 void start_camera(ViewFlight& flight, transformf_t pose, box3f_t scene);
+fly_motion_steer_t flight_steer();
 // Called just after the picture, so only gestures starting over it are used.
 void navigate(ViewFlight& flight, bool focused, bool look = false);
 

@@ -209,10 +209,14 @@ turn_source(SourceView& shown, Up up) {
 
 void
 frame_box(ViewFlight& flight, box3f_t box) {
-    const ImVec2 room = ImGui::GetContentRegionAvail();
-    const float aspect = std::max(room.x, 1.0F) / std::max(room.y, 1.0F);
+    ViewCamera camera = flight.camera;
+    if (camera.width == 0) {
+        const ImVec2 room = ImGui::GetContentRegionAvail();
+        camera = camera_of(flight, std::max(1, static_cast<int>(room.x)), std::max(1, static_cast<int>(room.y)));
+    }
     constexpr float FILL = 0.8F;
-    const float slope = std::tan(VIEW_RADIANS / 2.0F) * FILL;
+    const float across = FILL * static_cast<float>(camera.width) / (2 * camera.fx);
+    const float above = FILL * static_cast<float>(camera.height) / (2 * camera.fy);
     transformf_t pose = transformf_identity();
     pose.rotation = flight.diagonal > 0 ? flight.fly.pose.rotation
                                         : quatf_looking(vec3f_normalize(FIRST_LOOK), {.x = 0, .y = 1, .z = 0});
@@ -223,8 +227,9 @@ frame_box(ViewFlight& flight, box3f_t box) {
     float back = 0;
     for (int corner = 0; corner < BOX3_CORNERS; ++corner) {
         const vec3f_t point = vec3f_sub(box3f_corner(box, corner), centre);
-        const float extent = std::max(std::abs(vec3f_dot(point, right)) / aspect, std::abs(vec3f_dot(point, up)));
-        back = std::max(back, extent / slope - vec3f_dot(point, forward));
+        const float extent =
+            std::max(std::abs(vec3f_dot(point, right)) / across, std::abs(vec3f_dot(point, up)) / above);
+        back = std::max(back, std::max(extent, camera.near_z) - vec3f_dot(point, forward));
     }
     pose.position = vec3f_sub(centre, vec3f_scale(forward, back));
     start_flight(flight, pose, box, back);
@@ -261,12 +266,14 @@ draw_flight(ViewFlight& shown, MeshView& view) {
 SourceAsk
 draw_source(SourceView& shown) {
     const SourceAsk ask = draw_bar(shown);
-    if (std::exchange(shown.flight.frame_selected, false) && shown.selected) {
-        const box3f_t local = shown.mesh().objects.at(*shown.selected).box;
-        if (!box3f_is_empty(local)) {
+    if (std::exchange(shown.flight.frame_selected, false)) {
+        const box3f_t local = shown.selected ? shown.mesh().objects.at(*shown.selected).box : box3f_empty();
+        if (box3f_is_empty(local)) {
+            frame_box(shown.flight, standing_box(shown));
+        } else {
             const mat4f_t world = placement(shown);
             frame_box(shown.flight, box3f_extend(box3f_extend(box3f_empty(), mat4f_apply(&world, local.lo)),
-                                               mat4f_apply(&world, local.hi)));
+                                                 mat4f_apply(&world, local.hi)));
         }
     }
     if (const auto click = draw_flight(shown.flight, *shown.view)) {

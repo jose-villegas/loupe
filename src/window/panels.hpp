@@ -155,6 +155,7 @@ void draw_board_controls(const Frames::StreamState& stream, const BoardLink::Sta
 // Play or pause, a step back and forward, and a scrubber over the run's frames.
 void draw_timeline(const Frames& frames, Timeline& timeline);
 bool scene_view(std::string_view name);
+void order_views(std::vector<DebugView>& views);
 // The debug-view picker; true when `view` changed.
 bool draw_view_picker(const std::vector<DebugView>& views, int* view);
 // A filter box across the panel, labelled Filter: ImGuiTextFilter's syntax,

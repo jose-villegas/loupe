@@ -1,0 +1,13 @@
+# Pull the Viewport's right splitter left until the toolbox overlaps the picture.
+- loupe.open: props.scene.toml
+- loupe.click: //Outliner/near
+  check: [{loupe.toolbox_over_picture: ~, eq: false}]
+- loupe.drag: {panel: Viewport, side: right-edge, button: left, by: [-330, 0]}
+  check: [{loupe.toolbox_over_picture: ~, eq: true}, {loupe.frame_visible: ~, eq: 1}]
+- loupe.click: //Viewport/**/Look (Q)
+  check: [{loupe.tool: ~, eq: Look (Q)}, {loupe.scene_selected: ~, eq: near}]
+- loupe.click: //Viewport/**/Scale (R)
+  check: [{loupe.tool: ~, eq: Scale (R)}, {loupe.scene_selected: ~, eq: near}, {loupe.unsaved: ~, eq: false}]
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/wireframe
+  check: [{loupe.debug_view: ~, eq: wireframe}]

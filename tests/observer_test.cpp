@@ -1,5 +1,4 @@
-// The observer's own part of flying, fly_motion being autana's: the start speed
-// read from the scene's box, and observer_steer() reading ImGui as steering. Keys
+// The start speed read from the scene's box, and flight_steer() reading ImGui as steering. Keys
 // map to the axes with the right button held, a right drag counts only when it
 // began over the frame, and the wheel only over it.
 #include <cmath>
@@ -8,14 +7,11 @@
 #include <initializer_list>
 
 #include "imgui.h"
-#include "window/observer.hpp"
 #include "window/view_flight.hpp"
 
 namespace {
 
-using loupe::window::OBSERVER_CROSSING_S;
-using loupe::window::observer_start_speed;
-using loupe::window::observer_steer;
+using loupe::window::flight_steer;
 
 constexpr float TOLERANCE = 1e-5F;
 // The frame's item, from the window's top left, and points over it and past it.
@@ -44,7 +40,7 @@ is_zero(vec3f_t v) {
 
 // One ImGui frame with the frame drawn as an item at the window's top left;
 // `before` runs after NewFrame, as the window's own reads of io would see it.
-// Returns what observer_steer() read just after the item.
+// Returns what flight_steer() read just after the item.
 fly_motion_steer_t
 tick(const std::function<void()>& before = {}, loupe::window::ViewFlight* flight = nullptr) {
     ImGui::NewFrame();
@@ -56,7 +52,7 @@ tick(const std::function<void()>& before = {}, loupe::window::ViewFlight* flight
     ImGui::Begin("frame", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
     ImGui::SetCursorScreenPos({0.0F, 0.0F});
     ImGui::InvisibleButton("frame", {FRAME_SIDE, FRAME_SIDE});
-    const fly_motion_steer_t steer = observer_steer();
+    const fly_motion_steer_t steer = flight_steer();
     if (flight != nullptr) {
         loupe::window::navigate(*flight, true);
     }
@@ -76,9 +72,12 @@ void
 start_speed() {
     const box3f_t metres = {.lo = {.x = 0.0F, .y = 0.0F, .z = 0.0F},
                             .hi = {.x = 3.0F, .y = 4.0F, .z = 12.0F}}; // 13 corner to corner
-    expect(std::fabs(observer_start_speed(metres) - (13.0F / OBSERVER_CROSSING_S)) < TOLERANCE,
+    loupe::window::ViewFlight flight;
+    start_camera(flight, transformf_identity(), metres);
+    expect(std::fabs(flight.fly.speed - (13.0F / FLY_MOTION_CROSSING_S)) < TOLERANCE,
            "the box is crossed corner to corner in the crossing time");
-    expect(observer_start_speed(box3f_empty()) == FLY_MOTION_START_SPEED, "an empty box starts at the start speed");
+    start_camera(flight, transformf_identity(), box3f_empty());
+    expect(flight.fly.speed == FLY_MOTION_START_SPEED, "an empty box starts at the start speed");
 }
 
 void
@@ -145,6 +144,18 @@ void
 wheel() {
     expect(wheel_at(OVER) == NOTCHES, "the wheel over the frame scales by its notches");
     expect(wheel_at(PAST) == 0.0F, "the wheel past the frame does not");
+}
+
+void
+framing() {
+    loupe::window::ViewFlight flight;
+    const box3f_t box{.lo = {-1, -1, -1}, .hi = {1, 1, 1}};
+    start_camera(flight, transformf_identity(), box);
+    flight.camera = {.fx = 500, .fy = 500, .cx = 100, .cy = 50, .width = 200, .height = 100};
+    (void)tick([&] { frame_box(flight, box); });
+    const float nearest = box.lo.z - flight.fly.pose.position.z;
+    const float height = (box.hi.y - box.lo.y) * flight.camera.fy / nearest;
+    expect(std::abs(height - 80.0F) < TOLERANCE, "F fits the box to the camera's lens even in a square panel");
 }
 
 void
@@ -217,6 +228,7 @@ main() {
     keys();
     drags();
     wheel();
+    framing();
     navigation();
     ImGui::DestroyContext();
     return failures == 0 ? 0 : 1;

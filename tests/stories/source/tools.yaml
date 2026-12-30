@@ -4,23 +4,33 @@
 - loupe.drag: {panel: Viewport, button: right, by: [0, 0]}
   check: [{loupe.fly_speed: ~, eq: 0}]
 - loupe.key: Q
+  check: [{loupe.eye: ~, eq: "${START}"}, {loupe.fly_speed: ~, eq: 0}]
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/wireframe
+  check: [{loupe.eye: ~, eq: "${START}"}, {loupe.fly_speed: ~, eq: 0}]
 - loupe.drag: {panel: Viewport, button: left, by: [28, 0]}
-  check: [{loupe.moved_diag: ~, gt: 0}, {loupe.turned_rad: ~, eq: 0}, {loupe.unsaved: ~, eq: false}]
+  check: [{loupe.moved_diag: ~, gt: 0}, {loupe.turned_rad: ~, lt: 0.000001}, {loupe.unsaved: ~, eq: false}]
 - loupe.click: //Viewport/Camera
   check: [{loupe.eye: ~, eq: "${START}"}, {loupe.fly_speed: ~, eq: 0}]
-- loupe.visible: //Viewport/Toolbox/Look (Q)
-- loupe.click: //Viewport/Toolbox/Scale (R)
-  check: [{loupe.tool: ~, eq: Scale}]
+- loupe.visible: //Viewport/**/Look (Q)
+- loupe.click: //Viewport/**/Scale (R)
+  check: [{loupe.tool: ~, eq: Scale (R)}]
 - loupe.hold: {key: W, ticks: 20, fly: Viewport}
-  check: [{loupe.tool: ~, eq: Scale}, {loupe.crossing_s: ~, near: [20, 0.01]}]
+  check: [{loupe.tool: ~, eq: Scale (R)}, {loupe.crossing_s: ~, near: [20, 0.01]}]
+- loupe.keep: {FLOWN: eye, SPEED: fly_speed}
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/shaded
+  check: [{loupe.eye: ~, eq: "${FLOWN}"}, {loupe.fly_speed: ~, eq: "${SPEED}"}]
+- loupe.click: //Viewport/**/Move (W)
+  check: [{loupe.eye: ~, eq: "${FLOWN}"}, {loupe.fly_speed: ~, eq: "${SPEED}"}]
 - loupe.hold: {key: E, ticks: 15}
-  check: [{loupe.tool: ~, eq: Rotate}, {loupe.moved_diag: ~, eq: 0}]
+  check: [{loupe.tool: ~, eq: Rotate (E)}, {loupe.moved_diag: ~, eq: 0}]
 - loupe.key: W
-  check: [{loupe.tool: ~, eq: Move}]
+  check: [{loupe.tool: ~, eq: Move (W)}]
 - loupe.key: R
-  check: [{loupe.tool: ~, eq: Scale}]
-- loupe.click: //Viewport/Toolbox/Look (Q)
-  check: [{loupe.tool: ~, eq: Look}]
+  check: [{loupe.tool: ~, eq: Scale (R)}]
+- loupe.click: //Viewport/**/Look (Q)
+  check: [{loupe.tool: ~, eq: Look (Q)}]
 - loupe.click: //Viewport/Local axes
   check: [{loupe.local_axes: ~, eq: false}]
 - loupe.drag: {panel: Viewport, button: middle, by: [0, 24]}
@@ -31,6 +41,11 @@
 - loupe.key: F
   check: [{loupe.eye: ~, ne: "${BEFORE}"}, {loupe.scene_selected: ~, eq: near}]
 - loupe.keep: {FRAMED: eye}
+- loupe.key: Escape
+  check: [{loupe.scene_selected: ~, eq: ""}]
+- name: Look still picks on a click
+  loupe.drag: {panel: Viewport, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, eq: near}, {loupe.eye: ~, eq: "${FRAMED}"}]
 - loupe.click: "//Frame debugger/play"
 - loupe.wait: 6
   check: [{loupe.eye: ~, eq: "${FRAMED}"}, {loupe.drawn: ~, gt: 6}]

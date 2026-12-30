@@ -1,8 +1,6 @@
-// The editor's camera paths: the selected camera's path drawn over the frame
-// with a handle on each key's eye and look_at, the key rows in the inspector,
-// and a scrub bar over the path. Every change is a SetKeys on the editor's one EditStack, and the
-// engine flies each camera on its edited path (Frames::fly) until it is the
-// path the pack was built with again.
+// The selected camera's path over the frame and its keys in the Inspector.
+// Edits go on the shared undo stack. Frames::fly plays them until the keys
+// match the packed path again.
 #pragma once
 
 #include <array>

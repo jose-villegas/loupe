@@ -52,7 +52,6 @@ constexpr const char LOOK[] = ICON_LC_HAND;
 constexpr const char MOVE[] = ICON_LC_MOVE_3D;
 constexpr const char ROTATE[] = ICON_LC_ROTATE_3D;
 constexpr const char SCALE[] = ICON_LC_SCALE_3D;
-constexpr const char LOCAL[] = ICON_LC_AXIS_3D;
 constexpr const char WORLD[] = ICON_LC_GLOBE;
 constexpr const char TEXTURES[] = ICON_LC_IMAGE;
 constexpr const char CAMERA[] = ICON_LC_VIDEO;

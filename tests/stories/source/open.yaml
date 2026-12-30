@@ -29,6 +29,11 @@
 - loupe.drag: {panel: Viewport, button: right, by: [0, 0]}
 - loupe.key: F
   check: [{loupe.eye: ~, ne: "${BEFORE}"}]
+- loupe.keep: {FENCE: eye}
+- loupe.key: Escape
+- name: F with nothing selected frames the whole mesh
+  loupe.key: F
+  check: [{loupe.eye: ~, ne: "${FENCE}"}, {loupe.source_selected: ~, eq: ""}]
 - name: An object picked takes the Inspector from the file selected in the Project panel
   loupe.click: //Project/$$0/source/courtyard.gltf
   check: [{loupe.project_selected: ~, eq: courtyard.gltf}]

@@ -18,7 +18,7 @@ Ctrl+Shift+Z and the letters do nothing; Ctrl+S is read whatever has it.
 | W, S | hold the right button over a scene, pack, source mesh, Scene or the observer | forward, back; hold Shift for five times the speed |
 | A, D | the same | left, right |
 | Q, E | the same | down, up |
-| F | over the picture with the right button up | frame the selection; in a pack, frame the scene |
+| F | over the picture with the right button up | frame the selection, or the whole scene or mesh when nothing is selected |
 | K | the [Timeline](windows/Timeline.md) focused | Key here: keys the picked track at the shown time |
 
 | Mouse | Where | Does |

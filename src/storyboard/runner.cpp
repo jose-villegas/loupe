@@ -866,25 +866,31 @@ Runner::keep(const nlohmann::json& value, std::string* why) {
             return false;
         }
         const nlohmann::json& seen = fields[wanted];
-        names_[name] = seen.is_string() ? seen.get<std::string>() : seen.dump();
+        names_[name] = text_of(seen);
         std::printf("loupe-storyboard: %s = %s (loupe.%s)\n", name.c_str(), names_[name].c_str(), wanted.c_str());
     }
     return true;
 }
 
-static bool
+namespace {
+
+bool
 aim(ImGuiTestContext* ctx, const ImGuiWindow& panel, const nlohmann::json& value, std::string* why) {
     ImVec2 from = panel.InnerRect.GetCenter();
     const std::string side = member(value, "side");
     if (side == "left" || side == "right") {
         from.x += panel.InnerRect.GetWidth() * (side == "left" ? -0.25F : 0.25F);
+    } else if (side == "right-edge") {
+        from.x = panel.Pos.x + panel.Size.x + ImGui::GetStyle().DockingSeparatorSize / 2;
     } else if (!side.empty()) {
-        *why = "side must be left or right";
+        *why = "side must be left, right or right-edge";
         return false;
     }
     ctx->MouseMoveToPos(from);
     return true;
 }
+
+} // namespace
 
 bool
 Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {

@@ -52,7 +52,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |
 | `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks; `fly: PANEL` holds the right mouse button over that panel, with optional `side` as in `drag`. Motion measures the camera from the 4th tick to the last. For `fly: Scene`, compare `scene_eye_z` before and after the hold |
-| `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; optional `side: left` or `side: right` starts in the middle of that half; `wheel: N` scrolls there with the button down |
+| `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; `side: left` or `side: right` starts in the middle of that half, `side: right-edge` on the right splitter; `wheel: N` scrolls there with the button down |
 | `loupe.wait: N` | lets N ticks pass |
 | `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock; a tick that runs past S s, such as one that builds a scene's pack, is judged by what it ended with first |
 | `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold, the tick that runs past S s included |
@@ -60,7 +60,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.send: LINE` | sends LINE to the live board's console, as Freeze board sends `FREEZE`; fails without a live board |
 | `loupe.pick: FILE` | answers the next file dialog, such as the one Compare with... opens, with FILE, relative to the recipe; the dialog is not shown |
 | `loupe.include: FILE` | the steps of the recipe FILE, relative to this one, in its place |
-| `loupe.keep: {NAME: FIELD}` | prints what the window shows for each `loupe.FIELD`, and makes it `${NAME}` in the steps after |
+| `loupe.keep: {NAME: FIELD}` | prints each `loupe.FIELD` and makes it `${NAME}` in the steps after. A list uses spaces between items, as in `eq` |
 | `loupe.clipboard: TEXT` | fails unless the clipboard contains TEXT, as the Console's Copy leaves it |
 | `loupe.clipboard: {png: FILE}` | writes the clipboard's original `image/png` bytes under the output directory |
 | `loupe.clipboard: {text_out: FILE}` | writes the SDL clipboard's UTF-8 bytes under the output directory |
@@ -139,9 +139,9 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `first_frame_s` | a scene's: from its pack built to its first frame in the viewport |
 | `fly_speed` | the speed of the flown camera or observer in scene units per second; 0 while following the scene camera |
 | `tool`, `local_axes` | the selected tool's name and whether the handles use local axes |
+| `toolbox_over_picture` | whether the toolbox overlaps the Viewport picture |
 | `debug_view` | the renderer's name for the current view |
 | `shot_status` | the result of Copy Shot or Copy Pose |
-| `returning`, `uploaded` | whether Loupe is replaying to return to the camera, and the engine draw count at the last upload |
 | `draw_ms` | a scene's: the wall ms autana took to draw each of its latest 30 engine frames, averaged. The present's pace caps `fps`, not this |
 | `frame_current` | whether the viewport shows the engine's latest frame: none drawn since it was last uploaded |
 | `frame_visible` | a scene's: the share of the image's height inside the Viewport, 1 when none of it is scrolled away |

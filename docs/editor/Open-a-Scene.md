@@ -53,7 +53,7 @@ The [Frame debugger](../reference/windows/Frame-Debugger.md) drives the
 2. The arrows and the timeline seek; a frame sought is the frame stepping
    straight there drew.
 3. The Viewport's view menu draws the same frame again under another debug view, such as
-   [`wireframe`](../reference/windows/Frame-Debugger.md#wireframe).
+   [`wireframe`](../reference/windows/Viewport.md#wireframe).
 
 ## Look from elsewhere
 

@@ -47,7 +47,8 @@ parts(const nlohmann::json& check) {
     return found.field.empty() || found.op.empty() ? Parts{} : found;
 }
 
-// `value` as text: a string itself, a list its items joined by a space, else JSON.
+} // namespace
+
 std::string
 text_of(const nlohmann::json& value) {
     if (value.is_string()) {
@@ -62,6 +63,8 @@ text_of(const nlohmann::json& value) {
     }
     return value.dump();
 }
+
+namespace {
 
 template <typename T>
 bool
@@ -331,10 +334,9 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
         {"scene_selected", observed.scene_selected},
         {"tool", observed.tool},
         {"local_axes", observed.local_axes},
+        {"toolbox_over_picture", observed.toolbox_over_picture},
         {"debug_view", observed.debug_view},
         {"shot_status", observed.shot_status},
-        {"returning", observed.returning},
-        {"uploaded", observed.uploaded},
         {"compare_matched", observed.compare_matched},
         {"eye", observed.eye ? nlohmann::json{observed.eye->x, observed.eye->y, observed.eye->z} : nlohmann::json()},
         {"track", observed.track},

@@ -20,6 +20,10 @@
 - loupe.key: F
 - loupe.wait: 3
   check: [{loupe.scene_eye_z: ~, near: ["${FRAMED}", 0.001]}]
+- loupe.key: Escape
+- loupe.key: F
+- loupe.wait: 3
+  check: [{loupe.scene_eye_z: ~, near: ["${BEFORE}", 0.001]}]
 - loupe.double_click: //Outliner/near/far
 - loupe.key: Escape
 - loupe.drag: {panel: Scene, button: left, by: [0, 0]}

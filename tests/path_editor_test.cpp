@@ -162,7 +162,8 @@ sync(loupe::window::Editor& editor, Engine& engine, const std::string& detached 
         [&engine](const std::string& name) {
             engine.landed.push_back(name);
             return !engine.fails;
-        }, detached);
+        },
+        detached);
 }
 
 bool
@@ -241,8 +242,7 @@ cameras_sync_apart() {
     (void)sync(editor, engine);
     (void)sync(editor, engine, CAMERA);
     ok &=
-        check(sync(editor, engine) && engine.landed.empty()
-                  && engine.flown == std::vector<std::string>{CAMERA}
+        check(sync(editor, engine) && engine.landed.empty() && engine.flown == std::vector<std::string>{CAMERA}
                   && std::fabs(engine.last(5000).position.y
                                - loupe::engine_frame(loupe::pose_on(loupe::editor::path_curve(moved), 5.0F)).position.y)
                          <= CLOSE,

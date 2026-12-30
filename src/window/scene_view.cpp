@@ -75,7 +75,9 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
             scene.flight.changed = true;
         }
     }
-    if (scene.flight.diagonal == 0 || !scene.frame_object.empty()) {
+    if (std::exchange(scene.flight.frame_selected, false)) {
+        frame(scene, sources, frames, editor.selected);
+    } else if (scene.flight.diagonal == 0 || !scene.frame_object.empty()) {
         frame(scene, sources, frames, std::exchange(scene.frame_object, {}));
     }
     if (scene.flight.diagonal == 0) {
@@ -89,9 +91,6 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         editor.path.key.reset();
     }
     trace_after_layout(sources);
-    if (std::exchange(scene.flight.frame_selected, false) && !editor.selected.empty()) {
-        scene.frame_object = editor.selected;
-    }
 }
 
 void

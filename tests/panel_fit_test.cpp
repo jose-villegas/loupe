@@ -401,6 +401,12 @@ main(int argc, char** argv) {
 
     loupe::window::BoardControls controls;
     loupe::window::Timeline timeline;
+    std::vector<loupe::DebugView> menu = {{22, "extra"},    {8, "tiles"},    {6, "boxes"},  {1, "cull"},
+                                          {7, "wireframe"}, {5, "overdraw"}, {0, "shaded"}, {4, "future"}};
+    constexpr std::array ORDER = {0, 7, 6, 5, 1, 8, 22, 4};
+    loupe::window::order_views(menu);
+    (void)expect(std::ranges::equal(menu, ORDER, {}, &loupe::DebugView::id),
+                 "the most used views first in each group and unknown views last in renderer order");
     for (const char* name : {"shaded", "wireframe", "boxes", "probes", "curve-lod"}) {
         (void)expect(loupe::window::scene_view(name), name);
     }
@@ -462,8 +468,8 @@ main(int argc, char** argv) {
                                   loupe::StreamSaver::State saving = loupe::StreamSaver::State::Off) {
             const auto panel = [&] {
                 (void)loupe::window::draw_debugger(
-                    {.frames = *frames, .stream = stream, .link = link, .saving = saving, .what = ""},
-                    controls, timeline);
+                    {.frames = *frames, .stream = stream, .link = link, .saving = saving, .what = ""}, controls,
+                    timeline);
             };
             (void)fits(name, width, out, panel);
             (void)tall_enough(std::string(name) + "_height", width, panel);

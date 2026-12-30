@@ -29,7 +29,6 @@ namespace fs = std::filesystem;
 using source::Alignment;
 using source::SourceMesh;
 
-constexpr auto COMPARE = joined(icon::COMPARE, "###Compare");
 constexpr const char COMPARE_MENU[] = "compare";
 
 // The scene's own sources, each read once, and a part for every object that draws one.
@@ -260,7 +259,7 @@ draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading, const S
         return ask;
     }
     flow(ImGui::GetFrameHeight());
-    if (tool_button(COMPARE.data(), "Compare: show the scene beside its source meshes", comparing)) {
+    if (tool_button("Compare", icon::COMPARE, comparing, "Compare: show the scene beside its source meshes")) {
         ImGui::OpenPopup(COMPARE_MENU);
     }
     if (ImGui::BeginPopup(COMPARE_MENU)) {
@@ -288,9 +287,29 @@ draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading, const S
     return ask;
 }
 
+static bool
+over_board(float edge) {
+    if (ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
+        return ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Right].x < edge;
+    }
+    return ImGui::IsItemHovered();
+}
+
+static void
+refresh_reference(CompareView& view, const Frames& frames, ImVec2 size) {
+    const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
+    const int width = std::max(1, static_cast<int>(size.x * pixels.x));
+    const int height = std::max(1, static_cast<int>(size.y * pixels.y));
+    const ViewCamera& camera = view.reference->camera();
+    if (view.drawn != frames.drawn() || camera.width != width || camera.height != height || view.reference->waiting()) {
+        draw_reference(view, frames, width, height);
+    }
+    trace_after_layout(view);
+}
+
 FrameRect
-draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed,
-             ViewFlight* flight, bool look) {
+draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed, ViewFlight* flight,
+             bool look) {
     const ImVec2 at = ImGui::GetCursorPos();
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const ImVec2 whole = ImGui::GetContentRegionAvail();
@@ -300,24 +319,15 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
     const float zoom = fit_zoom(board, room);
     const float top = ImGui::GetCursorPosY();
     const FrameRect rect = draw_frame(board, zoom, room);
-    const ImVec2 start = ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Right];
-    const bool left = ImGui::IsMouseDown(ImGuiMouseButton_Right) ? start.x < rect.max.x : ImGui::IsItemHovered();
+    const bool left = over_board(rect.max.x);
     if (flight && (observed || left)) {
         navigate(*flight, ImGui::IsWindowFocused(), look);
     }
 
     const float right = at.x + half + gap;
     const ImVec2 size = {rect.max.x - rect.min.x, rect.max.y - rect.min.y};
-    const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
-    const int width = std::max(1, static_cast<int>(size.x * pixels.x));
-    const int height = std::max(1, static_cast<int>(size.y * pixels.y));
     if (!observed && flight) {
-        const ViewCamera& camera = view.reference->camera();
-        if (view.drawn != frames.drawn() || camera.width != width || camera.height != height
-            || view.reference->waiting()) {
-            draw_reference(view, frames, width, height);
-        }
-        trace_after_layout(view);
+        refresh_reference(view, frames, size);
     }
     ImGui::SetCursorPos({right, at.y});
     caption(std::format("{}, {}", view.name,

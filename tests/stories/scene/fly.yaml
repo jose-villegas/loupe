@@ -3,7 +3,7 @@
 # held moves it at the start speed, a right drag turns it, and the engine keeps
 # drawing at least MIN_FPS frames a second while it flies. It keeps the draw
 # time (DRAW_MS), which run.cmake holds against a reference scene's. run.cmake
-# runs it on every scene and sets the observer's spec, CROSSING_S,
+# runs it on every scene and sets the flight's spec, CROSSING_S,
 # TURN_RAD_PER_PX and TOLERANCE, once.
 - name: ${SCENE} opened
   loupe.open: ${SCENE}

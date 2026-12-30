@@ -11,7 +11,7 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 |---|---|
 | Look (Q) | hides the handles; drag with the left button to pan |
 | Move (W), Rotate (E), Scale (R) | which handles the selected object shows |
-| Local axes | switches the handles between the object's axes and the world's |
+| Local axes | the globe switches between the object's axes and the world's. It lights up for world axes |
 | Camera | follows the named camera. Move away to watch from outside; click its name to return at the current time |
 | Debug view | draws the same frame again under a view from the loaded autana. Picking another view turns the observer off |
 | observer | beside a view with a second camera, such as `cull`: pause and fly around the held frame |
@@ -36,9 +36,11 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Locate textures... | over a source mesh, while images are missing: picks the folder they are in, and reads the file again |
 
 Hold the right button over the picture and use **W/A/S/D** to fly, **Q/E** to
-descend or climb. Play leaves the camera button as it is. On a long return,
-the last picture stays up while Loupe replays the scene. You can seek to
-another frame, change Play or keep editing during the replay.
+descend or climb. Play leaves the camera button as it is.
+Changing tools or debug views also leaves it alone.
+
+**F** frames the selected object's origin with a radius of 5% of the scene's
+diagonal. With nothing selected it frames the whole scene.
 
 A pack (`.apak`) has the same camera controls. The toolbox, Scene and Compare
 need a `.scene.toml` and the observer off. The toolbox sits to the left of the
@@ -60,6 +62,14 @@ says why. Reopen the scene to try the textures again.
 | drag a handle | moves, turns or scales the object, or a key's eye or look_at |
 
 See [Shortcuts](../Shortcuts.md) for all the camera controls.
+
+## Wireframe
+
+Pick `wireframe` to see triangle edges over the shaded picture. Fly closer to
+see a mesh gain triangles as its level of detail changes. Hidden edges stay
+hidden, and the lines fade where triangles are only a few pixels wide.
+
+![Sponza under wireframe after flying closer](../../shots/wireframe.png)
 
 ## Copy Shot
 

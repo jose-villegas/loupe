@@ -806,16 +806,19 @@ Frames::fly(const std::string& camera, PoseAt pose) {
 }
 
 bool
-Frames::fly_camera(const transformf_t& pose) {
+Frames::view_from(std::optional<transformf_t> pose) {
     const std::string camera = active_camera();
-    return fly(camera, [pose](uint32_t) {
-        const transformf_t parent = engine().transform_world(engine().entity_parent(engine().camera_active()));
-        return transformf_relative(&parent, &pose);
+    if (!pose) {
+        return land(camera);
+    }
+    return fly(camera, [camera, world = *pose](uint32_t) {
+        const transformf_t parent = engine().transform_world(engine().entity_parent(entity_named(camera)));
+        return transformf_relative(&parent, &world);
     });
 }
 
 bool
-Frames::begin_land(const std::string& camera) {
+Frames::land(const std::string& camera) {
     State& s = *state_;
     if (s.flown.erase(camera) == 0) {
         return true;
@@ -828,13 +831,11 @@ Frames::begin_land(const std::string& camera) {
         s.flown_from = INT_MAX;
     }
     release_hold();
-    return s.index == 0 || restore_before(s.index - 1);
-}
-
-bool
-Frames::land(const std::string& camera) {
-    const int shown = index() - 1;
-    if (!begin_land(camera)) {
+    const int shown = s.index - 1;
+    if (shown < 0) {
+        return true;
+    }
+    if (!restore_before(shown)) {
         return false;
     }
     step_to(shown);

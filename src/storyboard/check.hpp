@@ -27,6 +27,8 @@ struct StepMotion {
 
 // `value` as a number: itself, or a string that is one whole; none for anything else.
 std::optional<double> number_of(const nlohmann::json& value);
+// The same spelling for keep and comparisons: lists joined by a space.
+std::string text_of(const nlohmann::json& value);
 
 // Why `checks`, a list of checks, cannot be checked; none when it can.
 std::optional<std::string> check_refused(const nlohmann::json& checks);

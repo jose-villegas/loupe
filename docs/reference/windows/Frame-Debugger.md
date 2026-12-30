@@ -16,17 +16,6 @@ and [Curves](Curves.md) when the scene has them.
 | Step board | a frozen board: one frame on |
 | frame | the timeline: drag or type to seek to a frame. It takes what the row leaves, so a narrow dock hides it |
 
-## Wireframe
-
-Pick `wireframe` in the Viewport to draw the edges of the triangles over the shaded frame,
-textures included. They are the triangles the frame drew, at the levels of
-detail picked for where the camera stands. Fly nearer to see a mesh gain triangles.
-
-![Sponza under wireframe after flying closer](../../shots/wireframe.png)
-
-An edge hidden behind another surface has no line, and the lines fade where
-triangles are only a few pixels wide.
-
 ## Seeking
 
 A live board has no timeline: its newest frame shows.

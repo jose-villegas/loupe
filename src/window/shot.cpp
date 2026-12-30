@@ -189,14 +189,12 @@ copy_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
 
 void
 draw_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
-    static constexpr auto SHOT = joined(icon::SHOT, "###Copy Shot");
-    static constexpr auto POSE = joined(icon::POSE, "###Copy Pose");
-    if (tool_button(SHOT.data(), "Copy Shot: copy the rendered PNG with its camera pose")) {
+    if (tool_button("Copy Shot", icon::SHOT, false, "Copy Shot: copy the rendered PNG with its camera pose")) {
         last.status = copy_shot(last, frames, scene);
     }
     flow(ImGui::GetFrameHeight());
     ImGui::BeginDisabled(last.pose.empty());
-    if (tool_button(POSE.data(), "Copy Pose: replace the clipboard with the last shot's pose")) {
+    if (tool_button("Copy Pose", icon::POSE, false, "Copy Pose: replace the clipboard with the last shot's pose")) {
         last.status = SDL_SetClipboardText(last.pose.c_str()) ? "Pose copied" : SDL_GetError();
     }
     ImGui::EndDisabled();

@@ -17,7 +17,7 @@ extern const std::array<ImU32, 4> COMPONENT_COLOURS;
 
 void apply_theme(float scale);
 // A square tool, or a wider button for a caption. The tooltip names the action.
-bool tool_button(const char* label, const char* tip, bool active = false, float width = 0);
+bool tool_button(const char* label, const char* glyph, bool active = false, const char* tip = nullptr, float width = 0);
 bool checkbox(const char* label, bool* value);
 bool radio_button(const char* label, int* value, int choice);
 ImVec4 file_colour(project::AssetKind kind);

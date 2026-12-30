@@ -23,7 +23,7 @@ The [Inspector](../reference/windows/Inspector.md) and
 |---|---|
 | ![Sponza's tour selected: its curve and keys over the frame](../shots/path-keys.png) | ![Key 3 picked: the handle on its eye, its fields in the Inspector](../shots/key-picked.png) |
 | The tour selected: its curve, each key's eye joined to its look_at, the scrub bar and the Inspector's keys | Key 3 picked: the handle on its eye, its row and its time, eye and look_at in the Inspector |
-| ![The whole tour in sight](../shots/free-view.png) | ![Key 3's eye moved: the curve bends to it](../shots/key-moved.png) |
-| The whole tour seen from outside | Key 3's eye moved: the curve bends to it, and the change is unsaved |
+| ![The tour seen from outside](../shots/free-view.png) | ![Key 3's eye moved: the curve bends to it](../shots/key-moved.png) |
+| The path after flying back | Key 3's eye moved: the curve bends to it, and the change is unsaved |
 | ![Through the tour at 18 s, the path as packed](../shots/tour-before.png) | ![Through the tour at 18 s, key 3 moved](../shots/tour-after.png) |
 | Through the tour at 18 s, on the path the pack was built with | The same frame with key 3's eye moved: the camera flies the edited path |

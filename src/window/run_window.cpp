@@ -111,6 +111,7 @@ constexpr const char RECORDING_NO_EDITOR[] = "a recording has no scene file to e
 constexpr float CONSOLE_SHARE = 0.35F;
 
 using window::Refusal;
+using window::tool_button;
 
 // What opening a scene brought: its pack, ready-made or built, or why there is
 // none, and with a pack, what the editor opens over it.
@@ -319,11 +320,6 @@ observe_saved(const Frames& frames, Observed& seen) {
     }
 }
 
-struct Replay {
-    int from, target;
-    std::chrono::steady_clock::time_point started;
-};
-
 // The open scene's run and what the window keeps for it.
 struct Shown {
     std::unique_ptr<Frames> frames;
@@ -343,13 +339,13 @@ struct Shown {
     int64_t uploaded = 0;
     // The share of the image's height the Viewport last showed; none before it drew one.
     std::optional<float> frame_visible;
+    bool toolbox_over_picture = false;
     // The least height the Viewport's dock shows the whole image in, at 1x; none before it drew one.
     std::optional<float> viewport_needs;
     window::Timeline timeline;
     window::Observer observer;
     window::ViewFlight camera;
     std::string detached;
-    std::optional<Replay> replay;
     // The scene's reference beside it; none when not comparing.
     std::optional<window::CompareView> compare;
     window::SceneView scene;
@@ -377,7 +373,9 @@ struct Shown {
 
     Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened, std::chrono::steady_clock::time_point asked)
         : frames(std::move(opened)), texture(gpu, frames->frame()), uploaded(frames->drawn()),
-          views(frames->has_views() ? debug_views() : std::vector<DebugView>{}), asked_at(asked) {}
+          views(frames->has_views() ? debug_views() : std::vector<DebugView>{}), asked_at(asked) {
+        window::order_views(views);
+    }
 };
 
 // What the panels asked of the shown frame this tick: another view, or the
@@ -490,13 +488,13 @@ observe_scene(const Shown& shown, Observed& seen) {
     seen.fps = shown.meter.fps(std::chrono::steady_clock::now());
     seen.draw_ms = shown.frames->draw_ms();
     seen.frame_current = shown.frames->drawn() == shown.uploaded;
-    seen.uploaded = shown.uploaded;
-    seen.returning = shown.replay.has_value();
     seen.shot_status = shown.scene.shot.status;
-    if (const auto view = std::ranges::find(shown.views, shown.frames->view(), &DebugView::id); view != shown.views.end()) {
+    if (const auto view = std::ranges::find(shown.views, shown.frames->view(), &DebugView::id);
+        view != shown.views.end()) {
         seen.debug_view = view->name;
     }
     seen.frame_visible = shown.frame_visible;
+    seen.toolbox_over_picture = shown.toolbox_over_picture;
     if (const std::optional<ViewCamera> camera = shown.frames->view_camera()) {
         seen.eye = camera->eye;
         seen.forward = camera->forward;
@@ -506,9 +504,9 @@ observe_scene(const Shown& shown, Observed& seen) {
     if (shown.observer.on) {
         seen.eye = shown.observer.flight.fly.pose.position;
         seen.forward = quatf_rotate(shown.observer.flight.fly.pose.rotation, vec3f_forward());
-        seen.fly_speed = shown.observer.flight.fly.speed;
+        seen.fly_speed = static_cast<double>(shown.observer.flight.fly.speed);
     } else if (!shown.detached.empty()) {
-        seen.fly_speed = shown.camera.fly.speed;
+        seen.fly_speed = static_cast<double>(shown.camera.fly.speed);
     }
 }
 
@@ -704,21 +702,14 @@ struct CompareBar {
 };
 
 void
-draw_textures(Shown& shown, const std::filesystem::path& config) {
-    auto on = shown.frames->textures();
-    if (!on || shown.observer.on) {
+draw_textures(Shown& shown, const std::filesystem::path& config, bool on) {
+    if (!tool_button("Textures", window::icon::TEXTURES, on, "Textures: show the pack's textures")) {
         return;
     }
-    static constexpr auto TEXTURES = window::joined(window::icon::TEXTURES, "###Textures");
-    window::flow(ImGui::GetFrameHeight());
-    if (!window::tool_button(TEXTURES.data(), "Textures: show the pack's textures", *on)) {
-        return;
-    }
-    *on = !*on;
     std::string why;
-    if (!shown.frames->set_textures(*on, &why)
+    if (!shown.frames->set_textures(!on, &why)
         || (shown.source && !config.empty()
-            && !source::keep_view_settings(config, shown.source->scene, {.textures = {}, .textured = *on}, &why))) {
+            && !source::keep_view_settings(config, shown.source->scene, {.textures = {}, .textured = !on}, &why))) {
         log::error(why);
     }
 }
@@ -728,73 +719,97 @@ draw_camera(Shown& shown, Asked& asked) {
     const std::string name = shown.frames->active_camera();
     const float side = ImGui::GetFrameHeight();
     constexpr float MAX_NAME = 8.0F;
-    const auto caption = window::cut_to(window::label_of(name), std::min(ImGui::GetFontSize() * MAX_NAME,
-                                                        ImGui::GetContentRegionAvail().x - 2 * side));
-    const auto label = std::format("{} {}###Camera", window::icon::CAMERA, caption);
+    const auto caption = window::cut_to(
+        window::label_of(name), std::min(ImGui::GetFontSize() * MAX_NAME, ImGui::GetContentRegionAvail().x - 2 * side));
+    const auto label = std::format("{} {}", window::icon::CAMERA, caption);
     const float width = window::button_width(label.c_str());
     window::flow(width);
     const bool following = shown.detached.empty();
     const auto tip = std::format("{} {}. Hold the right button to fly.", following ? "Following" : "Return to", name);
-    asked.follow = window::tool_button(label.c_str(), tip.c_str(), following, width) && !following;
+    asked.follow = tool_button("Camera", label.c_str(), following, tip.c_str(), width) && !following;
+}
+
+// Group square buttons on one background. In a narrower panel each button can still wrap.
+void
+begin_tools(int count, bool right) {
+    const auto& style = ImGui::GetStyle();
+    const float side = ImGui::GetFrameHeight();
+    const float gap = style.FramePadding.y;
+    const float width = static_cast<float>(count) * (side + gap) - gap;
+    const float room = ImGui::GetContentRegionAvail().x;
+    window::flow(std::min(width, room));
+    if (width <= room) {
+        if (right) {
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - width);
+        }
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        ImGui::GetWindowDrawList()->AddRectFilled(at, {at.x + width, at.y + side}, ImGui::GetColorU32(ImGuiCol_FrameBg),
+                                                  style.FrameRounding);
+    }
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {gap, style.ItemSpacing.y});
 }
 
 void
-draw_scene_controls(Shown& shown, CompareBar& compare) {
-    static constexpr auto LOCAL = window::joined(window::icon::LOCAL, "###Local axes");
-    static constexpr auto WORLD = window::joined(window::icon::WORLD, "###Local axes");
-    bool& local = shown.editor->local_axes;
-    window::flow(ImGui::GetFrameHeight());
-    if (window::tool_button(local ? LOCAL.data() : WORLD.data(), local ? "Local axes: switch to world axes"
-                                                                     : "World axes: switch to local axes")) {
-        local = !local;
+draw_settings(Shown& shown, const std::filesystem::path& config) {
+    const auto textures = shown.frames->textures();
+    if (!textures && !shown.editor) {
+        return;
     }
-    static constexpr auto SCENE = window::joined(window::SCENE.icon, "###Scene");
-    window::flow(ImGui::GetFrameHeight());
-    shown.scene.focus |= window::tool_button(SCENE.data(), "Scene: fly over the source meshes in a separate tab");
-    compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading, compare.fetching);
-    if (shown.compare) {
-        window::draw_lighting(*shown.compare, *shown.frames);
+    begin_tools(textures && shown.editor ? 2 : 1, false);
+    if (textures) {
+        draw_textures(shown, config, *textures);
     }
+    if (shown.editor) {
+        if (textures) {
+            window::flow(ImGui::GetFrameHeight());
+        }
+        bool& local = shown.editor->local_axes;
+        if (tool_button("Local axes", window::icon::WORLD, !local,
+                        local ? "Local axes: switch to world axes" : "World axes: switch to local axes")) {
+            local = !local;
+        }
+    }
+    ImGui::PopStyleVar();
 }
 
 void
 draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem::path& config, Asked& asked) {
     int view = shown.frames->view();
-    ImGui::BeginDisabled(shown.replay.has_value());
     if (!shown.views.empty() && window::draw_view_picker(shown.views, &view)) {
         asked.view = view;
     }
     window::draw_observer_toggle(*shown.frames, shown.observer);
-    if (!shown.frames->stream_state()) {
-        if (!shown.observer.on) {
-            draw_textures(shown, config);
-            draw_camera(shown, asked);
-            if (shown.editor) {
-                draw_scene_controls(shown, compare);
-            }
-        }
-        window::flow(ImGui::GetFrameHeight());
-        window::draw_shot(shown.scene.shot, *shown.frames);
+    if (shown.frames->stream_state()) {
+        return;
     }
-    ImGui::EndDisabled();
-    if (shown.editor && !shown.observer.on) {
+    const bool editing = shown.editor && !shown.observer.on;
+    if (!shown.observer.on) {
+        draw_settings(shown, config);
+        draw_camera(shown, asked);
+    }
+    begin_tools(editing ? 4 : 2, true);
+    if (editing) {
+        shown.scene.focus |=
+            tool_button("Scene", window::SCENE.icon, false, "Scene: fly over the source meshes in a separate tab");
+        compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading, compare.fetching);
+        window::flow(ImGui::GetFrameHeight());
+    }
+    window::draw_shot(shown.scene.shot, *shown.frames);
+    ImGui::PopStyleVar();
+    if (editing) {
+        if (shown.compare) {
+            window::draw_lighting(*shown.compare, *shown.frames);
+        }
         if (!shown.compare_why.empty()) {
             window::draw_failure(shown.compare_why);
         }
         window::draw_path_scrub(*shown.editor, *shown.frames, &shown.timeline.seek_to);
     }
-    if (shown.replay) {
-        const auto& replay = *shown.replay;
-        const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - replay.started;
-        const float fraction = static_cast<float>(shown.frames->index() - replay.from)
-                               / static_cast<float>(std::max(1, replay.target + 1 - replay.from));
-        window::draw_wait_notice(window::wait_notice("Returning to camera", elapsed.count(), fraction));
-    }
 }
 
 window::ViewFlight*
 viewport_flight(Shown& shown) {
-    if (shown.replay || (!shown.observer.on && shown.frames->stream_state())) {
+    if (!shown.observer.on && shown.frames->stream_state()) {
         return nullptr;
     }
     auto& flight = shown.observer.on ? shown.observer.flight : shown.camera;
@@ -815,7 +830,9 @@ viewport_flight(Shown& shown) {
         flight.camera.up = quatf_rotate(pose.rotation, vec3f_up());
         flight.camera.right = quatf_rotate(pose.rotation, vec3f_right());
     } else if (shown.detached.empty()) {
-        const auto pose = transformf_looking(flight.camera.eye, flight.camera.forward, flight.camera.up);
+        transformf_t pose = transformf_identity();
+        pose.position = flight.camera.eye;
+        pose.rotation = quatf_looking(flight.camera.forward, flight.camera.up);
         if (flight.diagonal == 0) {
             window::start_camera(flight, pose, shown.frames->scene_box());
         } else {
@@ -833,7 +850,7 @@ frame_selection(Shown& shown, window::ViewFlight& flight) {
         if (const auto world = shown.frames->world(shown.editor->selected)) {
             const vec3f_t centre = mat4f_apply(&*world, {});
             constexpr float SHARE = 0.05F;
-            const float radius = SHARE * window::observer_start_speed(box) * window::OBSERVER_CROSSING_S;
+            const float radius = SHARE * fly_motion_start_speed(box) * FLY_MOTION_CROSSING_S;
             const vec3f_t half{radius, radius, radius};
             box = {.lo = vec3f_sub(centre, half), .hi = vec3f_add(centre, half)};
         }
@@ -843,9 +860,7 @@ frame_selection(Shown& shown, window::ViewFlight& flight) {
     }
 }
 
-// The viewport: the handle picker, the frame, and over it the observer's
-// steering or the editor's handles. True when the observer moved. `compare`
-// holds the reference's reading, and takes what its menu asked.
+// The frame or comparison, with the editor's handles and tools. True when the observer moved.
 bool
 draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare,
               const std::filesystem::path& config, Asked& asked) {
@@ -853,7 +868,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         return false;
     }
     draw_viewport_controls(shown, compare, config, asked);
-    const bool editing = shown.editor && !shown.observer.on && !shown.replay;
+    const bool editing = shown.editor && !shown.observer.on;
     if (const ImGuiDockNode* node = ImGui::DockBuilderGetNode(ImGui::GetWindowDockID())) {
         shown.viewport_needs =
             node->Size.y - ImGui::GetContentRegionAvail().y + static_cast<float>(shown.texture.height());
@@ -864,9 +879,9 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
     if (flight && std::exchange(flight->frame_selected, false)) {
         frame_selection(shown, *flight);
     }
-    const window::FrameRect rect =
-        shown.compare ? window::draw_compare(*shown.compare, shown.texture, *shown.frames, shown.observer.on, flight, look)
-                      : window::draw_frame(shown.texture);
+    const window::FrameRect rect = shown.compare ? window::draw_compare(*shown.compare, shown.texture, *shown.frames,
+                                                                        shown.observer.on, flight, look)
+                                                 : window::draw_frame(shown.texture);
     if (flight && !shown.compare) {
         window::navigate(*flight, ImGui::IsWindowFocused(), look);
     }
@@ -881,16 +896,12 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         // A scene's engine frames counted as a live stream's are, for its fps.
         shown.meter.saw(static_cast<int>(shown.frames->drawn()), now, now);
     }
+    shown.toolbox_over_picture = false;
     if (editing) {
         window::draw_handles(*shown.editor, *shown.frames, rect);
-        const float pad = ImGui::GetStyle().FramePadding.y;
-        const float side = ImGui::GetFrameHeight();
         ImGui::SetCursorScreenPos({at.x, rect.min.y});
-        if (ImGui::BeginChild("Toolbox", {side + 2 * pad, 4 * (side + pad) + pad},
-                              ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-            window::draw_toolbox(*shown.editor);
-        }
-        ImGui::EndChild();
+        window::draw_toolbox(*shown.editor);
+        shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;
     }
     return shown.observer.on && shown.observer.flight.changed;
 }
@@ -903,7 +914,7 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
     ask.save |= menu.save;
     window::apply(editor, ask);
     window::step_save(editor);
-    if (!shown.observer.on && !shown.replay) {
+    if (!shown.observer.on) {
         *ok &= window::sync(editor, [&shown](const std::string& object, const transformf_t& local) {
             return shown.frames->place(object, local);
         });
@@ -919,44 +930,6 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
     }
 }
 
-// Checkpoints made during a flight hold its paused camera. Rebuild only a few
-// frames per tick, leaving the last uploaded texture on screen throughout.
-bool
-return_to_camera(Shown& shown, bool follow) {
-    Frames& frames = *shown.frames;
-    if (follow) {
-        const int target = frames.index() - 1;
-        if (!frames.begin_land(shown.detached)) {
-            return false;
-        }
-        shown.detached.clear();
-        shown.camera = {};
-        shown.replay = Replay{.from = frames.index(), .target = target, .started = std::chrono::steady_clock::now()};
-    }
-    Replay& replay = *shown.replay;
-    if (shown.timeline.seek_to) {
-        replay.target = *shown.timeline.seek_to;
-        shown.timeline.seek_to.reset();
-    }
-    constexpr auto SLICE = std::chrono::milliseconds(12);
-    constexpr int MAX_FRAMES = 8;
-    const auto end = std::chrono::steady_clock::now() + SLICE;
-    for (int i = 0; i < MAX_FRAMES; ++i) {
-        if (!frames.seek(std::min(frames.index(), replay.target))) {
-            shown.replay.reset();
-            return false;
-        }
-        if (frames.index() > replay.target) {
-            shown.replay.reset();
-            break;
-        }
-        if (std::chrono::steady_clock::now() >= end) {
-            break;
-        }
-    }
-    return true;
-}
-
 // The open scene's tick after its panels: what they and the Edit menu asked of
 // it, a live board's link driven, the observer's and the editor's moves
 // applied, and the frame uploaded when it changed.
@@ -966,20 +939,21 @@ apply_shown(Shown& shown, const Folders& folders, Asked asked, bool moved, bool 
     asked.observe = moved || shown.observer.on != was_on;
     drive_link(shown, folders);
     // Uploaded after the frame is drawn, for the observer's input over it; still this tick's picture.
-    if (asked.follow || shown.replay) {
-        *ok &= return_to_camera(shown, asked.follow);
-    } else {
-        (void)apply(*shown.frames, shown.timeline, shown.observer, asked, ok);
-        if (!shown.observer.on && std::exchange(shown.camera.changed, false)) {
-            shown.detached = shown.frames->active_camera();
-            *ok &= shown.frames->fly_camera(shown.camera.fly.pose);
-        }
+    bool changed = apply(*shown.frames, shown.timeline, shown.observer, asked, ok);
+    if (asked.follow) {
+        *ok &= shown.frames->view_from(std::nullopt);
+        shown.detached.clear();
+        shown.camera = {};
+    } else if (!shown.observer.on && std::exchange(shown.camera.changed, false)) {
+        shown.detached = shown.frames->active_camera();
+        *ok &= shown.frames->view_from(shown.camera.fly.pose);
     }
     if (shown.editor) {
         edit_tick(*shown.editor, shown, menu, ok);
     }
     // Whatever drew this tick, the panels' seeks and plays included.
-    if (!shown.replay && shown.frames->drawn() != shown.uploaded) {
+    changed |= shown.frames->drawn() != shown.uploaded;
+    if (changed) {
         shown.texture.upload(shown.frames->frame());
         shown.uploaded = shown.frames->drawn();
         // From the first frame shown on, a later refusal leaves it in view.
@@ -2184,7 +2158,8 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
         if (shown_) {
             shown_->scene.dock = ImGui::GetWindowDockID();
             CompareBar compare = {.reading = reference_job_, .fetching = source_progress_};
-            moved = draw_viewport(*shown_, status, compare, scripted_ ? std::filesystem::path{} : folders_.config, asked);
+            moved =
+                draw_viewport(*shown_, status, compare, scripted_ ? std::filesystem::path{} : folders_.config, asked);
             compare_ask_ = compare.ask;
         } else if (source_) {
             source_ask_ = window::draw_source(*source_);

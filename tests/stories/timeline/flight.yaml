@@ -1,0 +1,25 @@
+# One director moves the camera and a prop. The free view leaves both tracks running.
+- loupe.open: ["${SCENE}", "--frames", "200", "--dt", "16"]
+- loupe.click: //Timeline/prop.position
+- loupe.click: //Timeline/Play
+- loupe.wait: 8
+- loupe.keep: {START: director_ms, PROP: curve_v}
+- loupe.hold: {key: W, ticks: 10, fly: Viewport}
+  check: [{loupe.fly_speed: ~, gt: 0}, {loupe.director_playing: ~, eq: true}]
+- loupe.keep: {FLOWN: eye}
+- loupe.wait: 12
+  check:
+    - {loupe.eye: ~, eq: "${FLOWN}"}
+    - {loupe.director_ms: ~, gt: "${START}"}
+    - {loupe.curve_v: ~, ne: "${PROP}"}
+    - {loupe.track_error: ~, le: "${TOLERANCE}"}
+- loupe.click: //Timeline/camera.position
+  check: [{loupe.track_error: ~, le: "${TOLERANCE}"}]
+- loupe.click: //Timeline/Pause
+- loupe.input: {ref: //Timeline/Time, value: "1.5"}
+  check: [{loupe.eye: ~, eq: "${FLOWN}"}, {loupe.track_error: ~, le: "${TOLERANCE}"}]
+- loupe.click: //Viewport/Camera
+  check:
+    - {loupe.director_ms: ~, eq: 1500}
+    - {loupe.eye: ~, near: [[1.5, 1, -10], "${TOLERANCE}"]}
+    - {loupe.fly_speed: ~, eq: 0}

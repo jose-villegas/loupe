@@ -32,6 +32,9 @@ constexpr float SCRUBBER_MIN_FONTS = 8.0F;
 constexpr float SMALLEST_ZOOM = 0.01F;
 // The view picker's label.
 constexpr const char VIEW[] = "###view";
+constexpr std::array<std::string_view, 5> SCENE_VIEWS = {"shaded", "wireframe", "boxes", "probes", "curve-lod"};
+constexpr std::array<std::string_view, 7> DRAWING_VIEWS = {"overdraw", "cull",  "copies", "triangles",
+                                                           "meshlets", "depth", "tiles"};
 
 // A stream's frame and drop counts.
 std::string
@@ -534,7 +537,19 @@ draw_debugger(const Debugger& shown, BoardControls& controls, Timeline& timeline
 
 bool
 scene_view(std::string_view name) {
-    return name == "shaded" || name == "wireframe" || name == "boxes" || name == "probes" || name == "curve-lod";
+    return std::ranges::find(SCENE_VIEWS, name) != SCENE_VIEWS.end();
+}
+
+void
+order_views(std::vector<DebugView>& views) {
+    // Unknown names fall after the known drawing views, in the order autana supplied them.
+    std::ranges::stable_sort(views, {}, [](const DebugView& row) {
+        const auto scene = std::ranges::find(SCENE_VIEWS, row.name);
+        if (scene != SCENE_VIEWS.end()) {
+            return scene - SCENE_VIEWS.begin();
+        }
+        return std::ssize(SCENE_VIEWS) + (std::ranges::find(DRAWING_VIEWS, row.name) - DRAWING_VIEWS.begin());
+    });
 }
 
 bool
@@ -542,27 +557,24 @@ draw_view_picker(const std::vector<DebugView>& views, int* view) {
     const auto current = std::ranges::find(views, *view, &DebugView::id);
     bool changed = false;
     const char* preview = current == views.end() ? "" : current->name.c_str();
-    ImGui::SetNextItemWidth(std::min(button_width(preview) + ImGui::GetFrameHeight(), ImGui::GetContentRegionAvail().x));
+    ImGui::SetNextItemWidth(
+        std::min(button_width(preview) + ImGui::GetFrameHeight(), ImGui::GetContentRegionAvail().x));
     if (!ImGui::BeginCombo(VIEW, preview, ImGuiComboFlags_HeightLargest)) {
         ImGui::SetItemTooltip("Debug view");
         return false;
     }
-    for (const bool scene : {true, false}) {
-        bool heading = false;
-        for (const DebugView& row : views) {
-            if (scene_view(row.name) != scene) {
-                continue;
-            }
-            if (!heading) {
-                ImGui::SeparatorText(scene ? "Scene" : "Drawing");
-                heading = true;
-            }
-            const bool selected = row.id == *view;
-            // manual: data, the frame's debug views
-            if (ImGui::Selectable(row.name.c_str(), selected) && !selected) {
-                *view = row.id;
-                changed = true;
-            }
+    std::optional<bool> group;
+    for (const DebugView& row : views) {
+        const bool scene = scene_view(row.name);
+        if (scene != group) {
+            ImGui::SeparatorText(scene ? "Scene" : "Drawing");
+            group = scene;
+        }
+        const bool selected = row.id == *view;
+        // manual: data, the frame's debug views
+        if (ImGui::Selectable(row.name.c_str(), selected) && !selected) {
+            *view = row.id;
+            changed = true;
         }
     }
     ImGui::EndCombo();

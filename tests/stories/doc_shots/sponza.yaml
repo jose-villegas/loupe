@@ -3,6 +3,10 @@
 # before and after the move.
 - name: The Sponza scene
   loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --dt 100
+- loupe.screenshot: sponza-open.png
+- loupe.click: //Viewport/view
+- loupe.screenshot: debug-views.png
+- loupe.click: //##Combo_00/shaded
 - name: The tour selected
   loupe.click: //Outliner/tour
 - loupe.screenshot: path-keys.png
@@ -13,9 +17,11 @@
 - name: The scene again
   loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --dt 100
 - loupe.click: //Outliner/tour
-- name: Fly back until the whole tour is in sight
-  loupe.hold: {key: S, ticks: 60, fly: Viewport}
+- loupe.key: Q
+- name: Fly back to see the tour from outside
+  loupe.hold: {key: S, ticks: 10, fly: Viewport}
 - loupe.screenshot: free-view.png
+- loupe.key: W
 - loupe.click: "//Inspector/###key3"
 - name: Key 3's eye moved across the atrium
   loupe.input: {ref: "//Inspector/eye/$$0", value: "500"}
