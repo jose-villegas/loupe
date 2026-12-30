@@ -14,6 +14,7 @@ namespace loupe {
 // GitHub release of each v<version> tag, or the rolling build of main. None
 // for a local or test build, which never updates.
 enum class Channel : uint8_t { None, Releases, Main };
+const char* channel_name(Channel channel);
 
 struct BuildId {
     std::string version;       // 0.1.0, the project version

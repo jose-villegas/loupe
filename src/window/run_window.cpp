@@ -117,6 +117,7 @@ using window::Refusal;
 // none, and with a pack, what the editor opens over it.
 struct Built {
     std::optional<Frames::BuiltPack> pack;
+    window::ShotVersions versions;
     bool ready_made = false;
     Refusal refused;
     editor::SceneRead read;
@@ -136,10 +137,14 @@ build_scene(const packages::RendererTrust& trust, const std::filesystem::path& s
         const std::chrono::duration<double> took = std::chrono::steady_clock::now() - began;
         built.pack = Frames::BuiltPack{.pack = *sample, .seconds = took.count()};
         built.ready_made = true;
-        return built;
+    } else {
+        log::info(std::format("building the pack of {}", utf8(scene.filename())));
+        built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
     }
-    log::info(std::format("building the pack of {}", utf8(scene.filename())));
-    built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
+    if (built.pack) {
+        const bool baked = !built.ready_made && utf8(scene.filename()).ends_with(SCENE_SUFFIX);
+        built.versions = window::shot_versions(*built.pack, baked, checkout, stop);
+    }
     return built;
 }
 
@@ -3348,6 +3353,7 @@ Window::take_open() {
     show_opened(opening->options, std::move(frames), refused, opening->asked_at, std::move(built->read));
     if (shown_) {
         shown_->ready_made = built->ready_made;
+        shown_->scene.shot.versions = std::move(built->versions);
     }
 }
 
