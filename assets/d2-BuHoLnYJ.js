@@ -1025,9 +1025,6 @@ LoupeLoupeC_window: {
   M_new_project: {
     label: "new_project"
   }
-  M_outliner_menu: {
-    label: "outliner_menu"
-  }
   M_packages_panel: {
     label: "packages_panel"
   }
@@ -1079,6 +1076,9 @@ LoupeLoupeC_window: {
   M_wait_notice: {
     label: "wait_notice"
   }
+  M_outliner: {
+    label: "outliner"
+  }
   M_view_flight: {
     label: "view_flight"
   }
@@ -1093,6 +1093,9 @@ LoupeLoupeC_window: {
   }
   M_timeline_editor: {
     label: "timeline_editor"
+  }
+  M_outliner_menu: {
+    label: "outliner_menu"
   }
   M_mesh_view: {
     label: "mesh_view"
@@ -1199,7 +1202,8 @@ LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_new_project
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_observed
 LoupeLoupeC_window.M_observer -> LoupeLoupeC_window.M_theme
 LoupeLoupeC_window.M_view_flight -> LoupeLoupeC_window.M_observer
-LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_outliner_menu
+LoupeLoupeC_window.M_outliner -> LoupeLoupeC_window.M_outliner_menu
+LoupeLoupeC_window.M_source_view -> LoupeLoupeC_window.M_outliner
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_packages_panel
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_panels

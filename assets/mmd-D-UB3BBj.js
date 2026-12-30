@@ -596,7 +596,6 @@ graph TB
     LoupeLoupeC_window.M_console@{ shape: rectangle, label: "console" }
     LoupeLoupeC_window.M_files@{ shape: rectangle, label: "files" }
     LoupeLoupeC_window.M_new_project@{ shape: rectangle, label: "new_project" }
-    LoupeLoupeC_window.M_outliner_menu@{ shape: rectangle, label: "outliner_menu" }
     LoupeLoupeC_window.M_packages_panel@{ shape: rectangle, label: "packages_panel" }
     LoupeLoupeC_window.M_scene_view@{ shape: rectangle, label: "scene_view" }
     LoupeLoupeC_window.M_source_fetch@{ shape: rectangle, label: "source_fetch" }
@@ -614,11 +613,13 @@ graph TB
     LoupeLoupeC_window.M_shot@{ shape: rectangle, label: "shot" }
     LoupeLoupeC_window.M_background_job@{ shape: rectangle, label: "background_job" }
     LoupeLoupeC_window.M_wait_notice@{ shape: rectangle, label: "wait_notice" }
+    LoupeLoupeC_window.M_outliner@{ shape: rectangle, label: "outliner" }
     LoupeLoupeC_window.M_view_flight@{ shape: rectangle, label: "view_flight" }
     LoupeLoupeC_window.M_project_menu@{ shape: rectangle, label: "project_menu" }
     LoupeLoupeC_window.M_progressive@{ shape: rectangle, label: "progressive" }
     LoupeLoupeC_window.M_path_editor@{ shape: rectangle, label: "path_editor" }
     LoupeLoupeC_window.M_timeline_editor@{ shape: rectangle, label: "timeline_editor" }
+    LoupeLoupeC_window.M_outliner_menu@{ shape: rectangle, label: "outliner_menu" }
     LoupeLoupeC_window.M_mesh_view@{ shape: rectangle, label: "mesh_view" }
     LoupeLoupeC_window.M_observer@{ shape: rectangle, label: "observer" }
     LoupeLoupeC_window.M_name_field@{ shape: rectangle, label: "name_field" }
@@ -683,7 +684,8 @@ graph TB
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_observed
   LoupeLoupeC_window.M_observer -.-> LoupeLoupeC_window.M_theme
   LoupeLoupeC_window.M_view_flight -.-> LoupeLoupeC_window.M_observer
-  LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_outliner_menu
+  LoupeLoupeC_window.M_outliner -.-> LoupeLoupeC_window.M_outliner_menu
+  LoupeLoupeC_window.M_source_view -.-> LoupeLoupeC_window.M_outliner
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_packages_panel
   LoupeLoupeC_window.M_path_editor -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_panels
