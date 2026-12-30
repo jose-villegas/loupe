@@ -6,6 +6,7 @@
 cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/../../offscreen.cmake")
 draw_offscreen("${OUT}/data" FALSE)
+set(ENV{XDG_CACHE_HOME} "${OUT}/cache")
 file(REMOVE_RECURSE "${OUT}")
 # A project of a source with triangles enough that what is opened next is asked
 # for before they are read, of the clips scene, whose pack is made when it opens,

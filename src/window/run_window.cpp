@@ -135,10 +135,14 @@ build_scene(const packages::RendererTrust& trust, const std::filesystem::path& s
         const std::chrono::duration<double> took = std::chrono::steady_clock::now() - began;
         built.pack = Frames::BuiltPack{.pack = *sample, .seconds = took.count()};
         built.ready_made = true;
-        return built;
+    } else {
+        log::info(std::format("building the pack of {}", utf8(scene.filename())));
+        built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
     }
-    log::info(std::format("building the pack of {}", utf8(scene.filename())));
-    built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
+    if (built.pack) {
+        const bool baked = !built.ready_made && utf8(scene.filename()).ends_with(SCENE_SUFFIX);
+        built.versions = window::shot_versions(*built.pack, baked, checkout, stop);
+    }
     return built;
 }
 
@@ -3293,12 +3297,7 @@ Window::open_scene(const Options& options) {
     // The checkouts are taken here, so the build reads nothing this thread sets.
     open_job_.start([trust = autana_.trusted(), scene, checkout = tool_checkout(), sample,
                      &progress = open_progress_](const std::stop_token& stop) {
-        Built built = build_and_read(trust, scene, checkout, sample, stop, progress);
-        if (built.pack) {
-            const bool baked = !built.ready_made && utf8(scene.filename()).ends_with(SCENE_SUFFIX);
-            built.versions = window::shot_versions(*built.pack, baked, checkout, stop);
-        }
-        return built;
+        return build_and_read(trust, scene, checkout, sample, stop, progress);
     });
 }
 

@@ -19,7 +19,10 @@ stamp = (build / "generated/commits.inc").read_text()
 commits = {k: None if v == "unknown" else v for k, v in re.findall(r'#define LOUPE_(\w*COMMIT) "(.+)"', stamp)}
 channel = re.search(r"^LOUPE_CHANNEL:STRING=(\w+)", (build / "CMakeCache.txt").read_text(), re.M)[1]
 channels = {"None": "local build", "Releases": "release", "Main": "main build"}
-packs = {hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in (build / "packs").glob("props-*/props.apak")}
+cache = folder.parent / "cache/autana/loupe/packs"
+if not cache.exists():  # pinned tools
+    cache = build / "packs"
+packs = {hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in cache.glob("props-*/props.apak")}
 
 
 def shot(name, scene=False):
