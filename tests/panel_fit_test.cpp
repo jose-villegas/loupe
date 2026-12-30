@@ -270,7 +270,7 @@ fits(const char* name, float width, const fs::path& out, const std::function<voi
                                              + std::to_string(reach) + ", edge " + std::to_string(edge));
 }
 
-// `panel` drawn `width` wide, measured with content_height(), then drawn in a
+// `panel` drawn `width` wide, measured up to its last row, then drawn in a
 // window that tall: true when that window needs no scrolling, as the frame
 // debugger's dock is fitted to its rows.
 bool
@@ -287,7 +287,8 @@ tall_enough(const std::string& name, float width, const std::function<void()>& p
         ImGui::Begin(name.c_str(), nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
         panel();
         if (pass < 2) {
-            needed = loupe::window::content_height();
+            const ImGuiStyle& style = ImGui::GetStyle();
+            needed = ImGui::GetCursorPosY() - style.ItemSpacing.y + style.WindowPadding.y;
         }
         scroll = ImGui::GetScrollMaxY();
         ImGui::End();

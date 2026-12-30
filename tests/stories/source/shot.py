@@ -45,6 +45,15 @@ assert start[2] < flown[2] < 0 and flown[5] > 0 and before != after
 assert (folder / "preserved.png").read_bytes() == (folder / "flown.png").read_bytes()
 shot("scene.png", True)
 
+camera = folder.parent / "cameras"
+with Image.open(camera / "tour.png") as tour, Image.open(camera / "visitor.png") as visitor:
+    assert tour.tobytes() != visitor.tobytes()
+    text = tour.info["AutanaPose"]
+    assert (camera / "tour.txt").read_bytes() == text.encode("ascii")
+    _, _, lens, near, (pose,) = parse_pose_rows(text)
+    assert math.isclose(lens, 0.62, rel_tol=1e-6) and near == 6
+    assert all(math.isclose(a, b, abs_tol=0.001) for a, b in zip(pose[:3], (410, 180, -190)))
+
 lighting = folder.parent / "lighting"
 with Image.open(lighting / "lit.png") as lit, Image.open(lighting / "moved.png") as moved:
     for image in (lit, moved):

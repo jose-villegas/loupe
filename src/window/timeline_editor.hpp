@@ -1,13 +1,6 @@
-// The editor's track-form timelines: the Timeline panel (a ruler in seconds
-// whose playhead holds the director where it is dragged, each track a row
-// with its keys' diamonds or its clip blocks, ImZoomSlider for the view, and
-// the time field, Play, Key here and Save), the Curves panel (the selected
-// track's keys on ImCurveEdit with autana's tangent handles, over the same
-// time view, and the selected key's fields) and an ImPlot speed match.
-// Every change is a SetTracks on the editor's one EditStack; once it ends, the
-// engine plays the TRCK entry autana's scene_edit.py trck builds from the
-// tracks in the background (Frames::set_tracks), so what plays is what a pack
-// would hold.
+// The Timeline plays scene frames or a director's tracks. Curves edits the
+// selected track over the same span. A background build gives Frames the
+// edited tracks as the pack would hold them.
 #pragma once
 
 #include <cstdint>
@@ -80,14 +73,16 @@ struct BuiltTracks {
     std::string why;
 };
 
-// The Timeline's state: the shown director and the selected track
-// (Track::name()) and key, the time field, the edit under way, the tracks
-// last tried for each director, played or refused (a pack's own at open), the
-// timeline whose tracks are being built, each director's last refusal of trck
-// or set_tracks, until an edit of its plays, the seconds both panels show (the
-// whole timeline until zoomed), and what this frame drew.
+struct CameraRow {
+    std::string camera, director;
+};
+
+// An empty director shows the camera rows on the scene clock. A track
+// director keeps its own time and shares its zoom with Curves.
 struct TimelineEdit {
     std::string director, track;
+    std::vector<CameraRow> cameras;
+    std::string camera, last_selected;
     int key = 0;
     float time_s = 0.0F;
     // While a track is edited, by a curve handle or a Curves field: one SetTracks when it ends.
@@ -119,11 +114,8 @@ bool sync_timelines(Editor& editor, Frames& frames, const std::filesystem::path&
 // tick, whichever panel is in front.
 void follow_clock(TimelineEdit& edit, const Frames& frames);
 
-// The height the Curves panel asks of its dock; its graph takes what it gets.
-float curves_height();
-
 // Both panels share frame playback with the Frame debugger.
-void draw_timeline(Editor& editor, Frames& frames, Timeline& playback);
+void draw_timeline(Editor* editor, Frames& frames, Timeline& playback);
 // The Curves panel's body.
 void draw_curves(Editor& editor, Frames& frames, Timeline& playback);
 

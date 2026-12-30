@@ -297,10 +297,10 @@ open_editor(editor::SceneRead read, editor::Work& work, std::string* why) {
         return std::nullopt;
     }
     Editor editor = editor_over(work, std::move(*read.scene));
-    open_timelines(editor, std::move(read.timelines));
     for (auto& [camera, path] : read.paths) {
         open_path(editor, camera, std::move(path));
     }
+    open_timelines(editor, std::move(read.timelines));
     if (!read.unread.empty()) {
         editor.status = "Keys files not read: " + read.unread;
         log::error(editor.status);

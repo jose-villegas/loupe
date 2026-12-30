@@ -33,7 +33,8 @@
 - loupe.wait: {until: [{loupe.source_fetch: ~, eq: ""}], timeout_s: 60}
   check: [{loupe.compare: ~, eq: ""}]
 - name: The project opened again starts its fetch again
-  loupe.click: //Frame debugger/Scenes
+  loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
 - loupe.wait: {until: [{loupe.project_file: ~, eq: ""}], timeout_s: 60}
 - loupe.open: ["${PROJECT}"]
 - loupe.input: {ref: "//Project/Filter", value: "scene.toml"}

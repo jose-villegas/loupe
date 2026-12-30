@@ -21,6 +21,7 @@
 #include "log/log.hpp"
 #include "window/editor.hpp"
 #include "window/flow.hpp"
+#include "window/icons.hpp"
 #include "window/panels.hpp"
 #include "window/theme.hpp"
 #include "window/wait_notice.hpp"
@@ -39,8 +40,6 @@ using editor::Track;
 constexpr float CURVES_MIN_HEIGHT = 120.0F;
 // The speed match's, under it, its title and axes in it.
 constexpr float SPEED_MIN_HEIGHT = 180.0F;
-// The lines of text the Curves panel is tall: its ruler and a graph to drag keys on.
-constexpr float CURVES_LINES = 14.0F;
 constexpr float HANDLE_REACH = 0.3F;
 // A handle never reaches past its key in time: tangents stay finite.
 constexpr float HANDLE_MIN_MS = 1.0F;
@@ -123,7 +122,7 @@ constexpr std::array<float, 12> TICK_STEPS_S = {0.01F, 0.02F, 0.05F, 0.1F,  0.2F
                                                 1.0F,  2.0F,  5.0F,  10.0F, 30.0F, 60.0F};
 constexpr float MIN_TICK_PX = 64.0F;
 // The names column both panels keep left of their time axis, in font sizes.
-constexpr float NAMES_EM = 16.0F;
+constexpr float NAMES_EM = 15.0F;
 // The most an edit's wait takes of its line, in font sizes.
 constexpr float EDIT_WAIT_EM = 14.0F;
 // A key's diamond's half size, and how near a click picks one, in pixels.
@@ -134,11 +133,15 @@ names_width() {
     return ImGui::GetFontSize() * NAMES_EM;
 }
 
-// The edit's time axis placed in the current window, asked at a line's start:
-// right of the names column, up to where a scrollbar would stand, one there or
-// not, so the Timeline and Curves, tabs of one dock, put a second on the same
-// pixel. Its seconds are kept, unless none were set or they fall outside
-// [0, duration_s], then the whole timeline.
+// Always reserve the scrollbar's width so Timeline and Curves line up.
+TimeAxis
+place_axis(float lo_s, float hi_s) {
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float right = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - style.WindowPadding.x - style.ScrollbarSize;
+    const float left = ImGui::GetCursorScreenPos().x + names_width();
+    return {.x0 = left, .x1 = std::max(right, left + 1.0F), .lo_s = lo_s, .hi_s = hi_s};
+}
+
 TimeAxis
 place_axis(TimelineEdit& edit, float duration_s) {
     const float end = std::max(duration_s, editor::TIME_STEP_S);
@@ -146,15 +149,10 @@ place_axis(TimelineEdit& edit, float duration_s) {
         edit.lo_s = 0.0F;
         edit.hi_s = end;
     }
-    const ImGuiStyle& style = ImGui::GetStyle();
-    const float right = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() - style.WindowPadding.x - style.ScrollbarSize;
-    const float left = ImGui::GetCursorScreenPos().x + names_width();
-    return {.x0 = left, .x1 = std::max(right, left + 1.0F), .lo_s = edit.lo_s, .hi_s = edit.hi_s};
+    return place_axis(edit.lo_s, edit.hi_s);
 }
 
-// The ruler: a labelled tick every step that keeps them MIN_TICK_PX apart, a
-// short one between; a press or drag on it holds the director at that time.
-// True while it is held, `*t_s` the time under the mouse.
+// A labelled tick each step, a short one between. While held, return the time under the mouse.
 bool
 draw_ruler(const TimeAxis& axis, float height, float* t_s) {
     const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -165,15 +163,17 @@ draw_ruler(const TimeAxis& axis, float height, float* t_s) {
     const float px_per_s = (axis.x1 - axis.x0) / (axis.hi_s - axis.lo_s);
     const auto fits = [px_per_s](float step) { return step * px_per_s >= MIN_TICK_PX; };
     const auto found = std::ranges::find_if(TICK_STEPS_S, fits);
-    const float step = found == TICK_STEPS_S.end() ? TICK_STEPS_S.back() : *found;
+    const float step = found == TICK_STEPS_S.end() ? std::ceil(MIN_TICK_PX / px_per_s / 60) * 60 : *found;
     const int decimals = step < 0.1F ? 2 : step < 1.0F ? 1 : 0;
     for (auto i = static_cast<int64_t>(std::floor(axis.lo_s / step)); static_cast<float>(i) * step <= axis.hi_s; i++) {
         const float t = static_cast<float>(i) * step;
         const float x = axis.x(t);
         if (x >= axis.x0) {
-            draw_list->AddLine({x, at.y + (height * 0.45F)}, {x, at.y + height}, tick);
+            draw_list->AddLine({x, at.y + (height * 0.65F)}, {x, at.y + height}, tick);
             const std::string label = std::format("{:.{}f}", t, decimals);
-            draw_list->AddText({x + 3.0F, at.y}, tick, label.c_str());
+            const float width = ImGui::CalcTextSize(label.c_str()).x;
+            const float left = std::max(axis.x0, std::min(x - width / 2, axis.x1 - width));
+            draw_list->AddText({left, at.y}, tick, label.c_str());
         }
         if (const float half = axis.x(t + (step * 0.5F)); half >= axis.x0 && half <= axis.x1) {
             draw_list->AddLine({half, at.y + (height * 0.75F)}, {half, at.y + height}, tick);
@@ -186,40 +186,41 @@ draw_ruler(const TimeAxis& axis, float height, float* t_s) {
     return held;
 }
 
-// A clip track's blocks on its row, each up to the next, its clip named,
-// recorded into `drawn` when given.
+// Clip the block's name to the part of it in view.
 void
-draw_clip_blocks(const Track& track, const TimeAxis& axis, ImRect row, TimelineDrawn* drawn) {
-    ImDrawList* draw_list = ImGui::GetWindowDrawList();
-    const float mid = (row.Min.y + row.Max.y) * 0.5F;
-    for (size_t i = 0; i < track.blocks.size(); i++) {
-        const float end_s = i + 1 < track.blocks.size() ? track.blocks[i + 1].t : axis.hi_s;
-        const ImVec2 lo(std::max(axis.x(track.blocks[i].t), axis.x0), row.Min.y + 2.0F);
-        const ImVec2 hi(std::min(axis.x(end_s), axis.x1) - 1.0F, row.Max.y - 2.0F);
-        if (hi.x > lo.x) {
-            draw_list->AddRectFilled(lo, hi, BLOCK_COLOUR, ImGui::GetStyle().FrameRounding);
-            // A name longer than its block ends with it.
-            draw_list->PushClipRect(lo, hi, true);
-            draw_list->AddText({lo.x + ImGui::GetStyle().FramePadding.x, mid - (ImGui::GetTextLineHeight() * 0.5F)},
-                               BLOCK_TEXT, track.blocks[i].clip.c_str());
-            draw_list->PopClipRect();
-            if (drawn != nullptr) {
-                drawn->blocks.push_back({.x0 = lo.x, .x1 = hi.x, .clip = track.blocks[i].clip});
-            }
-        }
+draw_block(ImRect row, float start, float end, const std::string& name, TimelineDrawn* drawn) {
+    const ImVec2 lo(std::max(start, row.Min.x), row.Min.y + 2.0F);
+    const ImVec2 hi(std::min(end, row.Max.x) - 1.0F, row.Max.y - 2.0F);
+    if (hi.x <= lo.x) {
+        return;
+    }
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(lo, hi, BLOCK_COLOUR, ImGui::GetStyle().FrameRounding);
+    draw->PushClipRect(lo, hi, true);
+    draw->AddText({lo.x + ImGui::GetStyle().FramePadding.x, row.GetCenter().y - ImGui::GetTextLineHeight() / 2},
+                  BLOCK_TEXT, name.c_str());
+    draw->PopClipRect();
+    if (drawn) {
+        drawn->blocks.push_back({.x0 = lo.x, .x1 = hi.x, .clip = name});
     }
 }
 
-// A track's marks on its row: its clip blocks, and a diamond per key inside
-// the view. The selected row gives `drawn`: the diamonds are recorded there,
-// and key `picked`'s is in the highlight.
 void
-draw_marks(const Track& track, const TimeAxis& axis, ImRect row, size_t picked, TimelineDrawn* drawn) {
-    draw_clip_blocks(track, axis, row, drawn);
+draw_clip_blocks(const Track& track, const TimeAxis& axis, ImRect row, TimelineDrawn* drawn) {
+    for (size_t i = 0; i < track.blocks.size(); i++) {
+        const float end_s = i + 1 < track.blocks.size() ? track.blocks[i + 1].t : axis.hi_s;
+        draw_block(row, axis.x(track.blocks[i].t), axis.x(end_s), track.blocks[i].clip, drawn);
+    }
+}
+
+// Diamonds for the visible keys of a camera or a track. Record the selected row's marks.
+template <class Keys>
+void
+draw_keys(const Keys& keys, const TimeAxis& axis, ImRect row, std::optional<size_t> picked, TimelineDrawn* drawn) {
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
     const float mid = (row.Min.y + row.Max.y) * 0.5F;
-    for (size_t i = 0; i < track.keys.size(); i++) {
-        const float x = axis.x(track.keys[i].t);
+    for (size_t i = 0; i < keys.size(); i++) {
+        const float x = axis.x(keys[i].t);
         if (x < axis.x0 || x > axis.x1) {
             continue;
         }
@@ -466,7 +467,7 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s, Curv
 
 // The save's wait, else the last edit's to play, in the room left on the last item's line, so nothing moves.
 void
-draw_edit_wait(const Editor& editor) {
+draw_edit_wait(const Editor& editor, float right) {
     const BackgroundJob<BuiltTracks>& building = editor.timeline.building;
     WaitNotice notice;
     if (editor.saving.running()) {
@@ -478,7 +479,8 @@ draw_edit_wait(const Editor& editor) {
         return;
     }
     ImGui::SameLine();
-    const float room = std::max(ImGui::GetContentRegionAvail().x, 1.0F);
+    const float room =
+        std::max(1.0F, std::min(ImGui::GetContentRegionAvail().x, right - ImGui::GetCursorScreenPos().x));
     draw_wait_notice(notice, false, std::min(room, ImGui::GetFontSize() * EDIT_WAIT_EM));
 }
 
@@ -491,7 +493,7 @@ draw_key_fields(Editor& editor, Track track) {
     if (ImGui::InputInt("Key", &edit.key)) {
         edit.key = std::clamp(edit.key, 0, static_cast<int>(track.keys.size()) - 1);
     }
-    draw_edit_wait(editor);
+    draw_edit_wait(editor, edit.drawn.curves.axis.x0 - ImGui::GetStyle().ItemSpacing.x);
     edit.key = std::clamp(edit.key, 0, std::max(0, static_cast<int>(track.keys.size()) - 1));
     if (track.keys.empty()) {
         return;
@@ -578,12 +580,21 @@ draw_blocks(const TimeAxis& axis, const Track& track, const std::vector<Track>& 
     ImGui::Columns(1);
 }
 
-// With more than one track-form director, which one the Timeline shows.
+// Choose a track director or the scene's camera paths.
 void
 pick_director(Editor& editor, const Frames& frames) {
     TimelineEdit& edit = editor.timeline;
-    if (editor.work.docs.timelines.size() < 2 || !ImGui::BeginCombo("Director", edit.director.c_str())) {
+    const auto& timelines = editor.work.docs.timelines;
+    if (timelines.empty() || (timelines.size() == 1 && edit.cameras.empty())) {
         return;
+    }
+    ImGui::SetNextItemWidth(names_width());
+    if (!ImGui::BeginCombo("Director", edit.director.empty() ? "Camera paths" : edit.director.c_str())) {
+        return;
+    }
+    if (!edit.cameras.empty() && ImGui::Selectable("Camera paths", edit.director.empty())) {
+        edit.drag.end(editor.work);
+        edit.director.clear();
     }
     for (const auto& [director, other] : editor.work.docs.timelines) {
         // manual: data, the scene's directors
@@ -595,6 +606,7 @@ pick_director(Editor& editor, const Frames& frames) {
             edit.time_s = clock ? static_cast<float>(clock->t_ms) / MS_PER_S : 0.0F;
             edit.track.clear();
             edit.key = 0;
+            edit.hi_s = 0;
         }
     }
     ImGui::EndCombo();
@@ -604,6 +616,7 @@ pick_director(Editor& editor, const Frames& frames) {
 void
 seek_to(Editor& editor, Frames& frames, Timeline& playback, float seconds, float duration_s) {
     playback.playing = false;
+    playback.seek_to.reset();
     TimelineEdit& edit = editor.timeline;
     edit.time_s = std::clamp(editor::rounded(seconds, editor::TIME_STEP_S), 0.0F, duration_s);
     (void)frames.seek_director(edit.director, static_cast<uint32_t>(std::lround(edit.time_s * MS_PER_S)));
@@ -622,13 +635,55 @@ resume_director(Frames& frames, const std::string& director) {
     return frames.play_director(director);
 }
 
-// Play or Pause, the time field, Key here and Save, the wait for an edit to play, and the last refusal to.
+// The buttons and time field share a line with the ruler.
+struct Transport {
+    bool toggle = false;
+    int step = 0;
+    std::optional<float> time;
+};
+
+Transport
+transport(const TimeAxis& axis, bool playing, float seconds, float duration, bool first, bool last) {
+    Transport ask;
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float gap = ImGui::GetStyle().FramePadding.y;
+    ImGui::BeginDisabled(first);
+    if (tool_button("Previous frame", icon::STEP_BACK)) {
+        ask.step = -1;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine(0, gap);
+    ask.toggle = playing ? tool_button("Pause", icon::PAUSE) : tool_button("Play", icon::PLAY);
+    ImGui::SameLine(0, gap);
+    ImGui::BeginDisabled(last);
+    if (tool_button("Next frame", icon::STEP_FORWARD)) {
+        ask.step = 1;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 4.5F);
+    if (ImGui::InputFloat("###Time", &seconds, 0, 0, "%.3f")) {
+        ask.time = std::clamp(seconds, 0.0F, duration);
+    }
+    ImGui::SetItemTooltip("Time");
+    ImGui::SameLine(0, gap);
+    ImGui::TextDisabled("/ %.3f s", static_cast<double>(duration));
+    ImGui::SetCursorScreenPos(origin);
+    if (float t = 0; draw_ruler(axis, ImGui::GetFrameHeight(), &t)) {
+        ask.time = t;
+    }
+    return ask;
+}
+
 void
 draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::optional<Frames::DirectorClock>& clock) {
     const TimelineEdit& edit = editor.timeline;
     const bool playing = playback.playing && clock && clock->playing;
     const float duration_s = clock ? static_cast<float>(clock->duration_ms) / MS_PER_S : 0.0F;
-    if (ImGui::Button(playing ? "Pause" : "Play")) {
+    const Transport ask =
+        transport(edit.drawn.axis, playing, edit.time_s, duration_s, edit.time_s <= 0, edit.time_s >= duration_s);
+    if (ask.toggle) {
+        playback.seek_to.reset();
         if (playing && clock) {
             playback.playing = false;
             (void)frames.seek_director(edit.director, clock->t_ms);
@@ -636,14 +691,15 @@ draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::op
             playback.playing = resume_director(frames, edit.director);
         }
     }
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7.0F);
-    if (float typed = edit.time_s; ImGui::InputFloat("Time", &typed, 0.05F, 0.5F, "%.3f")) {
-        seek_to(editor, frames, playback, typed, duration_s);
+    if (ask.time || ask.step != 0) {
+        const float step = static_cast<float>(ask.step) * static_cast<float>(frames.dt_ms()) / MS_PER_S;
+        seek_to(editor, frames, playback, ask.time.value_or(edit.time_s + step), duration_s);
     }
-    ImGui::SameLine();
-    ImGui::TextDisabled("/ %.3f s", static_cast<double>(duration_s));
-    ImGui::SameLine();
+}
+
+void
+draw_track_actions(Editor& editor) {
+    const TimelineEdit& edit = editor.timeline;
     const bool key = ImGui::Button("Key here")
                      || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_K, false)
                          && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows));
@@ -655,19 +711,17 @@ draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::op
     if (ImGui::Button("Save")) {
         apply(editor, EditAsk{.save = true, .as_step = false});
     }
-    draw_edit_wait(editor);
-    if (const auto refused = edit.refused.find(edit.director); refused != edit.refused.end()) {
-        ImGui::TextColored(ERROR_COLOUR, "Not played: %s", refused->second.c_str());
-    }
+    draw_edit_wait(editor, edit.drawn.axis.x0 - ImGui::GetStyle().ItemSpacing.x);
 }
 
-// The key of `track` drawn nearest `x`, within DIAMOND_PX; none when none is.
+// The key drawn nearest `x`, within DIAMOND_PX.
+template <class Keys>
 std::optional<size_t>
-key_near(const Track& track, const TimeAxis& axis, float x) {
+key_near(const Keys& keys, const TimeAxis& axis, float x) {
     std::optional<size_t> nearest;
     float best = DIAMOND_PX;
-    for (size_t i = 0; i < track.keys.size(); i++) {
-        const float off = std::abs(axis.x(track.keys[i].t) - x);
+    for (size_t i = 0; i < keys.size(); i++) {
+        const float off = std::abs(axis.x(keys[i].t) - x);
         if (off <= best) {
             best = off;
             nearest = i;
@@ -699,11 +753,25 @@ draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
     const bool clicked = ImGui::InvisibleButton("keys", row.GetSize());
     ImGui::PopID();
     if (clicked) {
-        const std::optional<size_t> key = key_near(track, axis, ImGui::GetIO().MousePos.x);
+        const std::optional<size_t> key = key_near(track.keys, axis, ImGui::GetIO().MousePos.x);
         edit.key = key ? static_cast<int>(*key) : 0;
         edit.track = name;
     }
-    draw_marks(track, axis, row, static_cast<size_t>(edit.key), selected ? &edit.drawn : nullptr);
+    TimelineDrawn* drawn = selected ? &edit.drawn : nullptr;
+    draw_clip_blocks(track, axis, row, drawn);
+    draw_keys(track.keys, axis, row, static_cast<size_t>(edit.key), drawn);
+}
+
+void
+draw_playhead(TimelineDrawn& drawn, float time_s, ImVec2 origin, float bottom) {
+    const TimeAxis& axis = drawn.axis;
+    const float top = origin.y + ImGui::GetFrameHeight() * 0.65F;
+    if (const float x = axis.x(time_s); x >= axis.x0 && x <= axis.x1) {
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        draw->AddLine({x, top}, {x, bottom}, NOW_COLOUR, playhead_width());
+        draw->AddTriangleFilled({x - DIAMOND_PX, top}, {x + DIAMOND_PX, top}, {x, top + DIAMOND_PX * 1.5F}, NOW_COLOUR);
+        drawn.playhead_x = x;
+    }
 }
 
 // The ruler, a row per track and the playhead over them at the time field's
@@ -718,27 +786,158 @@ draw_track_rows(Editor& editor, Frames& frames, Timeline& playback, const std::o
     const TimeAxis axis = place_axis(edit, duration_s);
     edit.drawn.axis = axis;
     const float height = ImGui::GetFrameHeight();
-    ImGui::TextDisabled("s");
-    ImGui::SetCursorScreenPos(origin);
-    if (float t_s = 0.0F; draw_ruler(axis, height, &t_s)) {
-        seek_to(editor, frames, playback, t_s, duration_s);
-    }
+    draw_transport(editor, frames, playback, clock);
+    float bottom = origin.y + height + ImGui::GetStyle().ItemSpacing.y;
     for (size_t i = 0; i < count; i++) {
-        draw_track_row(editor, i, axis, origin.y + (height * static_cast<float>(i + 1)));
+        draw_track_row(editor, i, axis, bottom);
+        bottom += height;
     }
-    const float bottom = origin.y + (height * static_cast<float>(count + 1));
-    if (const float x = axis.x(edit.time_s); x >= axis.x0 && x <= axis.x1) {
-        ImDrawList* draw_list = ImGui::GetWindowDrawList();
-        draw_list->AddLine({x, origin.y}, {x, bottom}, NOW_COLOUR, playhead_width());
-        draw_list->AddTriangleFilled({x - DIAMOND_PX, origin.y}, {x + DIAMOND_PX, origin.y},
-                                     {x, origin.y + DIAMOND_PX * 1.5F}, NOW_COLOUR);
-        edit.drawn.playhead_x = x;
-    }
-    ImGui::SetCursorScreenPos({axis.x0, bottom + ImGui::GetStyle().ItemSpacing.y});
+    draw_playhead(edit.drawn, edit.time_s, origin, bottom);
+    const float actions = bottom + ImGui::GetStyle().ItemSpacing.y;
+    ImGui::SetCursorScreenPos({origin.x, actions});
+    draw_track_actions(editor);
+    ImGui::SetCursorScreenPos({axis.x0, actions});
     ImGui::PushStyleColor(ImGuiCol_SliderGrab, ZOOM_GRIP);
     ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ZOOM_ACTIVE);
     ImZoomSlider::ImZoomSlider(0.0F, std::max(duration_s, editor::TIME_STEP_S), edit.lo_s, edit.hi_s);
     ImGui::PopStyleColor(2);
+    ImGui::SetCursorScreenPos({origin.x, actions});
+    ImGui::Dummy({0, height});
+    if (const auto refused = edit.refused.find(edit.director); refused != edit.refused.end()) {
+        ImGui::TextColored(ERROR_COLOUR, "Not played: %s", refused->second.c_str());
+    }
+}
+
+// A selected camera sets the ruler's length. Picking its row never changes which lens draws the scene.
+void
+follow_camera(Editor& editor, const Frames& frames) {
+    TimelineEdit& edit = editor.timeline;
+    if (edit.cameras.empty()) {
+        return;
+    }
+    const auto selected = std::ranges::find(edit.cameras, editor.selected, &CameraRow::camera);
+    if (selected != edit.cameras.end()) {
+        if (editor.selected != edit.last_selected) {
+            edit.director.clear();
+        }
+        edit.camera = selected->camera;
+    } else {
+        const auto active = std::ranges::find(edit.cameras, frames.active_camera(), &CameraRow::camera);
+        edit.camera = active == edit.cameras.end() ? edit.cameras.front().camera : active->camera;
+    }
+    edit.last_selected = editor.selected;
+}
+
+using CameraKeys = std::vector<editor::CameraKey>;
+
+const CameraKeys*
+camera_keys(const Editor& editor, const std::string& camera) {
+    return editor.work.docs.paths.contains(camera) ? &editor.path.drag.shown(editor.work, camera) : nullptr;
+}
+
+float
+camera_length(const Frames& frames, const CameraRow& row, const CameraKeys* keys) {
+    if (keys) {
+        return editor::path_end(*keys);
+    }
+    const auto clock = frames.director_clock(row.director);
+    return static_cast<float>(clock ? clock->duration_ms : frames.time_ms(frames.count() - 1)) / MS_PER_S;
+}
+
+void
+draw_camera_row(Editor& editor, const Frames& frames, const CameraRow& row, float y) {
+    TimelineEdit& edit = editor.timeline;
+    const TimeAxis& axis = edit.drawn.axis;
+    const float height = ImGui::GetTextLineHeightWithSpacing();
+    const bool selected = row.camera == edit.camera;
+    const CameraKeys* keys = camera_keys(editor, row.camera);
+    const auto name = std::format("{} {} path###{} path", icon::CAMERA, label_of(row.camera), row.camera);
+    ImGui::SetCursorScreenPos({axis.x0 - names_width(), y});
+    // manual: data, the scene's camera names
+    if (selectable_row(name.c_str(), selected, {names_width() - ImGui::GetStyle().ItemSpacing.x, height})) {
+        editor.selected = row.camera;
+    }
+    const ImRect strip({axis.x0, y}, {axis.x1, y + height});
+    ImGui::SetCursorScreenPos(strip.Min);
+    ImGui::PushID(row.camera.c_str());
+    const bool clicked = ImGui::InvisibleButton("keys", strip.GetSize());
+    ImGui::PopID();
+    if (clicked) {
+        editor.selected = row.camera;
+    }
+    const float end = std::clamp(axis.x(camera_length(frames, row, keys)), axis.x0, axis.x1);
+    TimelineDrawn* drawn = selected ? &edit.drawn : nullptr;
+    if (!keys) {
+        draw_block(strip, axis.x0, end, ".glb", drawn);
+        ImGui::SetItemTooltip("Camera clip from a .glb (read-only)");
+        return;
+    }
+    if (clicked) {
+        if (const auto key = key_near(*keys, axis, ImGui::GetMousePos().x)) {
+            editor.path.key = KeyPick{.index = *key, .point = editor::KeyPoint::Eye, .camera = row.camera};
+        }
+    }
+    const float mid = strip.GetCenter().y;
+    ImGui::GetWindowDrawList()->AddLine({axis.x0, mid}, {end, mid}, CURVE_COLOUR);
+    const auto& key = editor.path.key;
+    const auto picked = key && key->camera == row.camera ? std::optional(key->index) : std::nullopt;
+    draw_keys(*keys, axis, strip, picked, drawn);
+}
+
+void
+frame_controls(const Frames& frames, Timeline& playback, bool path, const TimeAxis& axis, float seconds) {
+    const int first = frames.first_seekable();
+    const int last = std::max(first, frames.count() - 1);
+    const int shown = frames.index() - 1;
+    const Transport ask = transport(axis, playback.playing, seconds, axis.hi_s, shown <= first, shown >= last);
+    if (ask.toggle) {
+        playback.toggle(frames);
+    }
+    if (ask.step != 0 || ask.time) {
+        int target = shown + ask.step;
+        if (ask.time && frames.dt_ms() > 0) {
+            const Play play{.shown_ms = frames.time_ms(shown),
+                            .dt_ms = frames.dt_ms(),
+                            .duration_s = axis.hi_s,
+                            .frames = frames.count()};
+            target = path ? frame_at(*ask.time, play)
+                          : static_cast<int>(std::lround(*ask.time * MS_PER_S / static_cast<float>(play.dt_ms))) - 1;
+        }
+        playback.seek(std::clamp(target, first, last));
+    }
+}
+
+void
+draw_scene_rows(Editor* editor, const Frames& frames, Timeline& playback) {
+    TimelineDrawn empty;
+    TimelineDrawn& drawn = editor ? editor->timeline.drawn : empty;
+    const bool paths = editor && !editor->timeline.cameras.empty();
+    const uint32_t now = frames.time_ms(frames.index() - 1);
+    float duration = static_cast<float>(frames.time_ms(frames.count() - 1)) / MS_PER_S;
+    float seconds = static_cast<float>(now) / MS_PER_S;
+    if (paths) {
+        const auto& edit = editor->timeline;
+        const auto row = std::ranges::find(edit.cameras, edit.camera, &CameraRow::camera);
+        duration = camera_length(frames, *row, camera_keys(*editor, edit.camera));
+        const auto ms = static_cast<uint32_t>(std::lround(duration * MS_PER_S));
+        seconds = ms > 0 ? static_cast<float>(now % ms) / MS_PER_S : 0;
+    }
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float height = ImGui::GetFrameHeight();
+    drawn.axis = place_axis(0, std::max(duration, editor::TIME_STEP_S));
+    frame_controls(frames, playback, paths, drawn.axis, seconds);
+    float bottom = origin.y + height + ImGui::GetStyle().ItemSpacing.y;
+    if (paths) {
+        for (const CameraRow& row : editor->timeline.cameras) {
+            draw_camera_row(*editor, frames, row, bottom);
+            bottom += ImGui::GetTextLineHeightWithSpacing();
+        }
+    } else {
+        ImGui::SetCursorScreenPos({origin.x, bottom});
+        hint(editor ? "No camera paths or tracks. Play or scrub the scene frames."
+                    : "Open the .scene.toml to see camera paths and tracks. This pack plays frames only.");
+    }
+    draw_playhead(drawn, seconds, origin, bottom);
 }
 
 // What this frame drew into `seen`, read back through its panel's ruler from where
@@ -791,6 +990,17 @@ play_built(TimelineEdit& edit, Frames& frames) {
 void
 open_timelines(Editor& editor, std::map<std::string, editor::Timeline> timelines) {
     const std::vector<editor::DirectorSource>& directors = editor.work.docs.scene.directors;
+    for (const auto& source : directors) {
+        if (timelines.contains(source.director)) {
+            continue;
+        }
+        for (const auto& [role, camera] : source.bind) {
+            const auto* object = editor.work.docs.scene.find(camera);
+            if (object && object->path_source && (source.keys.empty() || editor.work.docs.paths.contains(camera))) {
+                editor.timeline.cameras.push_back({.camera = camera, .director = source.director});
+            }
+        }
+    }
     const auto first = std::ranges::find_if(
         directors, [&](const editor::DirectorSource& source) { return timelines.contains(source.director); });
     if (first != directors.end()) {
@@ -868,22 +1078,17 @@ follow_clock(TimelineEdit& edit, const Frames& frames) {
     }
 }
 
-float
-curves_height() {
-    return ImGui::GetFontSize() * CURVES_LINES;
-}
-
 void
-draw_timeline(Editor& editor, Frames& frames, Timeline& playback) {
-    editor.timeline.drawn.forget_timeline();
-    if (shown_timeline(editor) == nullptr) {
-        hint("The scene has no track-form timeline");
-        return;
+draw_timeline(Editor* editor, Frames& frames, Timeline& playback) {
+    if (editor) {
+        follow_camera(*editor, frames);
+        pick_director(*editor, frames);
     }
-    pick_director(editor, frames);
-    const std::optional<Frames::DirectorClock> clock = frames.director_clock(editor.timeline.director);
-    draw_transport(editor, frames, playback, clock);
-    draw_track_rows(editor, frames, playback, clock);
+    if (editor && shown_timeline(*editor)) {
+        draw_track_rows(*editor, frames, playback, frames.director_clock(editor->timeline.director));
+    } else {
+        draw_scene_rows(editor, frames, playback);
+    }
 }
 
 void
@@ -891,6 +1096,7 @@ draw_curves(Editor& editor, Frames& frames, Timeline& playback) {
     editor.timeline.drawn.curves = {};
     const editor::Timeline* timeline = shown_timeline(editor);
     if (timeline == nullptr) {
+        hint("Choose a director and a track in Timeline. Edit camera path keys in the Inspector.");
         return;
     }
     const std::vector<Track>& tracks = editor.timeline.drag.shown(editor.work, editor.timeline.director);
@@ -952,6 +1158,7 @@ draw_curves(Editor& editor, Frames& frames, Timeline& playback) {
 
 void
 observe_timeline(const Editor& editor, const Frames& frames, Observed& seen) {
+    observe_drawn(editor.timeline, seen);
     const editor::Timeline* timeline = shown_timeline(editor);
     if (timeline == nullptr) {
         return;
@@ -960,7 +1167,6 @@ observe_timeline(const Editor& editor, const Frames& frames, Observed& seen) {
         seen.director_ms = static_cast<int>(clock->t_ms);
         seen.director_playing = clock->playing;
     }
-    observe_drawn(editor.timeline, seen);
     if (const auto refused = editor.timeline.refused.find(editor.timeline.director);
         refused != editor.timeline.refused.end()) {
         seen.not_played = refused->second;

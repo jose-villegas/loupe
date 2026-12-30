@@ -1,0 +1,61 @@
+# Follow tour to its 5 s key. Picking an object and choosing a lens stay independent.
+- loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --dt 100 --frames 50
+- loupe.keep: {START: eye}
+- loupe.click: //Outliner/lion
+  check: [{loupe.eye: ~, eq: "${START}"}]
+- loupe.click: //Viewport/Cameras
+- loupe.click: //##Combo_00/tour
+  check:
+    - {loupe.eye: ~, ne: "${START}"}
+    - {loupe.drawn: ~, eq: 2}
+    - {loupe.scene_selected: ~, eq: lion}
+    - {loupe.unsaved: ~, eq: false}
+- loupe.keep: {TOUR: eye}
+- loupe.click: //Timeline/Play
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 50}], timeout_s: 30}
+  check: [{loupe.eye: ~, near: [[300, 180, 190], 0.001]}]
+- loupe.keep: {KEY: eye}
+- loupe.hold: {key: W, ticks: 10, fly: Viewport}
+  check: [{loupe.eye: ~, ne: "${KEY}"}]
+- loupe.click: //Viewport/Camera
+  check: [{loupe.eye: ~, eq: "${KEY}"}, {loupe.fly_speed: ~, eq: 0}]
+- loupe.click: //Outliner/tour
+- loupe.click: "//Inspector/###key1"
+- loupe.input: {ref: "//Inspector/eye/$$0", value: "410"}
+  check: [{loupe.eye: ~, near: [[410, 180, 190], 0.001]}, {loupe.unsaved: ~, eq: true}]
+- loupe.click: //Viewport/Cameras
+- loupe.click: //##Combo_00/visitor
+  check: [{loupe.eye: ~, near: [[0, 0, 0], 0.001]}, {loupe.scene_selected: ~, eq: tour}]
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: visitor.png}
+- loupe.click: //Viewport/Cameras
+- loupe.click: //##Combo_00/tour
+  check: [{loupe.eye: ~, near: [[410, 180, 190], 0.001]}, {loupe.unsaved: ~, eq: true}]
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: tour.png}
+- loupe.click: //Viewport/Copy Pose
+- loupe.clipboard: {text_out: tour.txt}
+- loupe.key: ctrl+z
+  check: [{loupe.eye: ~, eq: "${KEY}"}, {loupe.unsaved: ~, eq: false}]
+- loupe.input: {ref: //Timeline/Time, value: "0"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 2}], timeout_s: 15}
+  check: [{loupe.eye: ~, eq: "${TOUR}"}]
+- loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --dt 100
+- loupe.click: //Viewport/Cameras
+- loupe.click: //##Combo_00/tour
+- loupe.wait: 1
+  check:
+    - {loupe.scene_selected: ~, eq: ""}
+    - {loupe.key_marks_ms: ~, near: [[0, 5000, 10000, 15000, 20000, 25000, 30000, 35000, 40000, 45000], 0.01]}
+- loupe.open: ${PACKS}/sponza.apak --dt 100 --camera tour
+  check: [{loupe.eye: ~, eq: "${TOUR}"}]
+- loupe.hold: {key: W, ticks: 10, fly: Viewport}
+- loupe.click: //Viewport/Cameras
+- loupe.click: //##Combo_00/camera
+  check: [{loupe.eye: ~, eq: "${START}"}, {loupe.fly_speed: ~, eq: 0}]
+- loupe.click: //Timeline/Play
+- loupe.click: //Viewport/Cameras
+- loupe.click: //##Combo_00/tour
+- loupe.keep: {PLAYING: drawn}
+- loupe.wait: 3
+  check: [{loupe.drawn: ~, gt: "${PLAYING}"}]

@@ -3,12 +3,11 @@
 A `.scene.toml` opens as docked panels: the
 [Outliner](../reference/windows/Outliner.md) and [Project](../reference/windows/Project.md)
 on the left, the [Viewport](../reference/windows/Viewport.md) in the middle, the
-[Inspector](../reference/windows/Inspector.md) on the right, and the
-[Frame debugger](../reference/windows/Frame-Debugger.md) and
-[Console](../reference/windows/Console.md) below.
+[Inspector](../reference/windows/Inspector.md) on the right, and
+[Timeline](../reference/windows/Timeline.md) below.
 
 ![Loupe editing the capybara scene: the Outliner, the Viewport with the
-capybara's move handles, the Inspector and the Frame debugger](../shots/editor.png)
+capybara's move handles, the Inspector and Timeline](../shots/editor.png)
 
 ## Move an object
 

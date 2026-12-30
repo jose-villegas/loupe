@@ -237,17 +237,20 @@ cameras_sync_apart() {
 
 bool
 the_scrub_seeks_on_the_shown_lap() {
-    const std::vector<CameraKey> keys = walk();
+    const loupe::window::Play first{.shown_ms = DT_MS, .dt_ms = DT_MS, .duration_s = loupe::editor::path_end(walk())};
     // Frame i is drawn at (i + 1) * DT_MS of play.
-    bool ok = check(loupe::window::frame_at(keys, 2.0F, {.shown_ms = DT_MS, .dt_ms = DT_MS}) == 7,
-                    "2 s on the first lap is frame 7");
-    ok &= check(loupe::window::frame_at(keys, 2.0F, {.shown_ms = 10500, .dt_ms = DT_MS}) == 47,
-                "2 s on the second lap is frame 47");
+    bool ok = check(loupe::window::frame_at(2.0F, first) == 7, "2 s on the first lap is frame 7");
     ok &=
-        check(loupe::window::frame_at(keys, 0.0F, {.shown_ms = DT_MS, .dt_ms = DT_MS}) == loupe::Frames::FIRST_SEEKABLE,
-              "the path's start seeks to the first frame a seek reaches");
-    ok &= check(loupe::window::frame_at(keys, 10.0F, {.shown_ms = DT_MS, .dt_ms = DT_MS}) == 38,
+        check(loupe::window::frame_at(2.0F, {.shown_ms = 10500, .dt_ms = DT_MS, .duration_s = first.duration_s}) == 47,
+              "2 s on the second lap is frame 47");
+    ok &= check(loupe::window::frame_at(0.0F, {.shown_ms = 36500, .dt_ms = 100, .duration_s = 36.303F}) == 363,
+                "when the lap starts between frames, zero seeks to its first frame");
+    ok &= check(loupe::window::frame_at(0.0F, first) == loupe::Frames::FIRST_SEEKABLE,
+                "the path's start seeks to the first frame a seek reaches");
+    ok &= check(loupe::window::frame_at(10.0F, first) == 38,
                 "the path's end seeks to the lap's last frame, not the next lap's first");
+    ok &= check(loupe::window::frame_at(2.0F, {.shown_ms = 4100, .dt_ms = 100, .duration_s = 4, .frames = 41}) == 19,
+                "at the end of the run the ruler can still reach the whole path");
     return ok;
 }
 

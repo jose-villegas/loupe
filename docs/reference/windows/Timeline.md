@@ -1,25 +1,38 @@
 # Timeline
 
-A track-form director's tracks over time. It docks across the window's width
-under the Viewport, a tab beside the [Frame debugger](Frame-Debugger.md) and
-[Curves](Curves.md), for a scene with such a director only.
+Every scene and pack opens with Timeline under the Viewport and Inspector, beside
+[Curves](Curves.md) and the [Frame debugger](Frame-Debugger.md).
+**Window > Timeline** brings it back. Even without a path or tracks, the
+buttons and ruler play, step and scrub the scene. A pack has frames only;
+open its `.scene.toml` to see the rows.
+
+Unless you set `--frames`, the scene runs for at least as long as its
+longest director, even when the active camera stands still.
+Selecting a camera path sets the ruler's length. With no path selected,
+the ruler follows the path of the camera in the Viewport when it has one.
+
+A long seek replays one frame per window tick. The Viewport shows progress.
+Click **Cancel** to stop on the current frame.
 
 ![The Timeline at 2 s, the clip track picked](../../shots/timeline.png)
 
 | Control | Does |
 |---|---|
-| Director | with more than one track-form director: which one shows |
-| Play, Pause | starts or pauses both the selected director and scene playback |
-| Time | holds the director paused at this time, in seconds, on the millisecond |
+| Director | chooses which director's tracks to show when there is a choice |
+| Camera paths | in a scene with tracks too, returns to the camera rows |
+| Previous frame, Next frame | steps back or forward by one frame and pauses |
+| Play, Pause | plays or pauses the scene and the selected track director |
+| Time | seconds along the selected path, director or scene; type to seek and pause |
 | Key here | keys the picked track at Time from where the Inspector places its object, less the track's offset; K does it too |
 | Save | saves the scene, its paths and its timelines, as Ctrl+S does |
 
 | Part | Shows |
 |---|---|
 | `/ 3.000 s` | the timeline's length |
-| ruler | seconds over the rows: a click or drag holds the director at that time |
+| ruler | click or drag to seek in seconds. A new seek replaces one in progress |
 | playhead | the peach line at Time, across the ruler and rows |
-| names | one per track, left of its row: a click picks the track Curves shows |
+| names | click a camera to see its path in the Viewport, or a track to open it in Curves |
+| camera rows | a diamond for each key in a `.keys.toml` path; a bar for a read-only `.glb` clip. Click a diamond to edit its key in the Inspector |
 | rows | one per track, a peach edge on the selected row: a diamond per key or a lilac block per clip; a click picks the track and the key under the mouse |
 | zoom slider | under the rows: the seconds the Timeline and Curves show; drag its ends or scroll on it |
 | Saving | the scene is being saved |

@@ -31,6 +31,20 @@ main(int argc, char** argv) {
     }
     ok &= loupe::test::same_each(TEST, *frames, TARGETS, straight, "straight");
 
+    // Interrupt a long seek, then replay from the first checkpoint one frame per tick.
+    ok &= frames->seek(1);
+    ok &= frames->seek_tick(STRAIGHT_TO) && frames->index() == 3;
+    for (const int target : {1, EVERY - 1}) {
+        while (frames->index() != target + 1) {
+            const auto before = frames->drawn();
+            if (!frames->seek_tick(target) || frames->drawn() != before + 1) {
+                std::fprintf(stderr, "seek_test: a seek tick must draw just one frame\n");
+                return 1;
+            }
+            ok &= loupe::test::pixels(*frames) == straight.at(frames->index() - 1);
+        }
+    }
+
     const uint32_t retimed_dt = 2 * frames->dt_ms();
     loupe::test::Straight retimed;
     ok &= frames->seek(RETIMED_FROM - 1);

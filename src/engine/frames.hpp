@@ -166,6 +166,9 @@ class Frames {
     // Whether `object` is the camera the frames are drawn through.
     bool is_active(const std::string& object) const;
     std::string active_camera() const;
+    std::vector<std::string> cameras() const;
+    // Draw the same frame through another camera. Keep the choice across seeks.
+    bool choose_camera(const std::string& name);
     // Where the scene object `object` stands now, relative to its parent; none without such an object.
     std::optional<transformf_t> local_pose(const std::string& object) const;
     // The world matrix of `object`'s parent (the scene root for a top-level
@@ -196,6 +199,8 @@ class Frames {
     // cannot restore. A seek re-draws frames, so do not mix it with -o or --video.
     // Observing, the shown frame is first drawn again without the observer.
     bool seek(int index);
+    // One replay frame toward `index` per window tick. Done when index() == index + 1.
+    bool seek_tick(int index);
     // The first frame seek() reaches: FIRST_SEEKABLE for a scene, 0 for a stream.
     int first_seekable() const;
     // How many frames are drawn; frame() is frame index() - 1.
@@ -262,7 +267,7 @@ class Frames {
 // The frames from a camera path's start to its end, `dt_ms` (> 0) apart.
 int frames_on_path(uint32_t path_ms, uint32_t dt_ms);
 
-// `options`' run over the whole camera path when --frames is not given and the
+// `options`' run over the longest director or camera path when --frames is not given and the
 // path outlasts the provider's own short run; `options` as given otherwise,
 // and for a still run (--dt 0), which has no path to cover.
 // Null, with `why` set, when it cannot open.

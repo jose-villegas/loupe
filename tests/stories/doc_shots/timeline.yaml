@@ -17,3 +17,8 @@
   check: [{loupe.key_ms: ~, eq: 3000}, {loupe.frame_visible: ~, eq: 1}]
 - loupe.screenshot: curves-editor.png
 - loupe.screenshot: {out: curves.png, crop: Curves}
+
+- name: A pack plays the same frames without editable rows
+  loupe.open: ["${OUT}/packs/sponza.apak", "--dt", "100"]
+- loupe.visible: //Timeline/Play
+- loupe.screenshot: timeline-pack.png

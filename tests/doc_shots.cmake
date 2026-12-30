@@ -25,6 +25,9 @@ if(NOT CHECK AND NOT icd)
 endif()
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
+# The Timeline on a standalone pack, with no scene files beside it.
+execute_process(COMMAND "${PYTHON}" "${AUTANA}/launcher/tools/r3d/build_pack.py" -o "${OUT}/packs"
+                        "${AUTANA}/launcher/demo/sponza/sponza.scene.toml" COMMAND_ERROR_IS_FATAL ANY)
 # packages.yaml's two autanas, as far as Loupe reads one it does not trust, and its project.
 file(GLOB_RECURSE headers RELATIVE "${AUTANA}" "${AUTANA}/launcher/main/*.h")
 foreach(name IN ITEMS autana-next autana-lighting)

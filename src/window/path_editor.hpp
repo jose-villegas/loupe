@@ -59,14 +59,16 @@ using LandFn = std::function<bool(const std::string& camera)>;
 // fault stays as it last flew.
 bool sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land);
 
-// Where play stands: the shown frame's time of play, and the dt between frames.
+// Where play stands on the current path.
 struct Play {
     uint32_t shown_ms = 0;
     uint32_t dt_ms = 0;
+    float duration_s = 0;
+    int frames = 0;
 };
 
-// The frame `seconds` along `keys`' path on the lap the shown frame is in; never before Frames::FIRST_SEEKABLE.
-int frame_at(const std::vector<editor::CameraKey>& keys, float seconds, Play play);
+// The frame `seconds` along this lap, or the previous lap if the run ends too soon.
+int frame_at(float seconds, Play play);
 
 // What draw_path's handles hold this frame: `stands_in` when a key is picked,
 // so its handle stands in for the camera's own; `took_click` when the mouse is
@@ -88,7 +90,5 @@ constexpr std::array<const char*, 3> KEY_FIELD_LABELS = {"t (s)", "eye", "look_a
 // as field rows starting `column` along (field_column), Add key and Delete
 // key; a .glb path says it is read-only.
 void draw_path_rows(Editor& editor, float column);
-// A scrub bar over the selected camera's path that sets `seek_to` to the frame at the time picked.
-void draw_path_scrub(Editor& editor, const Frames& frames, std::optional<int>* seek_to);
 
 } // namespace loupe::window

@@ -7,4 +7,5 @@
 - loupe.screenshot: {out: viewport.png, crop: Viewport}
 - loupe.screenshot: {out: outliner.png, crop: Outliner}
 - loupe.screenshot: {out: inspector.png, crop: Inspector}
+- loupe.click: "//Frame debugger"
 - loupe.screenshot: {out: frame-debugger.png, crop: Frame debugger}

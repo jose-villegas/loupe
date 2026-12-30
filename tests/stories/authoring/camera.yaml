@@ -1,0 +1,23 @@
+# A save and rebuild keeps the chosen camera until the camera goes away.
+- loupe.open: ${SCENE}
+- loupe.keep: {DEFAULT: eye}
+- loupe.click: //Viewport/Cameras
+- loupe.click: //##Combo_00/side
+  check: [{loupe.eye: ~, near: [[3, 1, -5], 0.001]}]
+- loupe.hold: {key: W, ticks: 10, fly: Viewport}
+  check: [{loupe.fly_speed: ~, gt: 0}]
+- loupe.click: //Viewport/Camera
+  check: [{loupe.eye: ~, near: [[3, 1, -5], 0.001]}]
+- loupe.click: //Outliner/shape
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+  check: [{loupe.unsaved: ~, eq: true}]
+- loupe.right_click: //Outliner/shape
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.input: {ref: "//Outliner/##Name", value: pyramid}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 120}
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.eye: ~, near: [[3, 1, -5], 0.001]}]
+- loupe.right_click: //Outliner/tripod/side
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.input: {ref: "//Outliner/**/##Name", value: other}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}], timeout_s: 120}
+  check: [{loupe.eye: ~, eq: "${DEFAULT}"}, {loupe.refusal: ~, eq: ""}]

@@ -13,6 +13,7 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Move (W), Rotate (E), Scale (R) | which handles the selected object shows |
 | Local axes | the globe switches between the object's axes and the world's. It lights up for world axes |
 | Camera | follows the named camera. Move away to watch from outside; click its name to return at the current time |
+| Cameras | the arrow beside the name lists the scene or pack's cameras and marks the one in use. Pick one to follow it. The arrow appears when there is a choice |
 | Debug view | draws the same frame again under a view from the loaded autana. Picking another view turns the observer off |
 | observer | beside a view with a second camera, such as `cull`: pause and fly around the held frame |
 | Textures | shows the pack's textures on every renderer that has them, on by default and kept for this scene. Cutout masks, and pictures that stand in for geometry, stay on. The switch appears only for scenes with textures while the observer is off |
@@ -24,23 +25,28 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Path trace | traces lighting in Compare or Scene while moving on supported GPUs and refines a still view even during playback |
 | Compare with... | another version of one, such as the author's original, placed by the objects both name |
 | Stop comparing | the scene alone again |
-| path | the scrub bar over a selected camera's path: the frame at the time picked |
 | Open Packages | under a refusal for a checkout's pack formats: opens [Packages](Packages.md) on that checkout |
 | Use bundled | beside Open Packages, when the open project runs another autana: puts it back on the one bundled with Loupe and opens the scene again |
 | Fetch..., Trust and use it, Use it, Use bundled | under the question which autana the project uses, before any scene opens ([Packages](Packages.md#which-autana-a-project-uses)) |
 | Also remove this line from loupe.project.toml | with either answer, takes the `autana` line out of the project's file |
 | Open demo project | under a refusal for a scene's own files, such as one from another version of autana: asks for a folder and opens this Loupe's demos there ([Demo project](Demo-Project.md)) |
 | Open a fresh copy | the same in a demo project, and where one was edited or could not be refreshed: puts this Loupe's demos beside it |
-| Cancel | while a scene's pack builds and its files are read, or a source is read, alone or for Compare: ends it, and nothing opens; while a [demo's source is fetched](../../editor/Compare-with-Source.md): ends that, until Compare or Scene asks for it |
+| Cancel | during a seek, stops on the frame reached. During a scene build or file read, stops the open. During a [demo source download](../../editor/Compare-with-Source.md), stops it until Compare or Scene asks again |
 | Up | over a source mesh: the axis of the file that points up, kept for that file |
 | Locate textures... | over a source mesh, while images are missing: picks the folder they are in, and reads the file again |
 
 Hold the right button over the picture and use **W/A/S/D** to fly, **Q/E** to
 descend or climb. Play leaves the camera button as it is.
 Changing tools or debug views also leaves it alone.
+Scrub a camera path in [Timeline](Timeline.md).
+
 Reloading or rebuilding the scene keeps your viewpoint. If you fly up to an
 animal far from the scene camera, it still moves in the steps that camera
 gives it.
+
+Choosing a camera keeps the playback time, selection and edits. It changes
+only the view. Loupe keeps that camera when it rebuilds the scene if the
+camera still exists. `--camera NAME` starts in the same view.
 
 **F** frames the selected object's origin with a radius of 5% of the scene's
 diagonal. With nothing selected it frames the whole scene.

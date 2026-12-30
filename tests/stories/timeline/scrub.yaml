@@ -28,6 +28,11 @@
   - {loupe.frame_visible: ~, eq: 1}
   - {loupe.playhead_ms: ~, near: [2250, 0.01]}
   - {loupe.key_marks_ms: ~, near: [[0, 1500, 3000], 0.01]}
+- name: One step of the paused director, then back
+  loupe.click: //Timeline/Next frame
+  check: [{loupe.director_ms: ~, gt: 2250}, {loupe.director_playing: ~, eq: false}]
+- loupe.click: //Timeline/Previous frame
+  check: [{loupe.director_ms: ~, eq: 2250}, {loupe.track_error: ~, le: "${TOLERANCE}"}]
 - name: Scrubbed back to the start
   loupe.input: {ref: //Timeline/Time, value: "0"}
   check:

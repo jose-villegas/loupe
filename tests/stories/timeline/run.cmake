@@ -16,7 +16,7 @@ set(TOLERANCE 0.001)
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
 set(failed "")
-foreach(recipe IN ITEMS scrub replay edit_key key_here clips flight edit_waits)
+foreach(recipe IN ITEMS scrub replay edit_key key_here clips mixed flight edit_waits)
     set(from "${FIXTURE}")
     set(name "timeline.scene.toml")
     if(recipe STREQUAL "clips")
@@ -28,6 +28,23 @@ foreach(recipe IN ITEMS scrub replay edit_key key_here clips flight edit_waits)
     endif()
     set(copy "${OUT}/${recipe}")
     file(COPY "${from}/" DESTINATION "${copy}")
+    if(recipe STREQUAL "mixed")
+        set(source "${CMAKE_CURRENT_LIST_DIR}/../source")
+        file(COPY "${source}/tour.keys.toml" "${source}/tour.anim.toml" DESTINATION "${copy}")
+        file(APPEND "${copy}/${name}" [=[
+
+[[objects]]
+name = "tour"
+[objects.camera]
+half_fov_short_tan = 0.5
+near_z = 0.05
+[objects.director]
+timeline = "tour"
+wrap = "loop"
+play = true
+bind = { camera = "tour" }
+]=])
+    endif()
     if(recipe STREQUAL "flight")
         file(APPEND "${copy}/path.keys.toml" [=[
 

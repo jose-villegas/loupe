@@ -46,12 +46,12 @@ instead, and the scene opens on that.
 
 ## Step through the frames
 
-The [Frame debugger](../reference/windows/Frame-Debugger.md) drives the
+Use [Timeline](../reference/windows/Timeline.md) below the
 [Viewport](../reference/windows/Viewport.md):
 
 1. **Play** steps one frame per display refresh.
-2. The arrows and the timeline seek; a frame sought is the frame stepping
-   straight there drew.
+2. Step with the arrows or drag the ruler to seek in seconds. To go to a
+   frame by number, open the [Frame debugger](../reference/windows/Frame-Debugger.md).
 3. The Viewport's view menu draws the same frame again under another debug view, such as
    [`wireframe`](../reference/windows/Viewport.md#wireframe).
 

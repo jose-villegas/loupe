@@ -7,8 +7,12 @@
 - loupe.click: //Viewport/view
 - loupe.screenshot: debug-views.png
 - loupe.click: //##Combo_00/shaded
+- loupe.click: //Viewport/Cameras
+- loupe.screenshot: cameras.png
+- loupe.click: //##Combo_00/camera
 - name: The tour selected
   loupe.click: //Outliner/tour
+  check: [{loupe.key_marks_ms: ~, near: [[0, 5000, 10000, 15000, 20000, 25000, 30000, 35000, 40000, 45000], 0.01]}]
 - loupe.screenshot: path-keys.png
 - name: Key 3 picked
   loupe.click: "//Inspector/###key3"
@@ -43,7 +47,8 @@
 - loupe.click: "//Inspector/###key3"
 - loupe.input: {ref: "//Inspector/eye/$$0", value: "500"}
 - name: The frame 18 s along the path
-  loupe.input: {ref: "//Viewport/##path", value: "18"}
+  loupe.input: {ref: //Timeline/Time, value: "18"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 180}], timeout_s: 90}
 - name: Nothing selected, so no path is drawn over the frame
   loupe.key: Escape
 - loupe.screenshot: {out: tour-after.png, crop: Viewport}

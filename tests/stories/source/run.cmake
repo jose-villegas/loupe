@@ -17,7 +17,7 @@ file(WRITE "${OUT}/slow/loupe.project.toml"
 set(broken "${OUT}/broken/sponza.apak")
 execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/../textures/broken_texture.py" "${TOOLS}" "${PACKS}/sponza.apak"
                         "${broken}" COMMAND_ERROR_IS_FATAL ANY)
-foreach(path open compare scene shot lighting tools narrow pack views path ../textures/textures)
+foreach(path open compare scene shot lighting tools narrow pack views path playback rows cameras ../textures/textures)
     get_filename_component(recipe "${path}" NAME)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${path}.yaml" -o "${OUT}/${recipe}"
                             --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"
@@ -28,6 +28,10 @@ foreach(path open compare scene shot lighting tools narrow pack views path ../te
         message(FATAL_ERROR "${recipe}.yaml: exit ${status}")
     endif()
     fail_on_validation("${out}")
+    if(recipe STREQUAL "rows")
+        execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/layout.py" "${OUT}/rows"
+                        COMMAND_ERROR_IS_FATAL ANY)
+    endif()
     if(recipe STREQUAL "textures")
         string(REGEX MATCHALL "cannot turn textures on for [^\n]+asset [^\n]+" errors "${out}")
         list(LENGTH errors count)

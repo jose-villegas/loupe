@@ -287,18 +287,22 @@ sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land) {
 }
 
 int
-frame_at(const std::vector<CameraKey>& keys, float seconds, Play play) {
-    if (play.dt_ms == 0 || editor::path_end(keys) <= 0.0F) {
+frame_at(float seconds, Play play) {
+    const auto duration_ms = std::lround(static_cast<double>(play.duration_s) * editor::MS_PER_S);
+    if (play.dt_ms == 0 || duration_ms <= 0) {
         return Frames::FIRST_SEEKABLE;
     }
-    const auto lap_ms = static_cast<double>(editor::lap_start_ms(keys, play.shown_ms));
-    const double end_ms = std::round(static_cast<double>(editor::path_end(keys)) * editor::MS_PER_S);
-    const double target_ms = lap_ms + std::round(static_cast<double>(seconds) * editor::MS_PER_S);
+    const auto end_ms = static_cast<double>(duration_ms);
+    auto lap_ms = static_cast<double>(play.shown_ms - play.shown_ms % static_cast<uint32_t>(duration_ms));
+    const double offset_ms = std::round(static_cast<double>(seconds) * editor::MS_PER_S);
     const auto dt = static_cast<double>(play.dt_ms);
-    // Frame i is drawn at (i + 1) dts of play (Frames::time_ms). The lap's end is the next lap's start, so the
-    // nearest frame stops at the last one drawn before it.
+    if (play.frames > 0 && lap_ms > 0 && lap_ms + offset_ms > play.frames * dt) {
+        lap_ms -= end_ms;
+    }
+    // Frame i is drawn at (i + 1) dts. Keep both ends inside this lap, even between frames.
+    const int first = static_cast<int>(std::ceil(lap_ms / dt)) - 1;
     const int last = static_cast<int>(std::ceil((lap_ms + end_ms) / dt)) - 2;
-    const int frame = std::min(static_cast<int>(std::lround(target_ms / dt)) - 1, last);
+    const int frame = std::clamp(static_cast<int>(std::lround((lap_ms + offset_ms) / dt)) - 1, first, last);
     return std::max(frame, Frames::FIRST_SEEKABLE);
 }
 
@@ -426,20 +430,6 @@ draw_path_rows(Editor& editor, float column) {
     ImGui::EndDisabled();
     if (refusal) {
         ImGui::SetItemTooltip("%s", refusal->c_str());
-    }
-}
-
-void
-draw_path_scrub(Editor& editor, const Frames& frames, std::optional<int>* seek_to) {
-    if (selected_path(editor) == nullptr) {
-        return;
-    }
-    const std::vector<CameraKey>& keys = editor.path.drag.shown(editor.work, editor.selected);
-    float seconds = editor::clip_seconds(keys, editor.path.shown_ms);
-    ImGui::SetNextItemWidth(-1.0F);
-    const FontScope mono(FontRole::Mono);
-    if (ImGui::SliderFloat("##path", &seconds, 0.0F, editor::path_end(keys), "path %.2f s")) {
-        *seek_to = frame_at(keys, seconds, {.shown_ms = editor.path.shown_ms, .dt_ms = frames.dt_ms()});
     }
 }
 

@@ -1,8 +1,8 @@
 # Frame debugger
 
 Which frame the [Viewport](Viewport.md) shows. It docks under the
-Viewport across the window's width, a tab beside the [Timeline](Timeline.md)
-and [Curves](Curves.md) when the scene has them.
+Viewport and Inspector, a tab beside [Timeline](Timeline.md)
+and [Curves](Curves.md) for a scene or pack.
 
 ![The Frame debugger: Scenes, Play and the frame steps](../../shots/frame-debugger.png)
 

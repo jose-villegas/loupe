@@ -167,6 +167,9 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_r
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {
+        windows.timeline = ImGui::MenuItemEx(TIMELINE.name, TIMELINE.icon);
+        windows.curves = ImGui::MenuItemEx(CURVES.name, CURVES.icon);
+        ImGui::Separator();
         if (ImGui::MenuItemEx(CONSOLE.name, CONSOLE.icon, "Ctrl+Shift+C", windows.console)) {
             windows.console = !windows.console;
         }
@@ -474,20 +477,20 @@ draw_timeline(const Frames& frames, Timeline& timeline) {
     static constexpr auto BACK = joined(icon::STEP_BACK, "##back");
     static constexpr auto FORWARD = joined(icon::STEP_FORWARD, "##forward");
     if (ImGui::Button(timeline.playing ? PAUSE.data() : PLAY.data())) {
-        timeline.playing = !timeline.playing;
+        timeline.toggle(frames);
     }
     ImGui::SetItemTooltip(timeline.playing ? "Pause" : "Play");
     flow(button_width(BACK.data()));
     ImGui::BeginDisabled(shown <= first);
     if (ImGui::Button(BACK.data())) {
-        timeline.seek_to = shown - 1;
+        timeline.seek(shown - 1);
     }
     ImGui::SetItemTooltip("Previous frame");
     ImGui::EndDisabled();
     flow(button_width(FORWARD.data()));
     ImGui::BeginDisabled(shown >= last);
     if (ImGui::Button(FORWARD.data())) {
-        timeline.seek_to = shown + 1;
+        timeline.seek(shown + 1);
     }
     ImGui::SetItemTooltip("Next frame");
     ImGui::EndDisabled();
@@ -495,15 +498,8 @@ draw_timeline(const Frames& frames, Timeline& timeline) {
     int picked = shown;
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::SliderInt("##frame", &picked, first, last, "frame %d")) {
-        timeline.seek_to = picked;
+        timeline.seek(picked);
     }
-}
-
-float
-content_height() {
-    // The cursor stands a row's spacing below the last row; the padding closes the window.
-    const ImGuiStyle& style = ImGui::GetStyle();
-    return ImGui::GetCursorPosY() - style.ItemSpacing.y + style.WindowPadding.y;
 }
 
 std::string

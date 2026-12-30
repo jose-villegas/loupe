@@ -20,7 +20,7 @@ takes one value.
 | `--view NAME` | `shaded` | a debug view; an unknown name lists them | any |
 | `--textured NAME` | plain | draws the named renderer and its parts with their baked textures | `-o`, `--video`, `--compare` |
 | `--set owner.name=value` | | a tunable; repeatable | any |
-| `--frames N` | 30; the whole path with `--frame`, `--compare` | how many frames | any |
+| `--frames N` | 30; extended to cover the longest director in the window, or the camera path with `--frame`, `--compare` | how many frames | any |
 | `--dt MS` | 16; the scene's own with `--frame`, `--compare` | milliseconds between frames | any |
 | `-o out.bmp` | | writes the last frame and exits, without a window; with `--frame`, `out.png` | a scene |
 | `--video out.avi` | | writes every frame and exits; with `--compare`, `out.mp4` | a scene |

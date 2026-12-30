@@ -272,6 +272,16 @@ item_step(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) 
 }
 
 bool
+absent(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const std::string ref = value.is_string() ? value.get<std::string>() : "";
+    if (!ref.empty() && !ctx->ItemExists(ref.c_str())) {
+        return true;
+    }
+    *why = ref.empty() ? "loupe.absent needs an item" : ref + " is present";
+    return false;
+}
+
+bool
 visible(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     const std::string ref = value.is_string() ? value.get<std::string>() : "";
     if (!ref.empty() && ctx->ItemExists(ref.c_str())) {
@@ -428,6 +438,7 @@ constexpr std::array INPUT_STEPS = {
     InputStep{.key = "loupe.drop_files", .run = drop_files},
     InputStep{.key = "loupe.copy_file", .run = copy_file},
     InputStep{.key = "loupe.visible", .run = visible},
+    InputStep{.key = "loupe.absent", .run = absent},
 };
 
 // Ticks for `span` by the wall clock.
@@ -882,8 +893,10 @@ aim(ImGuiTestContext* ctx, const ImGuiWindow& panel, const nlohmann::json& value
         from.x += panel.InnerRect.GetWidth() * (side == "left" ? -0.25F : 0.25F);
     } else if (side == "right-edge") {
         from.x = panel.Pos.x + panel.Size.x + ImGui::GetStyle().DockingSeparatorSize / 2;
+    } else if (side == "top-edge") {
+        from.y = panel.Pos.y - ImGui::GetStyle().DockingSeparatorSize / 2;
     } else if (!side.empty()) {
-        *why = "side must be left, right or right-edge";
+        *why = "side must be left, right, right-edge or top-edge";
         return false;
     }
     ctx->MouseMoveToPos(from);

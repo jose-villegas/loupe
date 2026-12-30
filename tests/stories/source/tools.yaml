@@ -46,14 +46,14 @@
 - name: Look still picks on a click
   loupe.drag: {panel: Viewport, button: left, by: [0, 0]}
   check: [{loupe.scene_selected: ~, eq: near}, {loupe.eye: ~, eq: "${FRAMED}"}]
-- loupe.click: "//Frame debugger/play"
+- loupe.click: //Timeline/Play
 - loupe.wait: 6
   check: [{loupe.eye: ~, eq: "${FRAMED}"}, {loupe.drawn: ~, gt: 6}]
-- loupe.click: "//Frame debugger/play"
+- loupe.click: //Timeline/Pause
 - loupe.click: //Viewport/Camera
   check: [{loupe.eye: ~, ne: "${FRAMED}"}, {loupe.fly_speed: ~, eq: 0}]
 - loupe.keep: {ON_PATH: eye}
-- loupe.click: "//Frame debugger/play"
+- loupe.click: //Timeline/Play
 - loupe.wait: 4
   check: [{loupe.eye: ~, ne: "${ON_PATH}"}, {loupe.fly_speed: ~, eq: 0}]
 - loupe.hold: {key: W, ticks: 10, fly: Viewport}

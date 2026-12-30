@@ -48,11 +48,12 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.drop_files: {files: [FILE, ...], to: ITEM}` | drops files on an item, as from the system's file manager |
 | `loupe.copy_file: {from: FILE, to: FILE}` | copies a file as another program would, over one there |
 | `loupe.visible: ITEM` | checks that the whole item fits inside its panel without scrolling to it |
+| `loupe.absent: ITEM` | checks that the window did not draw this item |
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |
 | `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks; `fly: PANEL` holds the right mouse button over that panel, with optional `side` as in `drag`. Motion measures the camera from the 4th tick to the last. For `fly: Scene`, compare `scene_eye_z` before and after the hold |
-| `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; `side: left` or `side: right` starts in the middle of that half, `side: right-edge` on the right splitter; `wheel: N` scrolls there with the button down |
+| `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; `side: left` or `side: right` starts in the middle of that half, `side: right-edge` or `side: top-edge` on that splitter; `wheel: N` scrolls there with the button down |
 | `loupe.wait: N` | lets N ticks pass |
 | `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock; a tick that runs past S s, such as one that builds a scene's pack, is judged by what it ended with first |
 | `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold, the tick that runs past S s included |
@@ -133,7 +134,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `stall_limit_s` | how long the newest live frame may age: 1 s plus the largest frame's bytes at the rate they arrived in `LiveMeter::RATE_SPAN` up to the newest frame |
 | `stalled` | `true` once the newest live frame is older than `stall_limit_s` |
 | `since_press` | the live frames since a line was last sent to the board, by its controls or `loupe.send` |
-| `drawn` | a saved recording's frames drawn |
+| `drawn` | one past the index of the frame shown; decreases on a backward seek |
 | `checks_same`, `checks_differ` | of those, how many drew the same as the CHECK the stream holds, and how many differ |
 | `pack_s` | a scene's: building its pack, autana's `build_pack.py` for a `.scene.toml` |
 | `first_frame_s` | a scene's: from its pack built to its first frame in the viewport |
@@ -164,8 +165,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `director_ms`, `director_playing` | the shown director's time, and whether it plays |
 | `key_ms`, `key_v` | the selected key's time, and its value as the keys file holds it |
 | `curve_v` | the selected track's curve at `director_ms`, its offset on, in autana's frame as the Inspector shows it |
-| `playhead_ms`, `key_marks_ms` | the times the Timeline's ruler reads where it drew its playhead and the selected track's key diamonds inside the view, in ms |
-| `block_marks_ms`, `block_clips` | the selected clip track's blocks as the Timeline drew them: each one's start and end in turn, read through the ruler likewise, and the clips they name |
+| `playhead_ms`, `key_marks_ms` | the times the Timeline ruler reads at the playhead and the selected camera or track's visible diamonds, in ms |
+| `block_marks_ms`, `block_clips` | the selected row's blocks: each start and end read through the ruler, and the clip names (`.glb` for a camera clip) |
 | `curve_key_ms`, `curve_playhead_ms` | the times Curves' ruler reads where it drew the picked key and its playhead; none when Curves is not shown |
 | `track_error` | the largest difference of the engine's pose of that field from `curve_v`, a rotation's from either sign |
 | `not_played` | why the engine refused the shown director's edited tracks; empty when it did not |

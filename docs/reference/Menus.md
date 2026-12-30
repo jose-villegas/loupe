@@ -14,6 +14,8 @@ The window's menu bar, on the start panel and over a project alike.
 | Edit > Undo | Ctrl+Z | shown with a project open; enabled with an edit to undo | undoes the last move, field change, key edit, or object added, copied, renamed or deleted; a scene's moves, fields and keys close with it, its object changes stay |
 | Edit > Redo | Ctrl+Y, Ctrl+Shift+Z | as Undo, with an undone edit | does it again |
 | Edit > Save | Ctrl+S | with a `.scene.toml` open and unsaved changes | writes the changes back to the `.scene.toml` and `.keys.toml` files ([Edit a scene](../editor/Edit-a-Scene.md)) |
+| Window > Timeline | | always | brings [Timeline](windows/Timeline.md) to the front |
+| Window > Curves | | always | brings [Curves](windows/Curves.md) to the front |
 | Window > Console | Ctrl+Shift+C | always; ticked while shown | shows or hides the [Console](windows/Console.md) |
 | Window > Packages | Ctrl+Shift+P | always; ticked while shown | shows or hides [Packages](windows/Packages.md) |
 | About | | always | opens [About](windows/About.md) |

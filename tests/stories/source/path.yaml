@@ -1,7 +1,8 @@
 # Edit the path under a detached view. Rejoining follows the unsaved key; undo restores the clip.
 - loupe.open: props.scene.toml --dt 100
 - loupe.click: //Outliner/camera
-- loupe.input: {ref: "//Viewport/##path", value: "2"}
+- loupe.input: {ref: //Timeline/Time, value: "2"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 20}], timeout_s: 30}
 - loupe.keep: {PACKED: eye}
 - loupe.hold: {key: W, ticks: 10, fly: Viewport}
 - loupe.keep: {FLOWN: eye}

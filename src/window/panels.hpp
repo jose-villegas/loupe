@@ -43,8 +43,27 @@ void draw_refusal(const Refusal& refusal);
 
 struct Timeline {
     bool playing = false;
-    // A frame to seek to, from the scrubber or the step buttons.
+    // The target stays set while one replay frame is drawn each tick.
     std::optional<int> seek_to;
+    std::optional<double> seeking_since;
+    int from = 0;
+
+    void
+    seek(int frame) {
+        playing = false;
+        seek_to = frame;
+        seeking_since.reset();
+    }
+
+    void
+    toggle(const Frames& frames) {
+        playing = !playing;
+        seek_to.reset();
+        seeking_since.reset();
+        if (playing && frames.index() >= frames.count()) {
+            seek_to = frames.first_seekable();
+        }
+    }
 };
 
 struct Start {
@@ -131,10 +150,10 @@ struct FileMenu {
     bool new_project = false, open = false, open_project = false, save_project_as = false, close_project = false;
 };
 
-// The menu bar's Window menu: which windows are shown, which its items and
-// their shortcuts toggle.
+// Console and Packages toggle. Timeline and Curves come to the front.
 struct WindowMenu {
     bool console = false, packages = false;
+    bool timeline = false, curves = false;
 };
 
 // The menu bar: File, Edit, Window, whose Console (Ctrl+Shift+C) and Packages
@@ -177,11 +196,6 @@ struct Debugger {
 // its frames are saved to while Record is on (`saving`, else empty); once
 // the link has ended (`running` false), that it ended.
 std::string live_line(const std::string& board, const std::filesystem::path& saving, bool running);
-
-// The height the current window needs to show what it has drawn so far with
-// no scrolling: its last row's bottom and the window's padding. Call it
-// after the rows, before End().
-float content_height();
 
 // Scenes and a live board's controls or the frame timeline. True when Scenes was pressed.
 bool draw_debugger(const Debugger& shown, BoardControls& controls, Timeline& timeline);
