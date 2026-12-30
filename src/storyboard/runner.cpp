@@ -872,6 +872,20 @@ Runner::keep(const nlohmann::json& value, std::string* why) {
     return true;
 }
 
+static bool
+aim(ImGuiTestContext* ctx, const ImGuiWindow& panel, const nlohmann::json& value, std::string* why) {
+    ImVec2 from = panel.InnerRect.GetCenter();
+    const std::string side = member(value, "side");
+    if (side == "left" || side == "right") {
+        from.x += panel.InnerRect.GetWidth() * (side == "left" ? -0.25F : 0.25F);
+    } else if (!side.empty()) {
+        *why = "side must be left or right";
+        return false;
+    }
+    ctx->MouseMoveToPos(from);
+    return true;
+}
+
 bool
 Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     const std::optional<ImGuiKeyChord> keys = named_chord(member(value, "key"), why);
@@ -887,7 +901,9 @@ Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
             *why = "loupe.hold needs a visible fly panel: " + fly;
             return false;
         }
-        ctx->MouseMoveToPos(panel->InnerRect.GetCenter());
+        if (!aim(ctx, *panel, value, why)) {
+            return false;
+        }
         ctx->MouseDown(ImGuiMouseButton_Right);
     }
     // Measured while the key is down, from SETTLE_TICKS in, so the ticks a
@@ -929,15 +945,11 @@ Runner::drag(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
         return false;
     }
     motion_ = {.eye = observed_.eye, .forward = observed_.forward, .dragged_px = std::hypot(*dx, *dy)};
-    ImVec2 from = panel->InnerRect.GetCenter();
-    const std::string side = member(value, "side");
-    if (side == "left" || side == "right") {
-        from.x += panel->InnerRect.GetWidth() * (side == "left" ? -0.25F : 0.25F);
-    } else if (!side.empty()) {
-        *why = "loupe.drag side must be left or right";
+    if (!aim(ctx, *panel, value, why)) {
         return false;
     }
-    ctx->MouseMoveToPos(from);
+    const ImVec2 from = ImGui::GetMousePos();
+    ctx->MouseDown(button->second);
     if (value.contains("wheel")) {
         const auto wheel = number_of(value.at("wheel"));
         if (!wheel) {
@@ -946,7 +958,6 @@ Runner::drag(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
         }
         ctx->MouseWheelY(static_cast<float>(*wheel));
     }
-    ctx->MouseDown(button->second);
     ctx->MouseMoveToPos(from + ImVec2(static_cast<float>(*dx), static_cast<float>(*dy)));
     ctx->MouseUp(button->second);
     // The turn reaches the shown frame.

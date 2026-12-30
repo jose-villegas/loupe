@@ -10,7 +10,7 @@
 namespace loupe::window {
 
 struct SceneView {
-    bool open = false, focus = false, focused = false;
+    bool open = false, focus = false;
     ImGuiID dock = 0;
     BackgroundJob<ReferenceRead> job;
     std::optional<CompareView> sources;

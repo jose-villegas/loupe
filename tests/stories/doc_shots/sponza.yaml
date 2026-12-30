@@ -13,9 +13,8 @@
 - name: The scene again
   loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --dt 100
 - loupe.click: //Outliner/tour
-- name: Free view, flown back until the whole tour is in sight
-  loupe.check: "//Viewport/Free view"
-- loupe.hold: {key: S, ticks: 60}
+- name: Fly back until the whole tour is in sight
+  loupe.hold: {key: S, ticks: 60, fly: Viewport}
 - loupe.screenshot: free-view.png
 - loupe.click: "//Inspector/###key3"
 - name: Key 3's eye moved across the atrium
@@ -24,13 +23,12 @@
 
 - name: The scene once more, through its first camera
   loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --camera camera --dt 100
-- name: Free view, flown a little on
-  loupe.check: "//Viewport/Free view"
-- loupe.hold: {key: W, ticks: 10}
-- name: The wireframe view picked, Free view still on
-  loupe.click: "//Frame debugger/view"
+- name: Fly a little forward
+  loupe.hold: {key: W, ticks: 10, fly: Viewport}
+- name: Pick wireframe and keep flying
+  loupe.click: "//Viewport/view"
 - loupe.click: //##Combo_00/wireframe
-- loupe.hold: {key: D, ticks: 10}
+- loupe.hold: {key: D, ticks: 10, fly: Viewport}
 - loupe.screenshot: wireframe.png
 
 - name: Through the tour

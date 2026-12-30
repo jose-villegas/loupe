@@ -16,8 +16,9 @@
 #include "source/align.hpp"
 #include "source/view_settings.hpp"
 #include "window/flow.hpp"
-#include "window/observer.hpp"
+#include "window/icons.hpp"
 #include "window/source_fetch.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace loupe::window {
@@ -28,7 +29,7 @@ namespace fs = std::filesystem;
 using source::Alignment;
 using source::SourceMesh;
 
-constexpr const char COMPARE[] = "Compare";
+constexpr auto COMPARE = joined(icon::COMPARE, "###Compare");
 constexpr const char COMPARE_MENU[] = "compare";
 
 // The scene's own sources, each read once, and a part for every object that draws one.
@@ -258,11 +259,10 @@ draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading, const S
         (void)draw_reading(reading, "Reading the source", fetching);
         return ask;
     }
-    flow(button_width(COMPARE));
-    if (ImGui::Button(COMPARE)) {
+    flow(ImGui::GetFrameHeight());
+    if (tool_button(COMPARE.data(), "Compare: show the scene beside its source meshes", comparing)) {
         ImGui::OpenPopup(COMPARE_MENU);
     }
-    ImGui::SetItemTooltip("Show the scene beside the meshes it was made from");
     if (ImGui::BeginPopup(COMPARE_MENU)) {
         if (ImGui::MenuItem("Compare with source")) {
             ask = CompareAsk::Sources;
@@ -290,7 +290,7 @@ draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading, const S
 
 FrameRect
 draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed,
-             fly_motion_steer_t& steer) {
+             ViewFlight* flight, bool look) {
     const ImVec2 at = ImGui::GetCursorPos();
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const ImVec2 whole = ImGui::GetContentRegionAvail();
@@ -300,14 +300,18 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
     const float zoom = fit_zoom(board, room);
     const float top = ImGui::GetCursorPosY();
     const FrameRect rect = draw_frame(board, zoom, room);
-    steer = observer_steer();
+    const ImVec2 start = ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Right];
+    const bool left = ImGui::IsMouseDown(ImGuiMouseButton_Right) ? start.x < rect.max.x : ImGui::IsItemHovered();
+    if (flight && (observed || left)) {
+        navigate(*flight, ImGui::IsWindowFocused(), look);
+    }
 
     const float right = at.x + half + gap;
     const ImVec2 size = {rect.max.x - rect.min.x, rect.max.y - rect.min.y};
     const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
     const int width = std::max(1, static_cast<int>(size.x * pixels.x));
     const int height = std::max(1, static_cast<int>(size.y * pixels.y));
-    if (!observed) {
+    if (!observed && flight) {
         const ViewCamera& camera = view.reference->camera();
         if (view.drawn != frames.drawn() || camera.width != width || camera.height != height
             || view.reference->waiting()) {
@@ -332,7 +336,9 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
         return rect;
     }
     ImGui::Image(picture, size);
-    include_mouse(steer);
+    if (flight && !left) {
+        navigate(*flight, ImGui::IsWindowFocused(), look);
+    }
     return rect;
 }
 

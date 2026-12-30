@@ -19,9 +19,9 @@ constexpr float DRAG_PER_NOTCH = 30.0F;
 void
 pan(ViewFlight& flight, ImVec2 delta) {
     const ViewCamera& camera = flight.camera;
-    const ImVec2 scale = ImGui::GetIO().DisplayFramebufferScale;
-    const vec3f_t shift = vec3f_sub(vec3f_scale(camera.up, delta.y * scale.y / camera.fy),
-                                    vec3f_scale(camera.right, delta.x * scale.x / camera.fx));
+    const ImVec2 size = ImGui::GetItemRectSize();
+    const vec3f_t shift = vec3f_sub(vec3f_scale(camera.up, delta.y * static_cast<float>(camera.height) / size.y / camera.fy),
+                                    vec3f_scale(camera.right, delta.x * static_cast<float>(camera.width) / size.x / camera.fx));
     transformf_translate(&flight.fly.pose, vec3f_scale(shift, flight.distance));
     flight.changed = true;
 }
@@ -58,7 +58,7 @@ fly(ViewFlight& flight) {
     const std::string speed = std::format("Speed {:.3g} units/s", flight.fly.speed * boost);
     const ImVec2 corner = ImGui::GetItemRectMin();
     const float pad = ImGui::GetStyle().WindowPadding.x;
-    const ImVec2 at{corner.x + pad, corner.y + pad};
+    const ImVec2 at{corner.x + pad, ImGui::GetItemRectMax().y - pad - ImGui::GetFontSize()};
     const ImVec2 size = ImGui::CalcTextSize(speed.c_str());
     const ImVec2 inset = ImGui::GetStyle().FramePadding;
     ImDrawList* draw = ImGui::GetWindowDrawList();
@@ -68,6 +68,14 @@ fly(ViewFlight& flight) {
 }
 
 } // namespace
+
+void
+start_camera(ViewFlight& flight, transformf_t pose, box3f_t scene) {
+    const float speed = observer_start_speed(scene);
+    flight.fly = fly_motion_start(pose, speed, OBSERVER_TUNING);
+    flight.diagonal = speed * OBSERVER_CROSSING_S;
+    flight.distance = flight.diagonal / 2;
+}
 
 void
 start_flight(ViewFlight& flight, transformf_t pose, box3f_t box, float distance) {
@@ -94,7 +102,7 @@ began_over(ImGuiMouseButton button) {
 }
 
 void
-inspect(ViewFlight& flight, const ImGuiIO& io) {
+inspect(ViewFlight& flight, const ImGuiIO& io, bool look) {
     flight.frame_selected = ImGui::IsKeyPressed(ImGuiKey_F, false);
     if (io.MouseWheel != 0) {
         zoom(flight, io.MouseWheel);
@@ -104,13 +112,15 @@ inspect(ViewFlight& flight, const ImGuiIO& io) {
         orbit(flight, io.MouseDelta);
     } else if (io.KeyAlt && ImGui::IsMouseDragging(ImGuiMouseButton_Right) && began_over(ImGuiMouseButton_Right)) {
         zoom(flight, (io.MouseDelta.x - io.MouseDelta.y) / DRAG_PER_NOTCH);
+    } else if (look && ImGui::IsMouseDragging(ImGuiMouseButton_Left) && began_over(ImGuiMouseButton_Left)) {
+        pan(flight, io.MouseDelta);
     }
 }
 
 } // namespace
 
 void
-navigate(ViewFlight& flight, bool focused) {
+navigate(ViewFlight& flight, bool focused, bool look) {
     const ImGuiIO& io = ImGui::GetIO();
     const bool hovered = ImGui::IsItemHovered();
     const bool right = ImGui::IsMouseDown(ImGuiMouseButton_Right);
@@ -124,7 +134,7 @@ navigate(ViewFlight& flight, bool focused) {
         return;
     }
     if (hovered && !io.WantTextInput) {
-        inspect(flight, io);
+        inspect(flight, io, look);
     }
 }
 

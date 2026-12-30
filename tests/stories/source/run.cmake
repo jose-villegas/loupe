@@ -17,7 +17,7 @@ file(WRITE "${OUT}/slow/loupe.project.toml"
 set(broken "${OUT}/broken/sponza.apak")
 execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/../textures/broken_texture.py" "${TOOLS}" "${PACKS}/sponza.apak"
                         "${broken}" COMMAND_ERROR_IS_FATAL ANY)
-foreach(path open compare scene shot lighting ../textures/textures)
+foreach(path open compare scene shot lighting tools pack views return ../textures/textures)
     get_filename_component(recipe "${path}" NAME)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${path}.yaml" -o "${OUT}/${recipe}"
                             --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"

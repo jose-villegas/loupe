@@ -14,23 +14,21 @@ Ctrl+Shift+Z and the letters do nothing; Ctrl+S is read whatever has it.
 | Escape | a project open | clears the selection: the object, the picked key, or the file |
 | F2 | the [Outliner](windows/Outliner.md) or the [Project](windows/Project.md) panel focused | edits the selected object's or file's name |
 | Tab | a name being edited in its row | gives it, as Enter or a click elsewhere does |
-| W, E, R | the [Viewport](windows/Viewport.md)'s handles | Move, Rotate, Scale |
-| W, S | the observer, Free view, a source mesh, or holding right mouse in Scene | forward, back; in Scene hold Shift for five times the speed |
+| Q, W, E, R | a scene open, right button up | Look, Move, Rotate, Scale in the [Viewport](windows/Viewport.md) |
+| W, S | hold the right button over a scene, pack, source mesh, Scene or the observer | forward, back; hold Shift for five times the speed |
 | A, D | the same | left, right |
 | Q, E | the same | down, up |
-| F | over Scene with the right button released | frame the selected object |
+| F | over the picture with the right button up | frame the selection; in a pack, frame the scene |
 | K | the [Timeline](windows/Timeline.md) focused | Key here: keys the picked track at the shown time |
-
-While the observer or Free view flies, W and E fly rather than pick a handle.
 
 | Mouse | Where | Does |
 |---|---|---|
 | click | the frame | selects the nearest object, or a path's key; on a source mesh, the object under the pointer |
-| right drag | the frame, flying | looks round |
-| wheel | the observer, Free view or a source mesh | scales the speed, which starts at crossing the scene's box in 20 seconds |
-| wheel | Scene | zoom, or adjust speed while holding the right button |
-| middle drag | Scene | pan |
-| drag | Scene | hold Alt and drag with the left button to orbit or the right button to zoom |
+| right drag | the picture, including either side of Compare | look round |
+| wheel | the picture | zoom, or adjust flight speed while holding the right button |
+| middle drag | the picture | pan |
+| drag | the picture | hold Alt and drag with the left button to orbit or the right button to zoom |
+| drag, release | Look in the Viewport | drag to pan; release without dragging to pick |
 | double-click | a scene, pack or source mesh in the [Project](windows/Project.md) panel | opens it |
 | right click | a [Console](windows/Console.md) line | Copy line |
 

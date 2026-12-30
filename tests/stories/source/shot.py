@@ -32,7 +32,7 @@ def shot(name, scene=False):
             assert math.isclose(lens, math.tan(math.radians(25)) * min(w, h) / h, rel_tol=1e-6)
             assert near > 0 and pose[5] < 0
         else:
-            assert context["quarter"] == 1 and context["view"] == "Free view"
+            assert context["quarter"] == 1 and context["view"] == "Viewport"
             assert (w, h) == (224, 184) and image.size == (448, 368)
             assert lens == 0.5 and math.isclose(near, 0.05, rel_tol=1e-6)
         assert any(lo != hi for lo, hi in image.getextrema())

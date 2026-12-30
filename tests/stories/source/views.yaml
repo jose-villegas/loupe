@@ -1,0 +1,17 @@
+- loupe.open: props.scene.toml
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/cull
+- loupe.click: //Viewport/Copy Shot
+  check: [{loupe.shot_status: ~, match: "Cannot replay a second view"}]
+- loupe.check: //Viewport/observer
+- loupe.hold: {key: W, ticks: 15}
+  check: [{loupe.moved_diag: ~, eq: 0}]
+- loupe.hold: {key: W, ticks: 15, fly: Viewport}
+  check: [{loupe.moved_diag: ~, gt: 0}, {loupe.drawn: ~, eq: 2}]
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/boxes
+  check: [{loupe.fly_speed: ~, eq: 0}, {loupe.debug_view: ~, eq: boxes}]
+- loupe.open: ../../recordings/board-foliage-near.framerec
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/triangles
+  check: [{loupe.debug_view: ~, eq: triangles}, {loupe.tool: ~, eq: ""}]

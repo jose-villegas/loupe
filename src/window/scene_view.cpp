@@ -83,7 +83,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         return;
     }
     scene.picture_frame = frames.index() - 1;
-    if (const auto click = draw_flight(scene.flight, *sources.reference, Navigation::Scene)) {
+    if (const auto click = draw_flight(scene.flight, *sources.reference)) {
         const uint32_t id = sources.reference->drawing().instance_at(click->x, click->y);
         editor.selected = id == 0 ? "" : sources.parts.at(id - 1).object;
         editor.path.key.reset();
@@ -126,7 +126,6 @@ prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::fil
 void
 draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu, const std::filesystem::path& config,
                 const SceneSources& from) {
-    scene.focused = false;
     if (!editor.frame_object.empty()) {
         scene.focus = true;
         scene.frame_object = std::exchange(editor.frame_object, {});
@@ -140,7 +139,6 @@ draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu
     }
     ImGui::SetNextWindowDockID(scene.dock, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(SCENE.title.data(), &scene.open)) {
-        scene.focused = ImGui::IsWindowFocused();
         if (scene.sources) {
             draw_placed(scene, *scene.sources, editor, frames);
         } else if (scene.job.running()) {

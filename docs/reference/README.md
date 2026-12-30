@@ -14,11 +14,11 @@ something done and link here for the details.
 | [Delete file](windows/Delete-File.md) | whether a file or a folder goes to the trash |
 | [Saving](windows/Saving.md) | a close that waits for a save, or for an answer after one that failed |
 | [Demo project](windows/Demo-Project.md) | where a copy of autana's demo scenes goes |
-| [Viewport](windows/Viewport.md) | the frame, the handles on the selected object, a camera's path |
+| [Viewport](windows/Viewport.md) | the toolbox, camera, debug views and observer |
 | [Scene](windows/Scene.md) | fly over the placed sources, select and frame objects |
 | [Outliner](windows/Outliner.md) | the scene's objects by parent |
 | [Inspector](windows/Inspector.md) | the selected object's placement and path, or the selected file |
-| [Frame debugger](windows/Frame-Debugger.md) | Scenes, the debug view, the observer and the timeline |
+| [Frame debugger](windows/Frame-Debugger.md) | Scenes, playback and board controls |
 | [Timeline](windows/Timeline.md) | a track-form director's tracks over time, scrubbing and Key here |
 | [Curves](windows/Curves.md) | the picked track's curve, keys and tangents, and its speed match |
 | [Console](windows/Console.md) | what Loupe and the programs it runs said |

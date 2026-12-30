@@ -197,34 +197,6 @@ key_fields(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& ke
     }
 }
 
-// Lands the free view's camera once the view is off; true when nothing is left to do.
-bool
-land_free_view(PathEdit& edit, const LandFn& land) {
-    if (edit.free.on || edit.free_camera.empty()) {
-        return true;
-    }
-    if (!land(edit.free_camera)) {
-        return false;
-    }
-    edit.flown.erase(edit.free_camera);
-    edit.free_camera.clear();
-    return true;
-}
-
-// Flies the free view's camera at its pose when it moved; true when nothing is left to do.
-bool
-fly_free_view(PathEdit& edit, const FlyFn& fly) {
-    if (!edit.free.on || !edit.free_moved) {
-        return true;
-    }
-    const transformf_t pose = edit.free.fly.pose;
-    if (!fly(edit.free_camera, [pose](uint32_t /*t_ms*/) { return pose; })) {
-        return false;
-    }
-    edit.free_moved = false;
-    return true;
-}
-
 // Flies or lands `camera` to match its shown keys; true when nothing is left to do.
 bool
 sync_path(Editor& editor, const std::string& camera, const FlyFn& fly, const LandFn& land) {
@@ -306,10 +278,12 @@ delete_key(Editor& editor, std::string* why) {
 }
 
 bool
-sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land) {
-    bool ok = fly_free_view(editor.path, fly) && land_free_view(editor.path, land);
+sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land, const std::string& detached) {
+    bool ok = true;
     for (const auto& entry : editor.work.docs.paths) {
-        if (entry.first != editor.path.free_camera) {
+        if (entry.first == detached) {
+            editor.path.flown.erase(detached);
+        } else {
             ok &= sync_path(editor, entry.first, fly, land);
         }
     }
@@ -350,7 +324,7 @@ click_picks(Editor& editor, const PathView& on_frame, const std::vector<CameraKe
     const FrameRect& frame = on_frame.frame;
     const bool inside =
         mouse.x >= frame.min.x && mouse.x < frame.max.x && mouse.y >= frame.min.y && mouse.y < frame.max.y;
-    if (!inside || !ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGuizmo::IsOver()) {
+    if (!inside || !pick_click(editor) || (editor.handle != Handle::Look && ImGuizmo::IsOver())) {
         return false;
     }
     const std::optional<KeyPick> near = nearest_point(on_frame, keys, editor.selected, mouse);
@@ -387,7 +361,7 @@ draw_path(Editor& editor, const Frames& frames, const FrameRect& frame, const ma
     }
     draw.PopClipRect();
     bool over_handle = false;
-    if (pick) {
+    if (pick && editor.handle != Handle::Look) {
         point_handle(editor, *pick, keys, *parent, editor::gizmo(view), editor::gizmo(projection));
         over_handle = ImGuizmo::IsOver() || editor.path.handles_held;
     } else if (editor.path.handles_held) {
@@ -471,41 +445,6 @@ draw_path_scrub(Editor& editor, const Frames& frames, std::optional<int>* seek_t
     if (ImGui::SliderFloat("##path", &seconds, 0.0F, editor::path_end(keys), "path %.2f s")) {
         *seek_to = frame_at(keys, seconds, {.shown_ms = editor.path.shown_ms, .dt_ms = frames.dt_ms()});
     }
-}
-
-bool
-draw_free_view_toggle(Editor& editor, const Frames& frames) {
-    PathEdit& edit = editor.path;
-    bool on = edit.free.on;
-    const bool clicked = checkbox("Free view", &on);
-    ImGui::SetItemTooltip("Fly the camera by hand (WASD, right drag) to see its path from outside");
-    if (!clicked) {
-        return false;
-    }
-    if (on) {
-        const auto& objects = editor.work.docs.scene.objects;
-        const auto active = std::ranges::find_if(
-            objects, [&frames](const editor::Object& object) { return frames.is_active(object.path); });
-        const std::optional<transformf_t> start =
-            active != objects.end() ? frames.local_pose(active->path) : std::nullopt;
-        if (!start) {
-            return false;
-        }
-        edit.free_camera = active->path;
-        edit.free.fly = fly_motion_start(*start, observer_start_speed(frames.scene_box()), OBSERVER_TUNING);
-        edit.free_moved = true;
-    }
-    edit.free.on = on;
-    return true;
-}
-
-bool
-drive_free_view(Editor& editor, const fly_motion_steer_t& steer, float dt_seconds) {
-    if (!editor.path.free.on || !drive_observer(editor.path.free, steer, dt_seconds)) {
-        return false;
-    }
-    editor.path.free_moved = true;
-    return true;
 }
 
 } // namespace loupe::window

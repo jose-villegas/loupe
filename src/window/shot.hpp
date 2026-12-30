@@ -1,4 +1,4 @@
-// Clipboard capture shared by Free view and Scene.
+// Clipboard capture shared by Viewport and Scene.
 #pragma once
 
 #include <string>

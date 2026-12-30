@@ -120,6 +120,22 @@ const ImU32 CONTROL_OUTLINE = IM_COL32(112, 112, 112, 255);
 const std::array<ImU32, 4> COMPONENT_COLOURS = {IM_COL32(255, 128, 128, 255), IM_COL32(161, 242, 181, 255),
                                                 IM_COL32(139, 184, 255, 255), TEXT};
 
+bool
+tool_button(const char* label, const char* tip, bool active, float width) {
+    ImGui::PushStyleColor(ImGuiCol_Button, active ? ACTIVE : FIELD);
+    if (active) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ACCENT);
+    }
+    const float side = ImGui::GetFrameHeight();
+    // manual: data, the tool's icon and stable name
+    const bool clicked = ImGui::Button(label, {width > 0 ? width : side, side});
+    ImGui::PopStyleColor(active ? 2 : 1);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("%s", tip);
+    }
+    return clicked;
+}
+
 void
 apply_theme(float scale) {
     auto& style = ImGui::GetStyle();

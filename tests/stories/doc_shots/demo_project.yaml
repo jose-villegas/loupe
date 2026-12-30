@@ -21,5 +21,5 @@
 - loupe.wait: {until: [{loupe.source_fetch: ~, match: "Fetching Bistro's source  40%$"}], timeout_s: 60}
 - loupe.screenshot: {out: compare-fetching.png, crop: Viewport}
 - loupe.click: //Viewport/reading/Cancel
-- loupe.uncheck: //Viewport/Textures
+- loupe.click: //Viewport/Textures
   check: [{loupe.unsaved: ~, eq: false}, {loupe.frame_current: ~, eq: true}]

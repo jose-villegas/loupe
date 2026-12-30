@@ -1,6 +1,6 @@
 // The observer's own part of flying, fly_motion being autana's: the start speed
 // read from the scene's box, and observer_steer() reading ImGui as steering. Keys
-// map to the axes unless a text field has them, a right drag counts only when it
+// map to the axes with the right button held, a right drag counts only when it
 // began over the frame, and the wheel only over it.
 #include <cmath>
 #include <cstdio>
@@ -84,6 +84,11 @@ start_speed() {
 void
 keys() {
     keys_down({ImGuiKey_W, ImGuiKey_D, ImGuiKey_Q}, true);
+    expect(is_zero(tick().move), "the letters alone leave the camera still");
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddMousePosEvent(OVER.x, OVER.y);
+    (void)tick();
+    io.AddMouseButtonEvent(ImGuiMouseButton_Right, true);
     const fly_motion_steer_t ahead = tick();
     expect(ahead.move.x == 1.0F && ahead.move.y == -1.0F && ahead.move.z == 1.0F, "D, Q and W: right, down, forward");
     keys_down({ImGuiKey_W, ImGuiKey_D, ImGuiKey_Q}, false);
@@ -94,6 +99,8 @@ keys() {
     expect(is_zero(typing.move), "a text field keeps the keys");
     keys_down({ImGuiKey_S, ImGuiKey_A, ImGuiKey_E}, false);
     expect(is_zero(tick().move), "no key, no move");
+    io.AddMouseButtonEvent(ImGuiMouseButton_Right, false);
+    (void)tick();
 }
 
 // A right drag from `from` to `to`: what the frame that sees the move reads.
@@ -153,6 +160,7 @@ navigation() {
     flight.camera.right = vec3f_right();
     flight.camera.up = vec3f_up();
     flight.camera.fx = flight.camera.fy = FRAME_SIDE;
+    flight.camera.width = flight.camera.height = static_cast<int>(FRAME_SIDE);
     ImGuiIO& io = ImGui::GetIO();
     const auto step = [&flight] { (void)tick({}, &flight); };
     io.AddMousePosEvent(OVER.x, OVER.y);

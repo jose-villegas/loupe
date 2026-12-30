@@ -1,16 +1,14 @@
 # Frame debugger
 
-Which frame the Viewport shows, under which debug view. It docks under the
+Which frame the [Viewport](Viewport.md) shows. It docks under the
 Viewport across the window's width, a tab beside the [Timeline](Timeline.md)
 and [Curves](Curves.md) when the scene has them.
 
-![The Frame debugger: Scenes, the view picker, Play and the frame steps](../../shots/frame-debugger.png)
+![The Frame debugger: Scenes, Play and the frame steps](../../shots/frame-debugger.png)
 
 | Control | Does |
 |---|---|
 | Scenes | closes the project and goes back to the [Start panel](Start-Panel.md) |
-| view | draws the frame again under another of autana's debug views, and turns the observer off; `shaded` is the frame itself. The list is the loaded autana's own, and Free view flies under any of them |
-| observer | for a view that draws the frame from elsewhere, such as `cull`: pauses the timeline and flies a camera round the shown frame |
 | Play, Pause | steps one frame per display refresh, stopping at the run's last frame, or stops |
 | Previous frame, Next frame | one frame back or on |
 | Record, Stop recording | a live board: writes its frames to a `.framerec` from the next key frame, or stops ([View a board](../../board/View-a-Board.md)) |
@@ -20,12 +18,11 @@ and [Curves](Curves.md) when the scene has them.
 
 ## Wireframe
 
-`wireframe` draws the edges of the triangles on screen over the shaded frame,
+Pick `wireframe` in the Viewport to draw the edges of the triangles over the shaded frame,
 textures included. They are the triangles the frame drew, at the levels of
-detail picked for where the camera stands, so with
-[Free view](Viewport.md) on, flying nearer shows a mesh gain triangles.
+detail picked for where the camera stands. Fly nearer to see a mesh gain triangles.
 
-![Sponza under wireframe, flown to with Free view](../../shots/wireframe.png)
+![Sponza under wireframe after flying closer](../../shots/wireframe.png)
 
 An edge hidden behind another surface has no line, and the lines fade where
 triangles are only a few pixels wide.

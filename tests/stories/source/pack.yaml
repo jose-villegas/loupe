@@ -1,0 +1,11 @@
+- loupe.open: ${PACKS}/sponza.apak --camera tour
+- loupe.keep: {START: eye}
+- loupe.hold: {key: shift+s, ticks: 15, fly: Viewport}
+  check: [{loupe.crossing_s: ~, near: [4, 0.01]}, {loupe.tool: ~, eq: ""}]
+- loupe.hold: {key: W, ticks: 10}
+  check: [{loupe.moved_diag: ~, eq: 0}]
+- loupe.click: //Viewport/Camera
+  check: [{loupe.eye: ~, eq: "${START}"}, {loupe.fly_speed: ~, eq: 0}]
+- loupe.open: ${PACKS}/water.apak
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: camera.png}

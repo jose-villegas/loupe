@@ -9,11 +9,14 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 
 | Control | Does |
 |---|---|
+| Look (Q) | hides the handles; drag with the left button to pan |
 | Move (W), Rotate (E), Scale (R) | which handles the selected object shows |
-| Local axes | the handles along the object's own axes; off, the world's |
-| Free view | flies the active camera by hand, so a path can be seen from outside |
+| Local axes | switches the handles between the object's axes and the world's |
+| Camera | follows the named camera. Move away to watch from outside; click its name to return at the current time |
+| Debug view | draws the same frame again under a view from the loaded autana. Picking another view turns the observer off |
+| observer | beside a view with a second camera, such as `cull`: pause and fly around the held frame |
 | Textures | shows the pack's textures on every renderer that has them, on by default and kept for this scene. Cutout masks, and pictures that stand in for geometry, stay on. The switch appears only for scenes with textures while the observer is off |
-| Copy Shot | copies the rendered PNG with camera metadata in Free view or Scene |
+| Copy Shot | copies the rendered PNG with camera metadata |
 | Copy Pose | copies the last successful shot's replay text |
 | Scene | opens [Scene](Scene.md) to fly over the placed source meshes with an independent camera |
 | Compare | asks what to show beside the scene, through the same camera ([Compare a scene with its source](../../editor/Compare-with-Source.md)) |
@@ -32,8 +35,18 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Up | over a source mesh: the axis of the file that points up, kept for that file |
 | Locate textures... | over a source mesh, while images are missing: picks the folder they are in, and reads the file again |
 
-The handles, Free view, Scene and Compare show only for a `.scene.toml` while
-the Frame debugger's observer is off. A drag of a handle is one undo step.
+Hold the right button over the picture and use **W/A/S/D** to fly, **Q/E** to
+descend or climb. Play leaves the camera button as it is. On a long return,
+the last picture stays up while Loupe replays the scene. You can seek to
+another frame, change Play or keep editing during the replay.
+
+A pack (`.apak`) has the same camera controls. The toolbox, Scene and Compare
+need a `.scene.toml` and the observer off. The toolbox sits to the left of the
+picture or over its edge when space is tight. A handle drag is one undo step.
+
+The view menu also works on recordings and live boards. **Scene** groups
+`shaded` (the original picture), `wireframe`, `boxes`, `probes` and `curve-lod`.
+**Drawing** holds the renderer's other views, including `cull`, `depth` and `tiles`.
 
 What did not open is said in red, the reason first, such as `Not found: Python
 3.12 or newer (atrium.scene.toml)`; hovering it shows the full path and what to do.
@@ -46,11 +59,11 @@ says why. Reopen the scene to try the textures again.
 | click | selects the object whose origin lies nearest, or a path's key near the click; on a source mesh, the object under the pointer |
 | drag a handle | moves, turns or scales the object, or a key's eye or look_at |
 
-The keys that fly the observer and Free view are in [Shortcuts](../Shortcuts.md).
+See [Shortcuts](../Shortcuts.md) for all the camera controls.
 
 ## Copy Shot
 
-In Free view or Scene, **Copy Shot** puts the rendered picture on the clipboard
+In Viewport or Scene, **Copy Shot** puts the rendered picture on the clipboard
 as `image/png` (registered `PNG` on Windows), without the window controls.
 Paste it first. Some apps accept only bitmaps or re-encode pasted images,
 including chat uploads. If the metadata disappears, **Copy Pose** replaces the

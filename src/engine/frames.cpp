@@ -806,7 +806,16 @@ Frames::fly(const std::string& camera, PoseAt pose) {
 }
 
 bool
-Frames::land(const std::string& camera) {
+Frames::fly_camera(const transformf_t& pose) {
+    const std::string camera = active_camera();
+    return fly(camera, [pose](uint32_t) {
+        const transformf_t parent = engine().transform_world(engine().entity_parent(engine().camera_active()));
+        return transformf_relative(&parent, &pose);
+    });
+}
+
+bool
+Frames::begin_land(const std::string& camera) {
     State& s = *state_;
     if (s.flown.erase(camera) == 0) {
         return true;
@@ -819,11 +828,13 @@ Frames::land(const std::string& camera) {
         s.flown_from = INT_MAX;
     }
     release_hold();
-    const int shown = s.index - 1;
-    if (shown < 0) {
-        return true;
-    }
-    if (!restore_before(shown)) {
+    return s.index == 0 || restore_before(s.index - 1);
+}
+
+bool
+Frames::land(const std::string& camera) {
+    const int shown = index() - 1;
+    if (!begin_land(camera)) {
         return false;
     }
     step_to(shown);
@@ -917,6 +928,13 @@ bool
 Frames::is_active(const std::string& object) const {
     const entity_t entity = entity_named(object);
     return !handle_is_none(entity) && handle_equal(entity, engine().camera_active());
+}
+
+std::string
+Frames::active_camera() const {
+    const entity_t camera = engine().camera_active();
+    const char* name = handle_is_none(camera) ? nullptr : engine().entity_name(camera);
+    return name != nullptr ? name : "";
 }
 
 std::optional<transformf_t>

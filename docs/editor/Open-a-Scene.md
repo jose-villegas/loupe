@@ -52,10 +52,14 @@ The [Frame debugger](../reference/windows/Frame-Debugger.md) drives the
 1. **Play** steps one frame per display refresh.
 2. The arrows and the timeline seek; a frame sought is the frame stepping
    straight there drew.
-3. The view picker draws the same frame again under another debug view, such as
+3. The Viewport's view menu draws the same frame again under another debug view, such as
    [`wireframe`](../reference/windows/Frame-Debugger.md#wireframe).
 
 ## Look from elsewhere
+
+Hold the right button over the picture to look around. Fly with W/A/S/D,
+descend with Q and climb with E. Click the camera name to return. You can
+watch playback from either position, even in a pack opened on its own.
 
 A view that draws the frame a second time from elsewhere, such as `cull`,
 shows an **observer** checkbox. While it is on, the timeline pauses and the

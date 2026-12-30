@@ -31,7 +31,7 @@ constexpr float SCRUBBER_MIN_FONTS = 8.0F;
 // The least a frame shrinks to, however little room it has.
 constexpr float SMALLEST_ZOOM = 0.01F;
 // The view picker's label.
-constexpr const char VIEW[] = "view";
+constexpr const char VIEW[] = "###view";
 
 // A stream's frame and drop counts.
 std::string
@@ -513,20 +513,11 @@ live_line(const std::string& board, const std::filesystem::path& saving, bool ru
 }
 
 bool
-draw_debugger(const Debugger& shown, BoardControls& controls, Observer& observer, Timeline& timeline,
-              std::optional<int>* view) {
+draw_debugger(const Debugger& shown, BoardControls& controls, Timeline& timeline) {
     if (!shown.what.empty()) {
         ImGui::TextWrapped("%s", shown.what.c_str());
     }
     const bool back = ImGui::Button("Scenes");
-    if (!shown.views.empty()) {
-        int picked = shown.frames.view();
-        flow(view_picker_width(shown.views));
-        if (draw_view_picker(shown.views, &picked)) {
-            *view = picked;
-        }
-    }
-    draw_observer_toggle(shown.frames, observer);
     if (shown.stream && shown.link) {
         // Live: the newest frame shows, so there is no timeline to step.
         draw_board_controls(*shown.stream, *shown.link, shown.saving, controls);
@@ -535,32 +526,37 @@ draw_debugger(const Debugger& shown, BoardControls& controls, Observer& observer
     if (shown.stream) {
         ImGui::TextWrapped("%s", counts_line(*shown.stream).c_str());
     }
-    ImGui::BeginDisabled(observer.on);
+    ImGui::BeginDisabled(shown.observing);
     draw_timeline(shown.frames, timeline);
     ImGui::EndDisabled();
     return back;
 }
 
-float
-view_picker_width(const std::vector<DebugView>& views) {
-    float widest = 0.0F;
-    for (const DebugView& row : views) {
-        widest = std::max(widest, text_width(row.name.c_str()));
-    }
-    const ImGuiStyle& style = ImGui::GetStyle();
-    return widest + (style.FramePadding.x * 2) + ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + text_width(VIEW);
+bool
+scene_view(std::string_view name) {
+    return name == "shaded" || name == "wireframe" || name == "boxes" || name == "probes" || name == "curve-lod";
 }
 
 bool
 draw_view_picker(const std::vector<DebugView>& views, int* view) {
     const auto current = std::ranges::find(views, *view, &DebugView::id);
     bool changed = false;
-    // As wide as its widest name, or what is left of the line beside its label.
-    const float label_width = ImGui::GetStyle().ItemInnerSpacing.x + text_width(VIEW);
-    ImGui::SetNextItemWidth(std::max(
-        ImGui::GetFrameHeight(), std::min(view_picker_width(views), ImGui::GetContentRegionAvail().x) - label_width));
-    if (ImGui::BeginCombo(VIEW, current == views.end() ? "" : current->name.c_str())) {
+    const char* preview = current == views.end() ? "" : current->name.c_str();
+    ImGui::SetNextItemWidth(std::min(button_width(preview) + ImGui::GetFrameHeight(), ImGui::GetContentRegionAvail().x));
+    if (!ImGui::BeginCombo(VIEW, preview, ImGuiComboFlags_HeightLargest)) {
+        ImGui::SetItemTooltip("Debug view");
+        return false;
+    }
+    for (const bool scene : {true, false}) {
+        bool heading = false;
         for (const DebugView& row : views) {
+            if (scene_view(row.name) != scene) {
+                continue;
+            }
+            if (!heading) {
+                ImGui::SeparatorText(scene ? "Scene" : "Drawing");
+                heading = true;
+            }
             const bool selected = row.id == *view;
             // manual: data, the frame's debug views
             if (ImGui::Selectable(row.name.c_str(), selected) && !selected) {
@@ -568,8 +564,8 @@ draw_view_picker(const std::vector<DebugView>& views, int* view) {
                 changed = true;
             }
         }
-        ImGui::EndCombo();
     }
+    ImGui::EndCombo();
     return changed;
 }
 
@@ -643,7 +639,7 @@ fit_zoom(const FrameTexture& texture, ImVec2 room) {
 FrameRect
 draw_frame(const FrameTexture& texture) {
     const ImVec2 room = ImGui::GetContentRegionAvail();
-    return draw_frame(texture, std::max(1.0F, fit_zoom(texture, room)), room);
+    return draw_frame(texture, fit_zoom(texture, room), room);
 }
 
 FrameRect

@@ -79,7 +79,7 @@ struct Observed {
     // A scene's, in seconds, none before its first frame in the viewport:
     // building its pack, and from the pack built to that first frame; where the camera the shown frame drew through
     // stands and looks, none without one; its box's corner-to-corner length;
-    // the speed a hand flight (Free view or the observer) flies at, 0 with none;
+    // the speed a hand flight flies at, 0 with none;
     // and its engine frames' draw time (Frames::draw_ms()).
     std::optional<double> pack_s, first_frame_s;
     // A source file's: its objects and triangles as read, its images not found,
@@ -90,6 +90,9 @@ struct Observed {
     int scene_samples = 0, compare_samples = 0;
     double scene_eye_z = 0;
     std::string scene_selected;
+    std::string tool, debug_view, shot_status;
+    bool local_axes = false, returning = false;
+    int64_t uploaded = 0;
     // The reference beside the scene: its name, empty with none; the scene objects it stands for; and the names
     // another version was placed by.
     std::string compare, compare_why; // compare_why: why the last one asked for did not come

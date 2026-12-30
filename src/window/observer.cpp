@@ -31,30 +31,19 @@ fly_motion_steer_t
 observer_steer() {
     const ImGuiIO& io = ImGui::GetIO();
     fly_motion_steer_t steer{};
-    if (!io.WantTextInput) {
-        steer.move = {
-            .x = axis(ImGuiKey_D, ImGuiKey_A), .y = axis(ImGuiKey_E, ImGuiKey_Q), .z = axis(ImGuiKey_W, ImGuiKey_S)};
-    }
-    include_mouse(steer);
-    return steer;
-}
-
-void
-include_mouse(fly_motion_steer_t& steer) {
-    const ImGuiIO& io = ImGui::GetIO();
     const bool began_over =
         ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()).Contains(io.MouseClickedPos[ImGuiMouseButton_Right]);
     if (ImGui::IsMouseDown(ImGuiMouseButton_Right) && began_over) {
         steer.look = {.x = io.MouseDelta.x, .y = io.MouseDelta.y};
+        if (!io.WantTextInput) {
+        steer.move = {
+            .x = axis(ImGuiKey_D, ImGuiKey_A), .y = axis(ImGuiKey_E, ImGuiKey_Q), .z = axis(ImGuiKey_W, ImGuiKey_S)};
+        }
     }
     if (ImGui::IsItemHovered()) {
         steer.wheel = io.MouseWheel;
     }
-}
-
-bool
-drive_observer(Observer& observer, const fly_motion_steer_t& steer, float dt_seconds) {
-    return fly_motion_update(&observer.fly, &steer, dt_seconds);
+    return steer;
 }
 
 void
@@ -66,8 +55,8 @@ draw_observer_toggle(const Frames& frames, Observer& observer) {
     const bool was = observer.on;
     checkbox(OBSERVER, &observer.on);
     if (observer.on && !was) {
-        observer.fly = fly_motion_start(frames.observer_pose().value_or(observer.fly.pose),
-                                        observer_start_speed(frames.scene_box()), OBSERVER_TUNING);
+        observer.flight = {};
+        start_camera(observer.flight, frames.observer_pose().value_or(transformf_identity()), frames.scene_box());
     }
 }
 

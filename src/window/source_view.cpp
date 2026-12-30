@@ -13,7 +13,6 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "window/flow.hpp"
-#include "window/observer.hpp"
 #include "window/theme.hpp"
 
 namespace loupe::window {
@@ -102,8 +101,8 @@ see_whole(SourceView& shown) {
     transformf_t pose = transformf_identity();
     pose.rotation = quatf_looking(vec3f_normalize(FIRST_LOOK), {.x = 0.0F, .y = 1.0F, .z = 0.0F});
     pose.position = seeing_all(shown, pose.rotation);
-    shown.flight.diagonal = vec3f_length(vec3f_sub(box.hi, box.lo));
-    shown.flight.fly = fly_motion_start(pose, observer_start_speed(box), OBSERVER_TUNING);
+    start_camera(shown.flight, pose, box);
+    shown.flight.distance = vec3f_length(vec3f_sub(vec3f_scale(vec3f_add(box.lo, box.hi), 0.5F), pose.position));
     shown.flight.changed = true;
     shown.view->drawing().place({{.first_object = 0,
                                   .objects = static_cast<uint32_t>(shown.mesh().objects.size()),
@@ -232,7 +231,7 @@ frame_box(ViewFlight& flight, box3f_t box) {
 }
 
 std::optional<Pixel>
-draw_flight(ViewFlight& shown, MeshView& view, Navigation navigation) {
+draw_flight(ViewFlight& shown, MeshView& view) {
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
     const int width = std::max(1, static_cast<int>(room.x * pixels.x));
@@ -249,13 +248,8 @@ draw_flight(ViewFlight& shown, MeshView& view, Navigation navigation) {
         return std::nullopt;
     }
     ImGui::Image(picture, {static_cast<float>(width) / pixels.x, static_cast<float>(height) / pixels.y});
-    if (navigation == Navigation::Scene) {
-        navigate(shown, ImGui::IsWindowFocused());
-    } else {
-        const fly_motion_steer_t steer = observer_steer();
-        shown.changed |= fly_motion_update(&shown.fly, &steer, ImGui::GetIO().DeltaTime);
-    }
-    if (ImGui::IsItemClicked() && (navigation == Navigation::Source || (!ImGui::GetIO().KeyAlt && !shown.flying))) {
+    navigate(shown, ImGui::IsWindowFocused());
+    if (ImGui::IsItemClicked() && !ImGui::GetIO().KeyAlt && !shown.flying) {
         const ImVec2 at = ImGui::GetMousePos();
         const ImVec2 corner = ImGui::GetItemRectMin();
         return Pixel{.x = static_cast<int>((at.x - corner.x) * pixels.x),
@@ -267,7 +261,15 @@ draw_flight(ViewFlight& shown, MeshView& view, Navigation navigation) {
 SourceAsk
 draw_source(SourceView& shown) {
     const SourceAsk ask = draw_bar(shown);
-    if (const auto click = draw_flight(shown.flight, *shown.view, Navigation::Source)) {
+    if (std::exchange(shown.flight.frame_selected, false) && shown.selected) {
+        const box3f_t local = shown.mesh().objects.at(*shown.selected).box;
+        if (!box3f_is_empty(local)) {
+            const mat4f_t world = placement(shown);
+            frame_box(shown.flight, box3f_extend(box3f_extend(box3f_empty(), mat4f_apply(&world, local.lo)),
+                                               mat4f_apply(&world, local.hi)));
+        }
+    }
+    if (const auto click = draw_flight(shown.flight, *shown.view)) {
         const std::optional<uint32_t> row = shown.view->drawing().row_at(click->x, click->y);
         select(shown, row ? object_of(shown.mesh(), *row) : std::nullopt);
     }

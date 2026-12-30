@@ -134,6 +134,11 @@ class Frames {
     // Draws every frame, sought or stepped, with `camera`'s clip paused and the camera at pose(time_ms()).
     // Played from the start, the frames are those of the same path in the scene; a jump is a camera cut.
     bool fly(const std::string& camera, PoseAt pose);
+    // Hold the active camera at a world pose, even under a transformed parent.
+    bool fly_camera(const transformf_t& pose);
+    // Release a flight and restore the checkpoint from which to replay the clip.
+    // The window seeks back to the displayed frame in slices.
+    bool begin_land(const std::string& camera);
     // Hands a flown `camera` back to its clip, so every frame is the clip's
     // again; a camera not flying is left as it is. False when the redraw failed.
     bool land(const std::string& camera);
@@ -162,6 +167,7 @@ class Frames {
     uint32_t time_ms(int index) const;
     // Whether `object` is the camera the frames are drawn through.
     bool is_active(const std::string& object) const;
+    std::string active_camera() const;
     // Where the scene object `object` stands now, relative to its parent; none without such an object.
     std::optional<transformf_t> local_pose(const std::string& object) const;
     // The world matrix of `object`'s parent (the scene root for a top-level

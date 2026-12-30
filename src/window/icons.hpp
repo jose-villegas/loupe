@@ -47,6 +47,19 @@ constexpr const char INVALID[] = ICON_LC_CIRCLE_ALERT;
 // Its note that the settings are read-only.
 constexpr const char READ_ONLY[] = ICON_LC_LOCK;
 
+// Viewport tools and picture controls.
+constexpr const char LOOK[] = ICON_LC_HAND;
+constexpr const char MOVE[] = ICON_LC_MOVE_3D;
+constexpr const char ROTATE[] = ICON_LC_ROTATE_3D;
+constexpr const char SCALE[] = ICON_LC_SCALE_3D;
+constexpr const char LOCAL[] = ICON_LC_AXIS_3D;
+constexpr const char WORLD[] = ICON_LC_GLOBE;
+constexpr const char TEXTURES[] = ICON_LC_IMAGE;
+constexpr const char CAMERA[] = ICON_LC_VIDEO;
+constexpr const char COMPARE[] = ICON_LC_COLUMNS_2;
+constexpr const char SHOT[] = ICON_LC_CAMERA;
+constexpr const char POSE[] = ICON_LC_CLIPBOARD_COPY;
+
 // The Project panel's icon for a file of `kind`.
 constexpr const char*
 of(project::AssetKind kind) {

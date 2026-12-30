@@ -33,7 +33,7 @@ constexpr int PLAYED_ON = 8;
 
 constexpr loupe::test::Checks check{TEST};
 
-// A camera held at `pose`, as Free view flies it.
+// A camera held at `pose`, as the Viewport flies it.
 loupe::Frames::PoseAt
 still(const transformf_t& pose) {
     return [pose](uint32_t /*t_ms*/) { return pose; };

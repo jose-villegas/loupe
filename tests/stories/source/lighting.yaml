@@ -6,16 +6,16 @@
 - loupe.check: //Viewport/Path trace
 - loupe.wait: {until: [{loupe.compare_samples: ~, gt: 1}], timeout_s: 60}
 - loupe.screenshot: {out: compare.png, crop: Viewport}
-- loupe.check: //Viewport/Free view
-- name: The timeline runs while Free view stands still
+- loupe.hold: {key: D, ticks: 6, fly: Viewport, side: right}
+- name: The timeline runs while the flown camera stands still
   loupe.click: "//Frame debugger/play"
 - loupe.wait: {until: [{loupe.drawn: ~, gt: 10}], timeout_s: 60}
 - loupe.wait: {until: [{loupe.compare_samples: ~, gt: 1}], timeout_s: 60}
 - loupe.screenshot: {out: playing.png, crop: Viewport}
 - loupe.click: "//Frame debugger/play"
-- loupe.hold: {key: W, ticks: 15}
+- loupe.hold: {key: W, ticks: 15, fly: Viewport, side: left}
   check: [{loupe.held_samples: ~, eq: 0}]
-- loupe.uncheck: //Viewport/Free view
+- loupe.click: //Viewport/Camera
 - loupe.wait: {until: [{loupe.compare_samples: ~, gt: 1}], timeout_s: 60}
 - loupe.uncheck: //Viewport/Path trace
   check: [{loupe.compare_samples: ~, eq: 0}]

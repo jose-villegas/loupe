@@ -36,7 +36,7 @@ namespace loupe::window {
 constexpr float PICK_RADIUS_PX = 24.0F;
 
 // The handles' operation: which part of the placement a drag moves.
-enum class Handle : uint8_t { Move, Rotate, Scale };
+enum class Handle : uint8_t { Look, Move, Rotate, Scale };
 
 // While a handle or an inspector field is dragged: the object, where it
 // started, and where it is now. The drag ends in one Place edit.
@@ -112,9 +112,8 @@ std::optional<Editor> open_editor(editor::SceneRead read, editor::Work& work, st
 // tree built, its edits on the project's stack.
 Editor editor_over(editor::Work& work, editor::SceneDoc doc);
 
-// Ctrl+S; Escape clears the selection, and with `letters`, W, E and R pick
-// the handle, when no text field has the keyboard (the observer flies on WASD).
-EditAsk edit_keys(Editor& editor, bool letters);
+// Ctrl+S; Escape clears the selection. With the right button up Q/W/E/R choose tools.
+EditAsk edit_keys(Editor& editor);
 // The project's undo, then redo, as asked; neither while `editor`, the open
 // scene's, if any, has a drag under way, which ends first. Whether it did.
 bool undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo);
@@ -149,8 +148,9 @@ void draw_outliner(Editor& editor, OutlinerMenu& menu);
 // place shows why and is read-only; a baked renderer shows a locked badge.
 // Below it, the last save and which bakes it re-keys.
 void draw_inspector(Editor& editor);
-// The handle picker and the axes toggle, for the viewport's top.
-void draw_handle_bar(Editor& editor);
+const char* tool_name(Handle handle);
+void draw_toolbox(Editor& editor);
+bool pick_click(const Editor& editor);
 // The handles on the selected object over the frame drawn at `min`..`max`,
 // and the view cube in its corner; a finished drag pushes one Place edit.
 void draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame);

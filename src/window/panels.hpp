@@ -21,7 +21,6 @@
 #include "update/update.hpp"
 #include "window/board_link.hpp"
 #include "window/frame_texture.hpp"
-#include "window/observer.hpp"
 
 namespace loupe::window {
 
@@ -155,19 +154,18 @@ void draw_board_controls(const Frames::StreamState& stream, const BoardLink::Sta
                          BoardControls& controls);
 // Play or pause, a step back and forward, and a scrubber over the run's frames.
 void draw_timeline(const Frames& frames, Timeline& timeline);
-// How wide draw_view_picker() draws, label included, when the line has room.
-float view_picker_width(const std::vector<DebugView>& views);
+bool scene_view(std::string_view name);
 // The debug-view picker; true when `view` changed.
 bool draw_view_picker(const std::vector<DebugView>& views, int* view);
 // A filter box across the panel, labelled Filter: ImGuiTextFilter's syntax,
 // "a,b" keeping lines holding either and "-a" dropping those holding a.
 void filter_box(ImGuiTextFilter& filter);
 
-// What the frame debugger shows: the run, its views, and for a stream its
+// What the frame debugger shows: the run, and for a stream its
 // counts and, while it is live, the board's link and the save.
 struct Debugger {
     const Frames& frames;
-    const std::vector<DebugView>& views;
+    bool observing = false;
     std::optional<Frames::StreamState> stream;
     std::optional<BoardLink::Status> link;
     StreamSaver::State saving = StreamSaver::State::Off;
@@ -184,11 +182,8 @@ std::string live_line(const std::string& board, const std::filesystem::path& sav
 // after the rows, before End().
 float content_height();
 
-// Scenes, the view picker and the observer; a live board's controls, or a
-// saved stream's counts and its timeline. Each row wraps at the panel's
-// edge. True when Scenes was pressed; a picked view goes into `*view`.
-bool draw_debugger(const Debugger& shown, BoardControls& controls, Observer& observer, Timeline& timeline,
-                   std::optional<int>* view);
+// Scenes and a live board's controls or the frame timeline. True when Scenes was pressed.
+bool draw_debugger(const Debugger& shown, BoardControls& controls, Timeline& timeline);
 
 // Where a live view stands until its first frame shows, from what autana has
 // written so far: started, its own lines, the board streaming, stream bytes
