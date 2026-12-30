@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <stop_token>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "imgui.h"
@@ -11,6 +13,7 @@
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"
+#include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
 
@@ -24,16 +27,29 @@ constexpr ImVec4 VALID_COLOUR(0.45F, 0.85F, 0.5F, 1.0F);
 constexpr const char IMPORT_LABEL[] = "Import";
 constexpr const char USED_BY[] = "Used by";
 
-// `import`, read the first time since the last scan.
-const ImportShown&
+// `import` as read since the last scan; none while it is read, which this
+// starts. One read at a time: they share `folder`, so another's is ended first.
+const ImportShown*
 shown(ProjectView& view, const fs::path& import, const fs::path& folder) {
-    const auto found = view.read_imports.find(import);
-    if (found != view.read_imports.end()) {
-        return found->second;
+    ImportReading& reading = view.reading;
+    const bool cancelled = reading.job.cancelled();
+    if (std::optional<ImportShown> read = reading.job.take(); read && !cancelled) {
+        view.read_imports.insert_or_assign(reading.import, std::move(*read));
     }
-    ImportShown read;
-    read.read = project::read_import(import, folder, &read.why);
-    return view.read_imports.emplace(import, std::move(read)).first->second;
+    if (const auto found = view.read_imports.find(import); found != view.read_imports.end()) {
+        return &found->second;
+    }
+    if (!reading.job.running()) {
+        reading.import = import;
+        reading.job.start([import, folder](const std::stop_token& stop) {
+            ImportShown read;
+            read.read = project::read_import(import, folder, &read.why, stop);
+            return read;
+        });
+    } else if (reading.import != import) {
+        reading.job.cancel();
+    }
+    return nullptr;
 }
 
 // The asset at `path` among the view's, or none.
@@ -159,17 +175,37 @@ draw_asset_inspector(ProjectView& view, const fs::path& folder) {
         draw_import_pick(view, *asset, *import);
     }
     ImGui::Spacing();
-    const ImportShown& read = shown(view, *import, folder);
-    if (!read.read) {
+    const ImportShown* read = shown(view, *import, folder);
+    if (read == nullptr) {
+        draw_wait_notice(wait_notice_at_once("Reading the import", view.reading.job.elapsed_s()));
+        return std::nullopt;
+    }
+    if (!read->read) {
         ImGui::PushStyleColor(ImGuiCol_Text, ERROR_COLOUR);
-        ImGui::TextWrapped("%s", read.why.c_str());
+        ImGui::TextWrapped("%s", read->why.c_str());
         ImGui::PopStyleColor();
         return std::nullopt;
     }
-    draw_validity(*read.read);
+    draw_validity(*read->read);
     ImGui::TextDisabled("%s Read-only until P2", icon::READ_ONLY);
-    draw_tables(*read.read);
+    draw_tables(*read->read);
     return draw_used_by(asset_at(view, *import));
+}
+
+std::string
+import_read_state(const ProjectView& view) {
+    const project::Asset* asset = asset_at(view, view.selected);
+    const std::optional<fs::path> import =
+        asset != nullptr ? project::shown_import(*asset, view.picked_import) : std::nullopt;
+    if (!import) {
+        return "";
+    }
+    const auto found = view.read_imports.find(*import);
+    std::string state = "reading";
+    if (found != view.read_imports.end()) {
+        state = found->second.read ? "read" : "failed";
+    }
+    return utf8(import->filename()) + " " + state;
 }
 
 } // namespace loupe::window

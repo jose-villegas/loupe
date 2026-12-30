@@ -3,7 +3,8 @@
 # project from the start panel, project_files uses the Project panel's menus,
 # drop_mesh drops mesh/shape.obj on an empty scene, and drop_files drops it on
 # the window from outside the project, then copies another in; drop_waits drops it
-# on a project whose autana is still asked about. Each run's output goes in
+# on a project whose autana is still asked about; import_read picks imports
+# whose reads are held. Each run's output goes in
 # OUT/<recipe>.log; it fails when any run failed, after running them all.
 #
 #   cmake -DSTORYBOARD=... -DOUT=... -P tests/stories/authoring/run.cmake
@@ -68,6 +69,13 @@ file(WRITE "${OUT}/asked/loupe.project.toml" "name = 'files'\nroots = ['files']\
 file(WRITE "${OUT}/asked/files/main.scene.toml" "[[objects]]\nname = 'camera'\nposition = [0.0, 1.0, 5.0]\n\n[objects.camera]\n")
 file(WRITE "${OUT}/asked/files/props/notes.txt" "kept\n")
 story(drop_waits "PROJECT=${OUT}/asked/loupe.project.toml" "OUTSIDE=${OUT}/outside")
+file(WRITE "${OUT}/read/loupe.project.toml" "name = 'files'\nroots = ['files']\n")
+file(WRITE "${OUT}/read/files/one.import.toml" "[source]\npath = 'one.obj'\n")
+file(WRITE "${OUT}/read/files/two.import.toml" "[source]\npath = 'two.obj'\n")
+file(WRITE "${OUT}/read/changed.toml" "[source]\npath = 'changed.obj'\n")
+set(ENV{PYTHONPATH} "${CMAKE_CURRENT_LIST_DIR}/held_read")
+story(import_read "PROJECT=${OUT}/read/loupe.project.toml" "FILES=${OUT}/read/files" "CHANGED=${OUT}/read/changed.toml")
+unset(ENV{PYTHONPATH})
 if(failed)
     message(FATAL_ERROR "authoring recipes failed: ${failed}")
 endif()

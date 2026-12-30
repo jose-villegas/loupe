@@ -19,6 +19,7 @@
 #include "project/import_read.hpp"
 #include "project/project.hpp"
 #include "project/watcher.hpp"
+#include "window/background_job.hpp"
 #include "window/gpu.hpp"
 #include "window/imports.hpp"
 #include "window/project_menu.hpp"
@@ -41,12 +42,19 @@ struct ImportShown {
     std::string why;
 };
 
+// The import being read for the Inspector, off the window's thread; one
+// cancelled is dropped as it lands.
+struct ImportReading {
+    std::filesystem::path import;
+    BackgroundJob<ImportShown> job;
+};
+
 // The open project, its assets as last scanned, each one's path under its root
 // (what the filter reads), and as a tree per root; the watch on its roots; the
 // filter, which assets it keeps and the filter text that was for, none after a
 // scan; the selected asset (empty for none); and for the Inspector, each
-// import read since the last scan, or why it did not read, and the import
-// picked for a source several name. Made in place, never moved:
+// import read since the last scan, the one being read, and the import picked
+// for a source several name. Made in place, never moved:
 // ImGuiTextFilter keeps pointers into its own text.
 struct ProjectView {
     editor::Work work; // the project, the open scene's documents and their undo history
@@ -60,6 +68,7 @@ struct ProjectView {
     std::filesystem::path selected;
     std::filesystem::path reveal; // the file to select and bring into sight as the rows are next drawn
     std::map<std::filesystem::path, ImportShown> read_imports;
+    ImportReading reading;
     std::filesystem::path picked_import;
     ProjectMenu menu;
     std::set<std::filesystem::path> unimported; // the sources no import names, as last scanned, but a checkout's

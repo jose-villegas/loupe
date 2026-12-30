@@ -276,6 +276,7 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
         {"demos", observed.demos},
         {"demos_edited", observed.demos_edited},
         {"imports", observed.imports},
+        {"import_read", observed.import_read},
         {"ready_made", observed.ready_made},
         {"scene_opens", observed.scene_opens},
         {"unsaved", observed.unsaved},

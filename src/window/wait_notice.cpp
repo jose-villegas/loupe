@@ -46,9 +46,11 @@ least_bar() {
 
 WaitNotice
 wait_notice(std::string_view label, double elapsed_s, std::optional<float> fraction) {
-    if (elapsed_s < SHOW_S) {
-        return {};
-    }
+    return elapsed_s < SHOW_S ? WaitNotice{} : wait_notice_at_once(label, elapsed_s, fraction);
+}
+
+WaitNotice
+wait_notice_at_once(std::string_view label, double elapsed_s, std::optional<float> fraction) {
     auto text = std::string(label);
     if (fraction) {
         text += "  " + percentage(*fraction);

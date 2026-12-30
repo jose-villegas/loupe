@@ -237,6 +237,7 @@ observe_project(const std::optional<window::ProjectView>& project, const window:
     if (project) {
         seen.project_file = utf8(project->work.docs.project.file);
         seen.project_selected = utf8(project->selected.filename());
+        seen.import_read = window::import_read_state(*project);
         for (const auto& [source, state] : project->imports.queue.states()) {
             seen.imports.push_back(std::format("{} {}", utf8(source.filename()), project::stage_name(state.stage)));
         }

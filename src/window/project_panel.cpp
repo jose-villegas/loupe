@@ -99,6 +99,7 @@ scan_into(ProjectView& view) {
     view.roots = build_tree(view.work.docs.project, view.assets, folders);
     view.filtered_for.reset();
     view.read_imports.clear();
+    view.reading.job.cancel(); // what it brings may be of the files before
     view.unimported.clear();
     for (const project::Asset& asset : view.assets) {
         if (asset.kind == project::AssetKind::Source && asset.imports.empty() && !project::locked(asset.path)) {

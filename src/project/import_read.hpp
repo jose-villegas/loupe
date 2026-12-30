@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,9 +43,10 @@ struct ImportRead {
 // of another shape.
 std::optional<ImportRead> parse_import_read(const std::string& json, std::string* why);
 // import_edit.py read on `import`, its log into `folder`; none, with `why` set,
-// when the tool refused or failed. An invalid file reads, not valid.
+// when the tool refused or failed. An invalid file reads, not valid. A request
+// on `stop` ends it, and it counts as failed.
 std::optional<ImportRead> read_import(const std::filesystem::path& import, const std::filesystem::path& folder,
-                                      std::string* why);
+                                      std::string* why, const std::stop_token& stop = {});
 
 // The value at `key` (`variants[0].triangles`) of the TOML file `file`, as
 // TOML writes it, the text a click on its row copies; none, with `why` set,

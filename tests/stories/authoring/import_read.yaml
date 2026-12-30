@@ -1,0 +1,33 @@
+# Imports picked in ${PROJECT}'s Project panel, each read held some seconds
+# (held_read/sitecustomize.py): the window goes on with a bar in the Inspector.
+# Another import picked meanwhile shows its own settings, a file changed
+# meanwhile is read again, and the project closes over a read.
+- name: An import, picked
+  loupe.open: ${PROJECT}
+- loupe.click: "//Project/$$0/files/one.import.toml"
+  check: [{loupe.import_read: ~, eq: one.import.toml reading}]
+- loupe.keep: {TICKS: ticks}
+- name: The window ticking on through the read
+  loupe.wait: {while: [{loupe.import_read: ~, eq: one.import.toml reading}], for_s: 1}
+  check: [{loupe.ticks: ~, ne: "${TICKS}"}]
+- loupe.screenshot: {out: reading.png, crop: Inspector}
+- name: Another picked while the first is read
+  loupe.click: "//Project/$$0/files/two.import.toml"
+  check: [{loupe.import_read: ~, eq: two.import.toml reading}]
+- loupe.wait: {until: [{loupe.import_read: ~, eq: two.import.toml read}], timeout_s: 60}
+- loupe.click: //Inspector/source/path
+- loupe.clipboard: {toml: "${FILES}/two.import.toml", key: source.path}
+- name: The first again, whose read had ended with the pick
+  loupe.click: "//Project/$$0/files/one.import.toml"
+  check: [{loupe.import_read: ~, eq: one.import.toml reading}]
+- loupe.wait: {while: [{loupe.import_read: ~, eq: one.import.toml reading}], for_s: 2}
+- name: Its file changed since the tool read it
+  loupe.copy_file: {from: "${CHANGED}", to: "${FILES}/one.import.toml"}
+- loupe.wait: {until: [{loupe.import_read: ~, eq: one.import.toml read}], timeout_s: 60}
+- loupe.click: //Inspector/source/path
+- loupe.clipboard: {toml: "${CHANGED}", key: source.path}
+- name: The project closed over a read
+  loupe.click: "//Project/$$0/files/two.import.toml"
+  check: [{loupe.import_read: ~, eq: two.import.toml reading}]
+- loupe.open: ${PROJECT}
+  check: [{loupe.import_read: ~, eq: ""}]

@@ -22,6 +22,9 @@ struct WaitNotice {
 // An idle job (zero elapsed) and a brief wait draw nothing. Only measured
 // work gets a percentage.
 WaitNotice wait_notice(std::string_view label, double elapsed_s, std::optional<float> fraction = {});
+// wait_notice() without the brief wait's grace: for a bar in the place of what
+// the work brings, which would be empty until then.
+WaitNotice wait_notice_at_once(std::string_view label, double elapsed_s, std::optional<float> fraction = {});
 // What the bar is filled to; negative while unmeasured, the moving segment's
 // place in its sweep as ImGui::ProgressBar takes it.
 float bar_fraction(const WaitNotice& notice);
