@@ -74,6 +74,12 @@ field_label(const char* label, float column) {
 // value being typed is ImGui's own text field, left-aligned already.
 bool
 drag_left(float* value, float speed, const char* format) {
+    // Keep room for two digits even in the narrowest placement fields.
+    const auto& style = ImGui::GetStyle();
+    const float room = (ImGui::CalcItemWidth() - ImGui::CalcTextSize("00").x) * 0.5F;
+    const float inset = std::clamp(room, style.ItemInnerSpacing.x * FIELD_PADDING, style.FramePadding.x);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {inset, style.FramePadding.y});
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, inset);
     const bool typing = ImGui::TempInputIsActive(ImGui::GetID(""));
     if (!typing) {
         ImGui::PushStyleColor(ImGuiCol_Text, HIDDEN);
@@ -90,6 +96,7 @@ drag_left(float* value, float speed, const char* format) {
         ImGui::RenderTextClipped(ImVec2(min.x + pad.x, min.y), ImVec2(max.x - pad.x, max.y), text.data(), nullptr,
                                  nullptr, ImVec2(0.0F, 0.5F));
     }
+    ImGui::PopStyleVar(2);
     return changed;
 }
 
