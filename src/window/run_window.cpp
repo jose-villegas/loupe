@@ -117,6 +117,7 @@ using window::Refusal;
 // none, and with a pack, what the editor opens over it.
 struct Built {
     std::optional<Frames::BuiltPack> pack;
+    window::ShotVersions versions;
     bool ready_made = false;
     Refusal refused;
     editor::SceneRead read;
@@ -136,10 +137,14 @@ build_scene(const packages::RendererTrust& trust, const std::filesystem::path& s
         const std::chrono::duration<double> took = std::chrono::steady_clock::now() - began;
         built.pack = Frames::BuiltPack{.pack = *sample, .seconds = took.count()};
         built.ready_made = true;
-        return built;
+    } else {
+        log::info(std::format("building the pack of {}", utf8(scene.filename())));
+        built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
     }
-    log::info(std::format("building the pack of {}", utf8(scene.filename())));
-    built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
+    if (built.pack) {
+        const bool baked = !built.ready_made && utf8(scene.filename()).ends_with(SCENE_SUFFIX);
+        built.versions = window::shot_versions(*built.pack, baked, checkout, stop);
+    }
     return built;
 }
 
@@ -1206,6 +1211,8 @@ class Window {
     // Shows the board View was pressed for, live. A person's reservation is
     // first taken off this thread, so the link runs inside it.
     void view_asked();
+    // Opens the window under all the others, over the whole viewport; end it with ImGui::End().
+    void begin_window();
     // Notes when the live board's stream last brought a frame.
     void count_frames();
     // Closes the open project and its scene, back to the start panel.
@@ -1454,6 +1461,20 @@ Window::count_frames() {
 }
 
 void
+Window::begin_window() {
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->WorkPos);
+    ImGui::SetNextWindowSize(viewport->WorkSize);
+    // Docked panels stand on the empty dock's background.
+    const ImGuiCol background = project_ || shown_ ? ImGuiCol_DockingEmptyBg : ImGuiCol_WindowBg;
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(background));
+    ImGui::Begin(TITLE, nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_MenuBar
+                     | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImGui::PopStyleColor();
+}
+
+void
 Window::tick(std::optional<window::Picture>* picture) {
     ++ticks_;
     take_autana();
@@ -1466,16 +1487,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     take_reference();
     source_fetch_.take();
     take_renderer();
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->WorkPos);
-    ImGui::SetNextWindowSize(viewport->WorkSize);
-    // Docked panels stand on the empty dock's background.
-    const ImGuiCol background = project_ || shown_ ? ImGuiCol_DockingEmptyBg : ImGuiCol_WindowBg;
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(background));
-    ImGui::Begin(TITLE, nullptr,
-                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_MenuBar
-                     | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus);
-    ImGui::PopStyleColor();
+    begin_window();
     ImGuizmo::BeginFrame();
     window::EditMenu menu = edit_menu();
     if (updater_) {
@@ -3348,6 +3360,7 @@ Window::take_open() {
     show_opened(opening->options, std::move(frames), refused, opening->asked_at, std::move(built->read));
     if (shown_) {
         shown_->ready_made = built->ready_made;
+        shown_->scene.shot.versions = std::move(built->versions);
     }
 }
 

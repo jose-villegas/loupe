@@ -24,3 +24,10 @@
 - loupe.hold: {key: S, ticks: 30, fly: Scene}
 - loupe.click: //Scene/Copy Pose
 - loupe.clipboard: {text_out: scene.txt}
+- loupe.open: ${OTHER}/props.scene.toml
+- loupe.check: //Viewport/Free view
+- loupe.drag: {panel: Viewport, button: right, by: [12, 0]}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: other.png}
+- loupe.click: //Viewport/Copy Pose
+- loupe.clipboard: {text_out: other.txt}
