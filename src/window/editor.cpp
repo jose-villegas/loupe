@@ -7,6 +7,7 @@
 #include <format>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -16,6 +17,7 @@
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "window/flow.hpp"
+#include "window/icons.hpp"
 #include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
@@ -38,6 +40,8 @@ constexpr const char MOVE[] = "Move (W)";
 constexpr const char ROTATE[] = "Rotate (E)";
 constexpr const char SCALE[] = "Scale (R)";
 constexpr const char LOCAL_AXES[] = "Local axes";
+// The Saving dialog's width, in font sizes.
+constexpr float SAVING_WIDTH = 32.0F;
 
 using editor::from_gizmo;
 using editor::gizmo;
@@ -325,7 +329,7 @@ undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo) {
 }
 
 // Saves each camera path and timeline changed, its logs in `folder`: what was not saved and why, empty for nothing.
-std::string
+static std::string
 save_keys(editor::Docs& docs, const std::filesystem::path& folder) {
     std::string left;
     std::string why;
@@ -338,18 +342,92 @@ save_keys(editor::Docs& docs, const std::filesystem::path& folder) {
     return left;
 }
 
-// keep_saves(), the last of them having left the scene's text at `to`.
-static void
-keep_saves(Editor& editor, const std::string& to) {
-    const std::optional<std::string> from = std::exchange(editor.saved_from, std::nullopt);
-    if (from && *from != to) {
-        editor.work.push(std::make_unique<editor::SetFileText>(editor.work.docs.scene.toml, *from, to));
+// Writes what `docs` holds that their files do not, logs in `folder`.
+static Saved
+write_docs(editor::Docs docs, bool as_step, const std::filesystem::path& folder) {
+    Saved done{.docs = std::move(docs), .before = {}, .after = {}, .as_step = as_step, .failed = {}};
+    // Before the scene when that is a step: one over keys that cannot be saved would hide the steps that made them.
+    if (as_step) {
+        done.failed = save_keys(done.docs, folder);
+        if (!done.failed.empty()) {
+            return done;
+        }
     }
+    const std::filesystem::path& toml = done.docs.scene.toml;
+    done.before = read_text(toml);
+    std::string why;
+    done.scene_written = editor::save_scene(done.docs.scene, folder, &why);
+    if (!done.scene_written) {
+        done.failed = utf8(toml.filename()) + ": " + why;
+        return done;
+    }
+    done.after = read_text(toml);
+    done.failed = save_keys(done.docs, folder);
+    return done;
 }
 
 void
 keep_saves(Editor& editor) {
-    keep_saves(editor, read_text(editor.work.docs.scene.toml));
+    const std::optional<std::string> from = std::exchange(editor.saved_from, std::nullopt);
+    const std::filesystem::path& toml = editor.work.docs.scene.toml;
+    if (std::string to = from ? read_text(toml) : std::string(); from && *from != to) {
+        editor.work.push(std::make_unique<editor::SetFileText>(toml, *from, std::move(to)));
+    }
+}
+
+// Each document's `saved` as `wrote` left it: what the files hold now, whatever was edited meanwhile.
+static void
+take_saved(editor::Docs& docs, const editor::Docs& wrote) {
+    for (editor::Object& object : docs.scene.objects) {
+        if (const editor::Object* written = wrote.scene.find(object.path)) {
+            object.saved = written->saved;
+        }
+    }
+    const auto take = [](auto& held, const auto& written) {
+        for (auto& [name, doc] : held) {
+            if (const auto found = written.find(name); found != written.end()) {
+                doc.saved = found->second.saved;
+            }
+        }
+    };
+    take(docs.paths, wrote.paths);
+    take(docs.timelines, wrote.timelines);
+}
+
+// Takes a save's outcome: the documents' saved values, the undo history's step, and what the Inspector says.
+static void
+land_save(Editor& editor, const Saved& done) {
+    take_saved(editor.work.docs, done.docs);
+    // Nothing written and nothing said: the job threw, and logged it.
+    editor.save_failed = done.scene_written || !done.failed.empty() ? done.failed : "the Console says why";
+    const std::filesystem::path& toml = editor.work.docs.scene.toml;
+    if (done.scene_written) {
+        editor.check_due = true;
+        // An edit made meanwhile stays the last step: the save is no step until keep_saves() makes it one.
+        const bool step = done.as_step && !unsaved(editor);
+        if ((step || !editor.work.edits.saved(toml, done.before, done.after)) && !editor.saved_from) {
+            editor.saved_from = done.before;
+        }
+        if (step) {
+            keep_saves(editor);
+        }
+        editor.status = "Saved " + utf8(toml.filename()) + (done.failed.empty() ? "" : "; " + done.failed);
+    } else {
+        editor.status = "Not saved: " + editor.save_failed;
+    }
+    if (!editor.save_failed.empty()) {
+        log::error(editor.status);
+        editor.save_asked.reset();
+    }
+}
+
+// Ends `job`, whose answer is not wanted; whether it has.
+template <class T>
+static bool
+ended(BackgroundJob<T>& job) {
+    job.cancel();
+    (void)job.take();
+    return !job.running();
 }
 
 void
@@ -358,44 +436,95 @@ apply(Editor& editor, const EditAsk& ask) {
     if (dragging(editor) || !ask.save || editor.scratch == nullptr) {
         return;
     }
-    // A running check reads the file the save writes, and writes the log the next check opens. So does a build of
-    // edited tracks, with their keys file and the save's own log; sync_timelines() starts it again.
-    editor.checking.stop();
-    editor.timeline.building.stop();
-    std::string why;
-    const std::filesystem::path folder = editor.scratch->path();
-    const std::filesystem::path& toml = editor.work.docs.scene.toml;
-    // Before the scene when that is a step: one over keys that cannot be saved would hide the steps that made them.
-    const bool as_step = ask.as_step || editor.reopens;
-    std::string left = as_step ? save_keys(editor.work.docs, folder) : std::string();
-    if (!left.empty()) {
-        editor.status = "Not saved: " + left;
-        log::error(editor.status);
+    const bool as_step = ask.as_step || (editor.save_asked && editor.save_asked->as_step);
+    editor.save_asked = EditAsk{.save = true, .as_step = as_step};
+    editor.save_failed.clear();
+}
+
+bool
+saving(const Editor& editor) {
+    return editor.saving.running() || editor.save_asked.has_value();
+}
+
+void
+step_save(Editor& editor) {
+    if (const std::optional<Saved> done = editor.saving.take()) {
+        land_save(editor, *done);
+    }
+    if (editor.saving.running()) {
         return;
     }
-    const std::string before = read_text(toml);
-    if (!editor::save_scene(editor.work.docs.scene, folder, &why)) {
-        editor.status = "Not saved: " + why;
-        log::error(editor.status);
-        return;
-    }
-    const std::string after = read_text(toml);
-    if (!as_step) {
-        if (!editor.work.edits.saved(toml, before, after) && !editor.saved_from) {
-            editor.saved_from = before;
+    const std::filesystem::path folder = saving(editor) || editor.check_due ? editor.scratch->path() : "";
+    if (const std::optional<EditAsk> ask = editor.save_asked) {
+        // Windows replaces no file another program reads, and each writes a log the save's tool, or the next check,
+        // opens. sync_timelines() builds the tracks again after.
+        editor.check_due |= editor.checking.running();
+        const bool unchecked = ended(editor.checking);
+        if (!ended(editor.timeline.building) || !unchecked) {
+            return;
         }
-    } else if (after != before) {
-        keep_saves(editor, before);
-        editor.work.push(std::make_unique<editor::SetFileText>(toml, before, after));
+        editor.save_asked.reset();
+        editor.status.clear();
+        editor.saving.start(
+            [docs = editor.work.docs, as_step = ask->as_step || editor.reopens,
+             folder](const std::stop_token&) mutable { return write_docs(std::move(docs), as_step, folder); });
+    } else if (std::exchange(editor.check_due, false)) {
+        editor.checked.reset();
+        editor.checking.start([toml = editor.work.docs.scene.toml, folder](const std::stop_token& stop) {
+            return editor::rebuild(toml, folder, stop);
+        });
     }
-    editor.status = "Saved " + utf8(toml.filename());
-    // The scene is written: its bake check runs, and the keys left unsaved say why.
-    if (left = save_keys(editor.work.docs, folder); !left.empty()) {
-        editor.status += "; " + left;
-        log::error(editor.status);
+}
+
+void
+finish_saves(Editor& editor) {
+    while (saving(editor)) {
+        step_save(editor);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    editor.checked.reset();
-    editor.checking.start([toml, folder](const std::stop_token& stop) { return editor::rebuild(toml, folder, stop); });
+}
+
+Closing
+draw_saving(const Editor* editor) {
+    const char* const title = SAVING.title.data();
+    const bool failed = editor != nullptr && !editor->save_failed.empty();
+    // A brief save shows none; one shown stays until the scene closes or is kept.
+    if (failed || (editor != nullptr && !save_notice(*editor).text.empty())) {
+        if (!ImGui::IsPopupOpen(title)) {
+            ImGui::OpenPopup(title);
+        }
+    }
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        return Closing::Wait;
+    }
+    Closing pressed = Closing::Wait;
+    if (failed) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * SAVING_WIDTH);
+        ImGui::TextUnformatted(editor->status.c_str());
+        ImGui::PopTextWrapPos();
+        if (ImGui::Button("Close without saving")) {
+            pressed = Closing::Leave;
+        }
+        ImGui::SameLine();
+    } else if (editor != nullptr) {
+        draw_wait_notice(
+            wait_notice_at_once("Saving " + utf8(editor->work.docs.scene.toml.filename()), editor->saving.elapsed_s()),
+            false, ImGui::GetFontSize() * SAVING_WIDTH);
+    }
+    if (ImGui::Button("Keep open")) {
+        pressed = Closing::KeepOpen;
+    }
+    if (editor == nullptr || pressed != Closing::Wait) {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+    return pressed;
+}
+
+WaitNotice
+save_notice(const Editor& editor) {
+    return wait_notice("Saving " + utf8(editor.work.docs.scene.toml.filename()),
+                       editor.saving.running() ? editor.saving.elapsed_s() : 0);
 }
 
 void
@@ -442,6 +571,7 @@ draw_inspector(Editor& editor) {
     if (!editor.status.empty()) {
         ImGui::TextWrapped("%s", editor.status.c_str());
     }
+    draw_wait_notice(save_notice(editor));
     draw_bake_check(editor);
 }
 

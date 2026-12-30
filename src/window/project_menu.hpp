@@ -72,6 +72,8 @@ void draw_file_name(ProjectMenu& menu, const OpenScene& open);
 
 // Why `open`, with changes not saved, is not closed for another file.
 std::string unsaved_refused(const std::filesystem::path& open);
+// Why what would write or close `open`, whose save is under way, is not done.
+std::string saving_refused(const std::filesystem::path& open);
 // Why `task` on `target` waits for `open`; empty when it can be done. A new
 // scene opens in its place and a renamed one opens again, so both wait while
 // it is busy; the open scene and the folders it is in are not deleted, and what

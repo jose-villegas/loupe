@@ -661,6 +661,13 @@ Gpu::set_title(const std::string& title) {
     SDL_SetWindowTitle(state_->window, title.c_str());
 }
 
+void
+Gpu::restore() {
+    if ((SDL_GetWindowFlags(state_->window) & SDL_WINDOW_MINIMIZED) != 0) { // it would make a maximized one smaller
+        SDL_RestoreWindow(state_->window);
+    }
+}
+
 SDL_Window*
 Gpu::sdl_window() const {
     return state_->window;

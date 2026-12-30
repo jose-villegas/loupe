@@ -526,6 +526,15 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
     on_packs(timeline)
     set_tests_properties(timeline PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
+# Saves held, and refused, on the same fixture: an edit, more saves, a close and
+# an undo meanwhile (stories/save/run.cmake).
+if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
+    add_test(NAME save
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DAUTANA=${AUTANA_DIR}"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/save" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/save/run.cmake")
+    on_packs(save)
+    set_tests_properties(save PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
 # A project made from the start panel, the Project panel's right-click menus,
 # a mesh dropped on the Outliner, and files dropped on the window from outside
 # and copied in by another program (stories/authoring/run.cmake).

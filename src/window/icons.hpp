@@ -129,5 +129,6 @@ constexpr auto ABOUT = window_id(ICON_LC_INFO, "About");
 constexpr auto DEMO_PROJECT = window_id(ICON_LC_CLAPPERBOARD, "Demo project");
 constexpr auto NEW_PROJECT = window_id(ICON_LC_FOLDER_PLUS, "New project");
 constexpr auto DELETE_FILE = window_id(ICON_LC_TRASH_2, "Delete file");
+constexpr auto SAVING = window_id(ICON_LC_SAVE, "Saving");
 
 } // namespace loupe::window

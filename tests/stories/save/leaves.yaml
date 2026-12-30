@@ -1,0 +1,19 @@
+# Another scene opened during a held save waits for it. Then an object
+# duplicated with a move not saved, and the project closed while that is saved:
+# both are written before it closes, which run.cmake reads in the file.
+- loupe.include: open.yaml
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+- loupe.key: ctrl+s
+- name: Opened again during the save
+  loupe.drop_files: {files: ["${SCENE}"], to: //Outliner/prop}
+  check: [{loupe.scene_opens: ~, eq: 1}, {loupe.scene_saving: ~, eq: true}]
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}, {loupe.screen: ~, eq: scene}], timeout_s: 300}
+- name: Closed with a duplicate waiting
+  loupe.click: //Outliner/prop
+- loupe.input: {ref: "//Inspector/position/$$0", value: "2"}
+- loupe.right_click: //Outliner/prop
+- loupe.click: //$FOCUSED/Duplicate
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
+  check: [{loupe.screen: ~, eq: scene}, {loupe.scene_saving: ~, eq: true}]
+- loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}

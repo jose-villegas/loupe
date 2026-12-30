@@ -1,0 +1,5 @@
+# The timeline fixture's prop picked, which each recipe here moves.
+- name: ${SCENE} opened, its prop picked
+  loupe.open: ${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+- loupe.click: //Outliner/prop

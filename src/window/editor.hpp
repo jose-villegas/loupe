@@ -26,6 +26,7 @@
 #include "window/panels.hpp"
 #include "window/path_editor.hpp"
 #include "window/timeline_editor.hpp"
+#include "window/wait_notice.hpp"
 // After imgui.h, whose types its header uses without including it.
 #include "ImGuizmo.h"
 
@@ -44,13 +45,33 @@ struct Drag {
     editor::Placement before, now;
 };
 
+// What a save wrote, and of what: the documents as they were when it began,
+// each `saved` moved on where its file was written; the scene file's text
+// before and after; whether the save is a step of the undo history; and what
+// was not written and why, empty when all was.
+struct Saved {
+    editor::Docs docs;
+    std::string before, after;
+    bool as_step = false, scene_written = false;
+    std::string failed;
+};
+
+// What the menu and the keys asked of the editor this tick. Undo and redo
+// are the project's (run_window.cpp), with a scene open or none.
+struct EditAsk {
+    bool save = false;
+    // Whether the save is a step of the undo history: the scene is about to be
+    // opened again, which drops the moves it saves.
+    bool as_step = false;
+};
+
 // The project's documents and undo stack, the outliner's tree (each
 // object's children and the roots, by index into the scene's objects), the
 // selection, the handle in use (along the object's own axes or the world's),
 // the drag in progress, what the engine was last told of each object (`sent`,
 // so only what moved is placed again), whether the handles were held last tick
-// (a release ends their drag), and the last save's outcome with the bake check
-// it started. `scratch` holds the tools' logs.
+// (a release ends their drag), and the saves with their bake check. `scratch`
+// holds the tools' logs.
 struct Editor {
     explicit Editor(editor::Work& project) : work(project) {}
 
@@ -68,6 +89,10 @@ struct Editor {
     bool reopens = false;                  // the scene opens again once saved: a save is a step (EditAsk::as_step)
     std::optional<std::string> saved_from; // the scene's text before the first save no step of the history holds
     std::unique_ptr<Scratch> scratch;
+    BackgroundJob<Saved> saving;             // no stop ends its program, which may have a refused edit to take back
+    std::optional<EditAsk> save_asked;       // starts once `saving` has landed; one, however often it is asked
+    std::string save_failed;                 // what the last save did not write and why; empty when it did
+    bool check_due = false;                  // a save wrote the scene since the last bake check began
     BackgroundJob<editor::Rebuild> checking; // the bake check a save starts (bake.py list --missing)
     std::optional<editor::Rebuild> checked;
     PathEdit path;         // the camera paths' editing
@@ -87,24 +112,33 @@ std::optional<Editor> open_editor(editor::SceneRead read, editor::Work& work, st
 // tree built, its edits on the project's stack.
 Editor editor_over(editor::Work& work, editor::SceneDoc doc);
 
-// What the menu and the keys asked of the editor this tick. Undo and redo
-// are the project's (run_window.cpp), with a scene open or none.
-struct EditAsk {
-    bool save = false;
-    // Whether the save is a step of the undo history: the scene is about to be
-    // opened again, which drops the moves it saves.
-    bool as_step = false;
-};
-
 // Ctrl+S; Escape clears the selection, and with `letters`, W, E and R pick
 // the handle, when no text field has the keyboard (the observer flies on WASD).
 EditAsk edit_keys(Editor& editor, bool letters);
 // The project's undo, then redo, as asked; neither while `editor`, the open
 // scene's, if any, has a drag under way, which ends first. Whether it did.
 bool undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo);
-// Applies `ask`: a save through autana's tool, which then starts the bake
-// check (bake.py list --missing) in the background.
+// Takes `ask`'s save, which step_save() starts.
 void apply(Editor& editor, const EditAsk& ask);
+// Whether a save is under way or waits for one that is.
+bool saving(const Editor& editor);
+// Each tick: takes the save that landed, and starts the one asked for, on a
+// copy of the documents and off this thread, once what else reads their files
+// has ended. An edit made meanwhile stays unsaved. After one that failed, the
+// one that waited is dropped. After the last, the bake check (bake.py list
+// --missing) starts.
+void step_save(Editor& editor);
+// Waits for every save asked for, for a close that cannot be put off.
+void finish_saves(Editor& editor);
+// The save's wait; empty for none, or a brief one.
+WaitNotice save_notice(const Editor& editor);
+
+enum class Closing : uint8_t { Wait, KeepOpen, Leave };
+
+// The dialog over a scene that closes once `editor`'s save is done: its wait
+// and Keep open; after a save that failed, why, and Close without saving. What
+// was pressed. With none it closes.
+Closing draw_saving(const Editor* editor);
 // Makes the saves no step holds one step, so the undo of their moves outlives
 // the scene's close. The moves' own steps go with it.
 void keep_saves(Editor& editor);

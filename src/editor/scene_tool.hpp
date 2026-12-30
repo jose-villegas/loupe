@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "editor/doc.hpp"
+#include "paths.hpp"
 
 namespace loupe::editor {
 
@@ -82,14 +83,14 @@ SceneRead parse_all(const std::string& json, const std::filesystem::path& toml);
 bool save_timeline(Timeline& timeline, const std::filesystem::path& folder, std::string* why);
 
 // Saves each of `docs` (camera paths or timelines, by name) with `save`;
-// false with `why` naming the first that failed, the rest unsaved.
+// false with `why` naming the file of the first that failed, the rest unsaved.
 template <class Doc>
 bool
 save_each(std::map<std::string, Doc>& docs, bool (*save)(Doc&, const std::filesystem::path&, std::string*),
           const std::filesystem::path& folder, std::string* why) {
     for (auto& [name, doc] : docs) {
         if (!save(doc, folder, why)) {
-            *why = name + ": " + *why;
+            *why = utf8(doc.keys_toml.filename()) + ": " + *why;
             return false;
         }
     }

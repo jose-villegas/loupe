@@ -22,7 +22,8 @@ under the Viewport, a tab beside the [Frame debugger](Frame-Debugger.md) and
 | names | one per track, left of its row: a click picks the track Curves shows |
 | rows | one per track, a peach edge on the selected row: a diamond per key or a lilac block per clip; a click picks the track and the key under the mouse |
 | zoom slider | under the rows: the seconds the Timeline and Curves show; drag its ends or scroll on it |
+| Saving | the scene is being saved |
 | Applying the edit | autana is building the edited tracks; the engine plays the last ones it took until then |
-| Not played | why the engine refused the edited tracks; it plays the last ones it took |
+| Not played | why the engine refused the shown director's edited tracks; it plays the last ones it took |
 
 See also: [Timelines](../../editor/Timeline.md), [Curves](Curves.md).
