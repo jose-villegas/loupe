@@ -156,7 +156,7 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_r
         file.open_project = ImGui::MenuItemEx("Open Project...", PROJECT.icon);
         ImGui::Separator();
         file.save_project_as = ImGui::MenuItem("Save Project As...", nullptr, false, file.project);
-        file.close_project = ImGui::MenuItem("Close Project", nullptr, false, file.project);
+        file.close_project = ImGui::MenuItem("Close Project", nullptr, false, file.can_close);
         ImGui::EndMenu();
     }
     if (edit.shown && ImGui::BeginMenu("Edit")) {
@@ -169,6 +169,7 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_r
     if (ImGui::BeginMenu("Window")) {
         windows.timeline = ImGui::MenuItemEx(TIMELINE.name, TIMELINE.icon);
         windows.curves = ImGui::MenuItemEx(CURVES.name, CURVES.icon);
+        windows.debugger = ImGui::MenuItemEx(DEBUGGER.name, DEBUGGER.icon);
         ImGui::Separator();
         if (ImGui::MenuItemEx(CONSOLE.name, CONSOLE.icon, "Ctrl+Shift+C", windows.console)) {
             windows.console = !windows.console;
@@ -474,8 +475,8 @@ draw_timeline(const Frames& frames, Timeline& timeline) {
     // One ID, ###play, whichever it shows.
     static constexpr auto PLAY = joined(icon::PLAY, "###play");
     static constexpr auto PAUSE = joined(icon::PAUSE, "###play");
-    static constexpr auto BACK = joined(icon::STEP_BACK, "##back");
-    static constexpr auto FORWARD = joined(icon::STEP_FORWARD, "##forward");
+    static constexpr auto BACK = joined(icon::STEP_BACK, "###back");
+    static constexpr auto FORWARD = joined(icon::STEP_FORWARD, "###forward");
     if (ImGui::Button(timeline.playing ? PAUSE.data() : PLAY.data())) {
         timeline.toggle(frames);
     }
@@ -511,16 +512,15 @@ live_line(const std::string& board, const std::filesystem::path& saving, bool ru
                           : std::format("Live: {} · recording {}", board, utf8(saving.filename()));
 }
 
-bool
+void
 draw_debugger(const Debugger& shown, BoardControls& controls, Timeline& timeline) {
     if (!shown.what.empty()) {
         ImGui::TextWrapped("%s", shown.what.c_str());
     }
-    const bool back = ImGui::Button("Scenes");
     if (shown.stream && shown.link) {
         // Live: the newest frame shows, so there is no timeline to step.
         draw_board_controls(*shown.stream, *shown.link, shown.saving, controls);
-        return back;
+        return;
     }
     if (shown.stream) {
         ImGui::TextWrapped("%s", counts_line(*shown.stream).c_str());
@@ -528,7 +528,6 @@ draw_debugger(const Debugger& shown, BoardControls& controls, Timeline& timeline
     ImGui::BeginDisabled(shown.observing);
     draw_timeline(shown.frames, timeline);
     ImGui::EndDisabled();
-    return back;
 }
 
 bool

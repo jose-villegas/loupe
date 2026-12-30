@@ -9,7 +9,7 @@ Run without a scene, the window opens on the
 as [a project to edit](Projects.md#the-demo-project), the projects opened last,
 then Open... and the last files for a single scene, pack or recording. A file
 picked there opens in a [project](Projects.md) around its folder, with the
-scene's own defaults. The Frame debugger's **Scenes** goes back to the panel,
+scene's own defaults. **File > Close Project** goes back to the panel,
 ending a live board first ([View a board](../board/View-a-Board.md)).
 
 A `.scene.toml`'s pack builds, and its objects, camera paths and timelines are
@@ -51,7 +51,7 @@ Use [Timeline](../reference/windows/Timeline.md) below the
 
 1. **Play** steps one frame per display refresh.
 2. Step with the arrows or drag the ruler to seek in seconds. To go to a
-   frame by number, open the [Frame debugger](../reference/windows/Frame-Debugger.md).
+   frame by number, choose **Window > [Frame debugger](../reference/windows/Frame-Debugger.md)**.
 3. The Viewport's view menu draws the same frame again under another debug view, such as
    [`wireframe`](../reference/windows/Viewport.md#wireframe).
 

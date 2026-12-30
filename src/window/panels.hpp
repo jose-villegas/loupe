@@ -143,17 +143,16 @@ struct EditMenu {
     bool undo = false, redo = false, save = false;
 };
 
-// The menu bar's File menu: what was picked this tick. Save Project As... and
-// Close Project need an open project (`project`).
+// A live board can close even without a project to save.
 struct FileMenu {
-    bool project = false;
+    bool project = false, can_close = false;
     bool new_project = false, open = false, open_project = false, save_project_as = false, close_project = false;
 };
 
-// Console and Packages toggle. Timeline and Curves come to the front.
+// Console and Packages toggle. The other windows come to the front.
 struct WindowMenu {
     bool console = false, packages = false;
-    bool timeline = false, curves = false;
+    bool timeline = false, curves = false, debugger = false;
 };
 
 // The menu bar: File, Edit, Window, whose Console (Ctrl+Shift+C) and Packages
@@ -197,8 +196,8 @@ struct Debugger {
 // the link has ended (`running` false), that it ended.
 std::string live_line(const std::string& board, const std::filesystem::path& saving, bool running);
 
-// Scenes and a live board's controls or the frame timeline. True when Scenes was pressed.
-bool draw_debugger(const Debugger& shown, BoardControls& controls, Timeline& timeline);
+// A live board's controls or the frame timeline.
+void draw_debugger(const Debugger& shown, BoardControls& controls, Timeline& timeline);
 
 // Where a live view stands until its first frame shows, from what autana has
 // written so far: started, its own lines, the board streaming, stream bytes

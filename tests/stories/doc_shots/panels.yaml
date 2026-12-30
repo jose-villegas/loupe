@@ -7,5 +7,8 @@
 - loupe.screenshot: {out: viewport.png, crop: Viewport}
 - loupe.screenshot: {out: outliner.png, crop: Outliner}
 - loupe.screenshot: {out: inspector.png, crop: Inspector}
-- loupe.click: "//Frame debugger"
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.screenshot: window-menu.png
+- loupe.click: "//$FOCUSED/Frame debugger"
+- loupe.screenshot: debugger-open.png
 - loupe.screenshot: {out: frame-debugger.png, crop: Frame debugger}

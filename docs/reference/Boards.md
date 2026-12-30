@@ -58,8 +58,8 @@ place of the timeline.
 
 Record, Freeze board, Unfreeze board and Step board are on the
 [Frame debugger](windows/Frame-Debugger.md) page; all of them grey once the
-link has ended. Scenes ends the link first, and the window waits while the
-board drains ([View a board](../board/View-a-Board.md#from-the-window)).
+link has ended. **File > Close Project** ends the link and waits for the
+board to drain ([View a board](../board/View-a-Board.md#from-the-window)).
 
 Loupe also measures the live view's pace: its frames a second, each frame's
 wait from its bytes to its draw, and the newest frame's age. The window does

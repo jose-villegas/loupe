@@ -468,7 +468,7 @@ main(int argc, char** argv) {
                                   const std::optional<loupe::window::BoardLink::Status>& link,
                                   loupe::StreamSaver::State saving = loupe::StreamSaver::State::Off) {
             const auto panel = [&] {
-                (void)loupe::window::draw_debugger(
+                loupe::window::draw_debugger(
                     {.frames = *frames, .stream = stream, .link = link, .saving = saving, .what = ""}, controls,
                     timeline);
             };

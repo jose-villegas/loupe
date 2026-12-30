@@ -2,13 +2,11 @@
 # position, 3 keys over 3 s) opened, and its Timeline scrubbed by the time
 # field: the director stands at that time, paused, with the prop where its
 # position curve is then. track_error is the engine's pose of the selected
-# track's field against the curve the Timeline draws, and frame_current says
-# the viewport shows the frame the seek drew, the Frame debugger paused as a
-# scene opens, and frame_visible that the whole image shows beside the open
-# Timeline. playhead_ms and key_marks_ms are read back from where the
-# Timeline drew its playhead and the track's key diamonds, through its ruler,
-# so to the pixel (1%); a click at the ruler's middle, half of the 3 s shown,
-# seeks there. run.cmake sets the scene and TOLERANCE.
+# track's field against the curve the Timeline draws. frame_current and
+# frame_visible check that the Viewport shows the whole frame the seek drew.
+# playhead_ms and key_marks_ms read positions from the ruler to the pixel
+# (1%). A click at its middle seeks halfway through the 3 s shown.
+# run.cmake sets the scene and TOLERANCE.
 - name: ${SCENE} opened
   loupe.open: ${SCENE}
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}

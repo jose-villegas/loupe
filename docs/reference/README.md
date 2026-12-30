@@ -18,7 +18,7 @@ something done and link here for the details.
 | [Scene](windows/Scene.md) | fly over the placed sources, select and frame objects |
 | [Outliner](windows/Outliner.md) | the scene's objects by parent |
 | [Inspector](windows/Inspector.md) | the selected object's placement and path, or the selected file |
-| [Frame debugger](windows/Frame-Debugger.md) | Scenes, playback and board controls |
+| [Frame debugger](windows/Frame-Debugger.md) | Frame number, playback and board controls |
 | [Timeline](windows/Timeline.md) | playback, camera paths and a director's tracks over time |
 | [Curves](windows/Curves.md) | the picked track's curve, keys and tangents, and its speed match |
 | [Console](windows/Console.md) | what Loupe and the programs it runs said |

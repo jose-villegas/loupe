@@ -384,7 +384,7 @@ struct Asked {
 
 struct TimePanels {
     std::filesystem::path scene; // whose panels these are: opened again, it keeps them
-    bool timeline = false, curves = false, opening = false;
+    bool timeline = false, curves = false, debugger = false, opening = false;
     void leave(const std::filesystem::path& next);
     void open(const std::filesystem::path& file, bool stream);
     void draw(Shown* shown, const window::WindowMenu& menu);
@@ -413,7 +413,7 @@ TimePanels::leave(const std::filesystem::path& next) {
 void
 TimePanels::open(const std::filesystem::path& file, bool stream) {
     if (scene != file) {
-        *this = {.scene = file, .timeline = !stream, .curves = !stream, .opening = !stream};
+        *this = {.scene = file, .timeline = !stream, .curves = !stream, .debugger = stream, .opening = !stream};
     }
 }
 
@@ -1264,11 +1264,9 @@ class Window {
     }
 
   private:
-    // The project's docked panels and its scene's tick; true when Scenes was pressed.
-    bool draw_docked(const window::EditMenu& menu, const window::WindowMenu& windows);
-    // The frame debugger: the shown frame's or live board's controls, or Scenes
-    // alone; true when Scenes was pressed. A view picked goes into `asked`.
-    bool draw_debugger_panel(const std::optional<window::BoardLink::Status>& status);
+    // The project's docked panels and its scene's tick.
+    void draw_docked(const window::EditMenu& menu, const window::WindowMenu& windows);
+    void draw_debugger_panel(const std::optional<window::BoardLink::Status>& status, bool focus);
     // The viewport: the shown frame, its wait, or what to open; true when the observer moved.
     bool draw_viewport_panel(const std::optional<window::BoardLink::Status>& status, Asked& asked);
     // The scene or source being opened, how long it has taken, and Cancel.
@@ -1385,8 +1383,7 @@ class Window {
     void save_project_as(const std::filesystem::path& picked);
     // Closes the open scene, if any.
     void close();
-    // Scenes pressed: a running recording is stopped first, and the window
-    // shows it draining until it has ended, then closes the project.
+    // Close Project waits for a live link to drain.
     void leave();
     // Starts a board listing when asked, off this thread; takes it when done.
     void list_boards();
@@ -1678,7 +1675,7 @@ Window::tick(std::optional<window::Picture>* picture) {
         about_.status = updater_->status();
         about_.follow = updater_->follow();
     }
-    window::FileMenu file{.project = project_.has_value()};
+    window::FileMenu file{.project = project_.has_value(), .can_close = (project_ || shown_) && !leaving_};
     window::WindowMenu windows{.console = console_.open, .packages = packages_.open};
     const bool follow_changed = window::draw_menu(about_, file, menu, windows);
     console_.open = windows.console;
@@ -1689,20 +1686,20 @@ Window::tick(std::optional<window::Picture>* picture) {
         act_on_update(*updater_, follow_changed);
     }
     window::Start start;
-    bool back = false;
     take_held();
     if (project_ || shown_) {
         // A save writes what this follows, and takes it back when the scene refuses it: seen once it is done.
         if (!scene_saving()) {
             follow_files();
         }
-        back = draw_docked(menu, windows);
+        draw_docked(menu, windows);
     } else {
         window::draw_start(library_, refusal_, reopen_.has_value(), start);
         if (demos_.job.running() && !demos_.job.cancelled() && !demos_.from_dialog) {
             window::draw_wait_notice(window::wait_notice("Opening the demo project", demos_.job.elapsed_s()));
         }
         window::draw_attach(attach_);
+        draw_debugger_panel(std::nullopt, windows.debugger);
         time_panels_.draw(nullptr, windows);
     }
     window::draw_demo_dialog(demos_);
@@ -1712,9 +1709,6 @@ Window::tick(std::optional<window::Picture>* picture) {
     draw_console();
     draw_packages();
     end_frame(gpu_, picture);
-    if (back) {
-        when_saved([this] { leave(); });
-    }
     follow_closing();
     if (leaving_ && (!shown_ || !shown_->link || !shown_->link->status().running)) {
         leaving_.reset();
@@ -1729,7 +1723,7 @@ Window::tick(std::optional<window::Picture>* picture) {
 void
 Window::follow(const window::FileMenu& file, const window::Start& start) {
     if (file.close_project) {
-        when_saved([this] { close_project(); });
+        when_saved([this] { leave(); });
     }
     if (start.packages) {
         packages_.open = true;
@@ -2167,7 +2161,7 @@ Window::pick_demo_folder(const std::filesystem::path& picked) {
     window::ask_folder(demos_, copy ? picked : project::free_folder(picked / from_utf8(project::DEMOS_NAME)));
 }
 
-bool
+void
 Window::draw_docked(const window::EditMenu& menu, const window::WindowMenu& windows) {
     const ImGuiID dock = ImGui::GetID("panels");
     if (viewport_node_ == 0) {
@@ -2182,7 +2176,7 @@ Window::draw_docked(const window::EditMenu& menu, const window::WindowMenu& wind
         shown_ && shown_->link ? std::optional(shown_->link->status()) : std::nullopt;
     source_ask_ = {};
     compare_ask_ = window::CompareAsk::None;
-    const bool back = draw_debugger_panel(status);
+    draw_debugger_panel(status, windows.debugger);
     source_progress_ = source_fetch_.progress(edited_scene(), ImGui::GetTime());
     if (shown_ && shown_->editor) {
         window::draw_scene_view(shown_->scene, *shown_->editor, *shown_->frames, gpu_, folders_.config,
@@ -2193,27 +2187,31 @@ Window::draw_docked(const window::EditMenu& menu, const window::WindowMenu& wind
     if (shown_) {
         apply_shown(*shown_, folders_, asked, moved, was_on, menu, &ok_);
     }
-    return back;
 }
 
-bool
-Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& status) {
-    bool back = false;
-    if (ImGui::Begin(window::DEBUGGER.title.data())) {
+void
+Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& status, bool focus) {
+    if (focus) {
+        time_panels_.debugger = true;
+        ImGui::SetNextWindowFocus();
+    }
+    if (!time_panels_.debugger) {
+        return;
+    }
+    if (ImGui::Begin(window::DEBUGGER.title.data(), &time_panels_.debugger)) {
         if (shown_) {
-            back = window::draw_debugger({.frames = *shown_->frames,
-                                          .observing = shown_->observer.on,
-                                          .stream = shown_->frames->stream_state(),
-                                          .link = status,
-                                          .saving = shown_->saver.state(),
-                                          .what = screen_what(*shown_, status)},
-                                         shown_->controls, shown_->timeline);
+            window::draw_debugger({.frames = *shown_->frames,
+                                   .observing = shown_->observer.on,
+                                   .stream = shown_->frames->stream_state(),
+                                   .link = status,
+                                   .saving = shown_->saver.state(),
+                                   .what = screen_what(*shown_, status)},
+                                  shown_->controls, shown_->timeline);
         } else {
-            back = ImGui::Button("Scenes");
+            window::hint("Open a scene, pack or recording to step through frames, or view a live board.");
         }
     }
     ImGui::End();
-    return back;
 }
 
 bool
@@ -3219,11 +3217,11 @@ Window::close_project() {
     outliner_ = {};
     autana_.close();
     demos_.opened.reset();
+    viewport_node_ = 0;
+    console_placed_ = false;
     if (project_) {
         log::info(std::format("closed the project {}", project_->work.docs.project.name));
         project_.reset();
-        viewport_node_ = 0;
-        console_placed_ = false;
         library_ = library(folders_);
     }
 }
@@ -3790,6 +3788,7 @@ Window::attach(const window::Reserved& reserved) {
     gpu_.set_title(std::format("{}: {} (live)", TITLE, board));
     // A live view has no open_s: its waits are timed from autana record.
     shown_.emplace(gpu_, std::move(frames), std::chrono::steady_clock::now());
+    time_panels_.debugger = true;
     shown_->link = std::move(link);
     shown_->board = board;
     const auto listed = std::ranges::find(attach_.list.boards, board, &Board::id);

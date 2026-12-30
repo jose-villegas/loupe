@@ -1,7 +1,7 @@
 # Timeline
 
-Every scene and pack opens with Timeline under the Viewport and Inspector, beside
-[Curves](Curves.md) and the [Frame debugger](Frame-Debugger.md).
+Every scene and pack opens with Timeline under the Viewport and Inspector,
+beside [Curves](Curves.md).
 **Window > Timeline** brings it back. Even without a path or tracks, the
 buttons and ruler play, step and scrub the scene. A pack has frames only;
 open its `.scene.toml` to see the rows.

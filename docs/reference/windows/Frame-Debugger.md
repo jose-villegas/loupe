@@ -1,27 +1,29 @@
 # Frame debugger
 
-Which frame the [Viewport](Viewport.md) shows. It docks under the
-Viewport and Inspector, a tab beside [Timeline](Timeline.md)
-and [Curves](Curves.md) for a scene or pack.
+Choose **Window > Frame debugger** to go to a frame by number. It opens
+under the [Viewport](Viewport.md) and Inspector. For scenes and packs it
+shares the frame and playback with [Timeline](Timeline.md).
+Recordings and live boards open it automatically.
 
-![The Frame debugger: Scenes, Play and the frame steps](../../shots/frame-debugger.png)
+![The Frame debugger: Play, frame steps and frame number](../../shots/frame-debugger.png)
 
 | Control | Does |
 |---|---|
-| Scenes | closes the project and goes back to the [Start panel](Start-Panel.md) |
 | Play, Pause | steps one frame per display refresh, stopping at the run's last frame, or stops |
 | Previous frame, Next frame | one frame back or on |
 | Record, Stop recording | a live board: writes its frames to a `.framerec` from the next key frame, or stops ([View a board](../../board/View-a-Board.md)) |
 | Freeze board, Unfreeze board | a live board: holds the board on its frame, or lets it run again |
 | Step board | a frozen board: one frame on |
-| frame | the timeline: drag or type to seek to a frame. It takes what the row leaves, so a narrow dock hides it |
+| frame | drag to seek, or Ctrl+click and type a frame number |
 
 ## Seeking
 
-A live board has no timeline: its newest frame shows.
+A live board shows its newest frame. **File > Close Project** ends the
+link and goes back to the [Start panel](Start-Panel.md).
 
-A frame sought is the frame stepping straight there drew: the timeline seeks
-through checkpoints the run keeps (`--checkpoint-mb`, [Command line](../Command-Line.md)).
-The timeline is greyed while the observer is on.
+Seeking in a scene replays from a saved checkpoint
+(`--checkpoint-mb`, [Command line](../Command-Line.md)).
+On a long seek, click **Cancel** in the Viewport to stop on the frame reached.
+The observer disables playback and seeking.
 
 See also: [Open a scene](../../editor/Open-a-Scene.md), [Boards](../Boards.md).

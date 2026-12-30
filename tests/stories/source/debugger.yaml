@@ -1,0 +1,47 @@
+# A scene and a pack open on Timeline. The debugger shares its frame and playback.
+- loupe.open: props.scene.toml --dt 100 --frames 200
+- loupe.visible: //Timeline/Play
+- loupe.absent: "//Frame debugger"
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Frame debugger"
+- loupe.visible: "//Frame debugger/##frame"
+- loupe.absent: "//Frame debugger/Scenes"
+- loupe.input: {ref: "//Frame debugger/##frame", value: "9"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 10}], timeout_s: 15}
+- loupe.click: "//Frame debugger/forward"
+  check: [{loupe.drawn: ~, eq: 11}]
+- loupe.click: "//Frame debugger/back"
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 10}], timeout_s: 15}
+- loupe.click: "//Frame debugger/play"
+- loupe.click: //Timeline
+- loupe.click: //Timeline/Pause
+  check: [{loupe.drawn: ~, gt: 10}]
+- loupe.keep: {STOP: drawn}
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Frame debugger"
+- loupe.visible: "//Frame debugger/##frame"
+  check: [{loupe.drawn: ~, eq: "${STOP}"}]
+- loupe.click: "//Frame debugger"
+- loupe.click: "//Frame debugger/#CLOSE"
+- loupe.wait: 2
+- loupe.absent: "//Frame debugger"
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Frame debugger"
+- loupe.visible: "//Frame debugger/##frame"
+  check: [{loupe.drawn: ~, eq: "${STOP}"}]
+- loupe.open: ${PACKS}/sponza.apak
+- loupe.visible: //Timeline/Play
+- loupe.absent: "//Frame debugger"
+- loupe.open: ../../recordings/board-foliage-near.framerec
+- loupe.visible: "//Frame debugger/##frame"
+- loupe.absent: "//Frame debugger/Scenes"
+- loupe.input: {ref: "//Frame debugger/##frame", value: "100"}
+  check: [{loupe.drawn: ~, eq: 101}]
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
+- loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 15}
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Frame debugger"
+- loupe.open: props.scene.toml
+- loupe.visible: //Timeline/Play
+- loupe.absent: "//Frame debugger"

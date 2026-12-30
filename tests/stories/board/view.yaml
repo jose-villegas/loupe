@@ -26,3 +26,4 @@
   loupe.keep: {READY_S: ready_s, AUTANA_S: autana_s, LINKED_S: linked_s, READING_S: reading_s, SHOWN_S: shown_s,
                FIRST_FRAME: view_to_frame_s}
   check: [{loupe.view_to_frame_s: ~, le: "${FIRST_FRAME_S}"}]
+- loupe.visible: "//Frame debugger/board/Record"
