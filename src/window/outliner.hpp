@@ -15,6 +15,7 @@ namespace loupe::window {
 struct ObjectTree {
     std::vector<std::vector<size_t>> children;
     std::vector<size_t> roots;
+    std::vector<bool> ambiguous; // a missing or repeated name cannot identify a row or an edit
 };
 
 ObjectTree object_tree(std::span<const editor::Object> objects);

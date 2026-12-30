@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <map>
+#include <string_view>
 
 #include "imgui_internal.h"
 #include "window/flow.hpp"
@@ -70,8 +72,9 @@ row(const std::string& name, std::span<const std::string> components, bool baked
         flags |= ImGuiTreeNodeFlags_SpanAvailWidth;
     }
     begin_tree_row(selected);
+    const char* id = name.empty() ? "##unnamed" : name.c_str();
     // manual: data, the object's name
-    const bool open = ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", front.glyph, shown.c_str());
+    const bool open = ImGui::TreeNodeEx(id, flags, "%s %s", front.glyph, shown.c_str());
     end_tree_row(selected);
     ImGui::PopStyleVar();
     if (edited || !ImGui::IsItemVisible()) {
@@ -122,7 +125,8 @@ struct Rows {
     bool
     keep(size_t index) {
         const auto& object = objects[index];
-        bool found = matches(menu.filter, object.path, object.components, object.baked);
+        bool found = (!menu.renaming.empty() && menu.renaming == object.path)
+                     || matches(menu.filter, object.path, object.components, object.baked);
         for (const size_t child : tree.children[index]) {
             found |= keep(child);
         }
@@ -141,6 +145,20 @@ struct Rows {
         object_menu(menu, path);
     }
 
+    bool
+    named(const editor::Object& object, ImGuiTreeNodeFlags flags) const {
+        const bool edited = menu.renaming == object.path;
+        const bool open =
+            row(object.path, object.components, object.baked, !edited && selected == object.path, edited, flags);
+        if (edited) {
+            ImGui::SameLine(0.0F, 0.0F);
+            draw_object_name(menu);
+        } else {
+            actions(object.path);
+        }
+        return open;
+    }
+
     void
     node(size_t index) const {
         if (!kept.empty() && !kept[index]) {
@@ -154,15 +172,14 @@ struct Rows {
         } else if (!kept.empty()) {
             ImGui::SetNextItemOpen(true);
         }
-        const bool edited = menu.renaming == object.path;
-        const bool open =
-            row(object.path, object.components, object.baked, !edited && selected == object.path, edited, flags);
-        if (edited) {
-            ImGui::SameLine(0.0F, 0.0F);
-            draw_object_name(menu);
-        } else {
-            actions(object.path);
+        if (tree.ambiguous[index]) {
+            ImGui::PushID(static_cast<int>(index));
+            row(object.path, object.components, object.baked, false, false,
+                flags | ImGuiTreeNodeFlags_NoTreePushOnOpen);
+            ImGui::PopID();
+            return;
         }
+        const bool open = named(object, flags);
         if (open) {
             for (const size_t child : children) {
                 node(child);
@@ -178,12 +195,22 @@ ObjectTree
 object_tree(std::span<const editor::Object> objects) {
     ObjectTree tree;
     tree.children.resize(objects.size());
+    tree.ambiguous.resize(objects.size());
+    std::map<std::string_view, size_t> names;
     for (size_t i = 0; i < objects.size(); i++) {
-        const auto parent = std::ranges::find(objects, objects[i].parent, &editor::Object::path);
-        if (parent == objects.end()) {
+        if (objects[i].path.empty()) {
+            tree.ambiguous[i] = true;
+        } else if (const auto [first, added] = names.emplace(objects[i].path, i); !added) {
+            tree.ambiguous[first->second] = true;
+            tree.ambiguous[i] = true;
+        }
+    }
+    for (size_t i = 0; i < objects.size(); i++) {
+        const auto parent = names.find(objects[i].parent);
+        if (parent == names.end() || tree.ambiguous[parent->second]) {
             tree.roots.push_back(i);
         } else {
-            tree.children[static_cast<size_t>(parent - objects.begin())].push_back(i);
+            tree.children[parent->second].push_back(i);
         }
     }
     return tree;

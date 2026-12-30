@@ -32,7 +32,7 @@ shows the same icons beside the component names.
 **Search** matches object names, component names and the words on the icons'
 tooltips, ignoring case. As in [Project](Project.md), separate alternatives
 with commas and start an exclusion with `-`. A matching child keeps its
-parents in view.
+parents in view. A row being renamed stays visible until the edit ends.
 
 | Control | Where | Does |
 |---|---|---|
@@ -53,6 +53,8 @@ scenes take no more meshes: add them to a project of your own. An object with
 
 An object's name is letters, digits and `_`, at most 31, not starting with a
 digit. One that another object has is refused, and the panel says why.
+In a hand-edited scene without meshes, rows with missing or repeated names
+stay visible. Give them unique names in the file before editing them here.
 
 Each of these is written to the scene's file at once, after any moves not saved
 yet, and the scene opens again. Undo takes it back, one change at a time; moves

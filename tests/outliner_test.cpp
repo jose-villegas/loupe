@@ -1,6 +1,7 @@
 // Read the text ImGui drew, and the extents of the two colours of ink in a narrow row.
 #include <algorithm>
 #include <cstdio>
+#include <set>
 #include <string>
 
 #include "IconsLucide.h"
@@ -156,10 +157,49 @@ search() {
                         && text.find("landscape") == std::string::npos,
                     std::string("only the animated model for ") + query);
     }
+    menu.renaming = "rock";
+    loupe::window::edit_name(menu.field, menu.renaming);
+    const auto editing = find("calf");
+    ok &= check(editing.find("landscape") != std::string::npos && menu.renaming == "rock",
+                "the name field and its parent survive a filter that excludes the object");
     ImGui::End();
     ImGui::EndFrame();
     ImGui::DestroyContext();
     return ok;
+}
+
+// A hand-edited scene without a mesh opens before the pack tool checks its names.
+bool
+unchecked_names() {
+    start(1.0F);
+    std::vector<loupe::editor::Object> objects(4);
+    objects[1].path = "same";
+    objects[2].path = "same";
+    objects[3].path = "eye";
+    objects[3].components = {"camera"};
+    const auto tree = loupe::window::object_tree(objects);
+    loupe::window::OutlinerMenu menu;
+    std::string selected;
+    std::set<ImGuiID> ids;
+    for (size_t i = 0; i <= objects.size(); i++) {
+        ImGui::SetNextWindowSize({WIDTH, HEIGHT});
+        ImGui::Begin("empty", nullptr, ImGuiWindowFlags_NoDecoration);
+        const auto start = ImGui::GetCursorScreenPos();
+        const float step = ImGui::GetTextLineHeightWithSpacing();
+        loupe::window::draw_objects(tree, objects, menu, selected, nullptr);
+        if (i > 0) {
+            ids.insert(ImGui::GetCurrentContext()->HoveredId);
+        }
+        ImGui::End();
+        ImGui::EndFrame();
+        if (i < objects.size()) {
+            ImGui::GetIO().AddMousePosEvent(start.x + WIDTH / 2, start.y + (static_cast<float>(i) + 0.5F) * step);
+            ImGui::NewFrame();
+        }
+    }
+    ImGui::DestroyContext();
+    return check(ids.size() == objects.size() && !ids.contains(0) && menu.renaming.empty() && !menu.field.active,
+                 "a nameless object, two names alike and a camera each draw a distinct row");
 }
 
 } // namespace
@@ -167,6 +207,7 @@ search() {
 int
 main() {
     bool ok = search();
+    ok &= unchecked_names();
     for (const float scale : {1.0F, 1.5F, 2.0F}) {
         ok &= rows(scale);
     }
