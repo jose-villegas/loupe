@@ -149,7 +149,7 @@ struct Engine {
 };
 
 bool
-sync(loupe::window::Editor& editor, Engine& engine, const std::string& detached = {}) {
+sync(loupe::window::Editor& editor, Engine& engine) {
     engine.flown.clear();
     engine.landed.clear();
     return loupe::window::sync_paths(
@@ -162,8 +162,7 @@ sync(loupe::window::Editor& editor, Engine& engine, const std::string& detached 
         [&engine](const std::string& name) {
             engine.landed.push_back(name);
             return !engine.fails;
-        },
-        detached);
+        });
 }
 
 bool
@@ -202,11 +201,6 @@ the_engine_flies_only_an_edited_path() {
     ok &= check(!sync(editor, engine) && engine.flown.size() == 1, "a failed fly says so");
     engine.fails = false;
     ok &= check(sync(editor, engine) && engine.flown.size() == 1, "and is tried again");
-    editor.path.drag.set(editor.work, CAMERA, walk());
-    ok &= check(sync(editor, engine, CAMERA) && engine.flown.empty() && engine.landed.empty(),
-                "the detached camera is left to the Viewport");
-    ok &= check(sync(editor, engine) && engine.landed.empty() && engine.flown.empty(),
-                "the Viewport already returned the camera to the pack's path");
     return ok;
 }
 
@@ -238,15 +232,6 @@ cameras_sync_apart() {
     ok &= check(sync(editor, engine) && engine.landed == std::vector<std::string>{STREET},
                 "a fly that failed may have taken the camera: back on the pack's path, it lands");
 
-    editor.work.docs.paths.at(CAMERA).keys = moved;
-    (void)sync(editor, engine);
-    (void)sync(editor, engine, CAMERA);
-    ok &=
-        check(sync(editor, engine) && engine.landed.empty() && engine.flown == std::vector<std::string>{CAMERA}
-                  && std::fabs(engine.last(5000).position.y
-                               - loupe::engine_frame(loupe::pose_on(loupe::editor::path_curve(moved), 5.0F)).position.y)
-                         <= CLOSE,
-              "returning to the camera restores even an unchanged edit");
     return ok;
 }
 

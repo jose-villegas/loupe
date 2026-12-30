@@ -345,7 +345,6 @@ struct Shown {
     window::Timeline timeline;
     window::Observer observer;
     window::ViewFlight camera;
-    std::string detached;
     // The scene's reference beside it; none when not comparing.
     std::optional<window::CompareView> compare;
     window::SceneView scene;
@@ -505,7 +504,7 @@ observe_scene(const Shown& shown, Observed& seen) {
         seen.eye = shown.observer.flight.fly.pose.position;
         seen.forward = quatf_rotate(shown.observer.flight.fly.pose.rotation, vec3f_forward());
         seen.fly_speed = static_cast<double>(shown.observer.flight.fly.speed);
-    } else if (!shown.detached.empty()) {
+    } else if (!shown.frames->following()) {
         seen.fly_speed = static_cast<double>(shown.camera.fly.speed);
     }
 }
@@ -724,7 +723,7 @@ draw_camera(Shown& shown, Asked& asked) {
     const auto label = std::format("{} {}", window::icon::CAMERA, caption);
     const float width = window::button_width(label.c_str());
     window::flow(width);
-    const bool following = shown.detached.empty();
+    const bool following = shown.frames->following();
     const auto tip = std::format("{} {}. Hold the right button to fly.", following ? "Following" : "Return to", name);
     asked.follow = tool_button("Camera", label.c_str(), following, tip.c_str(), width) && !following;
 }
@@ -829,7 +828,7 @@ viewport_flight(Shown& shown) {
         flight.camera.forward = quatf_rotate(pose.rotation, vec3f_forward());
         flight.camera.up = quatf_rotate(pose.rotation, vec3f_up());
         flight.camera.right = quatf_rotate(pose.rotation, vec3f_right());
-    } else if (shown.detached.empty()) {
+    } else if (shown.frames->following()) {
         transformf_t pose = transformf_identity();
         pose.position = flight.camera.eye;
         pose.rotation = quatf_looking(flight.camera.forward, flight.camera.up);
@@ -923,7 +922,7 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
             [&shown](const std::string& camera, Frames::PoseAt pose) {
                 return shown.frames->fly(camera, std::move(pose));
             },
-            [&shown](const std::string& camera) { return shown.frames->land(camera); }, shown.detached);
+            [&shown](const std::string& camera) { return shown.frames->land(camera); });
         if (editor.scratch != nullptr) {
             *ok &= window::sync_timelines(editor, *shown.frames, editor.scratch->path());
         }
@@ -942,10 +941,8 @@ apply_shown(Shown& shown, const Folders& folders, Asked asked, bool moved, bool 
     bool changed = apply(*shown.frames, shown.timeline, shown.observer, asked, ok);
     if (asked.follow) {
         *ok &= shown.frames->view_from(std::nullopt);
-        shown.detached.clear();
         shown.camera = {};
     } else if (!shown.observer.on && std::exchange(shown.camera.changed, false)) {
-        shown.detached = shown.frames->active_camera();
         *ok &= shown.frames->view_from(shown.camera.fly.pose);
     }
     if (shown.editor) {

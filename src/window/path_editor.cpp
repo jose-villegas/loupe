@@ -278,14 +278,10 @@ delete_key(Editor& editor, std::string* why) {
 }
 
 bool
-sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land, const std::string& detached) {
+sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land) {
     bool ok = true;
     for (const auto& entry : editor.work.docs.paths) {
-        if (entry.first == detached) {
-            editor.path.flown.erase(detached);
-        } else {
-            ok &= sync_path(editor, entry.first, fly, land);
-        }
+        ok &= sync_path(editor, entry.first, fly, land);
     }
     return ok;
 }

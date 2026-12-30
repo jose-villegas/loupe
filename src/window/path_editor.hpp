@@ -56,8 +56,8 @@ using FlyFn = std::function<bool(const std::string& camera, Frames::PoseAt pose)
 using LandFn = std::function<bool(const std::string& camera)>;
 // Flies every camera whose shown path is not the one the pack was built with
 // on that path, once per change, and lands each that is again; a path with a
-// fault stays as it last flew. Leave `detached` to the Viewport.
-bool sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land, const std::string& detached);
+// fault stays as it last flew.
+bool sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land);
 
 // Where play stands: the shown frame's time of play, and the dt between frames.
 struct Play {

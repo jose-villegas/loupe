@@ -63,6 +63,7 @@ struct Frames::State {
     // A stream (open_stream): every frame is drawn from its keyframe, so held
     // and the checkpoints stay empty, and an observer is redrawn as a seek.
     bool stream = false, live = false, observing = false;
+    std::optional<transformf_t> view_pose;
     // Directors held paused, by name, at their time: sought before every frame is drawn.
     std::map<std::string, uint32_t> held_at;
 
@@ -807,14 +808,19 @@ Frames::fly(const std::string& camera, PoseAt pose) {
 
 bool
 Frames::view_from(std::optional<transformf_t> pose) {
-    const std::string camera = active_camera();
-    if (!pose) {
-        return land(camera);
+    if (state_->stream || handle_is_none(engine().camera_active())) {
+        return false;
     }
-    return fly(camera, [camera, world = *pose](uint32_t) {
-        const transformf_t parent = engine().transform_world(engine().entity_parent(entity_named(camera)));
-        return transformf_relative(&parent, &world);
-    });
+    state_->view_pose = pose;
+    engine().scene_set_view_pose(pose ? &*pose : nullptr);
+    // Redraw at the current time. No scene object moved or needs replaying.
+    state_->step_engine(0);
+    return true;
+}
+
+bool
+Frames::following() const {
+    return !state_->view_pose;
 }
 
 bool
@@ -973,7 +979,7 @@ Frames::view_camera() const {
         return std::nullopt;
     }
     const lens_t* lens = engine().camera_lens(camera);
-    const transformf_t pose = engine().transform_world(camera);
+    const transformf_t pose = state_->view_pose.value_or(engine().transform_world(camera));
     // The shown frame is the picture turned back upright from the panel, so its axes are the camera's own: quarter 0.
     render_view_t view =
         engine().render_view_make(&pose, lens->half_fov_short_tan, lens->near_z,
