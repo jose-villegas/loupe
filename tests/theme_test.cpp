@@ -115,7 +115,7 @@ points() {
     check(draw(KEY_COLOUR), "normal curve point");
     io.AddMousePosEvent(150, 150);
     io.AddMouseButtonEvent(0, true);
-    check(draw(PICKED_KEY_COLOUR), "hovered curve point");
+    check(draw(ImGui::GetColorU32(ImGuiCol_NavCursor)), "hovered curve point");
     io.AddMouseButtonEvent(0, false);
     io.AddMousePosEvent(110, 110);
     check(draw(PICKED_KEY_COLOUR), "picked curve point");
@@ -126,6 +126,10 @@ palette() {
     const auto& ink = ImGui::GetStyle().Colors;
     const auto panel = ink[ImGuiCol_WindowBg];
     check(panel.x == panel.y && panel.y == panel.z, "neutral surround");
+    const auto picked = ImGui::ColorConvertU32ToFloat4(PICKED_KEY_COLOUR);
+    check(PICKED_KEY_COLOUR == ImGui::GetColorU32(ImGuiCol_Text)
+              && contrast(picked, ImGui::ColorConvertU32ToFloat4(KEY_COLOUR)) >= 1.25F,
+          "picked keys are near-white and lighter than gold keys");
     check(contrast(ImGui::ColorConvertU32ToFloat4(CONTROL_OUTLINE), panel) >= 3, "off controls stand out");
     const auto grab = ink[ImGuiCol_SliderGrabActive];
     check(contrast(grab, ink[ImGuiCol_FrameBgActive]) >= 3 && contrast(ink[ImGuiCol_Text], grab) >= 4.5F,
