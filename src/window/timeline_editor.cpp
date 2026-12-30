@@ -206,6 +206,13 @@ draw_block(ImRect row, float start, float end, const std::string& name, Timeline
 }
 
 void
+key_diamond(ImDrawList& draw, ImVec2 at, bool picked) {
+    const auto [x, y] = at;
+    draw.AddQuadFilled({x, y - DIAMOND_PX}, {x + DIAMOND_PX, y}, {x, y + DIAMOND_PX}, {x - DIAMOND_PX, y},
+                       picked ? PICKED_KEY_COLOUR : KEY_COLOUR);
+}
+
+void
 draw_clip_blocks(const Track& track, const TimeAxis& axis, ImRect row, TimelineDrawn* drawn) {
     for (size_t i = 0; i < track.blocks.size(); i++) {
         const float end_s = i + 1 < track.blocks.size() ? track.blocks[i + 1].t : axis.hi_s;
@@ -228,9 +235,7 @@ draw_keys(const Keys& keys, const TimeAxis& axis, ImRect row, std::optional<size
         if (drawn != nullptr) {
             drawn->key_x.push_back(x);
         }
-        const ImU32 colour = is_picked ? PICKED_KEY_COLOUR : KEY_COLOUR;
-        draw_list->AddQuadFilled({x, mid - DIAMOND_PX}, {x + DIAMOND_PX, mid}, {x, mid + DIAMOND_PX},
-                                 {x - DIAMOND_PX, mid}, colour);
+        key_diamond(*draw_list, {x, mid}, is_picked);
     }
 }
 
@@ -458,11 +463,15 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s, Curv
             draw_list->AddLine(at, screen(points[1].x, points[1].y), KEY_COLOUR, 1.0F);
         }
     }
-    draw_list->PopClipRect();
     drawn.playhead_x = playhead_x;
     if (curves.key() < track.keys.size()) {
-        drawn.key_x = screen(track.keys[curves.key()].t * MS_PER_S, min.y).x;
+        const auto& key = track.keys[curves.key()];
+        drawn.key_x = screen(key.t * MS_PER_S, min.y).x;
+        for (size_t c = 0; c < track.width; c++) {
+            key_diamond(*draw_list, screen(key.t * MS_PER_S, key.v[c]), true);
+        }
     }
+    draw_list->PopClipRect();
 }
 
 // The save's wait, else the last edit's to play, in the room left on the last item's line, so nothing moves.

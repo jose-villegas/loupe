@@ -1,0 +1,27 @@
+- loupe.open: ${OUT}/probes/loupe.project.toml
+- loupe.input: {ref: "//Project/Filter", value: "probes.toml"}
+- loupe.click: //Project/$$0/demo/sponza/sponza.probes.toml
+- loupe.wait: {until: [{loupe.probes: ~, match: "sponza.scene.toml .* .default. 512 4 read-only"}], timeout_s: 60}
+- loupe.click: "//Inspector/Open scene"
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.probes: ~, match: "4 baked$"}], timeout_s: 300}
+- loupe.screenshot: {out: probes.png, crop: Inspector}
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/wireframe
+- loupe.double_click: //Project/$$0/demo/sponza/sponza.probes.toml
+  check: [{loupe.debug_view: ~, eq: probes}]
+- loupe.screenshot: probes-view.png
+- loupe.click: "//Inspector/Hide probes"
+  check: [{loupe.debug_view: ~, eq: wireframe}]
+- loupe.input: {ref: "//Inspector/directions/##value", value: "1024"}
+  check: [{loupe.probes: ~, match: "older than.*open the scene again"}]
+- loupe.screenshot: {out: probes-edited.png, crop: Inspector}
+- loupe.key: ctrl+z
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.probes: ~, match: "baked$"}]
+- loupe.click: "//Inspector/Show probes"
+  check: [{loupe.debug_view: ~, eq: probes}]
+- loupe.double_click: //Project/$$0/demo/sponza/sponza.probes.toml
+  check: [{loupe.debug_view: ~, eq: wireframe}]
+- loupe.key: ctrl+y
+- loupe.key: ctrl+s
+- loupe.wait: {until: [{loupe.unsaved: ~, eq: false}], timeout_s: 60}
+  check: [{loupe.probes: ~, match: "older than.*open the scene again"}]

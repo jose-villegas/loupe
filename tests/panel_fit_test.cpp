@@ -242,8 +242,7 @@ write_bmp(const fs::path& file, const std::vector<uint8_t>& bgr, int width, int 
 // One frame with `panel` drawn in a window `width` wide; true when nothing it
 // drew reaches past the window's content. The frame is kept as OUT/<name>-<width>.bmp.
 bool
-fits(const char* name, float width, const fs::path& out, const std::function<void()>& panel,
-     ImGuiWindowFlags flags = 0) {
+fits(const char* name, float width, const fs::path& out, const std::function<void()>& panel) {
     ImGui::GetIO().DisplaySize = {width, HEIGHT};
     // Twice: the first frame decides whether the window shows a scrollbar,
     // which narrows its content; the second is drawn and checked at that width.
@@ -253,8 +252,7 @@ fits(const char* name, float width, const fs::path& out, const std::function<voi
         ImGui::NewFrame();
         ImGui::SetNextWindowPos({0.0F, 0.0F});
         ImGui::SetNextWindowSize({width, HEIGHT});
-        ImGui::Begin(name, nullptr,
-                     flags | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
+        ImGui::Begin(name, nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
         panel();
         const ImGuiWindow* window = ImGui::GetCurrentWindow();
         reach = window->DC.CursorMaxPos.x;
@@ -453,7 +451,7 @@ main(int argc, char** argv) {
     loupe::editor::SceneDoc doc;
     doc.objects.push_back({.path = "capybara_body",
                            .parent = "",
-                           .kind = "renderer",
+                           .components = {"skinned_renderer", "animator"},
                            .local = {},
                            .saved = {},
                            .baked = false,
@@ -493,9 +491,7 @@ main(int argc, char** argv) {
         asking = {};
         (void)fits("inspector", width, out, [&] { loupe::window::draw_inspector(editor); });
         loupe::window::OutlinerMenu outliner_menu;
-        (void)fits(
-            "outliner", width, out, [&] { loupe::window::draw_outliner(editor, outliner_menu); },
-            ImGuiWindowFlags_HorizontalScrollbar);
+        (void)fits("outliner", width, out, [&] { loupe::window::draw_outliner(editor, outliner_menu); });
         (void)fits("toolbox", width, out, [&] { loupe::window::draw_toolbox(editor); });
         (void)fits("views", width, out, [&] {
             int view = frames->view();

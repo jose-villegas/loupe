@@ -22,7 +22,7 @@
 #include "imgui.h"
 #include "scratch.hpp"
 #include "window/background_job.hpp"
-#include "window/outliner_menu.hpp"
+#include "window/outliner.hpp"
 #include "window/panels.hpp"
 #include "window/path_editor.hpp"
 #include "window/timeline_editor.hpp"
@@ -76,8 +76,7 @@ struct Editor {
     explicit Editor(editor::Work& project) : work(project) {}
 
     editor::Work& work; // the project's (ProjectView), which outlives the editor
-    std::vector<std::vector<size_t>> children;
-    std::vector<size_t> roots;
+    ObjectTree tree;
     std::string selected;
     std::string frame_object; // Outliner double-click, consumed by Scene
     Handle handle = Handle::Move;
@@ -95,6 +94,8 @@ struct Editor {
     bool check_due = false;                  // a save wrote the scene since the last bake check began
     BackgroundJob<editor::Rebuild> checking; // the bake check a save starts (bake.py list --missing)
     std::optional<editor::Rebuild> checked;
+    editor::ListEdit<editor::SetProbes> probe_edit;
+    int previous_view = 0;
     PathEdit path;         // the camera paths' editing
     TimelineEdit timeline; // the track-form timelines' editing
 };
@@ -132,11 +133,9 @@ void finish_saves(Editor& editor);
 // The save's wait; empty for none, or a brief one.
 WaitNotice save_notice(const Editor& editor);
 
-enum class Closing : uint8_t { Wait, KeepOpen, Leave };
+enum class Closing : uint8_t { Wait, Save, Leave, Cancel };
 
-// The dialog over a scene that closes once `editor`'s save is done: its wait
-// and Keep open; after a save that failed, why, and Close without saving. What
-// was pressed. With none it closes.
+// Asks about unsaved changes, shows a save's progress or says why it failed.
 Closing draw_saving(const Editor* editor);
 // Makes the saves no step holds one step, so the undo of their moves outlives
 // the scene's close. The moves' own steps go with it.
@@ -148,6 +147,7 @@ void draw_outliner(Editor& editor, OutlinerMenu& menu);
 // place shows why and is read-only; a baked renderer shows a locked badge.
 // Below it, the last save and which bakes it re-keys.
 void draw_inspector(Editor& editor);
+void draw_save_status(const Editor& editor);
 const char* tool_name(Handle handle);
 void draw_toolbox(Editor& editor);
 bool pick_click(const Editor& editor, const FrameRect& frame);

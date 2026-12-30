@@ -40,11 +40,13 @@ struct Observed {
     // The project's sources an import was asked of or came to: each one's name and how it stands (project::stage_name()).
     std::vector<std::string> imports;
     std::string import_read; // the import the Inspector shows and how its read stands (import_read_state())
+    std::string probes, debug_view;
     // Whether the open scene's pack is the ready-made one this Loupe ships; false for one built, or for no scene.
     bool ready_made = false;
     // The scenes this window has opened, and whether the open one's editor holds unsaved changes.
     int scene_opens = 0;
     bool unsaved = false;
+    bool quit = false;
     // Whether its save is under way or waits, what the last one came to, and what the Outliner says was not done.
     bool scene_saving = false;
     std::string save_status, outliner_why;
@@ -86,7 +88,7 @@ struct Observed {
     int scene_samples = 0, compare_samples = 0;
     double scene_eye_z = 0;
     std::string scene_selected;
-    std::string tool, debug_view, shot_status;
+    std::string tool, shot_status;
     bool local_axes = false, toolbox_over_picture = false;
     // The reference beside the scene: its name, empty with none; the scene objects it stands for; and the names
     // another version was placed by.

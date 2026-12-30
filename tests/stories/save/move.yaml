@@ -1,0 +1,3 @@
+- loupe.include: open.yaml
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+  check: [{loupe.unsaved: ~, eq: true}]

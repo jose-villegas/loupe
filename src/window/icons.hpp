@@ -4,8 +4,11 @@
 // codepoint or a Lucide name.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "IconsLucide.h"
@@ -58,6 +61,36 @@ constexpr const char CAMERA[] = ICON_LC_VIDEO;
 constexpr const char COMPARE[] = ICON_LC_COLUMNS_2;
 constexpr const char SHOT[] = ICON_LC_CAMERA;
 constexpr const char POSE[] = ICON_LC_CLIPBOARD_COPY;
+
+struct Component {
+    std::string_view key;
+    const char* glyph;
+    const char* name;
+    bool primary = false;
+};
+
+// The first primary component in this order goes before the object's name.
+constexpr std::array COMPONENTS = {
+    Component{.key = "camera", .glyph = ICON_LC_VIDEO, .name = "Camera", .primary = true},
+    Component{.key = "light", .glyph = ICON_LC_SUN, .name = "Light", .primary = true},
+    Component{.key = "mesh_renderer", .glyph = ICON_LC_BOX, .name = "Mesh", .primary = true},
+    Component{.key = "skinned_renderer", .glyph = ICON_LC_PAW_PRINT, .name = "Animated model", .primary = true},
+    Component{.key = "director", .glyph = ICON_LC_CLAPPERBOARD, .name = "Timeline or camera path"},
+    Component{.key = "animator", .glyph = ICON_LC_ACTIVITY, .name = "Animation"},
+    Component{.key = "position_constraint", .glyph = ICON_LC_LINK, .name = "Follows another object"},
+    Component{.key = "aim_constraint", .glyph = ICON_LC_TARGET, .name = "Turns towards another object"},
+    Component{.key = "hinge", .glyph = ICON_LC_ROTATE_CW, .name = "Hinge"},
+};
+constexpr Component GROUP{.key = "", .glyph = FOLDER, .name = "Group"};
+constexpr Component BAKED{.key = "", .glyph = ICON_LC_STAMP, .name = "Baked lighting: locked"};
+constexpr char SEARCH[] = ICON_LC_SEARCH " Search";
+
+// An unknown component borrows its name from the scene.
+inline Component
+component(const std::string& key) {
+    const auto found = std::ranges::find(COMPONENTS, key, &Component::key);
+    return found == COMPONENTS.end() ? Component{.key = key, .glyph = ICON_LC_COMPONENT, .name = key.c_str()} : *found;
+}
 
 // The Project panel's icon for a file of `kind`.
 constexpr const char*

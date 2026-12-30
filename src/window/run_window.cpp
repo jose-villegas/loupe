@@ -116,6 +116,7 @@ using window::tool_button;
 // none, and with a pack, what the editor opens over it.
 struct Built {
     std::optional<Frames::BuiltPack> pack;
+    window::ShotVersions versions;
     bool ready_made = false;
     Refusal refused;
     editor::SceneRead read;
@@ -135,10 +136,14 @@ build_scene(const packages::RendererTrust& trust, const std::filesystem::path& s
         const std::chrono::duration<double> took = std::chrono::steady_clock::now() - began;
         built.pack = Frames::BuiltPack{.pack = *sample, .seconds = took.count()};
         built.ready_made = true;
-        return built;
+    } else {
+        log::info(std::format("building the pack of {}", utf8(scene.filename())));
+        built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
     }
-    log::info(std::format("building the pack of {}", utf8(scene.filename())));
-    built.pack = Frames::build(trust, scene, checkout, &built.refused.why, stop, &built.refused.files, &progress);
+    if (built.pack) {
+        const bool baked = !built.ready_made && utf8(scene.filename()).ends_with(SCENE_SUFFIX);
+        built.versions = window::shot_versions(*built.pack, baked, checkout, stop);
+    }
     return built;
 }
 
@@ -265,6 +270,7 @@ observe_project(const std::optional<window::ProjectView>& project, const window:
         seen.project_file = utf8(project->work.docs.project.file);
         seen.project_selected = utf8(project->selected.filename());
         seen.import_read = window::import_read_state(*project);
+        seen.probes = project->probes.shown;
         for (const auto& [source, state] : project->imports.queue.states()) {
             seen.imports.push_back(std::format("{} {}", utf8(source.filename()), project::stage_name(state.stage)));
         }
@@ -469,6 +475,10 @@ TimePanels::draw_curves(Shown* shown, window::Editor* editor, bool focus) {
 void
 observe_scene(const Shown& shown, Observed& seen) {
     seen.ready_made = shown.ready_made;
+    const int view = shown.views.empty() ? -1 : shown.frames->view();
+    if (const auto picked = std::ranges::find(shown.views, view, &DebugView::id); picked != shown.views.end()) {
+        seen.debug_view = picked->name;
+    }
     observe_saved(*shown.frames, seen);
     if (shown.editor) {
         seen.scene_ready = shown.scene.open && shown.scene.flight.camera.width > 0;
@@ -494,10 +504,6 @@ observe_scene(const Shown& shown, Observed& seen) {
     seen.draw_ms = shown.frames->draw_ms();
     seen.frame_current = shown.frames->drawn() == shown.uploaded;
     seen.shot_status = shown.scene.shot.status;
-    if (const auto view = std::ranges::find(shown.views, shown.frames->view(), &DebugView::id);
-        view != shown.views.end()) {
-        seen.debug_view = view->name;
-    }
     seen.frame_visible = shown.frame_visible;
     seen.toolbox_over_picture = shown.toolbox_over_picture;
     if (const std::optional<ViewCamera> camera = shown.frames->view_camera()) {
@@ -1047,45 +1053,38 @@ draw_project_panel(window::ProjectView& view, window::Editor* editor, const wind
 // refuses one: what opened it, its objects as its file has them, and the one selected.
 struct EmptyScene {
     Options options;
-    std::vector<project::OutlineRow> objects;
+    std::vector<editor::Object> objects;
+    window::ObjectTree tree;
     std::string selected;
-};
 
-// The Outliner of `scene`: a row an object; a click selects, a right-click opens `menu`.
-void
-draw_empty_outliner(EmptyScene& scene, window::OutlinerMenu& menu) {
-    for (size_t i = 0; i < scene.objects.size(); i++) {
-        const project::OutlineRow& row = scene.objects[i];
-        ImGui::PushID(static_cast<int>(i));
-        if (menu.renaming == row.name) {
-            draw_object_name(menu);
-        } else {
-            if (window::selectable_row(row.name.c_str(), scene.selected == row.name,
-                                       ImGui::CalcTextSize(row.name.c_str()))) {
-                scene.selected = row.name;
-            }
-            object_menu(menu, row.name);
-            ImGui::SameLine();
-            window::hint(row.kind.c_str());
+    void
+    update(project::Outline outline) {
+        objects.clear();
+        for (auto& row : outline.objects) {
+            auto& object = objects.emplace_back();
+            object.path = std::move(row.name);
+            object.parent = std::move(row.parent);
+            object.components = std::move(row.components);
         }
-        ImGui::PopID();
+        tree = window::object_tree(objects);
     }
-    window::outliner_background(menu, scene.selected, false);
-}
+};
 
 // The Outliner: `source`'s objects, or `editor`'s, or `empty`'s, or why `shown` has none; empty with nothing
 // shown. Under them, why the last change asked of `menu` was not made.
 void
 draw_outliner_panel(const Shown* shown, window::Editor* editor, window::SourceView* source, EmptyScene* empty,
                     window::OutlinerMenu& menu) {
-    // A tree row cannot wrap: an object named wider than the panel scrolls sideways.
-    if (ImGui::Begin(window::OUTLINER.title.data(), nullptr, ImGuiWindowFlags_HorizontalScrollbar)) {
+    if (ImGui::Begin(window::OUTLINER.title.data())) {
+        if (source != nullptr || editor != nullptr || empty != nullptr) {
+            window::filter_box(menu.filter, window::icon::SEARCH);
+        }
         if (source != nullptr) {
-            window::draw_source_outliner(*source);
+            window::draw_source_outliner(*source, menu.filter);
         } else if (editor != nullptr) {
             window::draw_outliner(*editor, menu);
         } else if (empty != nullptr) {
-            draw_empty_outliner(*empty, menu);
+            window::draw_objects(empty->tree, empty->objects, menu, empty->selected, nullptr);
         } else if (shown != nullptr) {
             ImGui::TextWrapped("%s", shown->editor_why.c_str());
         }
@@ -1103,14 +1102,14 @@ draw_outliner_panel(const Shown* shown, window::Editor* editor, window::SourceVi
 // (its import read into `folder`), or `editor`'s or `source`'s object; a live
 // board has no project, so no `view`. The scene a Used by link asked to open, if any.
 std::optional<std::filesystem::path>
-draw_inspector_panel(window::ProjectView* view, window::Editor* editor, const window::SourceView* source,
+draw_inspector_panel(window::ProjectView* view, const window::InspectorScene& scene, const window::SourceView* source,
                      const std::filesystem::path& folder) {
     std::optional<std::filesystem::path> open;
     if (ImGui::Begin(window::INSPECTOR.title.data())) {
         if (view != nullptr && !view->selected.empty()) {
-            open = window::draw_asset_inspector(*view, folder);
-        } else if (editor != nullptr) {
-            window::draw_inspector(*editor);
+            open = window::draw_asset_inspector(*view, folder, scene);
+        } else if (scene.editor != nullptr) {
+            window::draw_inspector(*scene.editor);
         } else if (source != nullptr) {
             window::draw_source_inspector(*source);
         }
@@ -1249,7 +1248,7 @@ class Window {
         return quit_ || restart_;
     }
 
-    // The window was asked to close: it does once a save under way is done, or the person leaves without it.
+    // A window close asks about unsaved changes, like closing the project.
     void ask_quit();
 
     // About shows `copy`'s update, as a scripted window's story: read from
@@ -1281,17 +1280,14 @@ class Window {
     void draw_demo_choices(const project::DemosOpened& opened, const project::Project& project);
     // The Outliner, the Project panel and the Inspector, one selection across
     // them; `object_before` is the object selected before this tick's panels.
-    void draw_selection_panels(const std::string& object_before, const window::WindowMenu& windows);
+    void draw_selection_panels(const std::string& object_before, const window::WindowMenu& windows, Asked& asked);
     // The Project panel over `view`; `object_before` is the object selected as the tick began.
     void draw_assets(window::ProjectView& view, window::Editor* editor, const std::string& object_before);
-    // Whether what closes the open scene waits: for its save, or for the answer after one that failed.
-    bool close_waits() const;
-    // Does `then`, which closes the open scene, now or once its save is done
-    // (follow_closing()); Keep open drops it.
+    // Does `then` once the scene is saved or its changes discarded. Cancel drops the request.
     void when_saved(std::function<void()> then);
-    // While that waits: the save's wait, or why it failed, each with its ways on.
-    void draw_closing();
-    void follow_closing();
+    void open_file(const Options& asked);
+    window::Closing draw_closing() const;
+    void follow_closing(window::Closing pressed);
     // What the menus, the start panel, the panels and the dialogs asked, after the tick.
     void follow(const window::FileMenu& file, const window::Start& start);
     // The file picked on the start panel, the Project panel or a dialog, or dropped on the window,
@@ -1308,6 +1304,7 @@ class Window {
     void open_demos(const std::filesystem::path& folder, bool from_dialog, std::optional<Options> scene = {});
     // Takes the demo project's copy and refresh once they have landed, and opens it.
     void take_demos();
+    void show_demos(const window::DemoProject::Landed& landed);
     // Opens the dialog on a folder with no demos in it yet, beside the open demo project when there is one.
     void ask_demos();
     // What the start panel (`ask`) and the demo project's dialog asked for this tick.
@@ -1390,6 +1387,8 @@ class Window {
     // Shows the board View was pressed for, live. A person's reservation is
     // first taken off this thread, so the link runs inside it.
     void view_asked();
+    // Opens the window under all the others, over the whole viewport; end it with ImGui::End().
+    void begin_window();
     // Notes when the live board's stream last brought a frame.
     void count_frames();
     // Closes the open project and its scene, back to the start panel.
@@ -1487,7 +1486,6 @@ class Window {
     std::optional<update::Updater> updater_;
     bool restart_ = false, quit_ = false;
     std::function<void()> closing_; // what when_saved() put off; none when nothing waits
-    bool leave_unsaved_ = false;    // Close without saving, pressed this tick
     Library library_;
     window::Attach attach_;
     // The last board listing's time and View's last reservation's, in seconds.
@@ -1651,6 +1649,20 @@ Window::count_frames() {
 }
 
 void
+Window::begin_window() {
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->WorkPos);
+    ImGui::SetNextWindowSize(viewport->WorkSize);
+    // Docked panels stand on the empty dock's background.
+    const ImGuiCol background = project_ || shown_ ? ImGuiCol_DockingEmptyBg : ImGuiCol_WindowBg;
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(background));
+    ImGui::Begin(TITLE, nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_MenuBar
+                     | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImGui::PopStyleColor();
+}
+
+void
 Window::tick(std::optional<window::Picture>* picture) {
     ++ticks_;
     take_autana();
@@ -1663,12 +1675,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     take_reference();
     source_fetch_.take();
     take_renderer();
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->WorkPos);
-    ImGui::SetNextWindowSize(viewport->WorkSize);
-    ImGui::Begin(TITLE, nullptr,
-                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_MenuBar
-                     | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    begin_window();
     ImGuizmo::BeginFrame();
     window::EditMenu menu = edit_menu();
     if (updater_) {
@@ -1704,12 +1711,12 @@ Window::tick(std::optional<window::Picture>* picture) {
     }
     window::draw_demo_dialog(demos_);
     window::draw_new_project(new_project_);
-    draw_closing();
+    const window::Closing pressed = draw_closing();
     ImGui::End();
     draw_console();
     draw_packages();
     end_frame(gpu_, picture);
-    follow_closing();
+    follow_closing(pressed);
     list_boards();
     view_asked();
     count_frames();
@@ -1726,6 +1733,17 @@ Window::follow(const window::FileMenu& file, const window::Start& start) {
     }
     follow_demos(start.demos);
     follow_new_project(start.new_project || file.new_project);
+    if (project_ && !project_->menu.new_scene.empty()) {
+        when_saved([this, folder = std::exchange(project_->menu.new_scene, {})] {
+            if (const auto made = window::make_scene(project_->menu, folder)) {
+                window::rescan(*project_);
+                Options options;
+                options.scene = *made;
+                options.checkpoint_mb = checkpoint_mb_;
+                open_scene(options);
+            }
+        });
+    }
     follow_outliner();
     if (start.browse || file.open) {
         window::browse(gpu_.sdl_window(), window::Dialog::Scene);
@@ -1795,7 +1813,7 @@ Window::follow_demos(bool ask) {
         window::browse(gpu_.sdl_window(), window::Dialog::DemoFolder);
     }
     if (demos_.go) {
-        open_demos(window::asked_folder(demos_), true);
+        when_saved([this] { open_demos(window::asked_folder(demos_), true); });
     }
 }
 
@@ -1808,21 +1826,18 @@ Window::follow_new_project(bool ask) {
         window::browse(gpu_.sdl_window(), window::Dialog::ProjectFolder);
     }
     if (new_project_.go) {
-        make_project();
+        when_saved([this] { make_project(); });
     }
 }
 
 void
 Window::make_project() {
-    if (scene_unsaved()) { // it closes with its project
-        new_project_.why = scene_busy();
-        return;
-    }
     const std::filesystem::path folder = window::new_project_folder(new_project_);
     const std::optional<std::filesystem::path> file =
         project::create_project(folder, new_project_.name.data(), &new_project_.why);
     if (!file) {
         log::error(new_project_.why);
+        new_project_.ask = true;
         return;
     }
     new_project_.close = true;
@@ -1951,7 +1966,8 @@ window::OpenScene
 Window::held_scene() const {
     window::OpenScene held = {
         .file = open_scene_file(), .busy = packages_.refreshing ? REFRESHING : "", .edited = {}, .project = {}};
-    if (scene_unsaved()) {
+    held.refreshing = packages_.refreshing;
+    if (scene_unsaved() && !held.refreshing) {
         held.busy = scene_busy();
     }
     if (opening_) {
@@ -1970,6 +1986,9 @@ Window::held_scene() const {
         for (const auto& [director, timeline] : project_->work.docs.timelines) {
             held.edited.push_back(timeline.keys_toml);
         }
+        for (const auto& [name, probes] : project_->work.docs.probes) {
+            held.edited.push_back(probes.toml);
+        }
     }
     return held;
 }
@@ -1985,7 +2004,9 @@ Window::open_empty(const Options& options) {
     if (!outline || outline->draws) {
         return false;
     }
-    empty_ = EmptyScene{.options = options, .objects = std::move(outline->objects), .selected = {}};
+    empty_.emplace();
+    empty_->options = options;
+    empty_->update(std::move(*outline));
     time_panels_.open(options.scene, false);
     refusal_ = {};
     reopen_.reset();
@@ -2146,7 +2167,7 @@ Window::follow_empty() {
     } else if (outline->draws) {
         open_scene(options);
     } else {
-        empty_->objects = std::move(outline->objects);
+        empty_->update(std::move(*outline));
     }
 }
 
@@ -2179,7 +2200,7 @@ Window::draw_docked(const window::EditMenu& menu, const window::WindowMenu& wind
                                 {.demos = demo_sources_, .fetching = source_progress_});
     }
     const bool moved = draw_viewport_panel(status, asked);
-    draw_selection_panels(object_before, windows);
+    draw_selection_panels(object_before, windows, asked);
     if (shown_) {
         apply_shown(*shown_, folders_, asked, moved, was_on, menu, &ok_);
     }
@@ -2336,24 +2357,34 @@ Window::draw_assets(window::ProjectView& view, window::Editor* editor, const std
     // Picking an object in any panel takes the Inspector from the asset.
     const std::string object = selected_object();
     const bool picked = !object.empty() && object != object_before;
-    if (picked || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
+    if (picked || window::clear_selection_key()) {
         view.selected.clear();
     }
 }
 
 void
-Window::draw_selection_panels(const std::string& object_before, const window::WindowMenu& windows) {
+Window::draw_selection_panels(const std::string& object_before, const window::WindowMenu& windows, Asked& asked) {
     window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
     window::SourceView* source = source_ ? &*source_ : nullptr;
     draw_outliner_panel(shown_ ? &*shown_ : nullptr, editor, source, empty_ ? &*empty_ : nullptr, outliner_);
     time_panels_.draw(shown_ ? &*shown_ : nullptr, windows);
     window::ProjectView* view = project_ ? &*project_ : nullptr;
     if (view != nullptr) {
+        view->probes.shown.clear();
+        view->probes.editable = false;
         draw_assets(*view, editor, object_before);
     }
+    const window::InspectorScene current{.editor = editor,
+                                         .frames = shown_ ? shown_->frames.get() : nullptr,
+                                         .views = shown_ ? std::span<const DebugView>(shown_->views)
+                                                         : std::span<const DebugView>{},
+                                         .pick = asked.view};
     if (std::optional<std::filesystem::path> scene =
-            draw_inspector_panel(view, editor, source, scratch_.path() / IMPORT_READS)) {
+            draw_inspector_panel(view, current, source, scratch_.path() / IMPORT_READS)) {
         open_asset_ = std::move(scene);
+    }
+    if (editor != nullptr && (view == nullptr || !view->probes.editable)) {
+        editor->probe_edit.end(editor->work);
     }
 }
 
@@ -2380,6 +2411,7 @@ Observed
 Window::observe() const {
     Observed seen;
     seen.screen = screen();
+    seen.quit = quit();
     seen.scene_opens = scene_opens_;
     seen.unsaved = scene_unsaved();
     seen.scene_saving = scene_saving();
@@ -2541,41 +2573,46 @@ Window::ask_quit() {
     }
 }
 
-bool
-Window::close_waits() const {
-    return scene_saving() || closing_;
-}
-
 void
 Window::when_saved(std::function<void()> then) {
-    if (close_waits()) { // one that waits stays asked about, as after a save that failed
+    if (closing_) {
+        return;
+    }
+    if (scene_unsaved()) {
         closing_ = std::move(then);
     } else {
         then();
     }
 }
 
-void
-Window::draw_closing() {
-    const window::Editor* editor = closing_ && shown_ && shown_->editor ? &*shown_->editor : nullptr;
-    const window::Closing pressed = window::draw_saving(editor);
-    if (pressed == window::Closing::KeepOpen) {
-        closing_ = nullptr;
-        landed_ = false;
-    }
-    leave_unsaved_ = pressed == window::Closing::Leave;
+window::Closing
+Window::draw_closing() const {
+    return window::draw_saving(closing_ && shown_ && shown_->editor ? &*shown_->editor : nullptr);
 }
 
 void
-Window::follow_closing() {
-    const bool failed = shown_ && shown_->editor && !shown_->editor->save_failed.empty();
-    // A change of the Outliner's that waited for the same save is made first.
-    if (closing_ && !scene_saving() && !outliner_.held && (!failed || leave_unsaved_)) {
-        std::exchange(closing_, nullptr)();
-    }
+Window::follow_closing(window::Closing pressed) {
     if (leaving_ && (!shown_ || !shown_->link || !shown_->link->status().running)) {
         leaving_.reset();
         close_project();
+    }
+    if (!closing_) {
+        return;
+    }
+    if (pressed == window::Closing::Cancel) {
+        closing_ = nullptr;
+        landed_ = false;
+        return;
+    }
+    window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
+    if (pressed == window::Closing::Save && editor != nullptr) {
+        window::apply(*editor, {.save = true});
+        return;
+    }
+    const bool failed = editor != nullptr && !editor->save_failed.empty();
+    // A change of the Outliner's that waited for the same save is made first.
+    if (!outliner_.held && (pressed == window::Closing::Leave || (!scene_unsaved() && !failed))) {
+        std::exchange(closing_, nullptr)();
     }
 }
 
@@ -2642,7 +2679,7 @@ Window::say_unkept(const std::string& why) {
 
 void
 Window::follow_autana() {
-    if (close_waits()) { // the scene opens again over it once it is saved
+    if (scene_saving() || closing_) {
         return;
     }
     if (autana_.changed()) {
@@ -3013,19 +3050,18 @@ Window::refresh_package(const packages::Copy& copy) {
 void
 Window::move_package(const std::filesystem::path& folder,
                      std::function<bool(const std::filesystem::path&, const std::stop_token&, std::string*)> work) {
-    if (close_waits()) {
-        when_saved([this, folder, work = std::move(work)] { move_package(folder, work); });
+    if (const Options* source = shown_ && shown_->source ? &*shown_->source : nullptr;
+        source != nullptr && same_folder(tool_checkout(), folder)) {
+        when_saved([this, folder, options = *source, work = std::move(work)] {
+            reopen_ = Reopen{.options = options, .checkout = folder};
+            close();
+            move_package(folder, work);
+        });
         return;
     }
     packages_.confirm.clear();
     packages_.failed.clear();
     log::info(std::format("refreshing {}", utf8(folder)));
-    // The open scene's tools run from the checkout git is about to move: closed now, opened again after.
-    if (const Options* source = shown_ && shown_->source ? &*shown_->source : nullptr;
-        source != nullptr && same_folder(tool_checkout(), folder)) {
-        reopen_ = Reopen{.options = *source, .checkout = folder};
-        close();
-    }
     if (project_) {
         window::let_go(*project_, folder);
     }
@@ -3189,6 +3225,9 @@ Window::close() {
         if (project_) {
             project_->work.edits.drop_scene();
             project_->work.docs.scene = {};
+            project_->work.docs.probes.clear();
+            project_->probes.read.reset();
+            project_->probes.job.cancel();
             project_->work.docs.paths.clear();
             project_->work.docs.timelines.clear();
         }
@@ -3197,6 +3236,7 @@ Window::close() {
     // A name being edited, and why one was refused, were of what closed.
     outliner_.renaming.clear();
     outliner_.why.clear();
+    outliner_.filter.Clear();
     outliner_.held.reset();
 }
 
@@ -3273,10 +3313,6 @@ Window::ask_demos() {
 
 void
 Window::open_demos(const std::filesystem::path& folder, bool from_dialog, std::optional<Options> scene) {
-    if (close_waits()) {
-        when_saved([this, folder, from_dialog, scene = std::move(scene)] { open_demos(folder, from_dialog, scene); });
-        return;
-    }
     // Its watch holds the folder, which a refresh swaps; a new copy leaves the open project be until it is made.
     if (project::read_demos(folder)) {
         close_project();
@@ -3291,12 +3327,8 @@ Window::open_demos(const std::filesystem::path& folder, bool from_dialog, std::o
 
 void
 Window::take_demos() {
-    if (close_waits()) { // it closes the open project
-        return;
-    }
-    const bool cancelled = demos_.job.cancelled();
-    const std::optional<window::DemoProject::Landed> landed = demos_.job.take();
-    if (!landed || cancelled) {
+    const auto landed = demos_.take(static_cast<bool>(closing_));
+    if (!landed) {
         return;
     }
     if (!landed->why.empty()) {
@@ -3309,26 +3341,31 @@ Window::take_demos() {
         landed_ = false;
         return;
     }
+    when_saved([this, result = *landed] { show_demos(result); });
+}
+
+void
+Window::show_demos(const window::DemoProject::Landed& landed) {
     const std::optional<Options> scene = std::exchange(demos_.scene, std::nullopt);
     demos_.close = true;
-    const bool project_open = open_project(landed->folder / project::PROJECT_FILE);
+    const bool project_open = open_project(landed.folder / project::PROJECT_FILE);
     landed_ = project_open;
     if (!project_open) {
         // A refresh that could not put the old copy back says where it is.
-        if (!landed->opened.why.empty()) {
-            say_refusal({.why = landed->opened.why});
+        if (!landed.opened.why.empty()) {
+            say_refusal({.why = landed.opened.why});
         }
         return;
     }
-    demos_.opened = landed->opened;
-    log::info(std::format("the demo project's copy of autana {}: {}{}", landed->opened.commit,
-                          project::DEMO_REFRESH_NAMES.at(static_cast<size_t>(landed->opened.refresh)),
-                          landed->opened.why.empty() ? "" : " (" + landed->opened.why + ")"));
+    demos_.opened = landed.opened;
+    log::info(std::format("the demo project's copy of autana {}: {}{}", landed.opened.commit,
+                          project::DEMO_REFRESH_NAMES.at(static_cast<size_t>(landed.opened.refresh)),
+                          landed.opened.why.empty() ? "" : " (" + landed.opened.why + ")"));
     // A recent file can belong to a demo retired by this refresh. Leave
     // the refreshed project open at its scene choices in that case.
     std::error_code error;
     if (scene
-        && (landed->opened.refresh != project::DemoRefresh::Refreshed
+        && (landed.opened.refresh != project::DemoRefresh::Refreshed
             || std::filesystem::is_regular_file(scene->scene, error))) {
         open_scene(*scene);
     }
@@ -3368,11 +3405,12 @@ Window::save_project_as(const std::filesystem::path& picked) {
 
 void
 Window::open(const Options& asked) {
-    if (close_waits()) {
-        landed_.reset();
-        when_saved([this, asked] { open(asked); });
-        return;
-    }
+    landed_.reset();
+    when_saved([this, asked] { open_file(asked); });
+}
+
+void
+Window::open_file(const Options& asked) {
     // As the Project panel spells its files: one named as typed is known for the same.
     Options options = asked;
     options.scene = std::filesystem::absolute(asked.scene).lexically_normal();
@@ -3529,7 +3567,7 @@ Window::take_open() {
     std::string& camera = opening->options.render.camera;
     if (opening->rebuilding && !camera.empty() && built->read.scene) {
         const auto* object = built->read.scene->find(camera);
-        if (!object || object->kind.find("camera") == std::string::npos) {
+        if (!object || std::ranges::find(object->components, "camera") == object->components.end()) {
             camera.clear();
         }
     }
@@ -3540,6 +3578,7 @@ Window::take_open() {
     show_opened(opening->options, std::move(frames), refused, opening->asked_at, std::move(built->read));
     if (shown_) {
         shown_->ready_made = built->ready_made;
+        shown_->scene.shot.versions = std::move(built->versions);
     }
 }
 
@@ -3875,7 +3914,8 @@ run_scripted(float content_scale, Script& script, const std::filesystem::path& c
             outcome.sent = window.send_board(*ask.send);
         }
         if (!gpu->begin_frame()) {
-            break;
+            window.ask_quit();
+            continue;
         }
         window.tick(ask.picture ? &outcome.picture : nullptr);
         outcome.opened = window.take_landed();

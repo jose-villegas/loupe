@@ -115,10 +115,130 @@ points() {
     check(draw(KEY_COLOUR), "normal curve point");
     io.AddMousePosEvent(150, 150);
     io.AddMouseButtonEvent(0, true);
-    check(draw(PICKED_KEY_COLOUR), "hovered curve point");
+    check(draw(ImGui::GetColorU32(ImGuiCol_NavCursor)), "hovered curve point");
     io.AddMouseButtonEvent(0, false);
     io.AddMousePosEvent(110, 110);
     check(draw(PICKED_KEY_COLOUR), "picked curve point");
+}
+
+// The last opaque colour the frame drew at `at`, or HIDDEN.
+ImU32
+drawn_at(ImVec2 at) {
+    ImU32 colour = HIDDEN;
+    for (const auto* list : ImGui::GetDrawData()->CmdLists) {
+        for (const auto& cmd : list->CmdBuffer) {
+            if (!ImRect(cmd.ClipRect).Contains(at)) {
+                continue;
+            }
+            for (unsigned i = cmd.IdxOffset; i < cmd.IdxOffset + cmd.ElemCount; i += 3) {
+                const auto corner = [&](unsigned n) {
+                    return list->VtxBuffer[static_cast<int>(cmd.VtxOffset + list->IdxBuffer[static_cast<int>(i + n)])];
+                };
+                const ImDrawVert a = corner(0), b = corner(1), c = corner(2);
+                const bool opaque = (a.col & b.col & c.col & IM_COL32_A_MASK) == IM_COL32_A_MASK;
+                // An empty triangle would count as holding every point.
+                if (opaque && ImTriangleArea(a.pos, b.pos, c.pos) > 0
+                    && ImTriangleContainsPoint(a.pos, b.pos, c.pos, at)) {
+                    colour = a.col;
+                }
+            }
+        }
+    }
+    return colour;
+}
+
+// Three docked panels, the left one scrolling both ways, and two tabbed in a floating window.
+void
+draw_panels() {
+    auto& io = ImGui::GetIO();
+    ImGui::NewFrame();
+    ImGui::SetNextWindowPos({});
+    ImGui::SetNextWindowSize(io.DisplaySize);
+    ImGui::Begin("Host", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    const auto dock = ImGui::GetID("panels");
+    if (ImGui::DockBuilderGetNode(dock) == nullptr) {
+        ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
+        ImGui::DockBuilderSetNodeSize(dock, ImGui::GetContentRegionAvail());
+        ImGuiID right = 0, left = 0;
+        ImGui::DockBuilderSplitNode(dock, ImGuiDir_Left, 0.5F, &left, &right);
+        const auto below = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, 0.5F, nullptr, &right);
+        ImGui::DockBuilderDockWindow("Left", left);
+        ImGui::DockBuilderDockWindow("Right", right);
+        ImGui::DockBuilderDockWindow("Below", below);
+        const auto floating = ImGui::DockBuilderAddNode();
+        ImGui::DockBuilderSetNodePos(floating, {io.DisplaySize.x * 0.6F, io.DisplaySize.y * 0.1F});
+        ImGui::DockBuilderSetNodeSize(floating, {io.DisplaySize.x * 0.3F, io.DisplaySize.y * 0.3F});
+        ImGui::DockBuilderDockWindow("Floating", floating);
+        ImGui::DockBuilderDockWindow("Tab", floating);
+        ImGui::DockBuilderFinish(dock);
+        ImGui::DockBuilderFinish(floating);
+    }
+    ImGui::DockSpace(dock);
+    ImGui::End();
+    for (const char* name : {"Left", "Right", "Below", "Tab", "Floating"}) {
+        if (ImGui::Begin(name, nullptr, ImGuiWindowFlags_HorizontalScrollbar) && name[0] == 'L') {
+            ImGui::Dummy({io.DisplaySize.x * 2, io.DisplaySize.y * 2});
+        }
+        ImGui::End();
+    }
+    panel_frames();
+    ImGui::Render();
+}
+
+ImRect
+body(const char* name) {
+    const auto* panel = ImGui::FindWindowByName(name);
+    return {panel->InnerRect.Min, panel->Rect().Max};
+}
+
+void
+cards(float scale) {
+    auto& io = ImGui::GetIO();
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.IniFilename = nullptr;
+    io.DisplaySize = {600 * scale, 600 * scale};
+    io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+    const auto frames = [] {
+        for (int i = 0; i < 10; ++i) {
+            draw_panels();
+        }
+    };
+    frames();
+    const auto bar = ImGui::GetColorU32(ImGuiCol_TitleBg);
+    const auto fill = ImGui::GetColorU32(ImGuiCol_WindowBg);
+    const float in = 0.5F;
+    const auto* scrolling = ImGui::FindWindowByName("Left");
+    check(scrolling->ScrollbarX && scrolling->ScrollbarY, "the left panel scrolls both ways");
+    for (const char* name : {"Left", "Right", "Below"}) {
+        ImRect box = body(name);
+        const auto middle = box.GetCenter();
+        box.Expand(-in);
+        for (const ImVec2 corner : {box.GetTL(), box.GetTR(), box.GetBL(), box.GetBR()}) {
+            check(drawn_at(corner) == bar, std::format("{}: background at a corner, scale {}", name, scale));
+        }
+        for (const ImVec2 edge : {ImVec2{box.Min.x, middle.y}, {box.Max.x, middle.y}, {middle.x, box.Max.y}}) {
+            check(drawn_at(edge) == bar, std::format("{}: background along an edge, scale {}", name, scale));
+        }
+        check(drawn_at(middle) == fill, std::format("{}: the panel's fill, scale {}", name, scale));
+    }
+    const ImRect floating = body("Floating");
+    check(drawn_at({floating.Min.x + 1.5F * scale, floating.Min.y + in}) == bar, "floating: rounded under its tabs");
+    const auto* host = ImGui::FindWindowByName("Floating")->DockNode->HostWindow;
+    check(drawn_at({host->Pos.x + in, host->Pos.y + host->Size.y * 0.7F}) == ImGui::GetColorU32(ImGuiCol_Border),
+          "floating: keeps its border");
+    check(drawn_at({floating.Max.x - in, floating.Max.y - in}) != bar, "floating: nothing outside its rounded corner");
+
+    const ImVec2 divider{(body("Left").Max.x + body("Right").Min.x) * 0.5F, io.DisplaySize.y * 0.75F};
+    check(drawn_at(divider) == bar, std::format("divider hidden at rest, scale {}", scale));
+    io.AddMousePosEvent(divider.x, divider.y);
+    frames();
+    check(drawn_at(divider) == ImGui::GetColorU32(ImGuiCol_SeparatorHovered), "divider lit under the mouse");
+    io.AddMouseButtonEvent(0, true);
+    frames();
+    check(drawn_at(divider) == ImGui::GetColorU32(ImGuiCol_SeparatorActive), "divider lit while dragged");
+    io.AddMouseButtonEvent(0, false);
+    frames();
 }
 
 void
@@ -126,6 +246,10 @@ palette() {
     const auto& ink = ImGui::GetStyle().Colors;
     const auto panel = ink[ImGuiCol_WindowBg];
     check(panel.x == panel.y && panel.y == panel.z, "neutral surround");
+    const auto picked = ImGui::ColorConvertU32ToFloat4(PICKED_KEY_COLOUR);
+    check(PICKED_KEY_COLOUR == ImGui::GetColorU32(ImGuiCol_Text)
+              && contrast(picked, ImGui::ColorConvertU32ToFloat4(KEY_COLOUR)) >= 1.25F,
+          "picked keys are near-white and lighter than gold keys");
     check(contrast(ImGui::ColorConvertU32ToFloat4(CONTROL_OUTLINE), panel) >= 3, "off controls stand out");
     const auto grab = ink[ImGuiCol_SliderGrabActive];
     check(contrast(grab, ink[ImGuiCol_FrameBgActive]) >= 3 && contrast(ink[ImGuiCol_Text], grab) >= 4.5F,
@@ -194,6 +318,7 @@ main() {
             palette();
             points();
         }
+        cards(scale);
         ImPlot::DestroyContext();
         ImGui::DestroyContext();
     }

@@ -1,6 +1,7 @@
 // Loupe's dark theme. The frame around the render stays neutral.
 #include "window/theme.hpp"
 
+#include <cmath>
 #include <format>
 
 #include "imgui_internal.h"
@@ -106,7 +107,8 @@ const ImVec4 WARNING_COLOUR = rgba(IM_COL32(255, 214, 143, 255));
 const ImVec4 VALID_COLOUR = rgba(SCENE);
 const ImU32 HIDDEN = IM_COL32(0, 0, 0, 0);
 const ImU32 KEY_COLOUR = IM_COL32(246, 206, 132, 255);
-const ImU32 PICKED_KEY_COLOUR = ACCENT;
+const ImU32 PICKED_KEY_COLOUR = TEXT;
+const ImU32 MARKER_RIM = PANEL;
 const ImU32 NOW_COLOUR = IM_COL32(255, 177, 138, 255);
 const ImU32 CURVE_COLOUR = ANIMATION;
 const ImU32 BLOCK_COLOUR = IM_COL32(66, 56, 91, 255);
@@ -151,6 +153,8 @@ apply_theme(float scale) {
     style.FramePadding.x = style.FrameRounding;
     style.PopupRounding = 10;
     style.ScrollbarRounding = 12;
+    // Clear of the outline of a panel's card.
+    style.ScrollbarPadding = 3;
     style.GrabRounding = style.TabRounding = 8;
     style.TabBarBorderSize = 0;
     style.TabBarOverlineSize = STROKE;
@@ -260,21 +264,62 @@ selectable_row(const char* label, bool selected, ImVec2 size) {
     return clicked;
 }
 
-// Docking squares the windows. Outline their inner rectangles without taking space from the contents.
+// Docking draws a panel square. Paint the background over what lies outside its rounded card, then the outline.
+static void
+card(const ImGuiWindow& panel) {
+    const auto& style = ImGui::GetStyle();
+    const auto& host = *panel.DockNode->HostWindow;
+    const bool floating = host.RootWindow == &host;
+    auto inside = host.Rect();
+    inside.Expand(-host.WindowBorderSize);
+    ImRect box(panel.InnerRect.Min, panel.Rect().Max);
+    box.ClipWith(inside);
+    const float gap = std::round(style.FontScaleDpi);
+    const float rounding = style.ChildRounding;
+    auto edge = box;
+    edge.Expand(-gap);
+    const ImVec2 middle = ImFloor(box.GetCenter());
+    const ImRect quarters[] = {{box.Min, middle},
+                               {{middle.x, box.Min.y}, {box.Max.x, middle.y}},
+                               {{box.Min.x, middle.y}, {middle.x, box.Max.y}},
+                               {middle, box.Max}};
+    auto* draw = panel.DrawList;
+    for (const auto& quarter : quarters) {
+        // Past a floating window's own corner lies whatever is behind it: leave that alone.
+        const bool own = floating && ImGui::CalcRoundingFlagsForRectInRect(quarter, inside, 0) != ImDrawFlags_RoundNone;
+        draw->PushClipRect(quarter.Min, quarter.Max);
+        draw->AddRect(edge.Min, edge.Max, BAR, rounding, own ? gap : rounding, ImDrawFlags_StrokeOutside);
+        draw->PopClipRect();
+    }
+    draw->PushClipRectFullScreen();
+    draw->AddRect(edge.Min, edge.Max, EDGE, rounding, style.FontScaleDpi);
+    draw->PopClipRect();
+}
+
+// ImGui draws the resting dividers in the border's colour. Give them the background's.
+static void
+hide_dividers(ImDrawList& draw) {
+    const auto border = ImGui::GetColorU32(ImGuiCol_Border);
+    for (auto& vertex : draw.VtxBuffer) {
+        if (vertex.col == border) {
+            vertex.col = BAR;
+        }
+    }
+}
+
 void
 panel_frames() {
     const auto& ctx = *ImGui::GetCurrentContext();
     const auto& style = ImGui::GetStyle();
     for (auto* panel : ctx.Windows) {
-        if (!panel->Active || panel->Hidden || !panel->DockIsActive || !panel->DockTabIsVisible) {
+        if (!panel->Active || panel->Hidden) {
             continue;
         }
-        auto* draw = panel->DrawList;
-        draw->PushClipRectFullScreen();
-        const auto box = panel->InnerRect;
-        draw->AddRect({box.Min.x + 1, box.Min.y + 1}, {box.Max.x - 1, box.Max.y - 1}, EDGE, style.ChildRounding,
-                      style.FontScaleDpi);
-        draw->PopClipRect();
+        if (panel->DockNodeAsHost != nullptr && panel->DockNodeAsHost->IsDockSpace()) {
+            hide_dividers(*panel->DrawList);
+        } else if (panel->DockIsActive && panel->DockTabIsVisible) {
+            card(*panel);
+        }
     }
     if (ctx.ActiveId && ctx.ActiveId == ctx.InputTextState.ID && ctx.NavWindow && ctx.NavId == ctx.ActiveId) {
         auto* panel = ctx.NavWindow;
@@ -295,11 +340,15 @@ curve_marks(ImGuiID graph) {
             continue;
         }
         for (auto& vertex : child->DrawList->VtxBuffer) {
-            const auto ink = vertex.col & ~IM_COL32_A_MASK;
-            if (ink == POINT || ink == HOVERED_POINT || ink == SELECTION_BOX || ink == PICKED_POINT_OR_CURVE) {
-                const auto mark = ink == POINT ? KEY_COLOUR : PICKED_KEY_COLOUR;
-                vertex.col = (vertex.col & IM_COL32_A_MASK) | (mark & ~IM_COL32_A_MASK);
+            ImU32 mark = ACCENT;
+            switch (vertex.col & ~IM_COL32_A_MASK) {
+                case POINT: mark = KEY_COLOUR; break;
+                case PICKED_POINT_OR_CURVE: mark = PICKED_KEY_COLOUR; break;
+                case HOVERED_POINT:
+                case SELECTION_BOX: break;
+                default: continue;
             }
+            vertex.col = (vertex.col & IM_COL32_A_MASK) | (mark & ~IM_COL32_A_MASK);
         }
     }
 }

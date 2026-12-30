@@ -30,6 +30,8 @@
 - name: Key 3's eye moved across the atrium
   loupe.input: {ref: "//Inspector/eye/$$0", value: "500"}
 - loupe.screenshot: key-moved.png
+- loupe.key: ctrl+z
+  check: [{loupe.unsaved: ~, eq: false}]
 
 - name: The scene once more, through its first camera
   loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --camera camera --dt 100

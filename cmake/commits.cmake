@@ -13,6 +13,18 @@ foreach(name IN ITEMS SOURCE_DIR AUTANA_DIR)
         endif()
     endif()
 endforeach()
+set(dirty nullptr)
+if(NOT AUTANA_DIR_commit STREQUAL "unknown")
+    execute_process(COMMAND "${GIT}" -C "${AUTANA_DIR}" status --porcelain --ignore-submodules=none
+                    OUTPUT_VARIABLE changes RESULT_VARIABLE status ERROR_QUIET)
+    if(status EQUAL 0)
+        if(changes STREQUAL "")
+            set(dirty false)
+        else()
+            set(dirty true)
+        endif()
+    endif()
+endif()
 foreach(part IN ITEMS date:%cs subject:%s)
     string(REPLACE ":" ";" part "${part}")
     list(GET part 0 name)
@@ -27,6 +39,7 @@ endforeach()
 # A raw string, as a subject can hold quotes and backslashes.
 file(CONFIGURE OUTPUT "${OUT}" CONTENT "#define LOUPE_COMMIT \"@SOURCE_DIR_commit@\"
 #define LOUPE_AUTANA_COMMIT \"@AUTANA_DIR_commit@\"
+#define LOUPE_AUTANA_DIRTY @dirty@
 #define LOUPE_AUTANA_DATE \"@date@\"
 #define LOUPE_AUTANA_SUBJECT R\"subject(@subject@)subject\"
 " @ONLY)

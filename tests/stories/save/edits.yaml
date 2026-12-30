@@ -14,6 +14,8 @@
   check: [{loupe.unsaved: ~, eq: true}, {loupe.save_status: ~, eq: "Saved timeline.scene.toml"}]
 - name: The next save writes it, a move undone meanwhile
   loupe.key: ctrl+s
+# It starts, taking the values, once the bake check of the one before has stopped.
+- loupe.wait: {until: [{loupe.save_status: ~, eq: ""}], timeout_s: 10}
 - loupe.input: {ref: "//Inspector/position/$$0", value: "4"}
 - loupe.key: ctrl+z
   check: [{loupe.scene_saving: ~, eq: true}]

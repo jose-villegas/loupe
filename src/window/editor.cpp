@@ -152,53 +152,6 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
     }
 }
 
-// The last item as the row of `object`: its clicks, its menu and, after it, its kind.
-void
-outliner_row(Editor& editor, OutlinerMenu& menu, const editor::Object& object) {
-    if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
-        editor.selected = object.path;
-        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-            editor.frame_object = object.path;
-        }
-    }
-    object_menu(menu, object.path);
-    const std::string kind = object.kind + (object.baked ? ", baked" : "");
-    flow(text_width(kind.c_str()));
-    hint(kind.c_str());
-}
-
-void
-outliner_node(Editor& editor, OutlinerMenu& menu, size_t index) {
-    const editor::Object& object = editor.work.docs.scene.objects[index];
-    const std::vector<size_t>& children = editor.children[index];
-    ImGuiTreeNodeFlags flags =
-        ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
-    if (children.empty()) {
-        flags |= ImGuiTreeNodeFlags_Leaf;
-    }
-    const bool edited = menu.renaming == object.path;
-    const bool selected = !edited && editor.selected == object.path;
-    if (edited) {
-        flags &= ~ImGuiTreeNodeFlags_SpanAvailWidth; // the field has the rest of the row
-    }
-    begin_tree_row(selected);
-    // manual: data, the scene's objects
-    const bool open = ImGui::TreeNodeEx(object.path.c_str(), flags, "%s", edited ? "" : object.path.c_str());
-    end_tree_row(selected);
-    if (edited) {
-        ImGui::SameLine(0.0F, 0.0F);
-        draw_object_name(menu);
-    } else {
-        outliner_row(editor, menu, object);
-    }
-    if (open) {
-        for (const size_t child : children) {
-            outliner_node(editor, menu, child);
-        }
-        ImGui::TreePop();
-    }
-}
-
 // The bake check's result, once it is in.
 void
 collect_check(Editor& editor) {
@@ -257,15 +210,9 @@ editor_over(editor::Work& work, editor::SceneDoc doc) {
     Editor editor(work);
     editor.work.docs.scene = std::move(doc);
     const std::vector<editor::Object>& objects = editor.work.docs.scene.objects;
-    editor.children.resize(objects.size());
-    for (size_t i = 0; i < objects.size(); i++) {
-        const auto parent = std::ranges::find(objects, objects[i].parent, &editor::Object::path);
-        if (parent == objects.end()) {
-            editor.roots.push_back(i);
-        } else {
-            editor.children[static_cast<size_t>(parent - objects.begin())].push_back(i);
-        }
-        editor.sent[objects[i].path] = objects[i].local;
+    editor.tree = object_tree(objects);
+    for (const auto& object : objects) {
+        editor.sent[object.path] = object.local;
     }
     return editor;
 }
@@ -313,11 +260,15 @@ EditAsk
 edit_keys(Editor& editor) {
     EditAsk ask;
     ask.save = ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S);
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::GetIO().WantTextInput && !dragging(editor)) {
+    if (ImGui::IsPopupOpen(SAVING.title.data())) {
+        return ask;
+    }
+    if (clear_selection_key() && !dragging(editor)) {
         editor.selected.clear();
         editor.path.key.reset();
     }
-    if (!ImGui::IsMouseDown(ImGuiMouseButton_Right) && !ImGui::GetIO().WantTextInput && !dragging(editor)) {
+    if (ImGui::GetTopMostPopupModal() == nullptr && !ImGui::IsMouseDown(ImGuiMouseButton_Right)
+        && !ImGui::GetIO().WantTextInput && !dragging(editor)) {
         for (const Tool& tool : TOOLS) {
             if (ImGui::IsKeyPressed(tool.key, false)) {
                 editor.handle = tool.handle;
@@ -337,9 +288,9 @@ undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo) {
     return undone || redone;
 }
 
-// Saves each camera path and timeline changed, its logs in `folder`: what was not saved and why, empty for nothing.
+// Saves the scene's other files, returning what failed and why.
 static std::string
-save_keys(editor::Docs& docs, const std::filesystem::path& folder) {
+save_sidecars(editor::Docs& docs, const std::filesystem::path& folder) {
     std::string left;
     std::string why;
     if (!editor::save_each(docs.paths, editor::save_path, folder, &why)) {
@@ -348,6 +299,9 @@ save_keys(editor::Docs& docs, const std::filesystem::path& folder) {
     if (!editor::save_each(docs.timelines, editor::save_timeline, folder, &why)) {
         left += (left.empty() ? "" : "; ") + ("a timeline not saved: " + why);
     }
+    if (!editor::save_each(docs.probes, editor::save_probes, folder, &why, &editor::ProbeSettings::toml)) {
+        left += (left.empty() ? "" : "; ") + ("probe settings not saved: " + why);
+    }
     return left;
 }
 
@@ -355,9 +309,9 @@ save_keys(editor::Docs& docs, const std::filesystem::path& folder) {
 static Saved
 write_docs(editor::Docs docs, bool as_step, const std::filesystem::path& folder) {
     Saved done{.docs = std::move(docs), .before = {}, .after = {}, .as_step = as_step, .failed = {}};
-    // Before the scene when that is a step: one over keys that cannot be saved would hide the steps that made them.
+    // A scene step over files that cannot be saved would hide their edits.
     if (as_step) {
-        done.failed = save_keys(done.docs, folder);
+        done.failed = save_sidecars(done.docs, folder);
         if (!done.failed.empty()) {
             return done;
         }
@@ -371,7 +325,7 @@ write_docs(editor::Docs docs, bool as_step, const std::filesystem::path& folder)
         return done;
     }
     done.after = read_text(toml);
-    done.failed = save_keys(done.docs, folder);
+    done.failed = save_sidecars(done.docs, folder);
     return done;
 }
 
@@ -401,6 +355,7 @@ take_saved(editor::Docs& docs, const editor::Docs& wrote) {
     };
     take(docs.paths, wrote.paths);
     take(docs.timelines, wrote.timelines);
+    take(docs.probes, wrote.probes);
 }
 
 // Takes a save's outcome: the documents' saved values, the undo history's step, and what the Inspector says.
@@ -457,6 +412,7 @@ saving(const Editor& editor) {
 
 void
 step_save(Editor& editor) {
+    collect_check(editor);
     if (const std::optional<Saved> done = editor.saving.take()) {
         land_save(editor, *done);
     }
@@ -493,37 +449,49 @@ finish_saves(Editor& editor) {
     }
 }
 
+static Closing
+ask_save(const Editor& editor) {
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * SAVING_WIDTH);
+    if (!editor.save_failed.empty()) {
+        ImGui::TextUnformatted(editor.status.c_str());
+    }
+    ImGui::Text("Save changes to %s?", utf8(editor.work.docs.scene.toml.filename()).c_str());
+    ImGui::PopTextWrapPos();
+    const bool save = ImGui::Button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    ImGui::SameLine();
+    const bool leave = ImGui::Button("Don't save");
+    ImGui::SameLine();
+    if (save) {
+        return Closing::Save;
+    }
+    return leave ? Closing::Leave : Closing::Wait;
+}
+
 Closing
 draw_saving(const Editor* editor) {
     const char* const title = SAVING.title.data();
-    const bool failed = editor != nullptr && !editor->save_failed.empty();
-    // A brief save shows none; one shown stays until the scene closes or is kept.
-    if (failed || (editor != nullptr && !save_notice(*editor).text.empty())) {
+    const bool asking = editor != nullptr && !saving(*editor) && (unsaved(*editor) || !editor->save_failed.empty());
+    if (asking || (editor != nullptr && !save_notice(*editor).text.empty())) {
         if (!ImGui::IsPopupOpen(title)) {
             ImGui::OpenPopup(title);
         }
     }
-    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        return Closing::Wait;
+    const Modal modal = begin_modal(title);
+    if (modal != Modal::Open) {
+        return modal == Modal::Dismissed ? Closing::Cancel : Closing::Wait;
     }
     Closing pressed = Closing::Wait;
-    if (failed) {
-        ImGui::PushTextWrapPos(ImGui::GetFontSize() * SAVING_WIDTH);
-        ImGui::TextUnformatted(editor->status.c_str());
-        ImGui::PopTextWrapPos();
-        if (ImGui::Button("Close without saving")) {
-            pressed = Closing::Leave;
-        }
-        ImGui::SameLine();
+    if (asking) {
+        pressed = ask_save(*editor);
     } else if (editor != nullptr) {
         draw_wait_notice(
             wait_notice_at_once("Saving " + utf8(editor->work.docs.scene.toml.filename()), editor->saving.elapsed_s()),
             false, ImGui::GetFontSize() * SAVING_WIDTH);
     }
-    if (ImGui::Button("Keep open")) {
-        pressed = Closing::KeepOpen;
+    if (ImGui::Button("Cancel")) {
+        pressed = Closing::Cancel;
     }
-    if (editor == nullptr || pressed != Closing::Wait) {
+    if (editor == nullptr || pressed == Closing::Cancel || pressed == Closing::Leave) {
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
@@ -538,27 +506,21 @@ save_notice(const Editor& editor) {
 
 void
 draw_outliner(Editor& editor, OutlinerMenu& menu) {
-    for (const size_t root : editor.roots) {
-        outliner_node(editor, menu, root);
-    }
-    outliner_background(menu, editor.selected,
-                        std::ranges::any_of(editor.work.docs.scene.objects, [](const editor::Object& object) {
-                            return object.baked || object.kind.find("skinned_renderer") != std::string::npos;
-                        }));
+    draw_objects(editor.tree, editor.work.docs.scene.objects, menu, editor.selected, &editor.frame_object);
 }
 
 void
 draw_inspector(Editor& editor) {
-    collect_check(editor);
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     if (object == nullptr) {
         hint("Select an object in the outliner or the viewport");
     } else {
-        // The kind on its own line: the path may have wrapped.
         ImGui::TextWrapped("%s", object->path.c_str());
-        hint(object->kind.c_str());
+        component_names(object->components);
         if (object->baked) {
-            ImGui::TextColored(WARNING_COLOUR, "Baked: locked");
+            ImGui::PushStyleColor(ImGuiCol_Text, WARNING_COLOUR);
+            ImGui::TextWrapped("%s %s", icon::BAKED.glyph, icon::BAKED.name);
+            ImGui::PopStyleColor();
         }
         if (!editor::placeable(*object)) {
             hint(object->locked.c_str());
@@ -575,6 +537,11 @@ draw_inspector(Editor& editor) {
         ImGui::EndDisabled();
         draw_path_rows(editor, column);
     }
+    draw_save_status(editor);
+}
+
+void
+draw_save_status(const Editor& editor) {
     ImGui::Separator();
     hint(unsaved(editor) ? "Unsaved changes (Ctrl+S saves)" : "No unsaved changes");
     if (!editor.status.empty()) {
@@ -699,7 +666,7 @@ std::string
 step_refused(const editor::Docs& docs, const std::filesystem::path& file, const std::filesystem::path& open) {
     const auto differs = [](const auto& entry) { return entry.second.unsaved(); };
     const bool dropped = std::ranges::any_of(docs.paths, differs) || std::ranges::any_of(docs.timelines, differs)
-                         || (file != open && docs.scene.unsaved());
+                         || std::ranges::any_of(docs.probes, differs) || (file != open && docs.scene.unsaved());
     return !file.empty() && dropped
                ? std::format("{} has changes not saved, which this would drop: save them first", utf8(open.filename()))
                : "";
@@ -707,7 +674,8 @@ step_refused(const editor::Docs& docs, const std::filesystem::path& file, const 
 
 bool
 dragging(const Editor& editor) {
-    return editor.drag.has_value() || editor.path.drag.open() || editor.timeline.drag.open();
+    return editor.drag.has_value() || editor.path.drag.open() || editor.timeline.drag.open()
+           || editor.probe_edit.open();
 }
 
 bool

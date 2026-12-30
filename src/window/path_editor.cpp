@@ -313,6 +313,7 @@ void
 draw_marker(ImDrawList& draw, const PathView& on_frame, const std::vector<CameraKey>& keys, uint32_t shown_ms) {
     const transformf_t at = pose_on(editor::path_curve(keys), editor::clip_seconds(keys, shown_ms));
     if (const std::optional<ImVec2> marker = on_frame.screen(point(at.position))) {
+        draw.AddCircle(*marker, MARKER_RADIUS_PX, MARKER_RIM, 0, LINE_PX * 2);
         draw.AddCircle(*marker, MARKER_RADIUS_PX, NOW_COLOUR, 0, LINE_PX);
     }
 }

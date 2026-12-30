@@ -1,5 +1,4 @@
 #include "window/panels.hpp"
-#include "window/theme.hpp"
 
 #include <algorithm>
 #include <array>
@@ -20,6 +19,7 @@
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace loupe::window {
@@ -313,7 +313,7 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
     edit.undo |= keys.undo && edit.can_undo;
     edit.redo |= keys.redo && edit.can_redo;
     bool changed = false;
-    if (ImGui::BeginPopupModal(ABOUT.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (begin_modal(ABOUT.title.data()) == Modal::Open) {
         {
             // Both lines carry a commit's hash.
             const FontScope mono(FontRole::Mono);
@@ -725,7 +725,12 @@ field_row(const char* label, float column, std::string_view value) {
 }
 
 void
-filter_box(ImGuiTextFilter& filter) {
+filter_box(ImGuiTextFilter& filter, const char* hint) {
+    if (hint != nullptr) {
+        ImGui::SetNextItemWidth(-1.0F);
+        filter.DrawWithHint("###Filter", hint);
+        return;
+    }
     constexpr const char FILTER[] = "Filter";
     ImGui::SetNextItemWidth(-(ImGui::CalcTextSize(FILTER).x + ImGui::GetStyle().ItemInnerSpacing.x));
     filter.Draw(FILTER);

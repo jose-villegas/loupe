@@ -1,17 +1,20 @@
 # Saving
 
-Opens when the project, its scene or Loupe is closed, or another scene opened,
-while the open scene is being saved. It closes once the save is done. A change made since that save
-was asked for is not in it, and goes with the scene.
+Loupe asks before closing a scene with unsaved changes. This includes opening
+another scene or project, restarting to update, and refreshing the autana
+the scene uses.
 
-![The dialog over the project: the save was refused, and why](../../shots/saving.png)
+![Saving asks whether to save changes to capybara.scene.toml](../../shots/saving.png)
 
 | Control | Does |
 |---|---|
-| Keep open | drops the close; a save under way goes on |
-| Close without saving | after a save that failed: closes, dropping what was not saved |
+| Save | saves the changes, then continues with what you asked. Enter does the same |
+| Don't save | continues without saving the changes |
+| Cancel | keeps the scene open with your changes. × and Escape do the same |
 
-While the save runs a bar shows in place of the reason. It has no Cancel: autana
-takes back a change the scene refuses, and stopped halfway it could not.
+If a save is running, Loupe waits for it. A bar shows its progress. **Cancel**
+keeps the scene open and lets the save finish. If you changed something during
+the save, Loupe asks about those changes before closing. If the save fails,
+the scene stays open and the dialog says why. You can try **Save** again.
 
 See also: [Edit a scene](../../editor/Edit-a-Scene.md#save).

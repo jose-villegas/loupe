@@ -78,6 +78,18 @@ start_demos(DemoProject& demos, const fs::path& folder, bool from_dialog) {
     });
 }
 
+std::optional<DemoProject::Landed>
+DemoProject::take(bool closing) {
+    if (closing) {
+        return std::nullopt;
+    }
+    if (job.cancelled()) {
+        (void)job.take();
+        return std::nullopt;
+    }
+    return job.take();
+}
+
 void
 draw_demo_dialog(DemoProject& demos) {
     demos.browse = false;
@@ -87,7 +99,12 @@ draw_demo_dialog(DemoProject& demos) {
         ImGui::OpenPopup(DEMO_PROJECT.title.data());
         demos.ask = false;
     }
-    if (!ImGui::BeginPopupModal(DEMO_PROJECT.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    const Modal modal = begin_modal(DEMO_PROJECT.title.data());
+    const bool copying = demos.job.running() && demos.from_dialog && !demos.job.cancelled();
+    if (modal == Modal::Dismissed && copying) {
+        demos.job.cancel();
+    }
+    if (modal != Modal::Open) {
         return;
     }
     const float width = ImGui::GetFontSize() * DIALOG_WIDTH;
@@ -96,7 +113,6 @@ draw_demo_dialog(DemoProject& demos) {
                            "The copy in this folder is yours to edit and save.");
     ImGui::TextDisabled("Nothing else needs installing to play or edit a demo.");
     ImGui::PopTextWrapPos();
-    const bool copying = demos.job.running() && demos.from_dialog && !demos.job.cancelled();
     ImGui::BeginDisabled(copying);
     ImGui::SetNextItemWidth(width - ImGui::CalcTextSize("Folder").x);
     ImGui::InputText("Folder", demos.folder.data(), demos.folder.size());

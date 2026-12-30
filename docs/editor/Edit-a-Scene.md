@@ -71,7 +71,8 @@ The save runs in the background, a bar in the Inspector and the Timeline after
 half a second, and you can go on editing. What you change meanwhile stays
 unsaved. Ctrl+S during a save asks for one more after it, with the newest
 values, however often you press it; it does not run if the first one fails.
-Closing the scene waits for the save ([Saving](../reference/windows/Saving.md)).
+Closing the scene waits for the save, then [asks about any changes still
+unsaved](../reference/windows/Saving.md).
 
 A pack (`.apak`) has no
 scene file, so it opens without the editor, and so does a scene whose pack tool

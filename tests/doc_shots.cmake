@@ -41,10 +41,11 @@ file(WRITE "${OUT}/street/loupe.project.toml" "name = 'Street'\nroots = ['assets
 # demo_project.yaml's download of a source, which stops part way.
 execute_process(COMMAND "${PYTHON}" "${RECIPES}/../demos/serve.py" named "${AUTANA}" "${OUT}/sources"
                 COMMAND_ERROR_IS_FATAL ANY)
-# saving.yaml's save, refused as by a file nobody may write.
-file(WRITE "${OUT}/held/rule.txt" "set \n[Errno 13] Permission denied: 'capybara.scene.toml'")
-set(ENV{LOUPE_HELD} "${OUT}/held")
-set(ENV{PYTHONPATH} "${RECIPES}/../save/held_save")
+# The same Sponza bake with two defaults written out. Only this copy is edited.
+file(COPY "${AUTANA}/launcher/demo/sponza" DESTINATION "${OUT}/probes/launcher/demo")
+file(COPY "${AUTANA}/launcher/bakes.lock" DESTINATION "${OUT}/probes/launcher")
+file(APPEND "${OUT}/probes/launcher/demo/sponza/sponza.probes.toml" "\ndirections = 512\nspp = 4\n")
+file(WRITE "${OUT}/probes/loupe.project.toml" "name = 'Sponza'\nroots = ['launcher/demo']\n")
 file(GLOB recipes "${RECIPES}/*.yaml")
 foreach(recipe IN LISTS recipes)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${recipe}" -o "${OUT}/shots" --scale ${SCALE}

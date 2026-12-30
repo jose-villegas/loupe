@@ -1,0 +1,7 @@
+- loupe.include: move.yaml
+- loupe.close_window: ~
+  check: [{loupe.quit: ~, eq: false}]
+- loupe.click: //Saving/Save
+  check: [{loupe.scene_saving: ~, eq: true}, {loupe.quit: ~, eq: false}]
+- loupe.wait: {until: [{loupe.quit: ~, eq: true}], timeout_s: 60}
+  check: [{loupe.unsaved: ~, eq: false}]

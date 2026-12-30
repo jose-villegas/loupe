@@ -24,6 +24,8 @@
 - loupe.key: F
 - loupe.wait: 3
   check: [{loupe.scene_eye_z: ~, near: ["${BEFORE}", 0.001]}]
+- name: A matching child keeps its parent in the tree
+  loupe.input: {ref: "//Outliner/Filter", value: "FAR"}
 - loupe.double_click: //Outliner/near/far
 - loupe.key: Escape
 - loupe.drag: {panel: Scene, button: left, by: [0, 0]}

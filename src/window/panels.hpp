@@ -24,7 +24,7 @@
 
 namespace loupe::window {
 
-// Why something was not done (failure.hpp): its first line in that colour, the rest as its tooltip.
+// Why something was not done (failure.hpp): its first line in ERROR_COLOUR, the rest as its tooltip.
 void draw_failure(const std::string& why);
 // All of it as the tooltip of the item before, for one with no room for the line.
 void failure_tooltip(const std::string& why);
@@ -176,9 +176,9 @@ bool scene_view(std::string_view name);
 void order_views(std::vector<DebugView>& views);
 // The debug-view picker; true when `view` changed.
 bool draw_view_picker(const std::vector<DebugView>& views, int* view);
-// A filter box across the panel, labelled Filter: ImGuiTextFilter's syntax,
+// A filter box across the panel, labelled Filter or with an inline hint:
 // "a,b" keeping lines holding either and "-a" dropping those holding a.
-void filter_box(ImGuiTextFilter& filter);
+void filter_box(ImGuiTextFilter& filter, const char* hint = nullptr);
 
 // What the frame debugger shows: the run, and for a stream its
 // counts and, while it is live, the board's link and the save.

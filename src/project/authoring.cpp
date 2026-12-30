@@ -40,7 +40,7 @@ read_components(const toml::table& object, OutlineRow& row) {
         if (!value.is_table()) {
             continue;
         }
-        row.kind += (row.kind.empty() ? "" : ", ") + std::string(key.str());
+        row.components.emplace_back(key.str());
         draws |= key.str() == "mesh_renderer" || key.str() == "skinned_renderer";
     }
     return draws;
@@ -169,7 +169,7 @@ read_outline(const fs::path& scene, std::string* why) {
         if (const toml::table* object = (*objects)[i].as_table()) {
             OutlineRow row{.name = (*object)["name"].value_or(std::string()),
                            .parent = (*object)["parent"].value_or(std::string()),
-                           .kind = {}};
+                           .components = {}};
             outline.draws |= read_components(*object, row);
             outline.objects.push_back(std::move(row));
         }

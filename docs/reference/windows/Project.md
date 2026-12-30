@@ -12,7 +12,7 @@ icon. It docks under the Outliner.
 | On a row | Does |
 |---|---|
 | click | selects the file; the Inspector shows it |
-| double-click | opens a scene, a pack or a recording, the project staying open |
+| double-click | opens a scene, a pack or a recording, the project staying open. On a `.probes.toml`, switches between the probes view and the previous view, or offers to open its scene in the [Inspector](Inspector.md#probe-settings) |
 | hover a file | names its [kind](../Asset-Kinds.md), which its icon shows |
 | hover the project's name | shows its `loupe.project.toml` |
 | right-click | opens the row's menu; below the rows, the first root's |
@@ -41,7 +41,8 @@ looked up.
 
 The open scene can be renamed, as can the folders it is in: it opens again under
 its new name and keeps its Undo. While it has changes not saved, it is not
-renamed and no new scene takes its place; the menu's tooltip says so. The keys
+renamed; the menu's tooltip says so. **New Scene** [asks about those
+changes](Saving.md) before making the scene. The keys
 files it edits elsewhere are neither renamed nor deleted while it is open. A
 folder that holds the project's own file or another root stays, and a scene with
 baked lighting keeps its name.

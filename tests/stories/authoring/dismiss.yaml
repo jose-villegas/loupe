@@ -1,0 +1,41 @@
+# Each dismissal gives the start panel or the project back its clicks.
+- loupe.wait: 2
+- loupe.click: "//loupe/##MenuBar/###About"
+- loupe.click: "//About/#CLOSE"
+- loupe.click: "//loupe/##MenuBar/###About"
+- loupe.key: Escape
+  check: [{loupe.quit: ~, eq: false}]
+- loupe.click: "//loupe/Start panel/New Project..."
+- loupe.input: {ref: "//New project/Location", value: "${OUT}/new"}
+- loupe.click: "//New project/#CLOSE"
+- loupe.click: "//loupe/Start panel/New Project..."
+- loupe.input: {ref: "//New project/Location", value: "${OUT}/new"}
+- loupe.click: "//New project/Name"
+- loupe.key: Escape
+- loupe.visible: "//New project/Create"
+- loupe.key: Escape
+- loupe.click: "//loupe/Start panel/Open demo project"
+- loupe.input: {ref: "//Demo project/Folder", value: "${OUT}/demos"}
+- loupe.click: "//Demo project/#CLOSE"
+- loupe.click: "//loupe/Start panel/Open demo project"
+- loupe.input: {ref: "//Demo project/Folder", value: "${OUT}/demos"}
+- loupe.key: Escape
+  check: [{loupe.project_file: ~, eq: ""}, {loupe.demos: ~, eq: ""}]
+- loupe.click: "//loupe/##MenuBar/###About"
+- loupe.click: "//About/Close"
+- loupe.open: "${OUT}/loupe.project.toml"
+- loupe.click: "//Project/$$0/files/notes.txt"
+  check: [{loupe.project_selected: ~, eq: notes.txt}]
+- loupe.click: "//loupe/##MenuBar/###About"
+- loupe.key: Escape
+  check: [{loupe.project_selected: ~, eq: notes.txt}]
+- loupe.right_click: "//Project/$$0/files/notes.txt"
+- loupe.click: "//$FOCUSED/Delete..."
+- loupe.click: "//Delete file/#CLOSE"
+- loupe.right_click: "//Project/$$0/files/notes.txt"
+- loupe.click: "//$FOCUSED/Delete..."
+- loupe.key: Escape
+  check: [{loupe.project_selected: ~, eq: notes.txt}]
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
+  check: [{loupe.project_file: ~, eq: ""}]

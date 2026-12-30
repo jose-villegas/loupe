@@ -1,9 +1,9 @@
 # The authoring recipes run by loupe-storyboard (STORYBOARD) offscreen
 # (offscreen.cmake), each on files of its own in OUT: new_project makes a
-# project from the start panel, project_files uses the Project panel's menus,
-# camera rebuilds a scene with two cameras, drop_mesh drops mesh/shape.obj on
-# an empty scene, and drop_files drops it on the window from outside the
-# project, then copies another in; drop_waits drops it
+# project from the start panel, dismiss closes the dialogs without acting,
+# project_files uses the Project panel's menus, camera rebuilds a scene with
+# two cameras, drop_mesh drops mesh/shape.obj on an empty scene, and drop_files
+# drops it on the window from outside the project, then copies another in; drop_waits drops it
 # on a project whose autana is still asked about; import_read picks imports
 # whose reads are held. Each run's output goes in
 # OUT/<recipe>.log; it fails when any run failed, after running them all.
@@ -50,11 +50,19 @@ endfunction()
 story(new_project "LOCATION=${OUT}/made" "NAME=My project")
 file(WRITE "${OUT}/files/loupe.project.toml" "name = 'files'\nroots = ['files']\n")
 file(WRITE "${OUT}/files/files/notes.txt" "kept\n")
+story(dismiss "OUT=${OUT}/files")
+if(EXISTS "${OUT}/files/new" OR EXISTS "${OUT}/files/demos")
+    message(FATAL_ERROR "Dismissing a dialog made a project")
+endif()
 story(project_files "PROJECT=${OUT}/files/loupe.project.toml")
 file(WRITE "${OUT}/drop/loupe.project.toml" "name = 'files'\nroots = ['files']\n")
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/mesh/shape.obj" "${CMAKE_CURRENT_LIST_DIR}/mesh/shape.mtl" DESTINATION "${OUT}/drop/files")
 file(WRITE "${OUT}/drop/files/main.scene.toml" "[[objects]]\nname = 'camera'\nposition = [0.0, 1.0, 5.0]\n\n[objects.camera]\n")
 story(drop_mesh "PROJECT=${OUT}/drop/loupe.project.toml")
+file(GLOB scenes "${OUT}/drop/files/*.scene.toml")
+if(NOT scenes STREQUAL "${OUT}/drop/files/main.scene.toml")
+    message(FATAL_ERROR "Cancelled New Scene left: ${scenes}")
+endif()
 file(WRITE "${OUT}/camera/main.scene.toml" "
 [[objects]]
 name = 'camera'

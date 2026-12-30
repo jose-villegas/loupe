@@ -221,6 +221,7 @@ add_library(loupe_window OBJECT
     src/window/autana_question.cpp
     src/window/fetched_row.cpp
     src/window/packages_panel.cpp
+    src/window/outliner.cpp
     src/window/outliner_menu.cpp
     src/window/panels.cpp
     src/window/path_editor.cpp

@@ -46,6 +46,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.right_click: ITEM` | right-clicks an item, which opens its menu: the next step's `//$FOCUSED/Rename` clicks one of its items |
 | `loupe.drag_item: {from: ITEM, to: ITEM}` | drags one item onto another |
 | `loupe.drop_files: {files: [FILE, ...], to: ITEM}` | drops files on an item, as from the system's file manager |
+| `loupe.close_window: ~` | asks to close the window; the recipe keeps running to check the answer |
 | `loupe.copy_file: {from: FILE, to: FILE}` | copies a file as another program would, over one there |
 | `loupe.visible: ITEM` | checks that the whole item fits inside its panel without scrolling to it |
 | `loupe.absent: ITEM` | checks that the window did not draw this item |
@@ -107,11 +108,14 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `demos_edited` | for `edited`, the files that were, by path under the project |
 | `imports` | the meshes an import was asked of, or that came into the project: each file's name and `waiting`, `importing`, `imported`, `failed` or `refused` |
 | `import_read` | the import the Inspector shows for the selected file: its name and `reading`, `read` or `failed`; empty for a file without one |
+| `probes` | the Inspector's probe settings: `reading`, a refusal, or the scene name, spacing, directions, spp and grid status; empty for another selection |
+| `debug_view` | the name of the frame's debug view |
 | `ready_made` | whether the scene opened from an existing sample or matching firmware pack |
 | `eye` | where the camera the shown frame drew through stands, `[x, y, z]` |
 | `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |
 | `unsaved` | whether the open scene's editor holds changes not saved, those being saved included |
 | `scene_saving` | whether the open scene is being saved, or a save waits |
+| `quit` | whether Loupe would now exit or restart |
 | `save_status` | what the Inspector says of the last save, such as `Saved sponza.scene.toml` |
 | `outliner_why` | why the Outliner says a change or an undo was not made; empty when none was refused |
 | `opening` | whether a scene is opening: its pack building, or its files being read |
@@ -141,7 +145,6 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `fly_speed` | the speed of the flown camera or observer in scene units per second; 0 while following the scene camera |
 | `tool`, `local_axes` | the selected tool's name and whether the handles use local axes |
 | `toolbox_over_picture` | whether the toolbox overlaps the Viewport picture |
-| `debug_view` | the renderer's name for the current view |
 | `shot_status` | the result of Copy Shot or Copy Pose |
 | `draw_ms` | a scene's: the wall ms autana took to draw each of its latest 30 engine frames, averaged. The present's pace caps `fps`, not this |
 | `frame_current` | whether the viewport shows the engine's latest frame: none drawn since it was last uploaded |

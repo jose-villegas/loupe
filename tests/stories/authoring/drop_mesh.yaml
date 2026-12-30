@@ -1,7 +1,7 @@
 # A mesh dropped from the Project panel on the Outliner of ${PROJECT}'s empty
 # scene, main.scene.toml in its root "files": Loupe writes shape.obj's import,
 # imports it, and the scene opens drawing it. It is then copied, the copy moved
-# and, the move not saved, no new scene is made over it; a rename saves the move
+# and New Scene cancelled at the question about the move; a rename saves the move
 # first. Each is undone on its own, back to the empty scene.
 - name: An empty scene
   loupe.open: ${PROJECT}
@@ -9,7 +9,7 @@
 - loupe.wait: {until: [{loupe.screen: ~, eq: empty}], timeout_s: 30}
 - loupe.screenshot: before.png
 - name: A mesh dropped in
-  loupe.drag_item: {from: "//Project/$$0/files/shape.obj", to: "//Outliner/$$0/camera"}
+  loupe.drag_item: {from: "//Project/$$0/files/shape.obj", to: //Outliner/camera}
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}], timeout_s: 240}
   check:
   - {loupe.refusal: ~, eq: ""}
@@ -29,9 +29,12 @@
 - name: Moved, not saved
   loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
   check: [{loupe.unsaved: ~, eq: true}]
-- name: A new scene waits for it, greyed in the menu; a new folder does not
+- name: New Scene asks about the move, New Folder does not
   loupe.right_click: "//Project/$$0/files"
+- loupe.click: "//$FOCUSED/New Scene"
 - loupe.screenshot: new-scene-held.png
+- loupe.click: //Saving/Cancel
+- loupe.right_click: "//Project/$$0/files"
 - loupe.click: "//$FOCUSED/New Folder"
 - loupe.input: {ref: "//Project/##Name", value: extra}
   check:

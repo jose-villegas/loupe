@@ -1,7 +1,7 @@
 # The timeline recipes run by loupe-storyboard (STORYBOARD) offscreen
 # (offscreen.cmake), each on its own copy in OUT of its scene, so a save writes
 # the copy: clips on clips/ here, the others on autana's (AUTANA) timeline
-# fixture, edit_waits with its builds held (held_trck/sitecustomize.py). The
+# fixture, edit_waits with its builds held, probes with reads and saves held. The
 # copy's mesh is the scene's, by its absolute path. Each run's output goes in
 # OUT/<recipe>.log; it fails when any run failed, after running them all.
 #
@@ -16,14 +16,14 @@ set(TOLERANCE 0.001)
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
 set(failed "")
-foreach(recipe IN ITEMS scrub replay edit_key key_here clips mixed flight edit_waits)
+foreach(recipe IN ITEMS scrub replay edit_key key_here clips mixed flight probes edit_waits)
     set(from "${FIXTURE}")
     set(name "timeline.scene.toml")
     if(recipe STREQUAL "clips")
         set(from "${CMAKE_CURRENT_LIST_DIR}/clips")
         set(name "clips.scene.toml")
     endif()
-    if(recipe STREQUAL "edit_waits") # the last, so no other is held
+    if(recipe STREQUAL "edit_waits")
         set(ENV{PYTHONPATH} "${CMAKE_CURRENT_LIST_DIR}/held_trck")
     endif()
     set(copy "${OUT}/${recipe}")
@@ -59,12 +59,22 @@ keys = [{ t = 0, v = [0, 1, 10] }, { t = 3, v = [3, 1, 10] }]
     string(REPLACE "../../../../third_party/autana" "${AUTANA}" scene "${scene}")
     string(REGEX REPLACE "mesh = \"(\\.[^\"]+)\"" "mesh = \"${from}/\\1\"" scene "${scene}")
     file(WRITE "${copy}/${name}" "${scene}")
+    if(recipe STREQUAL "probes")
+        file(WRITE "${OUT}/timeline.probes.toml" "# samples\nspacing = 2 # units\ndirections = 128\n")
+        set(ENV{PYTHONPATH} "${CMAKE_CURRENT_LIST_DIR}/held_probes")
+    endif()
     execute_process(
         COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${recipe}.yaml" -o "${OUT}/${recipe}-run"
-                --set "SCENE=${copy}/${name}" --set "TOLERANCE=${TOLERANCE}"
+                --set "SCENE=${copy}/${name}" --set "TOLERANCE=${TOLERANCE}" --set "SETTINGS=${OUT}/timeline.probes.toml"
         RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE out)
     file(WRITE "${OUT}/${recipe}.log" "${out}")
     fail_on_validation("${out}")
+    if(recipe STREQUAL "probes" AND status EQUAL 0)
+        file(READ "${copy}/timeline.probes.toml" settings)
+        if(NOT settings STREQUAL "# samples\nspacing = 1.5 # units\ndirections = 256\n")
+            message(FATAL_ERROR "Unexpected probe settings after undo and save: ${settings}")
+        endif()
+    endif()
     if(status EQUAL 0)
         message("${recipe}: passed")
     else()

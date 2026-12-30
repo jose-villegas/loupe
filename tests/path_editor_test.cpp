@@ -33,7 +33,7 @@ loupe::editor::Object
 camera(const char* name) {
     return {.path = name,
             .parent = "",
-            .kind = "camera",
+            .components = {"camera"},
             .local = {},
             .saved = {},
             .baked = false,

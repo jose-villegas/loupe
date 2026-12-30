@@ -9,7 +9,18 @@ namespace loupe::window {
 
 class MeshView;
 
+struct ShotVersions {
+    std::string hash;
+    bool built = false;
+    std::string checkout; // empty for the bundled renderer and tools
+    bool dirty = false;
+};
+
+ShotVersions shot_versions(const Frames::BuiltPack& pack, bool built, const std::filesystem::path& checkout,
+                           const std::stop_token& stop);
+
 struct Shot {
+    ShotVersions versions;
     std::string pose;
     std::string status;
 };

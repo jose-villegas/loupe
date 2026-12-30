@@ -12,6 +12,7 @@
 
 #include "checks.hpp"
 #include "window/background_job.hpp"
+#include "window/demo_project.hpp"
 
 namespace {
 
@@ -21,10 +22,11 @@ constexpr loupe::test::Checks check{TEST};
 constexpr auto LANDS_WITHIN = std::chrono::seconds(10);
 
 // Whether `job` lands within LANDS_WITHIN.
+template <typename T>
 bool
-lands(const loupe::window::BackgroundJob<int>& job) {
+lands(const loupe::window::BackgroundJob<T>& job) {
     const auto until = std::chrono::steady_clock::now() + LANDS_WITHIN;
-    while (!job.landed() && std::chrono::steady_clock::now() < until) {
+    while (!job.landed() && (until - std::chrono::steady_clock::now()).count() > 0) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     return job.landed();
@@ -60,6 +62,18 @@ takes_what_lands() {
     ok &= check(lands(job) && job.running(), "landed, not taken yet");
     ok &= check(landed(job) == 7, "what it brought, once it lands");
     ok &= check(!job.running() && !job.landed(), "taken, it runs no more");
+    return ok;
+}
+
+bool
+demo_waits_for_the_answer() {
+    using loupe::window::DemoProject;
+    DemoProject demos;
+    demos.job.start(
+        [](const std::stop_token&) { return DemoProject::Landed{.folder = "copy", .why = "", .opened = {}}; });
+    bool ok = check(lands(demos.job) && !demos.take(true), "Saving is asking about another close");
+    const auto copy = demos.take(false);
+    ok &= check(copy && copy->folder == "copy", "after Cancel the copy still asks to open");
     return ok;
 }
 
@@ -112,6 +126,7 @@ one_that_throws_lands() {
 int
 main() {
     bool ok = takes_what_lands();
+    ok &= demo_waits_for_the_answer();
     ok &= cancel_ends_it();
     ok &= stop_waits_and_drops();
     ok &= a_start_replaces_the_running_one();
