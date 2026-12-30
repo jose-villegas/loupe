@@ -64,6 +64,7 @@
 #include "window/scene_view.hpp"
 #include "window/source_fetch.hpp"
 #include "window/source_view.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace loupe {
@@ -703,7 +704,7 @@ draw_textures(Shown& shown, const std::filesystem::path& config) {
     if (shown.editor) {
         window::flow(window::check_width("Textures"));
     }
-    if (!ImGui::Checkbox("Textures", &*on)) {
+    if (!window::checkbox("Textures", &*on)) {
         return;
     }
     std::string why;

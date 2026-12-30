@@ -1,0 +1,28 @@
+// The window's palette and the marks shared by the docked panels.
+#pragma once
+
+#include <array>
+
+#include "imgui.h"
+#include "project/project.hpp"
+
+namespace loupe::window {
+
+extern const ImVec4 ERROR_COLOUR, WARNING_COLOUR, VALID_COLOUR;
+extern const ImU32 KEY_COLOUR, PICKED_KEY_COLOUR, NOW_COLOUR, CURVE_COLOUR;
+extern const ImU32 BLOCK_COLOUR, BLOCK_TEXT, ROW_COLOUR, SELECTED_ROW_COLOUR, HIDDEN;
+extern const ImU32 ZOOM_GRIP, ZOOM_ACTIVE;
+extern const ImU32 CONTROL_OUTLINE;
+extern const std::array<ImU32, 4> COMPONENT_COLOURS;
+
+void apply_theme(float scale);
+bool checkbox(const char* label, bool* value);
+bool radio_button(const char* label, int* value, int choice);
+ImVec4 file_colour(project::AssetKind kind);
+void tree_selection();
+void selection_edge();
+float playhead_width();
+void panel_frames();
+void curve_marks(ImGuiID graph);
+
+} // namespace loupe::window

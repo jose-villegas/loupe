@@ -1,4 +1,5 @@
 #include "window/packages_panel.hpp"
+#include "window/theme.hpp"
 
 #include <algorithm>
 #include <format>

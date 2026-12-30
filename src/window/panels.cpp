@@ -1,4 +1,5 @@
 #include "window/panels.hpp"
+#include "window/theme.hpp"
 
 #include <algorithm>
 #include <array>
@@ -75,7 +76,7 @@ bool
 drag_left(float* value, float speed, const char* format) {
     const bool typing = ImGui::TempInputIsActive(ImGui::GetID(""));
     if (!typing) {
-        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Text, HIDDEN);
     }
     const bool changed = ImGui::DragFloat("", value, speed, 0.0F, 0.0F, format);
     if (!typing) {
@@ -310,11 +311,11 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
         ImGui::SeparatorText("Updates");
         if (about.can_update) {
             int follow = static_cast<int>(about.follow);
-            changed |= ImGui::RadioButton("Off", &follow, static_cast<int>(update::Follow::Off));
+            changed |= radio_button("Off", &follow, static_cast<int>(update::Follow::Off));
             ImGui::SameLine();
-            changed |= ImGui::RadioButton("Official releases", &follow, static_cast<int>(update::Follow::Releases));
+            changed |= radio_button("Official releases", &follow, static_cast<int>(update::Follow::Releases));
             ImGui::SameLine();
-            changed |= ImGui::RadioButton("Main builds", &follow, static_cast<int>(update::Follow::Main));
+            changed |= radio_button("Main builds", &follow, static_cast<int>(update::Follow::Main));
             about.follow = static_cast<update::Follow>(follow);
             ImGui::TextDisabled("Checked at each start");
             draw_update(about);

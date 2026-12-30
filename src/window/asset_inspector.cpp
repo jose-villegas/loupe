@@ -13,6 +13,7 @@
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
@@ -21,8 +22,6 @@ namespace loupe::window {
 
 namespace {
 
-// The validity line's colour for an import import_settings accepts.
-constexpr ImVec4 VALID_COLOUR(0.45F, 0.85F, 0.5F, 1.0F);
 // The Combo picking among a source's imports, and the Used by heading.
 constexpr const char IMPORT_LABEL[] = "Import";
 constexpr const char USED_BY[] = "Used by";

@@ -12,6 +12,7 @@
 #include "window/icons.hpp"
 #include "window/outliner_menu.hpp"
 #include "window/panels.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
@@ -248,17 +249,16 @@ draw_file(const Rows& rows, size_t index) {
     if (!edited) {
         flags |= ImGuiTreeNodeFlags_SpanAvailWidth;
     }
-    if (rows.view.selected == asset.path) {
-        flags |= ImGuiTreeNodeFlags_Selected;
+    const bool selected = !edited && rows.view.selected == asset.path;
+    if (selected) {
+        tree_selection();
     }
-    const bool other = asset.kind == project::AssetKind::Other;
-    if (other) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    }
+    ImGui::PushStyleColor(ImGuiCol_Text, file_colour(asset.kind));
     // manual: data, the project's files
     ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", icon::of(asset.kind), edited ? "" : name.c_str());
-    if (other) {
-        ImGui::PopStyleColor();
+    ImGui::PopStyleColor();
+    if (selected) {
+        selection_edge();
     }
     if (edited) {
         ImGui::SameLine(0.0F, 0.0F);

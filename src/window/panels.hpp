@@ -25,9 +25,6 @@
 
 namespace loupe::window {
 
-// Errors, in the colour editors give them: the Console's error lines, an import's refusal.
-inline constexpr ImVec4 ERROR_COLOUR(1.0F, 0.42F, 0.4F, 1.0F);
-
 // Why something was not done (failure.hpp): its first line in that colour, the rest as its tooltip.
 void draw_failure(const std::string& why);
 // All of it as the tooltip of the item before, for one with no room for the line.

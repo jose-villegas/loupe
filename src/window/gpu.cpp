@@ -26,6 +26,7 @@
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "window/fonts.hpp"
+#include "window/theme.hpp"
 
 namespace loupe::window {
 
@@ -302,11 +303,9 @@ Gpu::State::open_imgui(std::optional<float> content_scale, std::string* why) {
     ImGui::GetIO().IniFilename = nullptr;
     // The scene's panels dock into one window (run_window.cpp lays them out).
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-    ImGui::StyleColorsDark();
     load_fonts();
     const float scale = content_scale.value_or(SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay()));
-    ImGui::GetStyle().ScaleAllSizes(scale);
-    ImGui::GetStyle().FontScaleDpi = scale;
+    apply_theme(scale);
     imgui_sdl = ImGui_ImplSDL3_InitForVulkan(window);
     if (!imgui_sdl) {
         *why = "ImGui's SDL3 backend did not start";
@@ -546,6 +545,7 @@ Gpu::begin_frame() {
 
 void
 Gpu::end_frame() {
+    panel_frames();
     ImGui::Render();
     ImDrawData* draw_data = ImGui::GetDrawData();
     if (draw_data->DisplaySize.x > 0 && draw_data->DisplaySize.y > 0) {

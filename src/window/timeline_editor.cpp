@@ -21,8 +21,8 @@
 #include "log/log.hpp"
 #include "window/editor.hpp"
 #include "window/flow.hpp"
-#include "window/key_colours.hpp"
 #include "window/panels.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 // After imgui.h, whose types their headers use without including it.
 #include "ImCurveEdit.h"
@@ -48,12 +48,6 @@ constexpr float HANDLE_MIN_MS = 1.0F;
 constexpr int CURVE_SAMPLES = 160;
 // The keys' times are seconds, the graph's and the director's milliseconds.
 constexpr auto MS_PER_S = static_cast<float>(editor::MS_PER_S);
-// Each component's colour on the graph: x, y, z, w.
-constexpr std::array<ImU32, 4> COMPONENT_COLOURS = {IM_COL32(230, 90, 90, 255), IM_COL32(110, 200, 110, 255),
-                                                    IM_COL32(100, 150, 240, 255), IM_COL32(220, 220, 220, 255)};
-constexpr ImU32 HANDLE_COLOUR = IM_COL32(240, 200, 80, 255);
-constexpr ImU32 BLOCK_COLOUR = IM_COL32(90, 130, 200, 255);
-constexpr ImU32 HIDDEN = IM_COL32(0, 0, 0, 0);
 constexpr std::array<const char*, 4> COMPONENT_NAMES = {"x", "y", "z", "w"};
 
 const editor::Timeline*
@@ -134,10 +128,6 @@ constexpr float NAMES_EM = 16.0F;
 constexpr float EDIT_WAIT_EM = 14.0F;
 // A key's diamond's half size, and how near a click picks one, in pixels.
 constexpr float DIAMOND_PX = 5.0F;
-constexpr ImU32 RULER_COLOUR = IM_COL32(45, 45, 52, 255);
-constexpr ImU32 TICK_COLOUR = IM_COL32(150, 150, 160, 255);
-constexpr ImU32 ROW_COLOUR = IM_COL32(38, 38, 44, 255);
-constexpr ImU32 SELECTED_ROW_COLOUR = IM_COL32(50, 70, 105, 255);
 
 float
 names_width() {
@@ -171,7 +161,7 @@ draw_ruler(const TimeAxis& axis, float height, float* t_s) {
     ImGui::SetCursorScreenPos({axis.x0, at.y});
     ImGui::InvisibleButton("ruler", {axis.x1 - axis.x0, height});
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
-    draw_list->AddRectFilled({axis.x0, at.y}, {axis.x1, at.y + height}, RULER_COLOUR);
+    const ImU32 tick = ImGui::GetColorU32(ImGuiCol_TextDisabled);
     const float px_per_s = (axis.x1 - axis.x0) / (axis.hi_s - axis.lo_s);
     const auto fits = [px_per_s](float step) { return step * px_per_s >= MIN_TICK_PX; };
     const auto found = std::ranges::find_if(TICK_STEPS_S, fits);
@@ -181,12 +171,12 @@ draw_ruler(const TimeAxis& axis, float height, float* t_s) {
         const float t = static_cast<float>(i) * step;
         const float x = axis.x(t);
         if (x >= axis.x0) {
-            draw_list->AddLine({x, at.y + (height * 0.45F)}, {x, at.y + height}, TICK_COLOUR);
+            draw_list->AddLine({x, at.y + (height * 0.45F)}, {x, at.y + height}, tick);
             const std::string label = std::format("{:.{}f}", t, decimals);
-            draw_list->AddText({x + 3.0F, at.y}, TICK_COLOUR, label.c_str());
+            draw_list->AddText({x + 3.0F, at.y}, tick, label.c_str());
         }
         if (const float half = axis.x(t + (step * 0.5F)); half >= axis.x0 && half <= axis.x1) {
-            draw_list->AddLine({half, at.y + (height * 0.75F)}, {half, at.y + height}, TICK_COLOUR);
+            draw_list->AddLine({half, at.y + (height * 0.75F)}, {half, at.y + height}, tick);
         }
     }
     const bool held = ImGui::IsItemActive();
@@ -207,11 +197,11 @@ draw_clip_blocks(const Track& track, const TimeAxis& axis, ImRect row, TimelineD
         const ImVec2 lo(std::max(axis.x(track.blocks[i].t), axis.x0), row.Min.y + 2.0F);
         const ImVec2 hi(std::min(axis.x(end_s), axis.x1) - 1.0F, row.Max.y - 2.0F);
         if (hi.x > lo.x) {
-            draw_list->AddRectFilled(lo, hi, BLOCK_COLOUR, 3.0F);
+            draw_list->AddRectFilled(lo, hi, BLOCK_COLOUR, ImGui::GetStyle().FrameRounding);
             // A name longer than its block ends with it.
             draw_list->PushClipRect(lo, hi, true);
-            draw_list->AddText({lo.x + 4.0F, mid - (ImGui::GetTextLineHeight() * 0.5F)}, KEY_COLOUR,
-                               track.blocks[i].clip.c_str());
+            draw_list->AddText({lo.x + ImGui::GetStyle().FramePadding.x, mid - (ImGui::GetTextLineHeight() * 0.5F)},
+                               BLOCK_TEXT, track.blocks[i].clip.c_str());
             draw_list->PopClipRect();
             if (drawn != nullptr) {
                 drawn->blocks.push_back({.x0 = lo.x, .x1 = hi.x, .clip = track.blocks[i].clip});
@@ -283,6 +273,11 @@ class KeyCurves final : public ImCurveEdit::Delegate {
     uint32_t
     GetCurveColor(size_t /*curve*/) override {
         return HIDDEN;
+    }
+
+    unsigned int
+    GetBackgroundColor() override {
+        return ROW_COLOUR;
     }
 
     ImVec2*
@@ -449,7 +444,7 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s, Curv
     clip.ClipWith(ImGui::GetCurrentWindow()->InnerClipRect);
     draw_list->PushClipRect(clip.Min, clip.Max, false);
     const float playhead_x = screen(playhead_s * MS_PER_S, min.y).x;
-    draw_list->AddLine({playhead_x, origin.y}, {playhead_x, origin.y + size.y}, NOW_COLOUR, 1.0F);
+    draw_list->AddLine({playhead_x, origin.y}, {playhead_x, origin.y + size.y}, NOW_COLOUR, playhead_width());
     for (size_t c = 0; c < track.width; c++) {
         draw_list->AddPolyline(lines[c].data(), static_cast<int>(lines[c].size()), COMPONENT_COLOURS[c], 2.0F,
                                ImDrawFlags_None);
@@ -458,8 +453,8 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s, Curv
             const ImVec2* points = curves.GetPoints(handles);
             const editor::TrackKey& key = track.keys[curves.key()];
             const ImVec2 at = screen(key.t * MS_PER_S, key.v[c]);
-            draw_list->AddLine(screen(points[0].x, points[0].y), at, HANDLE_COLOUR, 1.0F);
-            draw_list->AddLine(at, screen(points[1].x, points[1].y), HANDLE_COLOUR, 1.0F);
+            draw_list->AddLine(screen(points[0].x, points[0].y), at, KEY_COLOUR, 1.0F);
+            draw_list->AddLine(at, screen(points[1].x, points[1].y), KEY_COLOUR, 1.0F);
         }
     }
     draw_list->PopClipRect();
@@ -545,6 +540,7 @@ draw_speed_match(const TimeAxis& axis, const Track& position, const Track* block
         last = now;
     }
     ImPlot::SetupAxes("s", "m/s");
+    ImPlot::SetupLegend(ImPlotLocation_East, ImPlotLegendFlags_Outside);
     ImPlot::SetupAxisLimits(ImAxis_X1, static_cast<double>(axis.lo_s), static_cast<double>(axis.hi_s),
                             ImPlotCond_Always);
     ImPlot::PlotLine("path speed", times.data(), speeds.data(), static_cast<int>(times.size()));
@@ -655,7 +651,7 @@ draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::op
     }
     draw_edit_wait(edit);
     if (!edit.error.empty()) {
-        ImGui::TextColored(ImVec4(1.0F, 0.45F, 0.4F, 1.0F), "Not played: %s", edit.error.c_str());
+        ImGui::TextColored(ERROR_COLOUR, "Not played: %s", edit.error.c_str());
     }
 }
 
@@ -690,6 +686,9 @@ draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
                           {names_width() - ImGui::GetStyle().ItemSpacing.x, height})) {
         edit.track = name;
         edit.key = 0;
+    }
+    if (selected) {
+        selection_edge();
     }
     ImGui::SetCursorScreenPos({axis.x0, y});
     const ImRect row({axis.x0, y}, {axis.x1, y + height});
@@ -728,13 +727,16 @@ draw_track_rows(Editor& editor, Frames& frames, Timeline& playback, const std::o
     const float bottom = origin.y + (height * static_cast<float>(count + 1));
     if (const float x = axis.x(edit.time_s); x >= axis.x0 && x <= axis.x1) {
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
-        draw_list->AddLine({x, origin.y}, {x, bottom}, NOW_COLOUR, 2.0F);
+        draw_list->AddLine({x, origin.y}, {x, bottom}, NOW_COLOUR, playhead_width());
         draw_list->AddTriangleFilled({x - DIAMOND_PX, origin.y}, {x + DIAMOND_PX, origin.y},
                                      {x, origin.y + DIAMOND_PX * 1.5F}, NOW_COLOUR);
         edit.drawn.playhead_x = x;
     }
     ImGui::SetCursorScreenPos({axis.x0, bottom + ImGui::GetStyle().ItemSpacing.y});
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab, ZOOM_GRIP);
+    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ZOOM_ACTIVE);
     ImZoomSlider::ImZoomSlider(0.0F, std::max(duration_s, editor::TIME_STEP_S), edit.lo_s, edit.hi_s);
+    ImGui::PopStyleColor(2);
 }
 
 // What this frame drew into `seen`, read back through its panel's ruler from where
@@ -936,7 +938,9 @@ draw_curves(Editor& editor, Frames& frames, Timeline& playback) {
     const ImVec2 size(axis.x1 - axis.x0, std::max(CURVES_MIN_HEIGHT, ImGui::GetContentRegionAvail().y));
     const ImVec2 origin(axis.x0, ImGui::GetCursorScreenPos().y);
     ImGui::SetCursorScreenPos(origin);
-    ImCurveEdit::Edit(curves, size, ImGui::GetID("graph"));
+    const ImGuiID graph = ImGui::GetID("graph");
+    ImCurveEdit::Edit(curves, size, graph);
+    curve_marks(graph);
     draw_curve(curves, origin, size, editor.timeline.time_s, editor.timeline.drawn.curves);
     if (position) {
         draw_speed_match(axis, curves.track(), nullptr);

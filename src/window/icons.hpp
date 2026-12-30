@@ -55,7 +55,8 @@ of(project::AssetKind kind) {
         case project::AssetKind::Import: return ICON_LC_FILE_INPUT;
         case project::AssetKind::Source: return ICON_LC_BOX;
         case project::AssetKind::Texture: return ICON_LC_IMAGE;
-        case project::AssetKind::Animation: return ICON_LC_SPLINE;
+        case project::AssetKind::Animation:
+        case project::AssetKind::Keys: return ICON_LC_SPLINE;
         case project::AssetKind::Probes: return ICON_LC_LIGHTBULB;
         case project::AssetKind::Pack: return ICON_LC_PACKAGE;
         case project::AssetKind::Recording: return ICON_LC_CIRCLE_DOT;

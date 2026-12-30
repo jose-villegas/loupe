@@ -1,0 +1,248 @@
+// Loupe's dark theme. The frame around the render stays neutral.
+#include "window/theme.hpp"
+
+#include "imgui_internal.h"
+#include "implot.h"
+// After imgui.h, whose types it uses.
+#include "ImGuizmo.h"
+
+namespace loupe::window {
+
+namespace {
+
+constexpr ImU32 TEXT = IM_COL32(240, 239, 237, 255);
+constexpr ImU32 SECONDARY = IM_COL32(195, 195, 195, 255);
+constexpr ImU32 PANEL = IM_COL32(22, 22, 22, 255);
+constexpr ImU32 BAR = IM_COL32(12, 12, 12, 255);
+constexpr ImU32 FIELD = IM_COL32(13, 13, 13, 255);
+constexpr ImU32 EDGE = IM_COL32(48, 48, 48, 255);
+constexpr ImU32 SELECTED = IM_COL32(47, 47, 47, 255);
+constexpr ImU32 HOVER = IM_COL32(70, 70, 70, 255);
+constexpr ImU32 ACTIVE = IM_COL32(94, 60, 44, 255);
+constexpr ImU32 ACCENT = IM_COL32(246, 184, 140, 255);
+constexpr ImU32 SCENE = IM_COL32(152, 223, 204, 255);
+constexpr ImU32 ANIMATION = IM_COL32(205, 184, 255, 255);
+constexpr ImU32 GRIP = IM_COL32(133, 133, 133, 255);
+constexpr float STROKE = 2.0F;
+
+ImVec4
+rgba(ImU32 colour) {
+    return ImGui::ColorConvertU32ToFloat4(colour);
+}
+
+void
+controls(ImGuiStyle& style) {
+    auto& ink = style.Colors;
+    ink[ImGuiCol_Text] = rgba(TEXT);
+    ink[ImGuiCol_TextDisabled] = rgba(SECONDARY);
+    ink[ImGuiCol_WindowBg] = rgba(PANEL);
+    ink[ImGuiCol_ChildBg] = rgba(HIDDEN);
+    ink[ImGuiCol_PopupBg] = rgba(IM_COL32(39, 39, 39, 255));
+    ink[ImGuiCol_Border] = rgba(IM_COL32(79, 79, 79, 255));
+    ink[ImGuiCol_BorderShadow] = rgba(HIDDEN);
+    ink[ImGuiCol_FrameBg] = rgba(FIELD);
+    ink[ImGuiCol_FrameBgHovered] = rgba(HOVER);
+    ink[ImGuiCol_FrameBgActive] = rgba(ACTIVE);
+    ink[ImGuiCol_TitleBg] = ink[ImGuiCol_TitleBgActive] = ink[ImGuiCol_TitleBgCollapsed] = rgba(BAR);
+    ink[ImGuiCol_MenuBarBg] = rgba(IM_COL32(17, 17, 17, 255));
+    ink[ImGuiCol_ScrollbarBg] = rgba(ROW_COLOUR);
+    ink[ImGuiCol_ScrollbarGrab] = rgba(IM_COL32(85, 85, 85, 255));
+    ink[ImGuiCol_ScrollbarGrabHovered] = rgba(GRIP);
+    ink[ImGuiCol_ScrollbarGrabActive] = rgba(ACCENT);
+    ink[ImGuiCol_CheckMark] = rgba(ACCENT);
+    ink[ImGuiCol_CheckboxSelectedBg] = rgba(SELECTED);
+    ink[ImGuiCol_SliderGrab] = ink[ImGuiCol_ScrollbarGrab];
+    ink[ImGuiCol_SliderGrabActive] = rgba(ACTIVE);
+    ink[ImGuiCol_Button] = rgba(EDGE);
+    ink[ImGuiCol_ButtonHovered] = rgba(HOVER);
+    ink[ImGuiCol_ButtonActive] = rgba(ACTIVE);
+    ink[ImGuiCol_Header] = rgba(SELECTED);
+    ink[ImGuiCol_HeaderHovered] = rgba(HOVER);
+    ink[ImGuiCol_HeaderActive] = rgba(ACTIVE);
+    ink[ImGuiCol_Separator] = rgba(IM_COL32(9, 9, 9, 255));
+    ink[ImGuiCol_ResizeGrip] = rgba(EDGE);
+    ink[ImGuiCol_SeparatorHovered] = ink[ImGuiCol_ResizeGripHovered] = rgba(GRIP);
+    ink[ImGuiCol_SeparatorActive] = ink[ImGuiCol_ResizeGripActive] = rgba(ACCENT);
+    ink[ImGuiCol_InputTextCursor] = rgba(ACCENT);
+}
+
+void
+docks(ImGuiStyle& style) {
+    auto& ink = style.Colors;
+    ink[ImGuiCol_TabHovered] = rgba(HOVER);
+    ink[ImGuiCol_Tab] = ink[ImGuiCol_TabDimmed] = rgba(BAR);
+    ink[ImGuiCol_TabSelected] = rgba(SELECTED);
+    ink[ImGuiCol_TabSelectedOverline] = rgba(ACCENT);
+    ink[ImGuiCol_TabDimmedSelected] = rgba(PANEL);
+    ink[ImGuiCol_TabDimmedSelectedOverline] = rgba(HIDDEN);
+    ink[ImGuiCol_DockingPreview] = rgba(ACCENT);
+    ink[ImGuiCol_DockingPreview].w = 0.5F;
+    ink[ImGuiCol_DockingEmptyBg] = rgba(BAR);
+    ink[ImGuiCol_PlotLines] = rgba(KEY_COLOUR);
+    ink[ImGuiCol_PlotLinesHovered] = rgba(ACCENT);
+    ink[ImGuiCol_PlotHistogram] = rgba(ACTIVE);
+    ink[ImGuiCol_PlotHistogramHovered] = rgba(SELECTED);
+    ink[ImGuiCol_TableHeaderBg] = ink[ImGuiCol_TableBorderStrong] = rgba(BAR);
+    ink[ImGuiCol_TableBorderLight] = rgba(EDGE);
+    ink[ImGuiCol_TableRowBg] = rgba(HIDDEN);
+    ink[ImGuiCol_TableRowBgAlt] = rgba(IM_COL32(255, 255, 255, 15));
+    ink[ImGuiCol_TextLink] = rgba(ACCENT);
+    ink[ImGuiCol_TextSelectedBg] = rgba(ACTIVE);
+    ink[ImGuiCol_TreeLines] = rgba(EDGE);
+    ink[ImGuiCol_DragDropTarget] = rgba(ACCENT);
+    ink[ImGuiCol_DragDropTargetBg] = rgba(ACCENT);
+    ink[ImGuiCol_DragDropTargetBg].w = 0.15F;
+    ink[ImGuiCol_UnsavedMarker] = ink[ImGuiCol_NavCursor] = ink[ImGuiCol_NavWindowingHighlight] = rgba(ACCENT);
+    ink[ImGuiCol_NavWindowingDimBg] = rgba(IM_COL32(0, 0, 0, 51));
+    ink[ImGuiCol_ModalWindowDimBg] = rgba(IM_COL32(0, 0, 0, 89));
+}
+
+} // namespace
+
+const ImVec4 ERROR_COLOUR = rgba(IM_COL32(255, 173, 168, 255));
+const ImVec4 WARNING_COLOUR = rgba(IM_COL32(255, 214, 143, 255));
+const ImVec4 VALID_COLOUR = rgba(SCENE);
+const ImU32 HIDDEN = IM_COL32(0, 0, 0, 0);
+const ImU32 KEY_COLOUR = IM_COL32(246, 206, 132, 255);
+const ImU32 PICKED_KEY_COLOUR = ACCENT;
+const ImU32 NOW_COLOUR = IM_COL32(255, 177, 138, 255);
+const ImU32 CURVE_COLOUR = ANIMATION;
+const ImU32 BLOCK_COLOUR = IM_COL32(66, 56, 91, 255);
+const ImU32 BLOCK_TEXT = IM_COL32(227, 213, 255, 255);
+const ImU32 ROW_COLOUR = IM_COL32(16, 16, 16, 255);
+const ImU32 SELECTED_ROW_COLOUR = SELECTED;
+const ImU32 ZOOM_GRIP = GRIP;
+const ImU32 ZOOM_ACTIVE = ACCENT;
+const ImU32 CONTROL_OUTLINE = IM_COL32(112, 112, 112, 255);
+// x, y, z, w. Green is lighter than red on both the graph and the handles.
+const std::array<ImU32, 4> COMPONENT_COLOURS = {IM_COL32(255, 128, 128, 255), IM_COL32(161, 242, 181, 255),
+                                                IM_COL32(139, 184, 255, 255), TEXT};
+
+void
+apply_theme(float scale) {
+    auto& style = ImGui::GetStyle();
+    controls(style);
+    docks(style);
+    style.DisabledAlpha = 0.68F;
+    style.WindowRounding = 11;
+    style.ChildRounding = 9;
+    style.FrameRounding = style.MenuItemRounding = style.SelectableRounding = 7;
+    style.PopupRounding = 10;
+    style.ScrollbarRounding = 12;
+    style.GrabRounding = style.TabRounding = 8;
+    style.TabBarBorderSize = 0;
+    style.TabBarOverlineSize = STROKE;
+    style.ScaleAllSizes(scale);
+    style.FontScaleDpi = scale;
+
+    auto& axes = ImGuizmo::GetStyle().Colors;
+    axes[ImGuizmo::DIRECTION_X] = rgba(IM_COL32(182, 38, 38, 255));
+    axes[ImGuizmo::DIRECTION_Y] = rgba(IM_COL32(24, 182, 64, 255));
+    axes[ImGuizmo::DIRECTION_Z] = rgba(IM_COL32(8, 18, 164, 255));
+    axes[ImGuizmo::SELECTION] = rgba(ACCENT);
+    auto& plot = ImPlot::GetStyle();
+    const ImU32 lines[] = {SCENE, ANIMATION, KEY_COLOUR, ACCENT};
+    plot.Colormap = ImPlot::AddColormap("Loupe", lines, IM_ARRAYSIZE(lines));
+    plot.Colors[ImPlotCol_Selection] = rgba(ACCENT);
+}
+
+static void
+outline() {
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, ImGui::GetStyle().FontScaleDpi);
+    ImGui::PushStyleColor(ImGuiCol_Border, CONTROL_OUTLINE);
+}
+
+bool
+checkbox(const char* label, bool* value) {
+    outline();
+    const bool changed = ImGui::Checkbox(label, value);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+    return changed;
+}
+
+bool
+radio_button(const char* label, int* value, int choice) {
+    outline();
+    const bool changed = ImGui::RadioButton(label, value, choice);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+    return changed;
+}
+
+ImVec4
+file_colour(project::AssetKind kind) {
+    switch (kind) {
+        case project::AssetKind::Scene: return rgba(SCENE);
+        case project::AssetKind::Animation: return rgba(ANIMATION);
+        case project::AssetKind::Keys: return rgba(KEY_COLOUR);
+        case project::AssetKind::Other: return rgba(SECONDARY);
+        default: return ImGui::GetStyleColorVec4(ImGuiCol_Text);
+    }
+}
+
+// Unframed tree rows have square corners. Paint their selection under the label.
+void
+tree_selection() {
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const ImVec2 end(at.x + ImGui::GetContentRegionAvail().x, at.y + ImGui::GetTextLineHeight());
+    ImGui::GetWindowDrawList()->AddRectFilled(at, end, SELECTED, ImGui::GetStyle().SelectableRounding);
+}
+
+float
+playhead_width() {
+    return STROKE * ImGui::GetStyle().FontScaleDpi;
+}
+
+void
+selection_edge() {
+    const ImVec2 at = ImGui::GetItemRectMin();
+    const float width = STROKE * ImGui::GetStyle().FontScaleDpi;
+    const float inset = width * 0.5F;
+    ImGui::GetWindowDrawList()->AddRectFilled({at.x, at.y + width}, {at.x + width, ImGui::GetItemRectMax().y - width},
+                                              ACCENT, inset);
+}
+
+// Docking squares the windows. Outline their inner rectangles without taking space from the contents.
+void
+panel_frames() {
+    const auto& ctx = *ImGui::GetCurrentContext();
+    const auto& style = ImGui::GetStyle();
+    for (auto* panel : ctx.Windows) {
+        if (!panel->Active || panel->Hidden || !panel->DockIsActive || !panel->DockTabIsVisible) {
+            continue;
+        }
+        auto* draw = panel->DrawList;
+        draw->PushClipRectFullScreen();
+        const auto box = panel->InnerRect;
+        draw->AddRect({box.Min.x + 1, box.Min.y + 1}, {box.Max.x - 1, box.Max.y - 1}, EDGE, style.ChildRounding,
+                      style.FontScaleDpi);
+        draw->PopClipRect();
+    }
+    if (ctx.ActiveId && ctx.ActiveId == ctx.InputTextState.ID && ctx.NavWindow && ctx.NavId == ctx.ActiveId) {
+        auto* panel = ctx.NavWindow;
+        const auto box = ImGui::WindowRectRelToAbs(panel, panel->NavRectRel[ctx.NavLayer]);
+        panel->DrawList->PushClipRect(panel->InnerRect.Min, panel->InnerRect.Max);
+        panel->DrawList->AddRect(box.Min, box.Max, ACCENT, style.FrameRounding, STROKE * style.FontScaleDpi);
+        panel->DrawList->PopClipRect();
+    }
+}
+
+// ImCurveEdit hard-codes its point outlines and selection box. Keep their antialiased edges.
+void
+curve_marks(ImGuiID graph) {
+    for (auto* child : ImGui::GetCurrentWindow()->DC.ChildWindows) {
+        if (child->ChildId != graph) {
+            continue;
+        }
+        for (auto& vertex : child->DrawList->VtxBuffer) {
+            const auto ink = vertex.col & ~IM_COL32_A_MASK;
+            if (ink == 0x0080ffU || ink == 0x80b0ffU || ink == 0xff0000U) {
+                const auto mark = ink == 0x0080ffU ? KEY_COLOUR : PICKED_KEY_COLOUR;
+                vertex.col = (vertex.col & IM_COL32_A_MASK) | (mark & ~IM_COL32_A_MASK);
+            }
+        }
+    }
+}
+
+} // namespace loupe::window
