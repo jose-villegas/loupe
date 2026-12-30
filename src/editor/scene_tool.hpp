@@ -22,6 +22,14 @@ namespace loupe::editor {
 // to its `local`. False with `why` set, the file and `doc` untouched.
 bool save_scene(SceneDoc& doc, const std::filesystem::path& folder, std::string* why);
 
+// The settings and defaults, and whether the open pack (if any) holds the scene's grid.
+struct ProbeAsk {
+    std::filesystem::path toml, pack, folder;
+};
+
+std::optional<ProbeSettings> read_probes(const ProbeAsk& ask, std::string* why, const std::stop_token& stop);
+bool save_probes(ProbeSettings& probes, const std::filesystem::path& folder, std::string* why);
+
 struct Rebuild {
     bool ok = false;
     // bake.py list --missing's rows: the bakes the saved scene re-keys.
@@ -82,15 +90,15 @@ SceneRead parse_all(const std::string& json, const std::filesystem::path& toml);
 // and `timeline` untouched.
 bool save_timeline(Timeline& timeline, const std::filesystem::path& folder, std::string* why);
 
-// Saves each of `docs` (camera paths or timelines, by name) with `save`;
+// Saves each of `docs` with `save`;
 // false with `why` naming the file of the first that failed, the rest unsaved.
 template <class Doc>
 bool
 save_each(std::map<std::string, Doc>& docs, bool (*save)(Doc&, const std::filesystem::path&, std::string*),
-          const std::filesystem::path& folder, std::string* why) {
+          const std::filesystem::path& folder, std::string* why, std::filesystem::path Doc::* file = &Doc::keys_toml) {
     for (auto& [name, doc] : docs) {
         if (!save(doc, folder, why)) {
-            *why = utf8(doc.keys_toml.filename()) + ": " + *why;
+            *why = utf8((doc.*file).filename()) + ": " + *why;
             return false;
         }
     }

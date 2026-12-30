@@ -1,0 +1,21 @@
+# Add the request after opening: the pack has no baked grid.
+- loupe.open: ${SCENE}
+- loupe.drop_files: {files: ["${SETTINGS}"], to: "//Project/$$0/probes/timeline.scene.toml"}
+- loupe.wait: {until: [{loupe.probes: ~, eq: reading}], timeout_s: 30}
+- loupe.keep: {TICKS: ticks}
+- loupe.wait: {while: [{loupe.probes: ~, eq: reading}], for_s: 1}
+  check: [{loupe.ticks: ~, ne: "${TICKS}"}]
+- loupe.wait: {until: [{loupe.probes: ~, eq: "timeline.scene.toml 2 128 4 (default) No baked probes"}], timeout_s: 60}
+- loupe.input: {ref: "//Inspector/spacing/##value", value: "1.5"}
+- loupe.input: {ref: "//Inspector/directions/##value", value: "256"}
+- loupe.input: {ref: "//Inspector/spp/##value", value: "8"}
+  check: [{loupe.probes: ~, match: "1.5 256 8"}, {loupe.unsaved: ~, eq: true}]
+- loupe.key: ctrl+s
+- loupe.keep: {TICKS: ticks}
+- loupe.wait: {while: [{loupe.unsaved: ~, eq: true}], for_s: 1}
+  check: [{loupe.ticks: ~, ne: "${TICKS}"}]
+- loupe.wait: {until: [{loupe.unsaved: ~, eq: false}], timeout_s: 60}
+- loupe.key: ctrl+z
+  check: [{loupe.probes: ~, match: "1.5 256 4 .default."}, {loupe.unsaved: ~, eq: true}]
+- loupe.key: ctrl+s
+- loupe.wait: {until: [{loupe.unsaved: ~, eq: false}], timeout_s: 60}

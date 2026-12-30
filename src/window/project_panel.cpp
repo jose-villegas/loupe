@@ -101,6 +101,8 @@ scan_into(ProjectView& view) {
     view.filtered_for.reset();
     view.read_imports.clear();
     view.reading.job.cancel(); // what it brings may be of the files before
+    view.probes.job.cancel();
+    view.probes.read.reset();
     view.unimported.clear();
     for (const project::Asset& asset : view.assets) {
         if (asset.kind == project::AssetKind::Source && asset.imports.empty() && !project::locked(asset.path)) {
@@ -224,10 +226,15 @@ void
 file_row(const Rows& rows, const project::Asset& asset) {
     if (ImGui::IsItemClicked()) {
         rows.view.selected = asset.path;
+        rows.view.probes.toggle = false;
         rows.ask.selected = true;
     }
-    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && project::opens(asset.kind)) {
-        rows.ask.open = asset.path;
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+        if (asset.kind == project::AssetKind::Probes) {
+            rows.view.probes.toggle = true;
+        } else if (project::opens(asset.kind)) {
+            rows.ask.open = asset.path;
+        }
     }
     drop_row(rows.view, asset.path.parent_path());
     drag_asset(asset.path);
