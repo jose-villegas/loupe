@@ -268,6 +268,7 @@ observe_project(const std::optional<window::ProjectView>& project, const window:
         seen.project_file = utf8(project->work.docs.project.file);
         seen.project_selected = utf8(project->selected.filename());
         seen.import_read = window::import_read_state(*project);
+        seen.probes = project->probes.shown;
         for (const auto& [source, state] : project->imports.queue.states()) {
             seen.imports.push_back(std::format("{} {}", utf8(source.filename()), project::stage_name(state.stage)));
         }
@@ -458,6 +459,10 @@ draw_timeline_panels(Shown& shown) {
 void
 observe_scene(const Shown& shown, Observed& seen) {
     seen.ready_made = shown.ready_made;
+    const int view = shown.views.empty() ? -1 : shown.frames->view();
+    if (const auto picked = std::ranges::find(shown.views, view, &DebugView::id); picked != shown.views.end()) {
+        seen.debug_view = picked->name;
+    }
     observe_saved(*shown.frames, seen);
     if (shown.editor) {
         seen.scene_ready = shown.scene.open && shown.scene.flight.camera.width > 0;
@@ -918,14 +923,14 @@ draw_outliner_panel(const Shown* shown, window::Editor* editor, window::SourceVi
 // (its import read into `folder`), or `editor`'s or `source`'s object; a live
 // board has no project, so no `view`. The scene a Used by link asked to open, if any.
 std::optional<std::filesystem::path>
-draw_inspector_panel(window::ProjectView* view, window::Editor* editor, const window::SourceView* source,
+draw_inspector_panel(window::ProjectView* view, const window::InspectorScene& scene, const window::SourceView* source,
                      const std::filesystem::path& folder) {
     std::optional<std::filesystem::path> open;
     if (ImGui::Begin(window::INSPECTOR.title.data())) {
         if (view != nullptr && !view->selected.empty()) {
-            open = window::draw_asset_inspector(*view, folder);
-        } else if (editor != nullptr) {
-            window::draw_inspector(*editor);
+            open = window::draw_asset_inspector(*view, folder, scene);
+        } else if (scene.editor != nullptr) {
+            window::draw_inspector(*scene.editor);
         } else if (source != nullptr) {
             window::draw_source_inspector(*source);
         }
@@ -1098,7 +1103,7 @@ class Window {
     void draw_demo_choices(const project::DemosOpened& opened, const project::Project& project);
     // The Outliner, the Project panel and the Inspector, one selection across
     // them; `object_before` is the object selected before this tick's panels.
-    void draw_selection_panels(const std::string& object_before);
+    void draw_selection_panels(const std::string& object_before, Asked& asked);
     // The Project panel over `view`; `object_before` is the object selected as the tick began.
     void draw_assets(window::ProjectView& view, window::Editor* editor, const std::string& object_before);
     // Whether what closes the open scene waits: for its save, or for the answer after one that failed.
@@ -1780,6 +1785,9 @@ Window::held_scene() const {
         for (const auto& [director, timeline] : project_->work.docs.timelines) {
             held.edited.push_back(timeline.keys_toml);
         }
+        for (const auto& [name, probes] : project_->work.docs.probes) {
+            held.edited.push_back(probes.toml);
+        }
     }
     return held;
 }
@@ -1986,7 +1994,7 @@ Window::draw_docked(const window::EditMenu& menu) {
                                 {.demos = demo_sources_, .fetching = source_progress_});
     }
     const bool moved = draw_viewport_panel(status);
-    draw_selection_panels(object_before);
+    draw_selection_panels(object_before, asked);
     if (shown_) {
         apply_shown(*shown_, folders_, asked, moved, was_on, menu, &ok_);
     }
@@ -2146,17 +2154,27 @@ Window::draw_assets(window::ProjectView& view, window::Editor* editor, const std
 }
 
 void
-Window::draw_selection_panels(const std::string& object_before) {
+Window::draw_selection_panels(const std::string& object_before, Asked& asked) {
     window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
     window::SourceView* source = source_ ? &*source_ : nullptr;
     draw_outliner_panel(shown_ ? &*shown_ : nullptr, editor, source, empty_ ? &*empty_ : nullptr, outliner_);
     window::ProjectView* view = project_ ? &*project_ : nullptr;
     if (view != nullptr) {
+        view->probes.shown.clear();
+        view->probes.editable = false;
         draw_assets(*view, editor, object_before);
     }
+    const window::InspectorScene current{.editor = editor,
+                                         .frames = shown_ ? shown_->frames.get() : nullptr,
+                                         .views = shown_ ? std::span<const DebugView>(shown_->views)
+                                                         : std::span<const DebugView>{},
+                                         .pick = asked.view};
     if (std::optional<std::filesystem::path> scene =
-            draw_inspector_panel(view, editor, source, scratch_.path() / IMPORT_READS)) {
+            draw_inspector_panel(view, current, source, scratch_.path() / IMPORT_READS)) {
         open_asset_ = std::move(scene);
+    }
+    if (editor != nullptr && (view == nullptr || !view->probes.editable)) {
+        editor->probe_edit.end(editor->work);
     }
     if (shown_) {
         draw_timeline_panels(*shown_);
@@ -2990,6 +3008,9 @@ Window::close() {
         if (project_) {
             project_->work.edits.drop_scene();
             project_->work.docs.scene = {};
+            project_->work.docs.probes.clear();
+            project_->probes.read.reset();
+            project_->probes.job.cancel();
             project_->work.docs.paths.clear();
             project_->work.docs.timelines.clear();
         }
