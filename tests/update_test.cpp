@@ -1077,6 +1077,22 @@ swap_self(const fs::path& config) {
     return swapped ? 0 : 1;
 }
 
+// A child that swaps `exe`, a copy with its staged update in `config`.
+int
+apply_to(const fs::path& exe, const fs::path& config) {
+    std::string why;
+    return loupe::update::apply_staged(copy_of(loupe::Channel::Releases, exe, config), Follow::Releases, &why) ? 0 : 1;
+}
+
+// A child that downloads `url` to `file`, and prints why when it does not.
+int
+fetch_to(const fs::path& file, const std::string& url, int stalled_s) {
+    std::string why;
+    const bool got = loupe::update::curl(fs::path(file) += ".log", {}, stalled_s)(url, "*/*", file, &why);
+    std::puts(why.c_str());
+    return got ? 0 : 1;
+}
+
 // The test as main() runs it, whatever it was run as.
 int
 run(int argc, char** argv) {
@@ -1084,10 +1100,7 @@ run(int argc, char** argv) {
         return swap_self(loupe::from_utf8(argv[2]));
     }
     if (argc == 4 && std::string(argv[1]) == "--apply") {
-        std::string why;
-        const loupe::update::Copy copy =
-            copy_of(loupe::Channel::Releases, loupe::from_utf8(argv[3]), loupe::from_utf8(argv[2]));
-        return loupe::update::apply_staged(copy, Follow::Releases, &why) ? 0 : 1;
+        return apply_to(loupe::from_utf8(argv[3]), loupe::from_utf8(argv[2]));
     }
     if (argc == 3 && std::string(argv[1]) == "/S" && std::string(argv[2]) == "/relaunch") {
         const char* ran = std::getenv(SETUP_OUT);
@@ -1095,12 +1108,7 @@ run(int argc, char** argv) {
         return 0;
     }
     if (argc == 5 && std::string(argv[1]) == "--fetch") {
-        std::string why;
-        const fs::path file = loupe::from_utf8(argv[3]);
-        const bool got =
-            loupe::update::curl(fs::path(file) += ".log", {}, std::atoi(argv[4]))(argv[2], "*/*", file, &why);
-        std::puts(why.c_str());
-        return got ? 0 : 1;
+        return fetch_to(loupe::from_utf8(argv[3]), argv[2], std::atoi(argv[4]));
     }
     if (argc == 3 && std::string(argv[1]) == "--touch") {
         write(loupe::from_utf8(argv[2]), "");

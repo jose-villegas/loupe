@@ -358,10 +358,14 @@ compare_waits(const fs::path& out, const fs::path& copy) {
     fetch.start(scene);
     double now_s = 0;
     const auto bar = [&] { return fetch.progress(scene, now_s); };
-    bool ok = check(soon([&] { return bar().has_value(); }) && bar()->text.empty(),
+    const auto says = [&] {
+        const auto now = bar();
+        return now ? now->text : std::string("no bar");
+    };
+    bool ok = check(soon([&] { return says().empty(); }),
                     "a scene that opens starts its fetch, with no bar while it is brief");
     now_s = 1;
-    ok &= check(soon([&] { return bar()->text.ends_with(" 50%") || bar()->text.ends_with(" 49%"); }),
+    ok &= check(soon([&] { return says().ends_with(" 50%") || says().ends_with(" 49%"); }),
                 "then its bar says how far it is");
     std::optional<loupe::window::ReferenceRead> read;
     std::jthread compare([&](const std::stop_token& stop) {
