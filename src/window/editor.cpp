@@ -456,7 +456,7 @@ step_save(Editor& editor) {
         return;
     }
     const std::filesystem::path folder = saving(editor) || editor.check_due ? editor.scratch->path() : "";
-    if (editor.save_asked) {
+    if (const std::optional<EditAsk> ask = editor.save_asked) {
         // Windows replaces no file another program reads, and each writes a log the save's tool, or the next check,
         // opens. sync_timelines() builds the tracks again after.
         editor.check_due |= editor.checking.running();
@@ -464,12 +464,11 @@ step_save(Editor& editor) {
         if (!ended(editor.timeline.building) || !unchecked) {
             return;
         }
-        const EditAsk ask = *std::exchange(editor.save_asked, std::nullopt);
+        editor.save_asked.reset();
         editor.status.clear();
         editor.saving.start(
-            [docs = editor.work.docs, as_step = ask.as_step || editor.reopens, folder](const std::stop_token&) mutable {
-                return write_docs(std::move(docs), as_step, folder);
-            });
+            [docs = editor.work.docs, as_step = ask->as_step || editor.reopens,
+             folder](const std::stop_token&) mutable { return write_docs(std::move(docs), as_step, folder); });
     } else if (std::exchange(editor.check_due, false)) {
         editor.checked.reset();
         editor.checking.start([toml = editor.work.docs.scene.toml, folder](const std::stop_token& stop) {
