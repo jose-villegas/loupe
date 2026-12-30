@@ -168,6 +168,11 @@ unsaved_refused(const fs::path& open) {
 }
 
 std::string
+saving_refused(const fs::path& open) {
+    return std::format("{} is being saved: try again once it is", utf8(open.filename()));
+}
+
+std::string
 held_by_open(FileTask task, const fs::path& target, const OpenScene& open) {
     if (task == FileTask::NewScene) {
         return open.busy;

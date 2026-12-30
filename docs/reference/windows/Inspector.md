@@ -19,7 +19,8 @@ name, kind and path. It docks right of the Viewport.
 | Baked: locked | a baked renderer, which may not move. Every object that may not move says why beneath |
 | Path | a camera on a `.keys.toml` path: one row per key, `key 3: t = 12.000 s`; a click picks it. The eye and look_at choice says which point the Viewport's handle moves. A path from a `.glb` clip is shown, not edited; a keys file that did not read says so |
 | unsaved | `Unsaved changes (Ctrl+S saves)` or `No unsaved changes` |
-| status | why the last save was refused, if it was |
+| status | what the last save did, or the file it did not write and why |
+| Saving | the scene is being saved; an edit made meanwhile stays unsaved |
 | bake check | the bakes the last save re-keys |
 
 A file picked in the Project panel shows instead its icon, name and kind, its

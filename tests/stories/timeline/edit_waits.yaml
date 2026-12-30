@@ -32,7 +32,8 @@
 - name: Its y set to 2, and saved before it plays
   loupe.input: {ref: "//Curves/Value/$$1", value: "2"}
 - loupe.key: ctrl+s
-  check: [{loupe.unsaved: ~, eq: false}, {loupe.track_error: ~, ge: 2.9}]
+- loupe.wait: {until: [{loupe.unsaved: ~, eq: false}], timeout_s: 60}
+  check: [{loupe.track_error: ~, ge: 2.9}]
 - name: It plays after the save
   loupe.wait: {until: [{loupe.track_error: ~, le: "${TOLERANCE}"}], timeout_s: 60}
   check: [{loupe.curve_v: ~, near: [[3, 4, 0], "${TOLERANCE}"]}]

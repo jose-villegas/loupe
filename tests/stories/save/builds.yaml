@@ -1,0 +1,16 @@
+# A curve edited, and saved while its tracks are being built: the save ends that
+# build (run.cmake reads that it never finished), and the edit plays after.
+- loupe.open: ${SCENE}
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+- loupe.click: //Timeline/prop.position
+- loupe.input: {ref: //Timeline/Time, value: "1.5"}
+- loupe.click: //Curves
+- loupe.input: {ref: //Curves/Key, value: "1"}
+- loupe.input: {ref: "//Curves/Value/$$1", value: "4"}
+- loupe.wait: {while: [{loupe.track_error: ~, ge: 2.9}], for_s: 2}
+- name: Saved during the build
+  loupe.key: ctrl+s
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.track_error: ~, ge: 2.9}]
+- loupe.wait: {until: [{loupe.track_error: ~, le: "${TOLERANCE}"}], timeout_s: 60}
+  check: [{loupe.curve_v: ~, near: [[3, 6, 0], "${TOLERANCE}"]}]

@@ -1,0 +1,14 @@
+# Ctrl+S three times during a held save gives one more save, of the newest move,
+# and one bake check after it. run.cmake counts them.
+- loupe.include: open.yaml
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+- loupe.key: ctrl+s
+- loupe.input: {ref: "//Inspector/position/$$0", value: "2"}
+- loupe.key: ctrl+s
+- loupe.key: ctrl+s
+- loupe.input: {ref: "//Inspector/position/$$0", value: "3"}
+- loupe.key: ctrl+s
+  check: [{loupe.scene_saving: ~, eq: true}]
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+  check: [{loupe.unsaved: ~, eq: false}]
+- loupe.wait: {while: [{loupe.scene_saving: ~, eq: false}], for_s: 3}

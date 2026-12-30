@@ -12,6 +12,7 @@ something done and link here for the details.
 | [Start panel](windows/Start-Panel.md) | what the window shows without a project: the demo project, recent projects and files |
 | [New project](windows/New-Project.md) | a new project's name and folder |
 | [Delete file](windows/Delete-File.md) | whether a file or a folder goes to the trash |
+| [Saving](windows/Saving.md) | a close that waits for a save, or for an answer after one that failed |
 | [Demo project](windows/Demo-Project.md) | where a copy of autana's demo scenes goes |
 | [Viewport](windows/Viewport.md) | the frame, the handles on the selected object, a camera's path |
 | [Scene](windows/Scene.md) | fly over the placed sources, select and frame objects |

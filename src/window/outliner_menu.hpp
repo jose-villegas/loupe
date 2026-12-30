@@ -33,6 +33,7 @@ struct OutlinerMenu {
     bool drawn = false;
     std::string why;
     std::optional<ObjectAsk> asked;
+    std::optional<ObjectAsk> held; // waits for the scene's save
 };
 
 // Makes the last item, the Project panel's row of `asset`, one that can be dragged to the Outliner.

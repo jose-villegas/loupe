@@ -109,7 +109,10 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `ready_made` | whether the scene opened from an existing sample or matching firmware pack |
 | `eye` | where the camera the shown frame drew through stands, `[x, y, z]` |
 | `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |
-| `unsaved` | whether the open scene's editor holds changes not saved |
+| `unsaved` | whether the open scene's editor holds changes not saved, those being saved included |
+| `scene_saving` | whether the open scene is being saved, or a save waits |
+| `save_status` | what the Inspector says of the last save, such as `Saved sponza.scene.toml` |
+| `outliner_why` | why the Outliner says a change or an undo was not made; empty when none was refused |
 | `opening` | whether a scene is opening: its pack building, or its files being read |
 | `ticks` | the ticks the window has drawn |
 | `boards` | the boards listed, their serials joined by a space |
@@ -161,6 +164,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `block_marks_ms`, `block_clips` | the selected clip track's blocks as the Timeline drew them: each one's start and end in turn, read through the ruler likewise, and the clips they name |
 | `curve_key_ms`, `curve_playhead_ms` | the times Curves' ruler reads where it drew the picked key and its playhead; none when Curves is not shown |
 | `track_error` | the largest difference of the engine's pose of that field from `curve_v`, a rotation's from either sign |
+| `not_played` | why the engine refused the shown director's edited tracks; empty when it did not |
 | `moved_diag` | how far the camera the frame is drawn through moved over the last `loupe.hold`'s measure, or the last `loupe.drag` and the 4 ticks after it, over the scene box's corner-to-corner length |
 | `turned_rad` | how far it turned over the same: its heading's change about the world's up plus its pitch's |
 | `crossing_s` | the seconds the last hold's pace would take to cross the scene's box: its measured seconds over `moved_diag` |

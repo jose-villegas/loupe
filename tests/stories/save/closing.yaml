@@ -1,0 +1,21 @@
+# The project closed during a held save: it waits, Keep open drops the close and
+# the save goes on; asked again during the next save, it closes once that is
+# done. run.cmake reads that both were written.
+- loupe.include: open.yaml
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+- loupe.key: ctrl+s
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
+- loupe.wait: {while: [{loupe.screen: ~, eq: scene}, {loupe.scene_saving: ~, eq: true}], for_s: 1}
+- loupe.screenshot: waits.png
+- loupe.click: //Saving/Keep open
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}], timeout_s: 60}
+- loupe.wait: 5
+  check: [{loupe.screen: ~, eq: scene}, {loupe.unsaved: ~, eq: false}]
+- name: Closed once the next save is done
+  loupe.input: {ref: "//Inspector/position/$$0", value: "2"}
+- loupe.key: ctrl+s
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
+  check: [{loupe.screen: ~, eq: scene}]
+- loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}
