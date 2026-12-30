@@ -19,6 +19,7 @@
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace loupe::window {
@@ -73,9 +74,15 @@ field_label(const char* label, float column) {
 // value being typed is ImGui's own text field, left-aligned already.
 bool
 drag_left(float* value, float speed, const char* format) {
+    // Keep room for two digits even in the narrowest placement fields.
+    const auto& style = ImGui::GetStyle();
+    const float room = (ImGui::CalcItemWidth() - ImGui::CalcTextSize("00").x) * 0.5F;
+    const float inset = std::clamp(room, style.ItemInnerSpacing.x * FIELD_PADDING, style.FramePadding.x);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {inset, style.FramePadding.y});
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, inset);
     const bool typing = ImGui::TempInputIsActive(ImGui::GetID(""));
     if (!typing) {
-        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Text, HIDDEN);
     }
     const bool changed = ImGui::DragFloat("", value, speed, 0.0F, 0.0F, format);
     if (!typing) {
@@ -89,6 +96,7 @@ drag_left(float* value, float speed, const char* format) {
         ImGui::RenderTextClipped(ImVec2(min.x + pad.x, min.y), ImVec2(max.x - pad.x, max.y), text.data(), nullptr,
                                  nullptr, ImVec2(0.0F, 0.5F));
     }
+    ImGui::PopStyleVar(2);
     return changed;
 }
 
@@ -310,11 +318,11 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
         ImGui::SeparatorText("Updates");
         if (about.can_update) {
             int follow = static_cast<int>(about.follow);
-            changed |= ImGui::RadioButton("Off", &follow, static_cast<int>(update::Follow::Off));
+            changed |= radio_button("Off", &follow, static_cast<int>(update::Follow::Off));
             ImGui::SameLine();
-            changed |= ImGui::RadioButton("Official releases", &follow, static_cast<int>(update::Follow::Releases));
+            changed |= radio_button("Official releases", &follow, static_cast<int>(update::Follow::Releases));
             ImGui::SameLine();
-            changed |= ImGui::RadioButton("Main builds", &follow, static_cast<int>(update::Follow::Main));
+            changed |= radio_button("Main builds", &follow, static_cast<int>(update::Follow::Main));
             about.follow = static_cast<update::Follow>(follow);
             ImGui::TextDisabled("Checked at each start");
             draw_update(about);

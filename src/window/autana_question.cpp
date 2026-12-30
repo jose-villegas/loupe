@@ -7,6 +7,7 @@
 #include "window/flow.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"
+#include "window/theme.hpp"
 
 namespace loupe::window {
 
@@ -50,7 +51,7 @@ draw_question(const AutanaQuestion& question, bool* drop_line) {
     AutanaAnswer answer = AutanaAnswer::None;
     ImGui::TextWrapped("%s", question_text(question).c_str());
     if (question.named) {
-        ImGui::Checkbox("Also remove this line from loupe.project.toml", drop_line);
+        checkbox("Also remove this line from loupe.project.toml", drop_line);
     }
     if (!question.address.empty()) {
         if (question.unfit.empty()) {

@@ -3,6 +3,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "window/flow.hpp"
+#include "window/theme.hpp"
 
 namespace loupe::window {
 
@@ -63,7 +64,7 @@ draw_observer_toggle(const Frames& frames, Observer& observer) {
     }
     flow(check_width(OBSERVER));
     const bool was = observer.on;
-    ImGui::Checkbox(OBSERVER, &observer.on);
+    checkbox(OBSERVER, &observer.on);
     if (observer.on && !was) {
         observer.fly = fly_motion_start(frames.observer_pose().value_or(observer.fly.pose),
                                         observer_start_speed(frames.scene_box()), OBSERVER_TUNING);

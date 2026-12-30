@@ -65,6 +65,7 @@
 #include "window/scene_view.hpp"
 #include "window/source_fetch.hpp"
 #include "window/source_view.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace loupe {
@@ -109,6 +110,7 @@ constexpr const char RECORDING_NO_EDITOR[] = "a recording has no scene file to e
 // The Console's share of the viewport's height, when it opens under it.
 constexpr float CONSOLE_SHARE = 0.35F;
 
+using window::checkbox;
 using window::Refusal;
 
 // What opening a scene brought: its pack, ready-made or built, or why there is
@@ -710,7 +712,7 @@ draw_textures(Shown& shown, const std::filesystem::path& config) {
     if (shown.editor) {
         window::flow(window::check_width("Textures"));
     }
-    if (!ImGui::Checkbox("Textures", &*on)) {
+    if (!checkbox("Textures", &*on)) {
         return;
     }
     std::string why;
@@ -878,9 +880,8 @@ draw_empty_outliner(EmptyScene& scene, window::OutlinerMenu& menu) {
         if (menu.renaming == row.name) {
             draw_object_name(menu);
         } else {
-            // manual: data, the scene's objects
-            if (ImGui::Selectable(row.name.c_str(), scene.selected == row.name, ImGuiSelectableFlags_None,
-                                  ImGui::CalcTextSize(row.name.c_str()))) {
+            if (window::selectable_row(row.name.c_str(), scene.selected == row.name,
+                                       ImGui::CalcTextSize(row.name.c_str()))) {
                 scene.selected = row.name;
             }
             object_menu(menu, row.name);

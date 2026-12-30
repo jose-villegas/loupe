@@ -224,6 +224,7 @@ add_library(loupe_window OBJECT
     src/window/outliner_menu.cpp
     src/window/panels.cpp
     src/window/path_editor.cpp
+    src/window/theme.cpp
     src/window/timeline_editor.cpp
     src/window/source_fetch.cpp
     src/window/source_view.cpp

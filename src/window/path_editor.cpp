@@ -16,7 +16,7 @@
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
-#include "window/key_colours.hpp"
+#include "window/theme.hpp"
 
 namespace loupe::window {
 
@@ -28,7 +28,6 @@ using editor::KeyPoint;
 // Points along the drawn curve: enough that a 45 s tour reads as a curve.
 constexpr int CURVE_SAMPLES = 256;
 constexpr float EYE_RADIUS_PX = 5.0F, LOOK_RADIUS_PX = 3.0F, MARKER_RADIUS_PX = 6.0F, LINE_PX = 2.0F;
-constexpr ImU32 CURVE_COLOUR = IM_COL32(255, 200, 60, 220);
 // Inspector drag speeds per pixel: seconds, scene units.
 constexpr float TIME_SPEED = 0.01F, POINT_SPEED = 0.05F;
 
@@ -190,9 +189,9 @@ key_fields(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& ke
     int handle_on = static_cast<int>(pick.point);
     ImGui::TextUnformatted("Handle on");
     ImGui::SameLine();
-    ImGui::RadioButton("eye##handle", &handle_on, static_cast<int>(KeyPoint::Eye));
+    radio_button("eye##handle", &handle_on, static_cast<int>(KeyPoint::Eye));
     ImGui::SameLine();
-    ImGui::RadioButton("look_at##handle", &handle_on, static_cast<int>(KeyPoint::LookAt));
+    radio_button("look_at##handle", &handle_on, static_cast<int>(KeyPoint::LookAt));
     if (editor.path.key) {
         editor.path.key->point = static_cast<KeyPoint>(handle_on);
     }
@@ -340,6 +339,7 @@ void
 draw_marker(ImDrawList& draw, const PathView& on_frame, const std::vector<CameraKey>& keys, uint32_t shown_ms) {
     const transformf_t at = pose_on(editor::path_curve(keys), editor::clip_seconds(keys, shown_ms));
     if (const std::optional<ImVec2> marker = on_frame.screen(point(at.position))) {
+        draw.AddCircle(*marker, MARKER_RADIUS_PX, MARKER_RIM, 0, LINE_PX * 2);
         draw.AddCircle(*marker, MARKER_RADIUS_PX, NOW_COLOUR, 0, LINE_PX);
     }
 }
@@ -478,7 +478,7 @@ bool
 draw_free_view_toggle(Editor& editor, const Frames& frames) {
     PathEdit& edit = editor.path;
     bool on = edit.free.on;
-    const bool clicked = ImGui::Checkbox("Free view", &on);
+    const bool clicked = checkbox("Free view", &on);
     ImGui::SetItemTooltip("Fly the camera by hand (WASD, right drag) to see its path from outside");
     if (!clicked) {
         return false;

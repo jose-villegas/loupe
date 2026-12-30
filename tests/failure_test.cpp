@@ -13,6 +13,7 @@
 #include "imgui_internal.h"
 #include "window/fonts.hpp"
 #include "window/panels.hpp"
+#include "window/theme.hpp"
 
 namespace {
 
