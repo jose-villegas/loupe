@@ -62,13 +62,8 @@ position = [0.0, 1.0, 5.0]
 [objects.camera]
 
 [[objects]]
-name = 'tripod'
-position = [2.0, 0.0, 0.0]
-
-[[objects]]
 name = 'side'
-parent = 'tripod'
-position = [1.0, 1.0, 5.0]
+position = [3.0, 1.0, 5.0]
 [objects.camera]
 
 [[objects]]

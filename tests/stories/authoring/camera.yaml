@@ -16,8 +16,8 @@
 - loupe.input: {ref: "//Outliner/##Name", value: pyramid}
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 120}
   check: [{loupe.unsaved: ~, eq: false}, {loupe.eye: ~, near: [[3, 1, -5], 0.001]}]
-- loupe.right_click: //Outliner/tripod/side
+- loupe.right_click: //Outliner/side
 - loupe.click: "//$FOCUSED/Rename"
-- loupe.input: {ref: "//Outliner/**/##Name", value: other}
+- loupe.input: {ref: "//Outliner/##Name", value: other}
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}], timeout_s: 120}
   check: [{loupe.eye: ~, eq: "${DEFAULT}"}, {loupe.refusal: ~, eq: ""}]
