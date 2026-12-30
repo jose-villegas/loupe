@@ -271,7 +271,7 @@ draw_source(SourceView& shown) {
         const std::optional<uint32_t> row = shown.view->drawing().row_at(click->x, click->y);
         select(shown, row ? object_of(shown.mesh(), *row) : std::nullopt);
     }
-    if (shown.selected && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+    if (shown.selected && clear_selection_key()) {
         select(shown, std::nullopt);
     }
     return ask;

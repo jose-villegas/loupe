@@ -10,6 +10,8 @@ enum class Modal : uint8_t { Closed, Open, Dismissed };
 
 // Only Open needs EndPopup(). The title bar's close button and Escape dismiss.
 Modal begin_modal(const char* title);
+// Escape outside a text field or dialog.
+bool clear_selection_key();
 
 // Puts the next item, `width` pixels wide, beside the last item when it fits
 // before the panel's right edge, else on the next line.

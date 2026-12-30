@@ -24,12 +24,18 @@
 - loupe.click: "//loupe/##MenuBar/###About"
 - loupe.click: "//About/Close"
 - loupe.open: "${OUT}/loupe.project.toml"
+- loupe.click: "//Project/$$0/files/notes.txt"
+  check: [{loupe.project_selected: ~, eq: notes.txt}]
+- loupe.click: "//loupe/##MenuBar/###About"
+- loupe.key: Escape
+  check: [{loupe.project_selected: ~, eq: notes.txt}]
 - loupe.right_click: "//Project/$$0/files/notes.txt"
 - loupe.click: "//$FOCUSED/Delete..."
 - loupe.click: "//Delete file/#CLOSE"
 - loupe.right_click: "//Project/$$0/files/notes.txt"
 - loupe.click: "//$FOCUSED/Delete..."
 - loupe.key: Escape
+  check: [{loupe.project_selected: ~, eq: notes.txt}]
 - loupe.click: "//loupe/##MenuBar/File"
 - loupe.click: "//$FOCUSED/Close Project"
   check: [{loupe.project_file: ~, eq: ""}]

@@ -2158,7 +2158,7 @@ Window::draw_assets(window::ProjectView& view, window::Editor* editor, const std
     // and Escape clears an asset's as it clears an object's.
     const std::string object = selected_object();
     const bool picked = !object.empty() && object != object_before;
-    if (picked || (!closing_ && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape))) {
+    if (picked || window::clear_selection_key()) {
         view.selected.clear();
     }
 }

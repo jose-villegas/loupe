@@ -305,7 +305,7 @@ edit_keys(Editor& editor, bool letters) {
     if (ImGui::IsPopupOpen(SAVING.title.data())) {
         return ask;
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::GetIO().WantTextInput && !dragging(editor)) {
+    if (clear_selection_key() && !dragging(editor)) {
         editor.selected.clear();
         editor.path.key.reset();
     }
