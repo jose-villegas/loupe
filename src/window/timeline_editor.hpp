@@ -6,9 +6,11 @@
 // time view, and the selected key's fields) and an ImPlot speed match.
 // Every change is a SetTracks on the editor's one EditStack; once it ends, the
 // engine plays the TRCK entry autana's scene_edit.py trck builds from the
-// tracks (Frames::set_tracks), so what plays is what a pack would hold.
+// tracks in the background (Frames::set_tracks), so what plays is what a pack
+// would hold.
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -18,6 +20,7 @@
 #include "editor/doc.hpp"
 #include "editor/tracks.hpp"
 #include "engine/frames.hpp"
+#include "window/background_job.hpp"
 #include "window/observed.hpp"
 
 namespace loupe::window {
@@ -71,11 +74,18 @@ struct TimelineDrawn {
     }
 };
 
+// What scene_edit.py trck built of a timeline's tracks: the entry, or why there is none.
+struct BuiltTracks {
+    std::optional<std::vector<uint8_t>> trck;
+    std::string why;
+};
+
 // The Timeline's state: the shown director and the selected track
-// (Track::name()) and key, the time field, the edit under way, the tracks the
-// engine was last given for each director (a pack's own at open), the last
-// refusal of trck or set_tracks, shown until an edit plays, the seconds both
-// panels show (the whole timeline until zoomed), and what this frame drew.
+// (Track::name()) and key, the time field, the edit under way, the tracks
+// last tried for each director, played or refused (a pack's own at open), the
+// timeline whose tracks are being built, the last refusal of trck or set_tracks,
+// shown until an edit plays, the seconds both panels show (the whole timeline
+// until zoomed), and what this frame drew.
 struct TimelineEdit {
     std::string director, track;
     int key = 0;
@@ -83,6 +93,8 @@ struct TimelineEdit {
     // While a track is edited, by a curve handle or a Curves field: one SetTracks when it ends.
     editor::ListEdit<editor::SetTracks> drag;
     std::map<std::string, std::vector<editor::Track>> sent;
+    editor::Timeline asked;
+    BackgroundJob<BuiltTracks> building; // `asked`'s, by scene_edit.py trck
     std::string error;
     float lo_s = 0.0F, hi_s = 0.0F;
     TimelineDrawn drawn;
@@ -96,9 +108,11 @@ void open_timelines(Editor& editor, std::map<std::string, editor::Timeline> time
 // `why` set when no track is selected, its object is not the selected one, or
 // its field is not a placement's.
 bool key_here(Editor& editor, std::string* why);
-// Gives the engine each director's tracks that changed since it was last
-// given them, no edit being under way: scene_edit.py trck, then
-// Frames::set_tracks. False when one was refused (TimelineEdit::error says why).
+// Gives the engine each director's tracks that changed since they were
+// last tried, no edit being under way: scene_edit.py trck in the background,
+// one director at a time, then Frames::set_tracks on the tick it lands. A
+// build of tracks changed since is dropped, and the newest are built. False
+// when one was refused (TimelineEdit::error says why).
 bool sync_timelines(Editor& editor, Frames& frames, const std::filesystem::path& folder);
 
 // Takes the shown director's clock as the panels' time while it plays; once a

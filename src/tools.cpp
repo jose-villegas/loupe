@@ -174,11 +174,11 @@ python_for(const fs::path& tools) {
 // this machine's Python settings nor its packages.
 bool
 run_python(const fs::path& tools, std::vector<std::string> args, const fs::path& log, const std::stop_token& stop = {},
-           int* exit_code = nullptr) {
+           int* exit_code = nullptr, const Environment& environment = {}) {
     if (on_carried(tools)) {
         args.insert(args.begin(), {"-E", "-s"});
     }
-    return run(python_for(tools), args, log, stop, exit_code);
+    return run(python_for(tools), args, log, stop, exit_code, environment);
 }
 
 fs::path
@@ -267,7 +267,8 @@ unpacked(const fs::path& tools, std::string* why, const std::stop_token& stop) {
 // `args`, as autana_tool() runs it; with `launcher`, Python code that runs it.
 std::optional<std::string>
 run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::string>& args, const fs::path& log,
-         std::string* why, const std::stop_token& stop = {}, const char* launcher = nullptr) {
+         std::string* why, const std::stop_token& stop = {}, const char* launcher = nullptr,
+         const Environment& environment = {}) {
     if (!unpacked(tools, why, stop)) {
         return std::nullopt;
     }
@@ -280,7 +281,7 @@ run_tool(const fs::path& tools, const fs::path& script, const std::vector<std::s
         line.insert(line.begin(), {"-c", std::string(NOT_FROM_HERE) + launcher});
     }
     line.insert(line.end(), args.begin(), args.end());
-    const bool ok = run_python(tools, line, log, stop);
+    const bool ok = run_python(tools, line, log, stop, nullptr, environment);
     std::string out = read_trimmed(log);
     if (!ok) {
         *why = broke(utf8(script.filename()), log);
@@ -593,8 +594,8 @@ head_of(const fs::path& repo, const fs::path& log, const std::string& revision) 
 
 std::optional<std::string>
 autana_tool(const fs::path& script, const std::vector<std::string>& args, const fs::path& log, std::string* why,
-            const std::stop_token& stop) {
-    return run_tool(tool_checkout(), script, args, log, why, stop);
+            const std::stop_token& stop, const Environment& environment) {
+    return run_tool(tool_checkout(), script, args, log, why, stop, nullptr, environment);
 }
 
 std::optional<std::string>

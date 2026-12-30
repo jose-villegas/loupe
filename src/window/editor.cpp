@@ -359,8 +359,10 @@ apply(Editor& editor, const EditAsk& ask) {
     if (dragging(editor) || !ask.save || editor.scratch == nullptr) {
         return;
     }
-    // A running check reads the file the save writes, and writes the log the next check opens.
+    // A running check reads the file the save writes, and writes the log the next check opens. So does a build of
+    // edited tracks, with their keys file and the save's own log; sync_timelines() starts it again.
     editor.checking.stop();
+    editor.timeline.building.stop();
     std::string why;
     const std::filesystem::path folder = editor.scratch->path();
     const std::filesystem::path& toml = editor.work.docs.scene.toml;

@@ -20,16 +20,20 @@ constexpr loupe::test::Checks check{TEST};
 // How long a job may take to land once nothing holds it.
 constexpr auto LANDS_WITHIN = std::chrono::seconds(10);
 
+// Whether `job` lands within LANDS_WITHIN.
+bool
+lands(const loupe::window::BackgroundJob<int>& job) {
+    const auto until = std::chrono::steady_clock::now() + LANDS_WITHIN;
+    while (!job.landed() && std::chrono::steady_clock::now() < until) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return job.landed();
+}
+
 // `job`'s result, taken once it lands; none when it does not within LANDS_WITHIN.
 std::optional<int>
 landed(loupe::window::BackgroundJob<int>& job) {
-    const auto until = std::chrono::steady_clock::now() + LANDS_WITHIN;
-    std::optional<int> got = job.take();
-    while (!got && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        got = job.take();
-    }
-    return got;
+    return lands(job) ? job.take() : std::nullopt;
 }
 
 // A job that runs until it is stopped: -1 then, or 1 if it ran out of time.
@@ -51,10 +55,11 @@ takes_what_lands() {
         go.wait();
         return 7;
     });
-    ok &= check(job.running() && !job.take(), "running, nothing yet");
+    ok &= check(job.running() && !job.landed() && !job.take(), "running, nothing yet");
     go.set_value();
+    ok &= check(lands(job) && job.running(), "landed, not taken yet");
     ok &= check(landed(job) == 7, "what it brought, once it lands");
-    ok &= check(!job.running(), "taken, it runs no more");
+    ok &= check(!job.running() && !job.landed(), "taken, it runs no more");
     return ok;
 }
 

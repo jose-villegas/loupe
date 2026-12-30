@@ -1,6 +1,6 @@
 // Work the window runs off its thread, such as a Refresh's git, a scene's
-// pack build or a save's bake check, and takes back on a later tick once it
-// has landed.
+// pack build, an edited timeline's build or a save's bake check, and takes back
+// on a later tick once it has landed.
 #pragma once
 
 #include <chrono>
@@ -20,7 +20,7 @@ namespace loupe::window {
 // dropping what it brings, as destroying it does.
 //
 // start(work) runs work(stop) on its own thread, after stop(). take() gives
-// what the job brought once it has landed, T{} if it threw, none before.
+// what the job brought once it has landed(), T{} if it threw, none before.
 // running() is true from start() to take() or stop(); cancelled() whether
 // cancel() was asked; elapsed_s() the seconds since start().
 template <typename T> class BackgroundJob {
@@ -49,9 +49,14 @@ template <typename T> class BackgroundJob {
         return job_.valid();
     }
 
+    bool
+    landed() const {
+        return job_.valid() && job_.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    }
+
     std::optional<T>
     take() {
-        if (!job_.valid() || job_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+        if (!landed()) {
             return std::nullopt;
         }
         try {

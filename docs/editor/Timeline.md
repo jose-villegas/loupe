@@ -8,8 +8,9 @@ the copy, then click **Capybara in Sponza** in the Viewport.
    shows where it switches from idle to walking and back.
 2. Open **Curves** beside Timeline and set **Key** to `2` (the third key).
    Change the middle **Value** field, Y, from `0` to `25` to lift the capybara.
-3. Scrub the ruler to see the change. Press **Ctrl+Z** to undo or **Ctrl+S**
-   to save it in the project's `capybara_sponza/stroll.keys.toml`.
+3. Once **Applying the edit** has gone, scrub the ruler to see the change.
+   Press **Ctrl+Z** to undo or **Ctrl+S** to save it in the project's
+   `capybara_sponza/stroll.keys.toml`.
 
 The regular Sponza and Bistro demos use camera paths. Their camera keys
 open in the Inspector, and the Timeline and Curves tabs stay hidden.
@@ -40,8 +41,9 @@ places its object, less the track's offset; K does it too. The object must be
 the selected one. A keys file is in glTF's frame, which the pack mirrors in z
 into autana's, so the key is the placement mirrored: a z of -1 keys as 1.
 
-Once an edit ends, the director plays the tracks as a pack would hold them,
-with no rebuild. Every edit is undone with Ctrl+Z. Save writes each changed
+Once an edit ends, autana builds its tracks in the background; a bar shows in
+both panels after half a second. The director then plays them as a pack would
+hold them. The edit stays on screen meanwhile, and a newer one replaces it. Every edit is undone with Ctrl+Z. Save writes each changed
 timeline and keeps the file's comments and each kept row's lines.
 
 ```mermaid
@@ -51,7 +53,8 @@ sequenceDiagram
     participant S as scene_edit.py
     participant F as Frames
     C->>E: SetTracks, when the edit ends
-    E->>S: trck: the tracks' TRCK entry
+    E->>S: trck, in the background: the tracks' TRCK entry
+    Note over S: a newer edit or a Save ends it, and it starts again
     S->>F: set_tracks: the director plays it
     Note over F: set again after every checkpoint restore
     E->>S: set-tracks, on Save: the keys file

@@ -116,10 +116,10 @@ std::optional<Head> head_of(const std::filesystem::path& repo, const std::filesy
 // autana's tool `script` (a path under launcher/tools) on the pack tool's
 // Python with `args`, its output into `log`; the output, trailing newlines
 // dropped, or none with `why` set to the script and its output. A request on
-// `stop` ends it, and it counts as failed.
+// `stop` ends it, and it counts as failed. `environment` as run_logged() takes it.
 std::optional<std::string> autana_tool(const std::filesystem::path& script, const std::vector<std::string>& args,
                                        const std::filesystem::path& log, std::string* why,
-                                       const std::stop_token& stop = {});
+                                       const std::stop_token& stop = {}, const Environment& environment = {});
 // The same on the checkout `tools`, whichever the open project's is by then.
 std::optional<std::string> autana_tool(const std::filesystem::path& tools, const std::filesystem::path& script,
                                        const std::vector<std::string>& args, const std::filesystem::path& log,
