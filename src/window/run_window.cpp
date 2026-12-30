@@ -1213,6 +1213,8 @@ class Window {
     // Shows the board View was pressed for, live. A person's reservation is
     // first taken off this thread, so the link runs inside it.
     void view_asked();
+    // Opens the window under all the others, over the whole viewport; end it with ImGui::End().
+    void begin_window();
     // Notes when the live board's stream last brought a frame.
     void count_frames();
     // Closes the open project and its scene, back to the start panel.
@@ -1461,6 +1463,20 @@ Window::count_frames() {
 }
 
 void
+Window::begin_window() {
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->WorkPos);
+    ImGui::SetNextWindowSize(viewport->WorkSize);
+    // Docked panels stand on the empty dock's background.
+    const ImGuiCol background = project_ || shown_ ? ImGuiCol_DockingEmptyBg : ImGuiCol_WindowBg;
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(background));
+    ImGui::Begin(TITLE, nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_MenuBar
+                     | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImGui::PopStyleColor();
+}
+
+void
 Window::tick(std::optional<window::Picture>* picture) {
     ++ticks_;
     take_autana();
@@ -1473,16 +1489,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     take_reference();
     source_fetch_.take();
     take_renderer();
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->WorkPos);
-    ImGui::SetNextWindowSize(viewport->WorkSize);
-    // Docked panels stand on the empty dock's background.
-    const ImGuiCol background = project_ || shown_ ? ImGuiCol_DockingEmptyBg : ImGuiCol_WindowBg;
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(background));
-    ImGui::Begin(TITLE, nullptr,
-                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_MenuBar
-                     | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus);
-    ImGui::PopStyleColor();
+    begin_window();
     ImGuizmo::BeginFrame();
     window::EditMenu menu = edit_menu();
     if (updater_) {
