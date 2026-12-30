@@ -63,7 +63,7 @@ row(const std::string& name, std::span<const std::string> components, bool baked
     ImGui::PushStyleVarX(ImGuiStyleVar_FramePadding, 0.0F);
     const float start = at.x + ImGui::GetTreeNodeToLabelSpacing();
     const float end = at.x + ImGui::GetContentRegionAvail().x - gap;
-    const size_t count = components.size() - (front.primary ? 1U : 0U) + (baked ? 1U : 0U);
+    const size_t count = components.size() - static_cast<size_t>(front.primary) + static_cast<size_t>(baked);
     const float step = width * SECONDARY_SCALE + gap;
     const float extras = end - static_cast<float>(count) * step;
     const float room = extras - start - width - text_width(" ");
