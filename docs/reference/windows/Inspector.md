@@ -15,8 +15,8 @@ name, kind and path. It docks right of the Viewport.
 
 | Part | Shows |
 |---|---|
-| name and kind | the object's path in the scene and its kind |
-| Baked: locked | a baked renderer, which may not move. Every object that may not move says why beneath |
+| name and components | the object's path in the scene, then each component with its [Outliner icon](Outliner.md) |
+| Baked lighting: locked | a baked renderer, which may not move. Every object that may not move says why beneath |
 | Path | a camera on a `.keys.toml` path: one row per key, `key 3: t = 12.000 s`; a click picks it. The eye and look_at choice says which point the Viewport's handle moves. A path from a `.glb` clip is shown, not edited; a keys file that did not read says so |
 | unsaved | `Unsaved changes (Ctrl+S saves)` or `No unsaved changes` |
 | status | what the last save did, or the file it did not write and why |

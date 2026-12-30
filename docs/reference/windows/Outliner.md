@@ -5,10 +5,36 @@ over the Project panel.
 
 ![The Outliner on the capybara scene, the capybara selected](../../shots/outliner.png)
 
-| Row | Shows |
-|---|---|
-| name | a click selects the object, a double-click frames it in [Scene](Scene.md), the arrow folds its children |
-| kind | after the name, dimmed: its components as autana's `scene_edit.py read` names them, and `baked` for a baked renderer |
+Click a row to select the object, double-click to frame it in [Scene](Scene.md).
+The arrow folds its children. Hover over an icon for its meaning or a shortened
+name for the whole name.
+
+Before the name, look for a camera, light, mesh or animated model, in that
+order. A folder takes their place if none applies. Other components go on
+the right, with a stamp for a baked mesh. The [Inspector](Inspector.md)
+shows the same icons beside the component names.
+
+| Icon | Meaning | Component in the scene file |
+|---|---|---|
+| Video camera | Camera | `camera` |
+| Sun | Light | `light` |
+| Cube | Mesh | `mesh_renderer` |
+| Paw | Animated model | `skinned_renderer` |
+| Folder | Group | None of the four above |
+| Clapperboard | Timeline or camera path | `director` |
+| Pulse | Animation | `animator` |
+| Chain | Follows another object | `position_constraint` |
+| Target | Turns towards another object | `aim_constraint` |
+| Circular arrow | Hinge | `hinge` |
+| Four diamonds | Another component | Its name on hover |
+| Stamp | Baked lighting: locked | `bake = true` |
+
+**Search** matches object names, component names and the words on the icons'
+tooltips, ignoring case. As in [Project](Project.md), separate alternatives
+with commas and start an exclusion with `-`. A matching child keeps its
+parents in view. A row being renamed stays visible until the edit ends.
+
+![Searching for “animated model” leaves the capybara in view](../../shots/outliner-filter.png)
 
 | Control | Where | Does |
 |---|---|---|
@@ -29,6 +55,8 @@ scenes take no more meshes: add them to a project of your own. An object with
 
 An object's name is letters, digits and `_`, at most 31, not starting with a
 digit. One that another object has is refused, and the panel says why.
+In a hand-edited scene without meshes, rows with missing or repeated names
+stay visible. Give them unique names in the file before editing them here.
 
 Each of these is written to the scene's file at once, after any moves not saved
 yet, and the scene opens again. Undo takes it back, one change at a time; moves

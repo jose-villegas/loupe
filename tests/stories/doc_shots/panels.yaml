@@ -8,3 +8,6 @@
 - loupe.screenshot: {out: outliner.png, crop: Outliner}
 - loupe.screenshot: {out: inspector.png, crop: Inspector}
 - loupe.screenshot: {out: frame-debugger.png, crop: Frame debugger}
+- loupe.input: {ref: "//Outliner/Filter", value: "animated model"}
+- loupe.visible: //Outliner/capybara
+- loupe.screenshot: {out: outliner-filter.png, crop: Outliner}

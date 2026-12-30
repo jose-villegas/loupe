@@ -141,53 +141,6 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
     }
 }
 
-// The last item as the row of `object`: its clicks, its menu and, after it, its kind.
-void
-outliner_row(Editor& editor, OutlinerMenu& menu, const editor::Object& object) {
-    if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
-        editor.selected = object.path;
-        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-            editor.frame_object = object.path;
-        }
-    }
-    object_menu(menu, object.path);
-    const std::string kind = object.kind + (object.baked ? ", baked" : "");
-    flow(text_width(kind.c_str()));
-    hint(kind.c_str());
-}
-
-void
-outliner_node(Editor& editor, OutlinerMenu& menu, size_t index) {
-    const editor::Object& object = editor.work.docs.scene.objects[index];
-    const std::vector<size_t>& children = editor.children[index];
-    ImGuiTreeNodeFlags flags =
-        ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
-    if (children.empty()) {
-        flags |= ImGuiTreeNodeFlags_Leaf;
-    }
-    const bool edited = menu.renaming == object.path;
-    const bool selected = !edited && editor.selected == object.path;
-    if (edited) {
-        flags &= ~ImGuiTreeNodeFlags_SpanAvailWidth; // the field has the rest of the row
-    }
-    begin_tree_row(selected);
-    // manual: data, the scene's objects
-    const bool open = ImGui::TreeNodeEx(object.path.c_str(), flags, "%s", edited ? "" : object.path.c_str());
-    end_tree_row(selected);
-    if (edited) {
-        ImGui::SameLine(0.0F, 0.0F);
-        draw_object_name(menu);
-    } else {
-        outliner_row(editor, menu, object);
-    }
-    if (open) {
-        for (const size_t child : children) {
-            outliner_node(editor, menu, child);
-        }
-        ImGui::TreePop();
-    }
-}
-
 // The bake check's result, once it is in.
 void
 collect_check(Editor& editor) {
@@ -246,15 +199,9 @@ editor_over(editor::Work& work, editor::SceneDoc doc) {
     Editor editor(work);
     editor.work.docs.scene = std::move(doc);
     const std::vector<editor::Object>& objects = editor.work.docs.scene.objects;
-    editor.children.resize(objects.size());
-    for (size_t i = 0; i < objects.size(); i++) {
-        const auto parent = std::ranges::find(objects, objects[i].parent, &editor::Object::path);
-        if (parent == objects.end()) {
-            editor.roots.push_back(i);
-        } else {
-            editor.children[static_cast<size_t>(parent - objects.begin())].push_back(i);
-        }
-        editor.sent[objects[i].path] = objects[i].local;
+    editor.tree = object_tree(objects);
+    for (const auto& object : objects) {
+        editor.sent[object.path] = object.local;
     }
     return editor;
 }
@@ -534,13 +481,7 @@ save_notice(const Editor& editor) {
 
 void
 draw_outliner(Editor& editor, OutlinerMenu& menu) {
-    for (const size_t root : editor.roots) {
-        outliner_node(editor, menu, root);
-    }
-    outliner_background(menu, editor.selected,
-                        std::ranges::any_of(editor.work.docs.scene.objects, [](const editor::Object& object) {
-                            return object.baked || object.kind.find("skinned_renderer") != std::string::npos;
-                        }));
+    draw_objects(editor.tree, editor.work.docs.scene.objects, menu, editor.selected, &editor.frame_object);
 }
 
 void
@@ -549,11 +490,12 @@ draw_inspector(Editor& editor) {
     if (object == nullptr) {
         hint("Select an object in the outliner or the viewport");
     } else {
-        // The kind on its own line: the path may have wrapped.
         ImGui::TextWrapped("%s", object->path.c_str());
-        hint(object->kind.c_str());
+        component_names(object->components);
         if (object->baked) {
-            ImGui::TextColored(WARNING_COLOUR, "Baked: locked");
+            ImGui::PushStyleColor(ImGuiCol_Text, WARNING_COLOUR);
+            ImGui::TextWrapped("%s %s", icon::BAKED.glyph, icon::BAKED.name);
+            ImGui::PopStyleColor();
         }
         if (!editor::placeable(*object)) {
             hint(object->locked.c_str());

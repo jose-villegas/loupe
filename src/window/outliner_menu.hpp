@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 
+#include "imgui.h"
 #include "window/name_field.hpp"
 
 namespace loupe::window {
@@ -28,6 +29,7 @@ struct ObjectAsk {
 // empty for none, that field, and whether its row was drawn this tick; why the
 // last change was not made; and the change asked this tick, taken by the window.
 struct OutlinerMenu {
+    ImGuiTextFilter filter;
     std::string renaming;
     NameField field;
     bool drawn = false;
