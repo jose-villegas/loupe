@@ -38,7 +38,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         margin="0.223,0.223",
         width=4.445];
     loupe [height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">Loupe</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">Loupe is a frame debugger and scene editor<BR/>for the autana engine.</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">Loupe</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">Loupe is the desktop editor for autana, an<BR/>engine for ESP32-S3 boards.</FONT></TD></TR></TABLE>>,
         likec4_id=loupe,
         likec4_level=0,
         margin="0.223,0.223",
@@ -4962,10 +4962,10 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <!-- loupe -->
 <g id="node2" class="node">
 <title>loupe</title>
-<polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="546.26,-480 211.78,-480 211.78,-300 546.26,-300 546.26,-480"/>
+<polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="539.04,-480 219,-480 219,-300 539.04,-300 539.04,-480"/>
 <text xml:space="preserve" text-anchor="start" x="351.21" y="-402" font-family="Arial" font-size="20.00" fill="#eff6ff">Loupe</text>
-<text xml:space="preserve" text-anchor="start" x="231.84" y="-379" font-family="Arial" font-size="15.00" fill="#bfdbfe">Loupe is a frame debugger and scene editor</text>
-<text xml:space="preserve" text-anchor="start" x="306.05" y="-361" font-family="Arial" font-size="15.00" fill="#bfdbfe">for the autana engine.</text>
+<text xml:space="preserve" text-anchor="start" x="240.59" y="-379" font-family="Arial" font-size="15.00" fill="#bfdbfe">Loupe is the desktop editor for autana, an</text>
+<text xml:space="preserve" text-anchor="start" x="281.46" y="-361" font-family="Arial" font-size="15.00" fill="#bfdbfe">engine for ESP32&#45;S3 boards.</text>
 </g>
 <!-- ci -->
 <g id="node3" class="node">
@@ -4988,10 +4988,10 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <!-- developer&#45;&gt;loupe -->
 <g id="edge1" class="edge">
 <title>developer&#45;&gt;loupe</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="5,2" d="M265.91,-600.4C265.91,-600.4 265.91,-490.45 265.91,-490.45"/>
-<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="268.54,-490.45 265.91,-482.95 263.29,-490.45 268.54,-490.45"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="80.92,-545.42 80.92,-568.22 265.91,-568.22 265.91,-545.42 80.92,-545.42"/>
-<text xml:space="preserve" text-anchor="start" x="83.92" y="-551.22" font-family="Arial" font-size="14.00" fill="#c9c9c9">opens scenes, edits, renders</text>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="5,2" d="M269.52,-600.4C269.52,-600.4 269.52,-490.45 269.52,-490.45"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="272.15,-490.45 269.52,-482.95 266.9,-490.45 272.15,-490.45"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="84.53,-545.42 84.53,-568.22 269.52,-568.22 269.52,-545.42 84.53,-545.42"/>
+<text xml:space="preserve" text-anchor="start" x="87.53" y="-551.22" font-family="Arial" font-size="14.00" fill="#c9c9c9">opens scenes, edits, renders</text>
 </g>
 <!-- loupe&#45;&gt;autana -->
 <g id="edge3" class="edge">
@@ -5004,10 +5004,10 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <!-- ci&#45;&gt;loupe -->
 <g id="edge2" class="edge">
 <title>ci&#45;&gt;loupe</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="5,2" d="M488.31,-600.4C488.31,-600.4 488.31,-490.45 488.31,-490.45"/>
-<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="490.94,-490.45 488.31,-482.95 485.69,-490.45 490.94,-490.45"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="347.69,-545.42 347.69,-568.22 488.31,-568.22 488.31,-545.42 347.69,-545.42"/>
-<text xml:space="preserve" text-anchor="start" x="350.69" y="-551.22" font-family="Arial" font-size="14.00" fill="#c9c9c9">builds, tests, releases</text>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="5,2" d="M484.71,-600.4C484.71,-600.4 484.71,-490.45 484.71,-490.45"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="487.33,-490.45 484.71,-482.95 482.08,-490.45 487.33,-490.45"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="344.08,-545.42 344.08,-568.22 484.71,-568.22 484.71,-545.42 344.08,-545.42"/>
+<text xml:space="preserve" text-anchor="start" x="347.08" y="-551.22" font-family="Arial" font-size="14.00" fill="#c9c9c9">builds, tests, releases</text>
 </g>
 </g>
 </svg>

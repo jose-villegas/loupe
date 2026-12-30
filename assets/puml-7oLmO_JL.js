@@ -35,7 +35,7 @@ skinparam rectangle<<Autana>>{
 }
 person "==Developer\\n<size:10>[Person]</size>\\n\\nOpens a scene, steps through its frames, moves its objects and saves them back." <<Developer>> as Developer
 rectangle "==GitHub Actions\\n<size:10>[Software system]</size>\\n\\nBuilds and tests Loupe on every pull request and publishes its releases." <<Ci>> as Ci
-rectangle "==Loupe\\n\\nLoupe is a frame debugger and scene editor for the autana engine." <<Loupe>> as Loupe
+rectangle "==Loupe\\n\\nLoupe is the desktop editor for autana, an engine for ESP32-S3 boards." <<Loupe>> as Loupe
 rectangle "==autana\\n<size:10>[Software system]</size>\\n\\nThe engine whose drawing code Loupe runs, scenes and packs included." <<Autana>> as Autana
 
 Developer .[#8D8D8D,thickness=2].> Loupe : <color:#8D8D8D>opens scenes, edits, renders
