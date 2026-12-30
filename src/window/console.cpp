@@ -8,13 +8,11 @@
 
 #include "window/fonts.hpp"
 #include "window/panels.hpp"
+#include "window/theme.hpp"
 
 namespace loupe::window {
 
 namespace {
-
-// Warnings, in the colour editors give them; errors in ERROR_COLOUR.
-constexpr ImVec4 WARNING_COLOUR(1.0F, 0.8F, 0.35F, 1.0F);
 
 const char*
 level_word(log::Level level) {
@@ -148,7 +146,7 @@ draw_console(Console& console) {
     ImGui::SameLine();
     const bool copy = ImGui::Button("Copy");
     ImGui::SameLine();
-    ImGui::Checkbox("Time", &console.times);
+    checkbox("Time", &console.times);
     ImGui::SameLine();
     filter_box(console.filter);
     filter_rows(console);

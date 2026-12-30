@@ -12,6 +12,7 @@
 #include "window/icons.hpp"
 #include "window/outliner_menu.hpp"
 #include "window/panels.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
@@ -100,6 +101,8 @@ scan_into(ProjectView& view) {
     view.filtered_for.reset();
     view.read_imports.clear();
     view.reading.job.cancel(); // what it brings may be of the files before
+    view.probes.job.cancel();
+    view.probes.read.reset();
     view.unimported.clear();
     for (const project::Asset& asset : view.assets) {
         if (asset.kind == project::AssetKind::Source && asset.imports.empty() && !project::locked(asset.path)) {
@@ -142,8 +145,11 @@ folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open, 
         shown = cut_to(shown, ImGui::GetContentRegionAvail().x - ImGui::GetTreeNodeToLabelSpacing()
                                   - text_width(icon.c_str()) - kept);
     }
+    begin_tree_row(false);
     // manual: data, the project's folders
-    return ImGui::TreeNodeEx(name.c_str(), flags, "%s%s", icon.c_str(), shown.c_str());
+    const bool expanded = ImGui::TreeNodeEx(name.c_str(), flags, "%s%s", icon.c_str(), shown.c_str());
+    end_tree_row(false);
+    return expanded;
 }
 
 // What the rows read and ask as they are drawn.
@@ -220,10 +226,15 @@ void
 file_row(const Rows& rows, const project::Asset& asset) {
     if (ImGui::IsItemClicked()) {
         rows.view.selected = asset.path;
+        rows.view.probes.toggle = false;
         rows.ask.selected = true;
     }
-    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && project::opens(asset.kind)) {
-        rows.ask.open = asset.path;
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+        if (asset.kind == project::AssetKind::Probes) {
+            rows.view.probes.toggle = true;
+        } else if (project::opens(asset.kind)) {
+            rows.ask.open = asset.path;
+        }
     }
     drop_row(rows.view, asset.path.parent_path());
     drag_asset(asset.path);
@@ -248,18 +259,13 @@ draw_file(const Rows& rows, size_t index) {
     if (!edited) {
         flags |= ImGuiTreeNodeFlags_SpanAvailWidth;
     }
-    if (rows.view.selected == asset.path) {
-        flags |= ImGuiTreeNodeFlags_Selected;
-    }
-    const bool other = asset.kind == project::AssetKind::Other;
-    if (other) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    }
+    const bool selected = !edited && rows.view.selected == asset.path;
+    begin_tree_row(selected);
+    ImGui::PushStyleColor(ImGuiCol_Text, file_colour(asset.kind));
     // manual: data, the project's files
     ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", icon::of(asset.kind), edited ? "" : name.c_str());
-    if (other) {
-        ImGui::PopStyleColor();
-    }
+    ImGui::PopStyleColor();
+    end_tree_row(selected);
     if (edited) {
         ImGui::SameLine(0.0F, 0.0F);
         draw_file_name(rows.view.menu, rows.open);

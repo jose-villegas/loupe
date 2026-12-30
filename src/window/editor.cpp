@@ -18,6 +18,7 @@
 #include "paths.hpp"
 #include "window/flow.hpp"
 #include "window/icons.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace loupe::window {
@@ -32,10 +33,8 @@ constexpr float FAR_IN_NEARS = 1e6F;
 constexpr float CUBE_PX = 96.0F;
 constexpr float CUBE_INSET_PX = 8.0F;
 constexpr float CUBE_DISTANCE = 8.0F;
-constexpr ImU32 CUBE_BACKGROUND = IM_COL32(0, 0, 0, 0);
 // Inspector drag speeds per pixel for editor::PLACEMENT_FIELDS in order: scene units, degrees, scale.
 constexpr std::array<float, 3> FIELD_SPEEDS = {0.01F, 0.5F, 0.005F};
-constexpr ImVec4 BAKED_COLOUR = {0.95F, 0.75F, 0.3F, 1.0F};
 // The handle bar's choices and its axes toggle.
 constexpr const char MOVE[] = "Move (W)";
 constexpr const char ROTATE[] = "Rotate (E)";
@@ -166,15 +165,15 @@ outliner_node(Editor& editor, OutlinerMenu& menu, size_t index) {
     if (children.empty()) {
         flags |= ImGuiTreeNodeFlags_Leaf;
     }
-    if (editor.selected == object.path) {
-        flags |= ImGuiTreeNodeFlags_Selected;
-    }
     const bool edited = menu.renaming == object.path;
+    const bool selected = !edited && editor.selected == object.path;
     if (edited) {
         flags &= ~ImGuiTreeNodeFlags_SpanAvailWidth; // the field has the rest of the row
     }
+    begin_tree_row(selected);
     // manual: data, the scene's objects
     const bool open = ImGui::TreeNodeEx(object.path.c_str(), flags, "%s", edited ? "" : object.path.c_str());
+    end_tree_row(selected);
     if (edited) {
         ImGui::SameLine(0.0F, 0.0F);
         draw_object_name(menu);
@@ -329,9 +328,9 @@ undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo) {
     return undone || redone;
 }
 
-// Saves each camera path and timeline changed, its logs in `folder`: what was not saved and why, empty for nothing.
+// Saves the scene's other files, returning what failed and why.
 static std::string
-save_keys(editor::Docs& docs, const std::filesystem::path& folder) {
+save_sidecars(editor::Docs& docs, const std::filesystem::path& folder) {
     std::string left;
     std::string why;
     if (!editor::save_each(docs.paths, editor::save_path, folder, &why)) {
@@ -340,6 +339,9 @@ save_keys(editor::Docs& docs, const std::filesystem::path& folder) {
     if (!editor::save_each(docs.timelines, editor::save_timeline, folder, &why)) {
         left += (left.empty() ? "" : "; ") + ("a timeline not saved: " + why);
     }
+    if (!editor::save_each(docs.probes, editor::save_probes, folder, &why, &editor::ProbeSettings::toml)) {
+        left += (left.empty() ? "" : "; ") + ("probe settings not saved: " + why);
+    }
     return left;
 }
 
@@ -347,9 +349,9 @@ save_keys(editor::Docs& docs, const std::filesystem::path& folder) {
 static Saved
 write_docs(editor::Docs docs, bool as_step, const std::filesystem::path& folder) {
     Saved done{.docs = std::move(docs), .before = {}, .after = {}, .as_step = as_step, .failed = {}};
-    // Before the scene when that is a step: one over keys that cannot be saved would hide the steps that made them.
+    // A scene step over files that cannot be saved would hide their edits.
     if (as_step) {
-        done.failed = save_keys(done.docs, folder);
+        done.failed = save_sidecars(done.docs, folder);
         if (!done.failed.empty()) {
             return done;
         }
@@ -363,7 +365,7 @@ write_docs(editor::Docs docs, bool as_step, const std::filesystem::path& folder)
         return done;
     }
     done.after = read_text(toml);
-    done.failed = save_keys(done.docs, folder);
+    done.failed = save_sidecars(done.docs, folder);
     return done;
 }
 
@@ -393,6 +395,7 @@ take_saved(editor::Docs& docs, const editor::Docs& wrote) {
     };
     take(docs.paths, wrote.paths);
     take(docs.timelines, wrote.timelines);
+    take(docs.probes, wrote.probes);
 }
 
 // Takes a save's outcome: the documents' saved values, the undo history's step, and what the Inspector says.
@@ -449,6 +452,7 @@ saving(const Editor& editor) {
 
 void
 step_save(Editor& editor) {
+    collect_check(editor);
     if (const std::optional<Saved> done = editor.saving.take()) {
         land_save(editor, *done);
     }
@@ -541,7 +545,6 @@ draw_outliner(Editor& editor, OutlinerMenu& menu) {
 
 void
 draw_inspector(Editor& editor) {
-    collect_check(editor);
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     if (object == nullptr) {
         hint("Select an object in the outliner or the viewport");
@@ -550,7 +553,7 @@ draw_inspector(Editor& editor) {
         ImGui::TextWrapped("%s", object->path.c_str());
         hint(object->kind.c_str());
         if (object->baked) {
-            ImGui::TextColored(BAKED_COLOUR, "Baked: locked");
+            ImGui::TextColored(WARNING_COLOUR, "Baked: locked");
         }
         if (!editor::placeable(*object)) {
             hint(object->locked.c_str());
@@ -567,6 +570,11 @@ draw_inspector(Editor& editor) {
         ImGui::EndDisabled();
         draw_path_rows(editor, column);
     }
+    draw_save_status(editor);
+}
+
+void
+draw_save_status(const Editor& editor) {
     ImGui::Separator();
     hint(unsaved(editor) ? "Unsaved changes (Ctrl+S saves)" : "No unsaved changes");
     if (!editor.status.empty()) {
@@ -579,14 +587,14 @@ draw_inspector(Editor& editor) {
 void
 draw_handle_bar(Editor& editor) {
     int handle = static_cast<int>(editor.handle);
-    ImGui::RadioButton(MOVE, &handle, static_cast<int>(Handle::Move));
+    radio_button(MOVE, &handle, static_cast<int>(Handle::Move));
     flow(check_width(ROTATE));
-    ImGui::RadioButton(ROTATE, &handle, static_cast<int>(Handle::Rotate));
+    radio_button(ROTATE, &handle, static_cast<int>(Handle::Rotate));
     flow(check_width(SCALE));
-    ImGui::RadioButton(SCALE, &handle, static_cast<int>(Handle::Scale));
+    radio_button(SCALE, &handle, static_cast<int>(Handle::Scale));
     editor.handle = static_cast<Handle>(handle);
     flow(check_width(LOCAL_AXES));
-    ImGui::Checkbox(LOCAL_AXES, &editor.local_axes);
+    checkbox(LOCAL_AXES, &editor.local_axes);
 }
 
 void
@@ -620,7 +628,7 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame) {
     GizmoMatrix cube_view = gizmo_view;
     ImGuizmo::ViewManipulate(cube_view.data(), CUBE_DISTANCE,
                              ImVec2(max.x - CUBE_PX - CUBE_INSET_PX, min.y + CUBE_INSET_PX), ImVec2(CUBE_PX, CUBE_PX),
-                             CUBE_BACKGROUND);
+                             HIDDEN);
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     const bool inside = mouse.x >= min.x && mouse.x < max.x && mouse.y >= min.y && mouse.y < max.y;
     if (inside && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !over_handles && !editor.handles_held
@@ -659,7 +667,7 @@ std::string
 step_refused(const editor::Docs& docs, const std::filesystem::path& file, const std::filesystem::path& open) {
     const auto differs = [](const auto& entry) { return entry.second.unsaved(); };
     const bool dropped = std::ranges::any_of(docs.paths, differs) || std::ranges::any_of(docs.timelines, differs)
-                         || (file != open && docs.scene.unsaved());
+                         || std::ranges::any_of(docs.probes, differs) || (file != open && docs.scene.unsaved());
     return !file.empty() && dropped
                ? std::format("{} has changes not saved, which this would drop: save them first", utf8(open.filename()))
                : "";
@@ -667,7 +675,8 @@ step_refused(const editor::Docs& docs, const std::filesystem::path& file, const 
 
 bool
 dragging(const Editor& editor) {
-    return editor.drag.has_value() || editor.path.drag.open() || editor.timeline.drag.open();
+    return editor.drag.has_value() || editor.path.drag.open() || editor.timeline.drag.open()
+           || editor.probe_edit.open();
 }
 
 bool

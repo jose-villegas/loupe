@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "window/flow.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace loupe::window {
@@ -166,7 +167,7 @@ draw_lighting(CompareView& view, const Frames& frames) {
     flow(check_width("Path trace"));
     bool enabled = view.trace && view.trace->enabled;
     ImGui::BeginDisabled(view.trace && !enabled);
-    ImGui::Checkbox("Path trace", &enabled);
+    checkbox("Path trace", &enabled);
     ImGui::EndDisabled();
     ImGui::SetItemTooltip("Trace soft shadows and diffuse bounces with Vulkan, or on the CPU when stationary");
     if (!enabled) {

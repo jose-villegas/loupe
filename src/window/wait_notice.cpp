@@ -26,9 +26,7 @@ constexpr const char WIDEST_SHARE[] = "100%";
 
 void
 draw_bar(const WaitNotice& notice, const ImVec2& size) {
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
     ImGui::ProgressBar(bar_fraction(notice), size, "");
-    ImGui::PopStyleColor();
 }
 
 std::string
