@@ -76,7 +76,7 @@ SourceFetch::progress(const fs::path& scene, double now_s) {
         if (const auto progress = demos_.progress(source.name)) {
             std::optional<double>& since_s = found->second.since_s;
             since_s = since_s.value_or(now_s);
-            return wait_notice(progress->doing, now_s - *since_s, progress->fraction);
+            return wait_notice(progress->doing, waited_s_.value_or(now_s - *since_s), progress->fraction);
         }
     }
     found->second.since_s.reset();

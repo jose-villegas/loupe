@@ -1034,10 +1034,11 @@ class Window {
     // its folder, never checked or applied.
     void show_update(update::Copy copy);
 
-    // Fetches demos' sources through `fetch`, a story's stand-in for GitHub.
+    // Fetches demos' sources through a story's stand-in for GitHub.
     void
-    fetch_demos(project::DemoSources::MakeFetch fetch) {
-        demo_sources_.use(std::move(fetch));
+    fetch_demos(Script::DemoFetch through) {
+        demo_sources_.use(std::move(through.fetch));
+        source_fetch_.say_waited(through.waited_s);
     }
 
   private:
@@ -2106,6 +2107,11 @@ Window::screen() const {
     return shown_->link ? "live" : "scene";
 }
 
+std::string
+words_of(const window::SourceProgress& progress) {
+    return progress ? progress->text : "";
+}
+
 Observed
 Window::observe() const {
     Observed seen;
@@ -2133,7 +2139,7 @@ Window::observe() const {
     }
     if (shown_ && !shown_->link) {
         observe_scene(*shown_, seen);
-        seen.source_fetch = source_progress_ ? source_progress_->text : "";
+        seen.source_fetch = words_of(source_progress_);
     }
     if (!shown_ || !shown_->link) {
         return seen;
@@ -3447,6 +3453,21 @@ run_window(const Options& options) {
     return window.finish() && opened.value_or(false);
 }
 
+namespace {
+
+// Gives `window` what `ask` puts in place of GitHub: a copy's update, a demo's source.
+void
+stand_in(Window& window, Script::Ask& ask) {
+    if (ask.update_copy) {
+        window.show_update(std::move(*ask.update_copy));
+    }
+    if (ask.demo_fetch) {
+        window.fetch_demos(std::move(*ask.demo_fetch));
+    }
+}
+
+} // namespace
+
 bool
 run_scripted(float content_scale, Script& script, const std::filesystem::path& config, const std::string& lock_token) {
     std::string why;
@@ -3467,12 +3488,7 @@ run_scripted(float content_scale, Script& script, const std::filesystem::path& c
         if (ask.open) {
             window.open(*ask.open);
         }
-        if (ask.update_copy) {
-            window.show_update(std::move(*ask.update_copy));
-        }
-        if (ask.demo_fetch) {
-            window.fetch_demos(std::move(*ask.demo_fetch));
-        }
+        stand_in(window, ask);
         if (ask.send) {
             outcome.sent = window.send_board(*ask.send);
         }

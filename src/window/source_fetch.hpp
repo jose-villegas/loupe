@@ -39,6 +39,13 @@ class SourceFetch {
     // The bar of the fetch of what `scene` lacks, whoever waits for it, timed
     // from the first `now_s` it is asked for at; none when nobody waits.
     SourceProgress progress(const std::filesystem::path& scene, double now_s);
+
+    // The bars say `waited_s` from now on, not how long they waited, so that a picture of one is the same each time.
+    void
+    say_waited(std::optional<double> waited_s) {
+        waited_s_ = waited_s;
+    }
+
     // Ends every fetch and waits for it.
     void stop();
 
@@ -51,6 +58,7 @@ class SourceFetch {
 
     project::DemoSources& demos_;
     std::map<std::filesystem::path, Fetching> scenes_;
+    std::optional<double> waited_s_;
 };
 
 } // namespace loupe::window

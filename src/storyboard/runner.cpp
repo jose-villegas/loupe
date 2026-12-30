@@ -503,7 +503,7 @@ Runner::before_tick() {
             }
         } else if (const update::Copy* copy = std::get_if<update::Copy>(&*pending_)) {
             ask.update_copy = *copy;
-        } else if (const auto* fetch = std::get_if<project::DemoSources::MakeFetch>(&*pending_)) {
+        } else if (const auto* fetch = std::get_if<Script::DemoFetch>(&*pending_)) {
             ask.demo_fetch = *fetch;
         } else if (const Line* line = std::get_if<Line>(&*pending_)) {
             ask.send = line->text;
@@ -822,12 +822,13 @@ bool
 Runner::demo_sources(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     const std::string from = member(value, "from");
     const std::optional<double> share = value.contains("share") ? number_of(value["share"]) : 1.0;
-    if (from.empty() || !share) {
-        *why = "loupe.demo_sources needs {from: DIR}, or {from: DIR, share: S}";
+    const std::optional<double> waited_s = value.contains("waited_s") ? number_of(value["waited_s"]) : std::nullopt;
+    if (from.empty() || !share || (value.contains("waited_s") && !waited_s)) {
+        *why = "loupe.demo_sources needs {from: DIR}, and may have share: S and waited_s: T";
         return false;
     }
     served_.serve(recipe_.path.parent_path() / from_utf8(from), static_cast<float>(*share));
-    *why = request(ctx, served_.fetch());
+    *why = request(ctx, DemoFetch{.fetch = served_.fetch(), .waited_s = waited_s});
     return why->empty();
 }
 

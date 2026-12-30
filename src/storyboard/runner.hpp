@@ -61,7 +61,7 @@ class Runner final : public Script {
         std::string text;
     };
 
-    using Request = std::variant<Options, Shot, update::Copy, Line, project::DemoSources::MakeFetch>;
+    using Request = std::variant<Options, Shot, update::Copy, Line, DemoFetch>;
 
     // What a step's handler takes: the step's value; false, with `why` set, when it failed.
     using Handler = bool(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
