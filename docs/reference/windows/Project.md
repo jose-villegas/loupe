@@ -12,7 +12,7 @@ icon. It docks under the Outliner.
 | On a row | Does |
 |---|---|
 | click | selects the file; the Inspector shows it |
-| double-click | opens a scene, a pack or a recording, the project staying open |
+| double-click | opens a scene, a pack or a recording, the project staying open. On a `.probes.toml`, switches between the probes view and the previous view, or offers to open its scene in the [Inspector](Inspector.md#probe-settings) |
 | hover a file | names its [kind](../Asset-Kinds.md), which its icon shows |
 | hover the project's name | shows its `loupe.project.toml` |
 | right-click | opens the row's menu; below the rows, the first root's |

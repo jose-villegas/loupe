@@ -107,6 +107,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `demos_edited` | for `edited`, the files that were, by path under the project |
 | `imports` | the meshes an import was asked of, or that came into the project: each file's name and `waiting`, `importing`, `imported`, `failed` or `refused` |
 | `import_read` | the import the Inspector shows for the selected file: its name and `reading`, `read` or `failed`; empty for a file without one |
+| `probes` | the Inspector's probe settings: `reading`, a refusal, or the scene name, spacing, directions, spp and grid status; empty for another selection |
+| `debug_view` | the name of the frame's debug view |
 | `ready_made` | whether the scene opened from an existing sample or matching firmware pack |
 | `eye` | where the camera the shown frame drew through stands, `[x, y, z]` |
 | `scene_opens` | the scenes the window has opened, so a scene opened again counts twice |
