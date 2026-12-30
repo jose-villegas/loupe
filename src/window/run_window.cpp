@@ -3091,9 +3091,8 @@ Window::open_demos(const std::filesystem::path& folder, bool from_dialog, std::o
 
 void
 Window::take_demos() {
-    const bool cancelled = demos_.job.cancelled();
-    const std::optional<window::DemoProject::Landed> landed = demos_.job.take();
-    if (!landed || cancelled) {
+    const auto landed = demos_.take(static_cast<bool>(closing_));
+    if (!landed) {
         return;
     }
     if (!landed->why.empty()) {

@@ -12,7 +12,7 @@ while an update is ready the item reads **About (update ready)**.
 | Check now | asks the channel again; greyed while updates are off, a check runs or a build downloads |
 | Cancel | beside a check or a download: ends it, keeping a build that was ready before |
 | Restart to update | shown once a build is ready: closes Loupe, puts the new build in and starts it |
-| Close | closes About |
+| Close | closes About; a check or download keeps running. × and Escape do the same |
 
 A local build says it does not update, and shows none of the update's controls.
 The update's line says where it stands:

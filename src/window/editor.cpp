@@ -496,8 +496,9 @@ draw_saving(const Editor* editor) {
             ImGui::OpenPopup(title);
         }
     }
-    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        return Closing::Wait;
+    const Modal modal = begin_modal(title);
+    if (modal != Modal::Open) {
+        return modal == Modal::Dismissed ? Closing::Cancel : Closing::Wait;
     }
     Closing pressed = Closing::Wait;
     if (asking) {
@@ -520,7 +521,7 @@ draw_saving(const Editor* editor) {
             wait_notice_at_once("Saving " + utf8(editor->work.docs.scene.toml.filename()), editor->saving.elapsed_s()),
             false, ImGui::GetFontSize() * SAVING_WIDTH);
     }
-    if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+    if (ImGui::Button("Cancel")) {
         pressed = Closing::Cancel;
     }
     if (editor == nullptr || pressed == Closing::Cancel || pressed == Closing::Leave) {

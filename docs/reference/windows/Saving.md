@@ -8,9 +8,9 @@ the scene uses.
 
 | Control | Does |
 |---|---|
-| Save or Enter | saves the changes, then continues with what you asked |
+| Save | saves the changes, then continues with what you asked. Enter does the same |
 | Don't save | continues without saving the changes |
-| Cancel or Escape | keeps the scene open with your changes |
+| Cancel | keeps the scene open with your changes. × and Escape do the same |
 
 If a save is running, Loupe waits for it. A bar shows its progress. **Cancel**
 keeps the scene open and lets the save finish. If you changed something during

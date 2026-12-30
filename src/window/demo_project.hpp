@@ -36,6 +36,8 @@ struct DemoProject {
     };
 
     BackgroundJob<Landed> job;
+    // Keep a finished copy until the current close has an answer.
+    std::optional<Landed> take(bool closing);
     bool from_dialog = false;     // the job is the dialog's, which says its refusal
     std::optional<Options> scene; // what opens once the copy has: a scene of it, when one was asked for
 

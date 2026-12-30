@@ -284,7 +284,11 @@ draw_delete_dialog(ProjectMenu& menu, const OpenScene& open) {
     if (std::exchange(menu.ask, false)) {
         ImGui::OpenPopup(DELETE_FILE.title.data());
     }
-    if (!ImGui::BeginPopupModal(DELETE_FILE.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    const Modal modal = begin_modal(DELETE_FILE.title.data());
+    if (modal == Modal::Dismissed) {
+        menu.why.clear();
+    }
+    if (modal != Modal::Open) {
         return;
     }
     ImGui::PushTextWrapPos(ImGui::GetFontSize() * DIALOG_WIDTH);

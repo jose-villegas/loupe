@@ -306,7 +306,7 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
     edit.undo |= keys.undo && edit.can_undo;
     edit.redo |= keys.redo && edit.can_redo;
     bool changed = false;
-    if (ImGui::BeginPopupModal(ABOUT.title.data(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+    if (begin_modal(ABOUT.title.data()) == Modal::Open) {
         {
             // Both lines carry a commit's hash.
             const FontScope mono(FontRole::Mono);
