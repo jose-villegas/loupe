@@ -493,7 +493,7 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
                      "-DSAME_IMAGE=$<TARGET_FILE:same_image>" "-DRECIPES=${CMAKE_CURRENT_SOURCE_DIR}/stories/doc_shots"
                      "-DDOCS=${PROJECT_SOURCE_DIR}/docs/shots" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/doc_shots" -DCHECK=ON
                      "-DSOURCE=${PROJECT_SOURCE_DIR}" "-DAUTANA=${AUTANA_DIR}" "-DPYTHON=${Python3_EXECUTABLE}"
-                     -P "${CMAKE_CURRENT_SOURCE_DIR}/doc_shots.cmake")
+                     "-DREPO=${LOUPE_REPO}" -P "${CMAKE_CURRENT_SOURCE_DIR}/doc_shots.cmake")
     on_packs(doc_shots_current)
     set_tests_properties(doc_shots_current PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()

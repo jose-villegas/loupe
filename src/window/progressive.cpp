@@ -5,6 +5,8 @@
 #include <format>
 #include <utility>
 
+#include <SDL3/SDL_stdinc.h>
+
 #include "window/flow.hpp"
 #include "window/theme.hpp"
 #include "window/wait_notice.hpp"
@@ -12,8 +14,19 @@
 namespace loupe::window {
 namespace {
 
-constexpr int TARGET = 64;
+constexpr int DEFAULT_TARGET = 64;
 constexpr double SETTLE_SECONDS = 0.12;
+
+// The samples a still view stops at. LOUPE_TRACE_SAMPLES lowers it for the docs' pictures, traced on CI's CPU.
+int
+target() {
+    static const int SAMPLES = [] {
+        const char* given = SDL_getenv("LOUPE_TRACE_SAMPLES");
+        const int samples = given ? SDL_atoi(given) : 0;
+        return samples > 0 ? samples : DEFAULT_TARGET;
+    }();
+    return SAMPLES;
+}
 
 // GPU upload drops the CPU geometry. Only load a CPU copy when tracing is requested.
 void
@@ -113,7 +126,7 @@ advance(CompareView& view, const Frames& frames) {
         }
         trace.ready.pixels = {};
     }
-    if (trace.ready.tracer && !mesh.waiting() && mesh.camera().width > 0 && mesh.samples() < TARGET
+    if (trace.ready.tracer && !mesh.waiting() && mesh.camera().width > 0 && mesh.samples() < target()
         && ImGui::GetTime() - trace.changed >= SETTLE_SECONDS) {
         start(trace, mesh, view.lighting);
     }
@@ -135,13 +148,14 @@ draw_trace_wait(CompareView& view) {
     ImGui::Dummy(ImVec2(width, ImGui::GetFrameHeight()));
     ImGui::SetCursorScreenPos(start);
     ImGui::AlignTextToFramePadding();
-    if (mesh.samples() >= TARGET) {
-        ImGui::TextDisabled("%s %d/%d", label.c_str(), TARGET, TARGET);
+    if (mesh.samples() >= target()) {
+        ImGui::TextDisabled("%s %d/%d", label.c_str(), target(), target());
     } else {
         const double elapsed = ImGui::GetTime() - trace.started;
-        const auto notice = !trace.gpu && trace.loading
-                                ? wait_notice("Preparing trace", elapsed)
-                                : wait_notice(label, elapsed, static_cast<float>(mesh.samples()) / TARGET);
+        const auto notice =
+            !trace.gpu && trace.loading
+                ? wait_notice("Preparing trace", elapsed)
+                : wait_notice(label, elapsed, static_cast<float>(mesh.samples()) / static_cast<float>(target()));
         draw_wait_notice(notice, false, width);
     }
     ImGui::EndGroup();
@@ -197,7 +211,7 @@ trace_after_layout(CompareView& view) {
     if (view.trace && view.trace->enabled && view.trace->ready.why.empty()) {
         MeshView& mesh = *view.reference;
         auto& trace = *view.trace;
-        if (trace.gpu && mesh.samples() < TARGET) {
+        if (trace.gpu && mesh.samples() < target()) {
             const bool moving = std::exchange(trace.revision, mesh.revision()) != mesh.revision();
             if (!mesh.trace(view.lighting, moving)) {
                 mesh.stop_tracing();

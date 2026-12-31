@@ -196,6 +196,10 @@ include(cmake/carried_python.cmake)
 add_library(loupe_draw STATIC src/draw/depth_copy.cpp src/draw/gpu_device.cpp src/draw/gpu_memory.cpp src/draw/mesh_drawing.cpp
                               src/draw/path_trace.cpp src/draw/denoise.cpp src/draw/ray_drawing.cpp)
 target_link_libraries(loupe_draw PUBLIC loupe_core volk::volk)
+# Tracing on the CPU takes ten times as long unoptimized: a minute a sample on Bistro.
+if(NOT CMAKE_BUILD_TYPE)
+    set_source_files_properties(src/draw/path_trace.cpp src/draw/denoise.cpp PROPERTIES COMPILE_OPTIONS -O2)
+endif()
 
 # The window: SDL3, Vulkan through volk, Dear ImGui (third_party/CMakeLists.txt).
 # Only runs that write no file open it, so those need no GPU.
@@ -293,7 +297,7 @@ if(LOUPE_STORYBOARD AND LOUPE_PINNED_TOOLS)
                               "-DRECIPES=${PROJECT_SOURCE_DIR}/tests/stories/doc_shots"
                               "-DDOCS=${PROJECT_SOURCE_DIR}/docs/shots" "-DOUT=${CMAKE_BINARY_DIR}/doc_shots"
                               "-DSOURCE=${PROJECT_SOURCE_DIR}" "-DAUTANA=${AUTANA_DIR}" "-DPYTHON=${Python3_EXECUTABLE}"
-                              -P "${PROJECT_SOURCE_DIR}/tests/doc_shots.cmake"
+                              "-DREPO=${LOUPE_REPO}" -P "${PROJECT_SOURCE_DIR}/tests/doc_shots.cmake"
                       DEPENDS loupe-storyboard USES_TERMINAL VERBATIM)
 endif()
 

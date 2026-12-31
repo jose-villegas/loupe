@@ -25,6 +25,8 @@ if(NOT CHECK AND NOT icd)
 endif()
 draw_offscreen("${OUT}/data" FALSE)
 file(REMOVE_RECURSE "${OUT}")
+# compare_bistro.yaml's path trace on the CPU: the 64 samples a window takes are four minutes of it.
+set(ENV{LOUPE_TRACE_SAMPLES} 16)
 # The Timeline on a standalone pack, with no scene files beside it.
 execute_process(COMMAND "${PYTHON}" "${AUTANA}/launcher/tools/r3d/build_pack.py" -o "${OUT}/packs"
                         "${AUTANA}/launcher/demo/sponza/sponza.scene.toml" COMMAND_ERROR_IS_FATAL ANY)
@@ -46,7 +48,26 @@ file(COPY "${AUTANA}/launcher/demo/sponza" DESTINATION "${OUT}/probes/launcher/d
 file(COPY "${AUTANA}/launcher/bakes.lock" DESTINATION "${OUT}/probes/launcher")
 file(APPEND "${OUT}/probes/launcher/demo/sponza/sponza.probes.toml" "\ndirections = 512\nspp = 4\n")
 file(WRITE "${OUT}/probes/loupe.project.toml" "name = 'Sponza'\nroots = ['launcher/demo']\n")
+# compare_bistro.yaml's Bistro, its source in place of the pointers. The archive
+# is on REPO's release and stays beside OUT, so one download serves each run.
+# When it does not download, that recipe is left out and its picture stays as it is.
+set(not_drawn "")
+execute_process(COMMAND "${PYTHON}" "${SOURCE}/tools/ci/demo_sources.py" fetch "${AUTANA}" "${REPO}" bistro "${OUT}_archives"
+                RESULT_VARIABLE status OUTPUT_VARIABLE archive ERROR_VARIABLE no_source OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_STRIP_TRAILING_WHITESPACE)
 file(GLOB recipes "${RECIPES}/*.yaml")
+if(status EQUAL 0)
+    file(COPY "${AUTANA}/launcher/demo/bistro" DESTINATION "${OUT}/original/launcher/demo")
+    file(COPY "${AUTANA}/launcher/bakes.lock" DESTINATION "${OUT}/original/launcher")
+    file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${OUT}/original/launcher/demo/bistro/source")
+    file(WRITE "${OUT}/original/loupe.project.toml" "name = 'Bistro'\nroots = ['launcher/demo']\n")
+elseif(status EQUAL 3)
+    set(not_drawn compare-bistro.png)
+    list(REMOVE_ITEM recipes "${RECIPES}/compare_bistro.yaml")
+    message("${not_drawn} is not drawn: Bistro's source did not download: ${no_source}")
+else()
+    message(FATAL_ERROR "no source for compare_bistro.yaml: ${no_source}")
+endif()
 foreach(recipe IN LISTS recipes)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${recipe}" -o "${OUT}/shots" --scale ${SCALE}
                             --set "OUT=${OUT}"
@@ -65,7 +86,7 @@ if(NOT CHECK)
     list(TRANSFORM drawn PREPEND "${OUT}/shots/" OUTPUT_VARIABLE pictures)
     file(COPY ${pictures} DESTINATION "${DOCS}")
     foreach(name IN LISTS kept)
-        if(NOT name IN_LIST drawn)
+        if(NOT name IN_LIST drawn AND NOT name IN_LIST not_drawn)
             file(REMOVE "${DOCS}/${name}")
         endif()
     endforeach()
@@ -92,7 +113,7 @@ foreach(name IN LISTS drawn)
     endif()
 endforeach()
 foreach(name IN LISTS kept)
-    if(NOT name IN_LIST drawn)
+    if(NOT name IN_LIST drawn AND NOT name IN_LIST not_drawn)
         list(APPEND stale "${name} (no recipe draws it)")
     endif()
 endforeach()
@@ -100,4 +121,7 @@ if(stale)
     list(JOIN stale ", " stale)
     message(FATAL_ERROR "${DOCS} is not what the recipes draw: ${stale}. Redraw them with ${regenerate}; "
                         "CI uploads the pictures it drew (${OUT}/shots) when this fails.")
+endif()
+if(not_drawn)
+    message("SKIP: every other picture is current, but ${not_drawn} is not checked: ${no_source}")
 endif()

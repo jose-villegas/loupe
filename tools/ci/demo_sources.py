@@ -9,12 +9,16 @@ None is replaced or taken off.
 usage: demo_sources.py names AUTANA
        demo_sources.py make AUTANA OUT [--rev REV]
        demo_sources.py publish AUTANA REPO COMMIT OUT
+       demo_sources.py fetch AUTANA REPO DEMO OUT
 
 names    prints each demo's archive name; needs no source file
 make     writes the archives into OUT and checks them against the pointers; the
          LFS files must be in AUTANA's own store (git lfs fetch)
 publish  makes those the release does not have, fetching only their LFS files,
          and uploads them; makes the release at COMMIT when there is none
+fetch    downloads DEMO's archive into OUT unless it is there, checks it against
+         the pointers and prints its path; needs no account and no LFS. Exits 3
+         when the download failed, 1 when what came is not the source
 """
 
 import argparse
@@ -37,6 +41,8 @@ KEY_DIGITS = 16
 SUFFIX = ".tar.gz"
 # An upload under way has this after its name: no Loupe asks for a name that ends so.
 PART = ".part"
+# What fetch exits with when the download failed (tests/doc_shots.cmake).
+NOT_DOWNLOADED = 3
 # Every source's credit and licence; a demo without it is not published.
 LICENCE = "copyright.txt"
 NOTES = """The source files of Loupe's demo scenes, which Loupe fetches for Compare with source.
@@ -48,6 +54,10 @@ for its own, so none is replaced or removed. Loupe itself is on the
 
 class Refused(Exception):
     """An archive that must not be published, or an answer that is not what was asked for."""
+
+
+class NotDownloaded(Refused):
+    """An archive that did not come: no network, or the release does not have it."""
 
 
 def run(*command: str) -> bytes:
@@ -225,6 +235,25 @@ def fetch_lfs(autana: Path, lacking: list[Demo]) -> None:
     run("git", "-C", str(autana), "lfs", "fetch", "-I", include, "-X", "", "origin", "HEAD")
 
 
+def download(url: str, file: Path) -> None:
+    try:
+        run("curl", "-fsSL", "--retry", "3", "--connect-timeout", "20", "--max-time", "300", "-o", str(file), url)
+    except (Refused, FileNotFoundError) as failed:
+        raise NotDownloaded(str(failed)) from failed
+
+
+def fetch(demo: Demo, repo: str, out: Path, get=download) -> Path:
+    """`demo`'s archive in `out`, got by `get` from `repo`'s release once and checked before it takes its name."""
+    archive = out / demo.archive
+    if not archive.is_file():
+        out.mkdir(parents=True, exist_ok=True)
+        part = out / (demo.archive + PART)
+        get(f"https://github.com/{repo}/releases/download/{TAG}/{demo.archive}", part)
+        check(demo, part)
+        part.replace(archive)
+    return archive
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -239,6 +268,11 @@ def main() -> int:
     publishing.add_argument("repo")
     publishing.add_argument("commit")
     publishing.add_argument("out", type=Path)
+    fetching = commands.add_parser("fetch")
+    fetching.add_argument("autana", type=Path)
+    fetching.add_argument("repo")
+    fetching.add_argument("demo")
+    fetching.add_argument("out", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "names":
@@ -248,12 +282,17 @@ def main() -> int:
             for demo in demos(args.autana, args.rev):
                 made = make(demo, store_of(args.autana), args.out)
                 print(f"{made.name}: {len(demo.blobs)} files, {made.stat().st_size} bytes")
+        elif args.command == "fetch":
+            wanted = next((demo for demo in demos(args.autana, "HEAD") if demo.name == args.demo), None)
+            if wanted is None:
+                raise Refused(f"{args.autana} has no demo {args.demo} with a source in Git LFS")
+            print(fetch(wanted, args.repo, args.out).as_posix())
         else:
             done = publish(args.autana, Release(args.repo), args.commit, args.out, fetch_lfs)
             print("\n".join(f"published {name}" for name in done) or f"{TAG} has every demo's source")
     except Refused as refused:
         print(f"demo_sources: {refused}", file=sys.stderr)
-        return 1
+        return NOT_DOWNLOADED if isinstance(refused, NotDownloaded) else 1
     return 0
 
 
