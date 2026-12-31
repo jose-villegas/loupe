@@ -24,7 +24,7 @@ After opening the project, choose a scene in the Viewport.
 
 | Control | Does |
 |---|---|
-| Capybara in Sponza | opens a six-second walk to [edit in Timeline and Curves](../../editor/Timeline.md) |
+| Capybara in Sponza | opens two capybaras' run to [edit in Timeline and Curves](../../editor/Timeline.md) |
 | Sponza | opens the atrium with its camera paths |
 | Bistro | opens the street scene with its camera path |
 

@@ -35,8 +35,12 @@ execute_process(COMMAND "${GIT}" -C "${AUTANA_DIR}" -c filter.lfs.smudge= -c fil
                         -c filter.lfs.required=false -c core.autocrlf=false -c core.eol=lf
                         archive --format=tar -o "${OUT}/inputs.tar" HEAD launcher/demo/bistro launcher/demo/sponza
                         launcher/demo/capybara/capybara.blend launcher/demo/capybara/capybara.import.toml
+                        launcher/demo/capybara/copyright.txt
                 COMMAND_ERROR_IS_FATAL ANY)
-execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/demo_archive.py" "${OUT}/inputs.tar" "${demos}.new"
+# The capybara's locked export, from the bake cache or autana's release.
+execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/bake/bake.py" path capybara.glb
+                OUTPUT_VARIABLE export OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/demo_archive.py" "${OUT}/inputs.tar" "${export}" "${demos}.new"
                 COMMAND_ERROR_IS_FATAL ANY)
 file(REMOVE "${OUT}/inputs.tar")
 file(COPY_FILE "${demos}.new" "${demos}" ONLY_IF_DIFFERENT)
