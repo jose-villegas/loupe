@@ -937,6 +937,17 @@ draw_seek(window::Timeline& timeline, const Frames& frames) {
     ImGui::PopID();
 }
 
+// The marks over the frame, none in a comparison. The object whose icon is under the mouse, if any.
+std::string
+draw_frame_marks(Shown& shown, const window::FrameRect& rect) {
+    const auto camera = shown.frames->view_camera();
+    if (!camera || shown.compare) {
+        return {};
+    }
+    const std::string through = shown.frames->following() ? shown.frames->active_camera() : "";
+    return window::draw_marks(*shown.editor, *shown.frames, {.camera = *camera, .frame = rect, .through = through});
+}
+
 // The frame or comparison, with the editor's handles and tools. True when the observer moved.
 bool
 draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare,
@@ -973,13 +984,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
     }
     shown.toolbox_over_picture = false;
     if (editing) {
-        std::string icon;
-        if (const auto camera = shown.frames->view_camera(); camera && !shown.compare) {
-            const std::string through = shown.frames->following() ? shown.frames->active_camera() : "";
-            icon = window::draw_marks(*shown.editor, *shown.frames,
-                                      {.camera = *camera, .frame = rect, .through = through});
-        }
-        window::draw_handles(*shown.editor, *shown.frames, rect, icon);
+        window::draw_handles(*shown.editor, *shown.frames, rect, draw_frame_marks(shown, rect));
         ImGui::SetCursorScreenPos({at.x, rect.min.y});
         window::draw_toolbox(*shown.editor);
         shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;
@@ -2227,8 +2232,9 @@ Window::draw_docked(const window::EditMenu& menu, const window::WindowMenu& wind
     }
     const bool moved = draw_viewport_panel(status, asked);
     draw_selection_panels(object_before, windows, asked);
-    if (shown_ && shown_->editor && std::exchange(shown_->editor->marks.changed, false)) {
-        keep_view(*shown_, folders_.config, [&marks = shown_->editor->marks](source::ViewSettings& kept) {
+    window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
+    if (editor != nullptr && std::exchange(editor->marks.changed, false)) {
+        keep_view(*shown_, folders_.config, [&marks = editor->marks](source::ViewSettings& kept) {
             kept.marks = marks.shown;
             kept.origin = marks.origin;
         });
