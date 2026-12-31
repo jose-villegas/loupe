@@ -65,6 +65,13 @@ struct EditAsk {
     bool as_step = false;
 };
 
+// Whether the marks over the picture show (scene_marks.hpp), and the scene's
+// size, read once so none changes size while the scene plays.
+struct SceneMarks {
+    bool shown = true;
+    float scene_size = 0;
+};
+
 // The project's documents and undo stack, the outliner's tree (each
 // object's children and the roots, by index into the scene's objects), the
 // selection, the handle in use (along the object's own axes or the world's),
@@ -81,6 +88,7 @@ struct Editor {
     std::string frame_object; // Outliner double-click, consumed by Scene
     Handle handle = Handle::Move;
     bool local_axes = true;
+    SceneMarks marks;
     std::optional<Drag> drag;
     bool handles_held = false;
     std::map<std::string, editor::Placement> sent;
@@ -152,8 +160,9 @@ const char* tool_name(Handle handle);
 void draw_toolbox(Editor& editor);
 bool pick_click(const Editor& editor, const FrameRect& frame);
 // The handles on the selected object over the frame drawn at `min`..`max`,
-// and the view cube in its corner; a finished drag pushes one Place edit.
-void draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame);
+// and the view cube in its corner; a finished drag pushes one Place edit. A
+// click selects `icon`, the object whose icon is under the mouse (draw_marks), if any.
+void draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, const std::string& icon = {});
 // Puts an object somewhere in the engine: Frames::place, or a test's stand-in.
 using PlaceFn = std::function<bool(const std::string& object, const transformf_t& local)>;
 // Places every object whose placement differs from what the engine was last

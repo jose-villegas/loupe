@@ -5,6 +5,7 @@
 
 #include "window/flow.hpp"
 #include "window/icons.hpp"
+#include "window/scene_marks.hpp"
 
 namespace loupe::window {
 namespace {
@@ -85,9 +86,18 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         return;
     }
     scene.picture_frame = frames.index() - 1;
-    if (const auto click = draw_flight(scene.flight, *sources.reference)) {
-        const uint32_t id = sources.reference->drawing().instance_at(click->x, click->y);
-        editor.selected = id == 0 ? "" : sources.parts.at(id - 1).object;
+    MeshView& mesh = *sources.reference;
+    if (editor.marks.shown && !mesh.waiting() && scene.depth_of != mesh.revision()) {
+        scene.depth = mesh.drawing().read_depth();
+        scene.depth_of = mesh.revision();
+    }
+    const auto click = draw_flight(scene.flight, mesh);
+    const FrameRect rect{.min = ImGui::GetItemRectMin(), .max = ImGui::GetItemRectMax()};
+    const std::string icon = draw_marks(
+        editor, frames, {.camera = scene.flight.camera, .frame = rect, .through = {}, .depth = &scene.depth});
+    if (click) {
+        const uint32_t id = icon.empty() ? mesh.drawing().instance_at(click->x, click->y) : 0;
+        editor.selected = id == 0 ? icon : sources.parts.at(id - 1).object;
         editor.path.key.reset();
     }
     trace_after_layout(sources);
@@ -101,6 +111,8 @@ prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::fil
         scene.sources.reset();
         scene.placed.clear();
         scene.flight = {};
+        scene.depth = {};
+        scene.depth_of = 0;
     }
     if (scene.focus) {
         scene.open = true;

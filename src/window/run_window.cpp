@@ -62,6 +62,7 @@
 #include "window/packages_panel.hpp"
 #include "window/panels.hpp"
 #include "window/project_panel.hpp"
+#include "window/scene_marks.hpp"
 #include "window/scene_view.hpp"
 #include "window/source_fetch.hpp"
 #include "window/source_view.hpp"
@@ -820,6 +821,9 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem:
     if (!shown.views.empty() && window::draw_view_picker(shown.views, &view)) {
         asked.view = view;
     }
+    if (shown.editor && !shown.observer.on) {
+        window::draw_marks_button(shown.editor->marks);
+    }
     window::draw_observer_toggle(*shown.frames, shown.observer);
     if (shown.frames->stream_state()) {
         return;
@@ -953,7 +957,13 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
     }
     shown.toolbox_over_picture = false;
     if (editing) {
-        window::draw_handles(*shown.editor, *shown.frames, rect);
+        std::string icon;
+        if (const auto camera = shown.frames->view_camera(); camera && !shown.compare) {
+            const std::string through = shown.frames->following() ? shown.frames->active_camera() : "";
+            icon = window::draw_marks(*shown.editor, *shown.frames,
+                                      {.camera = *camera, .frame = rect, .through = through});
+        }
+        window::draw_handles(*shown.editor, *shown.frames, rect, icon);
         ImGui::SetCursorScreenPos({at.x, rect.min.y});
         window::draw_toolbox(*shown.editor);
         shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;

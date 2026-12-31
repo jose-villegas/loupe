@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -57,6 +58,7 @@ constexpr const char MOVE[] = ICON_LC_MOVE_3D;
 constexpr const char ROTATE[] = ICON_LC_ROTATE_3D;
 constexpr const char SCALE[] = ICON_LC_SCALE_3D;
 constexpr const char WORLD[] = ICON_LC_GLOBE;
+constexpr const char MARKS[] = ICON_LC_EYE;
 constexpr const char TEXTURES[] = ICON_LC_IMAGE;
 constexpr const char CAMERA[] = ICON_LC_VIDEO;
 constexpr const char COMPARE[] = ICON_LC_COLUMNS_2;
@@ -91,6 +93,17 @@ inline Component
 component(const std::string& key) {
     const auto found = std::ranges::find(COMPONENTS, key, &Component::key);
     return found == COMPONENTS.end() ? Component{.key = key, .glyph = ICON_LC_COMPONENT, .name = key.c_str()} : *found;
+}
+
+// The icon an object with `components` goes by; a group's when none is primary.
+inline Component
+primary(std::span<const std::string> components) {
+    for (const Component& part : COMPONENTS) {
+        if (part.primary && std::ranges::find(components, part.key) != components.end()) {
+            return part;
+        }
+    }
+    return GROUP;
 }
 
 // The Project panel's icon for a file of `kind`.

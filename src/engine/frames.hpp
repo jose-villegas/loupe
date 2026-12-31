@@ -179,6 +179,9 @@ class Frames {
     // The active camera as the shown frame drew it, its axes the frame's own on
     // a turned panel too; none without a camera.
     std::optional<ViewCamera> view_camera() const;
+    // The scene object `object`'s own camera where it stands now, with the shown
+    // frame's size; none when it is no camera.
+    std::optional<ViewCamera> camera(const std::string& object) const;
 
     struct Raster {
         int quarter, width, height;

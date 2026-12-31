@@ -274,7 +274,8 @@ struct MeshDrawing::State {
     // What a draw writes, all `picture.shape` large.
     GpuImage picture, triangles, depth;
     VkFramebuffer framebuffer = VK_NULL_HANDLE;
-    bool drawn = false; // `triangles` holds a picture's
+    bool drawn = false;    // `triangles` and `depth` hold a picture's
+    ViewCamera drawn_from; // that picture's camera
 
     std::vector<MeshPart> parts;
     std::unique_ptr<RayDrawing> rays;
@@ -504,7 +505,7 @@ MeshDrawing::State::make_pass() {
     const std::array<VkAttachmentDescription, 3> targets = {
         target(PICTURE_FORMAT, VK_ATTACHMENT_STORE_OP_STORE, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL),
         target(TRIANGLE_FORMAT, VK_ATTACHMENT_STORE_OP_STORE, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL),
-        target(DEPTH_FORMAT, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)};
+        target(DEPTH_FORMAT, VK_ATTACHMENT_STORE_OP_STORE, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL)};
     const std::array<VkAttachmentReference, 2> colours = {
         VkAttachmentReference{.attachment = 0, .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL},
         VkAttachmentReference{.attachment = 1, .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL}};
@@ -525,9 +526,9 @@ MeshDrawing::State::make_pass() {
                            | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     VkSubpassDependency after = {};
     after.dstSubpass = VK_SUBPASS_EXTERNAL;
-    after.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    after.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
     after.dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
-    after.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    after.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     after.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT;
     const std::array<VkSubpassDependency, 2> order = {before, after};
     VkRenderPassCreateInfo info = {};
@@ -665,7 +666,7 @@ MeshDrawing::State::resize(uint32_t width, uint32_t height) {
                                          | VK_IMAGE_USAGE_TRANSFER_SRC_BIT
                                          | (device.ray_query ? VkImageUsageFlags{VK_IMAGE_USAGE_STORAGE_BIT} : 0U));
     triangles = target(TRIANGLE_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
-    depth = target(DEPTH_FORMAT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+    depth = target(DEPTH_FORMAT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     const std::array<VkImageView, 3> views = {picture.view, triangles.view, depth.view};
     VkFramebufferCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
@@ -860,6 +861,7 @@ MeshDrawing::record(VkCommandBuffer commands, const ViewCamera& camera) {
     if (state_->framebuffer != VK_NULL_HANDLE) {
         state_->record(commands, camera);
         state_->drawn = true;
+        state_->drawn_from = camera;
     }
 }
 
@@ -939,6 +941,59 @@ MeshDrawing::read_picture() const {
     std::memcpy(pixels.data(), mapped, bytes);
     vkUnmapMemory(s.device.device, buffer.memory);
     return pixels;
+}
+
+PictureDepth
+MeshDrawing::read_depth() const {
+    const State& s = *state_;
+    if (!s.drawn) {
+        return {};
+    }
+    const ImageShape& shape = s.depth.shape;
+    const size_t count = static_cast<size_t>(shape.width) * shape.height;
+    constexpr VkMemoryPropertyFlags SEEN = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    const auto room = [&](VkMemoryPropertyFlags where) {
+        return GpuBuffer(s.device, count * sizeof(float), VK_BUFFER_USAGE_TRANSFER_DST_BIT, where);
+    };
+    // Uncached memory is slow to read whole.
+    GpuBuffer buffer = room(SEEN | VK_MEMORY_PROPERTY_HOST_CACHED_BIT);
+    if (buffer.handle == VK_NULL_HANDLE) {
+        buffer = room(SEEN);
+    }
+    const bool copied = buffer.handle != VK_NULL_HANDLE && run_once(s.device, [&](VkCommandBuffer commands) {
+                            VkBufferImageCopy copy = {};
+                            copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+                            copy.imageSubresource.layerCount = 1;
+                            copy.imageExtent = {.width = shape.width, .height = shape.height, .depth = 1};
+                            vkCmdCopyImageToBuffer(commands, s.depth.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                                   buffer.handle, 1, &copy);
+                        });
+    void* mapped = nullptr; // NOLINT(misc-const-correctness): vkMapMemory writes through a void**
+    if (!copied || vkMapMemory(s.device.device, buffer.memory, 0, VK_WHOLE_SIZE, 0, &mapped) != VK_SUCCESS) {
+        return {};
+    }
+    PictureDepth read{.camera = s.drawn_from, .values = std::vector<float>(count)};
+    std::memcpy(read.values.data(), mapped, count * sizeof(float));
+    vkUnmapMemory(s.device.device, buffer.memory);
+    return read;
+}
+
+bool
+PictureDepth::hides(vec3f_t point) const {
+    // What stands on a surface is not behind it.
+    constexpr float SLACK = 1.01F;
+    const vec3f_t to = vec3f_sub(point, camera.eye);
+    const float ahead = vec3f_dot(to, camera.forward);
+    if (values.empty() || ahead <= camera.near_z) {
+        return false;
+    }
+    const float x = camera.cx + (camera.fx * vec3f_dot(to, camera.right) / ahead);
+    const float y = camera.cy - (camera.fy * vec3f_dot(to, camera.up) / ahead);
+    if (x < 0 || y < 0 || x >= static_cast<float>(camera.width) || y >= static_cast<float>(camera.height)) {
+        return false;
+    }
+    const size_t at = (static_cast<size_t>(y) * static_cast<size_t>(camera.width)) + static_cast<size_t>(x);
+    return values.at(at) > camera.near_z / ahead * SLACK;
 }
 
 const source::SourceMesh&

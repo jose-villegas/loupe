@@ -35,6 +35,15 @@ struct MeshPart {
     bool selected = false;
 };
 
+// How deep a picture is, top row first: its camera's near plane over the
+// distance ahead, zero over the background.
+struct PictureDepth {
+    ViewCamera camera;
+    std::vector<float> values;
+    // Whether the picture shows something nearer in front of `point`.
+    bool hides(vec3f_t point) const;
+};
+
 bool same_geometry(const MeshPart& a, const MeshPart& b);
 
 class MeshDrawing {
@@ -68,6 +77,8 @@ class MeshDrawing {
     VkImageView picture() const;
     // Top-down RGBA8 from the last draw, empty on failure.
     std::vector<uint8_t> read_picture() const;
+    // The last draw's depth; empty on failure.
+    PictureDepth read_depth() const;
     // The file's row of the triangle under a pixel of the last picture drawn; none over the background.
     std::optional<uint32_t> row_at(int x, int y);
     // For a drawing placed with instance ids: the visible placement, zero over the background.
