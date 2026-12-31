@@ -717,6 +717,21 @@ transport(const TimeAxis& axis, bool playing, float seconds, float duration, boo
     return ask;
 }
 
+// Whether a director stands at its end, or on the frame before it, which seeking to its end shows.
+bool
+at_end(const Frames::DirectorClock& clock, uint32_t dt_ms) {
+    return clock.t_ms + dt_ms >= clock.duration_ms;
+}
+
+// Plays or pauses the scene, from its first frame when the shown director has `ended`.
+void
+toggle_scene(const Frames& frames, Timeline& playback, bool ended) {
+    playback.toggle(frames);
+    if (playback.playing && ended) {
+        playback.seek_to = frames.first_seekable();
+    }
+}
+
 void
 draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::optional<Frames::DirectorClock>& clock) {
     TimelineEdit& edit = editor.timeline;
@@ -728,12 +743,7 @@ draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::op
     const Transport ask =
         transport(edit.drawn.axis, playing, edit.time_s, duration_s, edit.time_s <= 0, edit.time_s >= duration_s);
     if (ask.toggle && plays) {
-        playback.toggle(frames);
-        // Seeking to its end shows the frame before it.
-        const bool ended = !source->loops && clock && clock->t_ms + frames.dt_ms() >= clock->duration_ms;
-        if (playback.playing && ended) {
-            playback.seek_to = frames.first_seekable();
-        }
+        toggle_scene(frames, playback, !source->loops && clock && at_end(*clock, frames.dt_ms()));
     } else if (ask.toggle) {
         playback.seek_to.reset();
         if (playing && clock) {
