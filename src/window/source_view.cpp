@@ -13,7 +13,6 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "window/flow.hpp"
-#include "window/observer.hpp"
 #include "window/outliner.hpp"
 #include "window/theme.hpp"
 
@@ -103,8 +102,8 @@ see_whole(SourceView& shown) {
     transformf_t pose = transformf_identity();
     pose.rotation = quatf_looking(vec3f_normalize(FIRST_LOOK), {.x = 0.0F, .y = 1.0F, .z = 0.0F});
     pose.position = seeing_all(shown, pose.rotation);
-    shown.flight.diagonal = vec3f_length(vec3f_sub(box.hi, box.lo));
-    shown.flight.fly = fly_motion_start(pose, observer_start_speed(box), OBSERVER_TUNING);
+    start_camera(shown.flight, pose, box);
+    shown.flight.distance = vec3f_length(vec3f_sub(vec3f_scale(vec3f_add(box.lo, box.hi), 0.5F), pose.position));
     shown.flight.changed = true;
     shown.view->drawing().place({{.first_object = 0,
                                   .objects = static_cast<uint32_t>(shown.mesh().objects.size()),
@@ -211,10 +210,14 @@ turn_source(SourceView& shown, Up up) {
 
 void
 frame_box(ViewFlight& flight, box3f_t box) {
-    const ImVec2 room = ImGui::GetContentRegionAvail();
-    const float aspect = std::max(room.x, 1.0F) / std::max(room.y, 1.0F);
+    ViewCamera camera = flight.camera;
+    if (camera.width == 0) {
+        const ImVec2 room = ImGui::GetContentRegionAvail();
+        camera = camera_of(flight, std::max(1, static_cast<int>(room.x)), std::max(1, static_cast<int>(room.y)));
+    }
     constexpr float FILL = 0.8F;
-    const float slope = std::tan(VIEW_RADIANS / 2.0F) * FILL;
+    const float across = FILL * static_cast<float>(camera.width) / (2 * camera.fx);
+    const float above = FILL * static_cast<float>(camera.height) / (2 * camera.fy);
     transformf_t pose = transformf_identity();
     pose.rotation = flight.diagonal > 0 ? flight.fly.pose.rotation
                                         : quatf_looking(vec3f_normalize(FIRST_LOOK), {.x = 0, .y = 1, .z = 0});
@@ -225,15 +228,16 @@ frame_box(ViewFlight& flight, box3f_t box) {
     float back = 0;
     for (int corner = 0; corner < BOX3_CORNERS; ++corner) {
         const vec3f_t point = vec3f_sub(box3f_corner(box, corner), centre);
-        const float extent = std::max(std::abs(vec3f_dot(point, right)) / aspect, std::abs(vec3f_dot(point, up)));
-        back = std::max(back, extent / slope - vec3f_dot(point, forward));
+        const float extent =
+            std::max(std::abs(vec3f_dot(point, right)) / across, std::abs(vec3f_dot(point, up)) / above);
+        back = std::max(back, std::max(extent, camera.near_z) - vec3f_dot(point, forward));
     }
     pose.position = vec3f_sub(centre, vec3f_scale(forward, back));
     start_flight(flight, pose, box, back);
 }
 
 std::optional<Pixel>
-draw_flight(ViewFlight& shown, MeshView& view, Navigation navigation) {
+draw_flight(ViewFlight& shown, MeshView& view) {
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
     const int width = std::max(1, static_cast<int>(room.x * pixels.x));
@@ -250,13 +254,8 @@ draw_flight(ViewFlight& shown, MeshView& view, Navigation navigation) {
         return std::nullopt;
     }
     ImGui::Image(picture, {static_cast<float>(width) / pixels.x, static_cast<float>(height) / pixels.y});
-    if (navigation == Navigation::Scene) {
-        navigate(shown, ImGui::IsWindowFocused());
-    } else {
-        const fly_motion_steer_t steer = observer_steer();
-        shown.changed |= fly_motion_update(&shown.fly, &steer, ImGui::GetIO().DeltaTime);
-    }
-    if (ImGui::IsItemClicked() && (navigation == Navigation::Source || (!ImGui::GetIO().KeyAlt && !shown.flying))) {
+    navigate(shown, ImGui::IsWindowFocused());
+    if (ImGui::IsItemClicked() && !ImGui::GetIO().KeyAlt && !shown.flying) {
         const ImVec2 at = ImGui::GetMousePos();
         const ImVec2 corner = ImGui::GetItemRectMin();
         return Pixel{.x = static_cast<int>((at.x - corner.x) * pixels.x),
@@ -268,7 +267,17 @@ draw_flight(ViewFlight& shown, MeshView& view, Navigation navigation) {
 SourceAsk
 draw_source(SourceView& shown) {
     const SourceAsk ask = draw_bar(shown);
-    if (const auto click = draw_flight(shown.flight, *shown.view, Navigation::Source)) {
+    if (std::exchange(shown.flight.frame_selected, false)) {
+        const box3f_t local = shown.selected ? shown.mesh().objects.at(*shown.selected).box : box3f_empty();
+        if (box3f_is_empty(local)) {
+            frame_box(shown.flight, standing_box(shown));
+        } else {
+            const mat4f_t world = placement(shown);
+            frame_box(shown.flight, box3f_extend(box3f_extend(box3f_empty(), mat4f_apply(&world, local.lo)),
+                                                 mat4f_apply(&world, local.hi)));
+        }
+    }
+    if (const auto click = draw_flight(shown.flight, *shown.view)) {
         const std::optional<uint32_t> row = shown.view->drawing().row_at(click->x, click->y);
         select(shown, row ? object_of(shown.mesh(), *row) : std::nullopt);
     }

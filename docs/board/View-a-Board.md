@@ -38,9 +38,10 @@ Record, beside them, saves the frames from the board's next keyframe on into a
 new file, and Stop recording ends that file before the next frame; the view
 stays live either way.
 
-Scenes while a board is live ends its link first, and the window shows the
-board draining until autana ends; autana gives the board 30 s. Quitting waits
-up to 35 s, then ends autana's process.
+Closing the Frame debugger leaves the board live. **Window > Frame debugger**
+brings back its controls. **File > Close Project** ends the link and shows
+the board draining until autana ends. It gives the board 30 s. Quitting
+waits up to 35 s, then ends autana's process.
 
 ## Where recordings are kept
 

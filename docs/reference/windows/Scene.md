@@ -24,7 +24,7 @@ Scene opens as a tab beside Viewport. Drag the tab to another dock to see both.
   while flying on supported GPUs. Copy Shot includes the current result and its sample count.
 
 Flying leaves the scene camera and its path alone. Switch to Viewport for
-handles, Free view and Compare.
+handles, the scene camera and Compare.
 
 Scene draws the original meshes and textures on the GPU at their current
 placements. Animated meshes appear in their source pose. Use Viewport to

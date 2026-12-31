@@ -1,9 +1,6 @@
-// The editor's camera paths: the selected camera's path drawn over the frame
-// with a handle on each key's eye and look_at, the key rows in the inspector,
-// a scrub bar over the path, and the free view that flies the active camera
-// by hand. Every change is a SetKeys on the editor's one EditStack, and the
-// engine flies each camera on its edited path (Frames::fly) until it is the
-// path the pack was built with again.
+// The selected camera's path over the frame and its keys in the Inspector.
+// Edits go on the shared undo stack. Frames::fly plays them until the keys
+// match the packed path again.
 #pragma once
 
 #include <array>
@@ -19,7 +16,6 @@
 #include "editor/camera_path.hpp"
 #include "editor/doc.hpp"
 #include "engine/frames.hpp"
-#include "window/observer.hpp"
 #include "window/panels.hpp"
 
 namespace loupe::window {
@@ -36,7 +32,6 @@ struct KeyPick {
 
 // The paths' editing state: the pick, the drag, each path as the pack was
 // built with it, what the engine flies each camera on (absent: its own clip),
-// the free view (its camera, and whether it moved since the engine was told),
 // and the shown frame's time of play, where a key is added.
 struct PathEdit {
     std::optional<KeyPick> key;
@@ -44,9 +39,6 @@ struct PathEdit {
     editor::ListEdit<editor::SetKeys> drag;
     bool handles_held = false;
     std::map<std::string, std::vector<editor::CameraKey>> packed, flown;
-    Observer free;
-    std::string free_camera;
-    bool free_moved = false;
     uint32_t shown_ms = 0;
 };
 
@@ -64,19 +56,19 @@ using FlyFn = std::function<bool(const std::string& camera, Frames::PoseAt pose)
 using LandFn = std::function<bool(const std::string& camera)>;
 // Flies every camera whose shown path is not the one the pack was built with
 // on that path, once per change, and lands each that is again; a path with a
-// fault stays as it last flew. The free view's camera flies the free view's
-// pose instead while it is on, and lands when it goes off. False when a fly
-// or land failed; it is tried again on the next sync.
+// fault stays as it last flew.
 bool sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land);
 
-// Where play stands: the shown frame's time of play, and the dt between frames.
+// Where play stands on the current path.
 struct Play {
     uint32_t shown_ms = 0;
     uint32_t dt_ms = 0;
+    float duration_s = 0;
+    int frames = 0;
 };
 
-// The frame `seconds` along `keys`' path on the lap the shown frame is in; never before Frames::FIRST_SEEKABLE.
-int frame_at(const std::vector<editor::CameraKey>& keys, float seconds, Play play);
+// The frame `seconds` along this lap, or the previous lap if the run ends too soon.
+int frame_at(float seconds, Play play);
 
 // What draw_path's handles hold this frame: `stands_in` when a key is picked,
 // so its handle stands in for the camera's own; `took_click` when the mouse is
@@ -98,13 +90,5 @@ constexpr std::array<const char*, 3> KEY_FIELD_LABELS = {"t (s)", "eye", "look_a
 // as field rows starting `column` along (field_column), Add key and Delete
 // key; a .glb path says it is read-only.
 void draw_path_rows(Editor& editor, float column);
-// A scrub bar over the selected camera's path that sets `seek_to` to the frame at the time picked.
-void draw_path_scrub(Editor& editor, const Frames& frames, std::optional<int>* seek_to);
-// The free view's checkbox: on, the active camera flies by hand (the
-// observer's steering) instead of on its path, so the path can be seen from
-// outside. True when it was turned on or off.
-bool draw_free_view_toggle(Editor& editor, const Frames& frames);
-// Flies the free view on this tick's steering; true when it moved.
-bool drive_free_view(Editor& editor, const fly_motion_steer_t& steer, float dt_seconds);
 
 } // namespace loupe::window

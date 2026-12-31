@@ -20,7 +20,7 @@ the window goes on, and **Cancel** ends it.
 
 | To | Do |
 |---|---|
-| fly | W, A, S, D, Q and E; a right drag looks round, the wheel scales the speed |
+| fly | hold the right button to look round, fly with W, A, S, D, Q and E and scroll to adjust speed; release it to zoom with the wheel or frame the selection with F |
 | pick an object | click it, or its name in the [Outliner](../reference/windows/Outliner.md); the [Inspector](../reference/windows/Inspector.md) says what it is made of |
 | stand up a file that lies on its side | pick another axis under **Up** |
 | find textures that are not where the file says | **Locate textures...**, shown while any is missing, then the folder they are in; they are found by name |

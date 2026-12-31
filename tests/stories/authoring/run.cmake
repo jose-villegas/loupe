@@ -1,9 +1,9 @@
 # The authoring recipes run by loupe-storyboard (STORYBOARD) offscreen
 # (offscreen.cmake), each on files of its own in OUT: new_project makes a
 # project from the start panel, dismiss closes the dialogs without acting,
-# project_files uses the Project panel's menus,
-# drop_mesh drops mesh/shape.obj on an empty scene, and drop_files drops it on
-# the window from outside the project, then copies another in; drop_waits drops it
+# project_files uses the Project panel's menus, camera rebuilds a scene with
+# two cameras, drop_mesh drops mesh/shape.obj on an empty scene, and drop_files
+# drops it on the window from outside the project, then copies another in; drop_waits drops it
 # on a project whose autana is still asked about; import_read picks imports
 # whose reads are held. Each run's output goes in
 # OUT/<recipe>.log; it fails when any run failed, after running them all.
@@ -63,6 +63,23 @@ file(GLOB scenes "${OUT}/drop/files/*.scene.toml")
 if(NOT scenes STREQUAL "${OUT}/drop/files/main.scene.toml")
     message(FATAL_ERROR "Cancelled New Scene left: ${scenes}")
 endif()
+file(WRITE "${OUT}/camera/main.scene.toml" "
+[[objects]]
+name = 'camera'
+position = [0.0, 1.0, 5.0]
+[objects.camera]
+
+[[objects]]
+name = 'side'
+position = [3.0, 1.0, 5.0]
+[objects.camera]
+
+[[objects]]
+name = 'shape'
+[objects.mesh_renderer]
+mesh = '${CMAKE_CURRENT_LIST_DIR}/../../../third_party/autana/launcher/demo/stress/prop.import.toml'
+")
+story(camera "SCENE=${OUT}/camera/main.scene.toml")
 file(WRITE "${OUT}/in/loupe.project.toml" "name = 'files'\nroots = ['files']\n")
 file(WRITE "${OUT}/in/files/props/notes.txt" "kept\n")
 file(WRITE "${OUT}/in/files/main.scene.toml" "[[objects]]\nname = 'camera'\nposition = [0.0, 1.0, 5.0]\n\n[objects.camera]\n")

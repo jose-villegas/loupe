@@ -1,13 +1,20 @@
 # A refused texture leaves the same picture and switch as turning textures off by hand.
 - loupe.open: ${PACKS}/sponza.apak
-- loupe.uncheck: //Viewport/Textures
+- loupe.click: //Viewport/Textures
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Frame debugger"
 - loupe.input: {ref: "//Frame debugger/##frame", value: "5"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 6}], timeout_s: 15}
 - loupe.screenshot: {out: plain.png, crop: Viewport}
 - loupe.open: ${BROKEN}
   check: [{loupe.screen: ~, eq: scene}, {loupe.refusal: ~, eq: ""}]
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Frame debugger"
 - loupe.input: {ref: "//Frame debugger/##frame", value: "5"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 6}], timeout_s: 15}
 - loupe.screenshot: {out: opened.png, crop: Viewport}
 - loupe.click: //Viewport/Textures
 - loupe.input: {ref: "//Frame debugger/##frame", value: "1"}
 - loupe.input: {ref: "//Frame debugger/##frame", value: "5"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 6}], timeout_s: 15}
 - loupe.screenshot: {out: retried.png, crop: Viewport}

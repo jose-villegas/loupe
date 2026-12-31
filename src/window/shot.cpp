@@ -18,7 +18,9 @@
 #include "update/sha256.hpp"
 #include "version.hpp"
 #include "window/flow.hpp"
+#include "window/icons.hpp"
 #include "window/mesh_view.hpp"
+#include "window/theme.hpp"
 
 namespace loupe::window {
 namespace {
@@ -137,7 +139,7 @@ description(const Frames& frames, const ScenePicture* scene, const Frames::Raste
                               {"quarter", raster.quarter},
                               {"render_size", {raster.width, raster.height}},
                               {"png_size", {camera.width, camera.height}},
-                              {"view", scene ? "Scene" : "Free view"}};
+                              {"view", scene ? "Scene" : "Viewport"}};
     if (scene) {
         context["samples"] = scene->mesh.samples();
         const bool traced = scene->mesh.tracing() || scene->mesh.samples() > 0;
@@ -228,17 +230,15 @@ shot_versions(const Frames::BuiltPack& pack, bool built, const std::filesystem::
 
 void
 draw_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
-    if (ImGui::Button("Copy Shot")) {
+    if (tool_button("Copy Shot", icon::SHOT, false, "Copy Shot: copy the rendered PNG with its camera pose")) {
         last.status = copy_shot(last, frames, scene);
     }
-    ImGui::SetItemTooltip("Copy the rendered PNG with its Autana camera pose");
-    flow(button_width("Copy Pose"));
+    flow(ImGui::GetFrameHeight());
     ImGui::BeginDisabled(last.pose.empty());
-    if (ImGui::Button("Copy Pose")) {
+    if (tool_button("Copy Pose", icon::POSE, false, "Copy Pose: replace the clipboard with the last shot's pose")) {
         last.status = SDL_SetClipboardText(last.pose.c_str()) ? "Pose copied" : SDL_GetError();
     }
     ImGui::EndDisabled();
-    ImGui::SetItemTooltip("Replace the clipboard with the last shot's pose if pasting stripped the PNG metadata");
     if (!last.status.empty()) {
         flow(text_width(last.status.c_str()));
         hint(last.status.c_str());

@@ -20,8 +20,18 @@
 - name: Freeze board
   loupe.click: "//Frame debugger/board/Freeze board"
 - loupe.wait: {until: [{loupe.frame_age_s: ~, gt: 2}], timeout_s: 10}
-- name: Back to the scenes while frozen, the board's stream drained
-  loupe.click: "//Frame debugger/Scenes"
+- name: Closing the debugger leaves the link open
+  loupe.click: "//Frame debugger"
+- loupe.click: "//Frame debugger/#CLOSE"
+- loupe.wait: 2
+- loupe.absent: "//Frame debugger"
+  check: [{loupe.screen: ~, eq: live}]
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Frame debugger"
+- loupe.visible: "//Frame debugger/board/Unfreeze board"
+- name: Close while frozen, draining the board's stream
+  loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
 - loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}
 - name: The board on ${NEXT}
   loupe.autana:
@@ -33,8 +43,9 @@
 - name: Frames again, the board let go
   loupe.wait: {until: [{loupe.phase: ~, eq: Shown}], timeout_s: 30}
 - loupe.wait: {while: [{loupe.stalled: ~, eq: false}], for_s: 3}
-- name: Back to the scenes again
-  loupe.click: "//Frame debugger/Scenes"
+- name: Close the live view again
+  loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
 - loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}
 
 - loupe.include: replay.yaml

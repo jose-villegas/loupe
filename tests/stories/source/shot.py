@@ -53,7 +53,7 @@ def shot(name, scene=False):
             assert math.isclose(lens, math.tan(math.radians(25)) * min(w, h) / h, rel_tol=1e-6)
             assert near > 0 and pose[5] < 0
         else:
-            assert context["quarter"] == 1 and context["view"] == "Free view"
+            assert context["quarter"] == 1 and context["view"] == "Viewport"
             assert (w, h) == (224, 184) and image.size == (448, 368)
             assert lens == 0.5 and math.isclose(near, 0.05, rel_tol=1e-6)
         assert any(lo != hi for lo, hi in image.getextrema())
@@ -67,6 +67,15 @@ assert start[2] < flown[2] < 0 and flown[5] > 0 and before != after
 assert (folder / "preserved.png").read_bytes() == (folder / "flown.png").read_bytes()
 assert shot("scene.png", True)[2] == original
 assert shot("other.png")[2] != original
+
+camera = folder.parent / "cameras"
+with Image.open(camera / "tour.png") as tour, Image.open(camera / "visitor.png") as visitor:
+    assert tour.tobytes() != visitor.tobytes()
+    text = tour.info["AutanaPose"]
+    assert (camera / "tour.txt").read_bytes().startswith(text.encode("ascii") + b"# ")
+    _, _, lens, near, (pose,) = parse_pose_rows(text)
+    assert math.isclose(lens, 0.62, rel_tol=1e-6) and near == 6
+    assert all(math.isclose(a, b, abs_tol=0.001) for a, b in zip(pose[:3], (410, 180, -190)))
 
 lighting = folder.parent / "lighting"
 with Image.open(lighting / "lit.png") as lit, Image.open(lighting / "moved.png") as moved:

@@ -1,6 +1,10 @@
 # Timelines
 
-To try both panels, choose **Open demo project** on the start panel, open
+Use **Window > Timeline** to play, pause or step a scene or pack. Type a
+time in seconds or drag the ruler to seek. On a long seek you can pick
+another time or click **Cancel** in the Viewport.
+
+To try Timeline and Curves, choose **Open demo project** on the start panel, open
 the copy, then click **Capybara in Sponza** in the Viewport.
 
 1. In **Timeline**, click **capybara.position** and set **Time** to `3`.
@@ -12,19 +16,21 @@ the copy, then click **Capybara in Sponza** in the Viewport.
    Press **Ctrl+Z** to undo or **Ctrl+S** to save it in the project's
    `capybara_sponza/stroll.keys.toml`.
 
-The regular Sponza and Bistro demos use camera paths. Their camera keys
-open in the Inspector, and the Timeline and Curves tabs stay hidden.
+The regular Sponza and Bistro demos use [camera paths](Camera-Paths.md).
+Pick a camera row in Timeline to see its path, then a diamond to edit that
+key in the Inspector. Selecting a row leaves the Viewport on its current
+camera. The ruler seeks to a frame on the path's current lap.
 
 A director whose `.keys.toml` is in track form (a `[[tracks]]` list) opens in
-the Timeline, docked under the Viewport across the window's width, Curves a
+the Timeline, docked under the Viewport and Inspector, Curves a
 tab beside it. Each track
 binds one field of a role's object (`prop.position`) and holds keys, or clip
 blocks for an animator. A camera-form keys file is a [camera path](Camera-Paths.md).
 
-The Timeline's time field, or a click or drag on its ruler, holds the
-director paused at that time, so the frame shows the scene there. **Play**
-starts both the director and the scene from that time. Each track is a row, a diamond at each key; a
-name or a click on the row picks the track Curves shows.
+A track director has its own clock. Seeking or stepping holds it at the
+chosen time. **Play** resumes the director and the scene from their
+respective times. Use **Director** to switch between timelines and camera
+paths. A click on a track's name or row picks the track Curves shows.
 
 The zoom slider under the rows sets the seconds both panels show, and a
 second stands at the same place in both. Curves has the ruler too, so either
@@ -68,7 +74,7 @@ object's speed along its path over time, each block's start marked on it.
 
 | | |
 |---|---|
-| ![A capybara halfway through its walk: the Timeline across the window under the whole frame](../shots/timeline-editor.png) | ![The same with Curves in front: the capybara's position, its key at 3 s picked](../shots/curves-editor.png) |
+| ![A capybara halfway through its walk: Timeline below the frame](../shots/timeline-editor.png) | ![The same with Curves in front: the capybara's position, its key at 3 s picked](../shots/curves-editor.png) |
 | The Timeline at 2 s: a block per clip, and the position walked over, a diamond per key | Curves: x, y and z, the key at 3 s picked with its tangent handles |
 
 The [Timeline](../reference/windows/Timeline.md) and

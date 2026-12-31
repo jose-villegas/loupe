@@ -4,12 +4,14 @@
 build/default/loupe third_party/autana/launcher/demo/sponza/sponza.scene.toml
 ```
 
+![Sponza opens with Move selected and the Viewport following the camera](../shots/sponza-open.png)
+
 Run without a scene, the window opens on the
 [Start panel](../reference/windows/Start-Panel.md): autana's demo scenes
 as [a project to edit](Projects.md#the-demo-project), the projects opened last,
 then Open... and the last files for a single scene, pack or recording. A file
 picked there opens in a [project](Projects.md) around its folder, with the
-scene's own defaults. The Frame debugger's **Scenes** goes back to the panel,
+scene's own defaults. **File > Close Project** goes back to the panel,
 ending a live board first ([View a board](../board/View-a-Board.md)).
 
 A `.scene.toml`'s pack builds, and its objects, camera paths and timelines are
@@ -46,16 +48,20 @@ instead, and the scene opens on that.
 
 ## Step through the frames
 
-The [Frame debugger](../reference/windows/Frame-Debugger.md) drives the
+Use [Timeline](../reference/windows/Timeline.md) below the
 [Viewport](../reference/windows/Viewport.md):
 
 1. **Play** steps one frame per display refresh.
-2. The arrows and the timeline seek; a frame sought is the frame stepping
-   straight there drew.
-3. The view picker draws the same frame again under another debug view, such as
-   [`wireframe`](../reference/windows/Frame-Debugger.md#wireframe).
+2. Step with the arrows or drag the ruler to seek in seconds. To go to a
+   frame by number, choose **Window > [Frame debugger](../reference/windows/Frame-Debugger.md)**.
+3. The Viewport's view menu draws the same frame again under another debug view, such as
+   [`wireframe`](../reference/windows/Viewport.md#wireframe).
 
 ## Look from elsewhere
+
+Hold the right button over the picture to look around. Fly with W/A/S/D,
+descend with Q and climb with E. Click the camera name to return. You can
+watch playback from either position, even in a pack opened on its own.
 
 A view that draws the frame a second time from elsewhere, such as `cull`,
 shows an **observer** checkbox. While it is on, the timeline pauses and the

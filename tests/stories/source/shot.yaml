@@ -1,16 +1,15 @@
 # Read the PNG bytes from SDL's offscreen clipboard after flying each camera.
 - loupe.open: props.scene.toml
-- loupe.check: //Viewport/Free view
 - loupe.drag: {panel: Viewport, button: right, by: [12, 0]}
 - loupe.click: //Viewport/Copy Shot
 - loupe.clipboard: {png: start.png}
-- loupe.hold: {key: W, ticks: 20}
+- loupe.hold: {key: W, ticks: 20, fly: Viewport}
 - loupe.click: //Viewport/Copy Shot
 - loupe.clipboard: {png: flown.png}
 - name: The original interpolated key has roll. Refusing it preserves the flown shot.
-  loupe.uncheck: //Viewport/Free view
-- loupe.check: //Viewport/Free view
+  loupe.click: //Viewport/Camera
 - loupe.click: //Viewport/Copy Shot
+  check: [{loupe.shot_status: ~, match: roll}]
 - loupe.clipboard: {png: preserved.png}
 - loupe.click: //Viewport/Copy Pose
 - loupe.clipboard: {text_out: flown.txt}
@@ -25,7 +24,6 @@
 - loupe.click: //Scene/Copy Pose
 - loupe.clipboard: {text_out: scene.txt}
 - loupe.open: ${OTHER}/props.scene.toml
-- loupe.check: //Viewport/Free view
 - loupe.drag: {panel: Viewport, button: right, by: [12, 0]}
 - loupe.click: //Viewport/Copy Shot
 - loupe.clipboard: {png: other.png}

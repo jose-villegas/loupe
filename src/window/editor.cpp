@@ -14,6 +14,7 @@
 #include "editor/file_edit.hpp"
 #include "editor/placement.hpp"
 #include "engine/engine_frame.hpp"
+#include "imgui_internal.h"
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "window/flow.hpp"
@@ -35,11 +36,20 @@ constexpr float CUBE_INSET_PX = 8.0F;
 constexpr float CUBE_DISTANCE = 8.0F;
 // Inspector drag speeds per pixel for editor::PLACEMENT_FIELDS in order: scene units, degrees, scale.
 constexpr std::array<float, 3> FIELD_SPEEDS = {0.01F, 0.5F, 0.005F};
-// The handle bar's choices and its axes toggle.
-constexpr const char MOVE[] = "Move (W)";
-constexpr const char ROTATE[] = "Rotate (E)";
-constexpr const char SCALE[] = "Scale (R)";
-constexpr const char LOCAL_AXES[] = "Local axes";
+
+struct Tool {
+    Handle handle;
+    ImGuiKey key;
+    const char* name;
+    const char* icon;
+};
+
+constexpr std::array<Tool, 4> TOOLS = {{
+    {.handle = Handle::Look, .key = ImGuiKey_Q, .name = "Look (Q)", .icon = icon::LOOK},
+    {.handle = Handle::Move, .key = ImGuiKey_W, .name = "Move (W)", .icon = icon::MOVE},
+    {.handle = Handle::Rotate, .key = ImGuiKey_E, .name = "Rotate (E)", .icon = icon::ROTATE},
+    {.handle = Handle::Scale, .key = ImGuiKey_R, .name = "Scale (R)", .icon = icon::SCALE},
+}};
 // The Saving dialog's width, in font sizes.
 constexpr float SAVING_WIDTH = 32.0F;
 
@@ -88,6 +98,7 @@ handle_result(Handle handle, const editor::Move& drag) {
                                     editor::rounded(values[2], step)};
     };
     switch (handle) {
+        case Handle::Look: break;
         case Handle::Move: out.position = round(moved.position, editor::UNIT_STEP); break;
         case Handle::Rotate: out.rotation_deg = round(moved.rotation_deg, editor::DEGREE_STEP); break;
         case Handle::Scale: out.scale = round(moved.scale, editor::UNIT_STEP); break;
@@ -100,6 +111,7 @@ operation(Handle handle) {
     switch (handle) {
         case Handle::Rotate: return ImGuizmo::ROTATE;
         case Handle::Scale: return ImGuizmo::SCALE;
+        case Handle::Look:
         case Handle::Move: break;
     }
     return ImGuizmo::TRANSLATE;
@@ -110,12 +122,11 @@ void
 pick(Editor& editor, const Frames& frames, const mat4f_t& clip_from_world, const FrameRect& frame, ImVec2 mouse) {
     float nearest = PICK_RADIUS_PX * PICK_RADIUS_PX;
     for (const editor::Object& object : editor.work.docs.scene.objects) {
-        const std::optional<mat4f_t> parent = frames.parent_world(object.path);
-        if (!parent) {
+        const auto world = frames.world(object.path);
+        if (!world) {
             continue;
         }
-        const mat4f_t world = mat4f_mul(*parent, editor::to_matrix(shown_placement(editor, object)));
-        if (const std::optional<ImVec2> at = screen_origin(world, clip_from_world, frame)) {
+        if (const std::optional<ImVec2> at = screen_origin(*world, clip_from_world, frame)) {
             const float dx = at->x - mouse.x, dy = at->y - mouse.y;
             if (dx * dx + dy * dy < nearest) {
                 nearest = dx * dx + dy * dy;
@@ -233,10 +244,10 @@ open_editor(editor::SceneRead read, editor::Work& work, std::string* why) {
         return std::nullopt;
     }
     Editor editor = editor_over(work, std::move(*read.scene));
-    open_timelines(editor, std::move(read.timelines));
     for (auto& [camera, path] : read.paths) {
         open_path(editor, camera, std::move(path));
     }
+    open_timelines(editor, std::move(read.timelines));
     if (!read.unread.empty()) {
         editor.status = "Keys files not read: " + read.unread;
         log::error(editor.status);
@@ -246,7 +257,7 @@ open_editor(editor::SceneRead read, editor::Work& work, std::string* why) {
 }
 
 EditAsk
-edit_keys(Editor& editor, bool letters) {
+edit_keys(Editor& editor) {
     EditAsk ask;
     ask.save = ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S);
     if (ImGui::IsPopupOpen(SAVING.title.data())) {
@@ -256,13 +267,12 @@ edit_keys(Editor& editor, bool letters) {
         editor.selected.clear();
         editor.path.key.reset();
     }
-    if (letters && !ImGui::GetIO().WantTextInput) {
-        if (ImGui::IsKeyPressed(ImGuiKey_W, false)) {
-            editor.handle = Handle::Move;
-        } else if (ImGui::IsKeyPressed(ImGuiKey_E, false)) {
-            editor.handle = Handle::Rotate;
-        } else if (ImGui::IsKeyPressed(ImGuiKey_R, false)) {
-            editor.handle = Handle::Scale;
+    if (ImGui::GetTopMostPopupModal() == nullptr && !ImGui::IsMouseDown(ImGuiMouseButton_Right)
+        && !ImGui::GetIO().WantTextInput && !dragging(editor)) {
+        for (const Tool& tool : TOOLS) {
+            if (ImGui::IsKeyPressed(tool.key, false)) {
+                editor.handle = tool.handle;
+            }
         }
     }
     return ask;
@@ -541,17 +551,51 @@ draw_save_status(const Editor& editor) {
     draw_bake_check(editor);
 }
 
+const char*
+tool_name(Handle handle) {
+    return TOOLS.at(static_cast<size_t>(handle)).name;
+}
+
 void
-draw_handle_bar(Editor& editor) {
-    int handle = static_cast<int>(editor.handle);
-    radio_button(MOVE, &handle, static_cast<int>(Handle::Move));
-    flow(check_width(ROTATE));
-    radio_button(ROTATE, &handle, static_cast<int>(Handle::Rotate));
-    flow(check_width(SCALE));
-    radio_button(SCALE, &handle, static_cast<int>(Handle::Scale));
-    editor.handle = static_cast<Handle>(handle);
-    flow(check_width(LOCAL_AXES));
-    checkbox(LOCAL_AXES, &editor.local_axes);
+draw_toolbox(Editor& editor) {
+    const float pad = ImGui::GetStyle().FramePadding.y;
+    const float side = ImGui::GetFrameHeight();
+    const float height = (side + pad) * TOOLS.size() + pad;
+    // A child owns the mouse where the tools overlap the picture.
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, ImGui::GetStyle().FrameRounding);
+    if (ImGui::BeginChild("Toolbox", {side + 2 * pad, height}, ImGuiChildFlags_None,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        float y = pad;
+        for (size_t i = 0; i < TOOLS.size(); ++i) {
+            const Tool& tool = TOOLS[i];
+            ImGui::SetCursorPos({pad, y});
+            if (tool_button(tool.name, tool.icon, editor.handle == tool.handle)) {
+                editor.handle = tool.handle;
+            }
+            y += side + pad;
+        }
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+}
+
+bool
+pick_click(const Editor& editor, const FrameRect& frame) {
+    const ImGuiIO& io = ImGui::GetIO();
+    const auto inside = [&frame](ImVec2 at) {
+        return at.x >= frame.min.x && at.x < frame.max.x && at.y >= frame.min.y && at.y < frame.max.y;
+    };
+    if (!inside(io.MousePos) || io.KeyAlt || ImGui::IsMouseDown(ImGuiMouseButton_Right) || !ImGui::IsWindowHovered()) {
+        return false;
+    }
+    if (editor.handle != Handle::Look) {
+        return ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+    }
+    // Look picks on the release, of a press that began on the picture too.
+    return ImGui::IsMouseReleased(ImGuiMouseButton_Left) && inside(io.MouseClickedPos[ImGuiMouseButton_Left])
+           && !ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left);
 }
 
 void
@@ -574,7 +618,8 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame) {
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     const std::optional<mat4f_t> parent = object != nullptr ? frames.parent_world(object->path) : std::nullopt;
     bool over_handles = on_path.took_click;
-    if (!on_path.stands_in && object != nullptr && parent && editor::placeable(*object)) {
+    if (editor.handle != Handle::Look && !on_path.stands_in && object != nullptr && parent
+        && editor::placeable(*object)) {
         over_handles = object_handles(editor, *object, *parent, gizmo_view, gizmo_projection);
     } else if (editor.handles_held) {
         // The object went away or stopped placing mid-drag: the drag ends here.
@@ -586,11 +631,8 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame) {
     ImGuizmo::ViewManipulate(cube_view.data(), CUBE_DISTANCE,
                              ImVec2(max.x - CUBE_PX - CUBE_INSET_PX, min.y + CUBE_INSET_PX), ImVec2(CUBE_PX, CUBE_PX),
                              HIDDEN);
-    const ImVec2 mouse = ImGui::GetIO().MousePos;
-    const bool inside = mouse.x >= min.x && mouse.x < max.x && mouse.y >= min.y && mouse.y < max.y;
-    if (inside && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !over_handles && !editor.handles_held
-        && !ImGuizmo::IsViewManipulateHovered()) {
-        pick(editor, frames, mat4f_mul(projection, view), frame, mouse);
+    if (pick_click(editor, frame) && !over_handles && !editor.handles_held && !ImGuizmo::IsViewManipulateHovered()) {
+        pick(editor, frames, mat4f_mul(projection, view), frame, ImGui::GetIO().MousePos);
     }
     // ImGuizmo clips to the frame alone (its rect, which also places its projection): a frame scrolled past the
     // window's edge would put its handles over the panels beside it, so what they drew keeps to the window too.

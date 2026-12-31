@@ -78,11 +78,7 @@ struct Observed {
     // A saved recording's frames drawn (Frames::index()), and how many of
     // them drew the same as the CHECK the stream holds, and how many differ.
     int drawn = 0, checks_same = 0, checks_differ = 0;
-    // A scene's, in seconds, none before its first frame in the viewport:
-    // building its pack, and from the pack built to that first frame; where the camera the shown frame drew through
-    // stands and looks, none without one; its box's corner-to-corner length;
-    // the speed a hand flight (Free view or the observer) flies at, 0 with none;
-    // and its engine frames' draw time (Frames::draw_ms()).
+    // Seconds to build the pack, then to show the first frame; both known once it shows.
     std::optional<double> pack_s, first_frame_s;
     // A source file's: its objects and triangles as read, its images not found,
     // the axis its Up menu stands on, and the selected object's name.
@@ -92,6 +88,8 @@ struct Observed {
     int scene_samples = 0, compare_samples = 0;
     double scene_eye_z = 0;
     std::string scene_selected;
+    std::string tool, shot_status;
+    bool local_axes = false, toolbox_over_picture = false;
     // The reference beside the scene: its name, empty with none; the scene objects it stands for; and the names
     // another version was placed by.
     std::string compare, compare_why; // compare_why: why the last one asked for did not come
@@ -101,6 +99,7 @@ struct Observed {
     bool frame_current = true;
     // The share of the drawn image's height inside the Viewport, 1 with none of it scrolled away; none with no image.
     std::optional<double> frame_visible;
+    // The shown camera and the scene's scale. Flight speed is zero while following the camera.
     std::optional<vec3f_t> eye, forward;
     double scene_diagonal = 0.0, fly_speed = 0.0, draw_ms = 0.0;
     // The Timeline's selected track (Track::name()) and its key count; the

@@ -75,7 +75,9 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
             scene.flight.changed = true;
         }
     }
-    if (scene.flight.diagonal == 0 || !scene.frame_object.empty()) {
+    if (std::exchange(scene.flight.frame_selected, false)) {
+        frame(scene, sources, frames, editor.selected);
+    } else if (scene.flight.diagonal == 0 || !scene.frame_object.empty()) {
         frame(scene, sources, frames, std::exchange(scene.frame_object, {}));
     }
     if (scene.flight.diagonal == 0) {
@@ -83,15 +85,12 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         return;
     }
     scene.picture_frame = frames.index() - 1;
-    if (const auto click = draw_flight(scene.flight, *sources.reference, Navigation::Scene)) {
+    if (const auto click = draw_flight(scene.flight, *sources.reference)) {
         const uint32_t id = sources.reference->drawing().instance_at(click->x, click->y);
         editor.selected = id == 0 ? "" : sources.parts.at(id - 1).object;
         editor.path.key.reset();
     }
     trace_after_layout(sources);
-    if (std::exchange(scene.flight.frame_selected, false) && !editor.selected.empty()) {
-        scene.frame_object = editor.selected;
-    }
 }
 
 void
@@ -126,7 +125,6 @@ prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::fil
 void
 draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu, const std::filesystem::path& config,
                 const SceneSources& from) {
-    scene.focused = false;
     if (!editor.frame_object.empty()) {
         scene.focus = true;
         scene.frame_object = std::exchange(editor.frame_object, {});
@@ -140,7 +138,6 @@ draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu
     }
     ImGui::SetNextWindowDockID(scene.dock, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(SCENE.title.data(), &scene.open)) {
-        scene.focused = ImGui::IsWindowFocused();
         if (scene.sources) {
             draw_placed(scene, *scene.sources, editor, frames);
         } else if (scene.job.running()) {

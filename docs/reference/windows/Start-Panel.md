@@ -1,7 +1,7 @@
 # Start panel
 
 What the window shows with no project open: at start without a file, and after
-**File > Close Project** or the Frame debugger's **Scenes**.
+**File > Close Project**.
 
 ![The start panel: New Project..., Open Project..., Open demo project and the recent projects, then Open... and the recent files](../../shots/start-panel.png)
 

@@ -5,7 +5,7 @@
 - loupe.click: "//Inspector/Open scene"
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.probes: ~, match: "4 baked$"}], timeout_s: 300}
 - loupe.screenshot: {out: probes.png, crop: Inspector}
-- loupe.click: "//Frame debugger/view"
+- loupe.click: //Viewport/view
 - loupe.click: //##Combo_00/wireframe
 - loupe.double_click: //Project/$$0/demo/sponza/sponza.probes.toml
   check: [{loupe.debug_view: ~, eq: probes}]

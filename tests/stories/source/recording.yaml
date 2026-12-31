@@ -1,0 +1,17 @@
+# A board's recording opens the Frame debugger, has no tools, and closes to the start panel.
+- loupe.open: ../../recordings/board-foliage-near.framerec
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/triangles
+  check: [{loupe.debug_view: ~, eq: triangles}, {loupe.tool: ~, eq: ""}]
+- loupe.visible: "//Frame debugger/##frame"
+- loupe.absent: "//Frame debugger/Scenes"
+- loupe.input: {ref: "//Frame debugger/##frame", value: "100"}
+  check: [{loupe.drawn: ~, eq: 101}]
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
+- loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 15}
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Frame debugger"
+- loupe.open: props.scene.toml
+- loupe.visible: //Timeline/Play
+- loupe.absent: "//Frame debugger"

@@ -63,6 +63,7 @@ struct Frames::State {
     // A stream (open_stream): every frame is drawn from its keyframe, so held
     // and the checkpoints stay empty, and an observer is redrawn as a seek.
     bool stream = false, live = false, observing = false;
+    std::optional<transformf_t> view_pose;
     // Directors held paused, by name, at their time: sought before every frame is drawn.
     std::map<std::string, uint32_t> held_at;
 
@@ -194,12 +195,16 @@ context() {
     return provider->render_context != nullptr ? provider->render_context() : nullptr;
 }
 
-// Restores `checkpoint`. It holds the view it was saved with; the view picked now stays.
+// A checkpoint stores its camera and debug view. Keep the ones the user picked since.
 bool
 restore_keeping_view(render_host_checkpoint_t* checkpoint) {
     render_context_t* drawing = context();
     const int picked = engine().render_context_info(drawing).debug_view;
+    const entity_t camera = engine().camera_active();
     if (!engine().render_host_restore(checkpoint)) {
+        return false;
+    }
+    if (!handle_equal(camera, engine().camera_active()) && !engine().camera_activate(camera)) {
         return false;
     }
     if (drawing != nullptr) {
@@ -626,18 +631,35 @@ Frames::play_live_tick() {
 
 bool
 Frames::seek(int index) {
+    do {
+        if (!seek_tick(index)) {
+            return false;
+        }
+    } while (state_->index - 1 != index);
+    return true;
+}
+
+bool
+Frames::seek_tick(int index) {
+    if (index < 0) {
+        return false;
+    }
     if (state_->stream) {
-        if (index < 0 || index >= count()) {
+        if (index >= count()) {
             return false;
         }
         release_hold();
         state_->index = index;
         return advance(0);
     }
-    if (index < 0 || !redraw_unheld() || (index < state_->index - 1 && !restore_before(index))) {
+    // Releasing a placement or observer already costs one redraw.
+    if (state_->held != nullptr) {
+        return redraw_unheld();
+    }
+    if (index < state_->index - 1 && !restore_before(index)) {
         return false;
     }
-    step_to(index);
+    step_to(std::min(index, state_->index));
     return true;
 }
 
@@ -806,6 +828,30 @@ Frames::fly(const std::string& camera, PoseAt pose) {
 }
 
 bool
+Frames::view_from(std::optional<transformf_t> pose, bool jump) {
+    if (state_->stream) {
+        return false;
+    }
+    const entity_t camera = engine().camera_active();
+    if (handle_is_none(camera)) {
+        return false;
+    }
+    if (jump && pose && state_->view_pose) {
+        engine().camera_cut(camera);
+    }
+    state_->view_pose = pose;
+    engine().scene_set_view_pose(pose ? &*pose : nullptr);
+    // Redraw at the current time. No scene object moved or needs replaying.
+    state_->step_engine(0);
+    return true;
+}
+
+bool
+Frames::following() const {
+    return !state_->view_pose;
+}
+
+bool
 Frames::land(const std::string& camera) {
     State& s = *state_;
     if (s.flown.erase(camera) == 0) {
@@ -919,6 +965,33 @@ Frames::is_active(const std::string& object) const {
     return !handle_is_none(entity) && handle_equal(entity, engine().camera_active());
 }
 
+std::string
+Frames::active_camera() const {
+    const entity_t camera = engine().camera_active();
+    const char* name = handle_is_none(camera) ? nullptr : engine().entity_name(camera);
+    return name != nullptr ? name : "";
+}
+
+std::vector<std::string>
+Frames::cameras() const {
+    std::vector<std::string> names;
+    const entity_t root = scene_root();
+    for (entity_t e = engine().entity_next(root, {}); !handle_is_none(e); e = engine().entity_next(root, e)) {
+        if (engine().camera_lens(e)) {
+            if (const char* name = engine().entity_name(e)) {
+                names.emplace_back(name);
+            }
+        }
+    }
+    return names;
+}
+
+bool
+Frames::choose_camera(const std::string& name) {
+    const entity_t camera = entity_named(name);
+    return !handle_is_none(camera) && engine().camera_activate(camera) && view_from(std::nullopt);
+}
+
 std::optional<transformf_t>
 Frames::local_pose(const std::string& object) const {
     const entity_t entity = entity_named(object);
@@ -954,7 +1027,7 @@ Frames::view_camera() const {
         return std::nullopt;
     }
     const lens_t* lens = engine().camera_lens(camera);
-    const transformf_t pose = engine().transform_world(camera);
+    const transformf_t pose = state_->view_pose.value_or(engine().transform_world(camera));
     // The shown frame is the picture turned back upright from the panel, so its axes are the camera's own: quarter 0.
     render_view_t view =
         engine().render_view_make(&pose, lens->half_fov_short_tan, lens->near_z,
@@ -1091,15 +1164,16 @@ open_whole_path(const Options& options, std::string* why) {
 std::unique_ptr<Frames>
 open_whole_path(const Options& options, const Frames::BuiltPack& built, std::string* why) {
     std::unique_ptr<Frames> frames = Frames::open(options, built, why);
-    if (frames == nullptr || options.frames) {
+    if (frames == nullptr || options.frames || frames->dt_ms() == 0) {
         return frames;
     }
-    const std::optional<uint32_t> path_ms = frames->path_ms();
-    if (!path_ms || frames->dt_ms() == 0) {
-        return frames;
+    uint32_t path_ms = frames->path_ms().value_or(0);
+    const entity_t root = scene_root();
+    for (entity_t e = engine().entity_next(root, {}); !handle_is_none(e); e = engine().entity_next(root, e)) {
+        path_ms = std::max(path_ms, engine().director_duration_ms(e));
     }
     // The run's length is fixed at open, and the path's is known only once open.
-    const int whole = frames_on_path(*path_ms, frames->dt_ms());
+    const int whole = frames_on_path(path_ms, frames->dt_ms());
     if (whole <= frames->count()) {
         return frames;
     }

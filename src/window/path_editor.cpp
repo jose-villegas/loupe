@@ -197,34 +197,6 @@ key_fields(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& ke
     }
 }
 
-// Lands the free view's camera once the view is off; true when nothing is left to do.
-bool
-land_free_view(PathEdit& edit, const LandFn& land) {
-    if (edit.free.on || edit.free_camera.empty()) {
-        return true;
-    }
-    if (!land(edit.free_camera)) {
-        return false;
-    }
-    edit.flown.erase(edit.free_camera);
-    edit.free_camera.clear();
-    return true;
-}
-
-// Flies the free view's camera at its pose when it moved; true when nothing is left to do.
-bool
-fly_free_view(PathEdit& edit, const FlyFn& fly) {
-    if (!edit.free.on || !edit.free_moved) {
-        return true;
-    }
-    const transformf_t pose = edit.free.fly.pose;
-    if (!fly(edit.free_camera, [pose](uint32_t /*t_ms*/) { return pose; })) {
-        return false;
-    }
-    edit.free_moved = false;
-    return true;
-}
-
 // Flies or lands `camera` to match its shown keys; true when nothing is left to do.
 bool
 sync_path(Editor& editor, const std::string& camera, const FlyFn& fly, const LandFn& land) {
@@ -307,28 +279,30 @@ delete_key(Editor& editor, std::string* why) {
 
 bool
 sync_paths(Editor& editor, const FlyFn& fly, const LandFn& land) {
-    bool ok = fly_free_view(editor.path, fly) && land_free_view(editor.path, land);
+    bool ok = true;
     for (const auto& entry : editor.work.docs.paths) {
-        if (entry.first != editor.path.free_camera) {
-            ok &= sync_path(editor, entry.first, fly, land);
-        }
+        ok &= sync_path(editor, entry.first, fly, land);
     }
     return ok;
 }
 
 int
-frame_at(const std::vector<CameraKey>& keys, float seconds, Play play) {
-    if (play.dt_ms == 0 || editor::path_end(keys) <= 0.0F) {
+frame_at(float seconds, Play play) {
+    const auto duration_ms = std::lround(static_cast<double>(play.duration_s) * editor::MS_PER_S);
+    if (play.dt_ms == 0 || duration_ms <= 0) {
         return Frames::FIRST_SEEKABLE;
     }
-    const auto lap_ms = static_cast<double>(editor::lap_start_ms(keys, play.shown_ms));
-    const double end_ms = std::round(static_cast<double>(editor::path_end(keys)) * editor::MS_PER_S);
-    const double target_ms = lap_ms + std::round(static_cast<double>(seconds) * editor::MS_PER_S);
+    const auto end_ms = static_cast<double>(duration_ms);
+    auto lap_ms = static_cast<double>(play.shown_ms - play.shown_ms % static_cast<uint32_t>(duration_ms));
+    const double offset_ms = std::round(static_cast<double>(seconds) * editor::MS_PER_S);
     const auto dt = static_cast<double>(play.dt_ms);
-    // Frame i is drawn at (i + 1) dts of play (Frames::time_ms). The lap's end is the next lap's start, so the
-    // nearest frame stops at the last one drawn before it.
+    if (play.frames > 0 && lap_ms > 0 && lap_ms + offset_ms > play.frames * dt) {
+        lap_ms -= end_ms;
+    }
+    // Frame i is drawn at (i + 1) dts. Keep both ends inside this lap, even between frames.
+    const int first = static_cast<int>(std::ceil(lap_ms / dt)) - 1;
     const int last = static_cast<int>(std::ceil((lap_ms + end_ms) / dt)) - 2;
-    const int frame = std::min(static_cast<int>(std::lround(target_ms / dt)) - 1, last);
+    const int frame = std::clamp(static_cast<int>(std::lround((lap_ms + offset_ms) / dt)) - 1, first, last);
     return std::max(frame, Frames::FIRST_SEEKABLE);
 }
 
@@ -347,14 +321,10 @@ draw_marker(ImDrawList& draw, const PathView& on_frame, const std::vector<Camera
 // A click on the frame, off the handle, near one of `keys`' points picks it; true when one did.
 bool
 click_picks(Editor& editor, const PathView& on_frame, const std::vector<CameraKey>& keys) {
-    const ImVec2 mouse = ImGui::GetIO().MousePos;
-    const FrameRect& frame = on_frame.frame;
-    const bool inside =
-        mouse.x >= frame.min.x && mouse.x < frame.max.x && mouse.y >= frame.min.y && mouse.y < frame.max.y;
-    if (!inside || !ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGuizmo::IsOver()) {
+    if (!pick_click(editor, on_frame.frame) || (editor.handle != Handle::Look && ImGuizmo::IsOver())) {
         return false;
     }
-    const std::optional<KeyPick> near = nearest_point(on_frame, keys, editor.selected, mouse);
+    const std::optional<KeyPick> near = nearest_point(on_frame, keys, editor.selected, ImGui::GetIO().MousePos);
     if (near) {
         editor.path.key = near;
     }
@@ -388,7 +358,7 @@ draw_path(Editor& editor, const Frames& frames, const FrameRect& frame, const ma
     }
     draw.PopClipRect();
     bool over_handle = false;
-    if (pick) {
+    if (pick && editor.handle != Handle::Look) {
         point_handle(editor, *pick, keys, *parent, editor::gizmo(view), editor::gizmo(projection));
         over_handle = ImGuizmo::IsOver() || editor.path.handles_held;
     } else if (editor.path.handles_held) {
@@ -458,55 +428,6 @@ draw_path_rows(Editor& editor, float column) {
     if (refusal) {
         ImGui::SetItemTooltip("%s", refusal->c_str());
     }
-}
-
-void
-draw_path_scrub(Editor& editor, const Frames& frames, std::optional<int>* seek_to) {
-    if (selected_path(editor) == nullptr) {
-        return;
-    }
-    const std::vector<CameraKey>& keys = editor.path.drag.shown(editor.work, editor.selected);
-    float seconds = editor::clip_seconds(keys, editor.path.shown_ms);
-    ImGui::SetNextItemWidth(-1.0F);
-    const FontScope mono(FontRole::Mono);
-    if (ImGui::SliderFloat("##path", &seconds, 0.0F, editor::path_end(keys), "path %.2f s")) {
-        *seek_to = frame_at(keys, seconds, {.shown_ms = editor.path.shown_ms, .dt_ms = frames.dt_ms()});
-    }
-}
-
-bool
-draw_free_view_toggle(Editor& editor, const Frames& frames) {
-    PathEdit& edit = editor.path;
-    bool on = edit.free.on;
-    const bool clicked = checkbox("Free view", &on);
-    ImGui::SetItemTooltip("Fly the camera by hand (WASD, right drag) to see its path from outside");
-    if (!clicked) {
-        return false;
-    }
-    if (on) {
-        const auto& objects = editor.work.docs.scene.objects;
-        const auto active = std::ranges::find_if(
-            objects, [&frames](const editor::Object& object) { return frames.is_active(object.path); });
-        const std::optional<transformf_t> start =
-            active != objects.end() ? frames.local_pose(active->path) : std::nullopt;
-        if (!start) {
-            return false;
-        }
-        edit.free_camera = active->path;
-        edit.free.fly = fly_motion_start(*start, observer_start_speed(frames.scene_box()), OBSERVER_TUNING);
-        edit.free_moved = true;
-    }
-    edit.free.on = on;
-    return true;
-}
-
-bool
-drive_free_view(Editor& editor, const fly_motion_steer_t& steer, float dt_seconds) {
-    if (!editor.path.free.on || !drive_observer(editor.path.free, steer, dt_seconds)) {
-        return false;
-    }
-    editor.path.free_moved = true;
-    return true;
 }
 
 } // namespace loupe::window

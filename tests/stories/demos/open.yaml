@@ -11,12 +11,12 @@
   check: [{loupe.refusal: ~, eq: ""}, {loupe.ready_made: ~, eq: true}]
 - name: ${OBJECT} selected
   loupe.click: //Outliner/${OBJECT}
-- loupe.click: "//Frame debugger"
 - loupe.keep: {OPENED: drawn}
 - name: Played
-  loupe.click: "//Frame debugger/###play"
+  loupe.click: //Timeline/Play
 - loupe.wait: {until: [{loupe.drawn: ~, gt: "${OPENED}"}], timeout_s: 60}
   check: [{loupe.unsaved: ~, eq: false}]
 - name: Closed
-  loupe.click: //Frame debugger/Scenes
+  loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
 - loupe.wait: {until: [{loupe.screen: ~, eq: start}, {loupe.project_file: ~, eq: ""}], timeout_s: 60}

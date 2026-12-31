@@ -49,11 +49,12 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.close_window: ~` | asks to close the window; the recipe keeps running to check the answer |
 | `loupe.copy_file: {from: FILE, to: FILE}` | copies a file as another program would, over one there |
 | `loupe.visible: ITEM` | checks that the whole item fits inside its panel without scrolling to it |
+| `loupe.absent: ITEM` | checks that the window did not draw this item |
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |
-| `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks; optional `fly: PANEL` holds the right mouse button over that panel. Motion measures the frame camera from the 4th tick to the last. For `fly: Scene`, compare `scene_eye_z` before and after the hold |
-| `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; optional `side: left` or `side: right` starts in the middle of that half; `wheel: N` scrolls there before pressing |
+| `loupe.hold: {key: KEY, ticks: N}` | holds a key for N ticks; `fly: PANEL` holds the right mouse button over that panel, with optional `side` as in `drag`. Motion measures the camera from the 4th tick to the last. For `fly: Scene`, compare `scene_eye_z` before and after the hold |
+| `loupe.drag: {panel: PANEL, button: BUTTON, by: [DX, DY]}` | presses `left`, `right` or `middle` in the middle of PANEL and moves DX, DY pixels before letting go; `side: left` or `side: right` starts in the middle of that half, `side: right-edge` or `side: top-edge` on that splitter; `wheel: N` scrolls there with the button down |
 | `loupe.wait: N` | lets N ticks pass |
 | `loupe.wait: {until: CHECKS, timeout_s: S}` | waits until the checks hold, failing after S s by the clock; a tick that runs past S s, such as one that builds a scene's pack, is judged by what it ended with first |
 | `loupe.wait: {while: CHECKS, for_s: S}` | waits S s by the clock, failing on the first tick a check does not hold, the tick that runs past S s included |
@@ -61,7 +62,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.send: LINE` | sends LINE to the live board's console, as Freeze board sends `FREEZE`; fails without a live board |
 | `loupe.pick: FILE` | answers the next file dialog, such as the one Compare with... opens, with FILE, relative to the recipe; the dialog is not shown |
 | `loupe.include: FILE` | the steps of the recipe FILE, relative to this one, in its place |
-| `loupe.keep: {NAME: FIELD}` | prints what the window shows for each `loupe.FIELD`, and makes it `${NAME}` in the steps after |
+| `loupe.keep: {NAME: FIELD}` | prints each `loupe.FIELD` and makes it `${NAME}` in the steps after. A list uses spaces between items, as in `eq` |
 | `loupe.clipboard: TEXT` | fails unless the clipboard contains TEXT, as the Console's Copy leaves it |
 | `loupe.clipboard: {png: FILE}` | writes the clipboard's original `image/png` bytes under the output directory |
 | `loupe.clipboard: {text_out: FILE}` | writes the SDL clipboard's UTF-8 bytes under the output directory |
@@ -137,11 +138,14 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `stall_limit_s` | how long the newest live frame may age: 1 s plus the largest frame's bytes at the rate they arrived in `LiveMeter::RATE_SPAN` up to the newest frame |
 | `stalled` | `true` once the newest live frame is older than `stall_limit_s` |
 | `since_press` | the live frames since a line was last sent to the board, by its controls or `loupe.send` |
-| `drawn` | a saved recording's frames drawn |
+| `drawn` | one past the index of the frame shown; decreases on a backward seek |
 | `checks_same`, `checks_differ` | of those, how many drew the same as the CHECK the stream holds, and how many differ |
 | `pack_s` | a scene's: building its pack, autana's `build_pack.py` for a `.scene.toml` |
 | `first_frame_s` | a scene's: from its pack built to its first frame in the viewport |
-| `fly_speed` | the speed Free view or the observer flies at, in the scene's units a second; 0 with neither on |
+| `fly_speed` | the speed of the flown camera or observer in scene units per second; 0 while following the scene camera |
+| `tool`, `local_axes` | the selected tool's name and whether the handles use local axes |
+| `toolbox_over_picture` | whether the toolbox overlaps the Viewport picture |
+| `shot_status` | the result of Copy Shot or Copy Pose |
 | `draw_ms` | a scene's: the wall ms autana took to draw each of its latest 30 engine frames, averaged. The present's pace caps `fps`, not this |
 | `frame_current` | whether the viewport shows the engine's latest frame: none drawn since it was last uploaded |
 | `frame_visible` | a scene's: the share of the image's height inside the Viewport, 1 when none of it is scrolled away |
@@ -164,8 +168,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `director_ms`, `director_playing` | the shown director's time, and whether it plays |
 | `key_ms`, `key_v` | the selected key's time, and its value as the keys file holds it |
 | `curve_v` | the selected track's curve at `director_ms`, its offset on, in autana's frame as the Inspector shows it |
-| `playhead_ms`, `key_marks_ms` | the times the Timeline's ruler reads where it drew its playhead and the selected track's key diamonds inside the view, in ms |
-| `block_marks_ms`, `block_clips` | the selected clip track's blocks as the Timeline drew them: each one's start and end in turn, read through the ruler likewise, and the clips they name |
+| `playhead_ms`, `key_marks_ms` | the times the Timeline ruler reads at the playhead and the selected camera or track's visible diamonds, in ms |
+| `block_marks_ms`, `block_clips` | the selected row's blocks: each start and end read through the ruler, and the clip names (`.glb` for a camera clip) |
 | `curve_key_ms`, `curve_playhead_ms` | the times Curves' ruler reads where it drew the picked key and its playhead; none when Curves is not shown |
 | `track_error` | the largest difference of the engine's pose of that field from `curve_v`, a rotation's from either sign |
 | `not_played` | why the engine refused the shown director's edited tracks; empty when it did not |
@@ -198,7 +202,7 @@ cmake -DSTORYBOARD=build/default/loupe-storyboard -DAUTANA=third_party/autana -D
 
 | Recipe | Steps |
 |---|---|
-| `fly.yaml` | opens the scene with nothing refused, turns Free view on, holds each fly key (W, S, D, A, E, Q) for 2 s and drags right-button to look, each moving the camera as the observer's spec says |
+| `fly.yaml` | opens the scene with nothing refused, holds the right button with each fly key (W, S, D, A, E, Q) for 2 s and drags to look, each moving the camera as the observer's spec says |
 | `project.yaml` | opens the demo project and the scene from its Project panel, with nothing refused |
 | `open_ticks.yaml` | with the pack's build held, the window ticks on, Cancel ends the open, and opened again the scene shows |
 | `open_reads.yaml` | the same with the editor's read of the scene held past its build |

@@ -21,7 +21,6 @@
 #include "update/update.hpp"
 #include "window/board_link.hpp"
 #include "window/frame_texture.hpp"
-#include "window/observer.hpp"
 
 namespace loupe::window {
 
@@ -44,8 +43,27 @@ void draw_refusal(const Refusal& refusal);
 
 struct Timeline {
     bool playing = false;
-    // A frame to seek to, from the scrubber or the step buttons.
+    // The target stays set while frames are replayed, some each tick.
     std::optional<int> seek_to;
+    std::optional<double> seeking_since;
+    int from = 0;
+
+    void
+    seek(int frame) {
+        playing = false;
+        seek_to = frame;
+        seeking_since.reset();
+    }
+
+    void
+    toggle(const Frames& frames) {
+        playing = !playing;
+        seek_to.reset();
+        seeking_since.reset();
+        if (playing && frames.index() >= frames.count()) {
+            seek_to = frames.first_seekable();
+        }
+    }
 };
 
 struct Start {
@@ -125,17 +143,16 @@ struct EditMenu {
     bool undo = false, redo = false, save = false;
 };
 
-// The menu bar's File menu: what was picked this tick. Save Project As... and
-// Close Project need an open project (`project`).
+// A live board can close even without a project to save.
 struct FileMenu {
-    bool project = false;
+    bool project = false, can_close = false;
     bool new_project = false, open = false, open_project = false, save_project_as = false, close_project = false;
 };
 
-// The menu bar's Window menu: which windows are shown, which its items and
-// their shortcuts toggle.
+// Console and Packages toggle. The other windows come to the front.
 struct WindowMenu {
     bool console = false, packages = false;
+    bool timeline = false, curves = false, debugger = false;
 };
 
 // The menu bar: File, Edit, Window, whose Console (Ctrl+Shift+C) and Packages
@@ -155,19 +172,19 @@ void draw_board_controls(const Frames::StreamState& stream, const BoardLink::Sta
                          BoardControls& controls);
 // Play or pause, a step back and forward, and a scrubber over the run's frames.
 void draw_timeline(const Frames& frames, Timeline& timeline);
-// How wide draw_view_picker() draws, label included, when the line has room.
-float view_picker_width(const std::vector<DebugView>& views);
+bool scene_view(std::string_view name);
+void order_views(std::vector<DebugView>& views);
 // The debug-view picker; true when `view` changed.
 bool draw_view_picker(const std::vector<DebugView>& views, int* view);
 // A filter box across the panel, labelled Filter or with an inline hint:
 // "a,b" keeping lines holding either and "-a" dropping those holding a.
 void filter_box(ImGuiTextFilter& filter, const char* hint = nullptr);
 
-// What the frame debugger shows: the run, its views, and for a stream its
+// What the frame debugger shows: the run, and for a stream its
 // counts and, while it is live, the board's link and the save.
 struct Debugger {
     const Frames& frames;
-    const std::vector<DebugView>& views;
+    bool observing = false;
     std::optional<Frames::StreamState> stream;
     std::optional<BoardLink::Status> link;
     StreamSaver::State saving = StreamSaver::State::Off;
@@ -179,16 +196,8 @@ struct Debugger {
 // the link has ended (`running` false), that it ended.
 std::string live_line(const std::string& board, const std::filesystem::path& saving, bool running);
 
-// The height the current window needs to show what it has drawn so far with
-// no scrolling: its last row's bottom and the window's padding. Call it
-// after the rows, before End().
-float content_height();
-
-// Scenes, the view picker and the observer; a live board's controls, or a
-// saved stream's counts and its timeline. Each row wraps at the panel's
-// edge. True when Scenes was pressed; a picked view goes into `*view`.
-bool draw_debugger(const Debugger& shown, BoardControls& controls, Observer& observer, Timeline& timeline,
-                   std::optional<int>* view);
+// A live board's controls or the frame timeline.
+void draw_debugger(const Debugger& shown, BoardControls& controls, Timeline& timeline);
 
 // Where a live view stands until its first frame shows, from what autana has
 // written so far: started, its own lines, the board streaming, stream bytes

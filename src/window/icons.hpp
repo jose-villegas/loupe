@@ -34,6 +34,7 @@ constexpr const char STEP_BACK[] = ICON_LC_STEP_BACK;
 constexpr const char STEP_FORWARD[] = ICON_LC_STEP_FORWARD;
 constexpr const char ADD[] = ICON_LC_PLUS;
 constexpr const char DELETE[] = ICON_LC_TRASH_2;
+constexpr const char CLOSE[] = ICON_LC_X;
 // A board's: listed, viewed live, recorded, frozen and stepped.
 constexpr const char LIST_BOARDS[] = ICON_LC_REFRESH_CW;
 constexpr const char VIEW_LIVE[] = ICON_LC_MONITOR_PLAY;
@@ -49,6 +50,18 @@ constexpr const char VALID[] = ICON_LC_CIRCLE_CHECK;
 constexpr const char INVALID[] = ICON_LC_CIRCLE_ALERT;
 // Its note that the settings are read-only.
 constexpr const char READ_ONLY[] = ICON_LC_LOCK;
+
+// Viewport tools and picture controls.
+constexpr const char LOOK[] = ICON_LC_HAND;
+constexpr const char MOVE[] = ICON_LC_MOVE_3D;
+constexpr const char ROTATE[] = ICON_LC_ROTATE_3D;
+constexpr const char SCALE[] = ICON_LC_SCALE_3D;
+constexpr const char WORLD[] = ICON_LC_GLOBE;
+constexpr const char TEXTURES[] = ICON_LC_IMAGE;
+constexpr const char CAMERA[] = ICON_LC_VIDEO;
+constexpr const char COMPARE[] = ICON_LC_COLUMNS_2;
+constexpr const char SHOT[] = ICON_LC_CAMERA;
+constexpr const char POSE[] = ICON_LC_CLIPBOARD_COPY;
 
 struct Component {
     std::string_view key;

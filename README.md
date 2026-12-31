@@ -7,7 +7,7 @@ see is what the board draws.
 **[Download for Windows or Linux](https://github.com/jose-villegas/loupe/releases)**
 
 ![Loupe editing the capybara scene: the Outliner, the Viewport with the
-capybara's move handles, the Inspector and the Frame debugger](docs/shots/editor.png)
+capybara's move handles, the Inspector and the Timeline](docs/shots/editor.png)
 
 - **Edit scenes:** move objects, shape camera paths and animations, and save.
 - **Look inside a frame:** wireframe, overdraw, depth and more.

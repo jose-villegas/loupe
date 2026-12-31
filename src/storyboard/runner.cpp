@@ -272,6 +272,16 @@ item_step(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) 
 }
 
 bool
+absent(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const std::string ref = value.is_string() ? value.get<std::string>() : "";
+    if (!ref.empty() && !ctx->ItemExists(ref.c_str())) {
+        return true;
+    }
+    *why = ref.empty() ? "loupe.absent needs an item" : ref + " is present";
+    return false;
+}
+
+bool
 visible(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
     const std::string ref = value.is_string() ? value.get<std::string>() : "";
     if (!ref.empty() && ctx->ItemExists(ref.c_str())) {
@@ -438,6 +448,7 @@ constexpr std::array INPUT_STEPS = {
     InputStep{.key = "loupe.drop_files", .run = drop_files},
     InputStep{.key = "loupe.copy_file", .run = copy_file},
     InputStep{.key = "loupe.visible", .run = visible},
+    InputStep{.key = "loupe.absent", .run = absent},
 };
 
 // Ticks for `span` by the wall clock.
@@ -876,11 +887,33 @@ Runner::keep(const nlohmann::json& value, std::string* why) {
             return false;
         }
         const nlohmann::json& seen = fields[wanted];
-        names_[name] = seen.is_string() ? seen.get<std::string>() : seen.dump();
+        names_[name] = text_of(seen);
         std::printf("loupe-storyboard: %s = %s (loupe.%s)\n", name.c_str(), names_[name].c_str(), wanted.c_str());
     }
     return true;
 }
+
+namespace {
+
+bool
+aim(ImGuiTestContext* ctx, const ImGuiWindow& panel, const nlohmann::json& value, std::string* why) {
+    ImVec2 from = panel.InnerRect.GetCenter();
+    const std::string side = member(value, "side");
+    if (side == "left" || side == "right") {
+        from.x += panel.InnerRect.GetWidth() * (side == "left" ? -0.25F : 0.25F);
+    } else if (side == "right-edge") {
+        from.x = panel.Pos.x + panel.Size.x + ImGui::GetStyle().DockingSeparatorSize / 2;
+    } else if (side == "top-edge") {
+        from.y = panel.Pos.y - ImGui::GetStyle().DockingSeparatorSize / 2;
+    } else if (!side.empty()) {
+        *why = "side must be left, right, right-edge or top-edge";
+        return false;
+    }
+    ctx->MouseMoveToPos(from);
+    return true;
+}
+
+} // namespace
 
 bool
 Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
@@ -897,7 +930,9 @@ Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
             *why = "loupe.hold needs a visible fly panel: " + fly;
             return false;
         }
-        ctx->MouseMoveToPos(panel->InnerRect.GetCenter());
+        if (!aim(ctx, *panel, value, why)) {
+            return false;
+        }
         ctx->MouseDown(ImGuiMouseButton_Right);
     }
     // Measured while the key is down, from SETTLE_TICKS in, so the ticks a
@@ -939,15 +974,11 @@ Runner::drag(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
         return false;
     }
     motion_ = {.eye = observed_.eye, .forward = observed_.forward, .dragged_px = std::hypot(*dx, *dy)};
-    ImVec2 from = panel->InnerRect.GetCenter();
-    const std::string side = member(value, "side");
-    if (side == "left" || side == "right") {
-        from.x += panel->InnerRect.GetWidth() * (side == "left" ? -0.25F : 0.25F);
-    } else if (!side.empty()) {
-        *why = "loupe.drag side must be left or right";
+    if (!aim(ctx, *panel, value, why)) {
         return false;
     }
-    ctx->MouseMoveToPos(from);
+    const ImVec2 from = ImGui::GetMousePos();
+    ctx->MouseDown(button->second);
     if (value.contains("wheel")) {
         const auto wheel = number_of(value.at("wheel"));
         if (!wheel) {
@@ -956,7 +987,6 @@ Runner::drag(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
         }
         ctx->MouseWheelY(static_cast<float>(*wheel));
     }
-    ctx->MouseDown(button->second);
     ctx->MouseMoveToPos(from + ImVec2(static_cast<float>(*dx), static_cast<float>(*dy)));
     ctx->MouseUp(button->second);
     // The turn reaches the shown frame.

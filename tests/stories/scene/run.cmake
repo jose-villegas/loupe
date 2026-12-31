@@ -11,12 +11,8 @@
 cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/../../offscreen.cmake")
 
-# The observer's spec, which every flight must keep, pinned here rather than
-# read from the flight: a check against the flight's own speed would pass
-# whatever speed it flew at. autana-73nya moves the crossing time into autana's
-# fly_motion; this stays the one line to change.
-# A flight starts at the speed that crosses the scene's box, corner to corner,
-# in CROSSING_S; with no acceleration, a key held any time moves at it.
+# Hold the flight to the specified pace, independent of the speed it reports.
+# CROSSING_S is the time to cross the scene's box corner to corner.
 set(CROSSING_S 20)
 # A drag turns the camera this many radians a pixel (FLY_MOTION_RADIANS_PER_PIXEL).
 set(TURN_RAD_PER_PX 0.004)

@@ -201,19 +201,6 @@ the_engine_flies_only_an_edited_path() {
     ok &= check(!sync(editor, engine) && engine.flown.size() == 1, "a failed fly says so");
     engine.fails = false;
     ok &= check(sync(editor, engine) && engine.flown.size() == 1, "and is tried again");
-    editor.path.free.on = true;
-    editor.path.free_camera = CAMERA;
-    editor.path.drag.set(editor.work, CAMERA, walk());
-    ok &= check(sync(editor, engine) && engine.flown.empty() && engine.landed.empty(),
-                "the free view's camera is left to the free view while it stands");
-    editor.path.free_moved = true;
-    ok &= check(sync(editor, engine) && engine.flown == std::vector<std::string>{CAMERA}
-                    && std::fabs(engine.last(0).position.x - editor.path.free.fly.pose.position.x) <= CLOSE,
-                "a free view move flies its camera at the free pose");
-    editor.path.free.on = false;
-    ok &= check(sync(editor, engine) && engine.landed == std::vector<std::string>{CAMERA} && engine.flown.empty()
-                    && editor.path.free_camera.empty(),
-                "the free view off, its camera lands back on the pack's path");
     return ok;
 }
 
@@ -245,37 +232,25 @@ cameras_sync_apart() {
     ok &= check(sync(editor, engine) && engine.landed == std::vector<std::string>{STREET},
                 "a fly that failed may have taken the camera: back on the pack's path, it lands");
 
-    // The free view handed back while its camera's path is edited: the camera flies the edit, not its clip.
-    editor.work.docs.paths.at(CAMERA).keys = walk();
-    editor.path.free.on = true;
-    editor.path.free_camera = CAMERA;
-    editor.path.free_moved = true;
-    (void)sync(editor, engine);
-    editor.work.docs.paths.at(CAMERA).keys = moved;
-    editor.path.free.on = false;
-    ok &=
-        check(sync(editor, engine) && engine.landed == std::vector<std::string>{CAMERA}
-                  && engine.flown == std::vector<std::string>{CAMERA}
-                  && std::fabs(engine.last(5000).position.y
-                               - loupe::engine_frame(loupe::pose_on(loupe::editor::path_curve(moved), 5.0F)).position.y)
-                         <= CLOSE,
-              "the free view off, its camera flies its edited path");
     return ok;
 }
 
 bool
 the_scrub_seeks_on_the_shown_lap() {
-    const std::vector<CameraKey> keys = walk();
+    const loupe::window::Play first{.shown_ms = DT_MS, .dt_ms = DT_MS, .duration_s = loupe::editor::path_end(walk())};
     // Frame i is drawn at (i + 1) * DT_MS of play.
-    bool ok = check(loupe::window::frame_at(keys, 2.0F, {.shown_ms = DT_MS, .dt_ms = DT_MS}) == 7,
-                    "2 s on the first lap is frame 7");
-    ok &= check(loupe::window::frame_at(keys, 2.0F, {.shown_ms = 10500, .dt_ms = DT_MS}) == 47,
-                "2 s on the second lap is frame 47");
+    bool ok = check(loupe::window::frame_at(2.0F, first) == 7, "2 s on the first lap is frame 7");
     ok &=
-        check(loupe::window::frame_at(keys, 0.0F, {.shown_ms = DT_MS, .dt_ms = DT_MS}) == loupe::Frames::FIRST_SEEKABLE,
-              "the path's start seeks to the first frame a seek reaches");
-    ok &= check(loupe::window::frame_at(keys, 10.0F, {.shown_ms = DT_MS, .dt_ms = DT_MS}) == 38,
+        check(loupe::window::frame_at(2.0F, {.shown_ms = 10500, .dt_ms = DT_MS, .duration_s = first.duration_s}) == 47,
+              "2 s on the second lap is frame 47");
+    ok &= check(loupe::window::frame_at(0.0F, {.shown_ms = 36500, .dt_ms = 100, .duration_s = 36.303F}) == 363,
+                "when the lap starts between frames, zero seeks to its first frame");
+    ok &= check(loupe::window::frame_at(0.0F, first) == loupe::Frames::FIRST_SEEKABLE,
+                "the path's start seeks to the first frame a seek reaches");
+    ok &= check(loupe::window::frame_at(10.0F, first) == 38,
                 "the path's end seeks to the lap's last frame, not the next lap's first");
+    ok &= check(loupe::window::frame_at(2.0F, {.shown_ms = 4100, .dt_ms = 100, .duration_s = 4, .frames = 41}) == 19,
+                "at the end of the run the ruler can still reach the whole path");
     return ok;
 }
 

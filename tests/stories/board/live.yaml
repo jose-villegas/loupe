@@ -43,8 +43,9 @@
 - loupe.wait: {until: [{loupe.saving: ~, eq: "off"}], timeout_s: 10}
   check: [{loupe.recording: ~, match: "\\.framerec$"}, {loupe.recording_bytes: ~, gt: 0}]
 - loupe.keep: {SAVED: saved_frames, FILE: recording}
-- name: Back to the scenes, the board's stream drained
-  loupe.click: "//Frame debugger/Scenes"
+- name: Close the project, draining the board's stream
+  loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
 - loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 60}
 
 - loupe.include: replay.yaml

@@ -1,0 +1,44 @@
+# A save and rebuild keeps the chosen camera until the camera goes away, and the
+# bottom panels as they were, also while it builds. Another scene gets the defaults.
+- loupe.open: ${SCENE}
+- loupe.keep: {DEFAULT: eye}
+- loupe.click: //Viewport/Cameras
+- loupe.click: //##Combo_00/side
+  check: [{loupe.eye: ~, near: [[3, 1, -5], 0.001]}]
+- loupe.hold: {key: W, ticks: 10, fly: Viewport}
+  check: [{loupe.fly_speed: ~, gt: 0}]
+- loupe.click: //Viewport/Camera
+  check: [{loupe.eye: ~, near: [[3, 1, -5], 0.001]}]
+- loupe.click: //Outliner/shape
+- loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
+  check: [{loupe.unsaved: ~, eq: true}]
+- loupe.click: //Curves
+- loupe.click: "//Curves/#CLOSE"
+- loupe.wait: 3
+- loupe.absent: //Curves
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Frame debugger"
+- loupe.click: //Timeline
+- loupe.right_click: //Outliner/shape
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.input: {ref: "//Outliner/##Name", value: pyramid}
+- loupe.wait: {until: [{loupe.opening: ~, eq: true}], timeout_s: 60}
+- loupe.visible: //Timeline
+- loupe.absent: //Curves
+  check: [{loupe.opening: ~, eq: true}]
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 120}
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.eye: ~, near: [[3, 1, -5], 0.001]}]
+- loupe.visible: //Timeline/Play
+- loupe.absent: //Curves
+- loupe.click: "//Frame debugger"
+- loupe.visible: "//Frame debugger/##frame"
+- loupe.right_click: //Outliner/side
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.input: {ref: "//Outliner/##Name", value: other}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}], timeout_s: 120}
+  check: [{loupe.eye: ~, eq: "${DEFAULT}"}, {loupe.refusal: ~, eq: ""}]
+- loupe.visible: "//Frame debugger/##frame"
+- loupe.open: ../source/props.scene.toml
+- loupe.visible: //Timeline/Play
+- loupe.visible: //Curves
+- loupe.absent: "//Frame debugger"

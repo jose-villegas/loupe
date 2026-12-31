@@ -80,6 +80,9 @@ main(int argc, char** argv) {
     ok &= check(place_all(*frames, LIFT), "the renderers place back to the first lift");
     ok &= check(loupe::test::pixels(*frames) == placed, "placed back to the same lift, the same frame");
 
+    const int64_t after_edit = frames->drawn();
+    ok &= check(frames->seek_tick(LATER) && frames->drawn() == after_edit + 1,
+                "leaving an edit during a seek draws one engine frame");
     while (frames->index() <= LATER) {
         ok &= frames->step(frames->dt_ms());
     }

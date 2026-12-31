@@ -31,7 +31,10 @@ constexpr float SCRUBBER_MIN_FONTS = 8.0F;
 // The least a frame shrinks to, however little room it has.
 constexpr float SMALLEST_ZOOM = 0.01F;
 // The view picker's label.
-constexpr const char VIEW[] = "view";
+constexpr const char VIEW[] = "###view";
+constexpr std::array<std::string_view, 5> SCENE_VIEWS = {"shaded", "wireframe", "boxes", "probes", "curve-lod"};
+constexpr std::array<std::string_view, 7> DRAWING_VIEWS = {"overdraw", "cull",  "copies", "triangles",
+                                                           "meshlets", "depth", "tiles"};
 
 // A stream's frame and drop counts.
 std::string
@@ -153,7 +156,7 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_r
         file.open_project = ImGui::MenuItemEx("Open Project...", PROJECT.icon);
         ImGui::Separator();
         file.save_project_as = ImGui::MenuItem("Save Project As...", nullptr, false, file.project);
-        file.close_project = ImGui::MenuItem("Close Project", nullptr, false, file.project);
+        file.close_project = ImGui::MenuItem("Close Project", nullptr, false, file.can_close);
         ImGui::EndMenu();
     }
     if (edit.shown && ImGui::BeginMenu("Edit")) {
@@ -164,6 +167,10 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_r
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {
+        windows.timeline = ImGui::MenuItemEx(TIMELINE.name, TIMELINE.icon);
+        windows.curves = ImGui::MenuItemEx(CURVES.name, CURVES.icon);
+        windows.debugger = ImGui::MenuItemEx(DEBUGGER.name, DEBUGGER.icon);
+        ImGui::Separator();
         if (ImGui::MenuItemEx(CONSOLE.name, CONSOLE.icon, "Ctrl+Shift+C", windows.console)) {
             windows.console = !windows.console;
         }
@@ -468,23 +475,23 @@ draw_timeline(const Frames& frames, Timeline& timeline) {
     // One ID, ###play, whichever it shows.
     static constexpr auto PLAY = joined(icon::PLAY, "###play");
     static constexpr auto PAUSE = joined(icon::PAUSE, "###play");
-    static constexpr auto BACK = joined(icon::STEP_BACK, "##back");
-    static constexpr auto FORWARD = joined(icon::STEP_FORWARD, "##forward");
+    static constexpr auto BACK = joined(icon::STEP_BACK, "###back");
+    static constexpr auto FORWARD = joined(icon::STEP_FORWARD, "###forward");
     if (ImGui::Button(timeline.playing ? PAUSE.data() : PLAY.data())) {
-        timeline.playing = !timeline.playing;
+        timeline.toggle(frames);
     }
     ImGui::SetItemTooltip(timeline.playing ? "Pause" : "Play");
     flow(button_width(BACK.data()));
     ImGui::BeginDisabled(shown <= first);
     if (ImGui::Button(BACK.data())) {
-        timeline.seek_to = shown - 1;
+        timeline.seek(shown - 1);
     }
     ImGui::SetItemTooltip("Previous frame");
     ImGui::EndDisabled();
     flow(button_width(FORWARD.data()));
     ImGui::BeginDisabled(shown >= last);
     if (ImGui::Button(FORWARD.data())) {
-        timeline.seek_to = shown + 1;
+        timeline.seek(shown + 1);
     }
     ImGui::SetItemTooltip("Next frame");
     ImGui::EndDisabled();
@@ -492,15 +499,8 @@ draw_timeline(const Frames& frames, Timeline& timeline) {
     int picked = shown;
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::SliderInt("##frame", &picked, first, last, "frame %d")) {
-        timeline.seek_to = picked;
+        timeline.seek(picked);
     }
-}
-
-float
-content_height() {
-    // The cursor stands a row's spacing below the last row; the padding closes the window.
-    const ImGuiStyle& style = ImGui::GetStyle();
-    return ImGui::GetCursorPosY() - style.ItemSpacing.y + style.WindowPadding.y;
 }
 
 std::string
@@ -512,64 +512,67 @@ live_line(const std::string& board, const std::filesystem::path& saving, bool ru
                           : std::format("Live: {} · recording {}", board, utf8(saving.filename()));
 }
 
-bool
-draw_debugger(const Debugger& shown, BoardControls& controls, Observer& observer, Timeline& timeline,
-              std::optional<int>* view) {
+void
+draw_debugger(const Debugger& shown, BoardControls& controls, Timeline& timeline) {
     if (!shown.what.empty()) {
         ImGui::TextWrapped("%s", shown.what.c_str());
     }
-    const bool back = ImGui::Button("Scenes");
-    if (!shown.views.empty()) {
-        int picked = shown.frames.view();
-        flow(view_picker_width(shown.views));
-        if (draw_view_picker(shown.views, &picked)) {
-            *view = picked;
-        }
-    }
-    draw_observer_toggle(shown.frames, observer);
     if (shown.stream && shown.link) {
         // Live: the newest frame shows, so there is no timeline to step.
         draw_board_controls(*shown.stream, *shown.link, shown.saving, controls);
-        return back;
+        return;
     }
     if (shown.stream) {
         ImGui::TextWrapped("%s", counts_line(*shown.stream).c_str());
     }
-    ImGui::BeginDisabled(observer.on);
+    ImGui::BeginDisabled(shown.observing);
     draw_timeline(shown.frames, timeline);
     ImGui::EndDisabled();
-    return back;
 }
 
-float
-view_picker_width(const std::vector<DebugView>& views) {
-    float widest = 0.0F;
-    for (const DebugView& row : views) {
-        widest = std::max(widest, text_width(row.name.c_str()));
-    }
-    const ImGuiStyle& style = ImGui::GetStyle();
-    return widest + (style.FramePadding.x * 2) + ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + text_width(VIEW);
+bool
+scene_view(std::string_view name) {
+    return std::ranges::find(SCENE_VIEWS, name) != SCENE_VIEWS.end();
+}
+
+void
+order_views(std::vector<DebugView>& views) {
+    // Unknown names fall after the known drawing views, in the order autana supplied them.
+    std::ranges::stable_sort(views, {}, [](const DebugView& row) {
+        const auto scene = std::ranges::find(SCENE_VIEWS, row.name);
+        if (scene != SCENE_VIEWS.end()) {
+            return scene - SCENE_VIEWS.begin();
+        }
+        return std::ssize(SCENE_VIEWS) + (std::ranges::find(DRAWING_VIEWS, row.name) - DRAWING_VIEWS.begin());
+    });
 }
 
 bool
 draw_view_picker(const std::vector<DebugView>& views, int* view) {
     const auto current = std::ranges::find(views, *view, &DebugView::id);
     bool changed = false;
-    // As wide as its widest name, or what is left of the line beside its label.
-    const float label_width = ImGui::GetStyle().ItemInnerSpacing.x + text_width(VIEW);
-    ImGui::SetNextItemWidth(std::max(
-        ImGui::GetFrameHeight(), std::min(view_picker_width(views), ImGui::GetContentRegionAvail().x) - label_width));
-    if (ImGui::BeginCombo(VIEW, current == views.end() ? "" : current->name.c_str())) {
-        for (const DebugView& row : views) {
-            const bool selected = row.id == *view;
-            // manual: data, the frame's debug views
-            if (ImGui::Selectable(row.name.c_str(), selected) && !selected) {
-                *view = row.id;
-                changed = true;
-            }
-        }
-        ImGui::EndCombo();
+    const char* preview = current == views.end() ? "" : current->name.c_str();
+    ImGui::SetNextItemWidth(
+        std::min(button_width(preview) + ImGui::GetFrameHeight(), ImGui::GetContentRegionAvail().x));
+    if (!ImGui::BeginCombo(VIEW, preview, ImGuiComboFlags_HeightLargest)) {
+        ImGui::SetItemTooltip("Debug view");
+        return false;
     }
+    std::optional<bool> group;
+    for (const DebugView& row : views) {
+        const bool scene = scene_view(row.name);
+        if (scene != group) {
+            ImGui::SeparatorText(scene ? "Scene" : "Drawing");
+            group = scene;
+        }
+        const bool selected = row.id == *view;
+        // manual: data, the frame's debug views
+        if (ImGui::Selectable(row.name.c_str(), selected) && !selected) {
+            *view = row.id;
+            changed = true;
+        }
+    }
+    ImGui::EndCombo();
     return changed;
 }
 
@@ -643,7 +646,7 @@ fit_zoom(const FrameTexture& texture, ImVec2 room) {
 FrameRect
 draw_frame(const FrameTexture& texture) {
     const ImVec2 room = ImGui::GetContentRegionAvail();
-    return draw_frame(texture, std::max(1.0F, fit_zoom(texture, room)), room);
+    return draw_frame(texture, fit_zoom(texture, room), room);
 }
 
 FrameRect

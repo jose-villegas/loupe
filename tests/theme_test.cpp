@@ -2,11 +2,14 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <functional>
+#include <string>
 
 #include "checks.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "implot.h"
+#include "window/fonts.hpp"
 #include "window/theme.hpp"
 // After imgui.h, whose types it uses.
 #include "ImCurveEdit.h"
@@ -241,6 +244,97 @@ cards(float scale) {
     frames();
 }
 
+struct Closable {
+    bool tab = true, dialog = true;
+    // Half a close button. Between frames ImGui gives the size before scaling.
+    float half = 0;
+};
+
+// A docked tab and a dialog, each with a close button; `panel_frames()` runs as at the end of a tick.
+void
+draw_closable(Closable& open) {
+    ImGui::NewFrame();
+    open.half = ImGui::GetFontSize() * 0.5F;
+    const auto dock = ImGui::DockSpaceOverViewport();
+    ImGui::SetNextWindowDockID(dock);
+    ImGui::Begin("Tab", &open.tab);
+    if (open.dialog) {
+        ImGui::OpenPopup("Dialog");
+    }
+    ImGui::SetNextWindowSize({ImGui::GetIO().DisplaySize.x * 0.5F, ImGui::GetIO().DisplaySize.y * 0.5F});
+    if (ImGui::BeginPopupModal("Dialog", &open.dialog)) {
+        ImGui::EndPopup();
+    }
+    ImGui::End();
+    panel_frames();
+    ImGui::Render();
+}
+
+// How many vertices of `colour` the frame drew within `reach` of `at`.
+int
+inked(ImVec2 at, float reach, ImU32 colour) {
+    int count = 0;
+    for (const auto* list : ImGui::GetDrawData()->CmdLists) {
+        count += static_cast<int>(std::ranges::count_if(list->VtxBuffer, [&](const ImDrawVert& v) {
+            return v.col == colour && std::fabs(v.pos.x - at.x) < reach && std::fabs(v.pos.y - at.y) < reach;
+        }));
+    }
+    return count;
+}
+
+// The close button at `at` is one icon, has rounded corners when hovered, and keeps its hit area.
+void
+closes(const std::string& name, ImVec2 at, float half, bool* open, const std::function<void()>& frame) {
+    auto& io = ImGui::GetIO();
+    const auto hovered = ImGui::GetColorU32(ImGuiCol_ButtonHovered);
+    const auto frames = [&frame] {
+        for (int i = 0; i < 4; ++i) {
+            frame();
+        }
+    };
+    // The lower corner: a dialog's edge, which resizes it, reaches over the upper ones.
+    const ImVec2 corner{at.x - half + 0.5F, at.y + half - 0.5F};
+    io.AddMousePosEvent(corner.x, corner.y);
+    frames();
+    check(drawn_at({corner.x + 1, at.y}) == hovered, name + ": hover fills the button");
+    check(inked(at, half + 1, hovered) > 4, name + ": hover has rounded corners");
+    // ImGui's two lines have eight.
+    const int marks = inked(at, half, ImGui::GetColorU32(ImGuiCol_Text));
+    check(marks == 4, std::format("{}: one icon's four vertices, {}", name, marks));
+    io.AddMouseButtonEvent(0, true);
+    frames();
+    io.AddMouseButtonEvent(0, false);
+    frames();
+    check(!*open, name + ": a click in the corner closes it");
+}
+
+void
+close_buttons(float scale) {
+    auto& io = ImGui::GetIO();
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.IniFilename = nullptr;
+    io.DisplaySize = {600 * scale, 600 * scale};
+    load_fonts();
+    Closable open;
+    const auto frame = [&open] { draw_closable(open); };
+    for (int i = 0; i < 4; ++i) {
+        frame();
+    }
+    const auto& style = ImGui::GetStyle();
+    const float half = open.half;
+    const ImVec2 inset{style.FramePadding.x + half, style.FramePadding.y + half};
+    const auto* window = ImGui::FindWindowByName("Dialog");
+    closes(std::format("dialog, scale {}", scale),
+           {window->Pos.x + window->Size.x - window->WindowBorderSize - inset.x, window->Pos.y + inset.y}, half,
+           &open.dialog, frame);
+    const auto* bar = ImGui::FindWindowByName("Tab")->DockNode->TabBar;
+    const auto& item = bar->Tabs[0];
+    closes(std::format("tab, scale {}", scale),
+           {bar->BarRect.Min.x + item.Offset + item.Width - inset.x, bar->BarRect.Min.y + inset.y}, half, &open.tab,
+           frame);
+}
+
 void
 palette() {
     const auto& ink = ImGui::GetStyle().Colors;
@@ -319,6 +413,12 @@ main() {
             points();
         }
         cards(scale);
+        ImPlot::DestroyContext();
+        ImGui::DestroyContext();
+        ImGui::CreateContext();
+        ImPlot::CreateContext();
+        apply_theme(scale);
+        close_buttons(scale);
         ImPlot::DestroyContext();
         ImGui::DestroyContext();
     }

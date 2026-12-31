@@ -22,6 +22,7 @@
 #include "window/panels.hpp"
 #include "window/progressive.hpp"
 #include "window/source_fetch.hpp"
+#include "window/view_flight.hpp"
 
 namespace loupe::window {
 
@@ -95,7 +96,7 @@ CompareAsk draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& readi
 // The frame and the reference side by side, as large as each other; where the
 // frame went. `observed`: the frame is seen from outside its camera, which the reference does not follow.
 FrameRect draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed,
-                       fly_motion_steer_t& steer);
+                       ViewFlight* flight, bool look);
 
 void observe_compare(const CompareView& view, Observed& seen);
 

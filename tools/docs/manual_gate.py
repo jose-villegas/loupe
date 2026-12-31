@@ -87,7 +87,14 @@ CHORD = re.compile(r"((?:ImGuiMod_\w+\s*\|\s*)*)ImGuiKey_(\w+)")
 MENU_TOKENS = re.compile(r"ImGui::(BeginMenuBar|EndMenuBar|BeginMenu|EndMenu|MenuItemEx|MenuItem)\(")
 # A mouse button as a gesture's name starts: the left button is the plain one.
 BUTTONS = {"Left": "", "Right": "right ", "Middle": "middle "}
-GESTURES = {"Clicked": "click", "DoubleClicked": "double-click", "Down": "drag", "Dragging": "drag", "Released": "release"}
+GESTURES = {
+    "Clicked": "click",
+    "DoubleClicked": "double-click",
+    "Down": "drag",
+    "Dragging": "drag",
+    "DragPastThreshold": "drag",
+    "Released": "release",
+}
 UNREAD = f"a control whose label the gate cannot read; give it one, or mark it {DATA_MARK!r}"
 
 

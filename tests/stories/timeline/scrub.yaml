@@ -2,13 +2,11 @@
 # position, 3 keys over 3 s) opened, and its Timeline scrubbed by the time
 # field: the director stands at that time, paused, with the prop where its
 # position curve is then. track_error is the engine's pose of the selected
-# track's field against the curve the Timeline draws, and frame_current says
-# the viewport shows the frame the seek drew, the Frame debugger paused as a
-# scene opens, and frame_visible that the whole image shows beside the open
-# Timeline. playhead_ms and key_marks_ms are read back from where the
-# Timeline drew its playhead and the track's key diamonds, through its ruler,
-# so to the pixel (1%); a click at the ruler's middle, half of the 3 s shown,
-# seeks there. run.cmake sets the scene and TOLERANCE.
+# track's field against the curve the Timeline draws. frame_current and
+# frame_visible check that the Viewport shows the whole frame the seek drew.
+# playhead_ms and key_marks_ms read positions from the ruler to the pixel
+# (1%). A click at its middle seeks halfway through the 3 s shown.
+# run.cmake sets the scene and TOLERANCE.
 - name: ${SCENE} opened
   loupe.open: ${SCENE}
 - loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
@@ -28,6 +26,11 @@
   - {loupe.frame_visible: ~, eq: 1}
   - {loupe.playhead_ms: ~, near: [2250, 0.01]}
   - {loupe.key_marks_ms: ~, near: [[0, 1500, 3000], 0.01]}
+- name: One step of the paused director, then back
+  loupe.click: //Timeline/Next frame
+  check: [{loupe.director_ms: ~, gt: 2250}, {loupe.director_playing: ~, eq: false}]
+- loupe.click: //Timeline/Previous frame
+  check: [{loupe.director_ms: ~, eq: 2250}, {loupe.track_error: ~, le: "${TOLERANCE}"}]
 - name: Scrubbed back to the start
   loupe.input: {ref: //Timeline/Time, value: "0"}
   check:

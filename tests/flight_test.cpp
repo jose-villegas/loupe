@@ -33,7 +33,7 @@ constexpr int PLAYED_ON = 8;
 
 constexpr loupe::test::Checks check{TEST};
 
-// A camera held at `pose`, as Free view flies it.
+// A constant camera path.
 loupe::Frames::PoseAt
 still(const transformf_t& pose) {
     return [pose](uint32_t /*t_ms*/) { return pose; };
@@ -131,6 +131,40 @@ played_on_from_start(const loupe::Options& options, const loupe::Frames::PoseAt&
     return frames->close() && ok ? std::optional(std::move(straight)) : std::nullopt;
 }
 
+bool
+free_view(const loupe::Options& options, const std::map<uint32_t, transformf_t>& stood) {
+    const auto frames = loupe::test::open_or_report(TEST, options);
+    if (!frames) {
+        return false;
+    }
+    frames->keep_checkpoints(SIZE_MAX);
+    const auto outside = stood.at(DT_MS);
+    bool ok = frames->seek(PAUSED[0]);
+    const auto before = frames->drawn();
+    const auto original = loupe::test::pixels(*frames);
+    ok &= frames->view_from(outside);
+    ok &= check(frames->drawn() == before + 1 && loupe::test::pixels(*frames) != original,
+                "leaving the camera takes one draw");
+    const auto fresh = loupe::test::pixels(*frames);
+    ok &= frames->view_from(stood.at(PLAYED * DT_MS));
+    ok &= frames->view_from(outside, true);
+    ok &= check(loupe::test::pixels(*frames) == fresh, "a jump draws the new view without the old view's history");
+    ok &= frames->seek(PLAYED - 1) && frames->seek(PAUSED[1]);
+    const auto view = frames->view_camera();
+    const auto camera = frames->local_pose(CAMERA);
+    const auto expected = stood.at(frames->time_ms(PAUSED[1]));
+    ok &= check(view && camera && vec3f_length(vec3f_sub(view->eye, outside.position)) < 0.001F
+                    && vec3f_length(vec3f_sub(camera->position, expected.position)) < 0.001F,
+                "the view stays put while the camera follows its path through seeks");
+    const auto away = frames->drawn();
+    ok &= frames->view_from(std::nullopt);
+    const auto returned = frames->view_camera();
+    ok &= check(returned && vec3f_length(vec3f_sub(returned->eye, expected.position)) < 0.001F
+                    && frames->drawn() == away + 1,
+                "returning takes one draw at the camera's current pose");
+    return frames->close() && ok;
+}
+
 // Whether both runs drew, and every frame `now` holds is `then`'s byte for byte.
 bool
 same_frames(const std::optional<loupe::test::Straight>& now, const std::optional<loupe::test::Straight>& then,
@@ -201,5 +235,6 @@ main(int argc, char** argv) {
     ok &= paused_flights(options, CAMERA, "shaded", stood);
     ok &= paused_flights(options, "still", "shaded", stood);
     ok &= paused_flights(options, CAMERA, "wireframe", stood);
+    ok &= free_view(options, stood);
     return ok ? 0 : 1;
 }

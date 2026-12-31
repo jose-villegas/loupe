@@ -268,7 +268,7 @@ fits(const char* name, float width, const fs::path& out, const std::function<voi
                                              + std::to_string(reach) + ", edge " + std::to_string(edge));
 }
 
-// `panel` drawn `width` wide, measured with content_height(), then drawn in a
+// `panel` drawn `width` wide, measured up to its last row, then drawn in a
 // window that tall: true when that window needs no scrolling, as the frame
 // debugger's dock is fitted to its rows.
 bool
@@ -285,7 +285,8 @@ tall_enough(const std::string& name, float width, const std::function<void()>& p
         ImGui::Begin(name.c_str(), nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
         panel();
         if (pass < 2) {
-            needed = loupe::window::content_height();
+            const ImGuiStyle& style = ImGui::GetStyle();
+            needed = ImGui::GetCursorPosY() - style.ItemSpacing.y + style.WindowPadding.y;
         }
         scroll = ImGui::GetScrollMaxY();
         ImGui::End();
@@ -398,9 +399,19 @@ main(int argc, char** argv) {
     ImGui::GetIO().IniFilename = nullptr;
 
     loupe::window::BoardControls controls;
-    loupe::window::Observer observer;
     loupe::window::Timeline timeline;
-    std::optional<int> view;
+    std::vector<loupe::DebugView> menu = {{22, "extra"},    {8, "tiles"},    {6, "boxes"},  {1, "cull"},
+                                          {7, "wireframe"}, {5, "overdraw"}, {0, "shaded"}, {4, "future"}};
+    constexpr std::array ORDER = {0, 7, 6, 5, 1, 8, 22, 4};
+    loupe::window::order_views(menu);
+    (void)expect(std::ranges::equal(menu, ORDER, {}, &loupe::DebugView::id),
+                 "the most used views first in each group and unknown views last in renderer order");
+    for (const char* name : {"shaded", "wireframe", "boxes", "probes", "curve-lod"}) {
+        (void)expect(loupe::window::scene_view(name), name);
+    }
+    for (const char* name : {"overdraw", "cull", "copies", "triangles", "meshlets", "depth", "tiles", "new-view"}) {
+        (void)expect(!loupe::window::scene_view(name), name);
+    }
     const loupe::Frames::StreamState counts = {.frames = 1234, .dropped = 5, .refused = false, .why = ""};
     loupe::window::BoardLink::Status live;
     live.running = true;
@@ -455,9 +466,9 @@ main(int argc, char** argv) {
                                   const std::optional<loupe::window::BoardLink::Status>& link,
                                   loupe::StreamSaver::State saving = loupe::StreamSaver::State::Off) {
             const auto panel = [&] {
-                (void)loupe::window::draw_debugger(
-                    {.frames = *frames, .views = views, .stream = stream, .link = link, .saving = saving, .what = ""},
-                    controls, observer, timeline, &view);
+                loupe::window::draw_debugger(
+                    {.frames = *frames, .stream = stream, .link = link, .saving = saving, .what = ""}, controls,
+                    timeline);
             };
             (void)fits(name, width, out, panel);
             (void)tall_enough(std::string(name) + "_height", width, panel);
@@ -481,7 +492,11 @@ main(int argc, char** argv) {
         (void)fits("inspector", width, out, [&] { loupe::window::draw_inspector(editor); });
         loupe::window::OutlinerMenu outliner_menu;
         (void)fits("outliner", width, out, [&] { loupe::window::draw_outliner(editor, outliner_menu); });
-        (void)fits("handle_bar", width, out, [&] { loupe::window::draw_handle_bar(editor); });
+        (void)fits("toolbox", width, out, [&] { loupe::window::draw_toolbox(editor); });
+        (void)fits("views", width, out, [&] {
+            int view = frames->view();
+            (void)loupe::window::draw_view_picker(views, &view);
+        });
         const loupe::window::WaitNotice moving = loupe::window::wait_notice("Building renderer", WAITED_S);
         const loupe::window::WaitNotice filled = loupe::window::wait_notice("Building renderer", WAITED_S, 0.33F);
         (void)fits("wait_moving", width, out, [&] { (void)loupe::window::draw_wait_notice(moving, true); });

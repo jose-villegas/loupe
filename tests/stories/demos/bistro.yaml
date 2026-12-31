@@ -22,7 +22,8 @@
   loupe.key: ctrl+s
 - loupe.wait: {until: [{loupe.unsaved: ~, eq: false}], timeout_s: 60}
 - name: The project closed and opened again
-  loupe.click: //Frame debugger/Scenes
+  loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
 - loupe.wait: {until: [{loupe.project_file: ~, eq: ""}], timeout_s: 60}
 - loupe.open: ["${FOLDER}/loupe.project.toml"]
   check: [{loupe.demos: ~, eq: current}]

@@ -1,6 +1,7 @@
 # The editor on the capybara scene: an object selected, then the baked meadow.
 - name: The capybara scene
   loupe.open: ../../../third_party/autana/launcher/demo/capybara/capybara.scene.toml
+- loupe.visible: //Timeline/Play
 - name: The capybara selected
   loupe.click: //Outliner/capybara
 - loupe.screenshot: editor.png

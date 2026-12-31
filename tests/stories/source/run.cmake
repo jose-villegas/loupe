@@ -1,8 +1,10 @@
 # Source, Compare and Scene run by loupe-storyboard (STORYBOARD) offscreen (offscreen.cmake), its output in OUT.
 #
-#   cmake -DSTORYBOARD=... -DPACKS=... -DOUT=... -DPYTHON=... -DTOOLS=... -P tests/stories/source/run.cmake
+#   cmake -DSTORYBOARD=... -DPACKS=... -DOUT=... -DPYTHON=... -DTOOLS=... -DPINNED=ON
+#         -P tests/stories/source/run.cmake
 #
 # PACKS is the packs fixture's folder, whose water.apak opens with no pack to build.
+# A recording's pack is built by its own autana, which only a PINNED build has.
 cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/../../offscreen.cmake")
 draw_offscreen("${OUT}/data" FALSE)
@@ -26,7 +28,11 @@ file(RELATIVE_PATH tools_root "${other}" "${TOOLS}/../..")
 string(REPLACE "../../../third_party/autana" "${tools_root}" props "${props}")
 string(REPLACE "0x9CC0E6" "0x112233" props "${props}")
 file(WRITE "${other}/props.scene.toml" "${props}")
-foreach(path open compare scene shot lighting ../textures/textures)
+set(recipes open compare scene shot lighting tools narrow pack views path playback rows cameras debugger ../textures/textures)
+if(PINNED)
+    list(APPEND recipes recording)
+endif()
+foreach(path IN LISTS recipes)
     get_filename_component(recipe "${path}" NAME)
     execute_process(COMMAND "${STORYBOARD}" --recipe "${CMAKE_CURRENT_LIST_DIR}/${path}.yaml" -o "${OUT}/${recipe}"
                             --set "SLOW_PROJECT=${OUT}/slow/loupe.project.toml"
@@ -37,6 +43,10 @@ foreach(path open compare scene shot lighting ../textures/textures)
         message(FATAL_ERROR "${recipe}.yaml: exit ${status}")
     endif()
     fail_on_validation("${out}")
+    if(recipe STREQUAL "rows")
+        execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/layout.py" "${OUT}/rows"
+                        COMMAND_ERROR_IS_FATAL ANY)
+    endif()
     if(recipe STREQUAL "textures")
         string(REGEX MATCHALL "cannot turn textures on for [^\n]+asset [^\n]+" errors "${out}")
         list(LENGTH errors count)
