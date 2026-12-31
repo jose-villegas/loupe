@@ -121,6 +121,44 @@ set_icon(SDL_Window* window) {
     SDL_DestroySurface(icon);
 }
 
+// Every screen's area, without the taskbar.
+std::vector<Area>
+screens() {
+    std::vector<Area> found;
+    int count = 0;
+    SDL_DisplayID* displays = SDL_GetDisplays(&count);
+    for (int i = 0; i < count; i++) {
+        SDL_Rect usable = {};
+        if (SDL_GetDisplayUsableBounds(displays[i], &usable)) {
+            found.push_back({.x = usable.x, .y = usable.y, .width = usable.w, .height = usable.h});
+        }
+    }
+    SDL_free(displays);
+    return found;
+}
+
+SDL_Window*
+create_window(const char* title, bool hidden, const std::optional<WindowPlace>& place) {
+    const SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, WINDOW_WIDTH);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, WINDOW_HEIGHT);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_VULKAN_BOOLEAN, true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, hidden);
+    if (place && on_screen(place->area, screens())) {
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, place->area.x);
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, place->area.y);
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, place->area.width);
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, place->area.height);
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_MAXIMIZED_BOOLEAN, place->maximised);
+    }
+    SDL_Window* window = SDL_CreateWindowWithProperties(props);
+    SDL_DestroyProperties(props);
+    return window;
+}
+
 // Past setup, a Vulkan error leaves no window to go on with.
 void
 check(VkResult result) {
@@ -134,6 +172,7 @@ check(VkResult result) {
 
 struct Gpu::State {
     SDL_Window* window = nullptr;
+    WindowPlace place;
     VkInstance instance = VK_NULL_HANDLE;
     GpuDevice gpu;
     VkSurfaceKHR surface = VK_NULL_HANDLE;
@@ -147,6 +186,8 @@ struct Gpu::State {
     std::optional<Dropped> dropped;
 
     void take_drop(const SDL_Event& event);
+    // Notes where the window stands; maximised, it keeps the area it goes back to.
+    void take_place();
     // What before_panels() was given this tick.
     std::vector<std::function<void(VkCommandBuffer)>> ahead;
     // The read-back: asked of the frame being drawn, recorded into its
@@ -450,7 +491,8 @@ Gpu::State::present() {
 }
 
 std::unique_ptr<Gpu>
-Gpu::open(const char* title, std::string* why, std::optional<float> content_scale, bool hidden) {
+Gpu::open(const char* title, std::string* why, std::optional<float> content_scale, bool hidden,
+          const std::optional<WindowPlace>& place) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         *why = std::format("no video: {}", SDL_GetError());
         return nullptr;
@@ -458,13 +500,13 @@ Gpu::open(const char* title, std::string* why, std::optional<float> content_scal
     auto state = std::make_unique<State>();
     std::unique_ptr<Gpu> gpu(new Gpu(std::move(state)));
     State& s = *gpu->state_;
-    s.window = SDL_CreateWindow(title, WINDOW_WIDTH, WINDOW_HEIGHT,
-                                SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY
-                                    | (hidden ? SDL_WINDOW_HIDDEN : 0));
+    s.window = create_window(title, hidden, place);
     if (s.window == nullptr) {
         *why = std::format("no window: {}", SDL_GetError());
         return nullptr;
     }
+    s.place = place.value_or(WindowPlace{});
+    s.take_place();
     set_icon(s.window);
     if (!s.open_instance(why) || !s.open_device(why) || !s.open_swapchain(why) || !s.open_imgui(content_scale, why)) {
         return nullptr;
@@ -526,6 +568,7 @@ Gpu::begin_frame() {
         }
         SDL_WaitEventTimeout(nullptr, MINIMIZED_WAIT_MS);
     }
+    s.take_place();
     int width = 0;
     int height = 0;
     SDL_GetWindowSizeInPixels(s.window, &width, &height);
@@ -628,6 +671,15 @@ Gpu::before_panels(std::function<void(VkCommandBuffer)> draw) {
     state_->ahead.push_back(std::move(draw));
 }
 
+void
+Gpu::State::take_place() {
+    place.maximised = (SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED) != 0;
+    if (!place.maximised) {
+        SDL_GetWindowPosition(window, &place.area.x, &place.area.y);
+        SDL_GetWindowSize(window, &place.area.width, &place.area.height);
+    }
+}
+
 // SDL says where it is held, then each file, then that it is done; a drag that leaves is done with no file.
 void
 Gpu::State::take_drop(const SDL_Event& event) {
@@ -666,6 +718,11 @@ Gpu::restore() {
     if ((SDL_GetWindowFlags(state_->window) & SDL_WINDOW_MINIMIZED) != 0) { // it would make a maximized one smaller
         SDL_RestoreWindow(state_->window);
     }
+}
+
+const WindowPlace&
+Gpu::place() const {
+    return state_->place;
 }
 
 SDL_Window*

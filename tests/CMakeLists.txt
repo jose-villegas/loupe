@@ -342,6 +342,16 @@ add_test(NAME outliner COMMAND outliner_test)
 add_executable(dock_panels_test dock_panels_test.cpp)
 target_link_libraries(dock_panels_test PRIVATE loupe_core loupe_window)
 add_test(NAME dock_panels COMMAND dock_panels_test)
+# What Loupe remembers between runs, and where its window opens.
+add_executable(store_test store_test.cpp)
+target_link_libraries(store_test PRIVATE loupe_core loupe_window)
+add_test(NAME store COMMAND store_test "${CMAKE_CURRENT_BINARY_DIR}/store")
+add_executable(window_place_test window_place_test.cpp)
+target_link_libraries(window_place_test PRIVATE loupe_core loupe_window)
+add_test(NAME window_place COMMAND window_place_test)
+add_test(NAME window_kept COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loupe>" "-DSTORE_TEST=$<TARGET_FILE:store_test>"
+                                  "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/window_kept" -P "${CMAKE_CURRENT_SOURCE_DIR}/window_kept.cmake")
+set_tests_properties(window_kept PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 
 # Every icon IconsLucide.h names is in every face load_fonts() builds.
 add_executable(icons_test icons_test.cpp)

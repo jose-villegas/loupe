@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "draw/gpu_device.hpp"
+#include "window/window_place.hpp"
 
 struct ImTextureData;
 struct SDL_Window;
@@ -41,8 +42,10 @@ class Gpu {
     // A window titled `title`, its panels drawn at `content_scale`, or at the
     // display's when none; null with `why` set when SDL or Vulkan cannot open one.
     // A `hidden` window never shows on the desktop: a run a test drives.
+    // It opens at `place` when that is on a screen, else where the system puts it.
     static std::unique_ptr<Gpu> open(const char* title, std::string* why,
-                                     std::optional<float> content_scale = std::nullopt, bool hidden = false);
+                                     std::optional<float> content_scale = std::nullopt, bool hidden = false,
+                                     const std::optional<WindowPlace>& place = std::nullopt);
     ~Gpu();
     Gpu(const Gpu&) = delete;
     Gpu& operator=(const Gpu&) = delete;
@@ -72,6 +75,8 @@ class Gpu {
     void set_title(const std::string& title);
     // Brings the window back from the taskbar, where begin_frame() waits.
     void restore();
+    // Where it stood when the last frame began.
+    const WindowPlace& place() const;
     SDL_Window* sdl_window() const;
 
   private:
