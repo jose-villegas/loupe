@@ -65,6 +65,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
     const ScenePicture picture{.mesh = *sources.reference, .camera = scene.flight.camera, .frame = scene.picture_frame};
     draw_shot(scene.shot, frames, &picture);
     draw_lighting(sources, frames);
+    draw_left_out(sources);
     if (sources.drawn != frames.drawn() || scene.selection != editor.selected) {
         sources.drawn = frames.drawn();
         scene.selection = editor.selected;

@@ -42,6 +42,7 @@ compare lighting as well.
 | | |
 |---|---|
 | A skinned mesh | its source stands in its rest pose |
+| A `.blend` | Loupe cannot read it, and draws the `.glb` of the same name beside it. Without one, a line above the pictures names the `.blend` and the rest is shown; a scene of nothing else is refused |
 | Textures not where the file says | [open the file alone](Open-a-Source.md) and pick their folder once; comparing finds them there too |
 | The observer | the source follows the scene's camera, not the observer: it hides while the observer is on |
 

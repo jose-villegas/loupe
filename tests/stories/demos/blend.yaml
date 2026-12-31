@@ -1,0 +1,36 @@
+# The scene serve.py adds to the demo project ${PROJECT} with a .blend beside the
+# source from ${SERVED}: that source is fetched and drawn, a line names the
+# .blend, and its object, with nothing drawn, is still selected and framed.
+- loupe.demo_sources: {from: "${SERVED}"}
+- loupe.open: ["${PROJECT}"]
+- loupe.input: {ref: "//Project/Filter", value: "scene.toml"}
+- loupe.double_click: //Project/$$0/demo/attic/mixed.scene.toml
+- loupe.wait: {until: [{loupe.screen: ~, eq: scene}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 300}
+- name: Scene opens on the capybara it does not draw
+  loupe.double_click: //Outliner/capybara
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+  check:
+    - {loupe.scene_left_out: ~, eq: "Not shown: capybara.blend. Loupe cannot read Blender files."}
+    - {loupe.scene_selected: ~, eq: capybara}
+- loupe.keep: {FRAMED: scene_eye_z}
+- name: The other object is drawn, framed and picked
+  loupe.double_click: //Outliner/near
+- loupe.wait: 3
+  check: [{loupe.scene_eye_z: ~, ne: "${FRAMED}"}]
+- loupe.key: Escape
+- loupe.drag: {panel: Scene, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, eq: near}]
+- loupe.screenshot: {out: scene.png, crop: Scene}
+- name: The capybara is framed again
+  loupe.double_click: //Outliner/capybara
+- loupe.wait: 3
+  check: [{loupe.scene_eye_z: ~, near: ["${FRAMED}", 0.001]}, {loupe.scene_selected: ~, eq: capybara}]
+- name: Compare shows the same source under the same line
+  loupe.click: //Viewport
+- loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Compare with source
+- loupe.wait: {until: [{loupe.compare: ~, eq: prop.obj}], timeout_s: 60}
+  check:
+    - {loupe.compare_parts: ~, eq: 2}
+    - {loupe.compare_left_out: ~, eq: "Not shown: capybara.blend. Loupe cannot read Blender files."}
+- loupe.screenshot: {out: compare.png, crop: Viewport}

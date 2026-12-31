@@ -6,8 +6,10 @@ usage: serve.py attic COPY AUTANA OUT
 attic  adds a demo, attic, to the demo project's copy COPY, listed as its own:
        the scene of tests/stories/source, whose mesh is a pointer to autana's
        stress prop, so its locked bake serves. Its archive is another each run,
-       as the package cache keeps those of earlier ones. EDITED is edited, so
-       that Loupe does not refresh the copy to the demos it carries
+       as the package cache keeps those of earlier ones. Its second scene,
+       mixed.scene.toml, draws a copy of the demos' capybara too, a .blend with
+       no .glb beside it. EDITED is edited, so that Loupe does not refresh the
+       copy to the demos it carries
 named  serves a file in place of the archive of each of AUTANA's demos: enough
        for a download that is never let through to its end
 """
@@ -24,6 +26,16 @@ sys.dont_write_bytecode = True  # no __pycache__ in the source tree
 import demo_sources  # noqa: E402
 
 SCENES = Path(__file__).resolve().parents[1] / "source"
+CAPYBARA = """
+[[objects]]
+name = "capybara"
+position = [4.0, 0.0, -3.0]
+[objects.skinned_renderer]
+mesh = "pet/capybara.import.toml"
+[objects.animator]
+default_clip = "idle"
+wrap = "loop"
+"""
 EDITED = demo_sources.ROOT + "bistro/street.keys.toml"
 
 
@@ -44,7 +56,10 @@ def attic(copy: Path, autana: Path, out: Path) -> None:
         "prop.obj": f"version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize {len(mesh)}\n".encode()})
     scene = (SCENES / "props.scene.toml").read_text().replace(
         "../../../third_party/autana/launcher/demo/stress/", "source/")
-    files = {"attic.scene.toml": scene.encode(), **{f"source/{path}": data for path, data in demo.blobs.items()},
+    files = {"attic.scene.toml": scene.encode(), "mixed.scene.toml": (scene + CAPYBARA).encode(),
+             **{f"source/{path}": data for path, data in demo.blobs.items()},
+             **{f"pet/{name}": (copy / demo_sources.ROOT / "capybara_sponza" / name).read_bytes()
+                for name in ("capybara.import.toml", "capybara.blend")},
              **{name: (SCENES / name).read_bytes() for name in ("tour.anim.toml", "tour.keys.toml")}}
     with (copy / ".loupe-demos").open("a", newline="\n") as listed:
         for path, data in files.items():
