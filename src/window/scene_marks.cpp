@@ -11,6 +11,7 @@
 #include "imgui_internal.h"
 #include "window/flow.hpp"
 #include "window/icons.hpp"
+#include "window/path_editor.hpp"
 #include "window/theme.hpp"
 
 namespace loupe::window {
@@ -26,6 +27,8 @@ constexpr float SELECTED_ICON = 1.1F, ICON = 0.75F, DISC = 0.72F;
 constexpr float AXIS_PX = 56.0F;
 // How bright what lies behind the picture's surfaces is, as a share of its own colour.
 constexpr float BEHIND = 0.5F;
+// How opaque a camera's outline is while its path shows, which it must not cover.
+constexpr float BESIDE_PATH = 0.6F;
 // How often along a line the picture's depth is asked, in pixels.
 constexpr float DEPTH_STEP_PX = 3.0F;
 
@@ -135,10 +138,15 @@ struct Canvas {
     }
 };
 
+struct Pen {
+    ImU32 colour;
+    float width;
+};
+
 // What `camera` sees, from its eye through its near plane to `reach`, with a
 // triangle on the far rectangle's upper edge.
 void
-draw_frustum(const Canvas& canvas, const ViewCamera& camera, float reach) {
+draw_frustum(const Canvas& canvas, const ViewCamera& camera, float reach, const Pen& pen) {
     const auto width = static_cast<float>(camera.width), height = static_cast<float>(camera.height);
     // The point `ahead` of the eye that lands on the picture's pixel (x, y).
     const auto at = [&camera](float x, float y, float ahead) {
@@ -150,18 +158,18 @@ draw_frustum(const Canvas& canvas, const ViewCamera& camera, float reach) {
     const std::array<ImVec2, 4> corners = {{{0, 0}, {width, 0}, {width, height}, {0, height}}};
     for (size_t i = 0; i < corners.size(); ++i) {
         const ImVec2 corner = corners.at(i), next = corners.at((i + 1) % corners.size());
-        canvas.line(camera.eye, at(corner.x, corner.y, far), SELECTED_MARK);
+        canvas.line(camera.eye, at(corner.x, corner.y, far), pen.colour, pen.width);
         for (const float ahead : {camera.near_z, far}) {
-            canvas.line(at(corner.x, corner.y, ahead), at(next.x, next.y, ahead), SELECTED_MARK);
+            canvas.line(at(corner.x, corner.y, ahead), at(next.x, next.y, ahead), pen.colour, pen.width);
         }
     }
     constexpr float LEFT = 0.3F, GAP = 0.05F, TIP = 0.28F;
     const float side = std::min(width, height);
     const vec3f_t left = at(width * LEFT, -side * GAP, far), right = at(width * (1 - LEFT), -side * GAP, far);
     const vec3f_t tip = at(width / 2, -side * TIP, far);
-    canvas.line(left, right, SELECTED_MARK);
-    canvas.line(left, tip, SELECTED_MARK);
-    canvas.line(right, tip, SELECTED_MARK);
+    canvas.line(left, right, pen.colour, pen.width);
+    canvas.line(left, tip, pen.colour, pen.width);
+    canvas.line(right, tip, pen.colour, pen.width);
 }
 
 float
@@ -220,9 +228,10 @@ draw_axes(const Canvas& canvas, const mat4f_t& world) {
 // arrow, and one that is neither camera nor light its axes.
 void
 draw_shape(const Canvas& canvas, const editor::Object& object, const mat4f_t& world,
-           const std::optional<ViewCamera>& camera, float reach) {
+           const std::optional<ViewCamera>& camera, float reach, bool path) {
     if (camera) {
-        draw_frustum(canvas, *camera, reach);
+        const Pen quiet{.colour = ImGui::GetColorU32(SELECTED_MARK, BESIDE_PATH), .width = ORIGIN_PX};
+        draw_frustum(canvas, *camera, reach, path ? quiet : Pen{.colour = SELECTED_MARK, .width = LINE_PX});
     } else if (object.sun) {
         draw_rays(canvas, world, reach);
     } else if (!icon::primary(object.components).primary) {
@@ -322,7 +331,8 @@ draw_marks(Editor& editor, const Frames& frames, const MarkedView& view) {
             continue;
         }
         if (object.path == editor.selected) {
-            draw_shape(canvas, object, *world, frames.camera(object.path), size * REACH);
+            draw_shape(canvas, object, *world, frames.camera(object.path), size * REACH,
+                       selected_path(editor) != nullptr);
         }
         if (auto icon = place_icon(canvas, object, mat4f_apply(&*world, {}), icons)) {
             icons.push_back(*icon);
