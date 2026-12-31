@@ -1,8 +1,4 @@
 # A path seek yields to the window. A newer seek replaces it, and stepping stops playback.
-- loupe.click: "//loupe/##MenuBar/Window"
-- loupe.click: //$FOCUSED/Timeline
-- loupe.click: "//loupe/##MenuBar/Window"
-- loupe.click: //$FOCUSED/Curves
 - loupe.open: props.scene.toml --dt 16 --frames 600
 - loupe.absent: //Viewport/Cameras
 - loupe.wait: {until: [{loupe.playhead_ms: ~, near: [32, 0.01]}], timeout_s: 5}
@@ -32,8 +28,7 @@
   check: [{loupe.scene_selected: ~, eq: camera}, {loupe.project_selected: ~, eq: ""}, {loupe.unsaved: ~, eq: false}]
 - loupe.click: //Timeline/camera/keys
 - loupe.visible: "//Inspector/eye/$$0"
-- loupe.click: "//loupe/##MenuBar/Window"
-- loupe.click: //$FOCUSED/Curves
+- loupe.click: //Curves
 - loupe.click: "//loupe/##MenuBar/Window"
 - loupe.click: //$FOCUSED/Timeline
 - loupe.visible: //Timeline/Time

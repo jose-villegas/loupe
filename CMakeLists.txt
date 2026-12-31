@@ -208,6 +208,7 @@ add_library(loupe_window OBJECT
     src/window/asset_inspector.cpp
     src/window/console.cpp
     src/window/demo_project.cpp
+    src/window/dock_panels.cpp
     src/window/editor.cpp
     src/window/files.cpp
     src/window/flow.cpp

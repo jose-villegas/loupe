@@ -74,6 +74,8 @@ controls(ImGuiStyle& style) {
 
 void
 docks(ImGuiStyle& style) {
+    // Each tab has its own x.
+    style.DockingNodeHasCloseButton = false;
     auto& ink = style.Colors;
     ink[ImGuiCol_TabHovered] = rgba(HOVER);
     ink[ImGuiCol_Tab] = ink[ImGuiCol_TabDimmed] = rgba(BAR);

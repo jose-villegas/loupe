@@ -2,8 +2,8 @@
 
 What Loupe and the programs it runs said: its own lines, the engine's output,
 the tools it starts (`build_pack.py`, `bake.py`, `git`), the update check, and
-anything written to stderr. **Window > Console** or Ctrl+Shift+C shows and hides
-it; it docks under the Viewport, or floats over the start panel.
+anything written to stderr. **Window > Console** shows it, Ctrl+Shift+C shows and
+hides it; it docks under the Viewport, or floats over the start panel.
 
 ![The Console filtered to the line a scene's opening logs](../../shots/console.png)
 

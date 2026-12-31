@@ -50,7 +50,6 @@ struct ProjectAutana {
 };
 
 struct Packages {
-    bool open = false;
     AddAutana adding;
     FetchedRow fetched;
     BackgroundJob<bool> erasing;  // a removed folder's deletion

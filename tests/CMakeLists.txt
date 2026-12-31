@@ -339,6 +339,10 @@ add_test(NAME tracks COMMAND tracks_test)
 add_executable(outliner_test outliner_test.cpp)
 target_link_libraries(outliner_test PRIVATE loupe_core loupe_window)
 add_test(NAME outliner COMMAND outliner_test)
+# Every panel closes, opens again at home, and is in the Window menu.
+add_executable(dock_panels_test dock_panels_test.cpp)
+target_link_libraries(dock_panels_test PRIVATE loupe_core loupe_window)
+add_test(NAME dock_panels COMMAND dock_panels_test)
 
 # Every icon IconsLucide.h names is in every face load_fonts() builds.
 add_executable(icons_test icons_test.cpp)

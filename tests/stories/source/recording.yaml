@@ -10,8 +10,7 @@
 - loupe.click: "//loupe/##MenuBar/File"
 - loupe.click: "//$FOCUSED/Close Project"
 - loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 15}
-- loupe.click: "//loupe/##MenuBar/Window"
-- loupe.click: "//$FOCUSED/Frame debugger"
+- loupe.absent: "//Frame debugger"
 - loupe.open: props.scene.toml
 - loupe.visible: //Timeline/Play
 - loupe.absent: "//Frame debugger"

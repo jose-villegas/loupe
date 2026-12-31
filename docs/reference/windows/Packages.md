@@ -2,7 +2,7 @@
 
 The copies of autana Loupe knows, which one the open project uses, Add... to
 bring one in from a folder or a git address, and Refresh and Update to move one
-forward. **Window > Packages** or Ctrl+Shift+P shows and hides it.
+forward. **Window > Packages** shows it, Ctrl+Shift+P shows and hides it.
 
 ![Packages with its three kinds of row: the autana bundled with Loupe, one added by the user and one a project's file names, over Add...'s field](../../shots/packages.png)
 

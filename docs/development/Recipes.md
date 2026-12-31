@@ -88,6 +88,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 |---|---|
 | `screen` | `start`, `scene`, `empty` (a scene that draws no mesh yet), `live` or `source` |
 | `refusal` | what the start panel says did not open, empty when nothing |
+| `panels` | the panels on screen, those behind another tab included, in the Window menu's order, joined by a space |
 | `packages` | while [Packages](../reference/windows/Packages.md) is open, each row as `autana COPY COMMIT FORMATS TREE`, joined by a space |
 | `packages_selected` | its selected row, the same way |
 | `packages_status` | the renderer notice above the rows: trust needed, build progress or a failure |
