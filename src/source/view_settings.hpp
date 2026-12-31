@@ -22,6 +22,8 @@ struct ViewSettings {
     Up up = Up::PlusY;
     std::filesystem::path textures; // the folder its images were located in; empty for beside it
     bool textured = true;           // for a scene, show the pack's textures
+    bool marks = true;              // and the marks over its picture
+    bool origin = false;            // with the lines through its origin
 };
 
 // `file`'s in <config>/sources.json; the defaults when it has none.

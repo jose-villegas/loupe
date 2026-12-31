@@ -1,0 +1,34 @@
+# The icons over the picture: one state for both views, kept for the scene, and never in a copied picture.
+- loupe.open: props.scene.toml
+  check: [{loupe.marks: ~, eq: true}, {loupe.origin: ~, eq: false}]
+- loupe.key: Q
+- name: The scene camera's icon stands where the view was flown back from
+  loupe.hold: {key: S, ticks: 20, fly: Viewport}
+- loupe.drag: {panel: Viewport, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, eq: camera}]
+- loupe.click: //Viewport/Scene
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+- loupe.double_click: //Outliner/camera
+- loupe.key: Escape
+- name: An icon is picked as a mesh is
+  loupe.drag: {panel: Scene, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, eq: camera}]
+- loupe.click: //Scene/Show origin
+  check: [{loupe.origin: ~, eq: true}]
+- loupe.click: //Scene/Copy Shot
+- loupe.clipboard: {png: shown.png}
+- loupe.key: Escape
+- loupe.click: //Scene/Marks
+  check: [{loupe.marks: ~, eq: false}]
+- name: One not shown is not picked
+  loupe.drag: {panel: Scene, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, ne: camera}]
+- loupe.key: Escape
+- loupe.click: //Scene/Copy Shot
+- loupe.clipboard: {png: hidden.png}
+- name: Another opening of the scene has them as they were left
+  loupe.open: props.scene.toml
+  check: [{loupe.marks: ~, eq: false}, {loupe.origin: ~, eq: true}]
+- loupe.click: //Viewport/Marks
+- loupe.click: //Viewport/Show origin
+  check: [{loupe.marks: ~, eq: true}, {loupe.origin: ~, eq: false}]

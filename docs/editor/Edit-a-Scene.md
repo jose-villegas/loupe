@@ -11,8 +11,8 @@ capybara's move handles, the Inspector and Timeline](../shots/editor.png)
 
 ## Move an object
 
-1. Select it: a click on its name in the Outliner, or on the frame (the object
-   whose origin lies nearest the click).
+1. Select it: a click on its name in the Outliner, or on the frame (its icon,
+   or the object whose origin lies nearest the click).
 2. Pick the handles: W moves, E rotates, R scales; **Local axes** turns them to
    the object's own axes.
 3. Drag a handle, or a field in the Inspector. Each drag is one step of

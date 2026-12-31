@@ -16,6 +16,8 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Cameras | the arrow beside the name lists the scene or pack's cameras and marks the one in use. Pick one to follow it. The arrow appears when there is a choice |
 | Debug view | draws the same frame again under a view from the loaded autana. Picking another view turns the observer off |
 | observer | beside a view with a second camera, such as `cull`: pause and fly around the held frame |
+| Marks | shows an icon for each camera, light and group over the picture, on by default and kept for this scene ([Marks](#marks)) |
+| Show origin | adds the world's X, Y and Z axes, off by default and kept for this scene |
 | Textures | shows the pack's textures on every renderer that has them, on by default and kept for this scene. Cutout masks, and pictures that stand in for geometry, stay on. The switch appears only for scenes with textures while the observer is off |
 | Copy Shot | copies the rendered PNG with camera metadata |
 | Copy Pose | copies the last successful shot's replay text |
@@ -69,10 +71,29 @@ says why. Reopen the scene to try the textures again.
 
 | On the frame | Does |
 |---|---|
-| click | selects the object whose origin lies nearest, or a path's key near the click; on a source mesh, the object under the pointer |
+| click | selects the object whose icon is under the pointer, else the one whose origin lies nearest, or a path's key near the click; on a source mesh, the object under the pointer |
 | drag a handle | moves, turns or scales the object, or a key's eye or look_at |
 
 See [Shortcuts](../Shortcuts.md) for all the camera controls.
+
+## Marks
+
+Cameras, lights and groups have no mesh to see, so the Viewport and
+[Scene](Scene.md) draw an icon where each stands. Click one to select it. The
+selected object also shows its shape:
+
+| Object | Shape |
+|---|---|
+| camera | what it sees, from its eye, with a triangle on the upper edge. It moves as the scene plays or you scrub |
+| directional light | an arrow the way its rays go |
+| group | its own axes |
+
+The camera you look through has no icon. Objects at the same place have
+theirs side by side. In Scene, what lies behind a mesh is darker, and the mesh
+in front takes the click. The Viewport shows every mark as in front.
+
+**Marks** and **Show origin** are the same switches in both views. Marks are
+never in a copied shot, and Compare does not draw them.
 
 ## Wireframe
 

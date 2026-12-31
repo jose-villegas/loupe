@@ -16,18 +16,9 @@ namespace loupe::window {
 namespace {
 
 using icon::Component;
+using icon::primary;
 
 constexpr float SECONDARY_SCALE = 0.9F;
-
-Component
-primary(std::span<const std::string> components) {
-    for (const Component& part : icon::COMPONENTS) {
-        if (part.primary && std::ranges::find(components, part.key) != components.end()) {
-            return part;
-        }
-    }
-    return icon::GROUP;
-}
 
 bool
 matches(const ImGuiTextFilter& filter, const std::string& name, std::span<const std::string> components, bool baked) {

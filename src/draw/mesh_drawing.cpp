@@ -274,7 +274,10 @@ struct MeshDrawing::State {
     // What a draw writes, all `picture.shape` large.
     GpuImage picture, triangles, depth;
     VkFramebuffer framebuffer = VK_NULL_HANDLE;
-    bool drawn = false; // `triangles` holds a picture's
+    bool drawn = false;     // `triangles` and `depth` hold a picture's
+    ViewCamera drawn_from;  // that picture's camera
+    bool depth_due = false; // its depth is not copied yet
+    DepthCopy depth_copy;
 
     std::vector<MeshPart> parts;
     std::unique_ptr<RayDrawing> rays;
@@ -282,7 +285,7 @@ struct MeshDrawing::State {
     std::optional<uint32_t> marked; // the object highlight() named
 
     State(const GpuDevice& gpu, source::SourceMesh&& source)
-        : device(gpu), mesh(std::move(source)),
+        : device(gpu), mesh(std::move(source)), depth_copy(gpu),
           parts{{.first_object = 0, .objects = static_cast<uint32_t>(mesh.objects.size())}} {}
 
     ~State();
@@ -327,6 +330,7 @@ MeshDrawing::State::drop_targets() {
     triangles = {};
     depth = {};
     drawn = false;
+    depth_due = false;
 }
 
 bool
@@ -504,7 +508,7 @@ MeshDrawing::State::make_pass() {
     const std::array<VkAttachmentDescription, 3> targets = {
         target(PICTURE_FORMAT, VK_ATTACHMENT_STORE_OP_STORE, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL),
         target(TRIANGLE_FORMAT, VK_ATTACHMENT_STORE_OP_STORE, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL),
-        target(DEPTH_FORMAT, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)};
+        target(DEPTH_FORMAT, VK_ATTACHMENT_STORE_OP_STORE, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL)};
     const std::array<VkAttachmentReference, 2> colours = {
         VkAttachmentReference{.attachment = 0, .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL},
         VkAttachmentReference{.attachment = 1, .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL}};
@@ -525,9 +529,9 @@ MeshDrawing::State::make_pass() {
                            | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     VkSubpassDependency after = {};
     after.dstSubpass = VK_SUBPASS_EXTERNAL;
-    after.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    after.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
     after.dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
-    after.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    after.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     after.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT;
     const std::array<VkSubpassDependency, 2> order = {before, after};
     VkRenderPassCreateInfo info = {};
@@ -665,7 +669,7 @@ MeshDrawing::State::resize(uint32_t width, uint32_t height) {
                                          | VK_IMAGE_USAGE_TRANSFER_SRC_BIT
                                          | (device.ray_query ? VkImageUsageFlags{VK_IMAGE_USAGE_STORAGE_BIT} : 0U));
     triangles = target(TRIANGLE_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
-    depth = target(DEPTH_FORMAT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+    depth = target(DEPTH_FORMAT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     const std::array<VkImageView, 3> views = {picture.view, triangles.view, depth.view};
     VkFramebufferCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
@@ -860,7 +864,22 @@ MeshDrawing::record(VkCommandBuffer commands, const ViewCamera& camera) {
     if (state_->framebuffer != VK_NULL_HANDLE) {
         state_->record(commands, camera);
         state_->drawn = true;
+        state_->drawn_from = camera;
+        state_->depth_due = true;
     }
+}
+
+void
+MeshDrawing::copy_depth(VkCommandBuffer commands) {
+    State& s = *state_;
+    if (s.depth_due && s.depth_copy.record(commands, s.depth, s.drawn_from)) {
+        s.depth_due = false;
+    }
+}
+
+PictureDepth
+MeshDrawing::depth() {
+    return state_->depth_copy.latest();
 }
 
 VkImageView
@@ -950,7 +969,7 @@ size_t
 MeshDrawing::memory_bytes() const {
     const State& s = *state_;
     size_t bytes = s.vertices.bytes + s.indices.bytes + s.tints.bytes + s.white.bytes + s.picture.bytes
-                   + s.triangles.bytes + s.depth.bytes;
+                   + s.triangles.bytes + s.depth.bytes + s.depth_copy.memory_bytes();
     for (const GpuImage& image : s.images) {
         bytes += image.bytes;
     }
