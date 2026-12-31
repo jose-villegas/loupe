@@ -31,7 +31,7 @@ enum class Panel : uint8_t {
 enum class Home : uint8_t { Middle, Left, LeftBelow, Right, Bottom, BelowViewport, Floating };
 
 struct PanelWindow {
-    const char *icon, *name, *title;
+    const char *icon = nullptr, *name = nullptr, *title = nullptr;
 };
 
 template <size_t I, size_t N>
@@ -41,10 +41,10 @@ named(const WindowId<I, N>& window) {
 }
 
 struct PanelRow {
-    Panel panel;
+    Panel panel = Panel::Viewport;
     PanelWindow window;
-    const char* heading; // the Window menu's, over the panels of one topic
-    Home home;
+    const char* heading = nullptr; // the Window menu's, over the panels of one topic
+    Home home = Home::Floating;
     const char* needs = nullptr; // what gives it something to show; none for one that always has
     ImGuiKeyChord keys = 0;      // shows or hides it
     bool closes = true;          // has an x
@@ -207,6 +207,8 @@ class DockPanels {
 
     void start(const PanelRow& row);
     void close(Panel panel);
+    // Zeroes the nodes that went once their panels were dragged out: ImGui gives their IDs to others.
+    void forget_gone();
     // The dock node of `home`, cut again from what is left there when its panels were moved away.
     ImGuiID home_node(Home home);
 

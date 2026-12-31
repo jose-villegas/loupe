@@ -14,10 +14,25 @@ constexpr float BOTTOM_SHARE = 0.365F;
 // The Console's share of the viewport's height, when it opens under it.
 constexpr float CONSOLE_SHARE = 0.35F;
 
-// Cuts `share` of `node` off at `side`, split already or not; what is left goes to `rest`.
+// `node`, cut `share` wide off `from` at `side` when it is not there, split already or not; what is left goes to `rest`.
 ImGuiID
-cut(ImGuiID node, ImGuiDir side, float share, ImGuiID* rest = nullptr) {
-    return ImGui::DockBuilderSplitNode(node, side, share, nullptr, rest);
+cut(ImGuiID& node, ImGuiID from, ImGuiDir side, float share, ImGuiID* rest = nullptr) {
+    if (node == 0) {
+        node = ImGui::DockBuilderSplitNode(from, side, share, nullptr, rest);
+    }
+    return node;
+}
+
+// The Viewport's node, whatever was docked around it.
+ImGuiID
+middle(ImGuiID dock) {
+    const ImGuiDockNode* node = ImGui::DockBuilderGetCentralNode(dock);
+    return node != nullptr ? node->ID : 0;
+}
+
+ImGuiID
+first_there(ImGuiID node, ImGuiID other) {
+    return node != 0 ? node : other;
 }
 
 } // namespace
@@ -117,13 +132,7 @@ DockPanels::lay_out(ImGuiID dock, ImVec2 size) {
             home_node(home);
         }
     }
-    // A node goes once its panels are dragged out, and ImGui gives its ID to another.
-    for (ImGuiID* id : {&column_, &left_, &left_below_, &rest_, &upper_, &bottom_, &right_, &below_viewport_}) {
-        ImGuiDockNode* node = ImGui::DockBuilderGetNode(*id);
-        if (node == nullptr || ImGui::DockNodeGetRootNode(node)->ID != dock) {
-            *id = 0;
-        }
-    }
+    forget_gone();
     bool docked = false;
     for (const PanelRow& row : PANELS) {
         State& state = at(row.panel);
@@ -142,40 +151,28 @@ DockPanels::lay_out(ImGuiID dock, ImVec2 size) {
     }
 }
 
+void
+DockPanels::forget_gone() {
+    for (ImGuiID* id : {&column_, &left_, &left_below_, &rest_, &upper_, &bottom_, &right_, &below_viewport_}) {
+        ImGuiDockNode* node = ImGui::DockBuilderGetNode(*id);
+        if (node == nullptr || ImGui::DockNodeGetRootNode(node)->ID != dock_) {
+            *id = 0;
+        }
+    }
+}
+
 ImGuiID
 DockPanels::home_node(Home home) {
-    if ((home == Home::Left || home == Home::LeftBelow) && column_ == 0) {
-        column_ = cut(dock_, ImGuiDir_Left, OUTLINER_SHARE, &rest_);
-    }
+    const auto column = [this] { return cut(column_, dock_, ImGuiDir_Left, OUTLINER_SHARE, &rest_); };
+    const ImGuiID beside = first_there(rest_, dock_);
     switch (home) {
-        case Home::Floating: return 0;
-        case Home::Middle: return ImGui::DockBuilderGetCentralNode(dock_)->ID;
-        case Home::Left:
-            if (left_ == 0) {
-                left_ = cut(column_, ImGuiDir_Up, 1 - BOTTOM_SHARE, &left_below_);
-            }
-            return left_;
-        case Home::LeftBelow:
-            if (left_below_ == 0) {
-                left_below_ = cut(column_, ImGuiDir_Down, BOTTOM_SHARE, &left_);
-            }
-            return left_below_;
-        case Home::Bottom:
-            if (bottom_ == 0) {
-                bottom_ = cut(rest_ != 0 ? rest_ : dock_, ImGuiDir_Down, BOTTOM_SHARE, &upper_);
-            }
-            return bottom_;
-        case Home::Right:
-            if (right_ == 0) {
-                const ImGuiID beside = rest_ != 0 ? rest_ : dock_;
-                right_ = cut(upper_ != 0 ? upper_ : beside, ImGuiDir_Right, INSPECTOR_SHARE);
-            }
-            return right_;
-        case Home::BelowViewport:
-            if (below_viewport_ == 0) {
-                below_viewport_ = cut(ImGui::DockBuilderGetCentralNode(dock_)->ID, ImGuiDir_Down, CONSOLE_SHARE);
-            }
-            return below_viewport_;
+        case Home::Floating: break;
+        case Home::Middle: return middle(dock_);
+        case Home::Left: return cut(left_, column(), ImGuiDir_Up, 1 - BOTTOM_SHARE, &left_below_);
+        case Home::LeftBelow: return cut(left_below_, column(), ImGuiDir_Down, BOTTOM_SHARE, &left_);
+        case Home::Bottom: return cut(bottom_, beside, ImGuiDir_Down, BOTTOM_SHARE, &upper_);
+        case Home::Right: return cut(right_, first_there(upper_, beside), ImGuiDir_Right, INSPECTOR_SHARE);
+        case Home::BelowViewport: return cut(below_viewport_, middle(dock_), ImGuiDir_Down, CONSOLE_SHARE);
     }
     return 0;
 }
