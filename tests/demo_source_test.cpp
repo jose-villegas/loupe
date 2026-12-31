@@ -404,6 +404,66 @@ compare_waits(const fs::path& out, const fs::path& copy) {
     return ok;
 }
 
+// A .glb of one triangle.
+std::string
+triangle_glb() {
+    std::string json =
+        R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],)"
+        R"("meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],)"
+        R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],)"
+        R"("bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"byteLength":36,)"
+        R"("uri":"data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA"}]})";
+    json.resize((json.size() + 3) / 4 * 4, ' ');
+    const auto word = [](size_t value) {
+        std::string bytes;
+        for (int i = 0; i < 4; ++i, value >>= 8U) {
+            bytes += static_cast<char>(value & 0xFFU);
+        }
+        return bytes;
+    };
+    return "glTF" + word(2) + word(json.size() + 20) + word(json.size()) + "JSON" + json;
+}
+
+// A scene that draws a .blend: the sources Loupe reads are fetched and read
+// without it, and with it once its .glb is there.
+bool
+blend_left_out(const fs::path& out) {
+    const fs::path attic = demo_copy(out / "mixed", MESH) / ATTIC;
+    const project::DemoSource source = source_of(out / "mixed");
+    const std::string blend = "[[objects]]\nname = \"pet\"\n[objects.skinned_renderer]\nmesh = \"pet.import.toml\"\n";
+    put(attic / "pet.import.toml", "[source]\npath = \"source/pet.blend\"\n");
+    put(attic / "source/pet.blend", "BLENDER");
+    put(attic / "mixed.scene.toml", blend + read_file(attic / "attic.scene.toml"));
+    put(attic / "pet.scene.toml", blend);
+    ServedSources github;
+    github.serve(served(out / "mixed-served", source, MESH), 1);
+    project::DemoSources demos(github.fetch());
+    const auto read = [&](const char* scene) {
+        return loupe::window::read_reference(
+            {.scene = attic / scene, .other = {}, .config = {}, .unpack = true, .demos = &demos}, {});
+    };
+    bool ok = check(loupe::window::missing_sources(attic / "pet.scene.toml").empty(), "a .blend alone fetches nothing");
+    const auto refused = read("pet.scene.toml");
+    ok &= check(!refused.picture && refused.why.find("Blender") != std::string::npos && github.asked() == 0,
+                "and is refused, saying so: " + refused.why);
+    const auto missing = loupe::window::missing_sources(attic / "mixed.scene.toml");
+    ok &= check(missing.size() == 1 && missing.front().name == source.name, "beside one, the other source is fetched");
+    const auto mixed = read("mixed.scene.toml");
+    ok &= check(mixed.picture && mixed.parts.size() == 1 && mixed.parts.front().object == "attic",
+                "and read alone: " + mixed.why);
+    ok &= check(mixed.left_out == std::vector{attic / "source/pet.blend"}, "the .blend named as left out");
+    put(attic / "source/pet.glb", triangle_glb());
+    const auto both = read("mixed.scene.toml");
+    ok &= check(both.picture && both.parts.size() == 2 && both.left_out.empty(),
+                "with a .glb of its name it is drawn from that: " + both.why);
+    put(attic / "source/pet.glb", "none");
+    const auto broken = read("mixed.scene.toml");
+    ok &= check(!broken.picture && broken.why.starts_with("pet.glb: "),
+                "a .glb that does not read is refused: " + broken.why);
+    forget(source);
+    return ok;
+}
+
 // The archives a copy of the demos this build carries asks for, as tools/ci/demo_sources.py names them.
 int
 print_names() {
@@ -452,6 +512,7 @@ run(int argc, char** argv) {
     ok &= full_disk(*out);
     ok &= cancelled_and_shared(*out, source);
     ok &= compare_waits(*out, copy);
+    ok &= blend_left_out(*out);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
