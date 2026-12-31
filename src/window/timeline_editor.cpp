@@ -629,14 +629,19 @@ shown_source(const Editor& editor) {
     return found == directors.end() ? nullptr : &*found;
 }
 
-// The frame `seconds` along a timeline `duration_s` long: on the lap now shown, or on the first.
+// The scene's play of a timeline `duration_s` long: on the lap now shown, or on the first.
+Play
+scene_play(const Frames& frames, float duration_s, bool this_lap) {
+    return {.shown_ms = this_lap ? frames.time_ms(frames.index() - 1) : 0,
+            .dt_ms = frames.dt_ms(),
+            .duration_s = duration_s,
+            .frames = frames.count()};
+}
+
+// The frame `seconds` along `play`, of those that can be shown.
 int
-scene_frame(const Frames& frames, float seconds, float duration_s, bool this_lap) {
+scene_frame(const Frames& frames, float seconds, const Play& play) {
     const int first = frames.first_seekable();
-    const Play play{.shown_ms = this_lap ? frames.time_ms(frames.index() - 1) : 0,
-                    .dt_ms = frames.dt_ms(),
-                    .duration_s = duration_s,
-                    .frames = frames.count()};
     return std::clamp(frame_at(seconds, play), first, std::max(first, frames.count() - 1));
 }
 
@@ -650,7 +655,7 @@ seek_to(Editor& editor, Frames& frames, Timeline& playback, float seconds, float
     const editor::DirectorSource* source = shown_source(editor);
     const bool plays = source != nullptr && source->plays;
     if (std::ranges::any_of(editor.work.docs.scene.directors, &editor::DirectorSource::plays)) {
-        playback.seek(scene_frame(frames, seconds, duration_s, plays && source->loops));
+        playback.seek(scene_frame(frames, seconds, scene_play(frames, duration_s, plays && source->loops)));
     }
     if (plays) {
         return;
@@ -942,7 +947,7 @@ frame_controls(const Frames& frames, Timeline& playback, bool path, const TimeAx
         int target = shown + ask.step;
         if (ask.time && frames.dt_ms() > 0) {
             const auto dt = static_cast<float>(frames.dt_ms());
-            target = path ? scene_frame(frames, *ask.time, axis.hi_s, true)
+            target = path ? scene_frame(frames, *ask.time, scene_play(frames, axis.hi_s, true))
                           : static_cast<int>(std::lround(*ask.time * MS_PER_S / dt)) - 1;
         }
         playback.seek(std::clamp(target, first, last));
