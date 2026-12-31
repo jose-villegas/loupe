@@ -729,6 +729,11 @@ draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::op
         transport(edit.drawn.axis, playing, edit.time_s, duration_s, edit.time_s <= 0, edit.time_s >= duration_s);
     if (ask.toggle && plays) {
         playback.toggle(frames);
+        // Seeking to its end shows the frame before it.
+        const bool ended = !source->loops && clock && clock->t_ms + frames.dt_ms() >= clock->duration_ms;
+        if (playback.playing && ended) {
+            playback.seek_to = frames.first_seekable();
+        }
     } else if (ask.toggle) {
         playback.seek_to.reset();
         if (playing && clock) {
