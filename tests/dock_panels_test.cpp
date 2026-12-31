@@ -333,6 +333,7 @@ menu() {
     Screen screen;
     for (const PanelRow& row : PANELS) {
         screen.panels.set_has(row.panel, row.needs == nullptr);
+        screen.panels.set_open(row.panel, false);
     }
     const std::map<Panel, ImVec2> rows = open_menu(screen);
     size_t after = 0;
@@ -364,14 +365,17 @@ menu() {
                   std::string(row.window.name) + " says nothing once it has it");
         }
     }
-    // A shown one comes to the front, and stays open.
+    // A shown one comes to the front and stays open, though it has nothing to show.
+    screen.bring(Panel::Timeline);
     screen.bring(Panel::Curves);
+    screen.panels.set_has(Panel::Timeline, false);
     check(!window_of(Panel::Timeline)->DockTabIsVisible, "Curves is in front of Timeline");
     const std::map<Panel, ImVec2> now = open_menu(screen);
     if (check(now.contains(Panel::Timeline), "Timeline is in the menu")) {
         ImGuiIO& io = ImGui::GetIO();
         io.AddMousePosEvent(now.at(Panel::Timeline).x, now.at(Panel::Timeline).y);
         screen.frames();
+        check(screen.said.find(row_of(Panel::Timeline).needs) == std::string::npos, "shown, Timeline is not grey");
         io.AddMouseButtonEvent(0, true);
         screen.frame();
         io.AddMouseButtonEvent(0, false);

@@ -7,8 +7,9 @@ command closes a scene, Loupe [asks about unsaved changes](windows/Saving.md).
 
 The Window menu lists every panel by topic. A panel on screen is ticked:
 picking it brings it to the front. A closed one opens where the default layout
-has it. A grey one has nothing to show now, and its tooltip says what it needs.
-Every panel but the Viewport closes with the x on its tab.
+has it. A grey one is closed and has nothing to show now, and its tooltip says
+what it needs. Every panel but the Viewport closes with the x on its tab.
+The menu only shows a panel; Ctrl+Shift+C and Ctrl+Shift+P show and hide theirs.
 
 | Item | Keys | Shown or enabled | Does |
 |---|---|---|---|
@@ -26,10 +27,10 @@ Every panel but the Viewport closes with the x on its tab.
 | Window > Inspector | | with a project | shows the [Inspector](windows/Inspector.md) |
 | Window > Project | | with a project | shows the [Project](windows/Project.md) panel |
 | Window > Timeline | | with a scene or a pack | shows the [Timeline](windows/Timeline.md) |
-| Window > Curves | | with a scene that has a timeline of tracks | shows [Curves](windows/Curves.md) |
+| Window > Curves | | with a scene that has a timeline of tracks, or while on screen | shows [Curves](windows/Curves.md) |
 | Window > Frame debugger | | with a scene, a pack, a recording or a board | shows the [Frame debugger](windows/Frame-Debugger.md) |
-| Window > Console | Ctrl+Shift+C | always | shows the [Console](windows/Console.md); the keys also hide it |
-| Window > Packages | Ctrl+Shift+P | always | shows [Packages](windows/Packages.md); the keys also hide it |
+| Window > Console | Ctrl+Shift+C | always | shows the [Console](windows/Console.md) |
+| Window > Packages | Ctrl+Shift+P | always | shows [Packages](windows/Packages.md) |
 | Window > Reset layout | | with a project or a board | puts every panel back where the default layout has it, and closes the others |
 | About | | always | opens [About](windows/About.md) |
 | About (update ready) | | in place of About while an update is ready | opens About, where Restart to update puts it in |

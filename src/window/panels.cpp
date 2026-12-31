@@ -139,8 +139,8 @@ seconds_since(std::chrono::steady_clock::time_point since) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - since).count();
 }
 
-// The Window menu: PANELS under their headings, each ticked while shown and
-// grey, saying what it needs, with nothing to show.
+// The Window menu: PANELS under their headings, each ticked while shown. One
+// closed with nothing to show is grey and says what it needs.
 void
 draw_window_menu(WindowMenu& windows) {
     if (!ImGui::BeginMenu("Window")) {
@@ -153,11 +153,13 @@ draw_window_menu(WindowMenu& windows) {
             heading = row.heading;
             ImGui::SeparatorText(row.heading);
         }
+        const bool shown = panels.shown(row.panel);
+        const bool enabled = shown || panels.has(row.panel);
         const char* keys = row.keys == 0 ? nullptr : ImGui::GetKeyChordName(row.keys);
-        if (ImGui::MenuItemEx(row.window.name, row.window.icon, keys, panels.shown(row.panel), panels.has(row.panel))) {
+        if (ImGui::MenuItemEx(row.window.name, row.window.icon, keys, shown, enabled)) {
             panels.bring(row.panel);
         }
-        if (!panels.has(row.panel)) {
+        if (!enabled) {
             ImGui::SetItemTooltip("%s", row.needs);
         }
     }
