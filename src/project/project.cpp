@@ -127,6 +127,19 @@ import_source(const fs::path& import) {
     return {resolved(import.parent_path(), from_utf8(*path))};
 }
 
+// The file Loupe draws for `source`: beside a .blend, which it cannot read, the .glb of the same name.
+fs::path
+drawn_file(fs::path source) {
+    if (!source::reads(source)) {
+        fs::path exported = fs::path(source).replace_extension(".glb");
+        std::error_code error;
+        if (fs::is_regular_file(exported, error)) {
+            return exported;
+        }
+    }
+    return source;
+}
+
 // A scene object whose renderer names an import.
 struct Rendered {
     std::string object;
@@ -529,7 +542,7 @@ drawn_meshes(const fs::path& scene) {
     std::vector<DrawnMesh> drawn;
     for (const Rendered& each : scene_renderers(scene)) {
         for (fs::path& source : import_source(each.import)) {
-            drawn.push_back({.object = each.object, .source = std::move(source)});
+            drawn.push_back({.object = each.object, .source = drawn_file(std::move(source))});
         }
     }
     return drawn;

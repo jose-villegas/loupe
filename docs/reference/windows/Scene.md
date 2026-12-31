@@ -30,3 +30,7 @@ Scene draws the original meshes and textures on the GPU at their current
 placements. Animated meshes appear in their source pose. Use Viewport to
 judge the engine's frame. Packs, recordings and live boards lack the source
 references needed to open Scene.
+
+Loupe cannot read a `.blend`, and draws the `.glb` of the same name beside it.
+Without one, a line above the picture names the `.blend`, and framing its
+object shows the area around its origin.
