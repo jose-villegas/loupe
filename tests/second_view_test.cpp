@@ -1,12 +1,17 @@
 // SecondView's picture is the main view's own through the same camera at the
 // same time: played, sought far ahead and back, with an object placed, a camera
-// flown and landed, a director held and textures switched. The main view's
-// frames are a straight run's meanwhile. A thread that opened no scene is
-// refused, a renderer that cannot be copied leaves no picture, and closing does
-// not wait for asks still queued.
+// flown and landed, a director held, its tracks edited (from the scene file,
+// when one is given) and textures switched. The main view's frames are a
+// straight run's meanwhile. A thread that opened no scene is refused, a
+// renderer whose file changed is not copied, a camera the scene lacks leaves no
+// picture, a crash's copies are removed, and closing does not wait for asks still queued.
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -14,8 +19,12 @@
 #include <vector>
 
 #include "checks.hpp"
+#include "editor/scene_tool.hpp"
+#include "engine/renderer.hpp"
 #include "engine/second_view.hpp"
 #include "frames_fixture.hpp"
+#include "paths.hpp"
+#include "scratch.hpp"
 
 namespace {
 
@@ -23,7 +32,7 @@ constexpr const char TEST[] = "second_view_test";
 constexpr loupe::test::Checks check{TEST};
 constexpr std::chrono::seconds DEADLINE{60};
 constexpr int PLAYED = 12, FAR = 90, NEAR = 7;
-constexpr int QUEUED = 50;
+constexpr int QUEUED = 50, SHRINK = 3;
 constexpr float LIFT = 0.3F;
 
 std::optional<loupe::SecondView::Picture>
@@ -75,14 +84,95 @@ refuses_other_thread(const loupe::Frames& frames) {
     return refused;
 }
 
+// Asked for smaller, the picture's first pixel is the mean of the square it stands for.
+bool
+shrinks(loupe::Frames& frames, loupe::SecondView& view, const std::string& camera) {
+    view.ask(*frames.moment(), camera);
+    const auto whole = picture(view);
+    view.ask(*frames.moment(), camera, SHRINK);
+    const auto small = picture(view);
+    if (!check(whole && small, "both sizes came")) {
+        return false;
+    }
+    int sum = 0;
+    for (size_t y = 0; y < SHRINK; y++) {
+        for (size_t x = 0; x < SHRINK; x++) {
+            sum += whole->bgr[(y * whole->stride) + (x * 3)];
+        }
+    }
+    return check(small->width == whole->width / SHRINK && small->height == whole->height / SHRINK
+                     && small->bgr[0] == sum / (SHRINK * SHRINK),
+                 "the smaller picture is the whole one's mean");
+}
+
+// Every numeric track of the scene file's directors moved off its keys.
+bool
+same_with_tracks(loupe::Frames& frames, loupe::SecondView& view, const std::string& camera, const char* scene) {
+    const loupe::Scratch logs("second_view_test-");
+    loupe::editor::SceneRead read =
+        loupe::editor::read_all({.toml = scene, .tools = loupe::tool_checkout(), .folder = logs.path()});
+    bool ok = check(!read.timelines.empty(), "the scene file has tracks: " + read.why + read.unread);
+    for (auto& [director, timeline] : read.timelines) {
+        for (loupe::editor::Track& track : timeline.tracks) {
+            for (loupe::editor::TrackKey& key : track.keys) {
+                key.v[1] += LIFT;
+            }
+        }
+        std::string why;
+        auto trck = loupe::editor::timeline_trck(timeline, logs.path(), &why);
+        const std::vector<uint8_t> before = loupe::test::pixels(frames);
+        ok &= check(trck && frames.set_tracks(director, std::move(*trck), &why), "the edited tracks play: " + why);
+        ok &= check(loupe::test::pixels(frames) != before, "and change the picture");
+        ok &= same_as_main(frames, view, camera, "tracks edited");
+        ok &= frames.step(frames.dt_ms()) && same_as_main(frames, view, camera, "edited tracks played");
+        ok &= frames.seek(NEAR) && same_as_main(frames, view, camera, "edited tracks sought back");
+    }
+    return ok;
+}
+
+// A renderer's copy goes with it, one whose file changed is refused, and a crash's folder is removed.
+bool
+copies_renderer() {
+    namespace fs = std::filesystem;
+    const loupe::Scratch folder("second_view_test-");
+    std::string why;
+    const loupe::RendererPtr copy = loupe::second_copy({}, &why);
+    if (!check(copy != nullptr, "the bundled renderer is copied: " + why)) {
+        return false;
+    }
+    fs::path own;
+    for (const fs::directory_entry& entry : fs::directory_iterator(fs::temp_directory_path())) {
+        const fs::path file = entry.path() / loupe::RENDER_FILE;
+        if (entry.path().filename().string().starts_with("loupe-renderer-") && loupe::renderer_loaded(file)) {
+            own = file;
+        }
+    }
+    const fs::path file = folder.path() / loupe::RENDER_FILE;
+    if (!check(!own.empty() && fs::copy_file(own, file), "the copy lies in the temporary folder")) {
+        return false;
+    }
+    const loupe::RendererPtr changing = loupe::load_renderer(file, loupe::renderer_version(copy), &why);
+    // Windows keeps a loaded file from being written, not from being replaced.
+    fs::rename(file, folder.path() / "loaded");
+    fs::copy_file(own, file);
+    fs::last_write_time(file, fs::last_write_time(file) + std::chrono::hours(1));
+    bool ok = check(changing && !loupe::second_copy(changing, &why) && why.find("changed") != std::string::npos,
+                    "a renderer whose file changed is not copied");
+    const fs::path left = fs::temp_directory_path() / "loupe-renderer-left-by-a-crash";
+    fs::create_directories(left);
+    std::ofstream(left / loupe::RENDER_FILE) << "not loaded";
+    loupe::remove_left_copies();
+    return check(!fs::exists(left), "a crash's copy is removed") && ok;
+}
+
 } // namespace
 
 int
 main(int argc, char** argv) {
-    // SCENE.apak out.bmp OBJECT CAMERA
+    // SCENE.apak out.bmp OBJECT CAMERA [SCENE.toml]
     const std::span args(argv, static_cast<size_t>(argc));
-    if (args.size() != 5) {
-        std::fprintf(stderr, "usage: %s SCENE.apak out.bmp OBJECT CAMERA\n", TEST);
+    if (args.size() != 5 && args.size() != 6) {
+        std::fprintf(stderr, "usage: %s SCENE.apak out.bmp OBJECT CAMERA [SCENE.toml]\n", TEST);
         return 1;
     }
     loupe::Options options;
@@ -134,15 +224,21 @@ main(int argc, char** argv) {
             ok &= frames->land(camera) && same_as_main(*frames, view, camera, "a camera landed");
         }
         const auto now = frames->moment();
-        for (const auto& [director, t_ms] : now->directors) {
+        auto directors = now->directors;
+        directors.insert(now->stopped.begin(), now->stopped.end());
+        for (const auto& [director, t_ms] : directors) {
             ok &= frames->seek_director(director, t_ms + FAR) && same_as_main(*frames, view, camera, "a director held");
             ok &= frames->play_director(director) && frames->step(frames->dt_ms())
                   && same_as_main(*frames, view, camera, "a director playing on");
+        }
+        if (args.size() == 6) {
+            ok &= same_with_tracks(*frames, view, camera, args[5]);
         }
         if (frames->textures()) {
             ok &= frames->set_textures(true, &why) && same_as_main(*frames, view, camera, "textures on");
             ok &= frames->set_textures(false, &why) && same_as_main(*frames, view, camera, "textures off");
         }
+        ok &= shrinks(*frames, view, camera);
         for (int i = 0; i < QUEUED; i++) {
             auto moment = *frames->moment();
             moment.t_ms += static_cast<uint32_t>(i) * 1000U;
@@ -160,5 +256,6 @@ main(int argc, char** argv) {
         ok &= check(!picture(none).has_value() && none.failed(), "a camera the scene lacks gives no picture");
     }
     ok &= frames->close();
+    ok &= copies_renderer();
     return ok ? 0 : 1;
 }

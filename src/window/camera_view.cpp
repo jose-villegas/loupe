@@ -43,42 +43,48 @@ step_camera_view(CameraView& view, const Frames& frames, const Options& options)
         }
         view.view = std::make_unique<SecondView>(options, frames.built());
     }
-    if (view.main_seen != frames.drawn() || std::get<std::string>(view.asked) != view.camera) {
+    if (view.main_seen != frames.drawn() || std::get<std::string>(view.asked) != view.camera
+        || std::get<int>(view.asked) != view.shrink) {
         view.main_seen = frames.drawn();
         if (auto now = frames.moment()) {
-            const CameraView::Told told{now->edited, now->t_ms, view.camera};
+            const CameraView::Told told{now->edited, now->t_ms, view.camera, view.shrink};
             if (told != view.asked) {
                 if (view.asked == view.drawn) {
                     view.current_at = std::chrono::steady_clock::now();
                 }
                 view.asked = told;
-                view.view->ask(std::move(*now), view.camera);
+                view.view->ask(std::move(*now), view.camera, view.shrink);
             }
         }
     }
     if (const auto picture = view.view->take()) {
         const Frame frame = picture->frame();
-        if (view.texture == nullptr) {
+        if (view.texture == nullptr || view.texture->width() != frame.width || view.texture->height() != frame.height) {
             view.texture = std::make_unique<FrameTexture>(view.gpu, frame);
+        } else {
+            view.texture->upload(frame);
         }
-        view.texture->upload(frame);
-        view.drawn = {picture->edited, picture->t_ms, picture->camera};
+        view.drawn = {picture->edited, picture->t_ms, picture->camera, picture->shrink};
         view.draw_ms = picture->draw_ms;
         view.current_at = std::chrono::steady_clock::now();
     }
 }
 
 bool
-draw_camera_view(CameraView& view, const ImRect& panel) {
+draw_camera_view(CameraView& view, const Frame& frame, const ImRect& panel) {
     view.shown = false;
-    if (view.camera.empty() || view.texture == nullptr || std::get<std::string>(view.drawn) != view.camera) {
+    if (view.camera.empty() || frame.width <= 0 || frame.height <= 0) {
         return false;
     }
     const float dpi = ImGui::GetStyle().FontScaleDpi;
-    const float shape = static_cast<float>(view.texture->width()) / static_cast<float>(view.texture->height());
+    const float shape = static_cast<float>(frame.width) / static_cast<float>(frame.height);
     const float most = MOST_SHARE * std::min(panel.GetHeight(), panel.GetWidth() / shape);
     const float height = std::floor(std::min(std::max(panel.GetHeight() * HEIGHT_SHARE, KEPT_PX * dpi), most));
     if (height < LEAST_PX * dpi) {
+        return false;
+    }
+    view.shrink = std::max(1, static_cast<int>(static_cast<float>(frame.height) / height));
+    if (view.texture == nullptr || std::get<std::string>(view.drawn) != view.camera) {
         return false;
     }
     view.shown = true;

@@ -3,6 +3,7 @@
 // view shows. The main view never waits for it, so its picture may come late.
 #pragma once
 
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -29,6 +30,7 @@ class SecondView {
         std::string camera;
         uint32_t t_ms = 0;
         uint64_t edited = 0;
+        int shrink = 1;
         double draw_ms = 0; // from the ask taken to the picture drawn
 
         Frame
@@ -46,8 +48,9 @@ class SecondView {
     SecondView(SecondView&&) = delete;
     SecondView& operator=(SecondView&&) = delete;
 
-    // Asks for `moment` through `camera`, in place of an ask not taken yet.
-    void ask(Frames::Moment moment, std::string camera);
+    // Asks for `moment` through `camera`, in place of an ask not taken yet; each
+    // pixel of the picture is the mean of a square `shrink` pixels wide.
+    void ask(Frames::Moment moment, std::string camera, int shrink = 1);
     // The newest picture, once.
     std::optional<Picture> take();
     // The copy did not open, or a draw failed: there will be no more pictures. Said once in the log.
@@ -57,10 +60,12 @@ class SecondView {
     struct Ask {
         Frames::Moment moment;
         std::string camera;
+        int shrink = 1;
     };
 
     void run(const std::stop_token& stop);
-    std::optional<Ask> next(const std::stop_token& stop);
+    // The newest ask, once `rest` has passed; none when stopped.
+    std::optional<Ask> next(const std::stop_token& stop, std::chrono::steady_clock::duration rest);
     void fail(const std::string& why);
 
     Options options_;

@@ -110,6 +110,8 @@ struct Frames::State {
     bool restore(render_host_checkpoint_t* checkpoint) const;
     // Before a frame: every placed object where it was placed, every held director paused where it was held.
     void hold() const;
+    // The moment's stopped directors (show()): held too, but before the placed objects, which a stopped one leaves alone.
+    std::map<std::string, uint32_t> stopped;
     // The first frame drawn with a camera flown.
     int flown_from = INT_MAX;
     // The frame being drawn is the held one shown again: the next is drawn from the state before it, not from this one.
@@ -312,19 +314,23 @@ Frames::State::retrack() const {
 
 void
 Frames::State::hold() const {
+    const auto stand = [](const std::map<std::string, uint32_t>& directors) {
+        for (const auto& [name, t_ms] : directors) {
+            const entity_t director = entity_named(name);
+            if (!handle_is_none(director)) {
+                engine().director_pause(director);
+                engine().director_seek(director, t_ms);
+            }
+        }
+    };
+    stand(stopped);
     for (const auto& [name, local] : edits().placed) {
         const entity_t entity = entity_named(name);
         if (!handle_is_none(entity) && !edits().flown.contains(name)) { // a flight says where its camera is
             engine().transform_set_local(entity, local);
         }
     }
-    for (const auto& [name, t_ms] : edits().held) {
-        const entity_t director = entity_named(name);
-        if (!handle_is_none(director)) {
-            engine().director_pause(director);
-            engine().director_seek(director, t_ms);
-        }
-    }
+    stand(edits().held);
 }
 
 bool
@@ -997,11 +1003,13 @@ Frames::moment() const {
     if (s.stream || s.index <= 0) {
         return std::nullopt;
     }
-    Moment now{.t_ms = time_ms(s.index - 1), .edited = s.edited, .edits = s.edits(), .directors = {}};
+    Moment now{.t_ms = time_ms(s.index - 1), .edited = s.edited, .edits = s.edits(), .directors = {}, .stopped = {}};
     const entity_t root = scene_root();
     for (entity_t e = engine().entity_next(root, {}); !handle_is_none(e); e = engine().entity_next(root, e)) {
         if (engine().director_duration_ms(e) > 0 && engine().entity_name(e) != nullptr) {
-            now.directors[engine().entity_name(e)] = engine().director_time_ms(e);
+            const std::string name = engine().entity_name(e);
+            const bool writes = engine().director_playing(e) || s.edits().held.contains(name);
+            (writes ? now.directors : now.stopped)[name] = engine().director_time_ms(e);
         }
     }
     return now;
@@ -1052,6 +1060,7 @@ Frames::jump_near(const Moment& moment) {
     s.index = FIRST_SEEKABLE;
     s.times.resize(FIRST_SEEKABLE);
     s.edit().held = moment.directors;
+    s.stopped = moment.stopped;
     return moment.t_ms <= SETTLE_STEPS * SETTLE_MS || advance(moment.t_ms - (SETTLE_STEPS * SETTLE_MS));
 }
 
@@ -1070,6 +1079,7 @@ Frames::show(const Moment& moment, const std::string& camera) {
         return false;
     }
     s.edit().held = moment.directors;
+    s.stopped = moment.stopped;
     const int steps = plays_on ? 1 : SETTLE_STEPS;
     for (int left = steps; left > 0; left--) {
         const uint32_t to_go = moment.t_ms - time_ms(s.index - 1);

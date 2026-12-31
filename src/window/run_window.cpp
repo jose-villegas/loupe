@@ -1009,7 +1009,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;
     }
     shown.corner.camera = editing && !shown.compare ? window::corner_camera(*shown.editor, *shown.frames) : "";
-    if (window::draw_camera_view(shown.corner, {{at.x, rect.min.y}, seen.Max})) {
+    if (window::draw_camera_view(shown.corner, shown.frames->frame(), {{at.x, rect.min.y}, seen.Max})) {
         asked.follow = shown.corner.camera;
     }
     return shown.observer.on && shown.observer.flight.changed;

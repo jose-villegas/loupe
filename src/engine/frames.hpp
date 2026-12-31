@@ -179,7 +179,8 @@ class Frames {
         uint32_t t_ms = 0;
         uint64_t edited = 0; // counts the changes to `edits`
         Edits edits;
-        std::map<std::string, uint32_t> directors; // where each one stands, held or not
+        std::map<std::string, uint32_t> directors; // the time each held or playing director stands at
+        std::map<std::string, uint32_t> stopped;   // and each other one, whose objects stay where they are placed
     };
 
     // None for a stream, or before a frame is drawn.
