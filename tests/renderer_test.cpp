@@ -92,7 +92,7 @@ check_table() {
         std::fprintf(stderr, "%s\n", why.c_str());
         return 1;
     }
-    render_library_t table = loupe::engine();
+    render_library_t table = loupe::any_engine();
     const auto refused = [&table](const char* reason) {
         const auto error = loupe::incompatibility(table);
         return error.find("not compatible with this Loupe version") != std::string::npos
@@ -119,7 +119,7 @@ check_table() {
     if (!refused("signature")) {
         return 1;
     }
-    table = loupe::engine();
+    table = loupe::any_engine();
     std::vector<size_t> layout(std::begin(render_layout), std::end(render_layout));
     table.layout = layout.data();
     ++layout.front();

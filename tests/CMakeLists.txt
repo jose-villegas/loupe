@@ -346,6 +346,13 @@ add_test(NAME icons COMMAND icons_test "${PROJECT_SOURCE_DIR}/third_party/IconFo
 add_executable(path_editor_test path_editor_test.cpp)
 target_link_libraries(path_editor_test PRIVATE loupe_core loupe_window)
 add_test(NAME path_editor COMMAND path_editor_test)
+add_executable(second_view_test second_view_test.cpp)
+target_link_libraries(second_view_test PRIVATE loupe_core)
+add_test(NAME second_view COMMAND second_view_test "${sponza}" "${CMAKE_CURRENT_BINARY_DIR}/second_view.bmp" lion tour)
+add_test(NAME second_view_director COMMAND second_view_test "${packs}/flight.apak"
+                                                              "${CMAKE_CURRENT_BINARY_DIR}/second_view_director.bmp" prop_0 camera)
+on_packs(second_view)
+on_packs(second_view_director)
 add_executable(place_test place_test.cpp)
 target_link_libraries(place_test PRIVATE loupe_core)
 add_test(NAME place COMMAND place_test "${sponza}" "${CMAKE_CURRENT_BINARY_DIR}/place.bmp" ${sponza_camera})

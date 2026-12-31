@@ -78,6 +78,7 @@ add_library(loupe_core OBJECT
     src/engine/engine_frame.cpp
     src/engine/frames.cpp
     src/engine/renderer.cpp
+    src/engine/second_view.cpp
     src/engine/path_curve.cpp
     src/git_address.cpp
     src/library.cpp

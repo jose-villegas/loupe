@@ -12,6 +12,7 @@
 #include "engine/autana.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
+#include "scratch.hpp"
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -29,15 +30,21 @@ struct Renderer {
     Renderer& operator=(const Renderer&) = delete;
     Renderer& operator=(Renderer&&) = delete;
     ~Renderer();
+    std::unique_ptr<Scratch> folder; // a second copy's; first, so it goes after the module
     std::shared_ptr<void> module;
     const render_library_t* table = nullptr;
     std::string version;
+    std::filesystem::path file;
+    // The file's as it loaded: a second copy must be of the same bytes.
+    uintmax_t bytes = 0;
+    std::filesystem::file_time_type written;
 };
 
 namespace {
 
 constexpr unsigned FIRST_INTERFACE = 5;
 constexpr unsigned LAST_INTERFACE = 5;
+constexpr char COPY_PREFIX[] = "loupe-renderer-";
 constexpr char INCOMPATIBLE[] = "autana is not compatible with this Loupe version";
 thread_local RendererPtr active;
 std::mutex images_lock;
@@ -102,6 +109,10 @@ RendererPtr
 load_renderer(const std::filesystem::path& file, std::string version, std::string* why) {
     auto result = std::make_shared<Renderer>();
     result->version = std::move(version);
+    result->file = file;
+    std::error_code error;
+    result->bytes = std::filesystem::file_size(file, error);
+    result->written = std::filesystem::last_write_time(file, error);
     constexpr char ENTRY[] = "autana_render_library";
 #if defined(_WIN32)
     HMODULE handle =
@@ -132,6 +143,44 @@ load_renderer(const std::filesystem::path& file, std::string version, std::strin
     ++images[table];
     result->table = table;
     return result;
+}
+
+RendererPtr
+second_copy(const RendererPtr& renderer, std::string* why) {
+    namespace fs = std::filesystem;
+    const RendererPtr first = renderer ? renderer : bundled_renderer(why);
+    if (!first) {
+        return {};
+    }
+    auto folder = std::make_unique<Scratch>(COPY_PREFIX);
+    std::error_code error = folder->error();
+    const fs::path file = folder->path() / RENDER_FILE;
+    if (folder->path().empty() || !fs::copy_file(first->file, file, error)) {
+        *why = std::format("cannot copy {}: {}", utf8(first->file), error.message());
+        return {};
+    }
+    if (fs::file_size(first->file, error) != first->bytes
+        || fs::last_write_time(first->file, error) != first->written) {
+        *why = std::format("{} changed since it was loaded", utf8(first->file));
+        return {};
+    }
+    const RendererPtr copy = load_renderer(file, first->version, why);
+    if (copy) {
+        std::const_pointer_cast<Renderer>(copy)->folder = std::move(folder);
+    }
+    return copy;
+}
+
+void
+remove_left_copies() {
+    namespace fs = std::filesystem;
+    std::error_code error;
+    for (const fs::directory_entry& entry : fs::directory_iterator(fs::temp_directory_path(error), error)) {
+        if (entry.path().filename().string().starts_with(COPY_PREFIX)) {
+            std::error_code in_use; // Windows keeps a loaded file; elsewhere its run goes on without the name
+            fs::remove_all(entry.path(), in_use);
+        }
+    }
 }
 
 RendererPtr
@@ -203,10 +252,17 @@ end_run() {
 
 const render_library_t&
 engine() {
+    if (!active) {
+        throw std::logic_error("no scene is open on this thread");
+    }
+    return *active->table;
+}
+
+const render_library_t&
+any_engine() {
     if (active) {
         return *active->table;
     }
-    // Track sampling also runs outside a scene.
     std::string why;
     const auto bundled = bundled_renderer(&why);
     if (!bundled) {

@@ -11,6 +11,9 @@ extern "C" {
 #include <string>
 
 namespace loupe {
+// The renderer of this thread's run; throws on a thread without one.
 const render_library_t& engine();
+// This thread's renderer, else the bundled one: for what needs no run, such as sampling a track.
+const render_library_t& any_engine();
 std::string incompatibility(const render_library_t& table);
 } // namespace loupe

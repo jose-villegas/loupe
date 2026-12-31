@@ -11,6 +11,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -58,20 +59,34 @@ struct Frames::State {
         drawn++;
     }
 
-    // Objects the editor placed, by name: set on the scene before every frame is drawn.
-    std::map<std::string, transformf_t> placed;
+    // The state after the first frame, which show() starts from; what it last showed, and through which camera.
+    render_host_checkpoint_t* start = nullptr;
+    std::optional<uint64_t> showed;
+    std::string showed_through;
+
+    // What the editor set, counted at each change.
+    const Edits&
+    edits() const {
+        return edits_;
+    }
+
+    Edits&
+    edit() {
+        edited++;
+        return edits_;
+    }
+
+    uint64_t edited = 0;
     // A stream (open_stream): every frame is drawn from its keyframe, so held
     // and the checkpoints stay empty, and an observer is redrawn as a seek.
     bool stream = false, live = false, observing = false;
     std::optional<transformf_t> view_pose;
-    // Directors held paused, by name, at their time: sought before every frame is drawn.
-    std::map<std::string, uint32_t> held_at;
 
     // Tracks an editor set on a director (set_tracks): the entry and the
     // storage the director points into, which director_set_tracks wants
     // aligned for anim_tracks_t (max_align_t is).
     struct Retrack {
-        std::vector<uint8_t> trck;
+        std::shared_ptr<const std::vector<uint8_t>> trck;
         std::vector<std::max_align_t> storage;
     };
 
@@ -85,8 +100,9 @@ struct Frames::State {
     void free(render_host_checkpoint_t* checkpoint);
     // Every director's set tracks on it again: a restore brings back the tracks the checkpoint was saved under.
     bool retrack() const;
+    // Sets `trck` on `director`; the entry is not in edits() yet.
+    bool put_tracks(const std::string& director, std::shared_ptr<const std::vector<uint8_t>> trck, std::string* why);
     std::vector<entity_t> textured;
-    bool textures_on = false;
     std::string texture_refusal;
     bool open_textures(bool on, std::string* why);
     bool apply_textures(bool on, std::string* why) const;
@@ -94,8 +110,7 @@ struct Frames::State {
     bool restore(render_host_checkpoint_t* checkpoint) const;
     // Before a frame: every placed object where it was placed, every held director paused where it was held.
     void hold() const;
-    // Cameras flown instead of their clips, by name, and the first frame drawn flying.
-    std::map<std::string, Frames::PoseAt> flown;
+    // The first frame drawn with a camera flown.
     int flown_from = INT_MAX;
     // The frame being drawn is the held one shown again: the next is drawn from the state before it, not from this one.
     bool showing = false;
@@ -149,7 +164,22 @@ struct Frames::State {
             log::warn(std::format("one checkpoint holds {} bytes, over the {}-byte budget", kept_bytes, budget));
         }
     }
+
+  private:
+    Edits edits_;
 };
+
+Frames::Own::Own(std::unique_ptr<State> state) : state_(std::move(state)), thread_(std::this_thread::get_id()) {}
+
+Frames::Own::~Own() = default;
+
+Frames::State*
+Frames::Own::operator->() const {
+    if (std::this_thread::get_id() != thread_) {
+        throw std::logic_error("a scene is used on a thread that did not open it");
+    }
+    return state_.get();
+}
 
 namespace {
 
@@ -186,8 +216,8 @@ provider_args(const std::string& id, const Options& options) {
     return args;
 }
 
-// The provider of the open run: one Frames is open at a time.
-const frame_provider_t* provider = nullptr;
+// The provider of this thread's run: a thread opens one Frames at a time.
+thread_local const frame_provider_t* provider = nullptr;
 
 // The render context the provider draws through; null for one that draws without.
 render_context_t*
@@ -272,7 +302,7 @@ Frames::State::retrack() const {
     for (const auto& [name, set] : retracked) {
         scene_failure_t why;
         const auto bytes = set->storage.size() * sizeof(std::max_align_t);
-        if (!engine().director_set_tracks(entity_named(name), view_of(set->trck), set->storage.data(), bytes, &why)) {
+        if (!engine().director_set_tracks(entity_named(name), view_of(*set->trck), set->storage.data(), bytes, &why)) {
             log::error(std::format("{}'s tracks no longer apply after a restore: {}", name, why.what));
             all = false;
         }
@@ -282,13 +312,13 @@ Frames::State::retrack() const {
 
 void
 Frames::State::hold() const {
-    for (const auto& [name, local] : placed) {
+    for (const auto& [name, local] : edits().placed) {
         const entity_t entity = entity_named(name);
-        if (!handle_is_none(entity) && !flown.contains(name)) { // a flight says where its camera is
+        if (!handle_is_none(entity) && !edits().flown.contains(name)) { // a flight says where its camera is
             engine().transform_set_local(entity, local);
         }
     }
-    for (const auto& [name, t_ms] : held_at) {
+    for (const auto& [name, t_ms] : edits().held) {
         const entity_t director = entity_named(name);
         if (!handle_is_none(director)) {
             engine().director_pause(director);
@@ -303,7 +333,7 @@ Frames::State::restore(render_host_checkpoint_t* checkpoint) const {
         return false;
     }
     std::string why;
-    if (!apply_textures(textures_on, &why)) {
+    if (!apply_textures(edits().textures, &why)) {
         log::error(why);
         return false;
     }
@@ -326,7 +356,7 @@ Frames::State::apply_textures(bool on, std::string* why) const {
 
 std::optional<bool>
 Frames::textures() const {
-    return state_->textured.empty() ? std::nullopt : std::optional(state_->textures_on);
+    return state_->textured.empty() ? std::nullopt : std::optional(state_->edits().textures);
 }
 
 bool
@@ -357,14 +387,14 @@ Frames::set_textures(bool on, std::string* why) {
         }
     } else if (s.texture_refusal.empty() && !s.apply_textures(on, why)) {
         std::string ignored;
-        (void)s.apply_textures(s.textures_on, &ignored);
+        (void)s.apply_textures(s.edits().textures, &ignored);
         return false;
     }
     if (on && !s.texture_refusal.empty()) {
         *why = s.texture_refusal;
         return false;
     }
-    s.textures_on = on;
+    s.edit().textures = on;
     if (!(s.held != nullptr ? redraw_held() : redraw_shown())) {
         *why = "cannot redraw the frame with the chosen textures";
         return false;
@@ -526,7 +556,7 @@ bool
 Frames::step(uint32_t dt_ms) {
     const State& s = *state_;
     // Flown while paused at the first seekable frame, it was shown without its path's history: play needs that.
-    if (s.held != nullptr && s.index - 1 == FIRST_SEEKABLE && !s.flown.empty() && !redraw_unheld()) {
+    if (s.held != nullptr && s.index - 1 == FIRST_SEEKABLE && !s.edits().flown.empty() && !redraw_unheld()) {
         return false;
     }
     release_hold();
@@ -581,7 +611,7 @@ Frames::fly_cameras(uint32_t dt_ms) {
     State& s = *state_;
     const uint32_t before_ms = time_ms(s.index - 1);
     const auto put = [&s](uint32_t t_ms) {
-        for (const auto& [name, pose] : s.flown) {
+        for (const auto& [name, pose] : s.edits().flown) {
             const entity_t entity = entity_named(name);
             if (!handle_is_none(entity)) {
                 engine().transform_set_local(entity, pose(t_ms));
@@ -589,7 +619,7 @@ Frames::fly_cameras(uint32_t dt_ms) {
         }
     };
     bool jumped = false;
-    for (const auto& [name, pose] : s.flown) {
+    for (const auto& [name, pose] : s.edits().flown) {
         const entity_t entity = entity_named(name);
         if (handle_is_none(entity)) {
             continue;
@@ -812,7 +842,7 @@ Frames::place(const std::string& object, const transformf_t& local) {
     if (handle_is_none(entity)) {
         return false;
     }
-    state_->placed[object] = local;
+    state_->edit().placed[object] = local;
     engine().transform_set_local(entity, local);
     // The redraw sets every placement again before its frame.
     return redraw_held();
@@ -823,7 +853,7 @@ Frames::fly(const std::string& camera, PoseAt pose) {
     if (handle_is_none(entity_named(camera))) {
         return false;
     }
-    state_->flown[camera] = std::move(pose);
+    state_->edit().flown[camera] = std::move(pose);
     return redraw_held();
 }
 
@@ -854,14 +884,15 @@ Frames::following() const {
 bool
 Frames::land(const std::string& camera) {
     State& s = *state_;
-    if (s.flown.erase(camera) == 0) {
+    if (!s.edits().flown.contains(camera)) {
         return true;
     }
+    s.edit().flown.erase(camera);
     // Checkpoints from the frames flown hold the clip paused where flying left it: replay from one before them.
     for (auto it = s.checkpoints.upper_bound(s.flown_from); it != s.checkpoints.end();) {
         it = s.drop(it);
     }
-    if (s.flown.empty()) {
+    if (s.edits().flown.empty()) {
         s.flown_from = INT_MAX;
     }
     release_hold();
@@ -907,7 +938,7 @@ Frames::seek_director(const std::string& director, uint32_t t_ms) {
     if (!entity) {
         return false;
     }
-    state_->held_at[director] = t_ms;
+    state_->edit().held[director] = t_ms;
     engine().director_pause(*entity);
     engine().director_seek(*entity, t_ms);
     // The redraw seeks every held director again before its frame.
@@ -920,33 +951,135 @@ Frames::play_director(const std::string& director) {
     if (!entity) {
         return false;
     }
-    state_->held_at.erase(director);
+    state_->edit().held.erase(director);
     engine().director_play(*entity);
     return true;
 }
 
 bool
 Frames::set_tracks(const std::string& director, std::vector<uint8_t> trck, std::string* why) {
+    auto shared = std::make_shared<const std::vector<uint8_t>>(std::move(trck));
+    if (!state_->put_tracks(director, shared, why)) {
+        return false;
+    }
+    state_->edit().tracks[director] = std::move(shared);
+    return redraw_held();
+}
+
+bool
+Frames::State::put_tracks(const std::string& director, std::shared_ptr<const std::vector<uint8_t>> trck,
+                          std::string* why) {
     const std::optional<entity_t> entity = director_named(director);
     if (!entity) {
         *why = std::format("the scene has no director {} with a timeline", director);
         return false;
     }
-    auto set = std::make_shared<State::Retrack>();
+    auto set = std::make_shared<Retrack>();
     set->trck = std::move(trck);
     scene_failure_t failure;
-    const size_t bytes = engine().director_tracks_bytes(*entity, view_of(set->trck), &failure);
+    const size_t bytes = engine().director_tracks_bytes(*entity, view_of(*set->trck), &failure);
     if (bytes == 0) {
         *why = std::format("{} refuses the tracks: {}", director, failure.what);
         return false;
     }
     set->storage.resize((bytes + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
-    if (!engine().director_set_tracks(*entity, view_of(set->trck), set->storage.data(), bytes, &failure)) {
+    if (!engine().director_set_tracks(*entity, view_of(*set->trck), set->storage.data(), bytes, &failure)) {
         *why = std::format("{} refuses the tracks: {}", director, failure.what);
         return false;
     }
-    state_->retracked[director] = std::move(set);
-    return redraw_held();
+    retracked[director] = std::move(set);
+    return true;
+}
+
+std::optional<Frames::Moment>
+Frames::moment() const {
+    const State& s = *state_;
+    if (s.stream || s.index <= 0) {
+        return std::nullopt;
+    }
+    Moment now{.t_ms = time_ms(s.index - 1), .edited = s.edited, .edits = s.edits(), .directors = {}};
+    const entity_t root = scene_root();
+    for (entity_t e = engine().entity_next(root, {}); !handle_is_none(e); e = engine().entity_next(root, e)) {
+        if (engine().director_duration_ms(e) > 0 && engine().entity_name(e) != nullptr) {
+            now.directors[engine().entity_name(e)] = engine().director_time_ms(e);
+        }
+    }
+    return now;
+}
+
+bool
+Frames::prepare_to_show(std::string* why) {
+    State& s = *state_;
+    // The first frame takes no time, so every later moment is reached by stepping forward from it.
+    if (s.stream || s.index != 0 || !advance(0)) {
+        *why = "the scene's first frame failed";
+        return false;
+    }
+    std::string refusal;
+    if (!s.open_textures(false, &refusal)) {
+        log::warn(refusal);
+    }
+    s.start = s.save();
+    if (s.start == nullptr) {
+        *why = "no checkpoint after the scene's first frame";
+    }
+    return s.start != nullptr;
+}
+
+// The engine poses a skinned object every few frames, so a jump ends in this many ordinary steps.
+constexpr int SETTLE_STEPS = 2;
+constexpr uint32_t SETTLE_MS = 16;
+// The longest step still taken as play going on; a longer one is a jump.
+constexpr uint32_t PLAY_ON_MS = 250;
+
+bool
+Frames::jump_near(const Moment& moment) {
+    State& s = *state_;
+    // By name, so that a field added to Edits does not compile until it is shown here.
+    const auto& [placed, flown, held, tracks, textures] = moment.edits;
+    for (const auto& [director, trck] : tracks) {
+        const auto had = s.edits().tracks.find(director);
+        std::string why;
+        if ((had == s.edits().tracks.end() || had->second != trck) && !s.put_tracks(director, trck, &why)) {
+            log::error(why);
+            return false;
+        }
+    }
+    s.edit() = {.placed = placed, .flown = flown, .held = held, .tracks = tracks, .textures = textures};
+    if (!s.restore(s.start)) {
+        return false;
+    }
+    s.index = FIRST_SEEKABLE;
+    s.times.resize(FIRST_SEEKABLE);
+    s.edit().held = moment.directors;
+    return moment.t_ms <= SETTLE_STEPS * SETTLE_MS || advance(moment.t_ms - (SETTLE_STEPS * SETTLE_MS));
+}
+
+bool
+Frames::show(const Moment& moment, const std::string& camera) {
+    State& s = *state_;
+    const entity_t through = entity_named(camera);
+    if (s.start == nullptr || handle_is_none(through) || engine().camera_lens(through) == nullptr) {
+        return false;
+    }
+    const uint32_t now_ms = time_ms(s.index - 1);
+    const bool plays_on = s.showed == moment.edited && s.showed_through == camera && moment.t_ms > now_ms
+                          && moment.t_ms - now_ms <= PLAY_ON_MS;
+    s.showed.reset();
+    if (!plays_on && ((!is_active(camera) && !engine().camera_activate(through)) || !jump_near(moment))) {
+        return false;
+    }
+    s.edit().held = moment.directors;
+    const int steps = plays_on ? 1 : SETTLE_STEPS;
+    for (int left = steps; left > 0; left--) {
+        const uint32_t to_go = moment.t_ms - time_ms(s.index - 1);
+        if (!advance(to_go / static_cast<uint32_t>(left))) {
+            return false;
+        }
+    }
+    s.showed = moment.edited;
+    s.showed_through = camera;
+    return true;
 }
 
 uint32_t
@@ -1107,6 +1240,7 @@ Frames::index() const {
 
 Frame
 Frames::frame() const {
+    (void)*state_; // on its own thread
     const render_host_image_t image = engine().render_host_image();
     return {.bgr = std::span(image.bgr, image.stride * static_cast<size_t>(image.height)),
             .width = image.width,
@@ -1118,7 +1252,7 @@ std::vector<DebugView>
 debug_views() {
     std::vector<DebugView> views;
     // The renderer loaded says how many there are: it may be another autana than the one built against.
-    for (int id = RENDER_DEBUG_VIEW_SHADED; const char* name = engine().render_context_debug_view_name(id); id++) {
+    for (int id = RENDER_DEBUG_VIEW_SHADED; const char* name = any_engine().render_context_debug_view_name(id); id++) {
         views.push_back({.id = id, .name = name});
     }
     return views;
@@ -1213,6 +1347,9 @@ Frames::close() {
     // The image close writes is the last drawn: the straight run's, not the observer's.
     const bool redrawn = redraw_unheld();
     state_->forget_after(-1);
+    if (state_->start != nullptr) {
+        state_->free(std::exchange(state_->start, nullptr));
+    }
     state_->open = false;
     const bool closed = engine().render_host_close();
     provider = nullptr;
