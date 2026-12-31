@@ -59,6 +59,8 @@ The view menu also works on recordings and live boards. **Scene** groups
 `shaded` (the original picture), `wireframe`, `boxes`, `probes` and `curve-lod`.
 **Drawing** holds the renderer's other views, including `cull`, `depth` and `tiles`.
 
+![The debug view menu over Sponza](../../shots/debug-views.png)
+
 What did not open is said in red, the reason first, such as `Not found: Python
 3.12 or newer (atrium.scene.toml)`; hovering it shows the full path and what to do.
 

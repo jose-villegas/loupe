@@ -16,6 +16,8 @@ different object to hide the path while you ride. **Copy Shot** uses the
 view on screen, including unsaved edits to the path. **Copy Pose** copies
 the pose from that shot.
 
+![Sponza's camera list, with the current camera ticked](../shots/cameras.png)
+
 While a path differs from the one the pack was built with, the camera flies
 the edited path on every frame, and lands back on its clip when the path is
 the pack's again. Save writes each changed path with `scene_edit.py set-keys`,

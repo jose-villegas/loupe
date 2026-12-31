@@ -4,6 +4,8 @@
 build/default/loupe third_party/autana/launcher/demo/sponza/sponza.scene.toml
 ```
 
+![Sponza opens with Move selected and the Viewport following the camera](../shots/sponza-open.png)
+
 Run without a scene, the window opens on the
 [Start panel](../reference/windows/Start-Panel.md): autana's demo scenes
 as [a project to edit](Projects.md#the-demo-project), the projects opened last,

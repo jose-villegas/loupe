@@ -6,6 +6,8 @@ beside [Curves](Curves.md).
 buttons and ruler play, step and scrub the scene. A pack has frames only;
 open its `.scene.toml` to see the rows.
 
+![A standalone Sponza pack with frame playback in Timeline](../../shots/timeline-pack.png)
+
 Unless you set `--frames`, the scene runs for at least as long as its
 longest director, even when the active camera stands still.
 Selecting a camera path sets the ruler's length. With no path selected,

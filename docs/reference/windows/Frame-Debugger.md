@@ -5,6 +5,8 @@ under the [Viewport](Viewport.md) and Inspector. For scenes and packs it
 shares the frame and playback with [Timeline](Timeline.md).
 Recordings and live boards open it automatically.
 
+![The Frame debugger open under the capybara scene](../../shots/debugger-open.png)
+
 ![The Frame debugger: Play, frame steps and frame number](../../shots/frame-debugger.png)
 
 | Control | Does |
