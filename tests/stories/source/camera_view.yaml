@@ -6,14 +6,18 @@
   check: [{loupe.scene_selected: ~, eq: camera}, {loupe.camera_view: ~, eq: ""}]
 - name: Flown away from it
   loupe.hold: {key: S, ticks: 20, fly: Viewport}
+# A turn takes out the path's roll, which Copy Shot refuses.
+- loupe.drag: {panel: Viewport, button: right, by: [12, 0]}
 - loupe.wait: {until: [{loupe.camera_view: ~, eq: camera}], timeout_s: 60}
 - loupe.click: //Viewport/Copy Shot
+  check: [{loupe.shot_status: ~, match: copied}]
 - loupe.clipboard: {png: shown.png}
 - name: It goes with the marks
   loupe.click: //Viewport/Marks
 - loupe.wait: 5
   check: [{loupe.camera_view: ~, eq: ""}]
 - loupe.click: //Viewport/Copy Shot
+  check: [{loupe.shot_status: ~, match: copied}]
 - loupe.clipboard: {png: hidden.png}
 - loupe.click: //Viewport/Marks
 - loupe.wait: {until: [{loupe.camera_view: ~, eq: camera}], timeout_s: 60}
