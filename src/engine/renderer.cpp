@@ -1,6 +1,7 @@
 #include "engine/renderer.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <format>
 #include <map>
 #include <mutex>
@@ -12,6 +13,7 @@
 #include "engine/autana.hpp"
 #include "packages/packages.hpp"
 #include "paths.hpp"
+#include "process.hpp"
 #include "scratch.hpp"
 
 #if defined(_WIN32)
@@ -152,11 +154,11 @@ second_copy(const RendererPtr& renderer, std::string* why) {
     if (!first) {
         return {};
     }
-    auto folder = std::make_unique<Scratch>(COPY_PREFIX);
+    auto folder = std::make_unique<Scratch>(std::format("{}{}-", COPY_PREFIX, own_process()));
     std::error_code error = folder->error();
     const fs::path file = folder->path() / RENDER_FILE;
     if (folder->path().empty() || !fs::copy_file(first->file, file, error)) {
-        *why = std::format("cannot copy {}: {}", utf8(first->file), error.message());
+        *why = std::format("cannot copy {} to a temporary folder: {}", utf8(first->file), error.message());
         return {};
     }
     if (fs::file_size(first->file, error) != first->bytes
@@ -176,9 +178,16 @@ remove_left_copies() {
     namespace fs = std::filesystem;
     std::error_code error;
     for (const fs::directory_entry& entry : fs::directory_iterator(fs::temp_directory_path(error), error)) {
-        if (entry.path().filename().string().starts_with(COPY_PREFIX)) {
-            std::error_code in_use; // Windows keeps a loaded file; elsewhere its run goes on without the name
-            fs::remove_all(entry.path(), in_use);
+        const std::string name = utf8(entry.path().filename());
+        if (!name.starts_with(COPY_PREFIX)) {
+            continue;
+        }
+        const std::string_view after = std::string_view(name).substr(sizeof COPY_PREFIX - 1);
+        int64_t maker = 0;
+        const auto [end, bad] = std::from_chars(after.data(), after.data() + after.size(), maker);
+        if (bad == std::errc{} && *end == '-' && !process_runs(maker)) {
+            std::error_code kept;
+            fs::remove_all(entry.path(), kept);
         }
     }
 }
@@ -198,6 +207,11 @@ bundled_renderer(std::string* why) {
         bundled = load_renderer(archive.parent_path() / packages::renderer_name(version.commit), version.commit, why);
     }
     return bundled;
+}
+
+const std::filesystem::path&
+renderer_file(const RendererPtr& renderer) {
+    return renderer->file;
 }
 
 bool

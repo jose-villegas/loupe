@@ -9,7 +9,6 @@
 #include "engine/renderer.hpp"
 #include "log/log.hpp"
 #include "paths.hpp"
-#include "scratch.hpp"
 
 namespace loupe {
 
@@ -106,7 +105,6 @@ SecondView::next(const std::stop_token& stop, std::chrono::steady_clock::duratio
 
 void
 SecondView::run(const std::stop_token& stop) {
-    const Scratch scratch("loupe-second-");
     std::string why;
     built_.renderer = second_copy(built_.renderer, &why);
     if (!built_.renderer) {
@@ -117,7 +115,7 @@ SecondView::run(const std::stop_token& stop) {
     options_.render.view.clear();
     options_.record.clear();
     options_.out_video.clear();
-    options_.out_bmp = utf8(scratch.path() / "frame.bmp");
+    options_.out_bmp = utf8(renderer_file(built_.renderer).parent_path() / "frame.bmp");
     const std::unique_ptr<Frames> frames = Frames::open(options_, built_, &why);
     if (frames == nullptr || !frames->prepare_to_show(&why)) {
         fail(why);

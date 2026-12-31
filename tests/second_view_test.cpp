@@ -7,7 +7,9 @@
 // picture, a crash's copies are removed, and closing does not wait for asks still queued.
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <limits>
 #include <memory>
@@ -15,6 +17,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -24,6 +27,7 @@
 #include "engine/second_view.hpp"
 #include "frames_fixture.hpp"
 #include "paths.hpp"
+#include "process.hpp"
 #include "scratch.hpp"
 
 namespace {
@@ -34,6 +38,8 @@ constexpr std::chrono::seconds DEADLINE{60};
 constexpr int PLAYED = 12, FAR = 90, NEAR = 7;
 constexpr int QUEUED = 50, SHRINK = 3;
 constexpr float LIFT = 0.3F;
+constexpr const char REMOVE_LEFT[] = "--remove-left";
+constexpr int NO_PROCESS = 2147483646; // a number no system hands out
 
 std::optional<loupe::SecondView::Picture>
 picture(loupe::SecondView& view) {
@@ -130,27 +136,19 @@ same_with_tracks(loupe::Frames& frames, loupe::SecondView& view, const std::stri
     return ok;
 }
 
-// A renderer's copy goes with it, one whose file changed is refused, and a crash's folder is removed.
+// A renderer whose file changed is not copied. A Loupe starting beside this one leaves its copy alone, and
+// removes one whose process is gone.
 bool
 copies_renderer() {
     namespace fs = std::filesystem;
     const loupe::Scratch folder("second_view_test-");
     std::string why;
-    const loupe::RendererPtr copy = loupe::second_copy({}, &why);
+    loupe::RendererPtr copy = loupe::second_copy({}, &why);
     if (!check(copy != nullptr, "the bundled renderer is copied: " + why)) {
         return false;
     }
-    fs::path own;
-    for (const fs::directory_entry& entry : fs::directory_iterator(fs::temp_directory_path())) {
-        const fs::path file = entry.path() / loupe::RENDER_FILE;
-        if (entry.path().filename().string().starts_with("loupe-renderer-") && loupe::renderer_loaded(file)) {
-            own = file;
-        }
-    }
-    const fs::path file = folder.path() / loupe::RENDER_FILE;
-    if (!check(!own.empty() && fs::copy_file(own, file), "the copy lies in the temporary folder")) {
-        return false;
-    }
+    const fs::path own = loupe::renderer_file(copy), file = folder.path() / loupe::RENDER_FILE;
+    fs::copy_file(own, file);
     const loupe::RendererPtr changing = loupe::load_renderer(file, loupe::renderer_version(copy), &why);
     // Windows keeps a loaded file from being written, not from being replaced.
     fs::rename(file, folder.path() / "loaded");
@@ -158,11 +156,41 @@ copies_renderer() {
     fs::last_write_time(file, fs::last_write_time(file) + std::chrono::hours(1));
     bool ok = check(changing && !loupe::second_copy(changing, &why) && why.find("changed") != std::string::npos,
                     "a renderer whose file changed is not copied");
-    const fs::path left = fs::temp_directory_path() / "loupe-renderer-left-by-a-crash";
+    const fs::path left = fs::temp_directory_path() / std::format("loupe-renderer-{}-0", NO_PROCESS);
     fs::create_directories(left);
     std::ofstream(left / loupe::RENDER_FILE) << "not loaded";
-    loupe::remove_left_copies();
-    return check(!fs::exists(left), "a crash's copy is removed") && ok;
+    ok &= check(loupe::run_logged({loupe::utf8(loupe::exe_path()), REMOVE_LEFT}, folder.path() / "remove.log"),
+                "another process removes left copies");
+    ok &= check(!fs::exists(left), "one whose process is gone is removed");
+    ok &= check(fs::exists(own) && loupe::renderer_loaded(own), "this one's stays, still loaded");
+    copy.reset();
+    return check(!fs::exists(own.parent_path()), "and goes with its renderer") && ok;
+}
+
+void
+use_temporary(const std::filesystem::path& folder) {
+    for (const char* name : {"TMPDIR", "TMP", "TEMP"}) {
+#if defined(_WIN32)
+        _putenv_s(name, loupe::utf8(folder).c_str());
+#else
+        setenv(name, folder.c_str(), 1);
+#endif
+    }
+}
+
+// With no temporary folder the copy fails: no picture, and the main view goes on.
+bool
+survives_no_copy(loupe::Frames& frames, const loupe::Options& options, const loupe::Frames::BuiltPack& built,
+                 const std::string& camera) {
+    const std::filesystem::path before = std::filesystem::temp_directory_path();
+    use_temporary(before / "second_view_test-missing");
+    loupe::SecondView view(options, built);
+    view.ask(*frames.moment(), camera);
+    const bool none = !picture(view).has_value() && view.failed();
+    view.ask(*frames.moment(), camera);
+    use_temporary(before);
+    return check(none, "a copy that cannot be made gives no picture")
+           && check(!view.take() && frames.step(frames.dt_ms()), "and the main view draws on");
 }
 
 } // namespace
@@ -171,6 +199,10 @@ int
 main(int argc, char** argv) {
     // SCENE.apak out.bmp OBJECT CAMERA [SCENE.toml]
     const std::span args(argv, static_cast<size_t>(argc));
+    if (args.size() == 2 && std::string_view(args[1]) == REMOVE_LEFT) {
+        loupe::remove_left_copies();
+        return 0;
+    }
     if (args.size() != 5 && args.size() != 6) {
         std::fprintf(stderr, "usage: %s SCENE.apak out.bmp OBJECT CAMERA [SCENE.toml]\n", TEST);
         return 1;
@@ -255,6 +287,7 @@ main(int argc, char** argv) {
         none.ask(*frames->moment(), "no such camera");
         ok &= check(!picture(none).has_value() && none.failed(), "a camera the scene lacks gives no picture");
     }
+    ok &= survives_no_copy(*frames, options, *built, camera);
     ok &= frames->close();
     ok &= copies_renderer();
     return ok ? 0 : 1;

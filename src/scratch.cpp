@@ -19,7 +19,11 @@ temporary() {
 
 } // namespace
 
-Scratch::Scratch(std::string_view prefix) : Scratch(temporary(), prefix) {}
+Scratch::Scratch(std::string_view prefix) : Scratch(temporary(), prefix) {
+    if (path_.empty() && !error_) {
+        (void)fs::temp_directory_path(error_);
+    }
+}
 
 Scratch::Scratch(const fs::path& parent, std::string_view prefix) {
     const fs::path folder = parent / std::format("{}{:08x}", prefix, std::random_device{}());
