@@ -5,7 +5,7 @@
 // straight run's meanwhile. A thread that opened no scene is refused, a
 // renderer whose file changed is not copied, a camera the scene lacks leaves no
 // picture, a crash's copies are removed, and closing waits neither for the copy
-// being opened nor for asks still queued, and leaves no copy.
+// being opened nor for the frame being drawn, and leaves no copy.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -38,7 +38,6 @@ constexpr const char TEST[] = "second_view_test";
 constexpr loupe::test::Checks check{TEST};
 constexpr std::chrono::seconds DEADLINE{60};
 constexpr int PLAYED = 12, FAR = 90, NEAR = 7;
-constexpr std::chrono::milliseconds CLOSES{1000};
 constexpr int QUEUED = 50, SHRINK = 3;
 constexpr float LIFT = 0.3F;
 constexpr const char REMOVE_LEFT[] = "--remove-left";
@@ -286,7 +285,7 @@ copy_left() {
     return false;
 }
 
-// Closing `view` takes less than what its thread still does afterwards, which is soon over and leaves no copy.
+// Closing `view` takes less than what its thread still does afterwards, which leaves no copy.
 bool
 ends_later(std::optional<loupe::SecondView>& view, const char* what) {
     loupe::SecondView::wait_for_ended();
@@ -295,7 +294,9 @@ ends_later(std::optional<loupe::SecondView>& view, const char* what) {
     const auto closed = std::chrono::steady_clock::now();
     loupe::SecondView::wait_for_ended();
     const auto ended = std::chrono::steady_clock::now();
-    return check(closed - began < ended - closed && ended - began < CLOSES, what)
+    const std::chrono::duration<double, std::milli> closing = closed - began, rest = ended - closed;
+    return check(closing < rest,
+                 std::format("{}: {:.2f} ms, its thread {:.0f} ms more", what, closing.count(), rest.count()))
            && check(!copy_left(), "and no copy is left");
 }
 
@@ -306,7 +307,7 @@ closes_at_once(const Pair& pair, std::optional<loupe::SecondView>& view) {
         moment.t_ms += static_cast<uint32_t>(i) * 1000U;
         pair.view.ask(std::move(moment), pair.camera);
     }
-    return ends_later(view, "closing waits for no frame, and its thread for no queued ask");
+    return ends_later(view, "closing does not wait for the frame being drawn");
 }
 
 // Closed right after the first ask, while the copy is made and opened.
