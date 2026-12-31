@@ -6,6 +6,7 @@
 #include <climits>
 #include <cstddef>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <iterator>
@@ -496,7 +497,14 @@ Frames::open_stream(const Options& options, const std::filesystem::path& packs, 
     return std::unique_ptr<Frames>(new Frames(std::move(state)));
 }
 
-Frames::~Frames() { (void)close(); }
+Frames::~Frames() {
+    try {
+        (void)close();
+    } catch (const std::exception& error) { // closed on a thread other than its own
+        log::error(std::format("cannot close {}: {}", state_->id, error.what()));
+        std::terminate();
+    }
+}
 
 const std::string&
 Frames::scene_id() const {

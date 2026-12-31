@@ -25,9 +25,10 @@ shrunk(const Frame& drawn, int by) {
     small.width = drawn.width / by;
     small.height = drawn.height / by;
     small.stride = static_cast<size_t>(small.width) * BGR_BYTES;
-    small.bgr.resize(small.stride * static_cast<size_t>(small.height));
+    const auto rows = static_cast<size_t>(small.height);
+    small.bgr.resize(small.stride * rows);
     std::vector<uint32_t> sums(small.stride);
-    for (size_t y = 0; y < static_cast<size_t>(small.height); y++) {
+    for (size_t y = 0; y < rows; y++) {
         std::ranges::fill(sums, 0U);
         for (size_t row = 0; row < step; row++) {
             const uint8_t* from = drawn.bgr.data() + ((y * step + row) * drawn.stride);

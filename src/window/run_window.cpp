@@ -967,6 +967,16 @@ draw_frame_marks(window::Editor& editor, const Shown& shown, const window::Frame
     return window::draw_marks(editor, *shown.frames, {.camera = *camera, .frame = rect, .through = through});
 }
 
+// What the selected camera sees, in the corner of `panel`; a click asks to look through it.
+void
+draw_corner(Shown& shown, const ImRect& panel, Asked& asked) {
+    const bool editing = shown.editor && !shown.observer.on;
+    shown.corner.camera = editing && !shown.compare ? window::corner_camera(*shown.editor, *shown.frames) : "";
+    if (window::draw_camera_view(shown.corner, shown.frames->frame(), panel)) {
+        asked.follow = shown.corner.camera;
+    }
+}
+
 // The frame or comparison, with the editor's handles and tools. True when the observer moved.
 bool
 draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare,
@@ -1008,10 +1018,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         window::draw_toolbox(*shown.editor);
         shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;
     }
-    shown.corner.camera = editing && !shown.compare ? window::corner_camera(*shown.editor, *shown.frames) : "";
-    if (window::draw_camera_view(shown.corner, shown.frames->frame(), {{at.x, rect.min.y}, seen.Max})) {
-        asked.follow = shown.corner.camera;
-    }
+    draw_corner(shown, {{at.x, rect.min.y}, seen.Max}, asked);
     return shown.observer.on && shown.observer.flight.changed;
 }
 

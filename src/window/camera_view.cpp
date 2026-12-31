@@ -19,6 +19,46 @@ constexpr float EDGE_PX = 1.0F, HOVERED_EDGE_PX = 2.0F;
 constexpr std::chrono::milliseconds LATE{250};
 constexpr float DIMMED = 0.45F;
 
+// Asks for the moment `frames` shows, when it is another than the one asked for.
+void
+ask_for(CameraView& view, const Frames& frames) {
+    if (view.main_seen == frames.drawn() && std::get<std::string>(view.asked) == view.camera
+        && std::get<int>(view.asked) == view.shrink) {
+        return;
+    }
+    view.main_seen = frames.drawn();
+    auto now = frames.moment();
+    if (!now) {
+        return;
+    }
+    const CameraView::Told told{now->edited, now->t_ms, view.camera, view.shrink};
+    if (told == view.asked) {
+        return;
+    }
+    if (view.asked == view.drawn) {
+        view.current_at = std::chrono::steady_clock::now();
+    }
+    view.asked = told;
+    view.view->ask(std::move(*now), view.camera, view.shrink);
+}
+
+void
+take_picture(CameraView& view) {
+    const auto picture = view.view->take();
+    if (!picture) {
+        return;
+    }
+    const Frame frame = picture->frame();
+    if (view.texture == nullptr || view.texture->width() != frame.width || view.texture->height() != frame.height) {
+        view.texture = std::make_unique<FrameTexture>(view.gpu, frame);
+    } else {
+        view.texture->upload(frame);
+    }
+    view.drawn = {picture->edited, picture->t_ms, picture->camera, picture->shrink};
+    view.draw_ms = picture->draw_ms;
+    view.current_at = std::chrono::steady_clock::now();
+}
+
 } // namespace
 
 std::string
@@ -36,38 +76,15 @@ step_camera_view(CameraView& view, const Frames& frames, const Options& options)
     if (view.camera.empty() || view.camera == view.failed) {
         return;
     }
-    if (view.view == nullptr || view.view->failed()) {
-        if (view.view != nullptr) {
-            view.failed = view.camera;
-            return;
-        }
+    if (view.view == nullptr) {
         view.view = std::make_unique<SecondView>(options, frames.built());
     }
-    if (view.main_seen != frames.drawn() || std::get<std::string>(view.asked) != view.camera
-        || std::get<int>(view.asked) != view.shrink) {
-        view.main_seen = frames.drawn();
-        if (auto now = frames.moment()) {
-            const CameraView::Told told{now->edited, now->t_ms, view.camera, view.shrink};
-            if (told != view.asked) {
-                if (view.asked == view.drawn) {
-                    view.current_at = std::chrono::steady_clock::now();
-                }
-                view.asked = told;
-                view.view->ask(std::move(*now), view.camera, view.shrink);
-            }
-        }
+    if (view.view->failed()) {
+        view.failed = view.camera;
+        return;
     }
-    if (const auto picture = view.view->take()) {
-        const Frame frame = picture->frame();
-        if (view.texture == nullptr || view.texture->width() != frame.width || view.texture->height() != frame.height) {
-            view.texture = std::make_unique<FrameTexture>(view.gpu, frame);
-        } else {
-            view.texture->upload(frame);
-        }
-        view.drawn = {picture->edited, picture->t_ms, picture->camera, picture->shrink};
-        view.draw_ms = picture->draw_ms;
-        view.current_at = std::chrono::steady_clock::now();
-    }
+    ask_for(view, frames);
+    take_picture(view);
 }
 
 bool

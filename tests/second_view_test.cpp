@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "checks.hpp"
@@ -36,6 +37,7 @@ constexpr const char TEST[] = "second_view_test";
 constexpr loupe::test::Checks check{TEST};
 constexpr std::chrono::seconds DEADLINE{60};
 constexpr int PLAYED = 12, FAR = 90, NEAR = 7;
+constexpr std::chrono::milliseconds CLOSES{1000};
 constexpr int QUEUED = 50, SHRINK = 3;
 constexpr float LIFT = 0.3F;
 constexpr const char REMOVE_LEFT[] = "--remove-left";
@@ -51,6 +53,14 @@ picture(loupe::SecondView& view) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     return std::nullopt;
+}
+
+// The moment `frames` shows; an empty one, which check() has refused, before a frame is drawn.
+loupe::Frames::Moment
+shown_moment(const loupe::Frames& frames) {
+    auto now = frames.moment();
+    check(now.has_value(), "a drawn frame has a moment");
+    return now ? std::move(*now) : loupe::Frames::Moment{};
 }
 
 // The picture of what `frames` shows through `camera`, against the main view's own, drawn afterwards through it.
@@ -93,12 +103,12 @@ refuses_other_thread(const loupe::Frames& frames) {
 // Asked for smaller, the picture's first pixel is the mean of the square it stands for.
 bool
 shrinks(loupe::Frames& frames, loupe::SecondView& view, const std::string& camera) {
-    view.ask(*frames.moment(), camera);
+    view.ask(shown_moment(frames), camera);
     const auto whole = picture(view);
-    view.ask(*frames.moment(), camera, SHRINK);
+    view.ask(shown_moment(frames), camera, SHRINK);
     const auto small = picture(view);
-    if (!check(whole && small, "both sizes came")) {
-        return false;
+    if (!whole || !small) {
+        return check(false, "both sizes came");
     }
     int sum = 0;
     for (size_t y = 0; y < SHRINK; y++) {
@@ -185,19 +195,156 @@ survives_no_copy(loupe::Frames& frames, const loupe::Options& options, const lou
     const std::filesystem::path before = std::filesystem::temp_directory_path();
     use_temporary(before / "second_view_test-missing");
     loupe::SecondView view(options, built);
-    view.ask(*frames.moment(), camera);
+    view.ask(shown_moment(frames), camera);
     const bool none = !picture(view).has_value() && view.failed();
-    view.ask(*frames.moment(), camera);
+    view.ask(shown_moment(frames), camera);
     use_temporary(before);
     return check(none, "a copy that cannot be made gives no picture")
            && check(!view.take() && frames.step(frames.dt_ms()), "and the main view draws on");
+}
+
+// What a run compares: the scene's frames and the small picture of `camera`.
+struct Pair {
+    loupe::Frames& frames;
+    loupe::SecondView& view;
+    std::string camera;
+
+    bool
+    same(const char* what) const {
+        return same_as_main(frames, view, camera, what);
+    }
+
+    bool
+    step() const {
+        return frames.step(frames.dt_ms());
+    }
+};
+
+bool
+same_in_time(const Pair& pair) {
+    bool ok = true;
+    for (int i = 0; i < PLAYED; i++) {
+        ok &= pair.step() && pair.same("played");
+    }
+    ok &= pair.frames.seek(FAR) && pair.same("sought far ahead");
+    return pair.frames.seek(NEAR) && pair.same("sought back") && ok;
+}
+
+bool
+same_when_moved(const Pair& pair, const std::string& object) {
+    const auto home = pair.frames.local_pose(object);
+    const auto stands = pair.frames.local_pose(pair.camera);
+    if (!home || !stands) {
+        return check(false, "the scene has the object and the camera to move");
+    }
+    transformf_t up = *home;
+    up.position.y += LIFT;
+    bool ok = pair.frames.place(object, up) && pair.same("an object placed");
+    ok &= pair.frames.place(object, *home) && pair.same("and put back");
+    const auto rising = [from = *stands](uint32_t t_ms) {
+        transformf_t at = from;
+        at.position.y += LIFT * static_cast<float>(t_ms) / 1000.0F;
+        return at;
+    };
+    ok &= pair.frames.fly(pair.camera, rising) && pair.same("a camera flown");
+    ok &= pair.step() && pair.same("a flight played");
+    return pair.frames.land(pair.camera) && pair.same("a camera landed") && ok;
+}
+
+bool
+same_when_directed(const Pair& pair) {
+    const loupe::Frames::Moment now = shown_moment(pair.frames);
+    auto directors = now.directors;
+    directors.insert(now.stopped.begin(), now.stopped.end());
+    bool ok = true;
+    for (const auto& [director, t_ms] : directors) {
+        ok &= pair.frames.seek_director(director, t_ms + FAR) && pair.same("a director held");
+        ok &= pair.frames.play_director(director) && pair.step() && pair.same("a director playing on");
+    }
+    return ok;
+}
+
+bool
+same_with_textures(const Pair& pair) {
+    std::string why;
+    return !pair.frames.textures()
+           || (pair.frames.set_textures(true, &why) && pair.same("textures on") && pair.frames.set_textures(false, &why)
+               && pair.same("textures off"));
+}
+
+// Closing waits for the frame being drawn, not for asks still queued.
+bool
+closes_at_once(const Pair& pair, std::optional<loupe::SecondView>& view) {
+    for (int i = 0; i < QUEUED; i++) {
+        loupe::Frames::Moment moment = shown_moment(pair.frames);
+        moment.t_ms += static_cast<uint32_t>(i) * 1000U;
+        pair.view.ask(std::move(moment), pair.camera);
+    }
+    const auto began = std::chrono::steady_clock::now();
+    view.reset();
+    return check(std::chrono::steady_clock::now() - began < CLOSES, "closing does not wait for the queued asks");
+}
+
+bool
+no_such_camera(const loupe::Frames& frames, const loupe::Options& options, const loupe::Frames::BuiltPack& built) {
+    loupe::SecondView none(options, built);
+    none.ask(shown_moment(frames), "no such camera");
+    return check(!picture(none).has_value() && none.failed(), "a camera the scene lacks gives no picture");
+}
+
+// The main view stands elsewhere, as it does whenever the small picture shows.
+bool
+look_elsewhere(loupe::Frames& frames, const std::string& camera) {
+    for (const std::string& other : frames.cameras()) {
+        if (other != camera) {
+            return !frames.is_active(camera) || frames.choose_camera(other);
+        }
+    }
+    return true;
+}
+
+// `args`: the program, SCENE.apak out.bmp OBJECT CAMERA [SCENE.toml].
+bool
+compares(std::span<char*> args) {
+    loupe::Options options;
+    options.scene = args[1];
+    options.out_bmp = args[2];
+    const std::string object = args[3], camera = args[4];
+    std::string why;
+    const auto built = loupe::Frames::build({}, options.scene, loupe::tool_checkout(), &why);
+    if (!built) {
+        return check(false, "the scene builds: " + why);
+    }
+    const auto frames = loupe::open_whole_path(options, *built, &why);
+    if (frames == nullptr) {
+        return check(false, "the scene opens: " + why);
+    }
+    frames->keep_checkpoints(std::numeric_limits<size_t>::max());
+    bool ok = frames->step(frames->dt_ms());
+    (void)frames->set_textures(false, &why);
+    ok &= frames->step(frames->dt_ms());
+    ok &= check(refuses_other_thread(*frames), "a thread that opened no scene is refused");
+    ok &= look_elsewhere(*frames, camera);
+    std::optional<loupe::SecondView> view(std::in_place, options, *built);
+    const Pair pair{.frames = *frames, .view = *view, .camera = camera};
+    ok &= same_in_time(pair);
+    ok &= same_when_moved(pair, object);
+    ok &= same_when_directed(pair);
+    if (args.size() == 6) {
+        ok &= same_with_tracks(*frames, *view, camera, args[5]);
+    }
+    ok &= same_with_textures(pair);
+    ok &= shrinks(*frames, *view, camera);
+    ok &= closes_at_once(pair, view);
+    ok &= no_such_camera(*frames, options, *built);
+    ok &= survives_no_copy(*frames, options, *built, camera);
+    return frames->close() && ok;
 }
 
 } // namespace
 
 int
 main(int argc, char** argv) {
-    // SCENE.apak out.bmp OBJECT CAMERA [SCENE.toml]
     const std::span args(argv, static_cast<size_t>(argc));
     if (args.size() == 2 && std::string_view(args[1]) == REMOVE_LEFT) {
         loupe::remove_left_copies();
@@ -207,88 +354,6 @@ main(int argc, char** argv) {
         std::fprintf(stderr, "usage: %s SCENE.apak out.bmp OBJECT CAMERA [SCENE.toml]\n", TEST);
         return 1;
     }
-    loupe::Options options;
-    options.scene = args[1];
-    options.out_bmp = args[2];
-    const std::string object = args[3], camera = args[4];
-    std::string why;
-    const auto built = loupe::Frames::build({}, options.scene, loupe::tool_checkout(), &why);
-    const auto frames = built ? loupe::open_whole_path(options, *built, &why) : nullptr;
-    if (frames == nullptr) {
-        std::fprintf(stderr, "%s: %s\n", TEST, why.c_str());
-        return 1;
-    }
-    frames->keep_checkpoints(std::numeric_limits<size_t>::max());
-    bool ok = frames->step(frames->dt_ms());
-    (void)frames->set_textures(false, &why);
-    ok &= frames->step(frames->dt_ms());
-    ok &= check(refuses_other_thread(*frames), "a thread that opened no scene is refused");
-    // The main view stands elsewhere, as it does whenever the small picture shows.
-    for (const std::string& other : frames->cameras()) {
-        if (frames->is_active(camera) && other != camera) {
-            ok &= frames->choose_camera(other);
-        }
-    }
-
-    {
-        loupe::SecondView view(options, *built);
-        for (int i = 0; i < PLAYED; i++) {
-            ok &= frames->step(frames->dt_ms()) && same_as_main(*frames, view, camera, "played");
-        }
-        ok &= frames->seek(FAR) && same_as_main(*frames, view, camera, "sought far ahead");
-        ok &= frames->seek(NEAR) && same_as_main(*frames, view, camera, "sought back");
-        if (const auto home = frames->local_pose(object)) {
-            transformf_t up = *home;
-            up.position.y += LIFT;
-            ok &= frames->place(object, up) && same_as_main(*frames, view, camera, "an object placed");
-            ok &= frames->place(object, *home) && same_as_main(*frames, view, camera, "and put back");
-        } else {
-            ok = check(false, "the scene has the object to place");
-        }
-        if (const auto stands = frames->local_pose(camera)) {
-            const auto rising = [from = *stands](uint32_t t_ms) {
-                transformf_t at = from;
-                at.position.y += LIFT * static_cast<float>(t_ms) / 1000.0F;
-                return at;
-            };
-            ok &= frames->fly(camera, rising) && same_as_main(*frames, view, camera, "a camera flown");
-            ok &= frames->step(frames->dt_ms()) && same_as_main(*frames, view, camera, "a flight played");
-            ok &= frames->land(camera) && same_as_main(*frames, view, camera, "a camera landed");
-        }
-        const auto now = frames->moment();
-        auto directors = now->directors;
-        directors.insert(now->stopped.begin(), now->stopped.end());
-        for (const auto& [director, t_ms] : directors) {
-            ok &= frames->seek_director(director, t_ms + FAR) && same_as_main(*frames, view, camera, "a director held");
-            ok &= frames->play_director(director) && frames->step(frames->dt_ms())
-                  && same_as_main(*frames, view, camera, "a director playing on");
-        }
-        if (args.size() == 6) {
-            ok &= same_with_tracks(*frames, view, camera, args[5]);
-        }
-        if (frames->textures()) {
-            ok &= frames->set_textures(true, &why) && same_as_main(*frames, view, camera, "textures on");
-            ok &= frames->set_textures(false, &why) && same_as_main(*frames, view, camera, "textures off");
-        }
-        ok &= shrinks(*frames, view, camera);
-        for (int i = 0; i < QUEUED; i++) {
-            auto moment = *frames->moment();
-            moment.t_ms += static_cast<uint32_t>(i) * 1000U;
-            view.ask(std::move(moment), camera);
-        }
-        const auto began = std::chrono::steady_clock::now();
-        std::fprintf(stderr, "%s: closing with asks queued\n", TEST);
-        { const loupe::SecondView unasked(options, *built); }
-        ok &=
-            check(std::chrono::steady_clock::now() - began < std::chrono::seconds(1), "one never asked closes at once");
-    }
-    {
-        loupe::SecondView none(options, *built);
-        none.ask(*frames->moment(), "no such camera");
-        ok &= check(!picture(none).has_value() && none.failed(), "a camera the scene lacks gives no picture");
-    }
-    ok &= survives_no_copy(*frames, options, *built, camera);
-    ok &= frames->close();
-    ok &= copies_renderer();
-    return ok ? 0 : 1;
+    const bool ok = compares(args);
+    return copies_renderer() && ok ? 0 : 1;
 }
