@@ -47,6 +47,7 @@
 #include "window/autana_question.hpp"
 #include "window/background_job.hpp"
 #include "window/board_link.hpp"
+#include "window/camera_view.hpp"
 #include "window/compare_view.hpp"
 #include "window/console.hpp"
 #include "window/demo_project.hpp"
@@ -369,10 +370,11 @@ struct Shown {
     // When it was asked to open, and the seconds from then to its first frame in the viewport.
     std::chrono::steady_clock::time_point asked_at;
     std::optional<double> open_s;
+    window::CameraView corner;
 
     Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened, std::chrono::steady_clock::time_point asked)
         : frames(std::move(opened)), texture(gpu, frames->frame()), uploaded(frames->drawn()),
-          views(frames->has_views() ? debug_views() : std::vector<DebugView>{}), asked_at(asked) {
+          views(frames->has_views() ? debug_views() : std::vector<DebugView>{}), asked_at(asked), corner(gpu) {
         window::order_views(views);
         if (!frames->stream_state()) {
             cameras = frames->cameras();
@@ -510,6 +512,10 @@ observe_scene(const Shown& shown, Observed& seen) {
     seen.shot_status = shown.scene.shot.status;
     seen.frame_visible = shown.frame_visible;
     seen.toolbox_over_picture = shown.toolbox_over_picture;
+    if (shown.corner.shown && shown.corner.asked == shown.corner.drawn) {
+        seen.camera_view = shown.corner.camera;
+        seen.camera_view_ms = shown.corner.draw_ms;
+    }
     if (const std::optional<ViewCamera> camera = shown.frames->view_camera()) {
         seen.eye = camera->eye;
         seen.forward = camera->forward;
@@ -1002,6 +1008,10 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         window::draw_toolbox(*shown.editor);
         shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;
     }
+    shown.corner.camera = editing && !shown.compare ? window::corner_camera(*shown.editor, *shown.frames) : "";
+    if (window::draw_camera_view(shown.corner, {{at.x, rect.min.y}, seen.Max})) {
+        asked.follow = shown.corner.camera;
+    }
     return shown.observer.on && shown.observer.flight.changed;
 }
 
@@ -1060,6 +1070,9 @@ apply_shown(Shown& shown, const Folders& folders, Asked asked, bool moved, bool 
         shown.uploaded = shown.frames->drawn();
         // From the first frame shown on, a later refusal leaves it in view.
         shown.wait.drew = true;
+    }
+    if (shown.source) {
+        window::step_camera_view(shown.corner, *shown.frames, *shown.source);
     }
 }
 

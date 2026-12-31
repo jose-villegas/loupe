@@ -342,6 +342,8 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
         {"marks", observed.marks},
         {"origin", observed.origin},
         {"toolbox_over_picture", observed.toolbox_over_picture},
+        {"camera_view", observed.camera_view},
+        {"camera_view_ms", observed.camera_view_ms},
         {"shot_status", observed.shot_status},
         {"compare_matched", observed.compare_matched},
         {"eye", observed.eye ? nlohmann::json{observed.eye->x, observed.eye->y, observed.eye->z} : nlohmann::json()},
