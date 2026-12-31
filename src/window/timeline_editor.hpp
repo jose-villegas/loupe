@@ -77,14 +77,15 @@ struct CameraRow {
     std::string camera, director;
 };
 
-// An empty director shows the camera rows on the scene clock. A track
-// director keeps its own time and shares its zoom with Curves.
+// An empty director shows the camera rows on the scene clock, as is a track
+// director that plays with the scene; one that does not keeps its own time.
 struct TimelineEdit {
     std::string director, track;
     std::vector<CameraRow> cameras;
     std::string camera, last_selected;
     int key = 0;
     float time_s = 0.0F;
+    float frame_s = 0.0F; // the scene's frame time where the shown director is on its clock, else 0
     // While a track is edited, by a curve handle or a Curves field: one SetTracks when it ends.
     editor::ListEdit<editor::SetTracks> drag;
     std::map<std::string, std::vector<editor::Track>> sent;
@@ -98,10 +99,10 @@ struct TimelineEdit {
 // Opens `timelines`, by director, as the pack the scene opened with plays them,
 // showing the first of the scene's.
 void open_timelines(Editor& editor, std::map<std::string, editor::Timeline> timelines);
-// Keys the selected track at the time field: the selected object's placement
-// (as the Inspector shows it) with the track's offset taken off. False with
-// `why` set when no track is selected, its object is not the selected one, or
-// its field is not a placement's.
+// Keys the selected track at the time field, or at its key within half a frame
+// of it: the selected object's placement (as the Inspector shows it) with the
+// track's offset taken off. False with `why` set when no track is selected, its
+// object is not the selected one, or its field is not a placement's.
 bool key_here(Editor& editor, std::string* why);
 // Gives the engine each director's tracks that changed since they were
 // last tried, no edit being under way: scene_edit.py trck in the background,

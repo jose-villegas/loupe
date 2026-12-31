@@ -7,14 +7,18 @@ another time or click **Cancel** in the Viewport.
 To try Timeline and Curves, choose **Open demo project** on the start panel, open
 the copy, then click **Capybara in Sponza** in the Viewport.
 
-1. In **Timeline**, click **capybara.position** and set **Time** to `3`.
-   The capybara is halfway across the atrium. The **capybara.clip** row
-   shows where it switches from idle to walking and back.
-2. Open **Curves** beside Timeline and set **Key** to `2` (the third key).
+1. In **Timeline**, click **capybara.position** and set **Time** to `5.5`.
+   The big capybara has just reached its full gallop, the camera beside it. The
+   **capybara.clip** row shows where it goes from idle through a walk to a
+   gallop, and back.
+2. Open **Curves** beside Timeline and set **Key** to `3` (the fourth key).
    Change the middle **Value** field, Y, from `0` to `25` to lift the capybara.
-3. Once **Applying the edit** has gone, scrub the ruler to see the change.
+3. Once **Applying the edit** has gone, press **Play** to see the change.
    Press **Ctrl+Z** to undo or **Ctrl+S** to save it in the project's
-   `capybara_sponza/stroll.keys.toml`.
+   `capybara_sponza/run.keys.toml`.
+
+To see the camera's path, set **Director** to **Camera paths**, or select
+**camera** in the Outliner.
 
 The regular Sponza and Bistro demos use [camera paths](Camera-Paths.md).
 Pick a camera row in Timeline to see its path, then a diamond to edit that
@@ -27,10 +31,11 @@ tab beside it. Each track
 binds one field of a role's object (`prop.position`) and holds keys, or clip
 blocks for an animator. A camera-form keys file is a [camera path](Camera-Paths.md).
 
-A track director has its own clock. Seeking or stepping holds it at the
-chosen time. **Play** resumes the director and the scene from their
-respective times. Use **Director** to switch between timelines and camera
-paths. A click on a track's name or row picks the track Curves shows.
+The scene has one time. Seeking, stepping or playing under any director takes
+every director with `play = true` there, each on its own lap. One without it
+stays where you seek it until you press **Play** under it. Use **Director** to
+switch between timelines and camera paths. A click on a track's name or row
+picks the track Curves shows.
 
 The zoom slider under the rows sets the seconds both panels show, and a
 second stands at the same place in both. Curves has the ruler too, so either

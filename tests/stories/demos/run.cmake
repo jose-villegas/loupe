@@ -118,7 +118,7 @@ set(worked "${OUT}/worked/${NAME}")
 story(bistro.yaml bistro "FOLDER=${worked}" "NAME=${NAME}")
 edited("${worked}" "${DEMO}/bistro/street.keys.toml")
 story(capybara.yaml capybara "PROJECT=${worked}/loupe.project.toml")
-edited("${worked}" "${DEMO}/bistro/street.keys.toml\n${DEMO}/capybara_sponza/stroll.keys.toml")
+edited("${worked}" "${DEMO}/bistro/street.keys.toml\n${DEMO}/capybara_sponza/run.keys.toml")
 
 # A source fetched: no file of the copy counts as edited but the one serve.py edits.
 set(fetched "${OUT}/fetched/${NAME}")

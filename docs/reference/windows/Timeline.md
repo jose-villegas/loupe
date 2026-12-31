@@ -24,7 +24,7 @@ Click **Cancel** to stop on the current frame.
 | Director | chooses which director's tracks to show when there is a choice |
 | Camera paths | in a scene with tracks too, returns to the camera rows |
 | Previous frame, Next frame | steps back or forward by one frame and pauses |
-| Play, Pause | plays or pauses the scene and the selected track director |
+| Play, Pause | plays or pauses the scene, and the selected track director where it does not play with the scene |
 | Time | seconds along the selected path, director or scene; type to seek and pause |
 | Key here | keys the picked track at Time from where the Inspector places its object, less the track's offset; K does it too |
 | Save | saves the scene, its paths and its timelines, as Ctrl+S does |

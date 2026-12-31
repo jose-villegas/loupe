@@ -262,7 +262,7 @@ it:
 |---|---|
 | `copy.yaml`, `open.yaml` | Open demo project copies the three demos; each opens on its ready-made pack, plays and closes. The copy preserves the pinned Sponza and Bistro files and lists no edit |
 | `bistro.yaml` | copies, opens Bistro, moves its camera path's first key, saves, closes and opens the project again: the camera starts at the moved key |
-| `capybara.yaml` | opens Capybara in Sponza, scrubs Timeline, edits the middle position key in Curves, saves and verifies it after reopening |
+| `capybara.yaml` | opens Capybara in Sponza, scrubs the run, which takes the camera along, edits a position key in Curves, saves and verifies it after reopening |
 | `refreshed.yaml` | a copy of older demos is refreshed as it opens |
 | `retired.yaml` | a recent scene dropped during refresh leads to the current scene choices |
 | `edited.yaml` | one edited since is left alone, and Open a fresh copy puts another beside it |

@@ -35,7 +35,6 @@ execute_process(COMMAND "${GIT}" -C "${AUTANA_DIR}" -c filter.lfs.smudge= -c fil
                         -c filter.lfs.required=false -c core.autocrlf=false -c core.eol=lf
                         archive --format=tar -o "${OUT}/inputs.tar" HEAD launcher/demo/bistro launcher/demo/sponza
                         launcher/demo/capybara/capybara.blend launcher/demo/capybara/capybara.import.toml
-                        launcher/demo/capybara/copyright.txt
                 COMMAND_ERROR_IS_FATAL ANY)
 # The capybara's locked export, from the bake cache or autana's release.
 execute_process(COMMAND "${PYTHON}" "${AUTANA_DIR}/launcher/tools/bake/bake.py" path capybara.glb

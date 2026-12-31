@@ -118,7 +118,7 @@ if(firmware_packs)
         add_dependencies(loupe-storyboard walk_pack)
     endif()
     # Pinned builds can use firmware packs for the other two scenes.
-    install(FILES "${walk}/sponza.apak" "${AUTANA_DIR}/launcher/demo/capybara/copyright.txt"
+    install(FILES "${walk}/sponza.apak" "${CMAKE_CURRENT_SOURCE_DIR}/demos/capybara_sponza/copyright.txt"
             DESTINATION "${scenes_dir}/capybara_sponza")
     if(LOUPE_SAMPLES)
         install(FILES "${firmware_packs}/bistro.apak" "${firmware_packs}/sponza.apak" DESTINATION "${scenes_dir}")
