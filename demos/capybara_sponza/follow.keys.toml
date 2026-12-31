@@ -1,0 +1,99 @@
+# Follows the big capybara, 220 from it and 100 high: from beside its face at
+# rest, round toward its back as it runs, and back. As long as run.keys.toml.
+node = "camera"
+animation = "follow"
+
+[[keys]]
+t = 0
+eye = [-403, 100, -98]
+look_at = [-616, 35, -155]
+
+[[keys]]
+t = 3
+eye = [-403, 100, -98]
+look_at = [-616, 35, -155]
+
+[[keys]]
+t = 4
+eye = [-389, 100, -97]
+look_at = [-602, 35, -155]
+
+[[keys]]
+t = 4.75
+eye = [-345, 100, -84]
+look_at = [-553, 35, -155]
+
+[[keys]]
+t = 5.5
+eye = [-291, 100, -34]
+look_at = [-476, 35, -155]
+
+[[keys]]
+t = 6.25
+eye = [-274, 100, 31]
+look_at = [-391, 35, -155]
+
+[[keys]]
+t = 7
+eye = [-293, 100, 65]
+look_at = [-307, 35, -155]
+
+[[keys]]
+t = 7.75
+eye = [-306, 100, 49]
+look_at = [-223, 35, -155]
+
+[[keys]]
+t = 8.5
+eye = [-279, 100, 14]
+look_at = [-138, 35, -155]
+
+[[keys]]
+t = 9.25
+eye = [-209, 100, 1]
+look_at = [-54, 35, -155]
+
+[[keys]]
+t = 10
+eye = [-100, 100, 22]
+look_at = [30, 35, -155]
+
+[[keys]]
+t = 10.75
+eye = [53, 100, 56]
+look_at = [115, 35, -155]
+
+[[keys]]
+t = 11.5
+eye = [240, 100, 61]
+look_at = [199, 35, -155]
+
+[[keys]]
+t = 12.25
+eye = [421, 100, 16]
+look_at = [283, 35, -155]
+
+[[keys]]
+t = 13
+eye = [561, 100, -50]
+look_at = [367, 35, -155]
+
+[[keys]]
+t = 13.75
+eye = [650, 100, -90]
+look_at = [440, 35, -155]
+
+[[keys]]
+t = 14.5
+eye = [691, 100, -98]
+look_at = [479, 35, -155]
+
+[[keys]]
+t = 15.313
+eye = [700, 100, -98]
+look_at = [487, 35, -155]
+
+[[keys]]
+t = 28.126
+eye = [700, 100, -98]
+look_at = [487, 35, -155]

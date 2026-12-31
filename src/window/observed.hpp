@@ -95,6 +95,7 @@ struct Observed {
     // another version was placed by.
     std::string compare, compare_why; // compare_why: why the last one asked for did not come
     int compare_parts = 0, compare_matched = 0;
+    std::string scene_left_out, compare_left_out; // the line naming the sources not shown; empty with none
     std::string source_fetch; // the bar of a demo's source being fetched; empty with none, or a brief one
     // Whether the viewport shows the engine's latest frame: none drawn since its last upload.
     bool frame_current = true;

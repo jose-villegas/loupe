@@ -1,4 +1,4 @@
-"""Assemble the editable demo project from pinned assets and Loupe's walk."""
+"""Assemble the editable demo project from pinned assets and Loupe's run."""
 
 import gzip
 import io
@@ -7,7 +7,7 @@ import sys
 import tarfile
 
 
-def write_archive(source: Path, destination: Path) -> None:
+def write_archive(source: Path, export: Path, destination: Path) -> None:
     root = "launcher/demo/"
     walk = "capybara_sponza/"
     files = {}
@@ -16,11 +16,13 @@ def write_archive(source: Path, destination: Path) -> None:
             if item.isfile():
                 name = item.name.removeprefix(root).replace("capybara/", walk, 1)
                 files[name] = archive.extractfile(item).read()
+    # The model's .blend as autana's lock has it exported, so drawing it needs no Blender.
+    files[walk + "capybara.glb"] = export.read_bytes()
     files[walk + "sponza.textures.toml"] = files["sponza/sponza.textures.toml"]
     # The scene's weld is in its meshes' keys, where autana has one.
     if "sponza/sponza.weld.toml" in files:
         files[walk + "sponza.weld.toml"] = files["sponza/sponza.weld.toml"]
-    for path in sorted((Path(__file__).resolve().parents[1] / "demos" / walk).glob("*.toml")):
+    for path in sorted((Path(__file__).resolve().parents[1] / "demos" / walk).iterdir()):
         files[walk + path.name] = path.read_text(encoding="utf-8").encode()
     # The cache uses the archive digest. Keep it independent of checkout times.
     with destination.open("wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as compressed:
@@ -32,4 +34,4 @@ def write_archive(source: Path, destination: Path) -> None:
 
 
 if __name__ == "__main__":
-    write_archive(Path(sys.argv[1]), Path(sys.argv[2]))
+    write_archive(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))

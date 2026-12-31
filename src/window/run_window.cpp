@@ -485,6 +485,7 @@ observe_scene(const Shown& shown, Observed& seen) {
         seen.scene_ready = shown.scene.open && shown.scene.flight.camera.width > 0;
         if (shown.scene.sources) {
             seen.scene_samples = shown.scene.sources->reference->samples();
+            seen.scene_left_out = window::left_out_line(*shown.scene.sources);
         }
         seen.scene_eye_z = static_cast<double>(shown.scene.flight.fly.pose.position.z);
         seen.scene_selected = shown.editor->selected;

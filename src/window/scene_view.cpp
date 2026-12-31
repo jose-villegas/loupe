@@ -67,6 +67,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
     draw_shot(scene.shot, frames, &picture);
     draw_marks_buttons(editor.marks);
     draw_lighting(sources, frames);
+    draw_left_out(sources);
     if (sources.drawn != frames.drawn() || scene.selection != editor.selected) {
         sources.drawn = frames.drawn();
         scene.selection = editor.selected;

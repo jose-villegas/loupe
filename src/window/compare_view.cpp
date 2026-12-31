@@ -7,6 +7,7 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <set>
 #include <utility>
 
 #include "engine/engine_frame.hpp"
@@ -152,10 +153,25 @@ read_reference(const ReferenceAsk& ask, const std::stop_token& stop) {
     ReferenceRead read;
     read.ask = ask;
     read.lighting = project::read_lighting(ask.scene);
-    const std::vector<project::DrawnMesh> drawn = project::drawn_meshes(ask.scene);
+    std::vector<project::DrawnMesh> drawn = project::drawn_meshes(ask.scene);
     if (drawn.empty()) {
         read.why = std::format("{} draws no mesh made from a source file", utf8(ask.scene.filename()));
         return read;
+    }
+    std::set<fs::path> left_out;
+    std::erase_if(drawn, [&](const project::DrawnMesh& each) {
+        const bool unread = !source::reads(each.source);
+        if (unread) {
+            left_out.insert(each.source);
+        }
+        return unread;
+    });
+    if (drawn.empty()) {
+        read.why = std::format("{} draws only Blender files, which Loupe cannot read", utf8(ask.scene.filename()));
+        return read;
+    }
+    if (ask.other.empty()) {
+        read.left_out.assign(left_out.begin(), left_out.end());
     }
     if (ask.demos != nullptr && !ensure_sources(*ask.demos, missing_sources(ask.scene), &read.why, stop)) {
         return read;
@@ -180,6 +196,7 @@ open_compare(Gpu& gpu, ReferenceRead read, std::string* why) {
     view.lighting = std::move(read.lighting);
     view.name = std::move(read.name);
     view.parts = std::move(read.parts);
+    view.left_out = std::move(read.left_out);
     view.alignment = read.alignment;
     view.reference = MeshView::from_read(gpu, std::move(read), why);
     if (view.reference == nullptr) {
@@ -310,6 +327,7 @@ refresh_reference(CompareView& view, const Frames& frames, ImVec2 size) {
 FrameRect
 draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed, ViewFlight* flight,
              bool look) {
+    draw_left_out(view); // above both pictures, so they stay level
     const ImVec2 at = ImGui::GetCursorPos();
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const ImVec2 whole = ImGui::GetContentRegionAvail();
@@ -352,11 +370,35 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
     return rect;
 }
 
+std::string
+left_out_line(const CompareView& view) {
+    if (view.left_out.empty()) {
+        return {};
+    }
+    return std::format("Not shown: {}. Loupe cannot read Blender files.",
+                       view.left_out.size() == 1 ? utf8(view.left_out.front().filename())
+                                                 : std::format("{} source files", view.left_out.size()));
+}
+
+void
+draw_left_out(const CompareView& view) {
+    if (view.left_out.empty()) {
+        return;
+    }
+    hint(left_out_line(view).c_str());
+    std::string paths;
+    for (const fs::path& each : view.left_out) {
+        paths += (paths.empty() ? "" : "\n") + utf8(each);
+    }
+    ImGui::SetItemTooltip("%s", paths.c_str());
+}
+
 void
 observe_compare(const CompareView& view, Observed& seen) {
     seen.compare = view.name;
     seen.compare_samples = view.reference->samples();
     seen.compare_parts = static_cast<int>(view.parts.size());
+    seen.compare_left_out = left_out_line(view);
     seen.compare_matched = view.alignment ? view.alignment->matched : 0;
 }
 

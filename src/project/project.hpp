@@ -114,7 +114,8 @@ std::vector<Asset> scan(const Project& project, std::vector<std::vector<std::fil
 // The imports `scene`'s renderers name, in the file's order; none for a file that does not parse.
 std::vector<std::filesystem::path> scene_imports(const std::filesystem::path& scene);
 
-// A scene object that draws a mesh: its name, and the source its import was made from.
+// A scene object that draws a mesh: its name, and the source its import was
+// made from, or for a .blend the .glb of the same name beside it when there is one.
 struct DrawnMesh {
     std::string object;
     std::filesystem::path source;

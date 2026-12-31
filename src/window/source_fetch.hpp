@@ -16,8 +16,7 @@
 
 namespace loupe::window {
 
-// The demo sources a compare of `scene` lacks; none for a scene that draws a
-// file Loupe does not read, as no compare of it opens.
+// The demo sources a compare of `scene` lacks, but those of a type Loupe does not read.
 std::vector<project::DemoSource> missing_sources(const std::filesystem::path& scene);
 // Makes each of `missing` one kept, through `demos`; false, with `why` set, at the first that fails.
 bool ensure_sources(project::DemoSources& demos, const std::vector<project::DemoSource>& missing, std::string* why,

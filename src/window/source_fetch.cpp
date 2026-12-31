@@ -16,7 +16,7 @@ missing_sources(const fs::path& scene) {
     std::vector<project::DemoSource> missing;
     for (const project::DrawnMesh& drawn : project::drawn_meshes(scene)) {
         if (!source::reads(drawn.source)) {
-            return {};
+            continue;
         }
         std::optional<project::DemoSource> source = project::missing_source(drawn.source);
         if (source && std::ranges::find(missing, source->name, &project::DemoSource::name) == missing.end()) {

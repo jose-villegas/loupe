@@ -621,12 +621,45 @@ pick_director(Editor& editor, const Frames& frames) {
     ImGui::EndCombo();
 }
 
-// Holds the shown director at the time field's time, on the millisecond and within its length.
+// The scene file's director shown; none for the camera rows.
+const editor::DirectorSource*
+shown_source(const Editor& editor) {
+    const auto& directors = editor.work.docs.scene.directors;
+    const auto found = std::ranges::find(directors, editor.timeline.director, &editor::DirectorSource::director);
+    return found == directors.end() ? nullptr : &*found;
+}
+
+// The scene's play of a timeline `duration_s` long: on the lap now shown, or on the first.
+Play
+scene_play(const Frames& frames, float duration_s, bool this_lap) {
+    return {.shown_ms = this_lap ? frames.time_ms(frames.index() - 1) : 0,
+            .dt_ms = frames.dt_ms(),
+            .duration_s = duration_s,
+            .frames = frames.count()};
+}
+
+// The frame `seconds` along `play`, of those that can be shown.
+int
+scene_frame(const Frames& frames, float seconds, const Play& play) {
+    const int first = frames.first_seekable();
+    return std::clamp(frame_at(seconds, play), first, std::max(first, frames.count() - 1));
+}
+
+// Takes the scene, so every director that plays with it, to the shown one's `seconds`. A director
+// that does not play with the scene is held there, on the millisecond and within its length.
 void
 seek_to(Editor& editor, Frames& frames, Timeline& playback, float seconds, float duration_s) {
     playback.playing = false;
     playback.seek_to.reset();
     TimelineEdit& edit = editor.timeline;
+    const editor::DirectorSource* source = shown_source(editor);
+    const bool plays = source != nullptr && source->plays;
+    if (std::ranges::any_of(editor.work.docs.scene.directors, &editor::DirectorSource::plays)) {
+        playback.seek(scene_frame(frames, seconds, scene_play(frames, duration_s, plays && source->loops)));
+    }
+    if (plays) {
+        return;
+    }
     edit.time_s = std::clamp(editor::rounded(seconds, editor::TIME_STEP_S), 0.0F, duration_s);
     (void)frames.seek_director(edit.director, static_cast<uint32_t>(std::lround(edit.time_s * MS_PER_S)));
 }
@@ -684,14 +717,34 @@ transport(const TimeAxis& axis, bool playing, float seconds, float duration, boo
     return ask;
 }
 
+// Whether a director stands at its end, or on the frame before it, which seeking to its end shows.
+bool
+at_end(const Frames::DirectorClock& clock, uint32_t dt_ms) {
+    return clock.t_ms + dt_ms >= clock.duration_ms;
+}
+
+// Plays or pauses the scene, from its first frame when the shown director has `ended`.
+void
+toggle_scene(const Frames& frames, Timeline& playback, bool ended) {
+    playback.toggle(frames);
+    if (playback.playing && ended) {
+        playback.seek_to = frames.first_seekable();
+    }
+}
+
 void
 draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::optional<Frames::DirectorClock>& clock) {
-    const TimelineEdit& edit = editor.timeline;
+    TimelineEdit& edit = editor.timeline;
+    const editor::DirectorSource* source = shown_source(editor);
+    const bool plays = source != nullptr && source->plays;
+    edit.frame_s = plays ? static_cast<float>(frames.dt_ms()) / MS_PER_S : 0.0F;
     const bool playing = playback.playing && clock && clock->playing;
     const float duration_s = clock ? static_cast<float>(clock->duration_ms) / MS_PER_S : 0.0F;
     const Transport ask =
         transport(edit.drawn.axis, playing, edit.time_s, duration_s, edit.time_s <= 0, edit.time_s >= duration_s);
-    if (ask.toggle) {
+    if (ask.toggle && plays) {
+        toggle_scene(frames, playback, !source->loops && clock && at_end(*clock, frames.dt_ms()));
+    } else if (ask.toggle) {
         playback.seek_to.reset();
         if (playing && clock) {
             playback.playing = false;
@@ -908,12 +961,9 @@ frame_controls(const Frames& frames, Timeline& playback, bool path, const TimeAx
     if (ask.step != 0 || ask.time) {
         int target = shown + ask.step;
         if (ask.time && frames.dt_ms() > 0) {
-            const Play play{.shown_ms = frames.time_ms(shown),
-                            .dt_ms = frames.dt_ms(),
-                            .duration_s = axis.hi_s,
-                            .frames = frames.count()};
-            target = path ? frame_at(*ask.time, play)
-                          : static_cast<int>(std::lround(*ask.time * MS_PER_S / static_cast<float>(play.dt_ms))) - 1;
+            const auto dt = static_cast<float>(frames.dt_ms());
+            target = path ? scene_frame(frames, *ask.time, scene_play(frames, axis.hi_s, true))
+                          : static_cast<int>(std::lround(*ask.time * MS_PER_S / dt)) - 1;
         }
         playback.seek(std::clamp(target, first, last));
     }
@@ -1048,8 +1098,12 @@ key_here(Editor& editor, std::string* why) {
         return false;
     }
     std::vector<Track> now = timeline->tracks;
+    // A key can lie between two frames: the frame nearest it keys it.
+    const auto near = std::ranges::find_if(
+        track.keys, [&edit](const auto& key) { return std::abs(key.t - edit.time_s) <= edit.frame_s / 2; });
+    const float t = near == track.keys.end() ? edit.time_s : near->t;
     size_t index = 0;
-    now[*at] = editor::with_key_at(track, edit.time_s, editor::without_offset(track, *local), &index);
+    now[*at] = editor::with_key_at(track, t, editor::without_offset(track, *local), &index);
     editor.work.push(std::make_unique<editor::SetTracks>(timeline->director, timeline->tracks, std::move(now)));
     edit.key = static_cast<int>(index);
     return true;
