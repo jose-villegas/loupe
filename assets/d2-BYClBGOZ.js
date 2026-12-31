@@ -274,6 +274,9 @@ LoupeLoupeC_draw: {
   M_mesh_drawing: {
     label: "mesh_drawing"
   }
+  M_depth_copy: {
+    label: "depth_copy"
+  }
   M_ray_drawing: {
     label: "ray_drawing"
   }
@@ -284,25 +287,26 @@ LoupeLoupeC_draw: {
     label: "gpu_device"
   }
 }
-LoupeLoupeC_engine: {
-  label: "engine"
-}
 LoupeLoupeC_project: {
   label: "project"
 }
 LoupeLoupeC_source: {
   label: "source"
 }
+LoupeLoupeC_engine: {
+  label: "engine"
+}
 
 LoupeLoupeC_window -> LoupeLoupeC_draw.M_path_trace
 LoupeLoupeC_draw.M_path_trace -> LoupeLoupeC_draw.M_denoise
+LoupeLoupeC_draw.M_depth_copy -> LoupeLoupeC_draw.M_gpu_memory
+LoupeLoupeC_draw.M_mesh_drawing -> LoupeLoupeC_draw.M_depth_copy
 LoupeLoupeC_draw.M_gpu_memory -> LoupeLoupeC_draw.M_gpu_device
-LoupeLoupeC_draw.M_ray_drawing -> LoupeLoupeC_draw.M_gpu_memory
 LoupeLoupeC_draw.M_mesh_drawing -> LoupeLoupeC_draw.M_ray_drawing
 LoupeLoupeC_draw.M_path_trace -> LoupeLoupeC_draw.M_mesh_drawing
 LoupeLoupeC_draw.M_ray_drawing -> LoupeLoupeC_draw.M_mesh_drawing
 LoupeLoupeC_draw.M_denoise -> LoupeLoupeC_engine
-LoupeLoupeC_draw.M_mesh_drawing -> LoupeLoupeC_engine
+LoupeLoupeC_draw.M_depth_copy -> LoupeLoupeC_engine
 LoupeLoupeC_draw.M_mesh_drawing -> LoupeLoupeC_project
 LoupeLoupeC_draw.M_mesh_drawing -> LoupeLoupeC_source
 `;case`c_editor`:return`direction: down
@@ -1067,6 +1071,9 @@ LoupeLoupeC_window: {
   M_editor: {
     label: "editor"
   }
+  M_scene_marks: {
+    label: "scene_marks"
+  }
   M_shot: {
     label: "shot"
   }
@@ -1134,6 +1141,9 @@ LoupeLoupeC_board: {
 LoupeLoupeC_source: {
   label: "source"
 }
+LoupeLoupeC_draw: {
+  label: "draw"
+}
 LoupeLoupeC_packages: {
   label: "packages"
 }
@@ -1142,9 +1152,6 @@ LoupeLoupeC_update: {
 }
 LoupeLoupeC_log: {
   label: "log"
-}
-LoupeLoupeC_draw: {
-  label: "draw"
 }
 LoupeLoupeC_editor: {
   label: "editor"
@@ -1205,11 +1212,13 @@ LoupeLoupeC_window.M_outliner -> LoupeLoupeC_window.M_outliner_menu
 LoupeLoupeC_window.M_source_view -> LoupeLoupeC_window.M_outliner
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_packages_panel
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_panels
+LoupeLoupeC_window.M_scene_marks -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_project_menu
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_scene_view
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_source_fetch
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_source_view
+LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_scene_marks
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_shot
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_window.M_wait_notice
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_theme
@@ -1222,9 +1231,9 @@ LoupeLoupeC_window.M_loose_job -> LoupeLoupeC_log
 LoupeLoupeC_window.M_observed -> LoupeLoupeC_engine
 LoupeLoupeC_window.M_observed -> LoupeLoupeC_record
 LoupeLoupeC_window.M_outliner_menu -> LoupeLoupeC_src
-LoupeLoupeC_window.M_progressive -> LoupeLoupeC_draw
 LoupeLoupeC_window.M_project_menu -> LoupeLoupeC_src
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_board
+LoupeLoupeC_window.M_scene_marks -> LoupeLoupeC_draw
 LoupeLoupeC_window.M_shot -> LoupeLoupeC_packages
 LoupeLoupeC_window.M_shot -> LoupeLoupeC_update
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_project

@@ -179,22 +179,24 @@ graph TB
     LoupeLoupeC_draw.M_path_trace@{ shape: rectangle, label: "path_trace" }
     LoupeLoupeC_draw.M_denoise@{ shape: rectangle, label: "denoise" }
     LoupeLoupeC_draw.M_mesh_drawing@{ shape: rectangle, label: "mesh_drawing" }
+    LoupeLoupeC_draw.M_depth_copy@{ shape: rectangle, label: "depth_copy" }
     LoupeLoupeC_draw.M_ray_drawing@{ shape: rectangle, label: "ray_drawing" }
     LoupeLoupeC_draw.M_gpu_memory@{ shape: rectangle, label: "gpu_memory" }
     LoupeLoupeC_draw.M_gpu_device@{ shape: rectangle, label: "gpu_device" }
   end
-  LoupeLoupeC_engine@{ shape: rectangle, label: "engine" }
   LoupeLoupeC_project@{ shape: rectangle, label: "project" }
   LoupeLoupeC_source@{ shape: rectangle, label: "source" }
+  LoupeLoupeC_engine@{ shape: rectangle, label: "engine" }
   LoupeLoupeC_window -.-> LoupeLoupeC_draw.M_path_trace
   LoupeLoupeC_draw.M_path_trace -.-> LoupeLoupeC_draw.M_denoise
+  LoupeLoupeC_draw.M_depth_copy -.-> LoupeLoupeC_draw.M_gpu_memory
+  LoupeLoupeC_draw.M_mesh_drawing -.-> LoupeLoupeC_draw.M_depth_copy
   LoupeLoupeC_draw.M_gpu_memory -.-> LoupeLoupeC_draw.M_gpu_device
-  LoupeLoupeC_draw.M_ray_drawing -.-> LoupeLoupeC_draw.M_gpu_memory
   LoupeLoupeC_draw.M_mesh_drawing -.-> LoupeLoupeC_draw.M_ray_drawing
   LoupeLoupeC_draw.M_path_trace -.-> LoupeLoupeC_draw.M_mesh_drawing
   LoupeLoupeC_draw.M_ray_drawing -.-> LoupeLoupeC_draw.M_mesh_drawing
   LoupeLoupeC_draw.M_denoise -.-> LoupeLoupeC_engine
-  LoupeLoupeC_draw.M_mesh_drawing -.-> LoupeLoupeC_engine
+  LoupeLoupeC_draw.M_depth_copy -.-> LoupeLoupeC_engine
   LoupeLoupeC_draw.M_mesh_drawing -.-> LoupeLoupeC_project
   LoupeLoupeC_draw.M_mesh_drawing -.-> LoupeLoupeC_source
 `;case`c_editor`:return`---
@@ -610,6 +612,7 @@ graph TB
     LoupeLoupeC_window.M_fetched_row@{ shape: rectangle, label: "fetched_row" }
     LoupeLoupeC_window.M_compare_view@{ shape: rectangle, label: "compare_view" }
     LoupeLoupeC_window.M_editor@{ shape: rectangle, label: "editor" }
+    LoupeLoupeC_window.M_scene_marks@{ shape: rectangle, label: "scene_marks" }
     LoupeLoupeC_window.M_shot@{ shape: rectangle, label: "shot" }
     LoupeLoupeC_window.M_background_job@{ shape: rectangle, label: "background_job" }
     LoupeLoupeC_window.M_wait_notice@{ shape: rectangle, label: "wait_notice" }
@@ -633,10 +636,10 @@ graph TB
   end
   LoupeLoupeC_board@{ shape: rectangle, label: "board" }
   LoupeLoupeC_source@{ shape: rectangle, label: "source" }
+  LoupeLoupeC_draw@{ shape: rectangle, label: "draw" }
   LoupeLoupeC_packages@{ shape: rectangle, label: "packages" }
   LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   LoupeLoupeC_log@{ shape: rectangle, label: "log" }
-  LoupeLoupeC_draw@{ shape: rectangle, label: "draw" }
   LoupeLoupeC_editor@{ shape: rectangle, label: "editor" }
   LoupeLoupeC_engine@{ shape: rectangle, label: "engine" }
   LoupeLoupeC_record@{ shape: rectangle, label: "record" }
@@ -687,11 +690,13 @@ graph TB
   LoupeLoupeC_window.M_source_view -.-> LoupeLoupeC_window.M_outliner
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_packages_panel
   LoupeLoupeC_window.M_path_editor -.-> LoupeLoupeC_window.M_panels
+  LoupeLoupeC_window.M_scene_marks -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_project_panel -.-> LoupeLoupeC_window.M_project_menu
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_scene_view
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_source_fetch
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_source_view
+  LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_scene_marks
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_shot
   LoupeLoupeC_window.M_source_fetch -.-> LoupeLoupeC_window.M_wait_notice
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_theme
@@ -704,9 +709,9 @@ graph TB
   LoupeLoupeC_window.M_observed -.-> LoupeLoupeC_engine
   LoupeLoupeC_window.M_observed -.-> LoupeLoupeC_record
   LoupeLoupeC_window.M_outliner_menu -.-> LoupeLoupeC_src
-  LoupeLoupeC_window.M_progressive -.-> LoupeLoupeC_draw
   LoupeLoupeC_window.M_project_menu -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_board
+  LoupeLoupeC_window.M_scene_marks -.-> LoupeLoupeC_draw
   LoupeLoupeC_window.M_shot -.-> LoupeLoupeC_packages
   LoupeLoupeC_window.M_shot -.-> LoupeLoupeC_update
   LoupeLoupeC_window.M_source_fetch -.-> LoupeLoupeC_project
