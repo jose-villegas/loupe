@@ -1,8 +1,10 @@
-# The prop can stay at 1.5 s while the camera path plays and seeks.
+# The prop's director does not play with the scene: a scrub under it takes the
+# camera path to the same time, and it stays while the path plays and seeks.
 - loupe.open: ["${SCENE}", "--dt", "100"]
 - loupe.click: //Timeline/prop.position
 - loupe.input: {ref: //Timeline/Time, value: "1.5"}
-  check: [{loupe.director_ms: ~, eq: 1500}, {loupe.drawn: ~, eq: 2}]
+  check: [{loupe.director_ms: ~, eq: 1500}]
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 15}], timeout_s: 30}
 - loupe.click: //Outliner/tour
   check: [{loupe.key_marks_ms: ~, near: [[0, 2000, 4000], 0.01]}]
 - loupe.input: {ref: //Timeline/Time, value: "2"}
@@ -21,7 +23,7 @@
     - {loupe.director_playing: ~, eq: false}
     - {loupe.track_error: ~, le: "${TOLERANCE}"}
 - loupe.click: //Timeline/Next frame
-  check: [{loupe.director_ms: ~, eq: 1600}, {loupe.drawn: ~, eq: "${FRAME}"}]
+- loupe.wait: {until: [{loupe.director_ms: ~, eq: 1600}, {loupe.drawn: ~, eq: 16}], timeout_s: 30}
 - loupe.click: //Timeline/Director
 - loupe.click: //##Combo_00/Camera paths
 - loupe.input: {ref: //Timeline/Time, value: "0.5"}

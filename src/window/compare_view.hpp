@@ -52,11 +52,13 @@ struct ReferenceRead : SourceRead {
     project::Lighting lighting;
     std::string name; // the file's, or how many sources
     std::vector<ReferencePart> parts;
-    std::optional<source::Alignment> alignment; // none for the scene's own sources, placed exactly
+    std::vector<std::filesystem::path> left_out; // the scene's own sources of a type Loupe does not read
+    std::optional<source::Alignment> alignment;  // none for the scene's own sources, placed exactly
 };
 
 // Off the window's thread. A demo's source that is not kept yet is waited for,
-// or fetched. Another version is laid over the source whose
+// or fetched. A source of a type Loupe does not read is left out, and a scene of
+// nothing else refused. Another version is laid over the source whose
 // objects it shares the most names with, and refused when it lines up with none.
 ReferenceRead read_reference(const ReferenceAsk& ask, const std::stop_token& stop);
 
@@ -72,6 +74,7 @@ struct CompareView {
     std::string name;
     std::unique_ptr<MeshView> reference;
     std::vector<ReferencePart> parts;
+    std::vector<std::filesystem::path> left_out;
     std::optional<source::Alignment> alignment;
     int64_t drawn = -1; // Frames::drawn() when the reference last checked its placements
 };
@@ -97,6 +100,11 @@ CompareAsk draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& readi
 // frame went. `observed`: the frame is seen from outside its camera, which the reference does not follow.
 FrameRect draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames, bool observed,
                        ViewFlight* flight, bool look);
+
+// What `view` leaves out and why; empty with nothing left out.
+std::string left_out_line(const CompareView& view);
+// That line as a hint, the whole paths in its tooltip.
+void draw_left_out(const CompareView& view);
 
 void observe_compare(const CompareView& view, Observed& seen);
 

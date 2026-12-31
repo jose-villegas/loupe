@@ -1,0 +1,25 @@
+# one_time's scene with a track director that does not loop: Play at its 3 s end
+# starts the scene, and so the camera path too, from its first frame.
+- loupe.open: ["${SCENE}", "--dt", "100"]
+- loupe.click: //Timeline/prop.position
+- loupe.input: {ref: //Timeline/Time, value: "2.8"}
+- loupe.wait: {until: [{loupe.director_ms: ~, eq: 2800}], timeout_s: 30}
+- loupe.click: //Timeline/Play
+- loupe.wait: {until: [{loupe.director_ms: ~, eq: 3000}], timeout_s: 30}
+- name: The scene goes on past the director's end until it is paused
+  loupe.click: //Timeline/Pause
+  check: [{loupe.drawn: ~, ge: 30}]
+- name: Played from the end
+  loupe.click: //Timeline/Play
+- loupe.wait: {until: [{loupe.director_ms: ~, lt: 1500}], timeout_s: 10}
+- name: Played from the end typed
+  loupe.input: {ref: //Timeline/Time, value: "3"}
+- loupe.wait: {until: [{loupe.director_ms: ~, ge: 2900}], timeout_s: 30}
+- loupe.click: //Timeline/Play
+- loupe.wait: {until: [{loupe.director_ms: ~, lt: 1500}], timeout_s: 10}
+- loupe.wait: {until: [{loupe.director_ms: ~, ge: 500}], timeout_s: 30}
+- loupe.click: //Timeline/Pause
+- loupe.keep: {AT: director_ms}
+- loupe.click: //Timeline/Director
+- loupe.click: //##Combo_00/Camera paths
+  check: [{loupe.playhead_ms: ~, near: ["${AT}", 0.01]}]

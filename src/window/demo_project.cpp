@@ -169,7 +169,7 @@ draw_demo_scenes(const fs::path& root) {
     if (ImGui::Button("Capybara in Sponza")) {
         return root / project::WALK_FOLDER / "sponza.scene.toml";
     }
-    ImGui::TextWrapped("Scrub the walk in Timeline. Select capybara.position and open Curves to edit the motion.");
+    ImGui::TextWrapped("Scrub the run in Timeline. Select capybara.position and open Curves to edit the motion.");
     ImGui::Spacing();
     if (ImGui::Button("Sponza")) {
         return root / "sponza" / "sponza.scene.toml";

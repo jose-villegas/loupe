@@ -12,6 +12,7 @@
 #   bistro.yaml, capybara.yaml  a copy edited, saved and opened again: camera and position keys
 #   refreshed.yaml, edited.yaml  a copy from older demos: refreshed; left alone once edited, a fresh one put beside it
 #   source.yaml   a copy with one scene more, whose source is fetched from a folder (serve.py) and compared with
+#   blend.yaml    another such copy's scene of that source and a .blend: Scene and Compare show the first and name the second
 #   older.yaml    a project whose scene has a setting this autana does not know
 #   no_python.yaml  a copy with one scene edited, on a bare PATH; only when not PINNED
 #
@@ -118,7 +119,7 @@ set(worked "${OUT}/worked/${NAME}")
 story(bistro.yaml bistro "FOLDER=${worked}" "NAME=${NAME}")
 edited("${worked}" "${DEMO}/bistro/street.keys.toml")
 story(capybara.yaml capybara "PROJECT=${worked}/loupe.project.toml")
-edited("${worked}" "${DEMO}/bistro/street.keys.toml\n${DEMO}/capybara_sponza/stroll.keys.toml")
+edited("${worked}" "${DEMO}/bistro/street.keys.toml\n${DEMO}/capybara_sponza/run.keys.toml")
 
 # A source fetched: no file of the copy counts as edited but the one serve.py edits.
 set(fetched "${OUT}/fetched/${NAME}")
@@ -127,6 +128,13 @@ execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/serve.py" attic "
                 COMMAND_ERROR_IS_FATAL ANY)
 story(source.yaml source "PROJECT=${fetched}/loupe.project.toml" "SERVED=${OUT}/served")
 edited("${fetched}" "${DEMO}/bistro/street.keys.toml")
+
+# Beside a .blend it is fetched too, for a copy whose source is not kept yet.
+set(blend "${OUT}/blend/${NAME}")
+file(COPY "${untouched}" DESTINATION "${OUT}/blend")
+execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/serve.py" attic "${blend}" "${AUTANA}" "${OUT}/blend-served"
+                COMMAND_ERROR_IS_FATAL ANY)
+story(blend.yaml blend "PROJECT=${blend}/loupe.project.toml" "SERVED=${OUT}/blend-served")
 
 # Copies of older demos, with and without an edit.
 file(COPY "${untouched}" DESTINATION "${OUT}/refreshed")

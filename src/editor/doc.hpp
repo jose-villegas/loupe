@@ -69,11 +69,13 @@ struct Object {
 bool placeable(const Object& object);
 
 // A director as scene_edit.py read gives it: its object, the keys file its
-// timeline plays (empty for one from a .glb) and its roles' objects.
+// timeline plays (empty for one from a .glb), its roles' objects, and whether
+// it plays from the scene's start, so on the scene's time, and loops.
 struct DirectorSource {
     std::string director;
     std::filesystem::path keys;
     std::map<std::string, std::string> bind;
+    bool plays = false, loops = false;
 };
 
 // The scene file, its objects in the file's order, and its directors.

@@ -1,0 +1,63 @@
+# Both rest 3 s, take 2.5 s to a full gallop, 2.5 s to stop, and rest again.
+# Each clip's speed matches the ground its block covers, so the feet hold.
+# Select capybara.position in Timeline, then open Curves to change the run.
+animation = "run"
+duration = 28.126
+
+[[tracks]]
+track = "capybara"
+field = "position"
+interp = "cubic"
+keys = [
+    { t = 0, v = [-616, 0, -155], in = [0, 0, 0], out = [0, 0, 0] },
+    { t = 3, v = [-616, 0, -155], in = [0, 0, 0], out = [0, 0, 0] },
+    { t = 4.25, v = [-589.7, 0, -155], in = [56.2, 0, 0], out = [56.2, 0, 0] },
+    { t = 5.5, v = [-475.5, 0, -155], in = [112.4, 0, 0], out = [112.4, 0, 0] },
+    { t = 12.813, v = [346.5, 0, -155], in = [112.4, 0, 0], out = [112.4, 0, 0] },
+    { t = 14.063, v = [460.7, 0, -155], in = [56.2, 0, 0], out = [56.2, 0, 0] },
+    { t = 15.313, v = [487, 0, -155], in = [0, 0, 0], out = [0, 0, 0] },
+]
+
+[[tracks]]
+track = "capybara"
+field = "clip"
+blocks = [
+    { t = 0, clip = "idle" },
+    { t = 3.2, clip = "walk", speed = 0.51, blend_ms = 300 },
+    { t = 3.9, clip = "walk_fast", speed = 0.88, blend_ms = 300 },
+    { t = 4.5, clip = "gallop", speed = 0.889, blend_ms = 300 },
+    { t = 5.4, clip = "gallop" },
+    { t = 12.6, clip = "gallop", speed = 0.9 },
+    { t = 13.81, clip = "walk_fast", speed = 0.89, blend_ms = 300 },
+    { t = 14.41, clip = "walk", speed = 0.51, blend_ms = 300 },
+    { t = 15.11, clip = "idle", blend_ms = 300 },
+]
+
+[[tracks]]
+track = "capybara_small"
+field = "position"
+interp = "cubic"
+keys = [
+    { t = 0, v = [-616, 0, -80], in = [0, 0, 0], out = [0, 0, 0] },
+    { t = 3, v = [-616, 0, -80], in = [0, 0, 0], out = [0, 0, 0] },
+    { t = 4.25, v = [-602.8, 0, -80], in = [28.1, 0, 0], out = [28.1, 0, 0] },
+    { t = 5.5, v = [-545.8, 0, -80], in = [56.2, 0, 0], out = [56.2, 0, 0] },
+    { t = 22.626, v = [416.8, 0, -80], in = [56.2, 0, 0], out = [56.2, 0, 0] },
+    { t = 23.876, v = [473.8, 0, -80], in = [28.1, 0, 0], out = [28.1, 0, 0] },
+    { t = 25.126, v = [487, 0, -80], in = [0, 0, 0], out = [0, 0, 0] },
+]
+
+[[tracks]]
+track = "capybara_small"
+field = "clip"
+blocks = [
+    { t = 0, clip = "idle" },
+    { t = 3.2, clip = "walk", speed = 0.51, blend_ms = 300 },
+    { t = 3.9, clip = "walk_fast", speed = 0.88, blend_ms = 300 },
+    { t = 4.5, clip = "gallop", speed = 0.889, blend_ms = 300 },
+    { t = 5.4, clip = "gallop" },
+    { t = 22.2, clip = "gallop", speed = 0.91 },
+    { t = 23.63, clip = "walk_fast", speed = 0.88, blend_ms = 300 },
+    { t = 24.23, clip = "walk", speed = 0.5, blend_ms = 300 },
+    { t = 24.93, clip = "idle", blend_ms = 300 },
+]

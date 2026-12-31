@@ -1,0 +1,8 @@
+Capybara model: capybara.blend and capybara.glb in the demo project, and the
+model converted from them in the sponza.apak of Capybara in Sponza.
+Made by Javiera Krinfokai, who holds all rights to it.
+Given for use in Autana and Loupe only.
+
+The model is not covered by the repository's licence, the GNU GPL 3.0. Neither
+the model nor the files converted from it may be used outside Autana and Loupe,
+or passed on separately from them, without her permission.
