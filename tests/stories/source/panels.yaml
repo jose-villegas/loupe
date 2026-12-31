@@ -1,0 +1,54 @@
+# A panel closed by its x comes back from the Window menu to its home, docked
+# or floating, and Reset layout gives back the picture the scene opened with,
+# each time with the Timeline in focus.
+- loupe.open: props.scene.toml --dt 100 --frames 200
+- loupe.wait: 3
+  check: [{loupe.panels: ~, eq: Viewport Outliner Inspector Project Timeline Curves}]
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Timeline"
+- loupe.wait: 2
+- loupe.screenshot: opened.png
+- loupe.click: "//Outliner/#CLOSE"
+- loupe.click: "//Project/#CLOSE"
+- loupe.wait: 2
+  check: [{loupe.panels: ~, eq: Viewport Inspector Timeline Curves}]
+- loupe.absent: //Outliner
+- loupe.screenshot: closed.png
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Outliner"
+- loupe.visible: //Outliner/camera
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Project"
+- loupe.wait: 2
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Timeline"
+- loupe.wait: 2
+- loupe.screenshot: back.png
+- name: The Console and the Frame debugger open in their places, the Inspector goes
+  loupe.key: ctrl+shift+c
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Frame debugger"
+- loupe.click: "//Inspector/#CLOSE"
+- loupe.wait: 2
+  check: [{loupe.panels: ~, eq: Viewport Outliner Project Timeline Curves Frame debugger Console}]
+- name: Picked while shown, the Timeline comes to the front
+  loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Timeline"
+- loupe.visible: //Timeline/Play
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Reset layout"
+- loupe.wait: 3
+  check: [{loupe.panels: ~, eq: Viewport Outliner Inspector Project Timeline Curves}]
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Timeline"
+- loupe.wait: 2
+- loupe.screenshot: reset.png
+- name: Closed with the project, the Outliner is back in the next one
+  loupe.click: "//Outliner/#CLOSE"
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Close Project"
+- loupe.wait: {until: [{loupe.screen: ~, eq: start}], timeout_s: 15}
+- loupe.wait: 2
+  check: [{loupe.panels: ~, eq: ""}]
+- loupe.open: props.scene.toml --dt 100 --frames 200
+- loupe.visible: //Outliner/camera

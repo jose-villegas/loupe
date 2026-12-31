@@ -3,8 +3,8 @@
 The picked Timeline track's curve and keys, on the Timeline's time axis: a
 key stands where its diamond does, and the Timeline's zoom slider zooms it; its
 values always fit the graph. It docks as a tab beside the
-[Timeline](Timeline.md). **Window > Curves** brings it back. For camera
-paths, edit the keys in the [Inspector](Inspector.md).
+[Timeline](Timeline.md). In a scene with tracks, **Window > Curves**
+brings it back. For camera paths, edit the keys in the [Inspector](Inspector.md).
 
 ![Curves on a capybara's position, its key at 3 s picked](../../shots/curves.png)
 

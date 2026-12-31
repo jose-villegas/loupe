@@ -260,6 +260,7 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
     nlohmann::json fields = {
         {"screen", observed.screen},
         {"refusal", observed.refusal},
+        {"panels", observed.panels},
         {"packages", observed.packages},
         {"packages_selected", observed.packages_selected},
         {"packages_status", observed.packages_status},

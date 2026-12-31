@@ -8,7 +8,7 @@ hand:
 | Kind | Read from |
 |---|---|
 | window | icons.hpp's window_id()s and named strings, and any ImGui::Begin("...") |
-| menu | MenuItem and BeginMenu inside the menu bar |
+| menu | MenuItem and BeginMenu inside the menu bar, and the panels dock_panels.hpp's table names |
 | control | every call of a function that takes `const char* label`, as imgui.h and src/window's headers declare them |
 | key | every ImGuiKey chord under src/ |
 | mouse | every IsMouse*(ImGuiMouseButton_*) and IsItemClicked, the wheel and the right-click menus |
@@ -21,7 +21,8 @@ hand:
 
 A control whose label the gate cannot read, such as a name from the scene,
 is a gap unless its call is marked `// manual: data` on its line or the one
-before; so is a mouse query the gate cannot name. A label with a literal on
+before; so is a mouse query the gate cannot name. So is a window begun with an
+x outside dock_panels.cpp, whose table the Window menu lists. A label with a literal on
 one side and data on the other counts only the literal. Which window page a
 control's row is on is not checked, and SeparatorText headings are layout,
 not controls.
@@ -97,6 +98,8 @@ GESTURES = {
 }
 UNREAD = f"a control whose label the gate cannot read; give it one, or mark it {DATA_MARK!r}"
 
+UNLISTED = "a window with an x that the Window menu does not list; give it a row in dock_panels.hpp"
+
 
 @dataclass
 class Pieces:
@@ -159,6 +162,18 @@ def arrays(sources: dict[str, str]) -> dict[str, list[str]]:
             named = re.findall(r'\.name\s*=\s*"([^"]*)"', body)
             found[m.group(1)] = named or STRING.findall(body)
     return found
+
+
+def panel_table(text: str, names: dict[str, str]) -> list[str]:
+    """The names of the panels dock_panels.hpp's table lists."""
+    return [names[m] for m in re.findall(r"\.window = named\((\w+)\)", text)]
+
+
+def looped(text: str, at: int, arg: str, arrs: dict[str, list[str]]) -> list[str]:
+    """The strings of the array whose loop, begun above `at`, gives the name `arg` reads."""
+    row = re.match(r"\s*(\w+)\.(?:\w+\.)*name\s*$", arg)
+    loops = re.findall(rf"\b{row.group(1)}\s*:\s*(\w+)\)", text[:at]) if row else []
+    return arrs.get(loops[-1], []) if loops else []
 
 
 def label(raw: str) -> str:
@@ -224,6 +239,10 @@ def scan_window_code(
     for m in re.finditer(r'ImGui::Begin\("([^"]+)"', text):
         if not marked(text, m.start()):
             pieces.add("window", label(m.group(1)) or m.group(1), f"{file}:{line_of(text, m.start())}")
+    for m in re.finditer(r"ImGui::Begin\(", text):
+        given = arguments(text, m.end(), first_only=False)[len(arguments(text, m.end())) + 1 :]
+        if given and arguments(given, 0).strip() != "nullptr" and not file.endswith("/dock_panels.cpp"):
+            unread.append(f"{file}:{line_of(text, m.start())}: {UNLISTED}")
     # Menus: MenuItems in the bar under their menu, the others controls.
     in_bar = False
     stack: list[str] = []
@@ -239,10 +258,12 @@ def scan_window_code(
         elif token == "EndMenu":
             stack.pop()
         else:
-            texts = candidates(arguments(text, m.end()), consts, names)
+            arg = arguments(text, m.end())
+            texts = candidates(arg, consts, names) or looped(text, m.start(), arg, arrs)
+            in_menu = in_bar or bool(stack)
             for text_of in texts:
                 item = label(text_of)
-                pieces.add("menu" if in_bar else "control", " > ".join([*stack, item]) if in_bar else item, where)
+                pieces.add("menu" if in_menu else "control", " > ".join([*stack, item]) if in_menu else item, where)
             if not texts and not marked(text, m.start()):
                 unread.append(f"{where}: {UNREAD}")
     # Controls: every labelled call but a definition, which starts its line.
@@ -331,6 +352,7 @@ def scan(root: Path) -> tuple[Pieces, dict[str, dict[str, list[str]]], list[str]
     # The program's own sources: loupe-storyboard drives the window, it is not a part of it.
     app = {f: t for f, t in sources.items() if not f.startswith("src/storyboard/")}
     arrs = arrays(sources)
+    arrs["PANELS"] = panel_table(read("src/window/dock_panels.hpp"), names)
     if not (root / "third_party/imgui/imgui.h").is_file():
         raise SystemExit("third_party/imgui is not checked out: the gate reads its widgets from imgui.h")
     calls = label_calls(read("third_party/imgui/imgui.h"), [t for f, t in app.items() if f.endswith(".hpp")])
@@ -552,7 +574,7 @@ void bar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Window")) {
-        ImGui::MenuItemEx(CONSOLE.name, CONSOLE.icon, "Ctrl+Shift+C", x);
+        for (const PanelRow& row : PANELS) { ImGui::MenuItemEx(row.window.name, row.window.icon, keys, x); }
         ImGui::EndMenu();
     }
     ImGui::MenuItemEx(ready ? READY.data() : ABOUT.name, ABOUT.icon);
@@ -585,10 +607,13 @@ void panel() {
     ImGui::Begin("Spinner");
     ImGui::MenuItem(recent.c_str());
     if (ImGui::IsMouseReleased(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_X1)) {}
+    ImGui::Begin(CONSOLE.title.data(), &open);
+    ImGui::Begin(CONSOLE.title.data(), nullptr, flags);
 }
 '''
     arrs = arrays({"a": 'constexpr std::array<F, 2> FIELDS = {{{.name = "position"}, {.name = "scale"}}};\n'
                          'constexpr std::array<const char*, 2> LABELS = {"t (s)", "eye"};'})
+    arrs["PANELS"] = panel_table("PanelRow{.panel = Panel::Console, .window = named(CONSOLE)},", names)
     pieces = Pieces()
     unread = scan_window_code("snippet.cpp", code, names, arrs, calls, pieces)
     scan_keys("snippet.cpp", code, pieces)
@@ -607,8 +632,8 @@ void panel() {
             print(f"self-test {kind}: got {sorted(got)}, want {sorted(want)}")
             failed = 1
     lines = sorted(int(u.split(":")[1]) for u in unread)
-    if lines != [40, 44, 45]:
-        print(f"self-test: the unread are line 40's button, 44's menu item and 45's X1 click, got {unread}")
+    if lines != [40, 44, 45, 46]:
+        print(f"self-test: the unread are line 40's button, 44's menu item, 45's X1 click and 46's x, got {unread}")
         failed = 1
     table = "| Flag | Does |\n|---|---|\n| `--frames N`, `--dt MS` | x |\n| `-o out.bmp` | y |\n"
     flags = [p for _, _, rows in tables(table) for row in rows for p in named("flag", row[0])]

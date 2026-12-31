@@ -3,7 +3,12 @@
 The window's menu bar, on the start panel and over a project alike. Before a
 command closes a scene, Loupe [asks about unsaved changes](windows/Saving.md).
 
-![The Window menu with Frame debugger beside Timeline and Curves](../shots/window-menu.png)
+![The Window menu, its panels under their headings, those on screen ticked](../shots/window-menu.png)
+
+The Window menu lists every panel by topic. A panel on screen is ticked:
+picking it brings it to the front. A closed one opens where the default layout
+has it. A grey one has nothing to show now, and its tooltip says what it needs.
+Every panel but the Viewport closes with the x on its tab.
 
 | Item | Keys | Shown or enabled | Does |
 |---|---|---|---|
@@ -15,11 +20,17 @@ command closes a scene, Loupe [asks about unsaved changes](windows/Saving.md).
 | Edit > Undo | Ctrl+Z | shown with a project open; enabled with an edit to undo | undoes the last move, field change, key edit, or object added, copied, renamed or deleted; a scene's moves, fields and keys close with it, its object changes stay |
 | Edit > Redo | Ctrl+Y, Ctrl+Shift+Z | as Undo, with an undone edit | does it again |
 | Edit > Save | Ctrl+S | with a `.scene.toml` open and unsaved changes | writes the changes back to the `.scene.toml` and `.keys.toml` files ([Edit a scene](../editor/Edit-a-Scene.md)) |
-| Window > Timeline | | always | brings [Timeline](windows/Timeline.md) to the front |
-| Window > Curves | | always | brings [Curves](windows/Curves.md) to the front |
-| Window > Frame debugger | | always | opens the [Frame debugger](windows/Frame-Debugger.md) or brings it to the front |
-| Window > Console | Ctrl+Shift+C | always; ticked while shown | shows or hides the [Console](windows/Console.md) |
-| Window > Packages | Ctrl+Shift+P | always; ticked while shown | shows or hides [Packages](windows/Packages.md) |
+| Window > Viewport | | with a project or a board | shows the [Viewport](windows/Viewport.md) |
+| Window > Scene | | with a `.scene.toml` that draws a mesh | shows [Scene](windows/Scene.md) |
+| Window > Outliner | | with a scene, a recording or a source mesh | shows the [Outliner](windows/Outliner.md) |
+| Window > Inspector | | with a project | shows the [Inspector](windows/Inspector.md) |
+| Window > Project | | with a project | shows the [Project](windows/Project.md) panel |
+| Window > Timeline | | with a scene or a pack | shows the [Timeline](windows/Timeline.md) |
+| Window > Curves | | with a scene that has a timeline of tracks | shows [Curves](windows/Curves.md) |
+| Window > Frame debugger | | with a scene, a pack, a recording or a board | shows the [Frame debugger](windows/Frame-Debugger.md) |
+| Window > Console | Ctrl+Shift+C | always | shows the [Console](windows/Console.md); the keys also hide it |
+| Window > Packages | Ctrl+Shift+P | always | shows [Packages](windows/Packages.md); the keys also hide it |
+| Window > Reset layout | | with a project or a board | puts every panel back where the default layout has it, and closes the others |
 | About | | always | opens [About](windows/About.md) |
 | About (update ready) | | in place of About while an update is ready | opens About, where Restart to update puts it in |
 

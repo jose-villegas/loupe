@@ -48,10 +48,6 @@ constexpr auto ABOUT_READY_ITEM = joined(ABOUT.name, " (update ready)###", ABOUT
 constexpr float ABOUT_WRAP_LINES = 32.0F;
 // The same of a failure's tooltip, which holds whole paths.
 constexpr float TOOLTIP_WRAP_LINES = 40.0F;
-// Shows or hides the Console, as in Unity.
-constexpr ImGuiKeyChord CONSOLE_KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_C;
-// Shows or hides Packages, as Unity's Package Manager.
-constexpr ImGuiKeyChord PACKAGES_KEYS = ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_P;
 // Edit's Undo, and Redo by either of its two chords.
 constexpr ImGuiKeyChord UNDO_KEYS = ImGuiMod_Ctrl | ImGuiKey_Z;
 constexpr ImGuiKeyChord REDO_KEYS = ImGuiMod_Ctrl | ImGuiKey_Y;
@@ -143,6 +139,36 @@ seconds_since(std::chrono::steady_clock::time_point since) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - since).count();
 }
 
+// The Window menu: PANELS under their headings, each ticked while shown and
+// grey, saying what it needs, with nothing to show.
+void
+draw_window_menu(WindowMenu& windows) {
+    if (!ImGui::BeginMenu("Window")) {
+        return;
+    }
+    DockPanels& panels = windows.panels;
+    std::string_view heading;
+    for (const PanelRow& row : PANELS) {
+        if (heading != row.heading) {
+            heading = row.heading;
+            ImGui::SeparatorText(row.heading);
+        }
+        const char* keys = row.keys == 0 ? nullptr : ImGui::GetKeyChordName(row.keys);
+        if (ImGui::MenuItemEx(row.window.name, row.window.icon, keys, panels.shown(row.panel), panels.has(row.panel))) {
+            panels.bring(row.panel);
+        }
+        if (!panels.has(row.panel)) {
+            ImGui::SetItemTooltip("%s", row.needs);
+        }
+    }
+    ImGui::Separator();
+    windows.reset = ImGui::MenuItem("Reset layout", nullptr, false, panels.laid_out());
+    if (!panels.laid_out()) {
+        ImGui::SetItemTooltip("Open a project or a scene");
+    }
+    ImGui::EndMenu();
+}
+
 // The menu bar's menus; whether About was clicked.
 bool
 draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_ready) {
@@ -166,19 +192,7 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_r
         edit.save = ImGui::MenuItemEx("Save", icon::SAVE, "Ctrl+S", false, edit.can_save);
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Window")) {
-        windows.timeline = ImGui::MenuItemEx(TIMELINE.name, TIMELINE.icon);
-        windows.curves = ImGui::MenuItemEx(CURVES.name, CURVES.icon);
-        windows.debugger = ImGui::MenuItemEx(DEBUGGER.name, DEBUGGER.icon);
-        ImGui::Separator();
-        if (ImGui::MenuItemEx(CONSOLE.name, CONSOLE.icon, "Ctrl+Shift+C", windows.console)) {
-            windows.console = !windows.console;
-        }
-        if (ImGui::MenuItemEx(PACKAGES.name, PACKAGES.icon, "Ctrl+Shift+P", windows.packages)) {
-            windows.packages = !windows.packages;
-        }
-        ImGui::EndMenu();
-    }
+    draw_window_menu(windows);
     const bool about = ImGui::MenuItemEx(update_ready ? ABOUT_READY_ITEM.data() : ABOUT.name, ABOUT.icon);
     ImGui::EndMenuBar();
     return about;
@@ -277,18 +291,17 @@ struct EditKeys {
 };
 
 // The menus' chords this tick, none while a text field has the keys, whose
-// Ctrl+Z is its own: the Console and Packages toggle at once; Undo and Redo,
+// Ctrl+Z is its own: a panel's shows or hides it at once; Undo and Redo,
 // with the Edit menu shown and no dialog or menu open over it, are returned.
 EditKeys
-read_shortcuts(const EditMenu& edit, WindowMenu& windows) {
+read_shortcuts(const EditMenu& edit, DockPanels& panels) {
     if (ImGui::GetIO().WantTextInput) {
         return {};
     }
-    if (ImGui::Shortcut(CONSOLE_KEYS, ImGuiInputFlags_RouteGlobal)) {
-        windows.console = !windows.console;
-    }
-    if (ImGui::Shortcut(PACKAGES_KEYS, ImGuiInputFlags_RouteGlobal)) {
-        windows.packages = !windows.packages;
+    for (const PanelRow& row : PANELS) {
+        if (row.keys != 0 && ImGui::Shortcut(row.keys, ImGuiInputFlags_RouteGlobal)) {
+            panels.toggle(row.panel);
+        }
     }
     if (!edit.shown || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
         return {};
@@ -302,7 +315,7 @@ read_shortcuts(const EditMenu& edit, WindowMenu& windows) {
 
 bool
 draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
-    const EditKeys keys = read_shortcuts(edit, windows);
+    const EditKeys keys = read_shortcuts(edit, windows.panels);
     // Opened outside the menu bar, whose ID scope the modal is not in.
     about.check_now = false;
     about.cancel = false;
