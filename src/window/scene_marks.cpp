@@ -195,7 +195,8 @@ axis_colour(int axis) {
 // The world's axes, through its origin and as far each way as the scene is large.
 void
 draw_origin(const Canvas& canvas, float size) {
-    const std::array<vec3f_t, 3> axes = {{{size, 0, 0}, {0, size, 0}, {0, 0, size}}};
+    const std::array<vec3f_t, 3> axes = {
+        {{.x = size, .y = 0, .z = 0}, {.x = 0, .y = size, .z = 0}, {.x = 0, .y = 0, .z = size}}};
     for (int i = 0; i < 3; ++i) {
         const vec3f_t end = axes.at(static_cast<size_t>(i));
         canvas.line(vec3f_scale(end, -1), end, axis_colour(i), ORIGIN_PX);
@@ -285,6 +286,21 @@ scene_size(SceneMarks& marks, const Frames& frames) {
     return marks.scene_size > 0 ? marks.scene_size : 1.0F;
 }
 
+// Draws `icons`, the nearest last and so over the others, and names the object of the one under the mouse.
+std::string
+draw_icons(const Canvas& canvas, std::vector<Icon> icons, const std::string& selected) {
+    std::ranges::stable_sort(icons, std::ranges::greater{}, &Icon::ahead);
+    std::string under;
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    for (const Icon& icon : icons) {
+        draw_icon(canvas, icon, icon.object->path == selected);
+        if (!icon.behind && std::hypot(mouse.x - icon.at.x, mouse.y - icon.at.y) <= icon_size(true) * DISC) {
+            under = icon.object->path;
+        }
+    }
+    return under;
+}
+
 } // namespace
 
 std::string
@@ -312,16 +328,7 @@ draw_marks(Editor& editor, const Frames& frames, const MarkedView& view) {
             icons.push_back(*icon);
         }
     }
-    // The nearest is drawn last, over the others, and is the one under the mouse.
-    std::ranges::stable_sort(icons, std::ranges::greater{}, &Icon::ahead);
-    std::string under;
-    const ImVec2 mouse = ImGui::GetIO().MousePos;
-    for (const Icon& icon : icons) {
-        draw_icon(canvas, icon, icon.object->path == editor.selected);
-        if (!icon.behind && std::hypot(mouse.x - icon.at.x, mouse.y - icon.at.y) <= icon_size(true) * DISC) {
-            under = icon.object->path;
-        }
-    }
+    std::string under = draw_icons(canvas, std::move(icons), editor.selected);
     draw.PopClipRect();
     return under;
 }
