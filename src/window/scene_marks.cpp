@@ -19,9 +19,10 @@ namespace {
 
 // How far a frustum and a sun's arrow reach, as a share of the scene's corner-to-corner length.
 constexpr float REACH = 0.07F;
-constexpr float LINE_PX = 1.75F;
-// An icon's em, in font sizes, and its disc's radius, in ems.
-constexpr float ICON_SIZE = 1.1F, DISC = 0.72F;
+// The selected object's lines, and the thinner ones through the origin.
+constexpr float LINE_PX = 1.75F, ORIGIN_PX = 0.75F;
+// The selected icon's em and the others', in font sizes, and a disc's radius, in ems.
+constexpr float SELECTED_ICON = 1.1F, ICON = 0.75F, DISC = 0.72F;
 constexpr float AXIS_PX = 56.0F;
 // How bright what lies behind the picture's surfaces is, as a share of its own colour.
 constexpr float BEHIND = 0.5F;
@@ -74,6 +75,14 @@ struct Canvas {
         return {min.x + (x * (max.x - min.x)), min.y + (y * (max.y - min.y))};
     }
 
+    // How long `pixels` of the screen are in the world where `point` stands; 0 behind the eye.
+    float
+    length_of(float pixels, vec3f_t point) const {
+        const ViewCamera& camera = view.camera;
+        const float zoom = (view.frame.max.y - view.frame.min.y) / static_cast<float>(camera.height);
+        return pixels * std::max(seen(point).z, 0.0F) / (camera.fy * zoom);
+    }
+
     bool
     hidden(vec3f_t point) const {
         return view.depth != nullptr && view.depth->hides(point);
@@ -82,7 +91,7 @@ struct Canvas {
     // The part of a line in the view, cut before it is projected so that
     // nothing behind the eye is; its stretches behind what the picture shows are darker.
     void
-    line(vec3f_t from, vec3f_t to, ImU32 colour) const {
+    line(vec3f_t from, vec3f_t to, ImU32 colour, float width = LINE_PX) const {
         const std::array<float, 5> a = inside(seen(from)), b = inside(seen(to));
         float first = 0, last = 1;
         for (size_t i = 0; i < a.size(); ++i) {
@@ -118,7 +127,7 @@ struct Canvas {
         for (int i = 1; i <= steps; ++i) {
             const bool next = i < steps && hidden(in_world((share(i) + share(i + 1)) / 2));
             if (i == steps || next != behind) {
-                draw.AddLine(on_screen(share(run)), on_screen(share(i)), toned(colour, behind), LINE_PX * dpi);
+                draw.AddLine(on_screen(share(run)), on_screen(share(i)), toned(colour, behind), width * dpi);
                 run = i;
                 behind = next;
             }
@@ -155,15 +164,20 @@ draw_frustum(const Canvas& canvas, const ViewCamera& camera, float reach) {
     canvas.line(right, tip, SELECTED_MARK);
 }
 
-// An arrow the way a sun's rays go, its head turned to the viewer.
+float
+icon_size(bool selected) {
+    return std::round(ImGui::GetFontSize() * (selected ? SELECTED_ICON : ICON));
+}
+
+// An arrow the way a sun's rays go, from the sky to its icon's edge, its head turned to the viewer.
 void
 draw_rays(const Canvas& canvas, const mat4f_t& world, float reach) {
     // A light shines down its own y axis.
     const vec3f_t rays = vec3f_normalize({-world.m[0][1], -world.m[1][1], -world.m[2][1]});
-    const vec3f_t from = mat4f_apply(&world, {});
-    const vec3f_t tip = along(from, rays, reach);
+    const vec3f_t stands = mat4f_apply(&world, {});
+    const vec3f_t tip = along(stands, rays, -canvas.length_of(icon_size(true) * DISC, stands));
     const vec3f_t across = vec3f_cross(rays, vec3f_sub(canvas.view.camera.eye, tip));
-    canvas.line(from, tip, SELECTED_MARK);
+    canvas.line(along(tip, rays, -reach), tip, SELECTED_MARK);
     if (vec3f_length(across) > 0) {
         constexpr float HEAD = 0.16F, HALF_WIDTH = 0.08F;
         const vec3f_t back = along(tip, rays, -reach * HEAD), side = vec3f_normalize(across);
@@ -184,21 +198,15 @@ draw_origin(const Canvas& canvas, float size) {
     const std::array<vec3f_t, 3> axes = {{{size, 0, 0}, {0, size, 0}, {0, 0, size}}};
     for (int i = 0; i < 3; ++i) {
         const vec3f_t end = axes.at(static_cast<size_t>(i));
-        canvas.line(vec3f_scale(end, -1), end, axis_colour(i));
+        canvas.line(vec3f_scale(end, -1), end, axis_colour(i), ORIGIN_PX);
     }
 }
 
 // An object's own axes, as long on the screen at any distance.
 void
 draw_axes(const Canvas& canvas, const mat4f_t& world) {
-    const ViewCamera& camera = canvas.view.camera;
     const vec3f_t from = mat4f_apply(&world, {});
-    const float ahead = canvas.seen(from).z;
-    if (ahead <= camera.near_z) {
-        return;
-    }
-    const float zoom = (canvas.view.frame.max.y - canvas.view.frame.min.y) / static_cast<float>(camera.height);
-    const float length = AXIS_PX * canvas.dpi * ahead / (camera.fy * zoom);
+    const float length = canvas.length_of(AXIS_PX * canvas.dpi, from);
     for (int i = 0; i < 3; ++i) {
         const vec3f_t axis{world.m[0][i], world.m[1][i], world.m[2][i]};
         if (vec3f_length(axis) > 0) {
@@ -229,14 +237,9 @@ struct Icon {
     bool behind;
 };
 
-float
-icon_size() {
-    return std::round(ImGui::GetFontSize() * ICON_SIZE);
-}
-
 void
 draw_icon(const Canvas& canvas, const Icon& icon, bool selected) {
-    const float size = icon_size();
+    const float size = icon_size(selected);
     const char* const text = icon::primary(icon.object->components).glyph;
     unsigned code = 0;
     ImTextCharFromUtf8(&code, text, nullptr);
@@ -268,7 +271,7 @@ place_icon(const Canvas& canvas, const editor::Object& object, vec3f_t stands, c
     }
     const auto here = std::ranges::count_if(icons, [&](const Icon& icon) { return vec3f_equal(icon.stands, stands); });
     ImVec2 at = canvas.screen(seen);
-    at.x += static_cast<float>(here) * icon_size() * DISC * 2;
+    at.x += static_cast<float>(here) * icon_size(true) * DISC * 2;
     return Icon{.object = &object, .stands = stands, .at = at, .ahead = seen.z, .behind = canvas.hidden(stands)};
 }
 
@@ -313,7 +316,7 @@ draw_marks(Editor& editor, const Frames& frames, const MarkedView& view) {
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     for (const Icon& icon : icons) {
         draw_icon(canvas, icon, icon.object->path == editor.selected);
-        if (!icon.behind && std::hypot(mouse.x - icon.at.x, mouse.y - icon.at.y) <= icon_size() * DISC) {
+        if (!icon.behind && std::hypot(mouse.x - icon.at.x, mouse.y - icon.at.y) <= icon_size(true) * DISC) {
             under = icon.object->path;
         }
     }

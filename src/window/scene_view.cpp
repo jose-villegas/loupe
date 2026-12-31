@@ -65,6 +65,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
     // already have moved the flight beyond the camera used to draw it.
     const ScenePicture picture{.mesh = *sources.reference, .camera = scene.flight.camera, .frame = scene.picture_frame};
     draw_shot(scene.shot, frames, &picture);
+    draw_marks_button(editor.marks);
     draw_lighting(sources, frames);
     if (sources.drawn != frames.drawn() || scene.selection != editor.selected) {
         sources.drawn = frames.drawn();
