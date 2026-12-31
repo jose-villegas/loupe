@@ -47,6 +47,8 @@ compare lighting as well.
 
 ## Path trace
 
+![Bistro's cafe, as the board draws it and beside it the original, path traced](../shots/compare-bistro.png)
+
 Turn on **Path trace** above Compare or in the
 [Scene](../reference/windows/Scene.md) tab. Each view has its own switch.
 The label beside it shows which renderer is active:

@@ -159,6 +159,23 @@ class Published(unittest.TestCase):
         self.refused("no copyright.txt")
         self.assertIsNone(self.release.held, "nothing was made or uploaded")
 
+    def test_fetched_once_and_checked(self):
+        demo, = demo_sources.demos(self.repo, "HEAD")
+        data = demo_sources.make(demo, demo_sources.store_of(self.repo), self.out).read_bytes()
+        kept = self.out / "kept"
+        asked = []
+
+        def get(sent):
+            return lambda url, file: (asked.append(url), file.write_bytes(sent))
+
+        with self.assertRaisesRegex(demo_sources.Refused, "does not unpack"):
+            demo_sources.fetch(demo, "a/b", kept, get(data[:-200]))
+        self.assertFalse((kept / demo.archive).exists(), "one cut short is not kept")
+        for _ in range(2):
+            self.assertEqual(demo_sources.fetch(demo, "a/b", kept, get(data)).read_bytes(), data)
+        self.assertEqual(asked, [f"https://github.com/a/b/releases/download/{demo_sources.TAG}/{demo.archive}"] * 2,
+                         "the one kept is not asked for again")
+
     def test_checked_after_packing(self):
         demo, = demo_sources.demos(self.repo, "HEAD")
         archive = demo_sources.make(demo, demo_sources.store_of(self.repo), self.out)

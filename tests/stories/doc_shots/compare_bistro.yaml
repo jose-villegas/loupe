@@ -1,0 +1,19 @@
+# Bistro beside its source, path traced: README.md and docs/editor/Compare-with-Source.md.
+- name: Bistro, its source files in place
+  loupe.open: "${OUT}/original/launcher/demo/bistro/bistro.scene.toml --dt 500"
+- name: More room for the two pictures
+  loupe.drag: {panel: Outliner, side: right-edge, button: left, by: [-90, 0]}
+- loupe.drag: {panel: Viewport, side: right-edge, button: left, by: [70, 0]}
+- loupe.drag: {panel: Timeline, side: top-edge, button: left, by: [0, 100]}
+- name: The cafe's main entrance
+  loupe.input: {ref: //Timeline/Time, value: "87"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 174}], timeout_s: 300}
+- name: Nothing selected, so no handles are drawn over the frame
+  loupe.key: Escape
+- loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Compare with source
+- loupe.wait: {until: [{loupe.compare: ~, eq: 2 source files}], timeout_s: 300}
+- loupe.check: //Viewport/Path trace
+- name: Every sample, so the picture is the same each time (LOUPE_TRACE_SAMPLES in doc_shots.cmake)
+  loupe.wait: {until: [{loupe.compare_samples: ~, eq: 16}], timeout_s: 600}
+- loupe.screenshot: compare-bistro.png

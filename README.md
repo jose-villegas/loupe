@@ -18,7 +18,7 @@ capybara's move handles, the Inspector and the Timeline](docs/shots/editor.png)
 |---|---|---|
 | ![Sponza's tour selected: its curve and keys over the frame](docs/shots/path-keys.png) | ![A key of the capybara's walk picked in Curves](docs/shots/curves-editor.png) | ![Sponza's light probes as spheres, their settings in the Inspector](docs/shots/probes-view.png) |
 | Shape a camera's path | Animate with curves | See and tune light probes |
-| ![Sponza under the wireframe view](docs/shots/wireframe.png) | ![Two bumpy balls, as the board draws them and as their source file has them](docs/shots/compare.png) | ![Bistro open in the demo project, its street locked in the Inspector](docs/shots/demo-bistro.png) |
+| ![Sponza under the wireframe view](docs/shots/wireframe.png) | ![Bistro's cafe, as the board draws it and beside it the original, path traced](docs/shots/compare-bistro.png) | ![Bistro open in the demo project, its street locked in the Inspector](docs/shots/demo-bistro.png) |
 | Look inside a frame | Compare with the original | Open a demo scene |
 
 ## Quick start
