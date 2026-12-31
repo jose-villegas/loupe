@@ -596,6 +596,7 @@ graph TB
     LoupeLoupeC_window.M_console@{ shape: rectangle, label: "console" }
     LoupeLoupeC_window.M_files@{ shape: rectangle, label: "files" }
     LoupeLoupeC_window.M_new_project@{ shape: rectangle, label: "new_project" }
+    LoupeLoupeC_window.M_observer@{ shape: rectangle, label: "observer" }
     LoupeLoupeC_window.M_packages_panel@{ shape: rectangle, label: "packages_panel" }
     LoupeLoupeC_window.M_scene_view@{ shape: rectangle, label: "scene_view" }
     LoupeLoupeC_window.M_source_fetch@{ shape: rectangle, label: "source_fetch" }
@@ -609,26 +610,25 @@ graph TB
     LoupeLoupeC_window.M_fetched_row@{ shape: rectangle, label: "fetched_row" }
     LoupeLoupeC_window.M_compare_view@{ shape: rectangle, label: "compare_view" }
     LoupeLoupeC_window.M_editor@{ shape: rectangle, label: "editor" }
-    LoupeLoupeC_window.M_icons@{ shape: rectangle, label: "icons" }
     LoupeLoupeC_window.M_shot@{ shape: rectangle, label: "shot" }
     LoupeLoupeC_window.M_background_job@{ shape: rectangle, label: "background_job" }
     LoupeLoupeC_window.M_wait_notice@{ shape: rectangle, label: "wait_notice" }
     LoupeLoupeC_window.M_outliner@{ shape: rectangle, label: "outliner" }
-    LoupeLoupeC_window.M_view_flight@{ shape: rectangle, label: "view_flight" }
     LoupeLoupeC_window.M_project_menu@{ shape: rectangle, label: "project_menu" }
     LoupeLoupeC_window.M_progressive@{ shape: rectangle, label: "progressive" }
+    LoupeLoupeC_window.M_view_flight@{ shape: rectangle, label: "view_flight" }
     LoupeLoupeC_window.M_path_editor@{ shape: rectangle, label: "path_editor" }
     LoupeLoupeC_window.M_timeline_editor@{ shape: rectangle, label: "timeline_editor" }
+    LoupeLoupeC_window.M_flow@{ shape: rectangle, label: "flow" }
     LoupeLoupeC_window.M_outliner_menu@{ shape: rectangle, label: "outliner_menu" }
-    LoupeLoupeC_window.M_mesh_view@{ shape: rectangle, label: "mesh_view" }
-    LoupeLoupeC_window.M_observer@{ shape: rectangle, label: "observer" }
     LoupeLoupeC_window.M_name_field@{ shape: rectangle, label: "name_field" }
+    LoupeLoupeC_window.M_mesh_view@{ shape: rectangle, label: "mesh_view" }
     LoupeLoupeC_window.M_fonts@{ shape: rectangle, label: "fonts" }
     LoupeLoupeC_window.M_observed@{ shape: rectangle, label: "observed" }
     LoupeLoupeC_window.M_panels@{ shape: rectangle, label: "panels" }
-    LoupeLoupeC_window.M_flow@{ shape: rectangle, label: "flow" }
     LoupeLoupeC_window.M_theme@{ shape: rectangle, label: "theme" }
     LoupeLoupeC_window.M_frame_texture@{ shape: rectangle, label: "frame_texture" }
+    LoupeLoupeC_window.M_icons@{ shape: rectangle, label: "icons" }
     LoupeLoupeC_window.M_gpu@{ shape: rectangle, label: "gpu" }
   end
   LoupeLoupeC_board@{ shape: rectangle, label: "board" }
@@ -654,8 +654,8 @@ graph TB
   LoupeLoupeC_window.M_source_fetch -.-> LoupeLoupeC_window.M_background_job
   LoupeLoupeC_window.M_board_link -.-> LoupeLoupeC_window.M_wide_pipe
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_board_link
-  LoupeLoupeC_window.M_compare_view -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_compare_view -.-> LoupeLoupeC_window.M_progressive
+  LoupeLoupeC_window.M_compare_view -.-> LoupeLoupeC_window.M_view_flight
   LoupeLoupeC_window.M_progressive -.-> LoupeLoupeC_window.M_compare_view
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_compare_view
   LoupeLoupeC_window.M_console -.-> LoupeLoupeC_window.M_panels
@@ -668,13 +668,12 @@ graph TB
   LoupeLoupeC_window.M_fetched_row -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_packages_panel -.-> LoupeLoupeC_window.M_fetched_row
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_files
-  LoupeLoupeC_window.M_observer -.-> LoupeLoupeC_window.M_flow
   LoupeLoupeC_window.M_wait_notice -.-> LoupeLoupeC_window.M_flow
   LoupeLoupeC_window.M_path_editor -.-> LoupeLoupeC_window.M_fonts
   LoupeLoupeC_window.M_frame_texture -.-> LoupeLoupeC_window.M_gpu
   LoupeLoupeC_window.M_panels -.-> LoupeLoupeC_window.M_frame_texture
   LoupeLoupeC_window.M_mesh_view -.-> LoupeLoupeC_window.M_gpu
-  LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_icons
+  LoupeLoupeC_window.M_theme -.-> LoupeLoupeC_window.M_icons
   LoupeLoupeC_window.M_imports -.-> LoupeLoupeC_window.M_project_panel
   LoupeLoupeC_window.M_project_panel -.-> LoupeLoupeC_window.M_imports
   LoupeLoupeC_window.M_shot -.-> LoupeLoupeC_window.M_mesh_view
@@ -682,8 +681,8 @@ graph TB
   LoupeLoupeC_window.M_project_menu -.-> LoupeLoupeC_window.M_name_field
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_new_project
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_observed
-  LoupeLoupeC_window.M_observer -.-> LoupeLoupeC_window.M_theme
-  LoupeLoupeC_window.M_view_flight -.-> LoupeLoupeC_window.M_observer
+  LoupeLoupeC_window.M_observer -.-> LoupeLoupeC_window.M_view_flight
+  LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_observer
   LoupeLoupeC_window.M_outliner -.-> LoupeLoupeC_window.M_outliner_menu
   LoupeLoupeC_window.M_source_view -.-> LoupeLoupeC_window.M_outliner
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_packages_panel
@@ -695,7 +694,7 @@ graph TB
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_source_view
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_shot
   LoupeLoupeC_window.M_source_fetch -.-> LoupeLoupeC_window.M_wait_notice
-  LoupeLoupeC_window.M_source_view -.-> LoupeLoupeC_window.M_view_flight
+  LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_theme
   LoupeLoupeC_window.M_background_job -.-> LoupeLoupeC_log
   LoupeLoupeC_window.M_board_link -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_files -.-> LoupeLoupeC_src
@@ -704,7 +703,6 @@ graph TB
   LoupeLoupeC_window.M_loose_job -.-> LoupeLoupeC_log
   LoupeLoupeC_window.M_observed -.-> LoupeLoupeC_engine
   LoupeLoupeC_window.M_observed -.-> LoupeLoupeC_record
-  LoupeLoupeC_window.M_observer -.-> LoupeLoupeC_engine
   LoupeLoupeC_window.M_outliner_menu -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_progressive -.-> LoupeLoupeC_draw
   LoupeLoupeC_window.M_project_menu -.-> LoupeLoupeC_src
@@ -713,7 +711,6 @@ graph TB
   LoupeLoupeC_window.M_shot -.-> LoupeLoupeC_update
   LoupeLoupeC_window.M_source_fetch -.-> LoupeLoupeC_project
   LoupeLoupeC_window.M_source_fetch -.-> LoupeLoupeC_source
-  LoupeLoupeC_window.M_theme -.-> LoupeLoupeC_project
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_editor
 `;case`c_storyboard_config`:return`---
 title: "config"
