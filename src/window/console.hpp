@@ -23,7 +23,6 @@ struct Console {
     uint64_t seen = 0;
     ImGuiTextFilter filter;
     bool times = true;
-    bool open = false;
     std::vector<uint64_t> rows;
     uint64_t rows_seen = 0;
     std::string rows_filter;

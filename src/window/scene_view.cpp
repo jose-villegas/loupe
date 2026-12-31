@@ -106,23 +106,23 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
 }
 
 void
-prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::filesystem::path& config,
-                project::DemoSources& demos) {
-    if (!scene.open && scene.sources) {
+prepare_sources(const DockPanels& panels, SceneView& scene, const Editor& editor, Gpu& gpu,
+                const std::filesystem::path& config, project::DemoSources& demos) {
+    const bool open = panels.is_open(Panel::Scene);
+    if (!open && scene.sources) {
         // The last frame may still have the drawing queued until end_frame.
         scene.sources.reset();
         scene.placed.clear();
         scene.flight = {};
     }
-    if (scene.focus) {
-        scene.open = true;
+    if (panels.coming(Panel::Scene)) {
         scene.why.clear();
     }
     // Drain a cancelled read before starting another: start() waits for a running job.
-    if (auto read = scene.job.take(); read && scene.open && !scene.job.cancelled()) {
+    if (auto read = scene.job.take(); read && open && !scene.job.cancelled()) {
         scene.sources = open_compare(gpu, std::move(*read), &scene.why);
     }
-    if (scene.open && !scene.sources && scene.why.empty() && !scene.job.running()) {
+    if (open && !scene.sources && scene.why.empty() && !scene.job.running()) {
         scene.job.start(
             [ask = ReferenceAsk{.scene = editor.work.docs.scene.toml,
                                 .other = {},
@@ -135,21 +135,20 @@ prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::fil
 } // namespace
 
 void
-draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu, const std::filesystem::path& config,
-                const SceneSources& from) {
+draw_scene_view(DockPanels& panels, SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,
+                const std::filesystem::path& config, const SceneSources& from) {
     if (!editor.frame_object.empty()) {
         scene.focus = true;
         scene.frame_object = std::exchange(editor.frame_object, {});
     }
-    prepare_sources(scene, editor, gpu, config, from.demos);
-    if (!scene.open) {
+    if (std::exchange(scene.focus, false)) {
+        panels.bring(Panel::Scene);
+    }
+    prepare_sources(panels, scene, editor, gpu, config, from.demos);
+    if (!panels.is_open(Panel::Scene)) {
         return;
     }
-    if (std::exchange(scene.focus, false)) {
-        ImGui::SetNextWindowFocus();
-    }
-    ImGui::SetNextWindowDockID(scene.dock, ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(SCENE.title.data(), &scene.open)) {
+    if (panels.begin(Panel::Scene)) {
         if (scene.sources) {
             draw_placed(scene, *scene.sources, editor, frames);
         } else if (scene.job.running()) {
@@ -162,7 +161,7 @@ draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu
         }
     }
     ImGui::End();
-    if (!scene.open) {
+    if (!panels.is_open(Panel::Scene)) {
         scene.job.cancel();
         scene.frame_object.clear();
     }

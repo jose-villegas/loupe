@@ -3,6 +3,7 @@
 
 #include "window/background_job.hpp"
 #include "window/compare_view.hpp"
+#include "window/dock_panels.hpp"
 #include "window/editor.hpp"
 #include "window/shot.hpp"
 #include "window/view_flight.hpp"
@@ -10,8 +11,7 @@
 namespace loupe::window {
 
 struct SceneView {
-    bool open = false, focus = false;
-    ImGuiID dock = 0;
+    bool focus = false; // the Viewport's Scene was clicked
     BackgroundJob<ReferenceRead> job;
     std::optional<CompareView> sources;
     std::string why;
@@ -29,7 +29,7 @@ struct SceneSources {
     const SourceProgress& fetching;
 };
 
-void draw_scene_view(SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,
+void draw_scene_view(DockPanels& panels, SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,
                      const std::filesystem::path& config, const SceneSources& from);
 
 } // namespace loupe::window

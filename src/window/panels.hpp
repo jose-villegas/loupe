@@ -20,6 +20,7 @@
 #include "record/stream_saver.hpp"
 #include "update/update.hpp"
 #include "window/board_link.hpp"
+#include "window/dock_panels.hpp"
 #include "window/frame_texture.hpp"
 
 namespace loupe::window {
@@ -149,15 +150,14 @@ struct FileMenu {
     bool new_project = false, open = false, open_project = false, save_project_as = false, close_project = false;
 };
 
-// Console and Packages toggle. The other windows come to the front.
+// The panels the Window menu opens or brings to the front; whether Reset layout was picked.
 struct WindowMenu {
-    bool console = false, packages = false;
-    bool timeline = false, curves = false, debugger = false;
+    DockPanels& panels;
+    bool reset = false;
 };
 
-// The menu bar: File, Edit, Window, whose Console (Ctrl+Shift+C) and Packages
-// (Ctrl+Shift+P) items show or hide those windows, then About, which says when
-// an update is ready. True when the viewer picked another `about.follow`.
+// The menu bar: File, Edit, Window, then About, which says when an update is
+// ready. True when the viewer picked another `about.follow`.
 bool draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows);
 
 // The window without a project: New Project..., Open Project..., Open demo project and the
