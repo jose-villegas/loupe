@@ -34,6 +34,7 @@ constexpr const char STEP_BACK[] = ICON_LC_STEP_BACK;
 constexpr const char STEP_FORWARD[] = ICON_LC_STEP_FORWARD;
 constexpr const char ADD[] = ICON_LC_PLUS;
 constexpr const char DELETE[] = ICON_LC_TRASH_2;
+constexpr const char CLOSE[] = ICON_LC_X;
 // A board's: listed, viewed live, recorded, frozen and stepped.
 constexpr const char LIST_BOARDS[] = ICON_LC_REFRESH_CW;
 constexpr const char VIEW_LIVE[] = ICON_LC_MONITOR_PLAY;

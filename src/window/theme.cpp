@@ -1,11 +1,14 @@
 // Loupe's dark theme. The frame around the render stays neutral.
 #include "window/theme.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
+#include <span>
 
 #include "imgui_internal.h"
 #include "implot.h"
+#include "window/icons.hpp"
 // After imgui.h, whose types it uses.
 #include "ImGuizmo.h"
 
@@ -23,7 +26,7 @@ constexpr ImU32 SELECTED = IM_COL32(47, 47, 47, 255);
 constexpr ImU32 HOVER = IM_COL32(70, 70, 70, 255);
 constexpr ImU32 ACTIVE = IM_COL32(94, 60, 44, 255);
 constexpr ImU32 ACCENT = IM_COL32(246, 184, 140, 255);
-constexpr ImU32 SCENE = IM_COL32(152, 223, 204, 255);
+constexpr ImU32 MINT = IM_COL32(152, 223, 204, 255);
 constexpr ImU32 ANIMATION = IM_COL32(205, 184, 255, 255);
 constexpr ImU32 GRIP = IM_COL32(133, 133, 133, 255);
 constexpr float STROKE = 2.0F;
@@ -104,7 +107,7 @@ docks(ImGuiStyle& style) {
 
 const ImVec4 ERROR_COLOUR = rgba(IM_COL32(255, 173, 168, 255));
 const ImVec4 WARNING_COLOUR = rgba(IM_COL32(255, 214, 143, 255));
-const ImVec4 VALID_COLOUR = rgba(SCENE);
+const ImVec4 VALID_COLOUR = rgba(MINT);
 const ImU32 HIDDEN = IM_COL32(0, 0, 0, 0);
 const ImU32 KEY_COLOUR = IM_COL32(246, 206, 132, 255);
 const ImU32 PICKED_KEY_COLOUR = TEXT;
@@ -167,7 +170,7 @@ apply_theme(float scale) {
     axes[ImGuizmo::DIRECTION_Z] = rgba(IM_COL32(8, 18, 164, 255));
     axes[ImGuizmo::SELECTION] = rgba(ACCENT);
     auto& plot = ImPlot::GetStyle();
-    const ImU32 lines[] = {SCENE, ANIMATION, KEY_COLOUR, ACCENT};
+    const ImU32 lines[] = {MINT, ANIMATION, KEY_COLOUR, ACCENT};
     plot.Colormap = ImPlot::AddColormap("Loupe", lines, IM_ARRAYSIZE(lines));
     plot.Colors[ImPlotCol_Selection] = rgba(ACCENT);
 }
@@ -201,7 +204,7 @@ radio_button(const char* label, int* value, int choice) {
 ImVec4
 file_colour(project::AssetKind kind) {
     switch (kind) {
-        case project::AssetKind::Scene: return rgba(SCENE);
+        case project::AssetKind::Scene: return rgba(MINT);
         case project::AssetKind::Animation: return rgba(ANIMATION);
         case project::AssetKind::Keys: return rgba(KEY_COLOUR);
         case project::AssetKind::Other: return rgba(SECONDARY);
@@ -307,14 +310,101 @@ hide_dividers(ImDrawList& draw) {
     }
 }
 
+// What ImGui::CloseButton() draws for a button at the origin, whose edges ImGui puts on whole pixels.
+struct CloseMark {
+    ImDrawList cross{ImGui::GetDrawListSharedData()}, hover{ImGui::GetDrawListSharedData()};
+
+    CloseMark() {
+        const float half = ImGui::GetFontSize() * 0.5F;
+        const float reach = half * 0.7071F - 1;
+        const float width = std::floor(ImGui::GetStyle()._MainScale);
+        for (auto* list : {&cross, &hover}) {
+            list->_ResetForNewFrame();
+            list->_SetPixelDensity(ImGui::GetMainViewport()->FramebufferScale.x);
+        }
+        cross.AddLine({half + reach, half + reach}, {half - reach, half - reach}, IM_COL32_WHITE, width);
+        cross.AddLine({half + reach, half - reach}, {half - reach, half + reach}, IM_COL32_WHITE, width);
+        hover.AddRectFilled({}, {half * 2, half * 2}, IM_COL32_WHITE);
+    }
+};
+
+// Whether `drawn` starts with `mark`'s vertices, moved to `at`.
+static bool
+is_mark(std::span<const ImDrawVert> drawn, const ImDrawList& mark, ImVec2 at) {
+    constexpr float SLACK = 0.01F;
+    const std::span wanted(mark.VtxBuffer.Data, static_cast<size_t>(mark.VtxBuffer.Size));
+    return drawn.size() >= wanted.size()
+           && std::ranges::equal(drawn.first(wanted.size()), wanted, [at](const ImDrawVert& a, const ImDrawVert& b) {
+                  return std::fabs(a.pos.x - b.pos.x - at.x) < SLACK && std::fabs(a.pos.y - b.pos.y - at.y) < SLACK;
+              });
+}
+
+// Hides vertices of one colour, which it returns.
+static ImU32
+take(std::span<ImDrawVert> drawn) {
+    const ImU32 colour = std::ranges::max(drawn, {}, [](const ImDrawVert& v) { return v.col >> IM_COL32_A_SHIFT; }).col;
+    for (auto& vertex : drawn) {
+        vertex.col &= ~IM_COL32_A_MASK;
+    }
+    return colour;
+}
+
+static ImVec4
+clip_of(const ImDrawList& draw, unsigned vertex) {
+    for (const auto& cmd : draw.CmdBuffer) {
+        const std::span indices(draw.IdxBuffer.Data + cmd.IdxOffset, cmd.ElemCount);
+        if (vertex >= cmd.VtxOffset && std::ranges::find(indices, vertex - cmd.VtxOffset) != indices.end()) {
+            return cmd.ClipRect;
+        }
+    }
+    return {};
+}
+
+// ImGui draws every close button as two thin lines, on a square when hovered. Draw our icon and corners instead.
+static void
+close_icons(ImDrawList& draw, const CloseMark& mark) {
+    const int lines = mark.cross.VtxBuffer.Size, square = mark.hover.VtxBuffer.Size;
+    const ImVec2 first = mark.cross.VtxBuffer[0].pos;
+    const float size = ImGui::GetFontSize();
+    const int end = draw.VtxBuffer.Size - lines;
+    for (int i = 0; i <= end; ++i) {
+        const std::span drawn(draw.VtxBuffer.Data, static_cast<size_t>(end + lines));
+        const auto cross = drawn.subspan(static_cast<size_t>(i));
+        const ImVec2 at{cross[0].pos.x - first.x, cross[0].pos.y - first.y};
+        if (!is_mark(cross, mark.cross, at)) {
+            continue;
+        }
+        const ImVec4 clip = clip_of(draw, static_cast<unsigned>(i));
+        const ImU32 ink = take(cross.first(static_cast<size_t>(lines)));
+        ImU32 fill = HIDDEN;
+        if (i >= square) {
+            const auto before = drawn.subspan(static_cast<size_t>(i - square), static_cast<size_t>(square));
+            fill = is_mark(before, mark.hover, at) ? take(before) : HIDDEN;
+        }
+        unsigned code = 0;
+        ImTextCharFromUtf8(&code, icon::CLOSE, nullptr);
+        const auto& glyph = *ImGui::GetFontBaked()->FindGlyph(static_cast<ImWchar>(code));
+        draw.PushClipRect({clip.x, clip.y}, {clip.z, clip.w});
+        draw.AddRectFilled(at, {at.x + size, at.y + size}, fill, ImGui::GetStyle().FrameRounding);
+        // Lucide's glyph boxes start at the lower left of its em square, not at the drawing.
+        const ImVec2 middle{glyph.X0 + glyph.AdvanceX * 0.5F, glyph.Y1 - glyph.AdvanceX * 0.5F};
+        draw.AddText({std::round(at.x + size * 0.5F - middle.x), std::round(at.y + size * 0.5F - middle.y)}, ink,
+                     icon::CLOSE);
+        draw.PopClipRect();
+        i += lines - 1;
+    }
+}
+
 void
 panel_frames() {
     const auto& ctx = *ImGui::GetCurrentContext();
     const auto& style = ImGui::GetStyle();
+    const CloseMark close;
     for (auto* panel : ctx.Windows) {
         if (!panel->Active || panel->Hidden) {
             continue;
         }
+        close_icons(*panel->DrawList, close);
         if (panel->DockNodeAsHost != nullptr && panel->DockNodeAsHost->IsDockSpace()) {
             hide_dividers(*panel->DrawList);
         } else if (panel->DockIsActive && panel->DockTabIsVisible) {
