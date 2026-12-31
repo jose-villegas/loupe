@@ -1,0 +1,35 @@
+# What the selected camera sees, in the Viewport's corner: only from outside
+# it, along with the marks, and never in Compare or a copied picture.
+- loupe.open: props.scene.toml
+- loupe.click: //Outliner/camera
+- loupe.wait: 10
+  check: [{loupe.scene_selected: ~, eq: camera}, {loupe.camera_view: ~, eq: ""}]
+- name: Flown away from it
+  loupe.hold: {key: S, ticks: 20, fly: Viewport}
+- loupe.wait: {until: [{loupe.camera_view: ~, eq: camera}], timeout_s: 60}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: shown.png}
+- name: It goes with the marks
+  loupe.click: //Viewport/Marks
+- loupe.wait: 5
+  check: [{loupe.camera_view: ~, eq: ""}]
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: hidden.png}
+- loupe.click: //Viewport/Marks
+- loupe.wait: {until: [{loupe.camera_view: ~, eq: camera}], timeout_s: 60}
+- name: It comes to the time scrubbed to
+  loupe.input: {ref: //Timeline/Time, value: "1.5"}
+- loupe.wait: {until: [{loupe.playhead_ms: ~, near: [1500, 16]}, {loupe.camera_view: ~, eq: camera}], timeout_s: 60}
+- loupe.screenshot: {out: corner.png, crop: Viewport}
+- name: Not beside another file
+  loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Compare with source
+- loupe.wait: {until: [{loupe.compare: ~, eq: prop.obj}], timeout_s: 60}
+  check: [{loupe.camera_view: ~, eq: ""}]
+- loupe.click: //Viewport/Compare
+- loupe.click: //$FOCUSED/Stop comparing
+- loupe.wait: {until: [{loupe.camera_view: ~, eq: camera}], timeout_s: 60}
+- name: A click on it looks through the camera
+  loupe.click: "//Viewport/**/Look through"
+- loupe.wait: 10
+  check: [{loupe.camera_view: ~, eq: ""}, {loupe.scene_selected: ~, eq: camera}]

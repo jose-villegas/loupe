@@ -72,6 +72,7 @@ says why. Reopen the scene to try the textures again.
 | On the frame | Does |
 |---|---|
 | click | selects the object whose icon is under the pointer, else the one whose origin lies nearest, or a path's key near the click; on a source mesh, the object under the pointer |
+| click the small picture | looks through the selected camera ([What a camera sees](#what-a-camera-sees)) |
 | drag a handle | moves, turns or scales the object, or a key's eye or look_at |
 
 See [Shortcuts](../Shortcuts.md) for all the camera controls.
@@ -94,6 +95,18 @@ in front takes the click. The Viewport shows every mark as in front.
 
 **Marks** and **Show origin** are the same switches in both views. Marks are
 never in a copied shot, and Compare does not draw them.
+
+## What a camera sees
+
+Select a camera while you look from somewhere else, and the lower right corner
+shows its view: at the time shown, with your unsaved edits, playing or still.
+Click it to look through that camera.
+
+It is drawn apart from the main picture and can come a moment later; an old
+one is dimmed until then. It goes with **Marks**, in Compare, and where the
+panel is too small for it. It is never in a copied shot.
+
+![Sponza from outside its tour, with the tour's own view in the corner](../../shots/free-view.png)
 
 ## Wireframe
 
