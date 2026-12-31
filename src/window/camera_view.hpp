@@ -33,7 +33,7 @@ struct CameraView {
     int shrink = 1;     // the frame's pixels to one of the corner's
     bool shown = false; // whether the corner had room for it this tick
     std::unique_ptr<FrameTexture> texture;
-    std::unique_ptr<SecondView> view; // last: its thread ends first
+    std::unique_ptr<SecondView> view;
 };
 
 // The selected camera when the corner should show it: with the marks shown, not looked through already.

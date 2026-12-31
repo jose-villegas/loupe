@@ -3,14 +3,10 @@
 // view shows. The main view never waits for it, so its picture may come late.
 #pragma once
 
-#include <chrono>
-#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <mutex>
 #include <optional>
-#include <stop_token>
 #include <string>
 #include <thread>
 #include <vector>
@@ -41,8 +37,11 @@ class SecondView {
 
     // Of the scene opened from `built` with `options`; the copy is made and opened on the thread, at the first ask.
     SecondView(Options options, Frames::BuiltPack built);
-    // Waits for the frame being drawn, if one is, and no longer.
+    // Waits for nothing: the thread ends by itself, after the step it is in.
     ~SecondView();
+    // Waits for the threads of the views destroyed so far, and with them their copies' files. For the thread that
+    // destroys views, before the program ends.
+    static void wait_for_ended();
     SecondView(const SecondView&) = delete;
     SecondView& operator=(const SecondView&) = delete;
     SecondView(SecondView&&) = delete;
@@ -57,25 +56,9 @@ class SecondView {
     bool failed() const;
 
   private:
-    struct Ask {
-        Frames::Moment moment;
-        std::string camera;
-        int shrink = 1;
-    };
-
-    void run(const std::stop_token& stop);
-    // The newest ask, once `rest` has passed; none when stopped.
-    std::optional<Ask> next(const std::stop_token& stop, std::chrono::steady_clock::duration rest);
-    void fail(const std::string& why);
-
-    Options options_;
-    Frames::BuiltPack built_;
-    mutable std::mutex lock_;
-    std::condition_variable_any asked_;
-    std::optional<Ask> ask_;
-    std::optional<Picture> picture_;
-    bool failed_ = false;
-    std::jthread thread_; // last, so it ends before what it uses
+    struct Worker;
+    std::shared_ptr<Worker> worker_; // the thread's too, which may outlive this
+    std::jthread thread_;
 };
 
 } // namespace loupe

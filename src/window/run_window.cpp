@@ -20,6 +20,7 @@
 #include "editor/file_edit.hpp"
 #include "editor/scene_text.hpp"
 #include "engine/frames.hpp"
+#include "engine/second_view.hpp"
 #include "failure.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -3908,12 +3909,24 @@ Window::attach(const window::Reserved& reserved) {
     return true;
 }
 
+// Once the window is gone, waits for the small pictures' threads: none leaves its copy of the renderer behind.
+struct SecondViewsEnd {
+    SecondViewsEnd() = default;
+    SecondViewsEnd(const SecondViewsEnd&) = delete;
+    SecondViewsEnd& operator=(const SecondViewsEnd&) = delete;
+    SecondViewsEnd(SecondViewsEnd&&) = delete;
+    SecondViewsEnd& operator=(SecondViewsEnd&&) = delete;
+
+    ~SecondViewsEnd() { SecondView::wait_for_ended(); }
+};
+
 } // namespace
 
 bool
 run_window(const Options& options) {
     std::string why;
     const log::StderrCapture captured;
+    const SecondViewsEnd views_end;
     // A run of --ticks is a test's: it never shows on the desktop.
     const std::unique_ptr<window::Gpu> gpu = window::Gpu::open(TITLE, &why, std::nullopt, options.ticks.has_value());
     if (gpu == nullptr) {
@@ -3960,6 +3973,7 @@ bool
 run_scripted(float content_scale, Script& script, const std::filesystem::path& config, const std::string& lock_token) {
     std::string why;
     const log::StderrCapture captured;
+    const SecondViewsEnd views_end;
     const std::unique_ptr<window::Gpu> gpu = window::Gpu::open(TITLE, &why, content_scale, true);
     if (gpu == nullptr) {
         log::error(why);

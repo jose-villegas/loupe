@@ -1,9 +1,14 @@
 #include "engine/second_view.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <exception>
 #include <format>
+#include <list>
+#include <mutex>
+#include <stop_token>
 #include <utility>
 
 #include "engine/renderer.hpp"
@@ -49,96 +54,158 @@ shrunk(const Frame& drawn, int by) {
 
 } // namespace
 
-SecondView::SecondView(Options options, Frames::BuiltPack built)
-    : options_(std::move(options)), built_(std::move(built)) {}
+struct SecondView::Worker {
+    struct Ask {
+        Frames::Moment moment;
+        std::string camera;
+        int shrink = 1;
+    };
 
-SecondView::~SecondView() = default;
+    // The thread's alone.
+    Options options;
+    Frames::BuiltPack built;
+
+    std::mutex lock; // of the four below
+    std::condition_variable_any asked;
+    std::optional<Ask> ask;
+    std::optional<Picture> picture;
+    bool failed = false;
+
+    std::atomic<bool> ended = false;
+
+    void run(const std::stop_token& stop);
+    void draw(const std::stop_token& stop);
+    // The newest ask, once `rest` has passed; none when stopped.
+    std::optional<Ask> next(const std::stop_token& stop, std::chrono::steady_clock::duration rest);
+    // Says why in the log, unless the view is gone already.
+    void fail(const std::stop_token& stop, const std::string& why);
+};
+
+namespace {
+
+// A destroyed view's thread, and the flag it sets last.
+struct Ending {
+    std::shared_ptr<const std::atomic<bool>> ended;
+    std::jthread thread;
+};
+
+std::list<Ending> ending;
+
+} // namespace
+
+SecondView::SecondView(Options options, Frames::BuiltPack built) : worker_(std::make_shared<Worker>()) {
+    worker_->options = std::move(options);
+    worker_->built = std::move(built);
+}
+
+SecondView::~SecondView() {
+    std::erase_if(ending, [](const Ending& each) { return each.ended->load(); });
+    if (thread_.joinable()) {
+        thread_.request_stop();
+        ending.push_back({.ended = {worker_, &worker_->ended}, .thread = std::move(thread_)});
+    }
+}
+
+void
+SecondView::wait_for_ended() {
+    ending.clear();
+}
 
 void
 SecondView::ask(Frames::Moment moment, std::string camera, int shrink) {
     {
-        const std::scoped_lock hold(lock_);
-        if (failed_) {
+        const std::scoped_lock hold(worker_->lock);
+        if (worker_->failed) {
             return;
         }
-        ask_ = {.moment = std::move(moment), .camera = std::move(camera), .shrink = shrink};
+        worker_->ask = {.moment = std::move(moment), .camera = std::move(camera), .shrink = shrink};
     }
     if (!thread_.joinable()) {
-        thread_ = std::jthread([this](const std::stop_token& stop) {
-            try {
-                run(stop);
-            } catch (const std::exception& error) {
-                fail(error.what());
-            }
-        });
+        thread_ = std::jthread([worker = worker_](const std::stop_token& stop) { worker->run(stop); });
     }
-    asked_.notify_one();
+    worker_->asked.notify_one();
 }
 
 std::optional<SecondView::Picture>
 SecondView::take() {
-    const std::scoped_lock hold(lock_);
-    return std::exchange(picture_, std::nullopt);
+    const std::scoped_lock hold(worker_->lock);
+    return std::exchange(worker_->picture, std::nullopt);
 }
 
 bool
 SecondView::failed() const {
-    const std::scoped_lock hold(lock_);
-    return failed_;
+    const std::scoped_lock hold(worker_->lock);
+    return worker_->failed;
 }
 
 void
-SecondView::fail(const std::string& why) {
-    log::warn("no picture of what the selected camera sees: " + why);
-    const std::scoped_lock hold(lock_);
-    failed_ = true;
+SecondView::Worker::fail(const std::stop_token& stop, const std::string& why) {
+    if (!stop.stop_requested()) {
+        log::warn("no picture of what the selected camera sees: " + why);
+    }
+    const std::scoped_lock hold(lock);
+    failed = true;
 }
 
-std::optional<SecondView::Ask>
-SecondView::next(const std::stop_token& stop, std::chrono::steady_clock::duration rest) {
-    std::unique_lock hold(lock_);
-    asked_.wait_for(hold, stop, rest, [] { return false; });
-    if (!asked_.wait(hold, stop, [this] { return ask_.has_value(); }) || stop.stop_requested()) {
+std::optional<SecondView::Worker::Ask>
+SecondView::Worker::next(const std::stop_token& stop, std::chrono::steady_clock::duration rest) {
+    std::unique_lock hold(lock);
+    asked.wait_for(hold, stop, rest, [] { return false; });
+    if (!asked.wait(hold, stop, [this] { return ask.has_value(); }) || stop.stop_requested()) {
         return std::nullopt;
     }
-    return std::exchange(ask_, std::nullopt);
+    return std::exchange(ask, std::nullopt);
 }
 
 void
-SecondView::run(const std::stop_token& stop) {
+SecondView::Worker::run(const std::stop_token& stop) {
+    try {
+        draw(stop);
+    } catch (const std::exception& error) {
+        fail(stop, error.what());
+    }
+    built = {}; // the copy's file goes here, not with whoever lets go of the worker last
+    ended = true;
+}
+
+void
+SecondView::Worker::draw(const std::stop_token& stop) {
     std::string why;
-    built_.renderer = second_copy(built_.renderer, &why);
-    if (!built_.renderer) {
-        fail(why);
+    built.renderer = second_copy(built.renderer, &why);
+    if (!built.renderer) {
+        fail(stop, why);
+        return;
+    }
+    if (stop.stop_requested()) {
         return;
     }
     // The shaded picture alone: nothing written but the frame autana's close writes.
-    options_.render.view.clear();
-    options_.record.clear();
-    options_.out_video.clear();
-    options_.out_bmp = utf8(renderer_file(built_.renderer).parent_path() / "frame.bmp");
-    const std::unique_ptr<Frames> frames = Frames::open(options_, built_, &why);
+    options.render.view.clear();
+    options.record.clear();
+    options.out_video.clear();
+    options.out_bmp = utf8(renderer_file(built.renderer).parent_path() / "frame.bmp");
+    const std::unique_ptr<Frames> frames = Frames::open(options, built, &why);
     if (frames == nullptr || !frames->prepare_to_show(&why)) {
-        fail(why);
+        fail(stop, why);
         return;
     }
     // Rests as long as a picture took: two renderers drawing without a pause slow each other.
     std::chrono::steady_clock::duration took{};
-    while (const std::optional<Ask> ask = next(stop, took)) {
+    while (const std::optional<Ask> now = next(stop, took)) {
         const auto began = std::chrono::steady_clock::now();
-        if (!frames->show(ask->moment, ask->camera)) {
-            fail(std::format("{} could not be drawn", ask->camera));
+        if (!frames->show(now->moment, now->camera)) {
+            fail(stop, std::format("{} could not be drawn", now->camera));
             return;
         }
-        Picture picture = shrunk(frames->frame(), ask->shrink);
+        Picture small = shrunk(frames->frame(), now->shrink);
         took = std::chrono::steady_clock::now() - began;
-        picture.camera = ask->camera;
-        picture.t_ms = ask->moment.t_ms;
-        picture.edited = ask->moment.edited;
-        picture.shrink = ask->shrink;
-        picture.draw_ms = std::chrono::duration<double, std::milli>(took).count();
-        const std::scoped_lock hold(lock_);
-        picture_ = std::move(picture);
+        small.camera = now->camera;
+        small.t_ms = now->moment.t_ms;
+        small.edited = now->moment.edited;
+        small.shrink = now->shrink;
+        small.draw_ms = std::chrono::duration<double, std::milli>(took).count();
+        const std::scoped_lock hold(lock);
+        picture = std::move(small);
     }
 }
 

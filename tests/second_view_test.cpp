@@ -4,7 +4,8 @@
 // when one is given) and textures switched. The main view's frames are a
 // straight run's meanwhile. A thread that opened no scene is refused, a
 // renderer whose file changed is not copied, a camera the scene lacks leaves no
-// picture, a crash's copies are removed, and closing does not wait for asks still queued.
+// picture, a crash's copies are removed, and closing waits neither for the copy
+// being opened nor for asks still queued, and leaves no copy.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -193,6 +194,7 @@ bool
 survives_no_copy(loupe::Frames& frames, const loupe::Options& options, const loupe::Frames::BuiltPack& built,
                  const std::string& camera) {
     const std::filesystem::path before = std::filesystem::temp_directory_path();
+    loupe::SecondView::wait_for_ended(); // the variables changed next are read on its thread
     use_temporary(before / "second_view_test-missing");
     loupe::SecondView view(options, built);
     view.ask(shown_moment(frames), camera);
@@ -272,7 +274,31 @@ same_with_textures(const Pair& pair) {
                && pair.same("textures off"));
 }
 
-// Closing waits for the frame being drawn, not for asks still queued.
+// Whether a second copy of this process's lies in the temporary folder.
+bool
+copy_left() {
+    const std::string own = std::format("loupe-renderer-{}-", loupe::own_process());
+    for (const auto& entry : std::filesystem::directory_iterator(std::filesystem::temp_directory_path())) {
+        if (loupe::utf8(entry.path().filename()).starts_with(own)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Closing `view` takes less than what its thread still does afterwards, which is soon over and leaves no copy.
+bool
+ends_later(std::optional<loupe::SecondView>& view, const char* what) {
+    loupe::SecondView::wait_for_ended();
+    const auto began = std::chrono::steady_clock::now();
+    view.reset();
+    const auto closed = std::chrono::steady_clock::now();
+    loupe::SecondView::wait_for_ended();
+    const auto ended = std::chrono::steady_clock::now();
+    return check(closed - began < ended - closed && ended - began < CLOSES, what)
+           && check(!copy_left(), "and no copy is left");
+}
+
 bool
 closes_at_once(const Pair& pair, std::optional<loupe::SecondView>& view) {
     for (int i = 0; i < QUEUED; i++) {
@@ -280,9 +306,16 @@ closes_at_once(const Pair& pair, std::optional<loupe::SecondView>& view) {
         moment.t_ms += static_cast<uint32_t>(i) * 1000U;
         pair.view.ask(std::move(moment), pair.camera);
     }
-    const auto began = std::chrono::steady_clock::now();
-    view.reset();
-    return check(std::chrono::steady_clock::now() - began < CLOSES, "closing does not wait for the queued asks");
+    return ends_later(view, "closing waits for no frame, and its thread for no queued ask");
+}
+
+// Closed right after the first ask, while the copy is made and opened.
+bool
+closes_before_a_picture(const loupe::Frames& frames, const loupe::Options& options,
+                        const loupe::Frames::BuiltPack& built, const std::string& camera) {
+    std::optional<loupe::SecondView> view(std::in_place, options, built);
+    view->ask(shown_moment(frames), camera);
+    return ends_later(view, "closing does not wait for the copy to open");
 }
 
 bool
@@ -336,8 +369,10 @@ compares(std::span<char*> args) {
     ok &= same_with_textures(pair);
     ok &= shrinks(*frames, *view, camera);
     ok &= closes_at_once(pair, view);
+    ok &= closes_before_a_picture(*frames, options, *built, camera);
     ok &= no_such_camera(*frames, options, *built);
     ok &= survives_no_copy(*frames, options, *built, camera);
+    loupe::SecondView::wait_for_ended();
     return frames->close() && ok;
 }
 
