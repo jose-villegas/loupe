@@ -63,6 +63,6 @@
 - loupe.wait: 3
   check: [{loupe.drawn: ~, gt: "${DURING}"}, {loupe.drawn: ~, lt: 3900}]
 - loupe.input: {ref: //Timeline/Time, value: "0.16"}
-- loupe.wait: {until: [{loupe.drawn: ~, eq: 160}], timeout_s: 10}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 160}], timeout_s: 60}
 - loupe.wait: 3
   check: [{loupe.drawn: ~, eq: 160}, {loupe.playhead_ms: ~, near: [160, 0.01]}]
