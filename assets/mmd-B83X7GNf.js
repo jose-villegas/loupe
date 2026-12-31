@@ -611,6 +611,7 @@ graph TB
     LoupeLoupeC_window.M_add_autana@{ shape: rectangle, label: "add_autana" }
     LoupeLoupeC_window.M_fetched_row@{ shape: rectangle, label: "fetched_row" }
     LoupeLoupeC_window.M_compare_view@{ shape: rectangle, label: "compare_view" }
+    LoupeLoupeC_window.M_dock_panels@{ shape: rectangle, label: "dock_panels" }
     LoupeLoupeC_window.M_editor@{ shape: rectangle, label: "editor" }
     LoupeLoupeC_window.M_scene_marks@{ shape: rectangle, label: "scene_marks" }
     LoupeLoupeC_window.M_shot@{ shape: rectangle, label: "shot" }
@@ -665,6 +666,8 @@ graph TB
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_console
   LoupeLoupeC_window.M_demo_project -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_new_project -.-> LoupeLoupeC_window.M_demo_project
+  LoupeLoupeC_window.M_dock_panels -.-> LoupeLoupeC_window.M_icons
+  LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_dock_panels
   LoupeLoupeC_window.M_editor -.-> LoupeLoupeC_window.M_timeline_editor
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_editor
   LoupeLoupeC_window.M_fetched_row -.-> LoupeLoupeC_window.M_panels

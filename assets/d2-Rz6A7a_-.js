@@ -1068,6 +1068,9 @@ LoupeLoupeC_window: {
   M_compare_view: {
     label: "compare_view"
   }
+  M_dock_panels: {
+    label: "dock_panels"
+  }
   M_editor: {
     label: "editor"
   }
@@ -1187,6 +1190,8 @@ LoupeLoupeC_window.M_console -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_console
 LoupeLoupeC_window.M_demo_project -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_new_project -> LoupeLoupeC_window.M_demo_project
+LoupeLoupeC_window.M_dock_panels -> LoupeLoupeC_window.M_icons
+LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_dock_panels
 LoupeLoupeC_window.M_editor -> LoupeLoupeC_window.M_timeline_editor
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_editor
 LoupeLoupeC_window.M_fetched_row -> LoupeLoupeC_window.M_panels
