@@ -741,6 +741,18 @@ keep_view(const Shown& shown, const std::filesystem::path& config,
     }
 }
 
+// Keeps the marks' switches once one was clicked.
+void
+keep_marks(Shown& shown, const std::filesystem::path& config) {
+    window::Editor* editor = shown.editor ? &*shown.editor : nullptr;
+    if (editor != nullptr && std::exchange(editor->marks.changed, false)) {
+        keep_view(shown, config, [&marks = editor->marks](source::ViewSettings& kept) {
+            kept.marks = marks.shown;
+            kept.origin = marks.origin;
+        });
+    }
+}
+
 void
 draw_textures(Shown& shown, const std::filesystem::path& config, bool on) {
     if (!tool_button("Textures", window::icon::TEXTURES, on, "Textures: show the pack's textures")) {
@@ -939,13 +951,13 @@ draw_seek(window::Timeline& timeline, const Frames& frames) {
 
 // The marks over the frame, none in a comparison. The object whose icon is under the mouse, if any.
 std::string
-draw_frame_marks(Shown& shown, const window::FrameRect& rect) {
+draw_frame_marks(window::Editor& editor, const Shown& shown, const window::FrameRect& rect) {
     const auto camera = shown.frames->view_camera();
     if (!camera || shown.compare) {
         return {};
     }
     const std::string through = shown.frames->following() ? shown.frames->active_camera() : "";
-    return window::draw_marks(*shown.editor, *shown.frames, {.camera = *camera, .frame = rect, .through = through});
+    return window::draw_marks(editor, *shown.frames, {.camera = *camera, .frame = rect, .through = through});
 }
 
 // The frame or comparison, with the editor's handles and tools. True when the observer moved.
@@ -984,7 +996,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
     }
     shown.toolbox_over_picture = false;
     if (editing) {
-        window::draw_handles(*shown.editor, *shown.frames, rect, draw_frame_marks(shown, rect));
+        window::draw_handles(*shown.editor, *shown.frames, rect, draw_frame_marks(*shown.editor, shown, rect));
         ImGui::SetCursorScreenPos({at.x, rect.min.y});
         window::draw_toolbox(*shown.editor);
         shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;
@@ -2232,14 +2244,8 @@ Window::draw_docked(const window::EditMenu& menu, const window::WindowMenu& wind
     }
     const bool moved = draw_viewport_panel(status, asked);
     draw_selection_panels(object_before, windows, asked);
-    window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
-    if (editor != nullptr && std::exchange(editor->marks.changed, false)) {
-        keep_view(*shown_, folders_.config, [&marks = editor->marks](source::ViewSettings& kept) {
-            kept.marks = marks.shown;
-            kept.origin = marks.origin;
-        });
-    }
     if (shown_) {
+        keep_marks(*shown_, folders_.config);
         apply_shown(*shown_, folders_, asked, moved, was_on, menu, &ok_);
     }
 }
