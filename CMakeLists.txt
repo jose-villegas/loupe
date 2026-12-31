@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25...3.31)
-# The one version: --version, About, the release's file names and its tag (v0.1.0).
-project(loupe VERSION 0.1.0 LANGUAGES C CXX)
+# The one version: --version, About, the release's file names and its tag (v0.2.0).
+project(loupe VERSION 0.2.0 LANGUAGES C CXX)
 
 set(AUTANA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/autana" CACHE PATH
     "The autana checkout Loupe builds against; the submodule by default")
