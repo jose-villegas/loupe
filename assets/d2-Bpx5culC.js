@@ -1095,11 +1095,11 @@ LoupeLoupeC_window: {
   M_view_flight: {
     label: "view_flight"
   }
-  M_path_editor: {
-    label: "path_editor"
-  }
   M_timeline_editor: {
     label: "timeline_editor"
+  }
+  M_path_editor: {
+    label: "path_editor"
   }
   M_flow: {
     label: "flow"
@@ -1113,23 +1113,23 @@ LoupeLoupeC_window: {
   M_mesh_view: {
     label: "mesh_view"
   }
-  M_fonts: {
-    label: "fonts"
-  }
   M_observed: {
     label: "observed"
-  }
-  M_panels: {
-    label: "panels"
   }
   M_theme: {
     label: "theme"
   }
-  M_frame_texture: {
-    label: "frame_texture"
+  M_fonts: {
+    label: "fonts"
+  }
+  M_panels: {
+    label: "panels"
   }
   M_icons: {
     label: "icons"
+  }
+  M_frame_texture: {
+    label: "frame_texture"
   }
   M_gpu: {
     label: "gpu"
@@ -1187,7 +1187,6 @@ LoupeLoupeC_window.M_console -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_console
 LoupeLoupeC_window.M_demo_project -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_new_project -> LoupeLoupeC_window.M_demo_project
-LoupeLoupeC_window.M_editor -> LoupeLoupeC_window.M_path_editor
 LoupeLoupeC_window.M_editor -> LoupeLoupeC_window.M_timeline_editor
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_editor
 LoupeLoupeC_window.M_fetched_row -> LoupeLoupeC_window.M_panels
@@ -1212,8 +1211,8 @@ LoupeLoupeC_window.M_outliner -> LoupeLoupeC_window.M_outliner_menu
 LoupeLoupeC_window.M_source_view -> LoupeLoupeC_window.M_outliner
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_packages_panel
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_panels
-LoupeLoupeC_window.M_scene_marks -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_panels
+LoupeLoupeC_window.M_scene_marks -> LoupeLoupeC_window.M_path_editor
 LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_project_menu
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_scene_view
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_source_fetch
