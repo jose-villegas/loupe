@@ -165,8 +165,11 @@ struct Roles {
 DirectorSource
 read_director(const std::string& object, const nlohmann::json& fields) {
     const nlohmann::json& keys = fields.at("keys_file");
-    DirectorSource director{
-        .director = object, .keys = keys.is_null() ? fs::path() : from_utf8(keys.get<std::string>()), .bind = {}};
+    DirectorSource director{.director = object,
+                            .keys = keys.is_null() ? fs::path() : from_utf8(keys.get<std::string>()),
+                            .bind = {},
+                            .plays = fields.value("play", false),
+                            .loops = fields.value("wrap", "") == "loop"};
     for (const auto& [track, target] : fields.at("bind").items()) {
         director.bind[track] = target.get<std::string>();
     }

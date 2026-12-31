@@ -18,9 +18,10 @@ panel, **Open demo project** copies them to a folder you pick
 ([Demo project](../reference/windows/Demo-Project.md)) and opens that as a
 project. It names no `autana`, so Loupe's own tools build it.
 
-Choose a scene in the Viewport. **Capybara in Sponza** opens with an
-editable six-second walk. [Try Timeline and Curves](Timeline.md) to
-change its motion. In the Project panel the walk is `capybara_sponza/sponza.scene.toml`;
+Choose a scene in the Viewport. In **Capybara in Sponza** two capybaras
+run down the atrium, a camera following the big one along a path.
+[Try Timeline and Curves](Timeline.md) to change the run. In the Project panel
+it is `capybara_sponza/sponza.scene.toml`;
 the atrium by itself is `sponza/sponza.scene.toml`.
 
 | Doing | Takes |
