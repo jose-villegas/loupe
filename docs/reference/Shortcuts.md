@@ -26,7 +26,7 @@ is read whatever has the keys.
 
 | Mouse | Where | Does |
 |---|---|---|
-| click | the frame | selects the nearest object, or a path's key; on a source mesh, the object under the pointer |
+| click | the frame | selects the object whose icon is under the pointer, else the nearest, or a path's key; on a source mesh, the object under the pointer |
 | right drag | the picture, including either side of Compare | look round |
 | wheel | the picture | zoom, or adjust flight speed while holding the right button |
 | middle drag | the picture | pan |

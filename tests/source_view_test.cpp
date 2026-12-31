@@ -157,6 +157,11 @@ kept_settings(const fs::path& out) {
     check(keep_view_settings(config, scene, {.textures = {}, .textured = false}, &why)
               && !view_settings(config, scene).textured && kept.textured,
           "the scene's texture choice stays with that file");
+    const ViewSettings shown = view_settings(config, scene);
+    check(shown.marks && !shown.origin, "a scene shows its marks and not its origin by default");
+    check(keep_view_settings(config, scene, {.textures = {}, .marks = false, .origin = true}, &why)
+              && !view_settings(config, scene).marks && view_settings(config, scene).origin,
+          "both choices are kept");
     check(kept.up == Up::MinusZ && kept.textures == out / "found", "each file has its own back");
     loupe::test::write_file(config / "sources.json", "{ not json");
     check(view_settings(config, file).up == Up::PlusY, "a file that does not parse is as none");

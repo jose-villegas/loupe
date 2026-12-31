@@ -1,7 +1,7 @@
 // The mesh drawing on a Vulkan device of its own, with no window: every
 // triangle given to it is drawn, by the GPU's own count, more than 16-bit
 // indices could name, and images go up whether they share a staging batch or
-// one is too large for any. It links the drawing library alone, so the
+// one is too large for any. A drawing's depth tells what it hides. It links the drawing library alone, so the
 // drawing needs nothing of the window to build or run.
 #include <volk.h>
 
@@ -255,6 +255,44 @@ batches(const GpuDevice& gpu) {
     check(drawing->row_at(SIDE / 2 + 1, SIDE / 2).has_value(), "a painted square is under the middle");
 }
 
+// The depth copied with a draw's own commands tells what a square hides; a
+// draw whose copy finds one under way has its own when asked again.
+void
+depth(const GpuDevice& gpu) {
+    SourcePicture source;
+    source.mesh.materials = {{.name = "plain"}};
+    add(source.mesh, {.x0 = -0.2F, .y0 = -0.2F, .x1 = 0.2F, .y1 = 0.2F, .z = 2.0F, .material = 0});
+    std::string why;
+    const std::unique_ptr<MeshDrawing> drawing = MeshDrawing::make(gpu, std::move(source), &why);
+    if (drawing == nullptr || !drawing->resize(SIDE, SIDE)) {
+        check(false, "a square is drawn: " + why);
+        return;
+    }
+    check(!drawing->depth().hides({.x = 0, .y = 0, .z = 3.0F}), "nothing hides before a depth is copied");
+    loupe::ViewCamera back = CAMERA;
+    back.eye.z -= 1.0F;
+    check(loupe::draw::run_once(gpu,
+                                [&](VkCommandBuffer commands) {
+                                    drawing->record(commands, CAMERA);
+                                    drawing->copy_depth(commands);
+                                    drawing->record(commands, back);
+                                    drawing->copy_depth(commands);
+                                }),
+          "two draws and a copy are submitted");
+    const loupe::draw::PictureDepth first = drawing->depth();
+    check(first.camera.eye.z == CAMERA.eye.z, "the copy is the first draw's");
+    check(first.hides({.x = 0, .y = 0, .z = 3.0F}), "a point behind the square is hidden");
+    check(!first.hides({.x = 0, .y = 0, .z = 2.0F}), "one on it is not");
+    check(!first.hides({.x = 0, .y = 0, .z = 1.0F}), "nor one before it");
+    check(!first.hides({.x = 0.5F, .y = 0, .z = 3.0F}), "nor one beside it");
+    check(!first.hides({.x = 0, .y = 0, .z = -3.0F}), "nor one behind the eye");
+    check(loupe::draw::run_once(gpu, [&](VkCommandBuffer commands) { drawing->copy_depth(commands); }),
+          "the copy is asked for again");
+    const loupe::draw::PictureDepth second = drawing->depth();
+    check(second.camera.eye.z == back.eye.z && second.hides({.x = 0, .y = 0, .z = 3.0F}),
+          "the second draw's depth follows");
+}
+
 } // namespace
 
 int
@@ -267,5 +305,6 @@ main() {
     }
     every_triangle(device->gpu);
     batches(device->gpu);
+    depth(device->gpu);
     return check.passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }

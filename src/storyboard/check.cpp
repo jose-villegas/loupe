@@ -337,6 +337,8 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
         {"scene_selected", observed.scene_selected},
         {"tool", observed.tool},
         {"local_axes", observed.local_axes},
+        {"marks", observed.marks},
+        {"origin", observed.origin},
         {"toolbox_over_picture", observed.toolbox_over_picture},
         {"shot_status", observed.shot_status},
         {"compare_matched", observed.compare_matched},

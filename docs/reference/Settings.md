@@ -17,7 +17,7 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 | `autana.json` | the autana folders you added or had fetched, and the one you chose for each project; one that does not read is kept beside it as `autana.json.bad` ([Packages](windows/Packages.md#which-autana-a-project-uses)) |
 | `trusted-renderers.txt` | the autana folders you trust to run, one per line |
 | `boards.json` | the last board listing, shown at once on the next start ([View a board](../board/View-a-Board.md)) |
-| `sources.json` | each scene's [Textures](windows/Viewport.md) choice and each [source mesh](../editor/Open-a-Source.md)'s Up axis and texture folder |
+| `sources.json` | each scene's [Textures, Marks and Show origin](windows/Viewport.md) choices and each [source mesh](../editor/Open-a-Source.md)'s Up axis and texture folder |
 | `projects.txt` | the last 10 projects opened, most recent first |
 | `loupe.log` | every line the [Console](windows/Console.md) shows; the last run's is kept as `loupe-prev.log` |
 | `recordings/` | each board recording, `<board>-<yyyymmdd>-<hhmmss>.framerec` ([Boards](Boards.md)) |

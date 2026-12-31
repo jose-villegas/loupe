@@ -59,6 +59,7 @@ constexpr const char ROTATE[] = ICON_LC_ROTATE_3D;
 constexpr const char SCALE[] = ICON_LC_SCALE_3D;
 constexpr const char WORLD[] = ICON_LC_GLOBE;
 constexpr const char MARKS[] = ICON_LC_EYE;
+constexpr const char ORIGIN[] = ICON_LC_AXIS_3D;
 constexpr const char TEXTURES[] = ICON_LC_IMAGE;
 constexpr const char CAMERA[] = ICON_LC_VIDEO;
 constexpr const char COMPARE[] = ICON_LC_COLUMNS_2;

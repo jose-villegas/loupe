@@ -296,7 +296,9 @@ draw_marks(Editor& editor, const Frames& frames, const MarkedView& view) {
     const Canvas canvas{.view = view, .draw = draw, .dpi = ImGui::GetStyle().FontScaleDpi};
     const float size = scene_size(editor.marks, frames);
     draw.PushClipRect(view.frame.min, view.frame.max, true);
-    draw_origin(canvas, size);
+    if (editor.marks.origin) {
+        draw_origin(canvas, size);
+    }
     std::vector<Icon> icons;
     for (const editor::Object& object : editor.work.docs.scene.objects) {
         const auto world = has_mesh(object) || object.path == view.through ? std::nullopt : frames.world(object.path);
@@ -325,11 +327,19 @@ draw_marks(Editor& editor, const Frames& frames, const MarkedView& view) {
 }
 
 void
-draw_marks_button(SceneMarks& marks) {
+draw_marks_buttons(SceneMarks& marks) {
     flow(ImGui::GetFrameHeight());
-    if (tool_button("Marks", icon::MARKS, marks.shown, "Marks: show the origin, cameras, lights and groups")) {
+    if (tool_button("Marks", icon::MARKS, marks.shown, "Marks: show cameras, lights and groups over the picture")) {
         marks.shown = !marks.shown;
+        marks.changed = true;
     }
+    flow(ImGui::GetFrameHeight());
+    ImGui::BeginDisabled(!marks.shown);
+    if (tool_button("Show origin", icon::ORIGIN, marks.origin, "Show origin: draw the world's X, Y and Z axes")) {
+        marks.origin = !marks.origin;
+        marks.changed = true;
+    }
+    ImGui::EndDisabled();
 }
 
 } // namespace loupe::window

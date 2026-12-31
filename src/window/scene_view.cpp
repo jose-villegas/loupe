@@ -65,7 +65,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
     // already have moved the flight beyond the camera used to draw it.
     const ScenePicture picture{.mesh = *sources.reference, .camera = scene.flight.camera, .frame = scene.picture_frame};
     draw_shot(scene.shot, frames, &picture);
-    draw_marks_button(editor.marks);
+    draw_marks_buttons(editor.marks);
     draw_lighting(sources, frames);
     if (sources.drawn != frames.drawn() || scene.selection != editor.selected) {
         sources.drawn = frames.drawn();
@@ -88,15 +88,15 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
     }
     scene.picture_frame = frames.index() - 1;
     MeshView& mesh = *sources.reference;
-    if (editor.marks.shown && !mesh.waiting() && scene.depth_of != mesh.revision()) {
-        scene.depth = mesh.drawing().read_depth();
-        scene.depth_of = mesh.revision();
-    }
     const auto click = draw_flight(scene.flight, mesh);
     const FrameRect rect{.min = ImGui::GetItemRectMin(), .max = ImGui::GetItemRectMax()};
-    const std::string icon = draw_marks(
-        editor, frames, {.camera = scene.flight.camera, .frame = rect, .through = {}, .depth = &scene.depth});
-    if (click) {
+    if (editor.marks.shown) {
+        mesh.copy_depth();
+    }
+    const draw::PictureDepth depth = mesh.drawing().depth();
+    const std::string icon =
+        draw_marks(editor, frames, {.camera = scene.flight.camera, .frame = rect, .through = {}, .depth = &depth});
+    if (!draw_view_cube("Scene", scene.flight.camera, rect) && click) {
         const uint32_t id = icon.empty() ? mesh.drawing().instance_at(click->x, click->y) : 0;
         editor.selected = id == 0 ? icon : sources.parts.at(id - 1).object;
         editor.path.key.reset();
@@ -112,8 +112,6 @@ prepare_sources(SceneView& scene, const Editor& editor, Gpu& gpu, const std::fil
         scene.sources.reset();
         scene.placed.clear();
         scene.flight = {};
-        scene.depth = {};
-        scene.depth_of = 0;
     }
     if (scene.focus) {
         scene.open = true;

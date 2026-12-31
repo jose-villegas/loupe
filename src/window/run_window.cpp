@@ -490,6 +490,8 @@ observe_scene(const Shown& shown, Observed& seen) {
         seen.scene_selected = shown.editor->selected;
         seen.tool = window::tool_name(shown.editor->handle);
         seen.local_axes = shown.editor->local_axes;
+        seen.marks = shown.editor->marks.shown;
+        seen.origin = shown.editor->marks.origin;
         seen.save_status = shown.editor->status;
         window::observe_timeline(*shown.editor, *shown.frames, seen);
     }
@@ -725,17 +727,31 @@ struct CompareBar {
     window::CompareAsk ask = window::CompareAsk::None;
 };
 
+// Changes what is kept of how the open scene is viewed.
+void
+keep_view(const Shown& shown, const std::filesystem::path& config,
+          const std::function<void(source::ViewSettings&)>& change) {
+    if (!shown.source || config.empty()) {
+        return;
+    }
+    source::ViewSettings settings = source::view_settings(config, shown.source->scene);
+    change(settings);
+    if (std::string why; !source::keep_view_settings(config, shown.source->scene, settings, &why)) {
+        log::error(why);
+    }
+}
+
 void
 draw_textures(Shown& shown, const std::filesystem::path& config, bool on) {
     if (!tool_button("Textures", window::icon::TEXTURES, on, "Textures: show the pack's textures")) {
         return;
     }
     std::string why;
-    if (!shown.frames->set_textures(!on, &why)
-        || (shown.source && !config.empty()
-            && !source::keep_view_settings(config, shown.source->scene, {.textures = {}, .textured = !on}, &why))) {
+    if (!shown.frames->set_textures(!on, &why)) {
         log::error(why);
+        return;
     }
+    keep_view(shown, config, [on](source::ViewSettings& kept) { kept.textured = !on; });
 }
 
 void
@@ -822,7 +838,7 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem:
         asked.view = view;
     }
     if (shown.editor && !shown.observer.on) {
-        window::draw_marks_button(shown.editor->marks);
+        window::draw_marks_buttons(shown.editor->marks);
     }
     window::draw_observer_toggle(*shown.frames, shown.observer);
     if (shown.frames->stream_state()) {
@@ -2211,6 +2227,12 @@ Window::draw_docked(const window::EditMenu& menu, const window::WindowMenu& wind
     }
     const bool moved = draw_viewport_panel(status, asked);
     draw_selection_panels(object_before, windows, asked);
+    if (shown_ && shown_->editor && std::exchange(shown_->editor->marks.changed, false)) {
+        keep_view(*shown_, folders_.config, [&marks = shown_->editor->marks](source::ViewSettings& kept) {
+            kept.marks = marks.shown;
+            kept.origin = marks.origin;
+        });
+    }
     if (shown_) {
         apply_shown(*shown_, folders_, asked, moved, was_on, menu, &ok_);
     }
@@ -3788,6 +3810,8 @@ Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, cons
         if (std::optional<window::Editor> made =
                 window::open_editor(std::move(*read), project_->work, &shown_->editor_why)) {
             shown_->editor.emplace(std::move(*made));
+            const source::ViewSettings kept = source::view_settings(folders_.config, options.scene);
+            shown_->editor->marks = {.shown = kept.marks, .origin = kept.origin};
             if (again.scene == options.scene && project_->work.docs.scene.find(again.object) != nullptr) {
                 shown_->editor->selected = again.object;
             }

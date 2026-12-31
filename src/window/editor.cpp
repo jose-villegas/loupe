@@ -607,6 +607,21 @@ pick_click(const Editor& editor, const FrameRect& frame) {
            && !ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left);
 }
 
+bool
+draw_view_cube(const char* id, const ViewCamera& camera, const FrameRect& frame) {
+    // It turns its own copy of the view, so it moves nothing.
+    GizmoMatrix view = gizmo(editor::view_matrix(camera));
+    const GizmoMatrix projection = gizmo(editor::projection_matrix(camera, camera.near_z * FAR_IN_NEARS));
+    GizmoMatrix still = gizmo(mat4f_identity());
+    const ImVec2 at(frame.max.x - CUBE_PX - CUBE_INSET_PX, frame.min.y + CUBE_INSET_PX), size(CUBE_PX, CUBE_PX);
+    ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
+    ImGuizmo::PushID(id);
+    ImGuizmo::ViewManipulate(view.data(), projection.data(), ImGuizmo::TRANSLATE, ImGuizmo::WORLD, still.data(),
+                             CUBE_DISTANCE, at, size, HIDDEN);
+    ImGuizmo::PopID();
+    return ImGuizmo::IsViewManipulateHovered();
+}
+
 void
 draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, const std::string& icon) {
     const std::optional<ViewCamera> camera = frames.view_camera();
@@ -635,12 +650,8 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, const
         end_drag(editor);
         editor.handles_held = false;
     }
-    // The view cube shows which way the camera looks. It turns its own copy of the view, so it moves nothing.
-    GizmoMatrix cube_view = gizmo_view;
-    ImGuizmo::ViewManipulate(cube_view.data(), CUBE_DISTANCE,
-                             ImVec2(max.x - CUBE_PX - CUBE_INSET_PX, min.y + CUBE_INSET_PX), ImVec2(CUBE_PX, CUBE_PX),
-                             HIDDEN);
-    if (pick_click(editor, frame) && !over_handles && !editor.handles_held && !ImGuizmo::IsViewManipulateHovered()) {
+    const bool over_cube = draw_view_cube("Viewport", *camera, frame);
+    if (pick_click(editor, frame) && !over_handles && !editor.handles_held && !over_cube) {
         if (icon.empty()) {
             pick(editor, frames, mat4f_mul(projection, view), frame, ImGui::GetIO().MousePos);
         } else {

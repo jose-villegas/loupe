@@ -71,6 +71,11 @@ MeshView::waiting() const {
     return waiting_;
 }
 
+void
+MeshView::copy_depth() {
+    gpu_.before_panels([this](VkCommandBuffer commands) { drawing_->copy_depth(commands); });
+}
+
 ImTextureRef
 MeshView::picture() const {
     if (samples_ > 0 && refined_) {

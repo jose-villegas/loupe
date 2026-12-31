@@ -89,6 +89,7 @@ struct Observed {
     double scene_eye_z = 0;
     std::string scene_selected;
     std::string tool, shot_status;
+    bool marks = false, origin = false;
     bool local_axes = false, toolbox_over_picture = false;
     // The reference beside the scene: its name, empty with none; the scene objects it stands for; and the names
     // another version was placed by.

@@ -21,8 +21,6 @@ struct SceneView {
     int picture_frame = -1;
     std::vector<draw::MeshPart> placed;
     std::string selection;
-    draw::PictureDepth depth; // the picture's, for the marks
-    uint64_t depth_of = 0;    // the MeshView::revision() it was read from
 };
 
 // What fetches a demo scene's sources before they are read, and how that goes this tick.

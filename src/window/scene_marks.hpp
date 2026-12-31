@@ -4,7 +4,7 @@
 
 #include <string>
 
-#include "draw/mesh_drawing.hpp"
+#include "draw/depth_copy.hpp"
 #include "engine/frames.hpp"
 #include "window/editor.hpp"
 #include "window/panels.hpp"
@@ -23,7 +23,7 @@ struct MarkedView {
 
 // The object whose icon is under the mouse, with no mesh in front of it; empty for none.
 std::string draw_marks(Editor& editor, const Frames& frames, const MarkedView& view);
-// Shows or hides them in every view.
-void draw_marks_button(SceneMarks& marks);
+// The buttons that show them in every view: all of them, and the lines through the origin.
+void draw_marks_buttons(SceneMarks& marks);
 
 } // namespace loupe::window

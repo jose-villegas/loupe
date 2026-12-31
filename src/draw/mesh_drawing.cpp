@@ -274,8 +274,10 @@ struct MeshDrawing::State {
     // What a draw writes, all `picture.shape` large.
     GpuImage picture, triangles, depth;
     VkFramebuffer framebuffer = VK_NULL_HANDLE;
-    bool drawn = false;    // `triangles` and `depth` hold a picture's
-    ViewCamera drawn_from; // that picture's camera
+    bool drawn = false;     // `triangles` and `depth` hold a picture's
+    ViewCamera drawn_from;  // that picture's camera
+    bool depth_due = false; // its depth is not copied yet
+    DepthCopy depth_copy;
 
     std::vector<MeshPart> parts;
     std::unique_ptr<RayDrawing> rays;
@@ -283,7 +285,7 @@ struct MeshDrawing::State {
     std::optional<uint32_t> marked; // the object highlight() named
 
     State(const GpuDevice& gpu, source::SourceMesh&& source)
-        : device(gpu), mesh(std::move(source)),
+        : device(gpu), mesh(std::move(source)), depth_copy(gpu),
           parts{{.first_object = 0, .objects = static_cast<uint32_t>(mesh.objects.size())}} {}
 
     ~State();
@@ -328,6 +330,7 @@ MeshDrawing::State::drop_targets() {
     triangles = {};
     depth = {};
     drawn = false;
+    depth_due = false;
 }
 
 bool
@@ -862,7 +865,21 @@ MeshDrawing::record(VkCommandBuffer commands, const ViewCamera& camera) {
         state_->record(commands, camera);
         state_->drawn = true;
         state_->drawn_from = camera;
+        state_->depth_due = true;
     }
+}
+
+void
+MeshDrawing::copy_depth(VkCommandBuffer commands) {
+    State& s = *state_;
+    if (s.depth_due && s.depth_copy.record(commands, s.depth, s.drawn_from)) {
+        s.depth_due = false;
+    }
+}
+
+PictureDepth
+MeshDrawing::depth() {
+    return state_->depth_copy.latest();
 }
 
 VkImageView
@@ -943,59 +960,6 @@ MeshDrawing::read_picture() const {
     return pixels;
 }
 
-PictureDepth
-MeshDrawing::read_depth() const {
-    const State& s = *state_;
-    if (!s.drawn) {
-        return {};
-    }
-    const ImageShape& shape = s.depth.shape;
-    const size_t count = static_cast<size_t>(shape.width) * shape.height;
-    constexpr VkMemoryPropertyFlags SEEN = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    const auto room = [&](VkMemoryPropertyFlags where) {
-        return GpuBuffer(s.device, count * sizeof(float), VK_BUFFER_USAGE_TRANSFER_DST_BIT, where);
-    };
-    // Uncached memory is slow to read whole.
-    GpuBuffer buffer = room(SEEN | VK_MEMORY_PROPERTY_HOST_CACHED_BIT);
-    if (buffer.handle == VK_NULL_HANDLE) {
-        buffer = room(SEEN);
-    }
-    const bool copied = buffer.handle != VK_NULL_HANDLE && run_once(s.device, [&](VkCommandBuffer commands) {
-                            VkBufferImageCopy copy = {};
-                            copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-                            copy.imageSubresource.layerCount = 1;
-                            copy.imageExtent = {.width = shape.width, .height = shape.height, .depth = 1};
-                            vkCmdCopyImageToBuffer(commands, s.depth.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                                                   buffer.handle, 1, &copy);
-                        });
-    void* mapped = nullptr; // NOLINT(misc-const-correctness): vkMapMemory writes through a void**
-    if (!copied || vkMapMemory(s.device.device, buffer.memory, 0, VK_WHOLE_SIZE, 0, &mapped) != VK_SUCCESS) {
-        return {};
-    }
-    PictureDepth read{.camera = s.drawn_from, .values = std::vector<float>(count)};
-    std::memcpy(read.values.data(), mapped, count * sizeof(float));
-    vkUnmapMemory(s.device.device, buffer.memory);
-    return read;
-}
-
-bool
-PictureDepth::hides(vec3f_t point) const {
-    // What stands on a surface is not behind it.
-    constexpr float SLACK = 1.01F;
-    const vec3f_t to = vec3f_sub(point, camera.eye);
-    const float ahead = vec3f_dot(to, camera.forward);
-    if (values.empty() || ahead <= camera.near_z) {
-        return false;
-    }
-    const float x = camera.cx + (camera.fx * vec3f_dot(to, camera.right) / ahead);
-    const float y = camera.cy - (camera.fy * vec3f_dot(to, camera.up) / ahead);
-    if (x < 0 || y < 0 || x >= static_cast<float>(camera.width) || y >= static_cast<float>(camera.height)) {
-        return false;
-    }
-    const size_t at = (static_cast<size_t>(y) * static_cast<size_t>(camera.width)) + static_cast<size_t>(x);
-    return values.at(at) > camera.near_z / ahead * SLACK;
-}
-
 const source::SourceMesh&
 MeshDrawing::mesh() const {
     return state_->mesh;
@@ -1005,7 +969,7 @@ size_t
 MeshDrawing::memory_bytes() const {
     const State& s = *state_;
     size_t bytes = s.vertices.bytes + s.indices.bytes + s.tints.bytes + s.white.bytes + s.picture.bytes
-                   + s.triangles.bytes + s.depth.bytes;
+                   + s.triangles.bytes + s.depth.bytes + s.depth_copy.memory_bytes();
     for (const GpuImage& image : s.images) {
         bytes += image.bytes;
     }

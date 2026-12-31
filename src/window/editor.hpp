@@ -65,10 +65,12 @@ struct EditAsk {
     bool as_step = false;
 };
 
-// Whether the marks over the picture show (scene_marks.hpp), and the scene's
-// size, read once so none changes size while the scene plays.
+// Whether the marks over the picture show (scene_marks.hpp), the lines through
+// the origin among them, and whether that is still to be kept for the scene;
+// and the scene's size, read once so none changes size while the scene plays.
 struct SceneMarks {
-    bool shown = true;
+    bool shown = true, origin = false;
+    bool changed = false;
     float scene_size = 0;
 };
 
@@ -159,6 +161,9 @@ void draw_save_status(const Editor& editor);
 const char* tool_name(Handle handle);
 void draw_toolbox(Editor& editor);
 bool pick_click(const Editor& editor, const FrameRect& frame);
+// The cube in the picture's corner that shows which way `camera` looks; `id` tells
+// each view's from the others. True under the mouse, where a click picks nothing.
+bool draw_view_cube(const char* id, const ViewCamera& camera, const FrameRect& frame);
 // The handles on the selected object over the frame drawn at `min`..`max`,
 // and the view cube in its corner; a finished drag pushes one Place edit. A
 // click selects `icon`, the object whose icon is under the mouse (draw_marks), if any.
