@@ -144,6 +144,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `first_frame_s` | a scene's: from its pack built to its first frame in the viewport |
 | `fly_speed` | the speed of the flown camera or observer in scene units per second; 0 while following the scene camera |
 | `tool`, `local_axes` | the selected tool's name and whether the handles use local axes |
+| `marks`, `origin` | whether the icons over the picture and the lines through the origin are switched on |
 | `toolbox_over_picture` | whether the toolbox overlaps the Viewport picture |
 | `shot_status` | the result of Copy Shot or Copy Pose |
 | `draw_ms` | a scene's: the wall ms autana took to draw each of its latest 30 engine frames, averaged. The present's pace caps `fps`, not this |

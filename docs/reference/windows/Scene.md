@@ -7,7 +7,8 @@ Scene opens as a tab beside Viewport. Drag the tab to another dock to see both.
 
 ![Scene with the nearer of two copies of one mesh selected](../../shots/scene.png)
 
-- **Select:** Click a mesh to select that copy in the Outliner and Inspector.
+- **Select:** Click a mesh to select that copy in the Outliner and Inspector,
+  or an icon to select a camera, light or group.
   Escape clears the selection.
 - **Frame:** Double-click an Outliner row, or release the right button and
   press **F** over Scene to frame the selection. Framing sets the orbit centre
@@ -20,8 +21,12 @@ Scene opens as a tab beside Viewport. Drag the tab to another dock to see both.
   or Alt+right-drag to zoom.
 - **Copy Shot:** Copy the displayed picture with its own camera and pixel size.
   See [replaying a shot](Viewport.md#copy-shot) for the pose and size limits.
+- **Marks**, **Show origin:** The Viewport's own switches for
+  [the icons and the world's axes](Viewport.md#marks).
 - **Path trace:** [Refine the lighting](../../editor/Compare-with-Source.md#path-trace)
   while flying on supported GPUs. Copy Shot includes the current result and its sample count.
+
+The cube in the corner shows which way you look.
 
 Flying leaves the scene camera and its path alone. Switch to Viewport for
 handles, the scene camera and Compare.

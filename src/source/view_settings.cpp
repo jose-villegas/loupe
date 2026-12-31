@@ -19,6 +19,8 @@ constexpr const char SOURCES_FILE[] = "sources.json";
 constexpr const char UP[] = "up";
 constexpr const char TEXTURES[] = "textures";
 constexpr const char TEXTURED[] = "textured";
+constexpr const char MARKS[] = "marks";
+constexpr const char ORIGIN[] = "origin";
 
 // The kept file; an empty object when there is none, or it does not parse.
 nlohmann::json
@@ -57,9 +59,14 @@ view_settings(
         settings.up = static_cast<Up>(named - UP_NAMES.begin());
     }
     settings.textures = from_utf8(text(TEXTURES));
-    if (const auto on = found->find(TEXTURED); on != found->end() && on->is_boolean()) {
-        settings.textured = on->get<bool>();
-    }
+    const auto flag = [&found](const char* key, bool& kept_as) {
+        if (const auto on = found->find(key); on != found->end() && on->is_boolean()) {
+            kept_as = on->get<bool>();
+        }
+    };
+    flag(TEXTURED, settings.textured);
+    flag(MARKS, settings.marks);
+    flag(ORIGIN, settings.origin);
     return settings;
 }
 
@@ -69,7 +76,9 @@ keep_view_settings(const fs::path& config, // NOLINT(bugprone-easily-swappable-p
     nlohmann::json kept = read_kept(config);
     kept[key_of(file)] = {{UP, UP_NAMES.at(static_cast<size_t>(settings.up))},
                           {TEXTURES, utf8(settings.textures)},
-                          {TEXTURED, settings.textured}};
+                          {TEXTURED, settings.textured},
+                          {MARKS, settings.marks},
+                          {ORIGIN, settings.origin}};
     if (!write_lines(config / SOURCES_FILE, {kept.dump(2)})) {
         *why = std::format("cannot write {}", utf8(config / SOURCES_FILE));
         return false;

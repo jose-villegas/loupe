@@ -61,6 +61,7 @@ struct Object {
     std::vector<std::string> components;
     Placement local, saved;
     bool baked = false;
+    bool sun = false; // a directional light
     std::string locked;
     std::optional<PathSource> path_source;
 };

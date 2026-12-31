@@ -37,6 +37,8 @@ class MeshView {
     void draw(const ViewCamera& camera);
     // Whether the last draw() is still to be drawn: a frame the window drops, as when it is resized, drops it too.
     bool waiting() const;
+    // Has the last picture's depth copied with the window's next frame, for drawing().depth(): ask every frame.
+    void copy_depth();
     // The last picture drawn, for ImGui::Image.
     ImTextureRef picture() const;
     // A refinement replaces only the colour picture. Picking keeps its raster IDs.

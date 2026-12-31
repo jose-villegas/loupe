@@ -11,6 +11,7 @@
 
 #include <volk.h>
 
+#include "draw/depth_copy.hpp"
 #include "draw/gpu_device.hpp"
 #include "engine/pose.hpp"
 #include "project/lighting.hpp"
@@ -68,6 +69,10 @@ class MeshDrawing {
     VkImageView picture() const;
     // Top-down RGBA8 from the last draw, empty on failure.
     std::vector<uint8_t> read_picture() const;
+    // Records copying the last draw's depth, if that is still to do and no copy is under way: ask every frame.
+    void copy_depth(VkCommandBuffer commands);
+    // The last depth copied, a frame or two behind the picture; empty before the first.
+    PictureDepth depth();
     // The file's row of the triangle under a pixel of the last picture drawn; none over the background.
     std::optional<uint32_t> row_at(int x, int y);
     // For a drawing placed with instance ids: the visible placement, zero over the background.

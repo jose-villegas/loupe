@@ -7,4 +7,6 @@
 - loupe.screenshot: {out: compare.png, crop: Viewport}
 - loupe.double_click: //Outliner/near
 - loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+- name: The marks' darker tone follows the picture's depth, a few ticks behind
+  loupe.wait: 10
 - loupe.screenshot: {out: scene.png, crop: Scene}

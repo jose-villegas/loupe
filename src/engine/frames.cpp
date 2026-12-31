@@ -1019,15 +1019,13 @@ Frames::world(const std::string& object) const {
     return engine().transform_world_matrix(entity);
 }
 
-std::optional<ViewCamera>
-Frames::view_camera() const {
-    const entity_t camera = engine().camera_active();
-    const Frame shown = frame();
-    if (handle_is_none(camera) || shown.width <= 0) {
+// `camera`'s lens over a `shown`-sized picture, seen from `pose`.
+static std::optional<ViewCamera>
+camera_from(entity_t camera, const transformf_t& pose, const Frame& shown) {
+    const lens_t* lens = engine().camera_lens(camera);
+    if (lens == nullptr || shown.width <= 0) {
         return std::nullopt;
     }
-    const lens_t* lens = engine().camera_lens(camera);
-    const transformf_t pose = state_->view_pose.value_or(engine().transform_world(camera));
     // The shown frame is the picture turned back upright from the panel, so its axes are the camera's own: quarter 0.
     render_view_t view =
         engine().render_view_make(&pose, lens->half_fov_short_tan, lens->near_z,
@@ -1044,6 +1042,24 @@ Frames::view_camera() const {
                       .near_z = view.lens.near_z,
                       .width = shown.width,
                       .height = shown.height};
+}
+
+std::optional<ViewCamera>
+Frames::view_camera() const {
+    const entity_t camera = engine().camera_active();
+    if (handle_is_none(camera)) {
+        return std::nullopt;
+    }
+    return camera_from(camera, state_->view_pose.value_or(engine().transform_world(camera)), frame());
+}
+
+std::optional<ViewCamera>
+Frames::camera(const std::string& object) const {
+    const entity_t entity = entity_named(object);
+    if (handle_is_none(entity)) {
+        return std::nullopt;
+    }
+    return camera_from(entity, engine().transform_world(entity), frame());
 }
 
 Frames::Raster
