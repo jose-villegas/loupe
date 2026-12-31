@@ -16,10 +16,10 @@ capybara's move handles, the Inspector and the Timeline](docs/shots/editor.png)
 
 | | | |
 |---|---|---|
-| ![Sponza's tour selected: its curve and keys over the frame](docs/shots/path-keys.png) | ![Key 3's eye moved: the curve bends to it](docs/shots/key-moved.png) | ![The whole tour in sight](docs/shots/free-view.png) |
-| A camera's path: its curve and its keys | A key's eye moved: the curve bends to it | The whole tour seen from outside |
-| ![Through the tour at 18 s, the path as packed](docs/shots/tour-before.png) | ![Through the tour at 18 s, key 3 moved](docs/shots/tour-after.png) | ![The baked meadow selected: the Inspector shows it locked](docs/shots/editor-baked.png) |
-| Through the tour at 18 s, on the path the pack was built with | The same frame, the camera flying the edited path | A baked renderer, locked where its lighting was traced |
+| ![Sponza's tour selected: its curve and keys over the frame](docs/shots/path-keys.png) | ![A key of the capybara's walk picked in Curves](docs/shots/curves-editor.png) | ![Sponza's light probes as spheres, their settings in the Inspector](docs/shots/probes-view.png) |
+| Shape a camera's path | Animate with curves | See and tune light probes |
+| ![Sponza under the wireframe view](docs/shots/wireframe.png) | ![Two bumpy balls, as the board draws them and as their source file has them](docs/shots/compare.png) | ![Bistro open in the demo project, its street locked in the Inspector](docs/shots/demo-bistro.png) |
+| Look inside a frame | Compare with the original | Open a demo scene |
 
 ## Quick start
 
