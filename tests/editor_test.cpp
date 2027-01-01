@@ -278,7 +278,7 @@ sync_retries_a_failed_place() {
     loupe::window::Editor editor = loupe::window::editor_over(project, two_objects().scene);
     std::vector<std::string> placed;
     bool fail = false;
-    const loupe::window::PlaceFn place_fn = [&](const std::string& name, const transformf_t&) {
+    const loupe::window::PlaceFn place_fn = [&](const std::string& name, const transformf_t&, const auto&) {
         placed.push_back(name);
         return !fail;
     };
@@ -308,7 +308,7 @@ sync_places_as_the_pack_does() {
         .position = {1.0F, 2.0F, 3.0F}, .rotation_deg = {10.0F, 20.0F, 30.0F}, .scale = {2.0F, 1.0F, 0.5F}};
     transformf_t told = transformf_identity();
     editor.work.push(place("capybara", at(0), moved));
-    (void)loupe::window::sync(editor, [&told](const std::string&, const transformf_t& local) {
+    (void)loupe::window::sync(editor, [&told](const std::string&, const transformf_t& local, const auto&) {
         told = local;
         return true;
     });
@@ -317,6 +317,102 @@ sync_places_as_the_pack_does() {
     const mat4f_t filed = mat4f_from_trs({1.0F, 2.0F, 3.0F}, turn, {2.0F, 1.0F, 0.5F});
     return check(same_matrix(transformf_compute_matrix(&told), loupe::engine_frame(filed)),
                  "a moved object goes where the pack puts what the file says");
+}
+
+// An edit that leaves a scene the pack refuses is not taken, and neither the object nor its child moves.
+bool
+what_the_pack_refuses_is_not_taken() {
+    loupe::editor::Work project;
+    loupe::editor::SceneDoc doc = two_objects().scene;
+    loupe::editor::Object& parent = doc.objects.at(0);
+    loupe::editor::Object& child = doc.objects.at(1);
+    parent = loupe::editor::Object();
+    parent.path = "parent";
+    parent.components = {"mesh_renderer"};
+    child = loupe::editor::Object();
+    child.path = "parent/child";
+    child.parent = "parent";
+    child.local.rotation_deg = {0.0F, 30.0F, 0.0F};
+    loupe::window::Editor editor = loupe::window::editor_over(project, std::move(doc));
+    int placed = 0;
+    const loupe::window::PlaceFn count = [&placed](const std::string&, const transformf_t&, const auto&) {
+        placed++;
+        return true;
+    };
+    const auto scaled = [&](std::array<float, 3> scale) {
+        const loupe::editor::Object& object = *project.docs.scene.find("parent");
+        Placement now = object.local;
+        now.scale = scale;
+        loupe::window::drag_to(editor, object, now);
+        return loupe::window::sync(editor, count) && editor.drag.has_value();
+    };
+    bool ok = check(!scaled({2.0F, 1.0F, 1.0F}) && placed == 0
+                        && editor.refused.why.find("the same on every axis") != std::string::npos,
+                    "an uneven scale on a parent that draws: " + editor.refused.why);
+    ok &= check(!scaled({0.0F, 0.0F, 0.0F}) && placed == 0, "a scale of none: " + editor.refused.why);
+    project.docs.scene.find("parent")->components.clear();
+    ok &= check(!scaled({2.0F, 1.0F, 1.0F}) && placed == 0 && editor.refused.why.find("shear") != std::string::npos,
+                "an uneven scale over a turned child: " + editor.refused.why);
+    ok &= check(scaled({2.0F, 2.0F, 2.0F}) && placed == 1 && editor.refused.why.empty(), "an even one is taken");
+    return ok;
+}
+
+// A track drives its role's object, by the field alone or with the transform's tag before it.
+bool
+a_track_drives_its_field() {
+    loupe::editor::Docs docs;
+    loupe::editor::Timeline& route = docs.timelines["route"];
+    route.bind = {{"rider", "capybara"}};
+    const auto track = [](const char* field) {
+        loupe::editor::Track out;
+        out.track = "rider";
+        out.field = field;
+        out.keys.resize(1);
+        return out;
+    };
+    route.tracks = {track("position"), track("TRNS.scale"), track("HNGE.rotation")};
+    return check(loupe::editor::driver_of(docs, "capybara", "position").director == "route"
+                     && loupe::editor::driver_of(docs, "capybara", "scale").director == "route"
+                     && loupe::editor::driver_of(docs, "capybara", "rotation").track == nullptr
+                     && loupe::editor::driver_of(docs, "other", "position").track == nullptr,
+                 "a track drives its object's field and no other");
+}
+
+// Key here keys what was typed for the track's field, in one undo step that leaves the scene file as it is; with
+// nothing typed, the value the timeline has there.
+bool
+key_here_keys_what_was_typed() {
+    loupe::editor::Work project;
+    loupe::window::Editor editor = loupe::window::editor_over(project, two_objects().scene);
+    editor.selected = project.docs.scene.objects.at(0).path;
+    loupe::editor::Track track;
+    track.track = "rider";
+    track.field = "position";
+    track.width = 3;
+    track.keys = {{.t = 0.0F, .v = {0.0F, 0.0F, 0.0F}, .in = {}, .out = {}, .id = 1},
+                  {.t = 1.0F, .v = {4.0F, 8.0F, 0.0F}, .in = {}, .out = {}, .id = 2}};
+    loupe::editor::Timeline& route = project.docs.timelines["route"];
+    route.director = "route";
+    route.bind = {{"rider", editor.selected}};
+    route.tracks = route.saved = {track};
+    editor.timeline.director = "route";
+    editor.timeline.track = track.name();
+    editor.timeline.time_s = 0.5F;
+    const auto keyed = [&] {
+        std::string why;
+        const bool done = loupe::window::key_here(editor, &why);
+        const std::vector<loupe::editor::TrackKey>& keys = route.tracks.at(0).keys;
+        return done && keys.size() == 3 ? keys[1].v : loupe::editor::Value{-1.0F, -1.0F, -1.0F, -1.0F};
+    };
+    const loupe::editor::Value typed{1.0F, 2.0F, 3.0F, 0.0F}, on_curve{2.0F, 4.0F, 0.0F, 0.0F};
+    bool ok = check(keyed() == on_curve && project.undo(), "nothing typed: the timeline's own value is keyed");
+    loupe::window::DrivenField field;
+    field.typed = {1.0F, 2.0F, 3.0F};
+    editor.driven = {.object = editor.selected, .fields = {{"position", field}}};
+    ok &= check(keyed() == typed && !editor.driven.fields.at("position").typed, "what was typed is keyed, once");
+    ok &= check(!project.docs.scene.unsaved(), "the scene file keeps its place");
+    return check(project.undo() && route.tracks.at(0).keys.size() == 2 && !project.edits.can_undo(), "in one undo step")
+           && ok;
 }
 
 } // namespace
@@ -445,5 +541,8 @@ main() {
     ok &= outliner_tree_is_built_once();
     ok &= sync_retries_a_failed_place();
     ok &= sync_places_as_the_pack_does();
+    ok &= what_the_pack_refuses_is_not_taken();
+    ok &= a_track_drives_its_field();
+    ok &= key_here_keys_what_was_typed();
     return ok ? 0 : 1;
 }

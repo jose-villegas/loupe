@@ -1,7 +1,8 @@
 // What the Viewport shows after an edit is what the saved scene shows opened
 // again, byte for byte, and undo and redo bring each picture back. Each edit
 // moves, turns or scales one object of a copy of tests/moved, saves it through
-// autana's scene_edit.py and builds its pack again. Run as
+// autana's scene_edit.py and builds its pack again. A field a timeline drives is
+// drawn as the timeline has it, edited or not. Run as
 // `moved_test tests/moved OUT AUTANA/launcher/demo`.
 #include <cstdio>
 #include <filesystem>
@@ -31,10 +32,14 @@ constexpr loupe::test::Checks check{TEST};
 // Frames stepped before the picture: the capybara is mid-walk.
 constexpr int SHOWN = 5;
 
-// An edit of one object, or of a path's key, as seen through `camera`.
+// An edit of one object, or of a path's key, as seen through `camera` at frame `shown`, the route's director held at
+// `held_ms` when given. `driven`: a timeline drives what it edits, so the picture stays.
 struct Case {
     std::string name, camera;
     std::function<std::unique_ptr<loupe::editor::Edit>(const loupe::editor::Docs&)> edit;
+    int shown = SHOWN;
+    std::optional<uint32_t> held_ms = std::nullopt;
+    bool driven = false;
 };
 
 Case
@@ -46,6 +51,17 @@ placed(const std::string& object, const std::string& what, const std::function<v
                 return std::make_unique<loupe::editor::Place>(object,
                                                               loupe::editor::Move{.before = before, .after = after});
             }};
+}
+
+// The ridden prop's place edited, which the route's timeline drives.
+Case
+ridden(const std::string& when, int shown, std::optional<uint32_t> held_ms) {
+    Case test =
+        placed("ridden", "moved while its timeline " + when, [](Placement& p) { p.position = {0.0F, 0.0F, 4.0F}; });
+    test.shown = shown;
+    test.held_ms = held_ms;
+    test.driven = true;
+    return test;
 }
 
 // Of the key the shown frame lies just after.
@@ -74,19 +90,24 @@ cases() {
         placed("stretched", "scaled with its child", [](Placement& p) { p.scale = {0.9F, 0.5F, 0.7F}; }),
         placed("capybara", "moved", [](Placement& p) { p.position = {-0.4F, -1.0F, 1.5F}; }),
         placed("capybara", "turned", [](Placement& p) { p.rotation_deg = {12.0F, -60.0F, 8.0F}; }),
+        placed("ridden", "turned where its timeline left it",
+               [](Placement& p) { p.rotation_deg = {40.0F, 75.0F, 0.0F}; }),
+        ridden("plays", 2, std::nullopt),
+        ridden("is held", SHOWN, 30),
+        ridden("has ended", SHOWN, std::nullopt),
         keyed("key's eye moved", [](Key& key) { key.eye = {1.5F, 2.0F, 5.0F}; }),
         keyed("key's look_at moved", [](Key& key) { key.look_at = {-0.5F, 1.0F, 2.5F}; }),
     };
 }
 
-// The scene file opened as Loupe opens it, stepped to SHOWN.
+// The scene file opened as Loupe opens it, stepped to where `test` edits it.
 std::unique_ptr<loupe::Frames>
-open_scene(const std::string& scene, // NOLINT(bugprone-easily-swappable-parameters): read, then written, then a name
-           const std::string& bmp, const std::string& camera) {
+open_scene(const std::string& scene, // NOLINT(bugprone-easily-swappable-parameters): the file, then its picture
+           const std::string& bmp, const Case& test) {
     loupe::Options options;
     options.scene = scene;
     options.out_bmp = bmp;
-    options.render.camera = camera;
+    options.render.camera = test.camera;
     // A mesh's level of detail follows where it stood on the frames before, so it is picked afresh on each.
     options.render.sets = {"render.lod_pick_every=1", "render.lod.hysteresis_px=0"};
     std::unique_ptr<loupe::Frames> frames = loupe::test::open_or_report(TEST, options);
@@ -94,9 +115,12 @@ open_scene(const std::string& scene, // NOLINT(bugprone-easily-swappable-paramet
         frames->keep_checkpoints(std::numeric_limits<size_t>::max());
     }
     loupe::test::Straight straight;
-    const std::vector<int> last = {SHOWN};
-    return frames != nullptr && loupe::test::step_straight(*frames, SHOWN + 1, last, &straight) ? std::move(frames)
-                                                                                                : nullptr;
+    const std::vector<int> last = {test.shown};
+    if (frames == nullptr || !loupe::test::step_straight(*frames, test.shown + 1, last, &straight)
+        || (test.held_ms && !frames->seek_director("route", *test.held_ms))) {
+        return nullptr;
+    }
+    return frames;
 }
 
 bool
@@ -111,9 +135,9 @@ same(const std::vector<uint8_t>& was, const loupe::Frames& frames, const std::st
 // The editor's documents told to the engine, as each of the window's ticks does.
 bool
 sync(loupe::window::Editor& editor, loupe::Frames& frames) {
-    const bool objects = loupe::window::sync(editor, [&frames](const std::string& object, const transformf_t& local) {
-        return frames.place(object, local);
-    });
+    const bool objects =
+        loupe::window::sync(editor, [&frames](const std::string& object, const transformf_t& local,
+                                              const auto& driven) { return frames.place(object, local, driven); });
     return loupe::window::sync_paths(
                editor,
                [&frames](const std::string& camera, loupe::Frames::PoseAt pose) {
@@ -126,7 +150,7 @@ sync(loupe::window::Editor& editor, loupe::Frames& frames) {
 bool
 run_case(const Case& test, const std::string& scene, const std::string& bmp, const std::filesystem::path& logs) {
     const std::string& name = test.name;
-    std::unique_ptr<loupe::Frames> frames = open_scene(scene, bmp, test.camera);
+    std::unique_ptr<loupe::Frames> frames = open_scene(scene, bmp, test);
     loupe::editor::SceneRead read =
         loupe::editor::read_all({.toml = scene, .tools = loupe::tool_checkout(), .folder = logs});
     if (!check(frames != nullptr && read.scene, name + ": the scene opens " + read.why) || !read.scene) {
@@ -137,11 +161,13 @@ run_case(const Case& test, const std::string& scene, const std::string& bmp, con
     for (auto& [camera, path] : read.paths) {
         loupe::window::open_path(editor, camera, std::move(path));
     }
+    loupe::window::open_timelines(editor, std::move(read.timelines));
     const std::vector<uint8_t> first = loupe::test::pixels(*frames);
     work.push(test.edit(work.docs));
     bool ok = check(sync(editor, *frames), name + ": edited");
     const std::vector<uint8_t> edited = loupe::test::pixels(*frames);
-    ok &= check(edited != first, name + ": the picture changes");
+    ok &=
+        check((edited == first) == test.driven, name + (test.driven ? ": the picture stays" : ": the picture changes"));
     ok &= check(work.undo() && sync(editor, *frames), name + ": undone");
     ok &= same(first, *frames, name + ": undo gives the first picture back");
     ok &= check(work.redo() && sync(editor, *frames), name + ": redone");
@@ -151,7 +177,7 @@ run_case(const Case& test, const std::string& scene, const std::string& bmp, con
     ok &= check(loupe::editor::save_scene(work.docs.scene, logs, &why)
                     && loupe::editor::save_each(work.docs.paths, &loupe::editor::save_path, logs, &why),
                 name + ": saved " + why);
-    frames = open_scene(scene, bmp, test.camera);
+    frames = open_scene(scene, bmp, test);
     if (!check(frames != nullptr, name + ": the saved scene opens")) {
         return false;
     }

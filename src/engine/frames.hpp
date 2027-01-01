@@ -41,6 +41,11 @@ struct DebugView {
 // Every view a render context can draw, shaded first, in autana's table order.
 std::vector<DebugView> debug_views();
 
+// The parts of an object's local transform that a director's tracks write.
+struct Driven {
+    bool position = false, rotation = false, scale = false;
+};
+
 class Frames {
   public:
     // With checkpoints kept, the state before frames FIRST_SEEKABLE, FIRST_SEEKABLE + this... is saved,
@@ -132,9 +137,9 @@ class Frames {
     // Places the scene object named `object` at `local` (relative to its
     // parent, in autana's frame: editor/placement.hpp) from here on: kept across
     // steps and seeks, as every frame is drawn with it, and the shown frame is
-    // drawn again with it now. False when the scene holds no such object or the
-    // redraw failed.
-    bool place(const std::string& object, const transformf_t& local);
+    // drawn again with it now. What `driven` names stays as its director has it.
+    // False when the scene holds no such object or the redraw failed.
+    bool place(const std::string& object, const transformf_t& local, const Driven& driven = {});
     // Where a flown camera stands at a clip time.
     using PoseAt = std::function<transformf_t(uint32_t t_ms)>;
     // Draws every frame, sought or stepped, with `camera`'s clip paused and the camera at pose(time_ms()).
@@ -168,12 +173,18 @@ class Frames {
     // when the director refuses it (director_set_tracks).
     bool set_tracks(const std::string& director, std::vector<uint8_t> trck, std::string* why);
 
+    // What place() was told.
+    struct Placed {
+        transformf_t local{};
+        Driven driven;
+    };
+
     // Everything set on a scene that its frames are drawn with, by object name. Frames keeps no such setting
     // elsewhere, and show() names each field, so one added here cannot be left out of a second view.
     struct Edits {
-        std::map<std::string, transformf_t> placed; // place()
-        std::map<std::string, PoseAt> flown;        // fly()
-        std::map<std::string, uint32_t> held;       // seek_director(), the time each stands at
+        std::map<std::string, Placed> placed; // place()
+        std::map<std::string, PoseAt> flown;  // fly()
+        std::map<std::string, uint32_t> held; // seek_director(), the time each stands at
         std::map<std::string, std::shared_ptr<const std::vector<uint8_t>>> tracks; // set_tracks()
         bool textures = false;                                                     // set_textures()
     };

@@ -125,6 +125,16 @@ struct Docs {
     }
 };
 
+// What drives a field of an object: a director's track; none for a field nothing drives.
+struct Driver {
+    std::string director;
+    const Track* track = nullptr; // in the documents
+};
+
+// What drives the field `field` (PLACEMENT_FIELDS) of `object`. The one place that decides it: a driven field is shown
+// as the timeline has it at every time, so no edit of it moves the object.
+Driver driver_of(const Docs& docs, const std::string& object, const std::string& field);
+
 struct Edit {
     Edit() = default;
     Edit(const Edit&) = delete;

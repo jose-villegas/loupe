@@ -1018,9 +1018,10 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
         window::step_key_view(editor, *shown.frames);
     }
     if (!shown.observer.on) {
-        *ok &= window::sync(editor, [&shown](const std::string& object, const transformf_t& local) {
-            return shown.frames->place(object, local);
-        });
+        *ok &=
+            window::sync(editor, [&shown](const std::string& object, const transformf_t& local, const Driven& driven) {
+                return shown.frames->place(object, local, driven);
+            });
         *ok &= window::sync_paths(
             editor,
             [&shown](const std::string& camera, Frames::PoseAt pose) {
@@ -1173,6 +1174,7 @@ draw_inspector_panel(DockPanels& panels, window::ProjectView* view, const window
         if (view != nullptr && !view->selected.empty()) {
             open = window::draw_asset_inspector(*view, folder, scene);
         } else if (scene.editor != nullptr) {
+            window::follow_driven(*scene.editor, *scene.frames);
             window::draw_inspector(*scene.editor, scene.folded);
         } else if (source != nullptr) {
             window::draw_source_inspector(*source);

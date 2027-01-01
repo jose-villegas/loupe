@@ -757,7 +757,7 @@ draw_track_actions(Editor& editor) {
     const bool key = ImGui::Button("Key here")
                      || (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_K, false)
                          && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows));
-    ImGui::SetItemTooltip("Key the selected track at this time from the object as the Inspector places it (K)");
+    ImGui::SetItemTooltip("Key the selected track at this time with the value the Inspector shows (K)");
     if (std::string why; key && !key_here(editor, &why)) {
         editor.status = "Not keyed: " + why;
     }
@@ -1082,6 +1082,23 @@ play_built(TimelineEdit& edit, Frames& frames) {
     return false;
 }
 
+// Takes what the Inspector holds typed for the selected object's field `member` into `placement`; false for nothing.
+bool
+take_typed(Editor& editor, const std::string& member, editor::Placement* placement) {
+    const auto field = std::ranges::find_if(editor::PLACEMENT_FIELDS,
+                                            [&](const editor::PlacementField& each) { return member == each.name; });
+    const auto by = editor.driven.fields.find(member);
+    if (field == editor::PLACEMENT_FIELDS.end() || editor.driven.object != editor.selected
+        || by == editor.driven.fields.end()) {
+        return false;
+    }
+    const std::optional<std::array<float, 3>> typed = std::exchange(by->second.typed, std::nullopt);
+    if (typed) {
+        placement->*field->values = *typed;
+    }
+    return typed.has_value();
+}
+
 } // namespace
 
 void
@@ -1125,9 +1142,10 @@ key_here(Editor& editor, std::string* why) {
         *why = std::format("select {} to key its {}", object.empty() ? track.track : object, track.field);
         return false;
     }
+    editor::Placement shown = placed->local;
+    const bool typed = take_typed(editor, track.member(), &shown);
     // Back in the keys file's frame, which is the scene file's.
-    const std::optional<editor::Value> local =
-        field_of(track.member(), engine_frame(editor::to_transform(placed->local)));
+    const std::optional<editor::Value> local = field_of(track.member(), engine_frame(editor::to_transform(shown)));
     if (!local || !track.editable()) {
         *why = std::format("Key here keys a placement; {} is not one", track.field);
         return false;
@@ -1138,7 +1156,10 @@ key_here(Editor& editor, std::string* why) {
         track.keys, [&edit](const auto& key) { return std::abs(key.t - edit.time_s) <= edit.frame_s / 2; });
     const float t = near == track.keys.end() ? edit.time_s : near->t;
     size_t index = 0;
-    now[*at] = editor::with_key_at(track, t, editor::without_offset(track, *local), &index);
+    // With nothing typed it keys the curve where it stands. A track without keys has none yet: the object's own place.
+    const bool on_curve = !typed && !track.keys.empty();
+    const editor::Value value = on_curve ? editor::Curve(track).at(t) : editor::without_offset(track, *local);
+    now[*at] = editor::with_key_at(track, t, value, &index);
     editor.work.push(std::make_unique<editor::SetTracks>(timeline->director, timeline->tracks, std::move(now)));
     edit.key = static_cast<int>(index);
     return true;

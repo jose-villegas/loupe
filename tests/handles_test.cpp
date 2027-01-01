@@ -105,9 +105,8 @@ struct Stage {
         ImGui::PopStyleVar();
         ImGui::Render();
         take_textures();
-        (void)loupe::window::sync(editor, [this](const std::string& object, const transformf_t& local) {
-            return frames.place(object, local);
-        });
+        (void)loupe::window::sync(editor, [this](const std::string& object, const transformf_t& local,
+                                                 const auto& driven) { return frames.place(object, local, driven); });
         return over;
     }
 
@@ -378,6 +377,58 @@ every_handle(Stage& stage) {
     return ok;
 }
 
+// A timeline drives where the ridden prop is: Move stands on it and moves nothing, Rotate turns it there.
+bool
+driven(Stage& stage) {
+    stage.editor.selected = "ridden";
+    const Placement before = stage.local("ridden");
+    const mat4f_t world = stage.world("ridden");
+    bool ok = true;
+    for (int axis = 0; axis < 3; axis++) {
+        const Pull pull = {.object = "ridden", .axis = axis, .local = false, .side = 1.0F};
+        const Line line = line_of(stage, column(world, 3), axis_way(world, axis, false)).value_or(Line{});
+        const ImVec2 from(line.at.x + line.unit.x * 50.0F, line.at.y + line.unit.y * 50.0F);
+        stage.editor.handle = Handle::Move;
+        stage.drag(from, [&](float part) {
+            return ImVec2(from.x + line.unit.x * DRAG_PX * part, from.y + line.unit.y * DRAG_PX * part);
+        });
+        ok &= check(stage.local("ridden") == before && !stage.work.edits.can_undo(),
+                    pull.name("move") + ": a driven place is not moved");
+        stage.editor.local_axes = false;
+        stage.editor.handle = Handle::Rotate;
+        ok &= turn(stage, pull);
+    }
+    return ok;
+}
+
+// A driven field shows what its timeline draws at each time. What is typed there waits, no edit of the scene, until
+// the time moves or another object is selected.
+bool
+typed(Stage& stage) {
+    const auto look = [&stage] { (void)stage.tick({-1.0F, -1.0F}, false); };
+    const auto shown = [&stage]() -> loupe::window::DrivenField& { return stage.editor.driven.fields.at("position"); };
+    stage.editor.selected = "ridden";
+    bool ok = true;
+    for (const uint32_t t_ms : {20U, 40U}) {
+        ok &= check(stage.frames.seek_director("route", t_ms), "the route is held");
+        look();
+        const auto drawn =
+            loupe::engine_frame(stage.frames.local_pose("ridden").value_or(transformf_identity())).position;
+        const std::array<float, 3>& at = shown().timeline;
+        ok &= check(vec3f_length(vec3f_sub(drawn, {at[0], at[1], at[2]})) < 1e-4F && !shown().typed,
+                    std::format("the field shows the timeline at {} ms", t_ms));
+        shown().typed = {1.0F, 2.0F, 3.0F};
+        look();
+        ok &= check(shown().typed.has_value() && !stage.work.docs.unsaved() && !stage.work.edits.can_undo(),
+                    "what is typed waits and edits nothing");
+    }
+    stage.editor.selected = "prop";
+    look();
+    stage.editor.selected = "ridden";
+    look();
+    return check(!shown().typed, "another object selected drops what was typed") && ok;
+}
+
 // The Move handle pulled along one axis on the path's key 1: its picked point follows, the key's other values stay.
 bool
 pull_key(Stage& stage, loupe::editor::KeyPoint point, int axis, float side) {
@@ -461,7 +512,10 @@ run(char** argv) {
         for (auto& [name, path] : read.paths) {
             loupe::window::open_path(stage.editor, name, std::move(path));
         }
+        loupe::window::open_timelines(stage.editor, std::move(read.timelines));
         ok = every_handle(stage);
+        ok &= driven(stage);
+        ok &= typed(stage);
         ok &= path_key(stage);
     }
     ImGui::DestroyContext();

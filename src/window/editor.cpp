@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "editor/file_edit.hpp"
+#include "editor/keys_file.hpp"
 #include "editor/placement.hpp"
 #include "engine/engine_frame.hpp"
 #include "imgui_internal.h"
@@ -71,14 +72,6 @@ shown_placement(const Editor& editor, const editor::Object& object) {
     return editor.drag && editor.drag->object == object.path ? editor.drag->now : object.local;
 }
 
-// Whether `object` draws a mesh of its own.
-bool
-draws(const editor::Object& object) {
-    return std::ranges::any_of(object.components, [](const std::string& component) {
-        return component == "mesh_renderer" || component == "skinned_renderer";
-    });
-}
-
 // `object`'s local matrix in the engine with what its parent hands down, and the scale it hands its own children: the
 // pack moves a parent's uneven scale into them (autana's scene_asset.py), so the engine holds only even parents.
 struct EngineLocal {
@@ -102,14 +95,63 @@ engine_local(const Editor& editor, const editor::Object& object) {
     return out;
 }
 
-// Moves the drag on `object` to `now`, starting it from the object's placement.
-void
-drag_to(Editor& editor, const editor::Object& object, const editor::Placement& now) {
-    if (!editor.drag || editor.drag->object != object.path) {
-        editor.drag = Drag{.object = object.path, .before = object.local, .now = now};
-    } else {
-        editor.drag->now = now;
+// Whether `object` is `parent` or stands below it.
+bool
+at_or_under(const editor::SceneDoc& scene, const editor::Object* object, const std::string& parent) {
+    while (object != nullptr && object->path != parent) {
+        object = object->parent.empty() ? nullptr : scene.find(object->parent);
     }
+    return object != nullptr;
+}
+
+// Why the pack would refuse the scene with `edited` as it is shown now, as autana's scene_asset.py does; empty when
+// it would not.
+std::string
+pack_refuses(const Editor& editor, const editor::Object& edited) {
+    if (std::ranges::any_of(shown_placement(editor, edited).scale, [](float scale) { return scale <= 0.0F; })) {
+        return "a scale must be above 0";
+    }
+    const editor::SceneDoc& scene = editor.work.docs.scene;
+    for (const editor::Object& object : scene.objects) {
+        if (!at_or_under(scene, &object, edited.path)) {
+            continue;
+        }
+        const EngineLocal at = engine_local(editor, object);
+        transformf_t whole;
+        if (!transformf_from_mat(at.local, &whole)) {
+            return std::format("{}'s uneven scale would shear {}, which is turned", object.parent, object.path);
+        }
+        if (has_mesh(object) && gizmo(at.hands) != gizmo(mat4f_identity())) {
+            return object.path + " draws and has children, so its scale must be the same on every axis";
+        }
+    }
+    return {};
+}
+
+// What the timelines drive of `object`.
+Driven
+driven(const Editor& editor, const editor::Object& object) {
+    const auto by = [&](const char* field) { return driver_of(editor.work.docs, object.path, field).track != nullptr; };
+    return {.position = by("position"), .rotation = by("rotation"), .scale = by("scale")};
+}
+
+// `object`'s field `name` as its timeline has it; null for one no timeline drives.
+DrivenField*
+driven_field(Editor& editor, const editor::Object& object, const char* name) {
+    const auto found = editor.driven.fields.find(name);
+    return editor.driven.object == object.path && found != editor.driven.fields.end() ? &found->second : nullptr;
+}
+
+// Where `object` stands in the picture: as edited, and as the timeline has it where one drives it.
+editor::Placement
+standing(Editor& editor, const editor::Object& object) {
+    editor::Placement out = shown_placement(editor, object);
+    for (const editor::PlacementField& field : editor::PLACEMENT_FIELDS) {
+        if (const DrivenField* by = driven_field(editor, object, field.name)) {
+            out.*field.values = by->timeline;
+        }
+    }
+    return out;
 }
 
 // Ends the drag as one Place edit, or as nothing when it came back to where it began.
@@ -181,19 +223,61 @@ pick(Editor& editor, const Frames& frames, const MarkCanvas& canvas, ImVec2 mous
     }
 }
 
+// Takes `values` for the field: a driven one (`by`) keeps them for Key here, another moves the drag.
+void
+take_field(Editor& editor, const editor::Object& object, const editor::PlacementField& field, DrivenField* by,
+           const editor::Placement& values) {
+    if (by != nullptr) {
+        by->typed = values.*field.values;
+    } else {
+        drag_to(editor, object, values);
+    }
+}
+
 // One inspector row per placement field, its values `column` along, dragged or typed. A change moves the drag;
-// letting go ends it.
+// letting go ends it. A driven field shows the timeline's value, and keeps what is typed for Key here.
 void
 placement_rows(Editor& editor, const editor::Object& object, float column) {
     for (size_t i = 0; i < editor::PLACEMENT_FIELDS.size(); i++) {
         const editor::PlacementField& field = editor::PLACEMENT_FIELDS[i];
+        DrivenField* by = driven_field(editor, object, field.name);
+        const bool waits = by != nullptr && by->typed;
         editor::Placement placement = shown_placement(editor, object);
-        if (field_row(field.name, column, placement.*field.values, FIELD_SPEEDS[i], "%.4g")) {
-            drag_to(editor, object, placement);
+        if (by != nullptr) {
+            placement.*field.values = by->typed.value_or(by->timeline);
+        }
+        // The style's own colour: GetColorU32 would fade a greyed field twice.
+        ImGui::PushStyleColor(ImGuiCol_Text, waits ? ImGui::ColorConvertU32ToFloat4(SELECTED_MARK)
+                                                   : ImGui::GetStyleColorVec4(ImGuiCol_Text));
+        if (field_row(editor::PLACEMENT_FIELDS[i].name, column, placement.*field.values, FIELD_SPEEDS[i], "%.4g")) {
+            take_field(editor, object, field, by, placement);
         }
         if (ImGui::IsItemDeactivatedAfterEdit()) {
             end_drag(editor);
         }
+        if (waits) {
+            ImGui::TextWrapped("Key here keys this %s", field.name);
+        }
+        ImGui::PopStyleColor();
+    }
+    if (editor.refused.object == object.path && !editor.refused.why.empty()) {
+        hint(("Not taken: " + editor.refused.why).c_str());
+    }
+}
+
+// Which fields of `object` a timeline drives, one line for each director.
+void
+driven_lines(const Editor& editor, const editor::Object& object) {
+    std::map<std::string, std::string> fields;
+    for (const editor::PlacementField& field : editor::PLACEMENT_FIELDS) {
+        if (const std::string director = driver_of(editor.work.docs, object.path, field.name).director;
+            !director.empty()) {
+            std::string& names = fields[director];
+            names += (names.empty() ? "" : ", ") + std::string(field.name);
+        }
+    }
+    for (const auto& [director, names] : fields) {
+        hint(std::format("{}'s timeline drives {}", director, names).c_str());
     }
 }
 
@@ -224,21 +308,36 @@ draw_bake_check(const Editor& editor, FoldedLists& folded) {
     }
 }
 
-// The selected `object`'s handles under `parent`: a drag moves it, and letting
-// go ends the drag in one edit. True while the mouse is over them.
+// Whether a timeline drives what `handle` moves of `object`.
+bool
+handle_driven(const Editor& editor, const editor::Object& object, Handle handle) {
+    const Driven by = driven(editor, object);
+    switch (handle) {
+        case Handle::Move: return by.position;
+        case Handle::Rotate: return by.rotation;
+        case Handle::Scale: return by.scale;
+        case Handle::Look: break;
+    }
+    return false;
+}
+
+// The selected `object`'s handles under `parent`: a drag moves it, and letting go ends the drag in one edit.
+// Grey and still where a timeline drives the field. True while the mouse is over them.
 bool
 object_handles(Editor& editor, const editor::Object& object, const mat4f_t& parent, const GizmoMatrix& view,
                const GizmoMatrix& projection) {
-    const editor::Placement now = shown_placement(editor, object);
-    GizmoMatrix moved = gizmo(engine_frame(mat4f_mul(parent, editor::to_matrix(now))));
+    GizmoMatrix moved = gizmo(engine_frame(mat4f_mul(parent, editor::to_matrix(standing(editor, object)))));
+    ImGuizmo::Enable(!handle_driven(editor, object, editor.handle));
     const ImGuizmo::MODE mode = editor.local_axes ? ImGuizmo::LOCAL : ImGuizmo::WORLD;
     if (ImGuizmo::Manipulate(view.data(), projection.data(), operation(editor.handle), mode, moved.data())) {
         const mat4f_t local = mat4f_mul(mat4f_invert_affine(parent), engine_frame(from_gizmo(moved)));
         // A turn about the world's axes under an unevenly scaled parent can shear; a placement cannot hold that.
         if (const std::optional<editor::Placement> placed = editor::to_placement(local)) {
-            drag_to(editor, object, handle_result(editor.handle, {.before = now, .after = *placed}));
+            const editor::Placement before = shown_placement(editor, object);
+            drag_to(editor, object, handle_result(editor.handle, {.before = before, .after = *placed}));
         }
     }
+    ImGuizmo::Enable(true);
     const bool held = ImGuizmo::IsUsing();
     if (editor.handles_held && !held) {
         end_drag(editor);
@@ -248,6 +347,41 @@ object_handles(Editor& editor, const editor::Object& object, const mat4f_t& pare
 }
 
 } // namespace
+
+void
+drag_to(Editor& editor, const editor::Object& object, const editor::Placement& now) {
+    const std::optional<Drag> before = editor.drag;
+    if (!editor.drag || editor.drag->object != object.path) {
+        editor.drag = Drag{.object = object.path, .before = object.local, .now = now};
+    } else {
+        editor.drag->now = now;
+    }
+    editor.refused = {.object = object.path, .why = pack_refuses(editor, object)};
+    if (!editor.refused.why.empty()) {
+        editor.drag = before;
+    }
+}
+
+void
+follow_driven(Editor& editor, const Frames& frames) {
+    DrivenFields now{.object = editor.selected, .fields = {}};
+    const editor::Object* object = editor.work.docs.scene.find(editor.selected);
+    for (const editor::PlacementField& field : editor::PLACEMENT_FIELDS) {
+        const editor::Driver by = driver_of(editor.work.docs, editor.selected, field.name);
+        const std::optional<Frames::DirectorClock> clock = frames.director_clock(by.director);
+        if (object == nullptr || by.track == nullptr || !clock) {
+            continue;
+        }
+        const editor::Placement at = editor::placement_at(
+            *by.track, static_cast<float>(clock->t_ms) / static_cast<float>(editor::MS_PER_S), object->local);
+        DrivenField& out = now.fields[field.name] = {.t_ms = clock->t_ms, .timeline = at.*field.values, .typed = {}};
+        if (const DrivenField* was = driven_field(editor, *object, field.name);
+            was != nullptr && was->t_ms == out.t_ms) {
+            out.typed = was->typed;
+        }
+    }
+    editor.driven = std::move(now);
+}
 
 Editor
 editor_over(editor::Work& work, editor::SceneDoc doc) {
@@ -582,6 +716,7 @@ draw_inspector(Editor& editor, FoldedLists& folded) {
             labels[i] = editor::PLACEMENT_FIELDS[i].name;
         }
         const float column = field_column(labels);
+        driven_lines(editor, *object);
         ImGui::BeginDisabled(!editor::placeable(*object));
         placement_rows(editor, *object, column);
         ImGui::EndDisabled();
@@ -715,6 +850,7 @@ draw_overlays(Editor& editor, const Frames& frames, const MarkedView& picture, b
 
 void
 draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, bool show_marks) {
+    follow_driven(editor, frames);
     const auto camera = frames.view_camera();
     if (!camera) {
         return;
@@ -756,13 +892,11 @@ sync(Editor& editor, const PlaceFn& place) {
         const EngineLocal target = engine_local(editor, object);
         const editor::GizmoMatrix matrix = editor::gizmo(target.local);
         editor::GizmoMatrix& sent = editor.sent[object.path];
-        // The pack takes no uneven scale on a parent that draws, nor one that shears a child: the object stays.
-        const bool taken = !draws(object) || editor::gizmo(target.hands) == editor::gizmo(mat4f_identity());
         transformf_t local;
-        if (sent == matrix || !taken || !transformf_from_mat(target.local, &local)) {
+        if (sent == matrix || !transformf_from_mat(target.local, &local)) {
             continue;
         }
-        if (place(object.path, local)) {
+        if (place(object.path, local, driven(editor, object))) {
             sent = matrix;
         } else {
             ok = false;
