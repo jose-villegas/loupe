@@ -241,6 +241,8 @@ class Frames {
     // How many frames are drawn; frame() is frame index() - 1.
     int index() const;
     Frame frame() const;
+    // Whether the shown frame is a stream's generated one: warped from the last drawn frame, no meshes of its own.
+    bool generated() const;
     // The camera path's length; none without a path.
     std::optional<uint32_t> path_ms() const;
     // The most frames of this run's size one --video holds.

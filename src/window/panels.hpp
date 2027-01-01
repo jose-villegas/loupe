@@ -167,9 +167,10 @@ void draw_start(const Library& library, const Refusal& refusal, bool packages, S
 // The boards to record from: List boards, then each with its port and Record when free.
 void draw_attach(Attach& attach);
 // Record or Stop recording, Freeze or Unfreeze, Step, and the stream's frame
-// and dropped counts; a refused stream or an ended link says why.
+// and dropped counts; a refused stream or an ended link says why. `generated`
+// notes that the shown frame is a generated one.
 void draw_board_controls(const Frames::StreamState& stream, const BoardLink::Status& status, StreamSaver::State saving,
-                         BoardControls& controls);
+                         BoardControls& controls, bool generated);
 // Play or pause, a step back and forward, and a scrubber over the run's frames.
 void draw_timeline(const Frames& frames, Timeline& timeline);
 bool scene_view(std::string_view name);

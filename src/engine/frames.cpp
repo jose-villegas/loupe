@@ -83,6 +83,8 @@ struct Frames::State {
     // and the checkpoints stay empty, and an observer is redrawn as a seek.
     bool stream = false, live = false, observing = false;
     std::optional<transformf_t> view_pose;
+    // A stream's last drawn frame's view: where an observer starts on a generated one.
+    std::optional<transformf_t> drawn_pose;
 
     // Tracks an editor set on a director (set_tracks): the entry and the
     // storage the director points into, which director_set_tracks wants
@@ -589,10 +591,33 @@ Frames::step(uint32_t dt_ms) {
 bool
 Frames::advance_stream() {
     State& s = *state_;
-    if (s.index >= count() || (engine().stream_next() != s.index && !engine().stream_seek(s.index))) {
+    if (s.index >= count()) {
         return false;
     }
-    s.step_engine(engine().stream_frame_info(s.index).dt_ms);
+    const auto draw = [&s] {
+        const stream_frame_info_t info = engine().stream_frame_info(engine().stream_next());
+        s.step_engine(info.dt_ms);
+        const auto* kept = engine().render_context_info(context()).kept;
+        if ((info.flags & FRAME_RECORD_GENERATED) == 0 && kept != nullptr) {
+            s.drawn_pose = engine().render_view_pose(kept);
+        }
+    };
+    // A generated frame has no meshes and leaves no drawn view. So a jump onto one draws the frame before it first,
+    // and an observer stops there: it cannot follow a warp.
+    const bool generated = (engine().stream_frame_info(s.index).flags & FRAME_RECORD_GENERATED) != 0;
+    const bool observed = generated && s.observing;
+    if (engine().stream_next() != s.index || observed) {
+        const int from = generated && s.index > 0 ? s.index - 1 : s.index;
+        if (!engine().stream_seek(from)) {
+            return false;
+        }
+        if (from != s.index) {
+            draw();
+        }
+    }
+    if (!observed) {
+        draw();
+    }
     s.index++;
     return true;
 }
@@ -848,7 +873,7 @@ Frames::observer_pose() const {
     }
     const auto* kept = engine().render_context_info(drew).kept;
     if (!kept) {
-        return std::nullopt;
+        return state_->drawn_pose;
     }
     return engine().render_view_pose(kept);
 }
@@ -1251,6 +1276,10 @@ Frames::release_hold() {
     if (s.held != nullptr) {
         s.free(s.held);
     }
+    // A stream's kept picture is the observer's: the next draw replays, so no warp carries it on.
+    if (s.observing) {
+        (void)engine().stream_seek(0);
+    }
     s.held = nullptr;
     s.observing = false;
 }
@@ -1263,6 +1292,12 @@ Frames::first_seekable() const {
 int
 Frames::index() const {
     return state_->index;
+}
+
+bool
+Frames::generated() const {
+    return state_->stream && state_->index > 0
+           && (engine().stream_frame_info(state_->index - 1).flags & FRAME_RECORD_GENERATED) != 0;
 }
 
 Frame
