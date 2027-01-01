@@ -59,6 +59,21 @@ frame(SceneView& scene, const CompareView& sources, const Frames& frames, const 
     frame_box(scene.flight, box);
 }
 
+// Frames the object asked for, or as the tab opens the whole scene, seen from where it last was.
+void
+frame_asked(SceneView& scene, const CompareView& sources, const Frames& frames, const std::string& selected) {
+    if (std::exchange(scene.flight.frame_selected, false)) {
+        frame(scene, sources, frames, selected);
+    } else if (!scene.frame_object.empty()) {
+        frame(scene, sources, frames, std::exchange(scene.frame_object, {}));
+    } else if (scene.flight.diagonal == 0) {
+        frame(scene, sources, frames, {});
+        if (scene.left && scene.flight.diagonal != 0) {
+            fly_back(scene.flight, *scene.left);
+        }
+    }
+}
+
 void
 draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames& frames) {
     // The texture still holds the previous tick's picture. Navigation may
@@ -78,11 +93,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
             scene.flight.changed = true;
         }
     }
-    if (std::exchange(scene.flight.frame_selected, false)) {
-        frame(scene, sources, frames, editor.selected);
-    } else if (scene.flight.diagonal == 0 || !scene.frame_object.empty()) {
-        frame(scene, sources, frames, std::exchange(scene.frame_object, {}));
-    }
+    frame_asked(scene, sources, frames, editor.selected);
     if (scene.flight.diagonal == 0) {
         hint("No source objects to frame");
         return;
@@ -103,6 +114,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         editor.path.key.reset();
     }
     trace_after_layout(sources);
+    scene.left = flown_of(scene.flight);
 }
 
 void

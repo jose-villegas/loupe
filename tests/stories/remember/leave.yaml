@@ -1,0 +1,45 @@
+# A project's first run: nothing opens by itself, and each scene is left as the next runs look for it.
+- loupe.open: ${PROJECT}
+  check: [{loupe.scene_opens: ~, eq: 0}]
+- name: A pack's textures turned off
+  loupe.double_click: //Project/$$1/${PACKS_ROOT}/sponza.apak
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 1}], timeout_s: 120}
+  check: [{loupe.textures: ~, eq: true}]
+- loupe.click: //Viewport/Textures
+  check: [{loupe.textures: ~, eq: false}]
+- name: A folder folded stays so once the filter that opened it is cleared
+  loupe.click: //Project/$$1/${PACKS_ROOT}
+- loupe.absent: //Project/$$1/${PACKS_ROOT}/sponza.apak
+- loupe.input: {ref: //Project/Filter, value: sponza}
+- loupe.visible: //Project/$$1/${PACKS_ROOT}/sponza.apak
+- loupe.click: //Project/Filter
+- loupe.key: ctrl+a
+- loupe.key: Delete
+- loupe.wait: 2
+- loupe.absent: //Project/$$1/${PACKS_ROOT}/sponza.apak
+- name: A scene seen from a second camera, then flown
+  loupe.double_click: //Project/$$0/project/left.scene.toml
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 120}
+  check: [{loupe.camera: ~, eq: camera}, {loupe.fly_speed: ~, eq: 0}, {loupe.scene_selected: ~, eq: ""}]
+- loupe.click: //Viewport/Cameras
+- loupe.click: //##Combo_00/second
+  check: [{loupe.camera: ~, eq: second}]
+- loupe.hold: {key: W, ticks: 15, fly: Viewport}
+  check: [{loupe.fly_speed: ~, gt: 0}]
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/wireframe
+- loupe.click: //Viewport/Show origin
+- name: A list of the Inspector folded
+  loupe.click: //Outliner/camera
+- loupe.visible: "//Inspector/###key0"
+- loupe.click: //Inspector/Path keys
+- loupe.wait: 2
+- loupe.absent: "//Inspector/###key0"
+- loupe.click: //Outliner/near
+- loupe.input: {ref: //Timeline/Time, value: "1"}
+- loupe.wait: {until: [{loupe.drawn: ~, gt: 2}], timeout_s: 15}
+- loupe.click: //Viewport/Scene
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+- loupe.hold: {key: W, ticks: 15, fly: Scene}
+- loupe.wait: 2
+- loupe.keep: {EYE: eye, SCENE_Z: scene_eye_z}

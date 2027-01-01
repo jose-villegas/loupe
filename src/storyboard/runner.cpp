@@ -924,7 +924,9 @@ Runner::keep(const nlohmann::json& value, std::string* why) {
         }
         const nlohmann::json& seen = fields[wanted];
         names_[name] = text_of(seen);
-        std::printf("loupe-storyboard: %s = %s (loupe.%s)\n", name.c_str(), names_[name].c_str(), wanted.c_str());
+        // stderr: stdout goes to the engine's file while a scene is open, and its end can be lost there.
+        std::fprintf(stderr, "loupe-storyboard: %s = %s (loupe.%s)\n", name.c_str(), names_[name].c_str(),
+                     wanted.c_str());
     }
     return true;
 }
