@@ -38,6 +38,7 @@ graph TB
     LoupeLoupe.C_packages@{ shape: rectangle, label: "packages" }
     LoupeLoupe.C_project@{ shape: rectangle, label: "project" }
     LoupeLoupe.C_record@{ shape: rectangle, label: "record" }
+    LoupeLoupe.C_ui@{ shape: rectangle, label: "ui" }
     LoupeLoupe.C_source@{ shape: rectangle, label: "source" }
     LoupeLoupe.C_update@{ shape: rectangle, label: "update" }
     LoupeLoupe.C_src@{ shape: rectangle, label: "src" }
@@ -64,6 +65,7 @@ graph TB
   LoupeLoupe.C_src -.-> LoupeLoupe.C_window
   LoupeLoupe.C_update -.-> LoupeLoupe.C_src
   LoupeLoupe.C_storyboard -.-> LoupeLoupe.C_window
+  LoupeLoupe.C_window -.-> LoupeLoupe.C_ui
 `;case`loupe_all`:return`---
 title: "Loupe: components, with tests and tools"
 ---
@@ -77,6 +79,7 @@ graph TB
     LoupeLoupe.C_draw@{ shape: rectangle, label: "draw" }
     LoupeLoupe.C_editor@{ shape: rectangle, label: "editor" }
     LoupeLoupe.C_record@{ shape: rectangle, label: "record" }
+    LoupeLoupe.C_ui@{ shape: rectangle, label: "ui" }
     LoupeLoupe.C_project@{ shape: rectangle, label: "project" }
     LoupeLoupe.C_source@{ shape: rectangle, label: "source" }
     LoupeLoupe.C_update@{ shape: rectangle, label: "update" }
@@ -152,11 +155,15 @@ graph TB
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_src
   LoupeLoupe.C_update -.-> LoupeLoupe.C_src
   LoupeLoupe.C_window -.-> LoupeLoupe.C_src
+  LoupeLoupe.C_storyboard -.-> LoupeLoupe.C_ui
   LoupeLoupe.C_storyboard -.-> LoupeLoupe.C_update
   LoupeLoupe.C_storyboard -.-> LoupeLoupe.C_window
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_storyboard
+  LoupeLoupe.C_tests -.-> LoupeLoupe.C_ui
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_update
   LoupeLoupe.C_tests -.-> LoupeLoupe.C_window
+  LoupeLoupe.C_ui -.-> LoupeLoupe.C_tests
+  LoupeLoupe.C_window -.-> LoupeLoupe.C_ui
   LoupeLoupe.C_window -.-> LoupeLoupe.C_update
 `;case`c_board`:return`---
 title: "board"
@@ -549,6 +556,7 @@ graph TB
   end
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   LoupeLoupeC_board@{ shape: rectangle, label: "board" }
+  LoupeLoupeC_ui@{ shape: rectangle, label: "ui" }
   LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   LoupeLoupeC_project@{ shape: rectangle, label: "project" }
   LoupeLoupeC_src@{ shape: rectangle, label: "src" }
@@ -561,6 +569,7 @@ graph TB
   LoupeLoupeC_storyboard.M_check -.-> LoupeLoupeC_window
   LoupeLoupeC_storyboard.M_recipe -.-> LoupeLoupeC_src
   LoupeLoupeC_storyboard.M_runner -.-> LoupeLoupeC_board
+  LoupeLoupeC_storyboard.M_runner -.-> LoupeLoupeC_ui
   LoupeLoupeC_storyboard.M_runner -.-> LoupeLoupeC_update
   LoupeLoupeC_storyboard.M_served_sources -.-> LoupeLoupeC_project
   LoupeLoupeC_storyboard.M_served_sources -.-> LoupeLoupeC_src
@@ -568,6 +577,19 @@ graph TB
 title: "tests"
 ---
 graph TB
+`;case`c_ui`:return`---
+title: "ui"
+---
+graph TB
+  LoupeLoupeC_storyboard@{ shape: rectangle, label: "storyboard" }
+  LoupeLoupeC_window@{ shape: rectangle, label: "window" }
+  subgraph LoupeLoupeC_ui["\`ui\`"]
+    LoupeLoupeC_ui.C_src@{ shape: rectangle, label: "ui/src" }
+    LoupeLoupeC_ui.C_include@{ shape: rectangle, label: "ui/include" }
+  end
+  LoupeLoupeC_storyboard -.-> LoupeLoupeC_ui.C_include
+  LoupeLoupeC_window -.-> LoupeLoupeC_ui.C_include
+  LoupeLoupeC_ui.C_src -.-> LoupeLoupeC_ui.C_include
 `;case`c_update`:return`---
 title: "update"
 ---
@@ -616,7 +638,6 @@ graph TB
     LoupeLoupeC_window.M_source_fetch@{ shape: rectangle, label: "source_fetch" }
     LoupeLoupeC_window.M_source_view@{ shape: rectangle, label: "source_view" }
     LoupeLoupeC_window.M_store@{ shape: rectangle, label: "store" }
-    LoupeLoupeC_window.M_list@{ shape: rectangle, label: "list" }
     LoupeLoupeC_window.M_project_panel@{ shape: rectangle, label: "project_panel" }
     LoupeLoupeC_window.M_autana_question@{ shape: rectangle, label: "autana_question" }
     LoupeLoupeC_window.M_loose_job@{ shape: rectangle, label: "loose_job" }
@@ -631,24 +652,18 @@ graph TB
     LoupeLoupeC_window.M_scene_marks@{ shape: rectangle, label: "scene_marks" }
     LoupeLoupeC_window.M_shot@{ shape: rectangle, label: "shot" }
     LoupeLoupeC_window.M_background_job@{ shape: rectangle, label: "background_job" }
-    LoupeLoupeC_window.M_wait_notice@{ shape: rectangle, label: "wait_notice" }
     LoupeLoupeC_window.M_outliner@{ shape: rectangle, label: "outliner" }
-    LoupeLoupeC_window.M_expander@{ shape: rectangle, label: "expander" }
     LoupeLoupeC_window.M_project_menu@{ shape: rectangle, label: "project_menu" }
     LoupeLoupeC_window.M_progressive@{ shape: rectangle, label: "progressive" }
     LoupeLoupeC_window.M_arrangement@{ shape: rectangle, label: "arrangement" }
+    LoupeLoupeC_window.M_visuals@{ shape: rectangle, label: "visuals" }
     LoupeLoupeC_window.M_timeline_editor@{ shape: rectangle, label: "timeline_editor" }
     LoupeLoupeC_window.M_view_flight@{ shape: rectangle, label: "view_flight" }
     LoupeLoupeC_window.M_outliner_menu@{ shape: rectangle, label: "outliner_menu" }
-    LoupeLoupeC_window.M_flow@{ shape: rectangle, label: "flow" }
-    LoupeLoupeC_window.M_name_field@{ shape: rectangle, label: "name_field" }
     LoupeLoupeC_window.M_observed@{ shape: rectangle, label: "observed" }
     LoupeLoupeC_window.M_panels@{ shape: rectangle, label: "panels" }
     LoupeLoupeC_window.M_mesh_view@{ shape: rectangle, label: "mesh_view" }
-    LoupeLoupeC_window.M_theme@{ shape: rectangle, label: "theme" }
-    LoupeLoupeC_window.M_fonts@{ shape: rectangle, label: "fonts" }
     LoupeLoupeC_window.M_frame_texture@{ shape: rectangle, label: "frame_texture" }
-    LoupeLoupeC_window.M_icons@{ shape: rectangle, label: "icons" }
     LoupeLoupeC_window.M_gpu@{ shape: rectangle, label: "gpu" }
     LoupeLoupeC_window.M_window_place@{ shape: rectangle, label: "window_place" }
   end
@@ -658,10 +673,11 @@ graph TB
   LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   LoupeLoupeC_log@{ shape: rectangle, label: "log" }
   LoupeLoupeC_draw@{ shape: rectangle, label: "draw" }
+  LoupeLoupeC_project@{ shape: rectangle, label: "project" }
+  LoupeLoupeC_ui@{ shape: rectangle, label: "ui" }
   LoupeLoupeC_editor@{ shape: rectangle, label: "editor" }
   LoupeLoupeC_engine@{ shape: rectangle, label: "engine" }
   LoupeLoupeC_record@{ shape: rectangle, label: "record" }
-  LoupeLoupeC_project@{ shape: rectangle, label: "project" }
   LoupeLoupeC_src -.-> LoupeLoupeC_window.M_run_window
   LoupeLoupeC_storyboard -.-> LoupeLoupeC_window.M_run_window
   LoupeLoupeC_window.M_add_autana -.-> LoupeLoupeC_window.M_panels
@@ -686,31 +702,23 @@ graph TB
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_console
   LoupeLoupeC_window.M_demo_project -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_new_project -.-> LoupeLoupeC_window.M_demo_project
-  LoupeLoupeC_window.M_dock_panels -.-> LoupeLoupeC_window.M_icons
+  LoupeLoupeC_window.M_dock_panels -.-> LoupeLoupeC_window.M_visuals
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_dock_panels
   LoupeLoupeC_window.M_editor -.-> LoupeLoupeC_window.M_timeline_editor
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_editor
-  LoupeLoupeC_window.M_expander -.-> LoupeLoupeC_window.M_flow
-  LoupeLoupeC_window.M_list -.-> LoupeLoupeC_window.M_expander
   LoupeLoupeC_window.M_fetched_row -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_packages_panel -.-> LoupeLoupeC_window.M_fetched_row
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_files
-  LoupeLoupeC_window.M_flow -.-> LoupeLoupeC_window.M_theme
-  LoupeLoupeC_window.M_wait_notice -.-> LoupeLoupeC_window.M_flow
-  LoupeLoupeC_window.M_panels -.-> LoupeLoupeC_window.M_fonts
   LoupeLoupeC_window.M_frame_texture -.-> LoupeLoupeC_window.M_gpu
   LoupeLoupeC_window.M_panels -.-> LoupeLoupeC_window.M_frame_texture
   LoupeLoupeC_window.M_gpu -.-> LoupeLoupeC_window.M_window_place
   LoupeLoupeC_window.M_mesh_view -.-> LoupeLoupeC_window.M_gpu
-  LoupeLoupeC_window.M_theme -.-> LoupeLoupeC_window.M_icons
   LoupeLoupeC_window.M_imports -.-> LoupeLoupeC_window.M_project_panel
   LoupeLoupeC_window.M_project_panel -.-> LoupeLoupeC_window.M_imports
   LoupeLoupeC_window.M_left -.-> LoupeLoupeC_window.M_view_flight
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_left
-  LoupeLoupeC_window.M_path_editor -.-> LoupeLoupeC_window.M_list
   LoupeLoupeC_window.M_shot -.-> LoupeLoupeC_window.M_mesh_view
   LoupeLoupeC_window.M_view_flight -.-> LoupeLoupeC_window.M_mesh_view
-  LoupeLoupeC_window.M_project_menu -.-> LoupeLoupeC_window.M_name_field
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_new_project
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_observed
   LoupeLoupeC_window.M_observer -.-> LoupeLoupeC_window.M_view_flight
@@ -729,12 +737,10 @@ graph TB
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_store
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_scene_marks
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_shot
-  LoupeLoupeC_window.M_source_fetch -.-> LoupeLoupeC_window.M_wait_notice
   LoupeLoupeC_window.M_background_job -.-> LoupeLoupeC_log
   LoupeLoupeC_window.M_board_link -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_files -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_gpu -.-> LoupeLoupeC_src
-  LoupeLoupeC_window.M_icons -.-> LoupeLoupeC_project
   LoupeLoupeC_window.M_loose_job -.-> LoupeLoupeC_log
   LoupeLoupeC_window.M_observed -.-> LoupeLoupeC_engine
   LoupeLoupeC_window.M_observed -.-> LoupeLoupeC_record
@@ -744,9 +750,13 @@ graph TB
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_board
   LoupeLoupeC_window.M_shot -.-> LoupeLoupeC_packages
   LoupeLoupeC_window.M_shot -.-> LoupeLoupeC_update
+  LoupeLoupeC_window.M_source_fetch -.-> LoupeLoupeC_project
   LoupeLoupeC_window.M_source_fetch -.-> LoupeLoupeC_source
+  LoupeLoupeC_window.M_source_fetch -.-> LoupeLoupeC_ui
   LoupeLoupeC_window.M_store -.-> LoupeLoupeC_src
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_editor
+  LoupeLoupeC_window.M_visuals -.-> LoupeLoupeC_project
+  LoupeLoupeC_window.M_visuals -.-> LoupeLoupeC_ui
 `;case`c_storyboard_config`:return`---
 title: "config"
 ---
@@ -754,4 +764,86 @@ graph TB
   subgraph LoupeLoupeC_storyboardC_config["\`storyboard/config\`"]
     LoupeLoupeC_storyboardC_config.M_imgui_config@{ shape: rectangle, label: "imgui_config" }
   end
+`;case`c_ui_include`:return`---
+title: "include"
+---
+graph TB
+  LoupeLoupeC_storyboard@{ shape: rectangle, label: "storyboard" }
+  LoupeLoupeC_window@{ shape: rectangle, label: "window" }
+  LoupeLoupeC_uiC_src@{ shape: rectangle, label: "ui/src" }
+  subgraph LoupeLoupeC_uiC_include["\`ui/include\`"]
+    LoupeLoupeC_uiC_include.C_ui@{ shape: rectangle, label: "ui/include/ui" }
+  end
+  LoupeLoupeC_storyboard -.-> LoupeLoupeC_uiC_include.C_ui
+  LoupeLoupeC_window -.-> LoupeLoupeC_uiC_include.C_ui
+  LoupeLoupeC_uiC_src -.-> LoupeLoupeC_uiC_include.C_ui
+`;case`c_ui_src`:return`---
+title: "src"
+---
+graph TB
+  subgraph LoupeLoupeC_uiC_src["\`ui/src\`"]
+    LoupeLoupeC_uiC_src.M_draw_failure@{ shape: rectangle, label: "draw_failure" }
+    LoupeLoupeC_uiC_src.M_expander@{ shape: rectangle, label: "expander" }
+    LoupeLoupeC_uiC_src.M_filter_box@{ shape: rectangle, label: "filter_box" }
+    LoupeLoupeC_uiC_src.M_flow@{ shape: rectangle, label: "flow" }
+    LoupeLoupeC_uiC_src.M_fonts@{ shape: rectangle, label: "fonts" }
+    LoupeLoupeC_uiC_src.M_list@{ shape: rectangle, label: "list" }
+    LoupeLoupeC_uiC_src.M_name_field@{ shape: rectangle, label: "name_field" }
+    LoupeLoupeC_uiC_src.M_theme@{ shape: rectangle, label: "theme" }
+    LoupeLoupeC_uiC_src.M_wait_notice@{ shape: rectangle, label: "wait_notice" }
+  end
+  LoupeLoupeC_uiC_include@{ shape: rectangle, label: "ui/include" }
+  LoupeLoupeC_uiC_src.M_draw_failure -.-> LoupeLoupeC_uiC_include
+  LoupeLoupeC_uiC_src.M_expander -.-> LoupeLoupeC_uiC_include
+  LoupeLoupeC_uiC_src.M_filter_box -.-> LoupeLoupeC_uiC_include
+  LoupeLoupeC_uiC_src.M_flow -.-> LoupeLoupeC_uiC_include
+  LoupeLoupeC_uiC_src.M_fonts -.-> LoupeLoupeC_uiC_include
+  LoupeLoupeC_uiC_src.M_list -.-> LoupeLoupeC_uiC_include
+  LoupeLoupeC_uiC_src.M_name_field -.-> LoupeLoupeC_uiC_include
+  LoupeLoupeC_uiC_src.M_theme -.-> LoupeLoupeC_uiC_include
+  LoupeLoupeC_uiC_src.M_wait_notice -.-> LoupeLoupeC_uiC_include
+`;case`c_ui_tests`:return`---
+title: "tests"
+---
+graph TB
+`;case`c_ui_include_ui`:return`---
+title: "ui"
+---
+graph TB
+  LoupeLoupeC_storyboard@{ shape: rectangle, label: "storyboard" }
+  LoupeLoupeC_window@{ shape: rectangle, label: "window" }
+  LoupeLoupeC_uiC_src@{ shape: rectangle, label: "ui/src" }
+  subgraph LoupeLoupeC_uiC_includeC_ui["\`ui/include/ui\`"]
+    LoupeLoupeC_uiC_includeC_ui.M_flow@{ shape: rectangle, label: "flow" }
+    LoupeLoupeC_uiC_includeC_ui.M_theme@{ shape: rectangle, label: "theme" }
+    LoupeLoupeC_uiC_includeC_ui.M_draw_failure@{ shape: rectangle, label: "draw_failure" }
+    LoupeLoupeC_uiC_includeC_ui.M_filter_box@{ shape: rectangle, label: "filter_box" }
+    LoupeLoupeC_uiC_includeC_ui.M_fonts@{ shape: rectangle, label: "fonts" }
+    LoupeLoupeC_uiC_includeC_ui.M_icons@{ shape: rectangle, label: "icons" }
+    LoupeLoupeC_uiC_includeC_ui.M_list@{ shape: rectangle, label: "list" }
+    LoupeLoupeC_uiC_includeC_ui.M_name_field@{ shape: rectangle, label: "name_field" }
+    LoupeLoupeC_uiC_includeC_ui.M_wait_notice@{ shape: rectangle, label: "wait_notice" }
+    LoupeLoupeC_uiC_includeC_ui.M_expander@{ shape: rectangle, label: "expander" }
+  end
+  LoupeLoupeC_storyboard -.-> LoupeLoupeC_uiC_includeC_ui.M_flow
+  LoupeLoupeC_storyboard -.-> LoupeLoupeC_uiC_includeC_ui.M_theme
+  LoupeLoupeC_window -.-> LoupeLoupeC_uiC_includeC_ui.M_draw_failure
+  LoupeLoupeC_window -.-> LoupeLoupeC_uiC_includeC_ui.M_filter_box
+  LoupeLoupeC_window -.-> LoupeLoupeC_uiC_includeC_ui.M_flow
+  LoupeLoupeC_window -.-> LoupeLoupeC_uiC_includeC_ui.M_fonts
+  LoupeLoupeC_window -.-> LoupeLoupeC_uiC_includeC_ui.M_icons
+  LoupeLoupeC_window -.-> LoupeLoupeC_uiC_includeC_ui.M_list
+  LoupeLoupeC_window -.-> LoupeLoupeC_uiC_includeC_ui.M_name_field
+  LoupeLoupeC_window -.-> LoupeLoupeC_uiC_includeC_ui.M_theme
+  LoupeLoupeC_window -.-> LoupeLoupeC_uiC_includeC_ui.M_wait_notice
+  LoupeLoupeC_uiC_src -.-> LoupeLoupeC_uiC_includeC_ui.M_draw_failure
+  LoupeLoupeC_uiC_src -.-> LoupeLoupeC_uiC_includeC_ui.M_filter_box
+  LoupeLoupeC_uiC_src -.-> LoupeLoupeC_uiC_includeC_ui.M_flow
+  LoupeLoupeC_uiC_src -.-> LoupeLoupeC_uiC_includeC_ui.M_fonts
+  LoupeLoupeC_uiC_src -.-> LoupeLoupeC_uiC_includeC_ui.M_icons
+  LoupeLoupeC_uiC_src -.-> LoupeLoupeC_uiC_includeC_ui.M_list
+  LoupeLoupeC_uiC_src -.-> LoupeLoupeC_uiC_includeC_ui.M_name_field
+  LoupeLoupeC_uiC_src -.-> LoupeLoupeC_uiC_includeC_ui.M_theme
+  LoupeLoupeC_uiC_src -.-> LoupeLoupeC_uiC_includeC_ui.M_wait_notice
+  LoupeLoupeC_uiC_includeC_ui.M_list -.-> LoupeLoupeC_uiC_includeC_ui.M_expander
 `;default:throw Error(`Unknown viewId: `+e)}};export{e as mmdSource};
