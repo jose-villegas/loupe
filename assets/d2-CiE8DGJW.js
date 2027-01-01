@@ -1126,9 +1126,6 @@ LoupeLoupeC_window: {
   M_path_editor: {
     label: "path_editor"
   }
-  M_flow: {
-    label: "flow"
-  }
   M_outliner_menu: {
     label: "outliner_menu"
   }
@@ -1141,20 +1138,26 @@ LoupeLoupeC_window: {
   M_observed: {
     label: "observed"
   }
+  M_list: {
+    label: "list"
+  }
+  M_panels: {
+    label: "panels"
+  }
+  M_flow: {
+    label: "flow"
+  }
   M_theme: {
     label: "theme"
   }
   M_fonts: {
     label: "fonts"
   }
-  M_panels: {
-    label: "panels"
+  M_frame_texture: {
+    label: "frame_texture"
   }
   M_icons: {
     label: "icons"
-  }
-  M_frame_texture: {
-    label: "frame_texture"
   }
   M_gpu: {
     label: "gpu"
@@ -1225,8 +1228,9 @@ LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_editor
 LoupeLoupeC_window.M_fetched_row -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_packages_panel -> LoupeLoupeC_window.M_fetched_row
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_files
+LoupeLoupeC_window.M_list -> LoupeLoupeC_window.M_flow
 LoupeLoupeC_window.M_wait_notice -> LoupeLoupeC_window.M_flow
-LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_fonts
+LoupeLoupeC_window.M_panels -> LoupeLoupeC_window.M_fonts
 LoupeLoupeC_window.M_frame_texture -> LoupeLoupeC_window.M_gpu
 LoupeLoupeC_window.M_panels -> LoupeLoupeC_window.M_frame_texture
 LoupeLoupeC_window.M_gpu -> LoupeLoupeC_window.M_window_place
@@ -1234,6 +1238,8 @@ LoupeLoupeC_window.M_mesh_view -> LoupeLoupeC_window.M_gpu
 LoupeLoupeC_window.M_theme -> LoupeLoupeC_window.M_icons
 LoupeLoupeC_window.M_imports -> LoupeLoupeC_window.M_project_panel
 LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_imports
+LoupeLoupeC_window.M_list -> LoupeLoupeC_window.M_theme
+LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_list
 LoupeLoupeC_window.M_shot -> LoupeLoupeC_window.M_mesh_view
 LoupeLoupeC_window.M_view_flight -> LoupeLoupeC_window.M_mesh_view
 LoupeLoupeC_window.M_project_menu -> LoupeLoupeC_window.M_name_field
@@ -1255,7 +1261,6 @@ LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_store
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_scene_marks
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_shot
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_window.M_wait_notice
-LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_theme
 LoupeLoupeC_window.M_background_job -> LoupeLoupeC_log
 LoupeLoupeC_window.M_board_link -> LoupeLoupeC_src
 LoupeLoupeC_window.M_files -> LoupeLoupeC_src
