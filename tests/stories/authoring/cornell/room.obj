@@ -1,0 +1,32 @@
+mtllib room.mtl
+o room
+v -3 -2 -5
+v -3 -2 3
+v 3 -2 3
+v 3 -2 -5
+usemtl floor
+f 1 2 3 4
+v -3 -2 -5
+v -3 3 -5
+v -3 3 3
+v -3 -2 3
+usemtl red
+f 5 6 7 8
+v 3 -2 3
+v 3 3 3
+v 3 3 -5
+v 3 -2 -5
+usemtl green
+f 9 10 11 12
+v -3 -2 -5
+v 3 -2 -5
+v 3 3 -5
+v -3 3 -5
+usemtl back
+f 13 14 15 16
+v -3 3 -5
+v 3 3 -5
+v 3 3 3
+v -3 3 3
+usemtl ceiling
+f 17 18 19 20
