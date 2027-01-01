@@ -3,7 +3,7 @@
 The selection's details: an object's placement and a camera's path, or a file's
 name, kind and path. It docks right of the Viewport.
 
-![The Inspector on the capybara: its placement, and nothing unsaved](../../shots/inspector.png)
+![The Inspector on the capybara: Placement and its saved components](../../shots/inspector.png)
 
 | Control | Does |
 |---|---|
@@ -13,14 +13,11 @@ name, kind and path. It docks right of the Viewport.
 
 | Part | Shows |
 |---|---|
-| name and components | the object's path in the scene, then each component with its [Outliner icon](Outliner.md) |
-| Baked lighting: locked | a baked renderer, which may not move. Every object that may not move says why beneath |
-| `run's timeline drives position` | the fields a director drives, by its name. They show its value at the shown time; one typed waits in the accent colour for [Key here](Timeline.md) |
-| `tour's camera path drives position, rotation` | the camera's pose at the shown time. Change it with Path keys |
-| Not taken | why the last edit was not: autana could not have opened the scene with it |
+| name and components | the object's path, then Placement and its other components with their [Outliner icons](Outliner.md). Click a header with an arrow to open or close it. Loupe remembers the folds by component kind |
+| component state | a faint check for Saved, a yellow dot for Modified, or a red triangle for Refused. Hover for the state and, if refused, the reason. A closed panel still shows its icon |
+| notes | boxed messages say what a Timeline, Path, Follow or Aim drives, or why Placement is locked. A typed timeline value waits in the accent colour for [Key here](Timeline.md). A refused placement says why under its field |
 | Path | a camera on a `.keys.toml` path: one row per key with its time. A click opens the key as a panel with its fields and picks it; another closes it. Several stay open at once. The picked key is the bright one, which the Viewport's handle moves and - removes; changing a field of another open key picks that one. The eye and look_at choice says which point the handle moves. A path from a `.glb` clip is shown, not edited; a keys file that did not read says so |
 | Path keys | the list's header, with the count; a click folds the list away, and back, for the next run too. At its foot, + adds a key on the curve at the shown frame's time, or after the last key from the path's end; - removes the picked key. A greyed one says why on hover |
-| unsaved | `Unsaved changes (Ctrl+S saves)` or `No unsaved changes` |
 | status | what the last save did, or the file it did not write and why |
 | Saving | the scene is being saved; an edit made meanwhile stays unsaved |
 | bake check | a list of the bakes the last save re-keys |

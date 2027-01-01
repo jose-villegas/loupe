@@ -45,8 +45,15 @@ struct CameraPath {
 // Whether the first and last keys are the same eye and look_at: camera_keys.py
 // then curves the path through the join as a loop.
 bool loops(const std::vector<CameraKey>& keys);
+enum class PathField : uint8_t { Time, Eye, LookAt };
+
+struct PathFaultAt {
+    size_t index;
+    PathField field;
+};
+
 // Why `keys` would not build as camera_keys.py builds a path; none when they do.
-std::optional<std::string> path_fault(const std::vector<CameraKey>& keys);
+std::optional<std::string> path_fault(const std::vector<CameraKey>& keys, std::optional<PathFaultAt>* at = nullptr);
 // The curve camera_keys.py builds: the eye's tangents are Catmull-Rom's,
 // scaled by time and closed through the join when loops(); the rotation looks
 // from the eye at look_at with world +Y up, glTF's camera facing local -Z.

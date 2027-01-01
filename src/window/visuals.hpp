@@ -12,6 +12,10 @@
 #include "project/project.hpp"
 #include "ui/icons.hpp"
 
+namespace loupe::editor {
+struct Docs;
+}
+
 namespace loupe::window {
 
 namespace icon {
@@ -21,26 +25,54 @@ struct Component {
     const char* glyph;
     const char* name;
     bool primary = false;
+    const char* tip = "";
 };
 
 // The first primary component in this order goes before the object's name.
 constexpr std::array COMPONENTS = {
-    Component{.key = "camera", .glyph = ui::icon::CAMERA, .name = "Camera", .primary = true},
-    Component{.key = "light", .glyph = ui::icon::SUN, .name = "Light", .primary = true},
-    Component{.key = "mesh_renderer", .glyph = ui::icon::BOX, .name = "Mesh", .primary = true},
-    Component{.key = "skinned_renderer", .glyph = ui::icon::PAW_PRINT, .name = "Animated model", .primary = true},
-    Component{.key = "director", .glyph = ui::icon::DEMOS, .name = "Timeline or camera path"},
-    Component{.key = "animator", .glyph = ui::icon::ACTIVITY, .name = "Animation"},
-    Component{.key = "position_constraint", .glyph = ui::icon::LINK, .name = "Follows another object"},
-    Component{.key = "aim_constraint", .glyph = ui::icon::TARGET, .name = "Turns towards another object"},
-    Component{.key = "hinge", .glyph = ui::icon::ROTATE_CW, .name = "Hinge"},
+    Component{.key = "camera",
+              .glyph = ui::icon::CAMERA,
+              .name = "Camera",
+              .primary = true,
+              .tip = "Draws the scene from a viewpoint."},
+    Component{.key = "light", .glyph = ui::icon::SUN, .name = "Light", .primary = true, .tip = "Lights the scene."},
+    Component{.key = "mesh_renderer",
+              .glyph = ui::icon::BOX,
+              .name = "Mesh",
+              .primary = true,
+              .tip = "Draws a mesh that does not use bones."},
+    Component{.key = "skinned_renderer",
+              .glyph = ui::icon::PAW_PRINT,
+              .name = "Rig",
+              .primary = true,
+              .tip = "A mesh moved by its bones."},
+    Component{.key = "director", .glyph = ui::icon::DEMOS, .name = "Timeline", .tip = "Plays tracks and clips."},
+    Component{
+        .key = "animator", .glyph = ui::icon::ACTIVITY, .name = "Animation", .tip = "Plays the rig's animation clips."},
+    Component{.key = "position_constraint",
+              .glyph = ui::icon::LINK,
+              .name = "Follow",
+              .tip = "Follows another object's position."},
+    Component{
+        .key = "aim_constraint", .glyph = ui::icon::TARGET, .name = "Aim", .tip = "Turns towards another object."},
+    Component{.key = "hinge", .glyph = ui::icon::ROTATE_CW, .name = "Hinge", .tip = "Turns around one axis."},
 };
-constexpr Component GROUP{.key = "", .glyph = ui::icon::FOLDER, .name = "Group"};
-constexpr Component BAKED{.key = "", .glyph = ui::icon::STAMP, .name = "Baked lighting: locked"};
+constexpr Component PLACEMENT{
+    .key = "placement", .glyph = ui::icon::MOVE, .name = "Placement", .tip = "Sets position, rotation and scale."};
+constexpr Component PATH{.key = "director", .glyph = ui::icon::DEMOS, .name = "Path", .tip = "Plays a camera path."};
+constexpr Component GROUP{
+    .key = "", .glyph = ui::icon::FOLDER, .name = "Group", .tip = "Holds objects under a shared placement."};
+constexpr Component BAKED{
+    .key = "", .glyph = ui::icon::STAMP, .name = "Baked", .tip = "Locked: its lighting is baked."};
+
+bool plays_path(const editor::Docs& docs, std::string_view director);
 
 // An unknown component borrows its name from the scene.
 inline Component
-component(const std::string& key) {
+component(const std::string& key, bool path = false) {
+    if (path && key == PATH.key) {
+        return PATH;
+    }
     const auto found = std::ranges::find(COMPONENTS, key, &Component::key);
     return found == COMPONENTS.end() ? Component{.key = key, .glyph = ui::icon::COMPONENT, .name = key.c_str()}
                                      : *found;

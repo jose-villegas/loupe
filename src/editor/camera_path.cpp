@@ -85,7 +85,10 @@ loops(const std::vector<CameraKey>& keys) {
 }
 
 std::optional<std::string>
-path_fault(const std::vector<CameraKey>& keys) {
+path_fault(const std::vector<CameraKey>& keys, std::optional<PathFaultAt>* at) {
+    if (at != nullptr) {
+        at->reset();
+    }
     if (keys.size() < MIN_KEYS) {
         return "a path needs at least two keys";
     }
@@ -94,14 +97,23 @@ path_fault(const std::vector<CameraKey>& keys) {
     }
     for (size_t i = 0; i < keys.size(); i++) {
         const CameraKey& key = keys[i];
+        const auto fault = [&](PathField field, const char* text) {
+            if (at != nullptr) {
+                *at = PathFaultAt{.index = i, .field = field};
+            }
+            return std::format("Key {}: {}", i, text);
+        };
         if (!std::isfinite(key.t) || !finite(key.eye) || !finite(key.look_at)) {
-            return std::format("key {}: its time and points must be finite numbers", i);
+            const auto field = !std::isfinite(key.t) ? PathField::Time
+                               : !finite(key.eye)    ? PathField::Eye
+                                                     : PathField::LookAt;
+            return fault(field, "use finite values.");
         }
         if (i == 0 ? key.t != 0.0F : key.t <= keys[i - 1].t) {
-            return std::format("key {}: times must start at zero and increase strictly", i);
+            return fault(PathField::Time, "times rise from zero.");
         }
         if (!look_rotation(key.eye, key.look_at)) {
-            return std::format("key {}: look_at must differ from eye and not lie straight above or below it", i);
+            return fault(PathField::LookAt, "aim off the eye's vertical.");
         }
     }
     return std::nullopt;
@@ -235,11 +247,11 @@ std::optional<std::vector<CameraKey>>
 with_view(const std::vector<CameraKey>& keys, const PathView& view, float seconds, std::optional<size_t> at,
           size_t* keyed, std::string* why) {
     if (std::hypot(view.forward[0], view.forward[2]) < MIN_LEVEL) {
-        *why = std::format("it looks straight {}, which a path cannot", view.forward[1] < 0 ? "down" : "up");
+        *why = "A path cannot look straight up or down.";
         return std::nullopt;
     }
     if (keys.size() < MIN_KEYS) {
-        *why = "the path has too few keys";
+        *why = "A path needs at least two keys.";
         return std::nullopt;
     }
     CameraKey key = at ? keys[*at] : CameraKey{.t = rounded(seconds, TIME_STEP_S), .id = next_key_id()};

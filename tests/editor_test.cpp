@@ -347,7 +347,7 @@ what_the_pack_refuses_is_not_taken() {
         return loupe::window::sync(editor, count) && editor.drag.has_value();
     };
     bool ok = check(!scaled({2.0F, 1.0F, 1.0F}) && placed == 0
-                        && editor.refused.why.find("the same on every axis") != std::string::npos,
+                        && editor.refused.why.find("scales evenly") != std::string::npos,
                     "an uneven scale on a parent that draws: " + editor.refused.why);
     ok &= check(!scaled({0.0F, 0.0F, 0.0F}) && placed == 0, "a scale of none: " + editor.refused.why);
     project.docs.scene.find("parent")->components.clear();

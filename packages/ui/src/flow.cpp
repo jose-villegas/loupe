@@ -96,6 +96,40 @@ modal_message(const char* text, float width) {
 }
 
 void
+message_box(DialogType type, std::string_view text) {
+    const DialogIcon icon = dialog_icon(type);
+    if (text.empty() || icon.glyph == nullptr) {
+        return;
+    }
+    constexpr float FILL_ALPHA = 0.12F;
+    constexpr float EDGE_ALPHA = 0.55F;
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const ImVec2 pad = style.FramePadding;
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float icon_width = ImGui::CalcTextSize(icon.glyph).x;
+    const float inset = pad.x + icon_width + style.ItemInnerSpacing.x;
+    const float wrap = std::max(1.0F, width - inset - pad.x);
+    const char* const end = text.data() + text.size();
+    const float body = ImGui::CalcTextSize(text.data(), end, false, wrap).y;
+    const float height = std::max(body, ImGui::GetTextLineHeight()) + 2 * pad.y;
+    ImGui::Dummy({width, height});
+    const ImVec2 bottom{at.x + width, at.y + height};
+    ImDrawList& draw = *ImGui::GetWindowDrawList();
+    ImVec4 tint = icon.colour;
+    tint.w *= FILL_ALPHA;
+    draw.AddRectFilled(at, bottom, ImGui::GetColorU32(tint), style.FrameRounding);
+    tint.w = icon.colour.w * EDGE_ALPHA;
+    draw.AddRect(at, bottom, ImGui::GetColorU32(tint), style.FrameRounding, style.FontScaleDpi);
+    draw.PushClipRect(at, bottom, true);
+    ImGui::PushStyleColor(ImGuiCol_Text, icon.colour);
+    ImGui::RenderText({at.x + pad.x, at.y + pad.y}, icon.glyph);
+    ImGui::PopStyleColor();
+    ImGui::RenderTextWrapped({at.x + inset, at.y + pad.y}, text.data(), end, wrap);
+    draw.PopClipRect();
+}
+
+void
 modal_actions(std::initializer_list<const char*> labels) {
     ImGui::EndGroup();
     ImGui::EndGroup();

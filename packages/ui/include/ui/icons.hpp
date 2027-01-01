@@ -47,6 +47,8 @@ constexpr const char NOT_IMPORTED[] = ICON_LC_CIRCLE_DASHED;
 constexpr const char GENERATED[] = ICON_LC_INFO;
 // The Inspector's validity line for an import: accepted, or refused.
 constexpr const char VALID[] = ICON_LC_CIRCLE_CHECK;
+constexpr const char CHECK[] = ICON_LC_CHECK;
+constexpr const char DOT[] = ICON_LC_DOT;
 constexpr const char INVALID[] = ICON_LC_CIRCLE_ALERT;
 // Its note that the settings are read-only.
 constexpr const char READ_ONLY[] = ICON_LC_LOCK;

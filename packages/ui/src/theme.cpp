@@ -255,7 +255,7 @@ end_tree_row(bool selected) {
 }
 
 bool
-selectable_row(const char* label, bool selected, ImVec2 size) {
+selectable_row(const char* label, bool selected, ImVec2 size, ImGuiSelectableFlags flags) {
     // Selectable extends its fill into half the gap between items.
     const auto& style = ImGui::GetStyle();
     const float inset = style.SelectableRounding - style.ItemSpacing.x * 0.5F;
@@ -264,7 +264,7 @@ selectable_row(const char* label, bool selected, ImVec2 size) {
     ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, {slack > inset ? inset / slack : 0.0F, 0.5F});
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, selected ? SELECTED_ROW_HOVER : ROW_HOVER);
     // manual: data, the object's or track's name
-    const bool clicked = ImGui::Selectable(label, selected, ImGuiSelectableFlags_None, size);
+    const bool clicked = ImGui::Selectable(label, selected, flags, size);
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();
     if (selected) {

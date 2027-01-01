@@ -9,7 +9,7 @@ Click a row to select the object, double-click to frame it in [Scene](Scene.md).
 The arrow folds its children. Hover over an icon for its meaning or a shortened
 name for the whole name.
 
-Before the name, look for a camera, light, mesh or animated model, in that
+Before the name, look for a Camera, Light, Mesh or Rig, in that
 order. A folder takes their place if none applies. Other components go on
 the right, with a stamp for a baked mesh. The [Inspector](Inspector.md)
 shows the same icons beside the component names.
@@ -19,22 +19,22 @@ shows the same icons beside the component names.
 | Video camera | Camera | `camera` |
 | Sun | Light | `light` |
 | Cube | Mesh | `mesh_renderer` |
-| Paw | Animated model | `skinned_renderer` |
+| Paw | Rig | `skinned_renderer` |
 | Folder | Group | None of the four above |
-| Clapperboard | Timeline or camera path | `director` |
+| Clapperboard | Path for a camera path, Timeline otherwise | `director` |
 | Pulse | Animation | `animator` |
-| Chain | Follows another object | `position_constraint` |
-| Target | Turns towards another object | `aim_constraint` |
+| Chain | Follow | `position_constraint` |
+| Target | Aim | `aim_constraint` |
 | Circular arrow | Hinge | `hinge` |
 | Four diamonds | Another component | Its name on hover |
-| Stamp | Baked lighting: locked | `bake = true` |
+| Stamp | Baked | `bake = true` |
 
 **Search** matches object names, component names and the words on the icons'
 tooltips, ignoring case. As in [Project](Project.md), separate alternatives
 with commas and start an exclusion with `-`. A matching child keeps its
 parents in view. A row being renamed stays visible until the edit ends.
 
-![Searching for “animated model” leaves the capybara in view](../../shots/outliner-filter.png)
+![Filtering the Outliner leaves the capybara in view](../../shots/outliner-filter.png)
 
 | Control | Where | Does |
 |---|---|---|

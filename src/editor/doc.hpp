@@ -49,6 +49,7 @@ constexpr std::array<PlacementField, 3> PLACEMENT_FIELDS = {{
 // .glb, which the editor cannot write.
 struct PathSource {
     std::filesystem::path keys;
+    std::string director = {};
 };
 
 // One scene object. `baked` marks a renderer with bake = true.

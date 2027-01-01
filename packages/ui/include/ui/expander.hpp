@@ -5,12 +5,16 @@
 #include <functional>
 #include <string>
 
+#include "imgui.h"
+
 namespace loupe::ui {
 
 struct RowText {
     std::string label;  // its ImGui label, cut where it does not fit
-    std::string detail; // greyed, at the right
+    std::string detail; // at the right
     std::string tip;
+    ImU32 detail_colour = 0; // zero uses the disabled text colour
+    std::string detail_tip = {};
 };
 
 // Greyed text over the last item, at its right.
@@ -23,7 +27,8 @@ struct ExpanderAsk {
     bool clicked = false, worked_on = false;
 };
 
-// The panel, `content` drawn in it while `open`; `content` is true when it was worked on. The caller opens and closes.
+// The panel, `content` drawn in it while `open`; `content` is true when it was worked on.
+// Without content it is a heading without a triangle.
 ExpanderAsk draw_expander(const RowText& header, bool open, bool picked, const std::function<bool()>& content);
 
 } // namespace loupe::ui

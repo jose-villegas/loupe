@@ -89,12 +89,12 @@ rows(float scale) {
     ImGui::Begin("rows", nullptr, ImGuiWindowFlags_NoDecoration);
     ImGui::LogToBuffer();
     loupe::window::draw_outliner(editor, menu);
-    ok &= check(logged().find("Baked lighting: locked") != std::string::npos && editor.selected == object.path,
+    ok &= check(logged().find("Locked: its lighting is baked.") != std::string::npos && editor.selected == object.path,
                 "hover explains the stamp and clicking it selects the object");
     ImGui::LogToBuffer();
     loupe::window::draw_inspector(editor, folded);
-    ok &= check(logged().find(labeled(icon::STAMP, "Baked lighting: locked").data()) != std::string::npos,
-                "the Inspector identifies baked lighting with the same stamp");
+    ok &= check(logged().find("Locked: its lighting is baked.") != std::string::npos,
+                "the Inspector gives the reason in the Placement panel");
     ImGui::End();
     ImGui::EndFrame();
     ImGui::NewFrame();
@@ -124,7 +124,7 @@ rows(float scale) {
     work.docs.timelines["route"].tracks = {track};
     ImGui::LogToBuffer();
     loupe::window::draw_inspector(editor, folded);
-    ok &= check(logged().find("route's timeline drives position") != std::string::npos,
+    ok &= check(logged().find("Moved by the timeline route.") != std::string::npos,
                 "the Inspector says which timeline drives a field");
     ImGui::End();
     ImGui::EndFrame();
@@ -163,12 +163,12 @@ search() {
                     && child.find(labeled(icon::BOX, "rock").data()) != std::string::npos
                     && child.find("calf") == std::string::npos,
                 "a matching child keeps its parent");
-    for (const char* query : {"animated model", "skinned_renderer", "animator", "mesh,calf,-rock"}) {
+    for (const char* query : {"Rig", "skinned_renderer", "animator", "mesh,calf,-rock"}) {
         const auto text = find(query);
         ok &= check(text.find(labeled(icon::PAW_PRINT, "calf").data()) != std::string::npos
                         && text.find(icon::ACTIVITY) != std::string::npos && text.find("rock") == std::string::npos
                         && text.find("landscape") == std::string::npos,
-                    std::string("only the animated model for ") + query);
+                    std::string("only the rig for ") + query);
     }
     menu.renaming = "rock";
     loupe::ui::edit_name(menu.field, menu.renaming);

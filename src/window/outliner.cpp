@@ -21,31 +21,33 @@ using icon::primary;
 constexpr float SECONDARY_SCALE = 0.9F;
 
 bool
-matches(const ImGuiTextFilter& filter, const std::string& name, std::span<const std::string> components, bool baked) {
+matches(const ImGuiTextFilter& filter, const std::string& name, std::span<const std::string> components, bool baked,
+        bool path = false) {
     std::string text = name;
     if (!primary(components).primary) {
-        text += std::format(" {}", icon::GROUP.name);
+        text += std::format(" {} {}", icon::GROUP.name, icon::GROUP.tip);
     }
     for (const auto& key : components) {
-        text += std::format(" {} {}", key, icon::component(key).name);
+        const auto part = icon::component(key, path);
+        text += std::format(" {} {} {}", key, part.name, part.tip);
     }
     if (baked) {
-        text += std::format(" {}", icon::BAKED.name);
+        text += std::format(" {} {}", icon::BAKED.name, icon::BAKED.tip);
     }
     return filter.PassFilter(text.c_str());
 }
 
 void
-tooltip(ImVec2 at, float width, const char* text) {
+tooltip(ImVec2 at, float width, const char* text, const char* tip = "") {
     if (ImGui::IsItemHovered() && ImGui::IsMouseHoveringRect(at, {at.x + width, at.y + ImGui::GetTextLineHeight()})) {
-        ImGui::SetTooltip("%s", text);
+        ImGui::SetTooltip("%s%s%s", text, *tip == '\0' ? "" : "\n", tip);
     }
 }
 
 // Draw the extra icons over the tree item so its whole width still takes the click.
 bool
 row(const std::string& name, std::span<const std::string> components, bool baked, bool selected, bool edited,
-    ImGuiTreeNodeFlags flags) {
+    ImGuiTreeNodeFlags flags, bool path = false) {
     const Component front = primary(components);
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const float gap = ImGui::GetStyle().FramePadding.x;
@@ -71,7 +73,7 @@ row(const std::string& name, std::span<const std::string> components, bool baked
     if (edited || !ImGui::IsItemVisible()) {
         return open;
     }
-    tooltip({start, at.y}, width, front.name);
+    tooltip({start, at.y}, width, front.name, front.tip);
     if (shown != name) {
         tooltip({extras - room, at.y}, room, name.c_str());
     }
@@ -85,14 +87,14 @@ row(const std::string& name, std::span<const std::string> components, bool baked
     const auto draw = [&](Component part) {
         if (x >= start + width) {
             ImGui::RenderText({x, y}, part.glyph);
-            tooltip({x, y}, step - gap, part.name);
+            tooltip({x, y}, step - gap, part.name, part.tip);
         }
         x += step;
     };
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     for (const auto& key : components) {
         if (key != front.key) {
-            draw(icon::component(key));
+            draw(icon::component(key, path));
         }
     }
     if (baked) {
@@ -111,13 +113,20 @@ struct Rows {
     OutlinerMenu& menu;
     std::string& selected;
     std::string* frame;
+    const editor::Docs* docs;
     std::vector<bool> kept;
+
+    bool
+    plays_path(const editor::Object& object) const {
+        return docs != nullptr && std::ranges::find(object.components, "director") != object.components.end()
+               && icon::plays_path(*docs, object.path);
+    }
 
     bool
     keep(size_t index) {
         const auto& object = objects[index];
         bool found = (!menu.renaming.empty() && menu.renaming == object.path)
-                     || matches(menu.filter, object.path, object.components, object.baked);
+                     || matches(menu.filter, object.path, object.components, object.baked, plays_path(object));
         for (const size_t child : tree.children[index]) {
             found |= keep(child);
         }
@@ -139,8 +148,8 @@ struct Rows {
     bool
     named(const editor::Object& object, ImGuiTreeNodeFlags flags) const {
         const bool edited = menu.renaming == object.path;
-        const bool open =
-            row(object.path, object.components, object.baked, !edited && selected == object.path, edited, flags);
+        const bool open = row(object.path, object.components, object.baked, !edited && selected == object.path, edited,
+                              flags, plays_path(object));
         if (edited) {
             ImGui::SameLine(0.0F, 0.0F);
             draw_object_name(menu);
@@ -165,8 +174,8 @@ struct Rows {
         }
         if (tree.ambiguous[index]) {
             ImGui::PushID(static_cast<int>(index));
-            row(object.path, object.components, object.baked, false, false,
-                flags | ImGuiTreeNodeFlags_NoTreePushOnOpen);
+            row(object.path, object.components, object.baked, false, false, flags | ImGuiTreeNodeFlags_NoTreePushOnOpen,
+                plays_path(object));
             ImGui::PopID();
             return;
         }
@@ -209,8 +218,9 @@ object_tree(std::span<const editor::Object> objects) {
 
 void
 draw_objects(const ObjectTree& tree, std::span<const editor::Object> objects, OutlinerMenu& menu, std::string& selected,
-             std::string* frame) {
-    Rows rows{.tree = tree, .objects = objects, .menu = menu, .selected = selected, .frame = frame, .kept = {}};
+             std::string* frame, const editor::Docs* docs) {
+    Rows rows{
+        .tree = tree, .objects = objects, .menu = menu, .selected = selected, .frame = frame, .docs = docs, .kept = {}};
     if (menu.filter.IsActive()) {
         rows.kept.resize(objects.size());
     }
@@ -234,17 +244,6 @@ mesh_row(const std::string& name, bool selected) {
 bool
 mesh_matches(const ImGuiTextFilter& filter, const std::string& name) {
     return matches(filter, name, MESH, false);
-}
-
-void
-component_names(std::span<const std::string> components) {
-    const auto show = [](Component part) { ui::hint(std::format("{} {}", part.glyph, part.name).c_str()); };
-    if (components.empty()) {
-        show(icon::GROUP);
-    }
-    for (const auto& key : components) {
-        show(icon::component(key));
-    }
 }
 
 } // namespace loupe::window
