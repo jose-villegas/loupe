@@ -20,6 +20,9 @@ Recordings and live boards open it automatically.
 
 ## Seeking
 
+On a paused recording or a frozen board, "Generated from the last drawn
+frame" marks a frame warped from the one before, which draws no meshes.
+
 A live board shows its newest frame. **File > Close Project** ends the
 link and goes back to the [Start panel](Start-Panel.md).
 

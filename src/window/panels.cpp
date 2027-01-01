@@ -42,6 +42,16 @@ counts_line(const Frames::StreamState& stream) {
     return std::format("{} frames, {} dropped", stream.frames, stream.dropped);
 }
 
+// Beside the counts, so stepping onto a generated frame moves no control.
+void
+generated_note() {
+    static constexpr auto NOTE = labeled(icon::GENERATED, "Generated from the last drawn frame");
+    flow(text_width(NOTE.data()));
+    ImGui::TextDisabled("%s", NOTE.data());
+    // Text has no ID; a recipe needs one.
+    ImGui::ItemAdd({ImGui::GetItemRectMin(), ImGui::GetItemRectMax()}, ImGui::GetID("generated"));
+}
+
 // The menu bar's About item while an update waits; ###About keeps its ID the plain item's.
 constexpr auto ABOUT_READY_ITEM = joined(ABOUT.name, " (update ready)###", ABOUT.name);
 // How wide About's lines may run, in lines' heights, before a failure's reason wraps.
@@ -444,7 +454,7 @@ draw_attach(Attach& attach) {
 
 void
 draw_board_controls(const Frames::StreamState& stream, const BoardLink::Status& status, StreamSaver::State saving,
-                    BoardControls& controls) {
+                    BoardControls& controls, bool generated) {
     ImGui::PushID("board");
     ImGui::BeginDisabled(status.stopped || !status.running);
     static constexpr auto RECORD = titled(icon::RECORD, "Record");
@@ -468,6 +478,9 @@ draw_board_controls(const Frames::StreamState& stream, const BoardLink::Status& 
     const std::string counts = counts_line(stream);
     flow(text_width(counts.c_str()));
     ImGui::TextWrapped("%s", counts.c_str());
+    if (generated) {
+        generated_note();
+    }
     if (stream.refused) {
         ImGui::TextWrapped("Refused: %s", stream.why.c_str());
     }
@@ -534,11 +547,16 @@ draw_debugger(const Debugger& shown, BoardControls& controls, Timeline& timeline
     }
     if (shown.stream && shown.link) {
         // Live: the newest frame shows, so there is no timeline to step.
-        draw_board_controls(*shown.stream, *shown.link, shown.saving, controls);
+        // A running board alternates drawn and generated frames: the note would blink.
+        draw_board_controls(*shown.stream, *shown.link, shown.saving, controls,
+                            controls.paused && shown.frames.generated());
         return;
     }
     if (shown.stream) {
         ImGui::TextWrapped("%s", counts_line(*shown.stream).c_str());
+        if (!timeline.playing && shown.frames.generated()) {
+            generated_note();
+        }
     }
     ImGui::BeginDisabled(shown.observing);
     draw_timeline(shown.frames, timeline);

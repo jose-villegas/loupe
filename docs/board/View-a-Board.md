@@ -7,6 +7,10 @@ picture ([Frame-Record-Format](../../third_party/autana/docs/tools/Frame-Record-
 Loupe draws those frames again with autana's own renderer, so a board's frame
 takes the debug views and the observer as a scene's does.
 
+A board with frame generation on also streams generated frames, warped from
+the last drawn one; the [Frame debugger](../reference/windows/Frame-Debugger.md)
+marks them.
+
 ```mermaid
 flowchart LR
   board["board<br/>FRAMEREC stream"] -- USB --> rec["autana -b BOARD record"]
