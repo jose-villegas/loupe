@@ -156,6 +156,44 @@ two_at_once(const fs::path& out) {
     check(files_in(file.parent_path()) == 1, "neither leaves a file of its own");
 }
 
+// A file whose tag has no letter keeps its place among the others, and the file keeps the last opened of each level.
+void
+places(const fs::path& out) {
+    const fs::path file = out / "places" / "state.json";
+    const auto all_digits = [](const fs::path& named) {
+        return loupe::folder_tag(named).find_first_of("abcdef") == std::string::npos;
+    };
+    int n = 0;
+    while (!all_digits(out / std::to_string(n))) {
+        n++;
+    }
+    const std::string digits = Store::place("scenes", out / std::to_string(n));
+    remember(file, digits, 5);
+    remember(file, Store::place("scenes", out / "other"), 6);
+    const Store next(file);
+    check(next.read<int>(digits) == 5 && next.read<int>(Store::place("scenes", out / "other")) == 6,
+          digits + " is a name, not a number");
+
+    const fs::path many = out / "many" / "state.json";
+    const int count = static_cast<int>(Store::KEPT_EACH) + 5;
+    const auto scene = [&out](int i) { return Store::place("scenes", out / "scene" / std::to_string(i)); };
+    const std::string project = Store::place("projects", out / "project");
+    {
+        Store store(many);
+        store.keep(PLACE, 1);
+        store.keep(project, {{"opened", 0}});
+        for (int i = 0; i < count; i++) {
+            store.keep(scene(i), {{"opened", count - i}});
+        }
+    }
+    const Store kept(many);
+    check(kept.read<nlohmann::json>("/scenes").value_or(nlohmann::json()).size() == Store::KEPT_EACH,
+          "the file keeps no more scenes than that");
+    check(kept.read<nlohmann::json>(scene(0)) && !kept.read<nlohmann::json>(scene(count - 1)),
+          "the one opened longest ago goes");
+    check(kept.read<int>(PLACE) == 1 && kept.read<nlohmann::json>(project), "what is no scene stays");
+}
+
 int
 write_often(const fs::path& file, const std::string& place) {
     for (int i = 1; i <= WRITES; i++) {
@@ -217,6 +255,7 @@ main(int argc, char** argv) {
     not_usable(*out);
     two_at_once(*out);
     off_the_thread(*out);
+    places(*out);
     scripted();
     return check.passed ? 0 : 1;
 }

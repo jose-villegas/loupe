@@ -5,6 +5,7 @@
 #include "window/compare_view.hpp"
 #include "window/dock_panels.hpp"
 #include "window/editor.hpp"
+#include "window/left.hpp"
 #include "window/shot.hpp"
 #include "window/view_flight.hpp"
 
@@ -17,6 +18,7 @@ struct SceneView {
     std::string why;
     std::string frame_object;
     ViewFlight flight;
+    std::optional<Flown> left; // where the view was when last shown, for it to start from
     Shot shot;
     int picture_frame = -1;
     std::vector<draw::MeshPart> placed;

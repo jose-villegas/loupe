@@ -347,6 +347,9 @@ add_test(NAME dock_panels COMMAND dock_panels_test)
 add_executable(store_test store_test.cpp)
 target_link_libraries(store_test PRIVATE loupe_core loupe_window)
 add_test(NAME store COMMAND store_test "${CMAKE_CURRENT_BINARY_DIR}/store")
+add_executable(left_test left_test.cpp)
+target_link_libraries(left_test PRIVATE loupe_core loupe_window)
+add_test(NAME left COMMAND left_test "${CMAKE_CURRENT_BINARY_DIR}/left")
 add_executable(window_place_test window_place_test.cpp)
 target_link_libraries(window_place_test PRIVATE loupe_core loupe_window)
 add_test(NAME window_place COMMAND window_place_test)
@@ -554,6 +557,15 @@ if(LOUPE_STORYBOARD)
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/source/run.cmake")
     on_packs(source_open)
     set_tests_properties(source_open PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
+# What a project and a scene remember from one run to the next (stories/remember/run.cmake).
+if(LOUPE_STORYBOARD)
+    add_test(NAME remember
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>" "-DPACKS=${packs}"
+                     "-DTOOLS=${AUTANA_DIR}/launcher/tools" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/remember"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/remember/run.cmake")
+    on_packs(remember)
+    set_tests_properties(remember PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
 # autana's timeline fixture scrubbed, a key edited and saved, and a key set
 # where the prop was moved, through the Timeline and Curves, a clip track's

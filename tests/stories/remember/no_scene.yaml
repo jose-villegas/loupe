@@ -1,0 +1,4 @@
+# ${WHY}: the project opens with no scene, as the first time.
+- loupe.open: ${PROJECT}
+- loupe.wait: 5
+  check: [{loupe.scene_opens: ~, eq: 0}, {loupe.opening: ~, eq: false}, {loupe.refusal: ~, eq: ""}]

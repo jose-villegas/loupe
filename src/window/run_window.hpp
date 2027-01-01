@@ -67,11 +67,17 @@ class Script {
     virtual void stop() = 0;
 };
 
-// Runs the window, hidden, its panels at `content_scale`, as `script` asks
-// until it is done, even after a close request; its settings and recordings in
-// `config`, and View recording inside the hold `lock_token` names when it is
-// not empty. False when no window opened or a run failed.
-bool run_scripted(float content_scale, Script& script, const std::filesystem::path& config,
-                  const std::string& lock_token);
+// What a scripted window runs with: its panels' scale, the folder of its
+// settings and recordings, the file it remembers in, as a person's window does
+// (window/store.hpp), none when empty, and the hold View records inside.
+struct ScriptedRun {
+    float content_scale = 1.0F;
+    std::filesystem::path config, state;
+    std::string lock_token;
+};
+
+// Runs the window, hidden, as `script` asks until it is done, even after a
+// close request. False when no window opened or a run failed.
+bool run_scripted(Script& script, const ScriptedRun& run);
 
 } // namespace loupe

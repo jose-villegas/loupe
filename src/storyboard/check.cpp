@@ -338,6 +338,8 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
         {"compare_samples", observed.compare_samples},
         {"scene_eye_z", observed.scene_eye_z},
         {"scene_selected", observed.scene_selected},
+        {"camera", observed.camera},
+        {"textures", observed.textures},
         {"tool", observed.tool},
         {"local_axes", observed.local_axes},
         {"marks", observed.marks},

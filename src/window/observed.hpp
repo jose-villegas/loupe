@@ -89,6 +89,8 @@ struct Observed {
     int scene_samples = 0, compare_samples = 0;
     double scene_eye_z = 0;
     std::string scene_selected;
+    std::string camera; // the one looked through, or flown from
+    bool textures = false;
     std::string tool, shot_status;
     bool marks = false, origin = false;
     bool local_axes = false, toolbox_over_picture = false;

@@ -68,11 +68,9 @@ struct EditAsk {
 };
 
 // Whether the marks over the picture show (scene_marks.hpp), the lines through
-// the origin among them, and whether that is still to be kept for the scene;
-// and the scene's size, read once so none changes size while the scene plays.
+// the origin among them, and the scene's size, read once so none changes size while the scene plays.
 struct SceneMarks {
     bool shown = true, origin = false;
-    bool changed = false;
     float scene_size = 0;
 };
 
