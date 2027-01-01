@@ -176,9 +176,9 @@ key_fields(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& ke
     }
     ended = ImGui::IsItemDeactivatedAfterEdit();
     ImGui::EndDisabled();
-    changed |= field_row(KEY_FIELD_LABELS[1], column, key.eye, POINT_SPEED, "%.4g");
+    changed |= field_row(KEY_FIELD_LABELS[1], 0, key.eye, POINT_SPEED, "%.4g");
     ended |= ImGui::IsItemDeactivatedAfterEdit();
-    changed |= field_row(KEY_FIELD_LABELS[2], column, key.look_at, POINT_SPEED, "%.4g");
+    changed |= field_row(KEY_FIELD_LABELS[2], 0, key.look_at, POINT_SPEED, "%.4g");
     ended |= ImGui::IsItemDeactivatedAfterEdit();
     if (changed) {
         editor.path.drag.set(editor.work, pick.camera, editor::with_key(keys, pick.index, key));

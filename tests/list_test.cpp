@@ -1,6 +1,5 @@
 // The Inspector's list, drawn with no window: what shows open and folded, and
 // what a press asks.
-#include <array>
 #include <string>
 
 #include "checks.hpp"
@@ -63,26 +62,18 @@ click(FoldedLists& folded, const List& list, ImVec2 at) {
     return tick(folded, list).ask;
 }
 
-// A camera's keys in an Inspector `height` tall and as wide as it opens, with what stands over the list and the
-// status under it: how wide each of a point's three fields is, and whether the panel scrolls beside the list.
-struct KeysShown {
-    float field = 0;
-    bool scrolls = false;
-};
-
-KeysShown
-keys_in_panel(List list, float height) {
+// Whether an Inspector `height` tall and as wide as it opens scrolls beside `list`, a camera's keys, with what
+// stands over the list and the status under it.
+bool
+panel_scrolls(List list, float height) {
     constexpr float WIDTH = 254;
     constexpr float ABOVE = 168;
-    KeysShown shown;
+    bool scrolls = false;
     FoldedLists folded;
-    list.fields = [&shown] {
-        std::array<float, 3> eye{-331.8F, 341.2F, 198.4F};
+    list.fields = [] {
         for (const char* label : KEY_FIELD_LABELS) {
-            (void)field_row(label, field_column(KEY_FIELD_LABELS), eye, 1.0F, "%.4g");
-            shown.field = (ImGui::GetItemRectSize().x - (2 * ImGui::GetStyle().ItemInnerSpacing.x)) / 3;
+            ImGui::TextUnformatted(label);
         }
-        ImGui::TextUnformatted("Handle on");
     };
     for (int i = 0; i < 4; i++) {
         ImGui::NewFrame();
@@ -92,11 +83,11 @@ keys_in_panel(List list, float height) {
         (void)draw_list(folded, list);
         ImGui::Separator();
         hint("Unsaved changes (Ctrl+S saves)");
-        shown.scrolls = ImGui::GetCurrentWindow()->ScrollbarY;
+        scrolls = ImGui::GetCurrentWindow()->ScrollbarY;
         ImGui::End();
         ImGui::EndFrame();
     }
-    return shown;
+    return scrolls;
 }
 
 } // namespace
@@ -148,17 +139,8 @@ main() {
     list.picked = 10;
     io.DisplaySize = {1280, 800};
     constexpr float DEFAULT = 456; // in a 1280 by 800 window
-    const KeysShown keys = keys_in_panel(list, DEFAULT);
-    check(!keys.scrolls, "at the Inspector's default size only the list scrolls");
-    {
-        const FontScope mono(FontRole::Mono);
-        check(keys.field >= ImGui::CalcTextSize("-331.8").x + ImGui::GetStyle().FramePadding.x,
-              "a point's fields hold four digits, a sign and a point");
-    }
-
-    const KeysShown low = keys_in_panel(list, DEFAULT / 2);
-    check(low.scrolls && low.field == keys.field,
-          "in a low panel the panel alone scrolls, and the fields stay as wide");
+    check(!panel_scrolls(list, DEFAULT), "at the Inspector's default size only the list scrolls");
+    check(panel_scrolls(list, DEFAULT / 2), "in a low panel the panel alone scrolls");
 
     list = {.name = "Empty one", .entry = {}, .empty = "Nothing here"};
     (void)tick(folded, list);

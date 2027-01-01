@@ -233,6 +233,7 @@ void draw_waiting(const WaitLine& line);
 // The column's width for these rows: the widest of `labels`, and a gap.
 float field_column(std::span<const char* const> labels);
 // One row: `label` in the Text face, then `values` in Mono, dragged or typed,
+// under the label and over the panel's full width where `column` is 0,
 // each left-aligned in a frame tighter than a button's, the frames
 // sharing the rest of the panel's width. Laid out and named as
 // DragFloatN(label) lays out and names its values. True when a value changed.
