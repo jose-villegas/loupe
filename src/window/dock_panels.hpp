@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "imgui.h"
+#include "window/arrangement.hpp"
 #include "window/icons.hpp"
 
 namespace loupe::window {
@@ -49,6 +50,7 @@ struct PanelRow {
     ImGuiKeyChord keys = 0;      // shows or hides it
     bool closes = true;          // has an x
     bool starts = false;         // open in the default layout
+    bool with_scene = false;     // opens and closes with the scene
 };
 
 // In the Window menu's order, and Panel's.
@@ -64,7 +66,8 @@ constexpr std::array PANELS = {
              .window = named(SCENE),
              .heading = "Scene",
              .home = Home::Middle,
-             .needs = "Open a .scene.toml with a mesh"},
+             .needs = "Open a .scene.toml with a mesh",
+             .with_scene = true},
     PanelRow{.panel = Panel::Outliner,
              .window = named(OUTLINER),
              .heading = "Scene",
@@ -87,17 +90,20 @@ constexpr std::array PANELS = {
              .window = named(TIMELINE),
              .heading = "Animation",
              .home = Home::Bottom,
-             .needs = "Open a scene with a mesh, or a pack"},
+             .needs = "Open a scene with a mesh, or a pack",
+             .with_scene = true},
     PanelRow{.panel = Panel::Curves,
              .window = named(CURVES),
              .heading = "Animation",
              .home = Home::Bottom,
-             .needs = "Open a scene with a timeline of tracks"},
+             .needs = "Open a scene with a timeline of tracks",
+             .with_scene = true},
     PanelRow{.panel = Panel::Debugger,
              .window = named(DEBUGGER),
              .heading = "Debugging",
              .home = Home::Bottom,
-             .needs = "Open a scene, a pack or a recording, or view a board"},
+             .needs = "Open a scene, a pack or a recording, or view a board",
+             .with_scene = true},
     PanelRow{.panel = Panel::Console,
              .window = named(CONSOLE),
              .heading = "Debugging",
@@ -129,8 +135,12 @@ class DockPanels {
 
     // As the default layout has them, laid out by the next lay_out().
     void reset();
-    // The same for the panels of a project, which closes: the others stay open.
-    void leave_project();
+    // How they stand, as restore() takes it. One that is open with a scene counts as closed.
+    Arrangement arrangement() const;
+    // As `kept` has them, those in the dock once the next lay_out() brings it.
+    void restore(Arrangement kept);
+    // No project is on screen: the dock goes, and the next lay_out() brings it back as it was.
+    void put_away();
     // Starts a tick: what the last one drew is what is shown.
     void tick();
 
@@ -179,13 +189,14 @@ class DockPanels {
     // Begins an open panel's window, with its x; ImGui::End() ends it.
     bool begin(Panel panel, ImGuiWindowFlags flags = 0);
 
-    // Before each DockSpace(`dock`): docks at home what opens there, in the
-    // default layout, `size` large, the first time.
+    // Before each DockSpace(`dock`): docks at home what opens there. The first
+    // time, and after put_away(), it brings the kept arrangement, or without
+    // one the default layout, `size` large.
     void lay_out(ImGuiID dock, ImVec2 size);
 
     bool
     laid_out() const {
-        return dock_ != 0;
+        return nodes_.dock != 0;
     }
 
   private:
@@ -207,6 +218,10 @@ class DockPanels {
 
     void start(const PanelRow& row);
     void close(Panel panel);
+    // The default layout's nodes, in the dock emptied.
+    void cut_homes(ImVec2 size);
+    // `dock` as kept_ has it; false when it has it not.
+    bool bring_back(ImGuiID dock);
     // Zeroes the nodes that went once their panels were dragged out: ImGui gives their IDs to others.
     void forget_gone();
     // The dock node of `home`, cut again from what is left there when its panels were moved away.
@@ -214,12 +229,9 @@ class DockPanels {
 
     std::array<State, PANELS.size()> states_;
     std::optional<Panel> front_;
+    Arrangement kept_; // the dock's while it is away
 
-    // The default layout's nodes, 0 for one that is gone: the left column over
-    // its two homes, `rest_` beside it, and `upper_` over the bottom.
-    ImGuiID dock_ = 0;
-    ImGuiID column_ = 0, left_ = 0, left_below_ = 0;
-    ImGuiID rest_ = 0, upper_ = 0, bottom_ = 0, right_ = 0, below_viewport_ = 0;
+    DockNodes nodes_; // of the default layout; no dock while it is away
 };
 
 } // namespace loupe::window
