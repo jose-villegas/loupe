@@ -17,6 +17,9 @@
   loupe.input: {ref: "//Inspector/position/$$0", value: "1"}
 - loupe.input: {ref: "//Inspector/position/$$1", value: "5"}
 - loupe.input: {ref: "//Inspector/position/$$2", value: "-1"}
+- name: The picture keeps to the timeline until it is keyed
+  loupe.wait: 2
+  check: [{loupe.track_error: ~, le: "${TOLERANCE}"}, {loupe.unsaved: ~, eq: false}]
 - name: Keyed here
   loupe.click: //Timeline/Key here
   check:

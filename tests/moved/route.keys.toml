@@ -1,0 +1,8 @@
+# Where the ridden prop goes, done before the frame the tests show: its turn and scale are its own.
+animation = "route"
+
+[[tracks]]
+track = "rider"
+field = "position"
+interp = "linear"
+keys = [{ t = 0, v = [-2.0, -1.4, 2.0] }, { t = 0.06, v = [-1.2, -1.4, 3.0] }]

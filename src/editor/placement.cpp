@@ -1,5 +1,6 @@
 #include "editor/placement.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -27,6 +28,22 @@ values(vec3f_t v) {
 }
 
 } // namespace
+
+Placement
+placement_at(const Track& track, float t_s, Placement placement) {
+    // A keys file is in the scene file's frame.
+    const Value at = with_offset(track, Curve(track).at(t_s));
+    const std::string field = track.member();
+    if (field == "rotation") {
+        const vec3f_t angles = quatf_to_euler(quatf_normalize({.x = at[0], .y = at[1], .z = at[2], .w = at[3]}));
+        std::array<float, 3> degrees = values(vec3f_scale(angles, MATH_DEGREES_PER_RADIAN));
+        std::ranges::transform(degrees, degrees.begin(), [](float angle) { return rounded(angle, DEGREE_STEP); });
+        placement.rotation_deg = nearest_angles(degrees, placement.rotation_deg);
+    } else {
+        (field == "scale" ? placement.scale : placement.position) = std::array<float, 3>{at[0], at[1], at[2]};
+    }
+    return placement;
+}
 
 float
 rounded(float value, float step) { // NOLINT(bugprone-easily-swappable-parameters): a value, then the step it lands on

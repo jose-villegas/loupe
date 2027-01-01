@@ -100,8 +100,8 @@ struct TimelineEdit {
 // showing the first of the scene's.
 void open_timelines(Editor& editor, std::map<std::string, editor::Timeline> timelines);
 // Keys the selected track at the time field, or at its key within half a frame
-// of it: the selected object's placement (as the Inspector shows it) with the
-// track's offset taken off. False with `why` set when no track is selected, its
+// of it: the value typed in the Inspector for it, with the track's offset taken
+// off, or the curve's own there. False with `why` set when no track is selected, its
 // object is not the selected one, or its field is not a placement's.
 bool key_here(Editor& editor, std::string* why);
 // Gives the engine each director's tracks that changed since they were

@@ -315,6 +315,23 @@ Frames::State::retrack() const {
     return all;
 }
 
+// Sets `entity` where it was placed, but for what its director writes.
+static void
+put_placed(entity_t entity, const Frames::Placed& placed) {
+    const transformf_t now = engine().transform_local(entity);
+    transformf_t local = placed.local;
+    if (placed.driven.position) {
+        local.position = now.position;
+    }
+    if (placed.driven.rotation) {
+        local.rotation = now.rotation;
+    }
+    if (placed.driven.scale) {
+        local.scale = now.scale;
+    }
+    engine().transform_set_local(entity, local);
+}
+
 void
 Frames::State::hold() const {
     const auto stand = [](const std::map<std::string, uint32_t>& directors) {
@@ -327,10 +344,10 @@ Frames::State::hold() const {
         }
     };
     stand(stopped);
-    for (const auto& [name, local] : edits().placed) {
+    for (const auto& [name, placed] : edits().placed) {
         const entity_t entity = entity_named(name);
         if (!handle_is_none(entity) && !edits().flown.contains(name)) { // a flight says where its camera is
-            engine().transform_set_local(entity, local);
+            put_placed(entity, placed);
         }
     }
     stand(edits().held);
@@ -876,13 +893,14 @@ Frames::scene_box() const {
 }
 
 bool
-Frames::place(const std::string& object, const transformf_t& local) {
+Frames::place(const std::string& object, const transformf_t& local, const Driven& driven) {
     const entity_t entity = entity_named(object);
     if (handle_is_none(entity)) {
         return false;
     }
-    state_->edit().placed[object] = local;
-    engine().transform_set_local(entity, local);
+    const Placed placed{.local = local, .driven = driven};
+    state_->edit().placed[object] = placed;
+    put_placed(entity, placed);
     // The redraw sets every placement again before its frame.
     return redraw_held();
 }

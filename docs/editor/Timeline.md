@@ -47,9 +47,9 @@ key drags in time and value; the picked key's two handles set its in and out
 tangents, freeing the track's auto tangents where they were. Its fields edit
 the same numbers. A double-click adds a key on the curve.
 
-Key here keys the picked track at the shown time from where the Inspector
-places its object, less the track's offset; K does it too. The object must be
-the selected one.
+Key here keys the picked track at the shown time with the value typed for it in
+the Inspector, less the track's offset; with nothing typed it keys the curve
+where it stands. K does it too. The object must be the selected one.
 
 Once an edit ends, autana builds its tracks in the background; a bar shows in
 both panels after half a second. The director then plays them as a pack would

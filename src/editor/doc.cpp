@@ -5,6 +5,13 @@
 
 namespace loupe::editor {
 
+namespace {
+
+// What a keys file may put before a transform's field (ANIM_COMPONENT_TRANSFORM).
+constexpr char TRANSFORM_TAG[] = "TRNS.";
+
+} // namespace
+
 Object*
 SceneDoc::find(const std::string& path) {
     const auto it = std::ranges::find(objects, path, &Object::path);
@@ -20,6 +27,19 @@ SceneDoc::find(const std::string& path) const {
 bool
 SceneDoc::unsaved() const {
     return std::ranges::any_of(objects, [](const Object& object) { return object.local != object.saved; });
+}
+
+Driver
+driver_of(const Docs& docs, const std::string& object, const std::string& field) {
+    for (const auto& [director, timeline] : docs.timelines) {
+        for (const Track& track : timeline.tracks) {
+            if ((track.field == field || track.field == TRANSFORM_TAG + field) && !track.keys.empty()
+                && timeline.object_of(track) == object) {
+                return {.director = director, .track = &track};
+            }
+        }
+    }
+    return {};
 }
 
 bool

@@ -114,6 +114,16 @@ rows(float scale) {
     ok &= check(details.find(ICON_LC_VIDEO " Camera") != std::string::npos
                     && details.find(ICON_LC_COMPONENT " future") != std::string::npos,
                 "the Inspector pairs icons with plain names, including an unknown one");
+    loupe::editor::Track track;
+    track.track = "rider";
+    track.field = "position";
+    track.keys.resize(1);
+    work.docs.timelines["route"].bind = {{"rider", "eye"}};
+    work.docs.timelines["route"].tracks = {track};
+    ImGui::LogToBuffer();
+    loupe::window::draw_inspector(editor);
+    ok &= check(logged().find("route's timeline drives position") != std::string::npos,
+                "the Inspector says which timeline drives a field");
     ImGui::End();
     ImGui::EndFrame();
     ImGui::DestroyContext();
