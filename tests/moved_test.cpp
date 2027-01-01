@@ -90,6 +90,11 @@ cases() {
         placed("stretched", "scaled with its child", [](Placement& p) { p.scale = {0.9F, 0.5F, 0.7F}; }),
         placed("capybara", "moved", [](Placement& p) { p.position = {-0.4F, -1.0F, 1.5F}; }),
         placed("capybara", "turned", [](Placement& p) { p.rotation_deg = {12.0F, -60.0F, 8.0F}; }),
+        placed("camera", "moved and turned",
+               [](Placement& p) {
+                   p.position[0] += 1.0F;
+                   p.rotation_deg[1] += 15.0F;
+               }),
         placed("ridden", "turned where its timeline left it",
                [](Placement& p) { p.rotation_deg = {40.0F, 75.0F, 0.0F}; }),
         ridden("plays", 2, std::nullopt),

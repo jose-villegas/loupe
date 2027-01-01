@@ -128,27 +128,43 @@ pack_refuses(const Editor& editor, const editor::Object& edited) {
     return {};
 }
 
-// What the timelines drive of `object`.
+// Which fields of `object` are driven.
 Driven
 driven(const Editor& editor, const editor::Object& object) {
-    const auto by = [&](const char* field) { return driver_of(editor.work.docs, object.path, field).track != nullptr; };
+    const auto by = [&](const char* field) {
+        const editor::Driver driver = driver_of(editor.work.docs, object.path, field);
+        return driver.track != nullptr || driver.camera_path;
+    };
     return {.position = by("position"), .rotation = by("rotation"), .scale = by("scale")};
 }
 
-// `object`'s field `name` as its timeline has it; null for one no timeline drives.
+// `object`'s driven field `name` at the shown time, or null.
 DrivenField*
 driven_field(Editor& editor, const editor::Object& object, const char* name) {
     const auto found = editor.driven.fields.find(name);
     return editor.driven.object == object.path && found != editor.driven.fields.end() ? &found->second : nullptr;
 }
 
-// Where `object` stands in the picture: as edited, and as the timeline has it where one drives it.
+// A camera's local pose from the shown frame, in scene-file coordinates.
+editor::Placement
+path_placement(const Frames& frames, const editor::Object& object) {
+    const auto local = frames.local_pose(object.path);
+    editor::Placement at =
+        local ? editor::to_placement(transformf_compute_matrix(&*local)).value_or(object.local) : object.local;
+    std::ranges::transform(at.position, at.position.begin(),
+                           [](float value) { return editor::rounded(value, editor::UNIT_STEP); });
+    std::ranges::transform(at.rotation_deg, at.rotation_deg.begin(),
+                           [](float value) { return editor::rounded(value, editor::DEGREE_STEP); });
+    return at;
+}
+
+// Where `object` stands in the picture, with its driven fields at the shown time.
 editor::Placement
 standing(Editor& editor, const editor::Object& object) {
     editor::Placement out = shown_placement(editor, object);
     for (const editor::PlacementField& field : editor::PLACEMENT_FIELDS) {
         if (const DrivenField* by = driven_field(editor, object, field.name)) {
-            out.*field.values = by->timeline;
+            out.*field.values = by->value;
         }
     }
     return out;
@@ -235,7 +251,7 @@ take_field(Editor& editor, const editor::Object& object, const editor::Placement
 }
 
 // One inspector row per placement field, its values `column` along, dragged or typed. A change moves the drag;
-// letting go ends it. A driven field shows the timeline's value, and keeps what is typed for Key here.
+// letting go ends it. A timeline field keeps what is typed for Key here. A path field is read-only.
 void
 placement_rows(Editor& editor, const editor::Object& object, float column) {
     for (size_t i = 0; i < editor::PLACEMENT_FIELDS.size(); i++) {
@@ -244,8 +260,9 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
         const bool waits = by != nullptr && by->typed;
         editor::Placement placement = shown_placement(editor, object);
         if (by != nullptr) {
-            placement.*field.values = by->typed.value_or(by->timeline);
+            placement.*field.values = by->typed.value_or(by->value);
         }
+        ImGui::BeginDisabled(driver_of(editor.work.docs, object.path, field.name).camera_path);
         // The style's own colour: GetColorU32 would fade a greyed field twice.
         ImGui::PushStyleColor(ImGuiCol_Text, waits ? ImGui::ColorConvertU32ToFloat4(SELECTED_MARK)
                                                    : ImGui::GetStyleColorVec4(ImGuiCol_Text));
@@ -259,25 +276,26 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
             ImGui::TextWrapped("Key here keys this %s", field.name);
         }
         ImGui::PopStyleColor();
+        ImGui::EndDisabled();
     }
     if (editor.refused.object == object.path && !editor.refused.why.empty()) {
         hint(("Not taken: " + editor.refused.why).c_str());
     }
 }
 
-// Which fields of `object` a timeline drives, one line for each director.
+// Which fields each timeline or camera path drives.
 void
 driven_lines(const Editor& editor, const editor::Object& object) {
     std::map<std::string, std::string> fields;
     for (const editor::PlacementField& field : editor::PLACEMENT_FIELDS) {
-        if (const std::string director = driver_of(editor.work.docs, object.path, field.name).director;
-            !director.empty()) {
-            std::string& names = fields[director];
+        const editor::Driver by = driver_of(editor.work.docs, object.path, field.name);
+        if (by.camera_path || by.track != nullptr) {
+            std::string& names = fields[by.camera_path ? object.path + "'s camera path" : by.director + "'s timeline"];
             names += (names.empty() ? "" : ", ") + std::string(field.name);
         }
     }
-    for (const auto& [director, names] : fields) {
-        hint(std::format("{}'s timeline drives {}", director, names).c_str());
+    for (const auto& [source, names] : fields) {
+        hint(std::format("{} drives {}", source, names).c_str());
     }
 }
 
@@ -308,7 +326,7 @@ draw_bake_check(const Editor& editor, FoldedLists& folded) {
     }
 }
 
-// Whether a timeline drives what `handle` moves of `object`.
+// Whether the field `handle` moves is driven.
 bool
 handle_driven(const Editor& editor, const editor::Object& object, Handle handle) {
     const Driven by = driven(editor, object);
@@ -322,7 +340,7 @@ handle_driven(const Editor& editor, const editor::Object& object, Handle handle)
 }
 
 // The selected `object`'s handles under `parent`: a drag moves it, and letting go ends the drag in one edit.
-// Grey and still where a timeline drives the field. True while the mouse is over them.
+// Grey and still for a driven field. True while the mouse is over them.
 bool
 object_handles(Editor& editor, const editor::Object& object, const mat4f_t& parent, const GizmoMatrix& view,
                const GizmoMatrix& projection) {
@@ -366,15 +384,23 @@ void
 follow_driven(Editor& editor, const Frames& frames) {
     DrivenFields now{.object = editor.selected, .fields = {}};
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
+    if (object == nullptr) {
+        editor.driven = std::move(now);
+        return;
+    }
     for (const editor::PlacementField& field : editor::PLACEMENT_FIELDS) {
         const editor::Driver by = driver_of(editor.work.docs, editor.selected, field.name);
+        if (by.camera_path) {
+            now.fields[field.name].value = path_placement(frames, *object).*field.values;
+            continue;
+        }
         const std::optional<Frames::DirectorClock> clock = frames.director_clock(by.director);
-        if (object == nullptr || by.track == nullptr || !clock) {
+        if (by.track == nullptr || !clock) {
             continue;
         }
         const editor::Placement at = editor::placement_at(
             *by.track, static_cast<float>(clock->t_ms) / static_cast<float>(editor::MS_PER_S), object->local);
-        DrivenField& out = now.fields[field.name] = {.t_ms = clock->t_ms, .timeline = at.*field.values, .typed = {}};
+        DrivenField& out = now.fields[field.name] = {.t_ms = clock->t_ms, .value = at.*field.values, .typed = {}};
         if (const DrivenField* was = driven_field(editor, *object, field.name);
             was != nullptr && was->t_ms == out.t_ms) {
             out.typed = was->typed;

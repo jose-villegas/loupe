@@ -47,13 +47,10 @@ flowchart LR
 
 ## What may move
 
-What may move is what autana's
-`third_party/autana/launcher/tools/scene/scene_edit.py` will write: renderers
-that are not baked, such as a skinned one. A baked renderer's lighting was
-traced with it where it sits, so moving it would leave that lighting behind;
-the Inspector shows it locked. Lights and cameras keep their placement; the
-tool places only renderers. The Inspector gives the tool's reason for each,
-beneath its name.
+An unbaked object, such as a skinned renderer or a camera without a path,
+can be placed with its fields and handles. Baked renderers and lights are
+locked because moving them changes the lighting the bake traces. The
+Inspector gives the reason beneath the object's name.
 
 ![The baked meadow selected: the Inspector shows it locked](../shots/editor-baked.png)
 
@@ -64,6 +61,10 @@ the scene: it waits, in the accent colour, for [Key here](Timeline.md), and is
 dropped when the time moves or another object is selected. The other fields
 edit as usual.
 
+A [camera path](Camera-Paths.md) drives position and rotation. The Inspector
+shows the camera's pose at the shown time, and both fields and their handles
+are grey. To move or turn it, edit its **Path keys**.
+
 An edit that autana could not open again is not taken, and the Inspector says
 why: a scale of 0 or less, an uneven scale on a parent that draws, or one that
 would shear a turned child.
@@ -73,8 +74,8 @@ would shear a turned child.
 **Edit > Save** (Ctrl+S) writes the moved values into the `.scene.toml` with that tool,
 which keeps the file's comments and layout and changes only those values. Then
 `third_party/autana/launcher/tools/bake/bake.py list --missing` names the bakes
-the saved scene re-keys, in the Inspector; moving a skinned or
-unbaked object re-keys none. A save the tool refuses leaves the file as it was
+the saved scene re-keys, in the Inspector; moving an unbaked object such as a
+skinned renderer or a camera re-keys none. A save the tool refuses leaves the file as it was
 and the change unsaved, and the Inspector names the file and says why; files
 written before it stay written.
 
