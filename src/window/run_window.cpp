@@ -943,7 +943,7 @@ draw_seek(window::Timeline& timeline, const Frames& frames) {
 }
 
 void
-draw_frame_overlays(Shown& shown, const window::FrameRect& rect) {
+draw_frame_overlays(window::Editor& editor, const Shown& shown, const window::FrameRect& rect) {
     const auto camera = shown.frames->view_camera();
     if (!camera) {
         return;
@@ -951,7 +951,7 @@ draw_frame_overlays(Shown& shown, const window::FrameRect& rect) {
     const PictureDepth depth = shown.compare ? PictureDepth{} : shown.frames->depth();
     const std::string through = shown.frames->following() ? shown.frames->active_camera() : "";
     window::draw_handles(
-        *shown.editor, *shown.frames,
+        editor, *shown.frames,
         {.camera = *camera, .frame = rect, .through = through, .depth = depth.camera.width > 0 ? &depth : nullptr},
         !shown.compare);
 }
@@ -1002,7 +1002,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
     }
     shown.toolbox_over_picture = false;
     if (editing) {
-        draw_frame_overlays(shown, rect);
+        draw_frame_overlays(*shown.editor, shown, rect);
         ImGui::SetCursorScreenPos({at.x, rect.min.y});
         window::draw_toolbox(*shown.editor);
         shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;
