@@ -1,6 +1,7 @@
 // A scene beside its source: each pixel the engine leaves sky, the reference
 // leaves empty, at stops along a moving camera, whether drawn from the scene's
-// own source or from another version laid over it by its objects' names.
+// own source or from another version laid over it by its objects' names, and
+// again once an object is moved and turned in the editor.
 //
 //   compare_view_test SCENE.scene.toml SOURCE.obj STRANGER OUT.bmp
 #include <algorithm>
@@ -10,6 +11,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -19,6 +21,7 @@
 #include <vector>
 
 #include "checks.hpp"
+#include "editor/placement.hpp"
 #include "frames_fixture.hpp"
 #include "imgui.h"
 #include "window/compare_view.hpp"
@@ -153,6 +156,7 @@ run(std::span<char*> args) {
     if (frames == nullptr) {
         return EXIT_FAILURE;
     }
+    frames->keep_checkpoints(std::numeric_limits<size_t>::max());
     const ReferenceAsk ask = {
         .scene = options.scene, .other = {}, .config = {}, .unpack = !gpu->device().block_textures};
     ReferenceAsk original = ask;
@@ -173,6 +177,11 @@ run(std::span<char*> args) {
         ok &= agrees(*gpu, *own, *frames);
         ok &= agrees(*gpu, *other, *frames);
     }
+    const loupe::editor::Placement moved = {
+        .position = {0.5F, 0.2F, 1.5F}, .rotation_deg = {20.0F, 100.0F, -15.0F}, .scale = {1.0F, 1.0F, 1.0F}};
+    ok &= CHECK(frames->place("near", loupe::editor::to_transform(moved)), "a prop is moved and turned");
+    ok &= agrees(*gpu, *own, *frames);
+    ok &= agrees(*gpu, *other, *frames);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 

@@ -1,6 +1,8 @@
-// A Placement both ways: to the engine's transform and the matrix the handles
-// move, and back. The Euler convention is autana's (quatf_from_euler and
-// quatf_to_euler): angles [pitch, yaw, roll], here in degrees.
+// A Placement both ways: to the engine's transform and matrix, and back. The
+// file's placement is in glTF's frame and the engine's in autana's, so both
+// ways mirror (engine/engine_frame.hpp), as the pack does. The Euler convention
+// is autana's (quatf_from_euler and quatf_to_euler): angles [pitch, yaw, roll],
+// here in degrees.
 #pragma once
 
 #include <array>
@@ -15,9 +17,13 @@ namespace loupe::editor {
 transformf_t to_transform(const Placement& placement);
 // position * rotation * scale (transformf_compute_matrix).
 mat4f_t to_matrix(const Placement& placement);
-// The placement `matrix` is, to rounding; none for one with shear, a mirror or
+// The placement the engine's `matrix` is, to rounding; none for one with shear, a mirror or
 // a zero scale, which a placement cannot hold (transformf_from_mat refuses it).
 std::optional<Placement> to_placement(const mat4f_t& matrix);
+
+// `angles` [pitch, yaw, roll] in degrees as the same turn's angles nearest `before`, so a turn that goes on past
+// pitch 90 or yaw 180 moves its own field on and leaves the others.
+std::array<float, 3> nearest_angles(std::array<float, 3> angles, const std::array<float, 3>& before);
 
 // ImGuizmo's float[16] is column-major, element [column * 4 + row]; mat4f_t is m[row][column].
 using GizmoMatrix = std::array<float, 16>;
