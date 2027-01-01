@@ -346,13 +346,17 @@ what_the_pack_refuses_is_not_taken() {
         loupe::window::drag_to(editor, object, now);
         return loupe::window::sync(editor, count) && editor.drag.has_value();
     };
-    bool ok = check(!scaled({2.0F, 1.0F, 1.0F}) && placed == 0
-                        && editor.refused.why == "Scale all axes the same: this mesh has children.",
+    bool taken = scaled({2.0F, 1.0F, 1.0F});
+    bool ok = check(!taken && placed == 0 && editor.refused.why == "Scale all axes the same: this mesh has children.",
                     "an uneven scale on a parent that draws: " + editor.refused.why);
-    ok &= check(!scaled({0.0F, 0.0F, 0.0F}) && placed == 0, "a scale of none: " + editor.refused.why);
+    taken = scaled({0.0F, 0.0F, 0.0F});
+    ok &= check(!taken && placed == 0 && editor.refused.why == "Scale must be above 0.",
+                "a scale of none: " + editor.refused.why);
     project.docs.scene.find("parent")->components.clear();
-    ok &= check(!scaled({2.0F, 1.0F, 1.0F}) && placed == 0 && editor.refused.why.find("shear") != std::string::npos,
-                "an uneven scale over a turned child: " + editor.refused.why);
+    taken = scaled({2.0F, 1.0F, 1.0F});
+    ok &=
+        check(!taken && placed == 0 && editor.refused.why == "Scale all axes the same: a turned child would be skewed.",
+              "an uneven scale over a turned child: " + editor.refused.why);
     ok &= check(scaled({2.0F, 2.0F, 2.0F}) && placed == 1 && editor.refused.why.empty(), "an even one is taken");
     return ok;
 }
