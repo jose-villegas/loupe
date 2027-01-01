@@ -79,3 +79,13 @@
 - loupe.click: //Viewport/Copy Shot
 - loupe.clipboard: {png: move-undone.png}
   check: [{loupe.refusal: ~, eq: ""}]
+- name: The renderer refuses a scene without a camera, so the existing picture stays
+  loupe.right_click: //Outliner/camera
+- loupe.click: "//$FOCUSED/Delete"
+- loupe.wait: {until: [{loupe.opening: ~, eq: false}], timeout_s: 30}
+  check: [{loupe.screen: ~, eq: scene}, {loupe.behind: ~, eq: true}, {loupe.refusal: ~, ne: ""}]
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: refused.png}
+- loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 11}], timeout_s: 120}
+  check: [{loupe.behind: ~, eq: false}, {loupe.refusal: ~, eq: ""}]

@@ -985,7 +985,7 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, Asked& asked) {
 
 window::ViewFlight*
 viewport_flight(Shown& shown) {
-    if (!shown.observer.on && shown.frames->stream_state()) {
+    if (shown.behind || (!shown.observer.on && shown.frames->stream_state())) {
         return nullptr;
     }
     auto& flight = shown.observer.on ? shown.observer.flight : shown.camera;
@@ -1063,7 +1063,10 @@ draw_corner(Shown& shown, const ImRect& panel, Asked& asked) {
 }
 
 void
-draw_behind(const window::FrameRect& rect) {
+draw_behind(const window::FrameRect& rect, bool behind) {
+    if (!behind) {
+        return;
+    }
     const ImVec2 pad = ImGui::GetStyle().FramePadding;
     const ImVec2 text = ImGui::CalcTextSize("Behind");
     const ImVec2 low{rect.min.x + pad.x, rect.max.y - text.y - 3 * pad.y};
@@ -1073,6 +1076,17 @@ draw_behind(const window::FrameRect& rect) {
     draw->AddText({low.x + pad.x, low.y + pad.y}, ImGui::GetColorU32(ImGuiCol_Text), "Behind");
 }
 
+void
+draw_frame_controls(Shown& shown) {
+    if (shown.behind) {
+        return;
+    }
+    if (shown.editor) {
+        window::key_view_key(*shown.editor);
+    }
+    draw_seek(shown.timeline, *shown.frames);
+}
+
 // The frame or comparison, with the editor's handles and tools. True when the observer moved.
 bool
 draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare, Asked& asked) {
@@ -1080,15 +1094,10 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         return false;
     }
     draw_viewport_controls(shown, compare, asked);
-    if (shown.editor && !shown.behind) {
-        window::key_view_key(*shown.editor);
-    }
-    if (!shown.behind) {
-        draw_seek(shown.timeline, *shown.frames);
-    }
+    draw_frame_controls(shown);
     auto* editor = shown.active_editor();
     const ImVec2 at = ImGui::GetCursorScreenPos();
-    auto* flight = shown.behind ? nullptr : viewport_flight(shown);
+    auto* flight = viewport_flight(shown);
     const bool look = editor && editor->handle == window::Handle::Look;
     if (flight && std::exchange(flight->frame_selected, false)) {
         frame_selection(shown, *flight);
@@ -1119,9 +1128,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;
     }
     draw_corner(shown, {{at.x, rect.min.y}, seen.Max}, asked);
-    if (shown.behind) {
-        draw_behind(rect);
-    }
+    draw_behind(rect, shown.behind);
     return shown.observer.on && shown.observer.flight.changed;
 }
 
@@ -3853,7 +3860,7 @@ Window::open_scene(const Options& options) {
 
 void
 Window::start_open() {
-    if (!opening_) {
+    if (!opening_ || project::kind_of(opening_->options.scene) == project::AssetKind::Source) {
         return;
     }
     const auto& scene = opening_->options.scene;
@@ -3886,9 +3893,7 @@ Window::take_open() {
     }
     if (cancelled) {
         built.reset();
-        if (opening_ && project::kind_of(opening_->options.scene) != project::AssetKind::Source) {
-            start_open();
-        }
+        start_open();
         return;
     }
     // None for a build stopped before it landed.
