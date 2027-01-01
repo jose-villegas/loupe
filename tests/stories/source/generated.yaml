@@ -1,0 +1,10 @@
+# A generated frame of a recording says so in the Frame debugger; a drawn one says nothing.
+- loupe.open: ../../recordings/generated.framerec
+- loupe.input: {ref: "//Frame debugger/##frame", value: "1"}
+  check: [{loupe.drawn: ~, eq: 2}]
+- loupe.visible: "//Frame debugger/generated"
+- loupe.click: "//Frame debugger/forward"
+  check: [{loupe.drawn: ~, eq: 3}]
+- loupe.absent: "//Frame debugger/generated"
+- loupe.click: "//Frame debugger/back"
+- loupe.visible: "//Frame debugger/generated"

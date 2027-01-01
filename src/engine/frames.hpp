@@ -243,6 +243,8 @@ class Frames {
     // The drawn raster's depth and its camera, until the next draw, restore or close.
     // Empty when a generated frame has no raster.
     PictureDepth depth() const;
+    // Whether the shown frame is a stream's generated one: warped from the last drawn frame, no meshes of its own.
+    bool generated() const;
     // The camera path's length; none without a path.
     std::optional<uint32_t> path_ms() const;
     // The most frames of this run's size one --video holds.
