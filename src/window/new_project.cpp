@@ -9,6 +9,7 @@
 #include "window/demo_project.hpp"
 #include "window/flow.hpp"
 #include "window/icons.hpp"
+#include "window/theme.hpp"
 
 namespace fs = std::filesystem;
 
@@ -62,11 +63,18 @@ draw_new_project(NewProject& dialog) {
         ImGui::OpenPopup(NEW_PROJECT.title.data());
         dialog.ask = false;
     }
-    if (begin_modal(NEW_PROJECT.title.data()) != Modal::Open) {
+    const DialogType type = dialog.why.empty() ? DialogType::None : DialogType::Error;
+    if (begin_modal(NEW_PROJECT.title.data(), type) != Modal::Open) {
         return;
     }
     const float width = ImGui::GetFontSize() * DIALOG_WIDTH;
-    const float field = width - ImGui::CalcTextSize("Location").x;
+    if (!dialog.why.empty()) {
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
+        ImGui::TextUnformatted(dialog.why.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::Spacing();
+    }
+    const float field = width - ImGui::CalcTextSize("Location").x - ImGui::GetStyle().ItemInnerSpacing.x;
     ImGui::SetNextItemWidth(field);
     bool typed = ImGui::InputText("Name", dialog.name.data(), dialog.name.size());
     ImGui::SetNextItemWidth(field);
@@ -77,20 +85,23 @@ draw_new_project(NewProject& dialog) {
     dialog.browse = ImGui::Button(labeled(icon::OPEN, "Browse...").data());
     const std::string refused = dialog.location.front() == '\0' ? std::string("Give the folder the project goes in")
                                                                 : project::folder_name_refused(dialog.name.data());
-    ImGui::PushTextWrapPos(width);
-    if (!dialog.why.empty()) {
-        ImGui::TextUnformatted(dialog.why.c_str());
-    } else if (!refused.empty()) {
-        ImGui::TextDisabled("%s", refused.c_str());
-    } else {
-        ImGui::TextDisabled("Makes %s with an empty scene", utf8(new_project_folder(dialog).make_preferred()).c_str());
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
+    if (dialog.why.empty()) {
+        if (!refused.empty()) {
+            ImGui::TextDisabled("%s", refused.c_str());
+        } else {
+            ImGui::TextDisabled("Makes %s with an empty scene",
+                                utf8(new_project_folder(dialog).make_preferred()).c_str());
+        }
     }
     ImGui::PopTextWrapPos();
-    ImGui::BeginDisabled(!refused.empty());
-    dialog.go = ImGui::Button("Create");
-    ImGui::EndDisabled();
+    modal_actions({"Cancel", "Create"});
+    const bool cancelled = ImGui::Button("Cancel");
     ImGui::SameLine();
-    if (ImGui::Button("Cancel") || dialog.close) {
+    ImGui::BeginDisabled(!refused.empty());
+    dialog.go = accent_button("Create");
+    ImGui::EndDisabled();
+    if (cancelled || dialog.close) {
         ImGui::CloseCurrentPopup();
         dialog.close = false;
     }

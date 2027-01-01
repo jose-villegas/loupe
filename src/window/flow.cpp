@@ -2,18 +2,66 @@
 
 #include <algorithm>
 
+#include "IconsLucide.h"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "window/theme.hpp"
 
 namespace loupe::window {
 
+namespace {
+
+constexpr float ICON_SCALE = 2.8F;
+
+struct DialogIcon {
+    const char* glyph = nullptr;
+    const char* name = nullptr;
+    ImVec4 colour = {};
+};
+
+DialogIcon
+dialog_icon(DialogType type) {
+    switch (type) {
+        case DialogType::Error: return {ICON_LC_CIRCLE_X, "error icon", ERROR_COLOUR};
+        case DialogType::Warning: return {ICON_LC_TRIANGLE_ALERT, "warning icon", WARNING_COLOUR};
+        case DialogType::Success: return {ICON_LC_CIRCLE_CHECK, "success icon", VALID_COLOUR};
+        case DialogType::Information: return {ICON_LC_INFO, "information icon", INFO_COLOUR};
+        case DialogType::None: return {};
+    }
+    return {};
+}
+
+void
+draw_dialog_icon(const DialogIcon& icon, ImTextureData* logo) {
+    const float size = ImGui::GetFontSize() * ICON_SCALE;
+    if (logo != nullptr) {
+        ImGui::Image(logo->GetTexRef(), {size, size});
+    } else {
+        ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * ICON_SCALE);
+        ImGui::PushStyleColor(ImGuiCol_Text, icon.colour);
+        ImGui::TextUnformatted(icon.glyph);
+        ImGui::PopStyleColor();
+        ImGui::PopFont();
+    }
+    ImGui::ItemAdd({ImGui::GetItemRectMin(), ImGui::GetItemRectMax()},
+                   ImGui::GetID(logo != nullptr ? "Loupe logo" : icon.name), nullptr, ImGuiItemFlags_NoNav);
+    ImGui::SameLine(0, ImGui::GetStyle().ItemSpacing.x * 2);
+}
+
+} // namespace
+
 Modal
-begin_modal(const char* title) {
+begin_modal(const char* title, DialogType type, ImTextureData* logo) {
     if (!ImGui::IsPopupOpen(title)) {
         return Modal::Closed;
     }
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float pad = style.WindowPadding.x + (2 * style.ItemSpacing.x);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {pad, pad});
     bool open = true;
-    if (!ImGui::BeginPopupModal(title, &open, ImGuiWindowFlags_AlwaysAutoResize)) {
+    const bool shown = ImGui::BeginPopupModal(title, &open, ImGuiWindowFlags_AlwaysAutoResize);
+    ImGui::PopStyleVar();
+    if (!shown) {
         return open ? Modal::Closed : Modal::Dismissed;
     }
     if (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
@@ -23,7 +71,41 @@ begin_modal(const char* title) {
         ImGui::EndPopup();
         return Modal::Dismissed;
     }
+    ImGui::BeginGroup();
+    const DialogIcon icon = dialog_icon(type);
+    if (icon.glyph != nullptr || logo != nullptr) {
+        draw_dialog_icon(icon, logo);
+    }
+    ImGui::BeginGroup();
     return Modal::Open;
+}
+
+void
+modal_message(const char* text, float width) {
+    const float height = ImGui::CalcTextSize(text, nullptr, false, width).y;
+    // The Lucide mark sits a little below the middle of its line box.
+    constexpr float ICON_CENTRE = 0.56F;
+    const float centre = ImGui::GetFontSize() * ICON_SCALE * ICON_CENTRE;
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::max(0.0F, centre - (height / 2)));
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
+    ImGui::TextUnformatted(text);
+    ImGui::PopTextWrapPos();
+}
+
+void
+modal_actions(std::initializer_list<const char*> labels) {
+    ImGui::EndGroup();
+    ImGui::EndGroup();
+    float width = 0;
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    for (const char* label : labels) {
+        width += button_width(label) + gap;
+    }
+    const float left = ImGui::GetCursorScreenPos().x;
+    constexpr float MIN_WIDTH = 18.0F;
+    const float right = std::max(ImGui::GetItemRectMax().x, left + MIN_WIDTH * ImGui::GetFontSize());
+    ImGui::Spacing();
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0F, right - left - width + gap));
 }
 
 bool

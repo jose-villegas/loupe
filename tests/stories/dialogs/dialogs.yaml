@@ -1,0 +1,80 @@
+- loupe.click: "//loupe/##MenuBar/###About"
+- loupe.visible: "//About/Loupe logo"
+- loupe.key: Enter
+- loupe.visible: "//About/Close"
+- loupe.screenshot: {out: about.png, crop: About}
+- loupe.key: Escape
+- loupe.absent: "//About/Close"
+
+- loupe.click: "//loupe/Start panel/Open demo project"
+- loupe.input: {ref: "//Demo project/Folder", value: "Documents/Loupe/Autana demos"}
+- loupe.key: Enter
+- loupe.visible: "//Demo project/Copy and open"
+- loupe.absent: "//Demo project/error icon"
+- loupe.absent: "//Demo project/warning icon"
+- loupe.absent: "//Demo project/success icon"
+- loupe.absent: "//Demo project/information icon"
+- loupe.screenshot: {out: demo-project.png, crop: Demo project}
+- loupe.input: {ref: "//Demo project/Folder", value: "."}
+- loupe.click: "//Demo project/Copy and open"
+- loupe.wait: 30
+- loupe.visible: "//Demo project/error icon"
+- loupe.key: Enter
+- loupe.visible: "//Demo project/error icon"
+- loupe.screenshot: {out: demo-project-error.png, crop: Demo project}
+- loupe.key: Escape
+- loupe.absent: "//Demo project/Copy and open"
+
+- loupe.click: "//loupe/Start panel/New Project..."
+- loupe.input: {ref: "//New project/Location", value: "Documents/Loupe"}
+- loupe.input: {ref: "//New project/Name", value: "My project"}
+- loupe.key: Enter
+- loupe.visible: "//New project/Create"
+- loupe.absent: "//New project/error icon"
+- loupe.absent: "//New project/warning icon"
+- loupe.absent: "//New project/success icon"
+- loupe.absent: "//New project/information icon"
+- loupe.screenshot: {out: new-project.png, crop: New project}
+- loupe.key: Escape
+- loupe.absent: "//New project/Create"
+
+- loupe.click: "//loupe/Start panel/New Project..."
+- loupe.input: {ref: "//New project/Location", value: "${FAILURE_LOCATION}"}
+- loupe.input: {ref: "//New project/Name", value: blocked}
+- loupe.click: "//New project/Create"
+- loupe.visible: "//New project/error icon"
+- loupe.key: Enter
+- loupe.visible: "//New project/error icon"
+- loupe.screenshot: {out: new-project-error.png, crop: New project}
+- loupe.key: Escape
+- loupe.absent: "//New project/Create"
+
+- loupe.click: "//loupe/Start panel/New Project..."
+- loupe.input: {ref: "//New project/Location", value: "."}
+- loupe.input: {ref: "//New project/Name", value: "My project"}
+- loupe.click: "//New project/Create"
+- loupe.wait: {until: [{loupe.screen: ~, eq: empty}], timeout_s: 30}
+- loupe.click: "//Project"
+- loupe.right_click: "//Project/$$0/My project"
+- loupe.click: "//$FOCUSED/New Scene"
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 30}
+- loupe.right_click: "//Project/$$0/My project/main.scene.toml"
+- loupe.click: "//$FOCUSED/Delete..."
+- loupe.visible: "//Delete file/warning icon"
+- loupe.screenshot: {out: delete-file.png, crop: Delete file}
+- loupe.key: Enter
+- loupe.visible: "//Delete file/Delete"
+- loupe.key: Escape
+- loupe.absent: "//Delete file/Delete"
+- loupe.visible: "//Project/$$0/My project/main.scene.toml"
+
+- loupe.dialog_preview: {type: success, text: "The example export is ready. You can now open it from its folder."}
+- loupe.visible: "//Dialog preview/success icon"
+- loupe.screenshot: {out: success.png, crop: Dialog preview}
+- loupe.key: Escape
+- loupe.absent: "//Dialog preview/OK"
+- loupe.dialog_preview: {type: information, text: "The preview uses a smaller image so it can open quickly."}
+- loupe.visible: "//Dialog preview/information icon"
+- loupe.screenshot: {out: information.png, crop: Dialog preview}
+- loupe.key: Escape
+- loupe.absent: "//Dialog preview/OK"
