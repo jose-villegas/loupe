@@ -1,0 +1,75 @@
+# A prop moved off z = 0 and turned, before each thing that saves the scene and
+# opens it again: a rename, a camera added and a copy made, which stands on its
+# prop. Each shot after one is the shot before it, and undo steps back through
+# them (run.cmake compares). A mesh's level of detail is picked afresh on each
+# frame, as it follows where the mesh stood before.
+- loupe.open: ${SCENE} --set render.lod_pick_every=1 --set render.lod.hysteresis_px=0
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: first.png}
+- name: Moved and turned
+  loupe.click: //Outliner/near
+- loupe.input: {ref: "//Inspector/position/$$2", value: "1.5"}
+- loupe.input: {ref: "//Inspector/rotation/$$1", value: "100"}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: moved.png}
+- name: Scene frames it where it stands now
+  loupe.click: //Viewport/Scene
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+- loupe.click: //Scene/Copy Shot
+- loupe.clipboard: {png: scene-moved.png}
+- loupe.click: "//Scene/#CLOSE"
+- name: Renamed
+  loupe.right_click: //Outliner/near
+- loupe.click: "//$FOCUSED/Rename"
+- loupe.input: {ref: "//Outliner/##Name", value: prop}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 240}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: renamed.png}
+- loupe.click: //Outliner/prop
+- loupe.click: //Viewport/Scene
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+- loupe.click: //Scene/Copy Shot
+- loupe.clipboard: {png: scene-renamed.png}
+- loupe.click: "//Scene/#CLOSE"
+- name: Moved again, and a camera added
+  loupe.input: {ref: "//Inspector/position/$$0", value: "0.5"}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: again.png}
+- loupe.right_click: //Outliner
+- loupe.click: "//$FOCUSED/Add Camera"
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}], timeout_s: 240}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: added.png}
+- name: Turned again, and copied
+  loupe.click: //Outliner/prop
+- loupe.input: {ref: "//Inspector/rotation/$$0", value: "40"}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: turned.png}
+- loupe.right_click: //Outliner/prop
+- loupe.click: "//$FOCUSED/Duplicate"
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 4}], timeout_s: 240}
+- loupe.click: //Outliner/prop_2
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: copied.png}
+- name: The copy and the turn undone
+  loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 5}], timeout_s: 240}
+- loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 6}], timeout_s: 240}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: turn-undone.png}
+- name: The camera and the second move undone
+  loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 7}], timeout_s: 240}
+- loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 8}], timeout_s: 240}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: again-undone.png}
+- name: The rename and the first move undone
+  loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 9}], timeout_s: 240}
+- loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 10}], timeout_s: 240}
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: move-undone.png}
+  check: [{loupe.refusal: ~, eq: ""}]

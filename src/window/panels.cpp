@@ -69,13 +69,15 @@ constexpr float FIELD_PADDING = 0.5F;
 // Room for one value as a field row's format writes it: DragScalar's own buffer.
 constexpr size_t FIELD_TEXT_SIZE = 64;
 
-// A field row's label in the Text face, its values to start `column` along.
+// A field row's label in the Text face, its values to start `column` along, or under it at 0.
 void
 field_label(const char* label, float column) {
     const FontScope text(FontRole::Text);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(label);
-    ImGui::SameLine(0.0F, column - ImGui::CalcTextSize(label).x);
+    if (column > 0) {
+        ImGui::SameLine(0.0F, column - ImGui::CalcTextSize(label).x);
+    }
 }
 
 // A DragFloat with its value left-aligned: ImGui centres a drag's text, so
@@ -99,11 +101,12 @@ drag_left(float* value, float speed, const char* format) {
         ImGui::PopStyleColor();
         std::array<char, FIELD_TEXT_SIZE> text = {};
         ImGui::DataTypeFormatString(text.data(), static_cast<int>(text.size()), ImGuiDataType_Float, value, format);
-        const ImVec2 pad = ImGui::GetStyle().FramePadding;
         const ImVec2 min = ImGui::GetItemRectMin();
         const ImVec2 max = ImGui::GetItemRectMax();
-        ImGui::RenderTextClipped(ImVec2(min.x + pad.x, min.y), ImVec2(max.x - pad.x, max.y), text.data(), nullptr,
-                                 nullptr, ImVec2(0.0F, 0.5F));
+        // A long value takes the margins too: with its last digit cut, -300 would read as -30.
+        const float spare = max.x - min.x - ImGui::CalcTextSize(text.data()).x;
+        const float left = std::clamp(spare * 0.5F, 1.0F, inset);
+        ImGui::RenderTextClipped(ImVec2(min.x + left, min.y), max, text.data(), nullptr, nullptr, ImVec2(0.0F, 0.5F));
     }
     ImGui::PopStyleVar(2);
     return changed;
@@ -719,11 +722,14 @@ field_row(const char* label, float column, std::span<float> values, float speed,
     bool changed = false;
     ImGui::BeginGroup();
     ImGui::PushID(label);
+    // Under its label a row is there for long numbers: the gaps give them room too.
+    const float gap = style.ItemInnerSpacing.x * (column > 0 ? 1.0F : FIELD_PADDING);
+    ImGui::PushStyleVarX(ImGuiStyleVar_ItemInnerSpacing, gap);
     ImGui::PushMultiItemsWidths(static_cast<int>(values.size()), ImGui::GetContentRegionAvail().x);
     for (size_t i = 0; i < values.size(); i++) {
         ImGui::PushID(static_cast<int>(i));
         if (i > 0) {
-            ImGui::SameLine(0.0F, style.ItemInnerSpacing.x);
+            ImGui::SameLine(0.0F, gap);
         }
         changed |= drag_left(&values[i], speed, format);
         ImGui::PopID();
@@ -731,7 +737,7 @@ field_row(const char* label, float column, std::span<float> values, float speed,
     }
     ImGui::PopID();
     ImGui::EndGroup();
-    ImGui::PopStyleVar();
+    ImGui::PopStyleVar(2);
     return changed;
 }
 

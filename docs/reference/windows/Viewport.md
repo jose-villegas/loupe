@@ -14,6 +14,7 @@ it shows Loupe's own picture of it instead ([Open a source mesh](../../editor/Op
 | Local axes | the globe switches between the object's axes and the world's. It lights up for world axes |
 | Camera | follows the named camera. Move away to watch from outside; click its name to return at the current time |
 | Cameras | the arrow beside the name lists the scene or pack's cameras and marks the one in use. Pick one to follow it. The arrow appears when there is a choice |
+| Key this view | the Key button, or K, with a camera selected: puts the view on screen into its path at the time shown ([Camera paths](../../editor/Camera-Paths.md)). Greyed, with the reason on hover, for a camera with no path, a path from a `.glb`, or a view straight up or down |
 | Debug view | draws the same frame again under a view from the loaded autana. Picking another view turns the observer off |
 | observer | beside a view with a second camera, such as `cull`: pause and fly around the held frame |
 | Marks | shows an icon for each camera, light and group over the picture, on by default and kept for this scene ([Marks](#marks)) |

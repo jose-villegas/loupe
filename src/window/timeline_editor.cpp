@@ -84,20 +84,6 @@ field_of(const std::string& member, const transformf_t& pose) {
     return std::nullopt;
 }
 
-// The identity pose with placement field `member` at `value`.
-transformf_t
-with_field(const std::string& member, const editor::Value& value) {
-    transformf_t pose = transformf_identity();
-    if (member == "position") {
-        transformf_set_position(&pose, vec3f_t{value[0], value[1], value[2]});
-    } else if (member == "rotation") {
-        transformf_set_rotation(&pose, quatf_t{value[0], value[1], value[2], value[3]});
-    } else if (member == "scale") {
-        pose.scale = vec3f_t{value[0], value[1], value[2]};
-    }
-    return pose;
-}
-
 // The largest component's difference of `a` from `b` over `width`; a
 // rotation's from either sign of `b`, the same turn.
 float
@@ -684,8 +670,13 @@ struct Transport {
     std::optional<float> time;
 };
 
+// A timeline's length, and the latest time it can be taken to.
+struct Reach {
+    float duration, latest;
+};
+
 Transport
-transport(const TimeAxis& axis, bool playing, float seconds, float duration, bool first, bool last) {
+transport(const TimeAxis& axis, bool playing, float seconds, Reach reach, bool first, bool last) {
     Transport ask;
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float gap = ImGui::GetStyle().FramePadding.y;
@@ -705,11 +696,11 @@ transport(const TimeAxis& axis, bool playing, float seconds, float duration, boo
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 4.5F);
     if (ImGui::InputFloat("###Time", &seconds, 0, 0, "%.3f")) {
-        ask.time = std::clamp(seconds, 0.0F, duration);
+        ask.time = std::clamp(seconds, 0.0F, reach.latest);
     }
     ImGui::SetItemTooltip("Time");
     ImGui::SameLine(0, gap);
-    ImGui::TextDisabled("/ %.3f s", static_cast<double>(duration));
+    ImGui::TextDisabled("/ %.3f s", static_cast<double>(reach.duration));
     ImGui::SetCursorScreenPos(origin);
     if (float t = 0; draw_ruler(axis, ImGui::GetFrameHeight(), &t)) {
         ask.time = t;
@@ -741,7 +732,8 @@ draw_transport(Editor& editor, Frames& frames, Timeline& playback, const std::op
     const bool playing = playback.playing && clock && clock->playing;
     const float duration_s = clock ? static_cast<float>(clock->duration_ms) / MS_PER_S : 0.0F;
     const Transport ask =
-        transport(edit.drawn.axis, playing, edit.time_s, duration_s, edit.time_s <= 0, edit.time_s >= duration_s);
+        transport(edit.drawn.axis, playing, edit.time_s, {.duration = duration_s, .latest = duration_s},
+                  edit.time_s <= 0, edit.time_s >= duration_s);
     if (ask.toggle && plays) {
         toggle_scene(frames, playback, !source->loops && clock && at_end(*clock, frames.dt_ms()));
     } else if (ask.toggle) {
@@ -949,45 +941,88 @@ draw_camera_row(Editor& editor, const Frames& frames, const CameraRow& row, floa
     draw_keys(*keys, axis, strip, picked, drawn);
 }
 
+// How far past its last key an editable path's ruler goes on, as a share of the path, and how far Time may be typed.
+constexpr float ROOM_PAST_END = 0.25F;
+constexpr float LATEST_S = 3600.0F;
+
+// Shows the scene at `seconds`, past the end of `camera`'s path, and keeps that time for its next key.
 void
-frame_controls(const Frames& frames, Timeline& playback, bool path, const TimeAxis& axis, float seconds) {
+seek_past(PathEdit& edit, Frames& frames, Timeline& playback, const std::string& camera, float seconds) {
+    seconds = editor::rounded(seconds, editor::TIME_STEP_S);
+    frames.cover(static_cast<uint32_t>(std::lround(seconds * MS_PER_S)));
+    // The frame the path's end will show once a key stands here.
+    const int frame = scene_frame(frames, seconds, scene_play(frames, seconds, false));
+    edit.past = PastEnd{.camera = camera, .seconds = seconds, .frame = frame};
+    playback.seek(frame);
+}
+
+// What the scene's rows show: its time, how long it runs, and the camera whose path that is, `keys` when editable.
+struct SceneClock {
+    float seconds = 0, duration = 0;
+    std::string camera = {};
+    const CameraKeys* keys = nullptr;
+};
+
+void
+frame_controls(Editor* editor, Frames& frames, Timeline& playback, const TimeAxis& axis, const SceneClock& clock) {
     const int first = frames.first_seekable();
     const int last = std::max(first, frames.count() - 1);
     const int shown = frames.index() - 1;
-    const Transport ask = transport(axis, playback.playing, seconds, axis.hi_s, shown <= first, shown >= last);
+    const Reach reach{.duration = clock.duration, .latest = clock.keys ? LATEST_S : clock.duration};
+    const Transport ask = transport(axis, playback.playing, clock.seconds, reach, shown <= first, shown >= last);
+    if (editor && (ask.toggle || ask.step != 0 || ask.time)) {
+        editor->path.past.reset();
+    }
     if (ask.toggle) {
         playback.toggle(frames);
     }
-    if (ask.step != 0 || ask.time) {
+    if (editor && clock.keys && ask.time && *ask.time > clock.duration) {
+        seek_past(editor->path, frames, playback, clock.camera, *ask.time);
+    } else if (ask.step != 0 || ask.time) {
         int target = shown + ask.step;
         if (ask.time && frames.dt_ms() > 0) {
             const auto dt = static_cast<float>(frames.dt_ms());
-            target = path ? scene_frame(frames, *ask.time, scene_play(frames, axis.hi_s, true))
-                          : static_cast<int>(std::lround(*ask.time * MS_PER_S / dt)) - 1;
+            target = !clock.camera.empty() ? scene_frame(frames, *ask.time, scene_play(frames, clock.duration, true))
+                                           : static_cast<int>(std::lround(*ask.time * MS_PER_S / dt)) - 1;
         }
         playback.seek(std::clamp(target, first, last));
     }
 }
 
+// The scene's clock, on the path of the camera whose row is picked when there are rows.
+SceneClock
+scene_clock(const Editor* editor, const Frames& frames) {
+    const uint32_t now = frames.time_ms(frames.index() - 1);
+    if (!editor || editor->timeline.cameras.empty()) {
+        return {.seconds = static_cast<float>(now) / MS_PER_S,
+                .duration = static_cast<float>(frames.time_ms(frames.count() - 1)) / MS_PER_S};
+    }
+    const TimelineEdit& edit = editor->timeline;
+    const auto row = std::ranges::find(edit.cameras, edit.camera, &CameraRow::camera);
+    SceneClock clock{.camera = edit.camera, .keys = camera_keys(*editor, edit.camera)};
+    clock.duration = camera_length(frames, *row, clock.keys);
+    if (clock.keys) {
+        clock.seconds = shown_seconds(*editor, edit.camera);
+    } else if (const auto ms = static_cast<uint32_t>(std::lround(clock.duration * MS_PER_S)); ms > 0) {
+        clock.seconds = static_cast<float>(now % ms) / MS_PER_S;
+    }
+    return clock;
+}
+
 void
-draw_scene_rows(Editor* editor, const Frames& frames, Timeline& playback) {
+draw_scene_rows(Editor* editor, Frames& frames, Timeline& playback) {
     TimelineDrawn empty;
     TimelineDrawn& drawn = editor ? editor->timeline.drawn : empty;
     const bool paths = editor && !editor->timeline.cameras.empty();
-    const uint32_t now = frames.time_ms(frames.index() - 1);
-    float duration = static_cast<float>(frames.time_ms(frames.count() - 1)) / MS_PER_S;
-    float seconds = static_cast<float>(now) / MS_PER_S;
+    const SceneClock clock = scene_clock(editor, frames);
     if (paths) {
-        const auto& edit = editor->timeline;
-        const auto row = std::ranges::find(edit.cameras, edit.camera, &CameraRow::camera);
-        duration = camera_length(frames, *row, camera_keys(*editor, edit.camera));
-        const auto ms = static_cast<uint32_t>(std::lround(duration * MS_PER_S));
-        seconds = ms > 0 ? static_cast<float>(now % ms) / MS_PER_S : 0;
+        key_view_key(*editor);
     }
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float height = ImGui::GetFrameHeight();
-    drawn.axis = place_axis(0, std::max(duration, editor::TIME_STEP_S));
-    frame_controls(frames, playback, paths, drawn.axis, seconds);
+    const float end = clock.keys ? std::max(clock.duration * (1 + ROOM_PAST_END), clock.seconds) : clock.duration;
+    drawn.axis = place_axis(0, std::max(end, editor::TIME_STEP_S));
+    frame_controls(editor, frames, playback, drawn.axis, clock);
     float bottom = origin.y + height + ImGui::GetStyle().ItemSpacing.y;
     if (paths) {
         for (const CameraRow& row : editor->timeline.cameras) {
@@ -999,7 +1034,7 @@ draw_scene_rows(Editor* editor, const Frames& frames, Timeline& playback) {
         hint(editor ? "No camera paths or tracks. Play or scrub the scene frames."
                     : "Open the .scene.toml to see camera paths and tracks. This pack plays frames only.");
     }
-    draw_playhead(drawn, seconds, origin, bottom);
+    draw_playhead(drawn, clock.seconds, origin, bottom);
 }
 
 // What this frame drew into `seen`, read back through its panel's ruler from where
@@ -1090,7 +1125,7 @@ key_here(Editor& editor, std::string* why) {
         *why = std::format("select {} to key its {}", object.empty() ? track.track : object, track.field);
         return false;
     }
-    // The Inspector places in autana's frame; a keys file is in glTF's (engine/engine_frame.hpp).
+    // Back in the keys file's frame, which is the scene file's.
     const std::optional<editor::Value> local =
         field_of(track.member(), engine_frame(editor::to_transform(placed->local)));
     if (!local || !track.editable()) {
@@ -1254,15 +1289,12 @@ observe_timeline(const Editor& editor, const Frames& frames, Observed& seen) {
     const std::string member = track.member();
     const editor::Value authored =
         editor::with_offset(track, editor::Curve(track).at(static_cast<float>(seen.director_ms) / MS_PER_S));
-    // In autana's frame, as the Inspector and the engine's pose are.
-    const std::optional<editor::Value> curve = field_of(member, engine_frame(with_field(member, authored)));
-    if (!curve) {
-        return;
-    }
-    seen.curve_v = components(*curve, track.width);
-    if (const std::optional<transformf_t> pose = frames.local_pose(timeline->object_of(track))) {
-        if (const std::optional<editor::Value> local = field_of(member, *pose)) {
-            seen.track_error = difference(*local, *curve, track.width, member == "rotation");
+    const std::optional<transformf_t> pose = frames.local_pose(timeline->object_of(track));
+    // The mirror is its own inverse: the engine's pose back in the keys file's frame.
+    if (const auto local = field_of(member, pose ? engine_frame(*pose) : transformf_identity())) {
+        seen.curve_v = components(authored, track.width);
+        if (pose) {
+            seen.track_error = difference(*local, authored, track.width, member == "rotation");
         }
     }
 }

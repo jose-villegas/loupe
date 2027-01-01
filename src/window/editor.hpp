@@ -17,11 +17,13 @@
 #include <vector>
 
 #include "editor/doc.hpp"
+#include "editor/placement.hpp"
 #include "editor/scene_tool.hpp"
 #include "engine/frames.hpp"
 #include "imgui.h"
 #include "scratch.hpp"
 #include "window/background_job.hpp"
+#include "window/list.hpp"
 #include "window/outliner.hpp"
 #include "window/panels.hpp"
 #include "window/path_editor.hpp"
@@ -93,7 +95,7 @@ struct Editor {
     SceneMarks marks;
     std::optional<Drag> drag;
     bool handles_held = false;
-    std::map<std::string, editor::Placement> sent;
+    std::map<std::string, editor::GizmoMatrix> sent; // each object's local matrix
     std::string status;
     bool reopens = false;                  // the scene opens again once saved: a save is a step (EditAsk::as_step)
     std::optional<std::string> saved_from; // the scene's text before the first save no step of the history holds
@@ -156,8 +158,8 @@ void draw_outliner(Editor& editor, OutlinerMenu& menu);
 // The selected object's placement as numbers. An object autana's tool will not
 // place shows why and is read-only; a baked renderer shows a locked badge.
 // Below it, the last save and which bakes it re-keys.
-void draw_inspector(Editor& editor);
-void draw_save_status(const Editor& editor);
+void draw_inspector(Editor& editor, FoldedLists& folded);
+void draw_save_status(const Editor& editor, FoldedLists& folded);
 const char* tool_name(Handle handle);
 void draw_toolbox(Editor& editor);
 bool pick_click(const Editor& editor, const FrameRect& frame);
