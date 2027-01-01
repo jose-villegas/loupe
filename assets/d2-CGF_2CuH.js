@@ -1122,6 +1122,9 @@ LoupeLoupeC_window: {
   M_outliner: {
     label: "outliner"
   }
+  M_expander: {
+    label: "expander"
+  }
   M_project_menu: {
     label: "project_menu"
   }
@@ -1137,11 +1140,11 @@ LoupeLoupeC_window: {
   M_view_flight: {
     label: "view_flight"
   }
-  M_flow: {
-    label: "flow"
-  }
   M_outliner_menu: {
     label: "outliner_menu"
+  }
+  M_flow: {
+    label: "flow"
   }
   M_name_field: {
     label: "name_field"
@@ -1233,11 +1236,12 @@ LoupeLoupeC_window.M_dock_panels -> LoupeLoupeC_window.M_icons
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_dock_panels
 LoupeLoupeC_window.M_editor -> LoupeLoupeC_window.M_timeline_editor
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_editor
+LoupeLoupeC_window.M_expander -> LoupeLoupeC_window.M_flow
+LoupeLoupeC_window.M_list -> LoupeLoupeC_window.M_expander
 LoupeLoupeC_window.M_fetched_row -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_packages_panel -> LoupeLoupeC_window.M_fetched_row
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_files
 LoupeLoupeC_window.M_flow -> LoupeLoupeC_window.M_theme
-LoupeLoupeC_window.M_list -> LoupeLoupeC_window.M_flow
 LoupeLoupeC_window.M_wait_notice -> LoupeLoupeC_window.M_flow
 LoupeLoupeC_window.M_panels -> LoupeLoupeC_window.M_fonts
 LoupeLoupeC_window.M_frame_texture -> LoupeLoupeC_window.M_gpu
