@@ -1,0 +1,12 @@
+newmtl top
+Kd 0.94 0.88 0.74
+newmtl bottom
+Kd 0.44 0.41 0.33
+newmtl left
+Kd 0.73 0.67 0.5
+newmtl right
+Kd 0.54 0.49 0.36
+newmtl front
+Kd 0.8 0.76 0.62
+newmtl back
+Kd 0.64 0.59 0.44

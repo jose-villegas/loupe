@@ -1,0 +1,117 @@
+# Set LOCATION to a fresh folder and PIECES to the absolute path of cornell/.
+- loupe.wait: 2
+- loupe.screenshot: 01-start.png
+- loupe.click: "//loupe/Start panel/New Project..."
+- loupe.input: {ref: "//New project/Location", value: "${LOCATION}"}
+- loupe.input: {ref: "//New project/Name", value: "Cornell box"}
+- loupe.screenshot: 02-new-project.png
+- loupe.click: "//New project/Create"
+- loupe.wait: {until: [{loupe.screen: ~, eq: empty}], timeout_s: 30}
+  check: [{loupe.project_file: ~, match: 'Cornell box.loupe\.project\.toml$'}]
+- loupe.screenshot: 03-project.png
+- name: Drop the room from the file manager
+  loupe.drop_files: {files: ["${PIECES}/room.obj"], to: "//Project/$$0/Cornell box"}
+- loupe.wait: {until: [{loupe.imports: ~, eq: ["room.obj imported"]}], timeout_s: 60}
+- loupe.wait: {until: [{loupe.import_read: ~, eq: "room.import.toml read"}], timeout_s: 30}
+- loupe.screenshot: 04-room-imported.png
+- name: Drop the cube from the file manager
+  loupe.drop_files: {files: ["${PIECES}/cube.obj"], to: "//Project/$$0/Cornell box"}
+- loupe.wait: {until: [{loupe.imports: ~, match: "cube.obj imported"}], timeout_s: 60}
+- loupe.wait: {until: [{loupe.import_read: ~, eq: "cube.import.toml read"}], timeout_s: 30}
+- loupe.screenshot: 05-cube-imported.png
+- loupe.right_click: "//Project/$$0/Cornell box"
+- loupe.screenshot: 06-project-menu.png
+- loupe.click: "//$FOCUSED/New Scene"
+- loupe.input: {ref: "//Project/##Name", value: box}
+- loupe.wait: {until: [{loupe.screen: ~, eq: empty}, {loupe.opening: ~, eq: false}], timeout_s: 30}
+- loupe.visible: "//Project/$$0/Cornell box/box.scene.toml"
+- loupe.screenshot: 07-new-scene.png
+- loupe.keep: {BEFORE_ROOM: scene_opens}
+- name: Drag in the room
+  loupe.drag_item: {from: "//Project/$$0/Cornell box/room.obj", to: "//Outliner/camera"}
+- loupe.wait: {until: [{loupe.scene_opens: ~, gt: "${BEFORE_ROOM}"}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 60}
+  check: [{loupe.screen: ~, eq: scene}, {loupe.outliner_why: ~, eq: ""}]
+- loupe.visible: //Outliner/room
+- loupe.screenshot: 08-room.png
+- loupe.keep: {BEFORE_CUBE: scene_opens}
+- name: Drag in the first cube
+  loupe.drag_item: {from: "//Project/$$0/Cornell box/cube.obj", to: "//Outliner/camera"}
+- loupe.wait: {until: [{loupe.scene_opens: ~, gt: "${BEFORE_CUBE}"}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 60}
+- loupe.visible: //Outliner/cube
+- loupe.screenshot: 09-first-cube.png
+- loupe.keep: {BEFORE_SECOND: scene_opens}
+- name: Drag in the same asset again
+  loupe.drag_item: {from: "//Project/$$0/Cornell box/cube.obj", to: "//Outliner/camera"}
+- loupe.wait: {until: [{loupe.scene_opens: ~, gt: "${BEFORE_SECOND}"}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 60}
+- loupe.visible: //Outliner/cube_2
+- loupe.screenshot: 10-second-cube.png
+- loupe.click: //Outliner/cube
+- name: Turn the first cube
+  loupe.input: {ref: "//Inspector/rotation/$$1", value: "22"}
+  check: [{loupe.unsaved: ~, eq: true}]
+- loupe.screenshot: 11-turned.png
+- name: Move the first cube
+  loupe.input: {ref: "//Inspector/position/$$0", value: "-1.5"}
+- loupe.input: {ref: "//Inspector/position/$$1", value: "-1"}
+- loupe.input: {ref: "//Inspector/position/$$2", value: "-1.5"}
+- loupe.screenshot: 12-first-moved.png
+- loupe.click: //Outliner/cube_2
+- name: Move the second cube
+  loupe.input: {ref: "//Inspector/position/$$0", value: "1.5"}
+- loupe.input: {ref: "//Inspector/position/$$1", value: "-1"}
+- loupe.input: {ref: "//Inspector/position/$$2", value: "-2.5"}
+- loupe.screenshot: 13-second-moved.png
+- name: Make the second cube taller and set it back on the floor
+  loupe.input: {ref: "//Inspector/scale/$$1", value: "1.5"}
+- loupe.input: {ref: "//Inspector/position/$$1", value: "-0.5"}
+- loupe.screenshot: 14-tall-cube.png
+- loupe.keep: {BEFORE_CAMERA: scene_opens}
+- loupe.right_click: //Outliner
+- loupe.screenshot: 15-outliner-menu.png
+- name: Add a camera
+  loupe.click: "//$FOCUSED/Add Camera"
+- loupe.wait: {until: [{loupe.scene_opens: ~, gt: "${BEFORE_CAMERA}"}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 60}
+- loupe.click: //Viewport/Cameras
+- loupe.click: //##Combo_00/camera_2
+  check: [{loupe.camera: ~, eq: camera_2}]
+- loupe.screenshot: 16-new-camera-view.png
+- loupe.click: //Outliner/camera_2
+- name: Frame the box through the new camera
+  loupe.input: {ref: "//Inspector/position/$$2", value: "7"}
+- loupe.wait: {until: [{loupe.eye: ~, near: [[0, 0, -7], 0.001]}], timeout_s: 30}
+- loupe.screenshot: 17-framed.png
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: view-before-delete.png}
+- loupe.keep: {BEFORE_DELETE: scene_opens}
+- loupe.right_click: //Outliner/cube_2
+- name: Delete the second cube
+  loupe.click: "//$FOCUSED/Delete"
+- loupe.wait: {until: [{loupe.scene_opens: ~, gt: "${BEFORE_DELETE}"}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 60}
+- loupe.absent: //Outliner/cube_2
+- loupe.screenshot: 18-deleted.png
+- loupe.keep: {BEFORE_UNDO: scene_opens}
+- name: Undo the deletion
+  loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, gt: "${BEFORE_UNDO}"}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 60}
+- loupe.visible: //Outliner/cube_2
+- loupe.screenshot: 19-undone.png
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: view-after-undo.png}
+- name: Save
+  loupe.key: ctrl+s
+- loupe.wait: {until: [{loupe.scene_saving: ~, eq: false}, {loupe.unsaved: ~, eq: false}], timeout_s: 60}
+- loupe.screenshot: 20-saved.png
+- loupe.keep: {BEFORE_REOPEN: scene_opens}
+- name: Open the saved scene from the Project panel
+  loupe.double_click: "//Project/$$0/Cornell box/box.scene.toml"
+- loupe.wait: {until: [{loupe.scene_opens: ~, gt: "${BEFORE_REOPEN}"}, {loupe.first_frame_s: ~, ge: 0}], timeout_s: 60}
+  check: [{loupe.screen: ~, eq: scene}, {loupe.refusal: ~, eq: ""}, {loupe.unsaved: ~, eq: false}]
+- loupe.visible: //Outliner/room
+- loupe.visible: //Outliner/cube
+- loupe.visible: //Outliner/cube_2
+- loupe.click: //Viewport/Cameras
+- loupe.click: //##Combo_00/camera_2
+  check: [{loupe.eye: ~, near: [[0, 0, -7], 0.001]}]
+- loupe.screenshot: 21-reopened.png
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: view-reopened.png}
