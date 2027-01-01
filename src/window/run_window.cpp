@@ -1022,6 +1022,8 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
     ask.save |= menu.save;
     window::apply(editor, ask);
     window::step_save(editor);
+    // The observer's view is not one to key.
+    editor.path.key_asked &= !shown.observer.on;
     // A seek under way lands first: the view is keyed at the time it was taken to.
     if (!shown.timeline.seek_to) {
         window::step_key_view(editor, *shown.frames);

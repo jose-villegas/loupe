@@ -12,7 +12,7 @@ press S to fly back. Click the camera name to return.
 
 To key what you see, fly to a view and press **Key** in the Viewport, or K.
 The view goes into the key at the time shown, or into a new key there. You stay
-where you flew. Flying alone changes nothing.
+where you flew. Flying alone changes nothing, and the observer's view is not keyed.
 
 To go on past the last key, click the ruler beyond it or type a later Time, fly
 and press K. The new key ends the path. On a path that loops it goes before the
