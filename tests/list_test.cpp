@@ -63,16 +63,16 @@ click(FoldedLists& folded, const List& list, ImVec2 at) {
     return tick(folded, list).ask;
 }
 
-// A camera's keys in the Inspector at its default size in a 1280 by 800 window, with what stands over the list and
-// the status under it: how wide each of a point's three fields is, and whether the panel scrolls beside the list.
+// A camera's keys in an Inspector `height` tall and as wide as it opens, with what stands over the list and the
+// status under it: how wide each of a point's three fields is, and whether the panel scrolls beside the list.
 struct KeysShown {
     float field = 0;
     bool scrolls = false;
 };
 
 KeysShown
-keys_at_default_size(List list) {
-    constexpr ImVec2 PANEL{254, 456};
+keys_in_panel(List list, float height) {
+    constexpr float WIDTH = 254;
     constexpr float ABOVE = 168;
     KeysShown shown;
     FoldedLists folded;
@@ -86,8 +86,8 @@ keys_at_default_size(List list) {
     };
     for (int i = 0; i < 4; i++) {
         ImGui::NewFrame();
-        ImGui::SetNextWindowSize(PANEL);
-        ImGui::Begin("inspector", nullptr, ImGuiWindowFlags_NoTitleBar);
+        ImGui::SetNextWindowSize({WIDTH, height});
+        ImGui::Begin(std::to_string(height).c_str(), nullptr, ImGuiWindowFlags_NoTitleBar);
         ImGui::Dummy({1, ABOVE});
         (void)draw_list(folded, list);
         ImGui::Separator();
@@ -147,13 +147,18 @@ main() {
     list.count = 20;
     list.picked = 10;
     io.DisplaySize = {1280, 800};
-    const KeysShown keys = keys_at_default_size(list);
+    constexpr float DEFAULT = 456; // in a 1280 by 800 window
+    const KeysShown keys = keys_in_panel(list, DEFAULT);
     check(!keys.scrolls, "at the Inspector's default size only the list scrolls");
     {
         const FontScope mono(FontRole::Mono);
         check(keys.field >= ImGui::CalcTextSize("-331.8").x + ImGui::GetStyle().FramePadding.x,
               "a point's fields hold four digits, a sign and a point");
     }
+
+    const KeysShown low = keys_in_panel(list, DEFAULT / 2);
+    check(low.scrolls && low.field == keys.field,
+          "in a low panel the panel alone scrolls, and the fields stay as wide");
 
     list = {.name = "Empty one", .entry = {}, .empty = "Nothing here"};
     (void)tick(folded, list);

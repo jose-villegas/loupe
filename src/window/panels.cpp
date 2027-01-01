@@ -89,11 +89,12 @@ drag_left(float* value, float speed, const char* format) {
         ImGui::PopStyleColor();
         std::array<char, FIELD_TEXT_SIZE> text = {};
         ImGui::DataTypeFormatString(text.data(), static_cast<int>(text.size()), ImGuiDataType_Float, value, format);
-        const ImVec2 pad = ImGui::GetStyle().FramePadding;
         const ImVec2 min = ImGui::GetItemRectMin();
         const ImVec2 max = ImGui::GetItemRectMax();
-        ImGui::RenderTextClipped(ImVec2(min.x + pad.x, min.y), ImVec2(max.x - pad.x, max.y), text.data(), nullptr,
-                                 nullptr, ImVec2(0.0F, 0.5F));
+        // A long value takes the margins too: with its last digit cut, -300 would read as -30.
+        const float spare = max.x - min.x - ImGui::CalcTextSize(text.data()).x;
+        const float left = std::clamp(spare * 0.5F, 1.0F, inset);
+        ImGui::RenderTextClipped(ImVec2(min.x + left, min.y), max, text.data(), nullptr, nullptr, ImVec2(0.0F, 0.5F));
     }
     ImGui::PopStyleVar(2);
     return changed;

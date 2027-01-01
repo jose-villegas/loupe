@@ -70,6 +70,7 @@ std::optional<size_t> key_at(const std::vector<editor::CameraKey>& keys, float s
 struct ViewKeyed {
     std::vector<editor::CameraKey> keys;
     size_t index = 0;
+    bool added = false; // a new key, not one that was there
 };
 
 // None, with `why` set, when the view cannot be keyed.

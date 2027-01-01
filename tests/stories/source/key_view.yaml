@@ -47,4 +47,6 @@
 - loupe.click: //Outliner/camera
 - loupe.absent: "//Inspector/###key0"
 - loupe.click: //Inspector/Path keys
-- loupe.visible: "//Inspector/###key0"
+- loupe.wait: 2
+- name: Unfolded, it shows the picked key
+  loupe.visible: "//Inspector/###key3"

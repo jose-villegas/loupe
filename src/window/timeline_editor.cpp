@@ -990,7 +990,7 @@ frame_controls(Editor* editor, Frames& frames, Timeline& playback, const TimeAxi
     if (ask.toggle) {
         playback.toggle(frames);
     }
-    if (editor && clock.keys && ask.time > clock.duration) {
+    if (editor && clock.keys && ask.time && *ask.time > clock.duration) {
         seek_past(editor->path, frames, playback, clock.camera, *ask.time);
     } else if (ask.step != 0 || ask.time) {
         int target = shown + ask.step;
@@ -1003,26 +1003,33 @@ frame_controls(Editor* editor, Frames& frames, Timeline& playback, const TimeAxi
     }
 }
 
+// The scene's clock, on the path of the camera whose row is picked when there are rows.
+SceneClock
+scene_clock(const Editor* editor, const Frames& frames) {
+    const uint32_t now = frames.time_ms(frames.index() - 1);
+    if (!editor || editor->timeline.cameras.empty()) {
+        return {.seconds = static_cast<float>(now) / MS_PER_S,
+                .duration = static_cast<float>(frames.time_ms(frames.count() - 1)) / MS_PER_S};
+    }
+    const TimelineEdit& edit = editor->timeline;
+    const auto row = std::ranges::find(edit.cameras, edit.camera, &CameraRow::camera);
+    SceneClock clock{.camera = edit.camera, .keys = camera_keys(*editor, edit.camera)};
+    clock.duration = camera_length(frames, *row, clock.keys);
+    if (clock.keys) {
+        clock.seconds = shown_seconds(*editor, edit.camera);
+    } else if (const auto ms = static_cast<uint32_t>(std::lround(clock.duration * MS_PER_S)); ms > 0) {
+        clock.seconds = static_cast<float>(now % ms) / MS_PER_S;
+    }
+    return clock;
+}
+
 void
 draw_scene_rows(Editor* editor, Frames& frames, Timeline& playback) {
     TimelineDrawn empty;
     TimelineDrawn& drawn = editor ? editor->timeline.drawn : empty;
     const bool paths = editor && !editor->timeline.cameras.empty();
-    const uint32_t now = frames.time_ms(frames.index() - 1);
-    SceneClock clock{.seconds = static_cast<float>(now) / MS_PER_S,
-                     .duration = static_cast<float>(frames.time_ms(frames.count() - 1)) / MS_PER_S};
+    const SceneClock clock = scene_clock(editor, frames);
     if (paths) {
-        const auto& edit = editor->timeline;
-        const auto row = std::ranges::find(edit.cameras, edit.camera, &CameraRow::camera);
-        clock.camera = edit.camera;
-        clock.keys = camera_keys(*editor, edit.camera);
-        clock.duration = camera_length(frames, *row, clock.keys);
-        if (clock.keys) {
-            clock.seconds = shown_seconds(*editor, edit.camera);
-        } else {
-            const auto ms = static_cast<uint32_t>(std::lround(clock.duration * MS_PER_S));
-            clock.seconds = ms > 0 ? static_cast<float>(now % ms) / MS_PER_S : 0;
-        }
         key_view_key(*editor);
     }
     const ImVec2 origin = ImGui::GetCursorScreenPos();

@@ -188,9 +188,9 @@ key_fields(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& ke
     }
     int handle_on = static_cast<int>(pick.point);
     ImGui::TextUnformatted("Handle on");
-    ImGui::SameLine();
+    flow(check_width("eye"));
     radio_button("eye##handle", &handle_on, static_cast<int>(KeyPoint::Eye));
-    ImGui::SameLine();
+    flow(check_width("look_at"));
     radio_button("look_at##handle", &handle_on, static_cast<int>(KeyPoint::LookAt));
     if (editor.path.key) {
         editor.path.key->point = static_cast<KeyPoint>(handle_on);
@@ -338,6 +338,7 @@ view_keyed(const Editor& editor, const Frames& frames, std::string* why) {
     if (!with) {
         return std::nullopt;
     }
+    keyed.added = with->size() > keys.size();
     keyed.keys = std::move(*with);
     return keyed;
 }
@@ -367,9 +368,8 @@ draw_key_view(Editor& editor, const Frames& frames) {
     const std::optional<ViewKeyed> keyed = view_keyed(editor, frames, &why);
     std::string tip = "Cannot key this view: " + why;
     if (keyed) {
-        const bool added = keyed->keys.size() > selected_path(editor)->keys.size();
-        tip = added ? std::format("Key this view (K): a new key at {:.2f} s", keyed->keys[keyed->index].t)
-                    : std::format("Key this view (K): key {} takes it", keyed->index);
+        tip = keyed->added ? std::format("Key this view (K): a new key at {:.2f} s", keyed->keys[keyed->index].t)
+                           : std::format("Key this view (K): key {} takes it", keyed->index);
     }
     const std::string label = std::format("{} Key", icon::KEY_VIEW);
     const float width = button_width(label.c_str());

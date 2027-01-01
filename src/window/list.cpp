@@ -15,8 +15,8 @@ namespace loupe::window {
 
 namespace {
 
-// The rows a list may always show; more where its panel has room for them and the foot.
-constexpr float ROWS = 8.0F;
+// Under this many rows of room a list takes its whole height, and its panel scrolls instead of it.
+constexpr float ROWS = 5.0F;
 
 // Greyed text over the last item, at its right.
 void
@@ -55,7 +55,23 @@ draw_button(const ListButton& button, const char* glyph) {
     return pressed;
 }
 
-// The entries, in a box that scrolls once it is long. One newly picked is scrolled to, its fields with it.
+// Entry `i`'s row, with its fields under it when it is the picked one; true when it was clicked.
+bool
+draw_entry(const List& list, size_t i, bool scroll_to) {
+    const bool picked = list.picked == i;
+    ImGui::BeginGroup();
+    const bool clicked = draw_row(list.entry(i), picked);
+    if (picked && list.fields) {
+        list.fields();
+    }
+    ImGui::EndGroup();
+    if (picked && scroll_to) {
+        ImGui::ScrollToItem(ImGuiScrollFlags_KeepVisibleEdgeY);
+    }
+    return clicked;
+}
+
+// The entries, in a box that scrolls once it is long and its panel has room. One newly picked is scrolled to, its fields with it.
 std::optional<size_t>
 draw_entries(const List& list) {
     std::optional<size_t> clicked;
@@ -65,7 +81,7 @@ draw_entries(const List& list) {
     const float foot =
         ImGui::GetFrameHeight() + ImGui::GetTextLineHeight() + (4 * style.ItemSpacing.y) + style.WindowPadding.y;
     const float room = panel->InnerRect.Max.y - ImGui::GetCursorScreenPos().y - panel->Scroll.y - foot;
-    const float most = std::max(room, ROWS * ImGui::GetTextLineHeightWithSpacing());
+    const float most = room < ROWS * ImGui::GetTextLineHeightWithSpacing() ? FLT_MAX : room;
     // Rows and fields keep the ids they would have in the panel itself.
     const ImGuiID ids = panel->IDStack.back();
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ROW_COLOUR);
@@ -81,17 +97,8 @@ draw_entries(const List& list) {
         const bool moved = std::exchange(*last, picked) != picked;
         ImGui::PushOverrideID(ids);
         for (size_t i = 0; i < list.count; i++) {
-            const bool is_picked = list.picked == i;
-            ImGui::BeginGroup();
-            if (draw_row(list.entry(i), is_picked)) {
+            if (draw_entry(list, i, moved)) {
                 clicked = i;
-            }
-            if (is_picked && list.fields) {
-                list.fields();
-            }
-            ImGui::EndGroup();
-            if (is_picked && moved) {
-                ImGui::ScrollToItem(ImGuiScrollFlags_KeepVisibleEdgeY);
             }
         }
         if (list.count == 0) {
