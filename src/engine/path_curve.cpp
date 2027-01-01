@@ -32,8 +32,8 @@ pose_on(const PathCurve& curve, float seconds) {
                                    .interp = ANIM_LINEAR,
                                    .quaternion = 1};
     std::array<float, ANIM_WIDTH_MAX> eye{}, turn{};
-    engine().anim_track_sample(&translation, seconds, eye.data());
-    engine().anim_track_sample(&rotation, seconds, turn.data());
+    any_engine().anim_track_sample(&translation, seconds, eye.data());
+    any_engine().anim_track_sample(&rotation, seconds, turn.data());
     transformf_t pose = transformf_identity();
     transformf_set_position(&pose, vec3f_t{eye[0], eye[1], eye[2]});
     transformf_set_rotation(&pose, quatf_t{turn[0], turn[1], turn[2], turn[3]});

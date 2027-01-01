@@ -78,6 +78,7 @@ add_library(loupe_core OBJECT
     src/engine/engine_frame.cpp
     src/engine/frames.cpp
     src/engine/renderer.cpp
+    src/engine/second_view.cpp
     src/engine/path_curve.cpp
     src/git_address.cpp
     src/library.cpp
@@ -234,6 +235,7 @@ add_library(loupe_window OBJECT
     src/window/timeline_editor.cpp
     src/window/source_fetch.cpp
     src/window/source_view.cpp
+    src/window/camera_view.cpp
     src/window/scene_marks.cpp
     src/window/scene_view.cpp
     src/window/shot.cpp

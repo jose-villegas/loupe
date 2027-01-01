@@ -1,0 +1,64 @@
+// What another camera sees of the open scene, drawn beside the main view: a
+// second copy of its renderer on a thread of its own, told each moment the main
+// view shows. The main view never waits for it, so its picture may come late.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "engine/frames.hpp"
+#include "options.hpp"
+
+namespace loupe {
+
+class SecondView {
+  public:
+    // One drawn picture, in Frame's rows, and what it was asked as.
+    struct Picture {
+        std::vector<uint8_t> bgr;
+        int width = 0, height = 0;
+        size_t stride = 0;
+        std::string camera;
+        uint32_t t_ms = 0;
+        uint64_t edited = 0;
+        int shrink = 1;
+        double draw_ms = 0; // from the ask taken to the picture drawn
+
+        Frame
+        frame() const {
+            return {.bgr = bgr, .width = width, .height = height, .stride = stride};
+        }
+    };
+
+    // Of the scene opened from `built` with `options`; the copy is made and opened on the thread, at the first ask.
+    SecondView(Options options, Frames::BuiltPack built);
+    // Waits for nothing: the thread ends by itself, after the step it is in.
+    ~SecondView();
+    // Waits for the threads of the views destroyed so far, and with them their copies' files. For the thread that
+    // destroys views, before the program ends.
+    static void wait_for_ended();
+    SecondView(const SecondView&) = delete;
+    SecondView& operator=(const SecondView&) = delete;
+    SecondView(SecondView&&) = delete;
+    SecondView& operator=(SecondView&&) = delete;
+
+    // Asks for `moment` through `camera`, in place of an ask not taken yet; each
+    // pixel of the picture is the mean of a square `shrink` pixels wide.
+    void ask(Frames::Moment moment, std::string camera, int shrink = 1);
+    // The newest picture, once.
+    std::optional<Picture> take();
+    // The copy did not open, or a draw failed: there will be no more pictures. Said once in the log.
+    bool failed() const;
+
+  private:
+    struct Worker;
+    std::shared_ptr<Worker> worker_; // the thread's too, which may outlive this
+    std::jthread thread_;
+};
+
+} // namespace loupe

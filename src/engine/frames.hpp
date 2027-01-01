@@ -7,11 +7,13 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
 #include <stop_token>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "engine/pose.hpp"
@@ -161,6 +163,34 @@ class Frames {
     // drawn again with it. False, with `why` set and the director as it was,
     // when the director refuses it (director_set_tracks).
     bool set_tracks(const std::string& director, std::vector<uint8_t> trck, std::string* why);
+
+    // Everything set on a scene that its frames are drawn with, by object name. Frames keeps no such setting
+    // elsewhere, and show() names each field, so one added here cannot be left out of a second view.
+    struct Edits {
+        std::map<std::string, transformf_t> placed; // place()
+        std::map<std::string, PoseAt> flown;        // fly()
+        std::map<std::string, uint32_t> held;       // seek_director(), the time each stands at
+        std::map<std::string, std::shared_ptr<const std::vector<uint8_t>>> tracks; // set_tracks()
+        bool textures = false;                                                     // set_textures()
+    };
+
+    // What the shown frame shows, whichever camera it is seen through: for a Frames on another thread.
+    struct Moment {
+        uint32_t t_ms = 0;
+        uint64_t edited = 0; // counts the changes to `edits`
+        Edits edits;
+        std::map<std::string, uint32_t> directors; // the time each held or playing director stands at
+        std::map<std::string, uint32_t> stopped;   // and each other one, whose objects stay where they are placed
+    };
+
+    // None for a stream, or before a frame is drawn.
+    std::optional<Moment> moment() const;
+    // For a Frames opened only to show() moments: draws its first frame and keeps the state after it.
+    bool prepare_to_show(std::string* why);
+    // Draws `moment` through `camera`. One frame when it follows the last one shown; else a few from the kept
+    // state, however far it lies. False when the scene has no such camera or a draw failed.
+    bool show(const Moment& moment, const std::string& camera);
+
     // The clip time frame `index` is drawn at: the dts up to it, the run's dt past those drawn.
     uint32_t time_ms(int index) const;
     // Whether `object` is the camera the frames are drawn through.
@@ -263,8 +293,32 @@ class Frames {
     // Draws the shown frame again from the held checkpoint without any observer,
     // one step, then frees the hold; true when nothing is held.
     bool redraw_unheld();
+    // Brings the state kept by prepare_to_show() to `moment`, a few small steps short of its time.
+    bool jump_near(const Moment& moment);
     explicit Frames(std::unique_ptr<State> state);
-    std::unique_ptr<State> state_;
+
+    // The state, for the thread that opened it: any other throws rather than draw into another run.
+    class Own {
+      public:
+        explicit Own(std::unique_ptr<State> state);
+        ~Own();
+        Own(const Own&) = delete;
+        Own& operator=(const Own&) = delete;
+        Own(Own&&) = delete;
+        Own& operator=(Own&&) = delete;
+        State* operator->() const;
+
+        State&
+        operator*() const {
+            return *operator->();
+        }
+
+      private:
+        std::unique_ptr<State> state_;
+        std::thread::id thread_;
+    };
+
+    Own state_;
 };
 
 // The frames from a camera path's start to its end, `dt_ms` (> 0) apart.

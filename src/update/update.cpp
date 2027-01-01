@@ -13,6 +13,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "engine/renderer.hpp"
 #include "failure.hpp"
 #include "log/log.hpp"
 #include "options.hpp"
@@ -812,6 +813,7 @@ settle(const Copy& copy) {
             fs::remove_all(entry.path(), error);
         }
     }
+    remove_left_copies();
     if (copy.config.empty()) {
         return std::nullopt;
     }

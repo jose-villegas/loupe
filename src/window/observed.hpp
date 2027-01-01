@@ -92,6 +92,9 @@ struct Observed {
     std::string tool, shot_status;
     bool marks = false, origin = false;
     bool local_axes = false, toolbox_over_picture = false;
+    // The camera whose view the Viewport's corner shows, of the moment shown; empty while none does or it is late.
+    std::string camera_view;
+    double camera_view_ms = 0; // its last picture's drawing, off the window's thread
     // The reference beside the scene: its name, empty with none; the scene objects it stands for; and the names
     // another version was placed by.
     std::string compare, compare_why; // compare_why: why the last one asked for did not come

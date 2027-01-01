@@ -12,9 +12,10 @@ set(sponza "${packs}/sponza.apak")
 # its path name this one, as autana's app and viewer test do.
 set(sponza_camera camera)
 set(water "${packs}/water.apak")
+set(clips_toml "${CMAKE_CURRENT_SOURCE_DIR}/stories/timeline/clips/clips.scene.toml")
 add_test(NAME packs COMMAND "${Python3_EXECUTABLE}" "${AUTANA_DIR}/launcher/tools/r3d/build_pack.py" -o "${packs}"
                             "${sponza_toml}" "${demo}/water/water.scene.toml"
-                            "${CMAKE_CURRENT_SOURCE_DIR}/flight/flight.scene.toml")
+                            "${CMAKE_CURRENT_SOURCE_DIR}/flight/flight.scene.toml" "${clips_toml}")
 set_tests_properties(packs PROPERTIES FIXTURES_SETUP packs)
 
 # A test on the packs, one at a time: each run draws the same scene.
@@ -350,6 +351,16 @@ add_test(NAME icons COMMAND icons_test "${PROJECT_SOURCE_DIR}/third_party/IconFo
 add_executable(path_editor_test path_editor_test.cpp)
 target_link_libraries(path_editor_test PRIVATE loupe_core loupe_window)
 add_test(NAME path_editor COMMAND path_editor_test)
+add_executable(second_view_test second_view_test.cpp)
+target_link_libraries(second_view_test PRIVATE loupe_core)
+add_test(NAME second_view COMMAND second_view_test "${sponza}" "${CMAKE_CURRENT_BINARY_DIR}/second_view.bmp" lion tour)
+add_test(NAME second_view_director COMMAND second_view_test "${packs}/flight.apak"
+                                                              "${CMAKE_CURRENT_BINARY_DIR}/second_view_director.bmp" prop_0 camera)
+add_test(NAME second_view_tracks COMMAND second_view_test "${packs}/clips.apak"
+         "${CMAKE_CURRENT_BINARY_DIR}/second_view_tracks.bmp" capybara camera "${clips_toml}")
+on_packs(second_view)
+on_packs(second_view_tracks)
+on_packs(second_view_director)
 add_executable(place_test place_test.cpp)
 target_link_libraries(place_test PRIVATE loupe_core)
 add_test(NAME place COMMAND place_test "${sponza}" "${CMAKE_CURRENT_BINARY_DIR}/place.bmp" ${sponza_camera})

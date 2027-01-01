@@ -147,6 +147,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `tool`, `local_axes` | the selected tool's name and whether the handles use local axes |
 | `marks`, `origin` | whether the icons over the picture and the lines through the origin are switched on |
 | `toolbox_over_picture` | whether the toolbox overlaps the Viewport picture |
+| `camera_view` | the camera whose view the Viewport's corner shows, at the time shown; empty while none does or its picture is late |
+| `camera_view_ms` | how long that picture took to draw, off the window's thread |
 | `shot_status` | the result of Copy Shot or Copy Pose |
 | `draw_ms` | a scene's: the wall ms autana took to draw each of its latest 30 engine frames, averaged. The present's pace caps `fps`, not this |
 | `frame_current` | whether the viewport shows the engine's latest frame: none drawn since it was last uploaded |

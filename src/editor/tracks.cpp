@@ -177,7 +177,7 @@ Curve::at(float t) const {
                                .interp = interp_,
                                .quaternion = static_cast<uint8_t>(quaternion_ ? 1 : 0)};
     std::array<float, ANIM_WIDTH_MAX> sampled{};
-    engine().anim_track_sample(&view, t, sampled.data());
+    any_engine().anim_track_sample(&view, t, sampled.data());
     std::copy_n(sampled.begin(), out.size(), out.begin());
     return out;
 }
