@@ -75,14 +75,43 @@ frame_asked(SceneView& scene, const CompareView& sources, const Frames& frames, 
 }
 
 void
-draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames& frames) {
+draw_picture(SceneView& scene, CompareView& sources, Editor& editor, const Frames& frames, bool editing) {
+    MeshView& mesh = *sources.reference;
+    const auto rect = draw_flight_picture(scene.flight, mesh, editing && editor.handle == Handle::Look);
+    if (!rect) {
+        return;
+    }
+    if (editor.marks.shown || selected_path(editor) != nullptr) {
+        mesh.copy_depth();
+    }
+    const draw::PictureDepth depth = mesh.drawing().depth();
+    const auto pick = [&](ImVec2 at) -> std::string {
+        const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
+        const auto x = static_cast<int>((at.x - rect->min.x) * pixels.x);
+        const auto y = static_cast<int>((at.y - rect->min.y) * pixels.y);
+        const uint32_t id = mesh.drawing().instance_at(x, y);
+        return id == 0 ? std::string{} : sources.parts.at(id - 1).object;
+    };
+    draw_handles(editor, frames, {.camera = scene.flight.camera, .frame = *rect, .through = {}, .depth = &depth}, true,
+                 pick, editing);
+    if (editing) {
+        scene.dragging = editor.handle_owner == ImGui::GetID("Handles");
+        ImGui::SetCursorScreenPos(rect->min);
+        draw_toolbox(editor);
+    }
+}
+
+void
+draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames& frames, bool editing) {
     // The texture still holds the previous tick's picture. Navigation may
     // already have moved the flight beyond the camera used to draw it.
     const ScenePicture picture{.mesh = *sources.reference, .camera = scene.flight.camera, .frame = scene.picture_frame};
     draw_shot(scene.shot, frames, &picture);
     draw_marks_buttons(editor.marks);
-    ui::flow(ImGui::GetFrameHeight());
-    draw_axes(editor);
+    if (editing) {
+        ui::flow(ImGui::GetFrameHeight());
+        draw_axes(editor);
+    }
     draw_lighting(sources, frames);
     draw_left_out(sources);
     if (sources.drawn != frames.drawn() || scene.placements != frames.placements()
@@ -103,25 +132,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         return;
     }
     scene.picture_frame = frames.index() - 1;
-    MeshView& mesh = *sources.reference;
-    if (const auto rect = draw_flight_picture(scene.flight, mesh, editor.handle == Handle::Look)) {
-        if (editor.marks.shown || selected_path(editor) != nullptr) {
-            mesh.copy_depth();
-        }
-        const draw::PictureDepth depth = mesh.drawing().depth();
-        const auto pick = [&](ImVec2 at) -> std::string {
-            const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
-            const auto x = static_cast<int>((at.x - rect->min.x) * pixels.x);
-            const auto y = static_cast<int>((at.y - rect->min.y) * pixels.y);
-            const uint32_t id = mesh.drawing().instance_at(x, y);
-            return id == 0 ? std::string{} : sources.parts.at(id - 1).object;
-        };
-        draw_handles(editor, frames, {.camera = scene.flight.camera, .frame = *rect, .through = {}, .depth = &depth},
-                     true, pick);
-        scene.dragging = editor.handle_owner == ImGui::GetID("Handles");
-        ImGui::SetCursorScreenPos(rect->min);
-        draw_toolbox(editor);
-    }
+    draw_picture(scene, sources, editor, frames, editing);
     trace_after_layout(sources);
     scene.left = flown_of(scene.flight);
 }
@@ -157,7 +168,7 @@ prepare_sources(const DockPanels& panels, SceneView& scene, const Editor& editor
 
 void
 draw_scene_view(DockPanels& panels, SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,
-                const std::filesystem::path& config, const SceneSources& from) {
+                const std::filesystem::path& config, const SceneSources& from, bool editing) {
     scene.dragging = false;
     if (!editor.frame_object.empty()) {
         scene.focus = true;
@@ -172,7 +183,7 @@ draw_scene_view(DockPanels& panels, SceneView& scene, Editor& editor, const Fram
     }
     if (panels.begin(Panel::Scene)) {
         if (scene.sources) {
-            draw_placed(scene, *scene.sources, editor, frames);
+            draw_placed(scene, *scene.sources, editor, frames, editing);
         } else if (scene.job.running()) {
             if (draw_reading(scene.job, "Reading the scene's sources", from.fetching)) {
                 // Said until Scene is asked for again, which reads anew.

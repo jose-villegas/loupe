@@ -33,3 +33,25 @@
 - loupe.double_click: //Outliner/ridden
 - loupe.drag: {panel: Scene, button: left, by: [0, -55]}
   check: [{loupe.unsaved: ~, eq: false}]
+- name: The Viewport's observer leaves Scene available for picking only
+  loupe.click: //Viewport
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/cull
+- loupe.check: //Viewport/observer
+- loupe.double_click: //Outliner/prop
+- loupe.absent: //Scene/**/Move (W)
+- loupe.absent: //Scene/Local axes
+- loupe.key: Escape
+- loupe.drag: {panel: Scene, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, eq: prop}]
+- loupe.drag: {panel: Scene, button: left, by: [0, -55]}
+  check: [{loupe.unsaved: ~, eq: false}]
+- name: Turning the observer off restores Scene's handles
+  loupe.click: //Viewport
+- loupe.uncheck: //Viewport/observer
+- loupe.double_click: //Outliner/prop
+- loupe.visible: //Scene/**/Move (W)
+- loupe.drag: {panel: Scene, button: left, by: [0, -55]}
+  check: [{loupe.unsaved: ~, eq: true}]
+- loupe.key: ctrl+z
+  check: [{loupe.unsaved: ~, eq: false}]

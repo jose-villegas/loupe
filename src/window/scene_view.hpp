@@ -34,6 +34,6 @@ struct SceneSources {
 };
 
 void draw_scene_view(DockPanels& panels, SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,
-                     const std::filesystem::path& config, const SceneSources& from);
+                     const std::filesystem::path& config, const SceneSources& from, bool editing);
 
 } // namespace loupe::window

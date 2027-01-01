@@ -864,22 +864,35 @@ draw_view_cube(const char* id, const ViewCamera& camera, const FrameRect& frame)
     return ImGuizmo::IsViewManipulateHovered();
 }
 
+static void
+pick_read_only(Editor& editor, const Frames& frames, const MarkCanvas& canvas, const std::string& icon,
+               const PickObject& pick_object, bool over_cube) {
+    if (!over_cube && pick_click(editor, canvas.view.frame)) {
+        pick(editor, frames, canvas, icon, pick_object);
+    }
+}
+
 void
 draw_handles(Editor& editor, const Frames& frames, const MarkedView& picture, bool show_marks,
-             const PickObject& pick_object) {
-    follow_driven(editor, frames);
+             const PickObject& pick_object, bool editing) {
     const FrameRect& frame = picture.frame;
     const ViewCamera& camera = picture.camera;
     const std::string icon = show_marks ? draw_marks(editor, frames, picture) : "";
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const int first_command = draw->CmdBuffer.Size - 1;
+    const MarkCanvas canvas{.view = picture, .draw = *draw, .dpi = ImGui::GetStyle().FontScaleDpi};
+    const bool over_cube = draw_view_cube(ImGui::GetCurrentWindow()->Name, camera, frame);
+    if (!editing) {
+        pick_read_only(editor, frames, canvas, icon, pick_object, over_cube);
+        return;
+    }
+    follow_driven(editor, frames);
     const mat4f_t view = editor::view_matrix(camera);
     const mat4f_t projection = editor::projection_matrix(camera, camera.near_z * FAR_IN_NEARS);
     const GizmoMatrix gizmo_view = gizmo(view), gizmo_projection = gizmo(projection);
     const ImVec2 min = frame.min, max = frame.max;
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    const int first_command = draw->CmdBuffer.Size - 1;
     const ImGuiID view_id = ImGui::GetID("Handles");
     const ImGuiID owner = editor.handle_owner != 0 ? editor.handle_owner : editor.path.handle_owner;
-    const bool over_cube = draw_view_cube(ImGui::GetCurrentWindow()->Name, camera, frame);
     const bool interact =
         owner == view_id || (!over_cube && !ImGui::GetIO().KeyAlt && !ImGui::IsMouseDown(ImGuiMouseButton_Right));
     const bool clicked = owner == 0 && !over_cube && pick_click(editor, frame);
@@ -888,7 +901,6 @@ draw_handles(Editor& editor, const Frames& frames, const MarkedView& picture, bo
     ImGuizmo::SetOrthographic(false);
     ImGuizmo::SetRect(min.x, min.y, max.x - min.x, max.y - min.y);
     // A picked key's handle stands in for its camera's own.
-    const MarkCanvas canvas{.view = picture, .draw = *draw, .dpi = ImGui::GetStyle().FontScaleDpi};
     const PathHandles on_path = draw_path(editor, frames, canvas, view, projection, view_id, interact, clicked);
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     std::optional<mat4f_t> parent = object != nullptr ? frames.parent_world(object->path) : std::nullopt;
@@ -929,9 +941,9 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, bool 
 }
 
 void
-finish_handles(Editor& editor) {
+finish_handles(Editor& editor, bool editing) {
     const ImGuiID owner = editor.handle_owner != 0 ? editor.handle_owner : editor.path.handle_owner;
-    if (owner == 0 || editor.handle_tick == ImGui::GetFrameCount()) {
+    if (owner == 0 || (editing && editor.handle_tick == ImGui::GetFrameCount())) {
         return;
     }
     ImGuizmo::PushID(static_cast<int>(owner));

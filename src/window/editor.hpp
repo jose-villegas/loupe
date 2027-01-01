@@ -190,11 +190,11 @@ struct MarkedView;
 using PickObject = std::function<std::string(ImVec2)>;
 // Draws the shared handles in this picture. Without a picker, use the engine's object origins.
 void draw_handles(Editor& editor, const Frames& frames, const MarkedView& picture, bool show_marks,
-                  const PickObject& pick = {});
+                  const PickObject& pick = {}, bool editing = true);
 // The engine picture's camera and depth.
 void draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, bool show_marks = false);
-// Ends a drag whose panel was hidden before it could finish.
-void finish_handles(Editor& editor);
+// Ends a drag whose panel was hidden or stopped editing before it could finish.
+void finish_handles(Editor& editor, bool editing);
 // Reads the selected object's driven fields at the time `frames` shows. What was typed is dropped once that time moves
 // or another object is selected.
 void follow_driven(Editor& editor, const Frames& frames);
