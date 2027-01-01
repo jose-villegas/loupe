@@ -1,4 +1,5 @@
-#include "window/name_field.hpp"
+// A name field edited in place.
+#include "ui/name_field.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -7,7 +8,7 @@
 // After imgui.h, whose types its header uses without including it.
 #include "imgui_internal.h"
 
-namespace loupe::window {
+namespace loupe::ui {
 
 namespace {
 
@@ -83,4 +84,4 @@ rename_key() {
            && ImGui::IsKeyPressed(ImGuiKey_F2, false);
 }
 
-} // namespace loupe::window
+} // namespace loupe::ui

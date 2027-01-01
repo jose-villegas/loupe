@@ -16,15 +16,18 @@
 #include "editor/keys_file.hpp"
 #include "editor/placement.hpp"
 #include "engine/engine_frame.hpp"
+#include "failure.hpp"
 #include "imgui_internal.h"
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "project/lighting.hpp"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
+#include "ui/draw_failure.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/scene_marks.hpp"
-#include "window/theme.hpp"
-#include "window/wait_notice.hpp"
+#include "window/visuals.hpp"
 
 namespace loupe::window {
 
@@ -49,10 +52,10 @@ struct Tool {
 };
 
 constexpr std::array<Tool, 4> TOOLS = {{
-    {.handle = Handle::Look, .key = ImGuiKey_Q, .name = "Look (Q)", .icon = icon::LOOK},
-    {.handle = Handle::Move, .key = ImGuiKey_W, .name = "Move (W)", .icon = icon::MOVE},
-    {.handle = Handle::Rotate, .key = ImGuiKey_E, .name = "Rotate (E)", .icon = icon::ROTATE},
-    {.handle = Handle::Scale, .key = ImGuiKey_R, .name = "Scale (R)", .icon = icon::SCALE},
+    {.handle = Handle::Look, .key = ImGuiKey_Q, .name = "Look (Q)", .icon = ui::icon::LOOK},
+    {.handle = Handle::Move, .key = ImGuiKey_W, .name = "Move (W)", .icon = ui::icon::MOVE},
+    {.handle = Handle::Rotate, .key = ImGuiKey_E, .name = "Rotate (E)", .icon = ui::icon::ROTATE},
+    {.handle = Handle::Scale, .key = ImGuiKey_R, .name = "Scale (R)", .icon = ui::icon::SCALE},
 }};
 // The Saving dialog's width, in font sizes.
 constexpr float SAVING_WIDTH = 32.0F;
@@ -264,7 +267,7 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
         }
         ImGui::BeginDisabled(driver_of(editor.work.docs, object.path, field.name).camera_path);
         // The style's own colour: GetColorU32 would fade a greyed field twice.
-        ImGui::PushStyleColor(ImGuiCol_Text, waits ? ImGui::ColorConvertU32ToFloat4(SELECTED_MARK)
+        ImGui::PushStyleColor(ImGuiCol_Text, waits ? ImGui::ColorConvertU32ToFloat4(ui::SELECTED_MARK)
                                                    : ImGui::GetStyleColorVec4(ImGuiCol_Text));
         if (field_row(editor::PLACEMENT_FIELDS[i].name, column, placement.*field.values, FIELD_SPEEDS[i], "%.4g")) {
             take_field(editor, object, field, by, placement);
@@ -279,7 +282,7 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
         ImGui::EndDisabled();
     }
     if (editor.refused.object == object.path && !editor.refused.why.empty()) {
-        hint(("Not taken: " + editor.refused.why).c_str());
+        ui::hint(("Not taken: " + editor.refused.why).c_str());
     }
 }
 
@@ -295,7 +298,7 @@ driven_lines(const Editor& editor, const editor::Object& object) {
         }
     }
     for (const auto& [source, names] : fields) {
-        hint(std::format("{} drives {}", source, names).c_str());
+        ui::hint(std::format("{} drives {}", source, names).c_str());
     }
 }
 
@@ -309,19 +312,20 @@ collect_check(Editor& editor) {
 
 // What the last save's bake check found, or that it is still asking.
 void
-draw_bake_check(const Editor& editor, FoldedLists& folded) {
+draw_bake_check(const Editor& editor, ui::FoldedLists& folded) {
     if (editor.checking.running()) {
-        draw_wait_notice(wait_notice("Checking which bakes changed", editor.checking.elapsed_s()));
+        ui::draw_wait_notice(ui::wait_notice("Checking which bakes changed", editor.checking.elapsed_s()));
     } else if (editor.checked) {
         if (!editor.checked->ok) {
-            draw_failure("Bake check failed: " + editor.checked->why);
+            const auto why = "Bake check failed: " + editor.checked->why;
+            ui::draw_failure(headline(why), detail(why));
         } else if (editor.checked->rebake_rows.empty()) {
             ImGui::TextWrapped("Re-keys no bakes");
         } else {
             const std::vector<std::string>& rows = editor.checked->rebake_rows;
-            (void)draw_list(folded, {.name = "Re-keyed bakes", .count = rows.size(), .entry = [&rows](size_t i) {
-                                         return ListEntry{.label = rows[i], .detail = {}, .tip = rows[i]};
-                                     }});
+            (void)ui::draw_list(folded, {.name = "Re-keyed bakes", .count = rows.size(), .entry = [&rows](size_t i) {
+                                             return ui::ListEntry{.label = rows[i], .detail = {}, .tip = rows[i]};
+                                         }});
         }
     }
 }
@@ -475,7 +479,7 @@ edit_keys(Editor& editor) {
     if (ImGui::IsPopupOpen(SAVING.title.data())) {
         return ask;
     }
-    if (clear_selection_key() && !dragging(editor)) {
+    if (ui::clear_selection_key() && !dragging(editor)) {
         editor.selected.clear();
         editor.path.key.reset();
     }
@@ -661,15 +665,15 @@ finish_saves(Editor& editor) {
     }
 }
 
-static DialogType
+static ui::DialogType
 save_dialog_type(const Editor* editor) {
     if (editor == nullptr || saving(*editor)) {
-        return DialogType::None;
+        return ui::DialogType::None;
     }
     if (!editor->save_failed.empty()) {
-        return DialogType::Error;
+        return ui::DialogType::Error;
     }
-    return unsaved(*editor) ? DialogType::Warning : DialogType::None;
+    return unsaved(*editor) ? ui::DialogType::Warning : ui::DialogType::None;
 }
 
 static Closing
@@ -679,13 +683,13 @@ draw_save_question(const Editor& editor) {
         message = editor.status + '\n';
     }
     message += std::format("Save changes to {}?", utf8(editor.work.docs.scene.toml.filename()));
-    modal_message(message.c_str(), ImGui::GetFontSize() * SAVING_WIDTH);
-    modal_actions({"Cancel", "Don't save", "Save"});
+    ui::modal_message(message.c_str(), ImGui::GetFontSize() * SAVING_WIDTH);
+    ui::modal_actions({"Cancel", "Don't save", "Save"});
     const bool cancel = ImGui::Button("Cancel");
     ImGui::SameLine();
     const bool leave = ImGui::Button("Don't save");
     ImGui::SameLine();
-    const bool save = accent_button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    const bool save = ui::accent_button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
     if (cancel) {
         return Closing::Cancel;
     }
@@ -698,25 +702,25 @@ draw_save_question(const Editor& editor) {
 static Closing
 draw_save_progress(const Editor* editor) {
     if (editor != nullptr) {
-        draw_wait_notice(
-            wait_notice_at_once("Saving " + utf8(editor->work.docs.scene.toml.filename()), editor->saving.elapsed_s()),
-            false, ImGui::GetFontSize() * SAVING_WIDTH);
+        ui::draw_wait_notice(ui::wait_notice_at_once("Saving " + utf8(editor->work.docs.scene.toml.filename()),
+                                                     editor->saving.elapsed_s()),
+                             false, ImGui::GetFontSize() * SAVING_WIDTH);
     }
-    modal_actions({"Cancel"});
-    return accent_button("Cancel") ? Closing::Cancel : Closing::Wait;
+    ui::modal_actions({"Cancel"});
+    return ui::accent_button("Cancel") ? Closing::Cancel : Closing::Wait;
 }
 
 Closing
 draw_saving(const Editor* editor) {
     const char* const title = SAVING.title.data();
-    const DialogType type = save_dialog_type(editor);
-    const bool asking = type != DialogType::None;
+    const ui::DialogType type = save_dialog_type(editor);
+    const bool asking = type != ui::DialogType::None;
     if ((asking || (editor != nullptr && !save_notice(*editor).text.empty())) && !ImGui::IsPopupOpen(title)) {
         ImGui::OpenPopup(title);
     }
-    const Modal modal = begin_modal(title, type);
-    if (modal != Modal::Open) {
-        return modal == Modal::Dismissed ? Closing::Cancel : Closing::Wait;
+    const ui::Modal modal = ui::begin_modal(title, type);
+    if (modal != ui::Modal::Open) {
+        return modal == ui::Modal::Dismissed ? Closing::Cancel : Closing::Wait;
     }
     const Closing pressed = asking ? draw_save_question(*editor) : draw_save_progress(editor);
     if (editor == nullptr || pressed == Closing::Cancel || pressed == Closing::Leave) {
@@ -726,10 +730,10 @@ draw_saving(const Editor* editor) {
     return pressed;
 }
 
-WaitNotice
+ui::WaitNotice
 save_notice(const Editor& editor) {
-    return wait_notice("Saving " + utf8(editor.work.docs.scene.toml.filename()),
-                       editor.saving.running() ? editor.saving.elapsed_s() : 0);
+    return ui::wait_notice("Saving " + utf8(editor.work.docs.scene.toml.filename()),
+                           editor.saving.running() ? editor.saving.elapsed_s() : 0);
 }
 
 void
@@ -738,20 +742,20 @@ draw_outliner(Editor& editor, OutlinerMenu& menu) {
 }
 
 void
-draw_inspector(Editor& editor, FoldedLists& folded) {
+draw_inspector(Editor& editor, ui::FoldedLists& folded) {
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     if (object == nullptr) {
-        hint("Select an object in the outliner or the viewport");
+        ui::hint("Select an object in the outliner or the viewport");
     } else {
         ImGui::TextWrapped("%s", object->path.c_str());
         component_names(object->components);
         if (object->baked) {
-            ImGui::PushStyleColor(ImGuiCol_Text, WARNING_COLOUR);
+            ImGui::PushStyleColor(ImGuiCol_Text, ui::WARNING_COLOUR);
             ImGui::TextWrapped("%s %s", icon::BAKED.glyph, icon::BAKED.name);
             ImGui::PopStyleColor();
         }
         if (!editor::placeable(*object)) {
-            hint(object->locked.c_str());
+            ui::hint(object->locked.c_str());
         }
         std::array<const char*, editor::PLACEMENT_FIELDS.size()> labels = {};
         for (size_t i = 0; i < editor::PLACEMENT_FIELDS.size(); i++) {
@@ -768,13 +772,13 @@ draw_inspector(Editor& editor, FoldedLists& folded) {
 }
 
 void
-draw_save_status(const Editor& editor, FoldedLists& folded) {
+draw_save_status(const Editor& editor, ui::FoldedLists& folded) {
     ImGui::Separator();
-    hint(unsaved(editor) ? "Unsaved changes (Ctrl+S saves)" : "No unsaved changes");
+    ui::hint(unsaved(editor) ? "Unsaved changes (Ctrl+S saves)" : "No unsaved changes");
     if (!editor.status.empty()) {
         ImGui::TextWrapped("%s", editor.status.c_str());
     }
-    draw_wait_notice(save_notice(editor));
+    ui::draw_wait_notice(save_notice(editor));
     draw_bake_check(editor, folded);
 }
 
@@ -797,7 +801,7 @@ draw_toolbox(Editor& editor) {
         for (size_t i = 0; i < TOOLS.size(); ++i) {
             const Tool& tool = TOOLS[i];
             ImGui::SetCursorPos({pad, y});
-            if (tool_button(tool.name, tool.icon, editor.handle == tool.handle)) {
+            if (ui::tool_button(tool.name, tool.icon, editor.handle == tool.handle)) {
                 editor.handle = tool.handle;
             }
             y += side + pad;
@@ -835,7 +839,7 @@ draw_view_cube(const char* id, const ViewCamera& camera, const FrameRect& frame)
     ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
     ImGuizmo::PushID(id);
     ImGuizmo::ViewManipulate(view.data(), projection.data(), ImGuizmo::TRANSLATE, ImGuizmo::WORLD, still.data(),
-                             CUBE_DISTANCE, at, size, HIDDEN);
+                             CUBE_DISTANCE, at, size, ui::HIDDEN);
     ImGuizmo::PopID();
     return ImGuizmo::IsViewManipulateHovered();
 }

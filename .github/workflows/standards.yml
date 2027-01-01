@@ -95,7 +95,9 @@ jobs:
       - name: Workflows keep self-hosted jobs off untrusted events and queue shared runs
         run: python "$GATES/check_workflows.py"
       - name: No new magic numbers or protocol strings
-        run: python "$GATES/check_magic_numbers.py" --base "origin/${{ github.base_ref || 'main' }}" --include-root src
+        run: >
+          python "$GATES/check_magic_numbers.py" --base "origin/${{ github.base_ref || 'main' }}"
+          --include-root src --include-root packages/ui/include
       - name: No new token clone pairs
         run: python "$GATES/check_clones.py" --base "origin/${{ github.base_ref || 'main' }}"
       - name: Every C++ file is formatted

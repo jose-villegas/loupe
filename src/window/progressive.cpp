@@ -7,9 +7,9 @@
 
 #include <SDL3/SDL_stdinc.h>
 
-#include "window/flow.hpp"
-#include "window/theme.hpp"
-#include "window/wait_notice.hpp"
+#include "ui/flow.hpp"
+#include "ui/theme.hpp"
+#include "ui/wait_notice.hpp"
 
 namespace loupe::window {
 namespace {
@@ -139,8 +139,8 @@ draw_trace_wait(CompareView& view) {
     const auto label =
         std::format("Tracing {} {}", trace.gpu ? "GPU" : "CPU", view.lighting.fallback ? "Studio" : "Scene");
     const float width = std::min(ImGui::GetContentRegionAvail().x,
-                                 text_width("Tracing GPU Studio  100%  999 s") + ImGui::GetFrameHeight());
-    flow(width);
+                                 ui::text_width("Tracing GPU Studio  100%  999 s") + ImGui::GetFrameHeight());
+    ui::flow(width);
     // The following controls must wrap the same way while loading, tracing
     // and finished: resizing the picture would restart the trace.
     ImGui::BeginGroup();
@@ -154,9 +154,9 @@ draw_trace_wait(CompareView& view) {
         const double elapsed = ImGui::GetTime() - trace.started;
         const auto notice =
             !trace.gpu && trace.loading
-                ? wait_notice("Preparing trace", elapsed)
-                : wait_notice(label, elapsed, static_cast<float>(mesh.samples()) / static_cast<float>(target()));
-        draw_wait_notice(notice, false, width);
+                ? ui::wait_notice("Preparing trace", elapsed)
+                : ui::wait_notice(label, elapsed, static_cast<float>(mesh.samples()) / static_cast<float>(target()));
+        ui::draw_wait_notice(notice, false, width);
     }
     ImGui::EndGroup();
 }
@@ -178,10 +178,10 @@ disable(CompareView& view) {
 
 void
 draw_lighting(CompareView& view, const Frames& frames) {
-    flow(check_width("Path trace"));
+    ui::flow(ui::check_width("Path trace"));
     bool enabled = view.trace && view.trace->enabled;
     ImGui::BeginDisabled(view.trace && !enabled);
-    checkbox("Path trace", &enabled);
+    ui::checkbox("Path trace", &enabled);
     ImGui::EndDisabled();
     ImGui::SetItemTooltip("Trace soft shadows and diffuse bounces with Vulkan, or on the CPU when stationary");
     if (!enabled) {
@@ -200,7 +200,7 @@ draw_lighting(CompareView& view, const Frames& frames) {
     advance(view, frames);
     const std::string& why = view.trace->ready.why;
     if (!why.empty()) {
-        hint(why.c_str());
+        ui::hint(why.c_str());
         return;
     }
     draw_trace_wait(view);

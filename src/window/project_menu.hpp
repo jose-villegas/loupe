@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "project/project.hpp"
-#include "window/name_field.hpp"
+#include "ui/name_field.hpp"
 
 namespace loupe::window {
 
@@ -40,7 +40,7 @@ struct FilesChanged {
 struct ProjectMenu {
     std::filesystem::path renaming; // the file or folder whose row edits its name; empty for none
     std::string was, suffix;        // that name, and the ending its file keeps
-    NameField field;
+    ui::NameField field;
     bool reveal = false; // the folders it is in open, to show it
     bool drawn = false;  // its row was drawn this tick
     bool ask = false;    // the delete dialog is to be opened this tick

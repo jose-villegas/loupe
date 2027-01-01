@@ -357,10 +357,9 @@ add_test(NAME window_kept COMMAND "${CMAKE_COMMAND}" "-DLOUPE=$<TARGET_FILE:loup
                                   "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/window_kept" -P "${CMAKE_CURRENT_SOURCE_DIR}/window_kept.cmake")
 set_tests_properties(window_kept PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 
-# Every icon IconsLucide.h names is in every face load_fonts() builds.
-add_executable(icons_test icons_test.cpp)
-target_link_libraries(icons_test PRIVATE loupe_core loupe_window)
-add_test(NAME icons COMMAND icons_test "${PROJECT_SOURCE_DIR}/third_party/IconFontCppHeaders/IconsLucide.h")
+add_executable(window_icons_test window_icons_test.cpp)
+target_link_libraries(window_icons_test PRIVATE loupe_window)
+add_test(NAME window_icons COMMAND window_icons_test)
 # The Inspector's list: open, folded, long and empty.
 add_executable(list_test list_test.cpp)
 target_link_libraries(list_test PRIVATE loupe_core loupe_window)

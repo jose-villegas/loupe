@@ -4,7 +4,7 @@
 #include <cmath>
 #include <utility>
 
-#include "window/theme.hpp"
+#include "ui/theme.hpp"
 
 namespace loupe::window {
 
@@ -124,11 +124,11 @@ draw_camera_view(CameraView& view, const Frame& frame, const ImRect& panel) {
         const float pad = ImGui::GetStyle().FramePadding.y;
         const ImVec2 name = ImGui::CalcTextSize(view.camera.c_str());
         const ImVec2 low(min.x, max.y - name.y - pad), high(std::min(min.x + name.x + pad * 4, max.x), max.y);
-        draw.AddRectFilled(low, high, MARK_DISC, ImGui::GetStyle().FrameRounding, ImDrawFlags_RoundTopRight);
+        draw.AddRectFilled(low, high, ui::MARK_DISC, ImGui::GetStyle().FrameRounding, ImDrawFlags_RoundTopRight);
         const ImVec4 clip(min.x, min.y, max.x - pad, max.y);
-        draw.AddText(nullptr, 0, {low.x + pad * 2, low.y + pad / 2}, MARK, view.camera.c_str(), nullptr, 0, &clip);
+        draw.AddText(nullptr, 0, {low.x + pad * 2, low.y + pad / 2}, ui::MARK, view.camera.c_str(), nullptr, 0, &clip);
         const float edge = (hovered ? HOVERED_EDGE_PX : EDGE_PX) * dpi;
-        draw.AddRect(min, max, SELECTED_MARK, 0, edge);
+        draw.AddRect(min, max, ui::SELECTED_MARK, 0, edge);
     }
     ImGui::EndChild();
     ImGui::PopStyleVar();

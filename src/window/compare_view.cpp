@@ -16,11 +16,11 @@
 #include "project/project.hpp"
 #include "source/align.hpp"
 #include "source/view_settings.hpp"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/source_fetch.hpp"
-#include "window/theme.hpp"
-#include "window/wait_notice.hpp"
 
 namespace loupe::window {
 
@@ -252,15 +252,15 @@ draw_reference(CompareView& view, const Frames& frames,
 bool
 draw_reading(BackgroundJob<ReferenceRead>& job, std::string_view label, const SourceProgress& fetching) {
     const bool ending = job.cancelled();
-    const auto wait = fetching && !ending ? *fetching : wait_notice(ending ? "Cancelling" : label, job.elapsed_s());
+    const auto wait = fetching && !ending ? *fetching : ui::wait_notice(ending ? "Cancelling" : label, job.elapsed_s());
     if (wait.text.empty()) {
         return false;
     }
     if (ImGui::GetCursorPosY() > ImGui::GetCursorStartPos().y) {
-        flow(wait_size(wait, !ending).x);
+        ui::flow(ui::wait_size(wait, !ending).x);
     }
     ImGui::PushID("reading"); // the panel may show another wait's Cancel
-    const bool cancel = draw_wait_notice(wait, !ending);
+    const bool cancel = ui::draw_wait_notice(wait, !ending);
     ImGui::PopID();
     if (cancel) {
         job.cancel();
@@ -275,8 +275,8 @@ draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading, const S
         (void)draw_reading(reading, "Reading the source", fetching);
         return ask;
     }
-    flow(ImGui::GetFrameHeight());
-    if (tool_button("Compare", icon::COMPARE, comparing, "Compare: show the scene beside its source meshes")) {
+    ui::flow(ImGui::GetFrameHeight());
+    if (ui::tool_button("Compare", ui::icon::COMPARE, comparing, "Compare: show the scene beside its source meshes")) {
         ImGui::OpenPopup(COMPARE_MENU);
     }
     if (ImGui::BeginPopup(COMPARE_MENU)) {
@@ -295,10 +295,10 @@ draw_compare_menu(bool comparing, BackgroundJob<ReferenceRead>& reading, const S
     }
     if (fetching) {
         if (!fetching->text.empty()) {
-            flow(wait_size(*fetching, true).x);
+            ui::flow(ui::wait_size(*fetching, true).x);
         }
         ImGui::PushID("fetching"); // apart from another wait's Cancel
-        ask = draw_wait_notice(*fetching, true) ? CompareAsk::StopFetch : ask;
+        ask = ui::draw_wait_notice(*fetching, true) ? CompareAsk::StopFetch : ask;
         ImGui::PopID();
     }
     return ask;
@@ -355,12 +355,12 @@ draw_compare(CompareView& view, const FrameTexture& board, const Frames& frames,
     ImGui::SetCursorPos(
         {right + std::max(0.0F, (room.x - size.x) / 2.0F), top + std::max(0.0F, (room.y - size.y) / 2.0F)});
     if (observed) {
-        hint("The frame is seen from outside its camera. Turn Observe off to see the source beside it.");
+        ui::hint("The frame is seen from outside its camera. Turn Observe off to see the source beside it.");
         return rect;
     }
     const ImTextureRef picture = view.reference->picture();
     if (!view.reference->samples() && picture.GetTexID() == ImTextureID_Invalid) {
-        hint("The graphics card has no room for the picture");
+        ui::hint("The graphics card has no room for the picture");
         return rect;
     }
     ImGui::Image(picture, size);
@@ -385,7 +385,7 @@ draw_left_out(const CompareView& view) {
     if (view.left_out.empty()) {
         return;
     }
-    hint(left_out_line(view).c_str());
+    ui::hint(left_out_line(view).c_str());
     std::string paths;
     for (const fs::path& each : view.left_out) {
         paths += (paths.empty() ? "" : "\n") + utf8(each);

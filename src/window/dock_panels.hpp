@@ -11,7 +11,7 @@
 
 #include "imgui.h"
 #include "window/arrangement.hpp"
-#include "window/icons.hpp"
+#include "window/visuals.hpp"
 
 namespace loupe::window {
 

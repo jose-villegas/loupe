@@ -16,13 +16,18 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "paths.hpp"
-#include "window/flow.hpp"
-#include "window/fonts.hpp"
-#include "window/icons.hpp"
-#include "window/theme.hpp"
-#include "window/wait_notice.hpp"
+#include "ui/draw_failure.hpp"
+#include "ui/flow.hpp"
+#include "ui/fonts.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
+#include "ui/wait_notice.hpp"
+#include "window/visuals.hpp"
 
 namespace loupe::window {
+
+using ui::joined;
+using ui::titled;
 
 namespace {
 
@@ -45,8 +50,8 @@ counts_line(const Frames::StreamState& stream) {
 // Beside the counts, so stepping onto a generated frame moves no control.
 void
 generated_note() {
-    static constexpr auto NOTE = labeled(icon::GENERATED, "Generated from the last drawn frame");
-    flow(text_width(NOTE.data()));
+    static constexpr auto NOTE = ui::labeled(ui::icon::GENERATED, "Generated from the last drawn frame");
+    ui::flow(ui::text_width(NOTE.data()));
     ImGui::TextDisabled("%s", NOTE.data());
     // Text has no ID; a recipe needs one.
     ImGui::ItemAdd({ImGui::GetItemRectMin(), ImGui::GetItemRectMax()}, ImGui::GetID("generated"));
@@ -72,7 +77,7 @@ constexpr size_t FIELD_TEXT_SIZE = 64;
 // A field row's label in the Text face, its values to start `column` along, or under it at 0.
 void
 field_label(const char* label, float column) {
-    const FontScope text(FontRole::Text);
+    const ui::FontScope text(ui::FontRole::Text);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(label);
     if (column > 0) {
@@ -93,7 +98,7 @@ drag_left(float* value, float speed, const char* format) {
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, inset);
     const bool typing = ImGui::TempInputIsActive(ImGui::GetID(""));
     if (!typing) {
-        ImGui::PushStyleColor(ImGuiCol_Text, HIDDEN);
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::HIDDEN);
     }
     const bool changed = ImGui::DragFloat("", value, speed, 0.0F, 0.0F, format);
     if (!typing) {
@@ -193,7 +198,7 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_r
     if (ImGui::BeginMenu("File")) {
         file.new_project = ImGui::MenuItemEx("New Project...", NEW_PROJECT.icon);
         ImGui::Separator();
-        file.open = ImGui::MenuItemEx("Open...", icon::OPEN);
+        file.open = ImGui::MenuItemEx("Open...", ui::icon::OPEN);
         file.open_project = ImGui::MenuItemEx("Open Project...", PROJECT.icon);
         ImGui::Separator();
         file.save_project_as = ImGui::MenuItem("Save Project As...", nullptr, false, file.project);
@@ -201,10 +206,10 @@ draw_menu_bar(FileMenu& file, EditMenu& edit, WindowMenu& windows, bool update_r
         ImGui::EndMenu();
     }
     if (edit.shown && ImGui::BeginMenu("Edit")) {
-        edit.undo = ImGui::MenuItemEx("Undo", icon::UNDO, "Ctrl+Z", false, edit.can_undo);
-        edit.redo = ImGui::MenuItemEx("Redo", icon::REDO, "Ctrl+Y", false, edit.can_redo);
+        edit.undo = ImGui::MenuItemEx("Undo", ui::icon::UNDO, "Ctrl+Z", false, edit.can_undo);
+        edit.redo = ImGui::MenuItemEx("Redo", ui::icon::REDO, "Ctrl+Y", false, edit.can_redo);
         ImGui::Separator();
-        edit.save = ImGui::MenuItemEx("Save", icon::SAVE, "Ctrl+S", false, edit.can_save);
+        edit.save = ImGui::MenuItemEx("Save", ui::icon::SAVE, "Ctrl+S", false, edit.can_save);
         ImGui::EndMenu();
     }
     draw_window_menu(windows);
@@ -237,10 +242,11 @@ draw_update(About& about) {
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetFontSize() * ABOUT_WRAP_LINES);
     const bool busy = state == update::State::Checking || state == update::State::Downloading;
     if (busy) {
-        about.cancel = draw_wait_notice(
-            wait_notice(status_line(about.status), about.status.elapsed_s, about.status.fraction), true);
+        about.cancel = ui::draw_wait_notice(
+            ui::wait_notice(status_line(about.status), about.status.elapsed_s, about.status.fraction), true);
     } else if (state == update::State::Failed) {
-        draw_failure(status_line(about.status));
+        const auto why = status_line(about.status);
+        ui::draw_failure(headline(why), detail(why));
     } else {
         ImGui::TextUnformatted(status_line(about.status).c_str());
     }
@@ -257,23 +263,10 @@ draw_update(About& about) {
 } // namespace
 
 void
-draw_failure(const std::string& why, bool highlight) {
-    ImGui::PushStyleColor(ImGuiCol_Text, highlight ? ERROR_COLOUR : ImGui::GetStyleColorVec4(ImGuiCol_Text));
-    ImGui::TextWrapped("%s", headline(why).c_str());
-    ImGui::PopStyleColor();
-    if (const std::string more = detail(why); !more.empty() && ImGui::BeginItemTooltip()) {
-        ImGui::PushTextWrapPos(ImGui::GetFontSize() * TOOLTIP_WRAP_LINES);
-        ImGui::TextUnformatted(more.c_str());
-        ImGui::PopTextWrapPos();
-        ImGui::EndTooltip();
-    }
-}
-
-void
 failure_tooltip(const std::string& why) {
     if (ImGui::BeginItemTooltip()) {
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * TOOLTIP_WRAP_LINES);
-        draw_failure(why);
+        ui::draw_failure(headline(why), detail(why));
         ImGui::TextUnformatted(detail(why).c_str());
         ImGui::PopTextWrapPos();
         ImGui::EndTooltip();
@@ -283,9 +276,9 @@ failure_tooltip(const std::string& why) {
 void
 draw_refusal(const Refusal& refusal) {
     if (refusal.waits) {
-        hint(refusal.why.c_str());
+        ui::hint(refusal.why.c_str());
     } else {
-        draw_failure(refusal.why);
+        ui::draw_failure(headline(refusal.why), detail(refusal.why));
     }
 }
 
@@ -341,10 +334,10 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows, ImT
     edit.undo |= keys.undo && edit.can_undo;
     edit.redo |= keys.redo && edit.can_redo;
     bool changed = false;
-    if (begin_modal(ABOUT.title.data(), DialogType::None, app_icon) == Modal::Open) {
+    if (ui::begin_modal(ABOUT.title.data(), ui::DialogType::None, app_icon) == ui::Modal::Open) {
         {
             // Both lines carry a commit's hash.
-            const FontScope mono(FontRole::Mono);
+            const ui::FontScope mono(ui::FontRole::Mono);
             ImGui::TextUnformatted(about.version.c_str());
             if (!about.updated.empty()) {
                 ImGui::TextUnformatted(about.updated.c_str());
@@ -353,19 +346,19 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows, ImT
         ImGui::SeparatorText("Updates");
         if (about.can_update) {
             int follow = static_cast<int>(about.follow);
-            changed |= radio_button("Off", &follow, static_cast<int>(update::Follow::Off));
+            changed |= ui::radio_button("Off", &follow, static_cast<int>(update::Follow::Off));
             ImGui::SameLine();
-            changed |= radio_button("Official releases", &follow, static_cast<int>(update::Follow::Releases));
+            changed |= ui::radio_button("Official releases", &follow, static_cast<int>(update::Follow::Releases));
             ImGui::SameLine();
-            changed |= radio_button("Main builds", &follow, static_cast<int>(update::Follow::Main));
+            changed |= ui::radio_button("Main builds", &follow, static_cast<int>(update::Follow::Main));
             about.follow = static_cast<update::Follow>(follow);
             ImGui::TextDisabled("Checked at each start");
             draw_update(about);
         } else {
             ImGui::TextDisabled("A local build does not update");
         }
-        modal_actions({"Close"});
-        if (accent_button("Close")) {
+        ui::modal_actions({"Close"});
+        if (ui::accent_button("Close")) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
@@ -376,11 +369,11 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows, ImT
 void
 draw_start(const Library& library, const Refusal& refusal, bool packages, Start& start) {
     ImGui::PushID(START_PANEL);
-    start.new_project = ImGui::Button(titled(icon::NEW, "New Project...").data());
+    start.new_project = ImGui::Button(titled(ui::icon::NEW, "New Project...").data());
     ImGui::SameLine();
-    start.browse_project = ImGui::Button(labeled(PROJECT.icon, "Open Project...").data());
+    start.browse_project = ImGui::Button(ui::labeled(PROJECT.icon, "Open Project...").data());
     ImGui::SameLine();
-    start.demos = ImGui::Button(titled(icon::DEMOS, "Open demo project").data());
+    start.demos = ImGui::Button(titled(ui::icon::DEMOS, "Open demo project").data());
     if (!refusal.why.empty()) {
         draw_refusal(refusal);
         start.packages = packages && ImGui::Button(titled(PACKAGES.icon, "Open Packages").data());
@@ -390,7 +383,7 @@ draw_start(const Library& library, const Refusal& refusal, bool packages, Start&
         "Recent projects", library.projects,
         [](const RecentProject& project) { return Labelled{project.name, project.file}; }, start);
     ImGui::SeparatorText("Single files");
-    start.browse = ImGui::Button(labeled(icon::OPEN, "Open...").data());
+    start.browse = ImGui::Button(ui::labeled(ui::icon::OPEN, "Open...").data());
     scene_list(
         "Recent files", library.recent, [](const std::filesystem::path& scene) { return Labelled{utf8(scene), scene}; },
         start);
@@ -404,7 +397,7 @@ void
 board_row(const Board& board, bool disabled, Attach& attach) {
     ImGui::PushID(board.id.c_str());
     ImGui::BeginDisabled(disabled);
-    static constexpr auto VIEW_BOARD = titled(icon::VIEW_LIVE, "View");
+    static constexpr auto VIEW_BOARD = titled(ui::icon::VIEW_LIVE, "View");
     if (ImGui::Button(VIEW_BOARD.data())) {
         attach.view = board.id;
     }
@@ -413,7 +406,7 @@ board_row(const Board& board, bool disabled, Attach& attach) {
         ImGui::SetTooltip("%s", board.busy.c_str());
     }
     const std::string where = std::format("{}  {}{}", board.id, board.port, holder_text(board));
-    flow(text_width(where.c_str()));
+    ui::flow(ui::text_width(where.c_str()));
     ImGui::TextWrapped("%s", where.c_str());
     ImGui::PopID();
 }
@@ -425,16 +418,16 @@ draw_attach(Attach& attach) {
     ImGui::SeparatorText("Boards");
     const bool listing = attach.listing.valid();
     ImGui::BeginDisabled(listing);
-    static constexpr auto LIST = titled(icon::LIST_BOARDS, "List boards");
-    static constexpr auto LIST_AGAIN = titled(icon::LIST_BOARDS, "List again");
+    static constexpr auto LIST = titled(ui::icon::LIST_BOARDS, "List boards");
+    static constexpr auto LIST_AGAIN = titled(ui::icon::LIST_BOARDS, "List again");
     attach.refresh = ImGui::Button(attach.listed ? LIST_AGAIN.data() : LIST.data());
     ImGui::EndDisabled();
     if (listing) {
-        draw_wait_notice(wait_notice(attach.listed ? "Refreshing boards" : "Asking the board pool",
-                                     seconds_since(attach.listing_since)));
+        ui::draw_wait_notice(ui::wait_notice(attach.listed ? "Refreshing boards" : "Asking the board pool",
+                                             seconds_since(attach.listing_since)));
     }
     if (!attach.list.why.empty()) {
-        draw_failure(attach.list.why);
+        ui::draw_failure(headline(attach.list.why), detail(attach.list.why));
     } else if (attach.listed && attach.list.boards.empty()) {
         ImGui::TextDisabled("none");
     }
@@ -445,14 +438,14 @@ draw_attach(Attach& attach) {
     }
     if (!rows.elsewhere.empty() && ImGui::TreeNode("not here", "not here (%zu)", rows.elsewhere.size())) {
         // A tree row cannot wrap: the heading stays short, and this line says what it holds.
-        hint("not plugged in here: boards the pool saw here before, or names in a lapsed lock");
+        ui::hint("not plugged in here: boards the pool saw here before, or names in a lapsed lock");
         for (const Board* board : rows.elsewhere) {
             ImGui::TextWrapped("%s%s", board->id.c_str(), holder_text(*board).c_str());
         }
         ImGui::TreePop();
     }
     if (reserving) {
-        draw_wait_notice(wait_notice("Preparing the live view", seconds_since(attach.reserving_since)));
+        ui::draw_wait_notice(ui::wait_notice("Preparing the live view", seconds_since(attach.reserving_since)));
     }
 }
 
@@ -461,17 +454,17 @@ draw_board_controls(const Frames::StreamState& stream, const BoardLink::Status& 
                     BoardControls& controls, bool generated) {
     ImGui::PushID("board");
     ImGui::BeginDisabled(status.stopped || !status.running);
-    static constexpr auto RECORD = titled(icon::RECORD, "Record");
-    static constexpr auto STOP_RECORDING = titled(icon::STOP, "Stop recording");
-    static constexpr auto FREEZE_BOARD = titled(icon::FREEZE, "Freeze board");
-    static constexpr auto UNFREEZE_BOARD = titled(icon::PLAY, "Unfreeze board");
-    static constexpr auto STEP_BOARD = titled(icon::STEP_FORWARD, "Step board");
+    static constexpr auto RECORD = titled(ui::icon::RECORD, "Record");
+    static constexpr auto STOP_RECORDING = titled(ui::icon::STOP, "Stop recording");
+    static constexpr auto FREEZE_BOARD = titled(ui::icon::FREEZE, "Freeze board");
+    static constexpr auto UNFREEZE_BOARD = titled(ui::icon::PLAY, "Unfreeze board");
+    static constexpr auto STEP_BOARD = titled(ui::icon::STEP_FORWARD, "Step board");
     controls.record = ImGui::Button(saving == StreamSaver::State::Off ? RECORD.data() : STOP_RECORDING.data());
-    flow(button_width(controls.paused ? UNFREEZE_BOARD.data() : FREEZE_BOARD.data()));
+    ui::flow(ui::button_width(controls.paused ? UNFREEZE_BOARD.data() : FREEZE_BOARD.data()));
     if (ImGui::Button(controls.paused ? UNFREEZE_BOARD.data() : FREEZE_BOARD.data())) {
         controls.send = controls.paused ? RESUME : FREEZE;
     }
-    flow(button_width(STEP_BOARD.data()));
+    ui::flow(ui::button_width(STEP_BOARD.data()));
     ImGui::BeginDisabled(!controls.paused);
     if (ImGui::Button(STEP_BOARD.data())) {
         controls.send = STEP;
@@ -480,7 +473,7 @@ draw_board_controls(const Frames::StreamState& stream, const BoardLink::Status& 
     ImGui::EndDisabled();
     ImGui::PopID();
     const std::string counts = counts_line(stream);
-    flow(text_width(counts.c_str()));
+    ui::flow(ui::text_width(counts.c_str()));
     ImGui::TextWrapped("%s", counts.c_str());
     if (generated) {
         generated_note();
@@ -490,7 +483,8 @@ draw_board_controls(const Frames::StreamState& stream, const BoardLink::Status& 
     }
     if (saving == StreamSaver::State::Waiting && status.running) {
         controls.waiting_since = controls.waiting_since.value_or(ImGui::GetTime());
-        draw_wait_notice(wait_notice("Waiting for a keyframe to record", ImGui::GetTime() - *controls.waiting_since));
+        ui::draw_wait_notice(
+            ui::wait_notice("Waiting for a keyframe to record", ImGui::GetTime() - *controls.waiting_since));
     } else {
         controls.waiting_since.reset();
     }
@@ -505,29 +499,29 @@ draw_timeline(const Frames& frames, Timeline& timeline) {
     const int first = frames.first_seekable();
     const int last = std::max(frames.count() - 1, first);
     // One ID, ###play, whichever it shows.
-    static constexpr auto PLAY = joined(icon::PLAY, "###play");
-    static constexpr auto PAUSE = joined(icon::PAUSE, "###play");
-    static constexpr auto BACK = joined(icon::STEP_BACK, "###back");
-    static constexpr auto FORWARD = joined(icon::STEP_FORWARD, "###forward");
+    static constexpr auto PLAY = joined(ui::icon::PLAY, "###play");
+    static constexpr auto PAUSE = joined(ui::icon::PAUSE, "###play");
+    static constexpr auto BACK = joined(ui::icon::STEP_BACK, "###back");
+    static constexpr auto FORWARD = joined(ui::icon::STEP_FORWARD, "###forward");
     if (ImGui::Button(timeline.playing ? PAUSE.data() : PLAY.data())) {
         timeline.toggle(frames);
     }
     ImGui::SetItemTooltip(timeline.playing ? "Pause" : "Play");
-    flow(button_width(BACK.data()));
+    ui::flow(ui::button_width(BACK.data()));
     ImGui::BeginDisabled(shown <= first);
     if (ImGui::Button(BACK.data())) {
         timeline.seek(shown - 1);
     }
     ImGui::SetItemTooltip("Previous frame");
     ImGui::EndDisabled();
-    flow(button_width(FORWARD.data()));
+    ui::flow(ui::button_width(FORWARD.data()));
     ImGui::BeginDisabled(shown >= last);
     if (ImGui::Button(FORWARD.data())) {
         timeline.seek(shown + 1);
     }
     ImGui::SetItemTooltip("Next frame");
     ImGui::EndDisabled();
-    flow(ImGui::GetFontSize() * SCRUBBER_MIN_FONTS);
+    ui::flow(ImGui::GetFontSize() * SCRUBBER_MIN_FONTS);
     int picked = shown;
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::SliderInt("##frame", &picked, first, last, "frame %d")) {
@@ -590,7 +584,7 @@ draw_view_picker(const std::vector<DebugView>& views, int* view) {
     bool changed = false;
     const char* preview = current == views.end() ? "" : current->name.c_str();
     ImGui::SetNextItemWidth(
-        std::min(button_width(preview) + ImGui::GetFrameHeight(), ImGui::GetContentRegionAvail().x));
+        std::min(ui::button_width(preview) + ImGui::GetFrameHeight(), ImGui::GetContentRegionAvail().x));
     if (!ImGui::BeginCombo(VIEW, preview, ImGuiComboFlags_HeightLargest)) {
         ImGui::SetItemTooltip("Debug view");
         return false;
@@ -658,16 +652,17 @@ void
 draw_waiting(const WaitLine& line) {
     // A step still under way has the bar; an end or a refusal is words alone.
     const bool going = line.phase != Waiting::Ended && line.phase != Waiting::Refused;
-    const auto notice = going ? wait_notice(line.text, line.elapsed_s) : WaitNotice{};
+    const auto notice = going ? ui::wait_notice(line.text, line.elapsed_s) : ui::WaitNotice{};
     if (going && notice.text.empty()) {
         return;
     }
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const ImVec2 at = ImGui::GetCursorPos();
-    const float tall = going ? wait_size(notice).y : ImGui::CalcTextSize(line.text.c_str(), nullptr, false, room.x).y;
+    const float tall =
+        going ? ui::wait_size(notice).y : ImGui::CalcTextSize(line.text.c_str(), nullptr, false, room.x).y;
     ImGui::SetCursorPos(ImVec2(at.x, at.y + std::max(0.0F, (room.y - tall) / 2)));
     if (going) {
-        draw_wait_notice(notice);
+        ui::draw_wait_notice(notice);
     } else {
         ImGui::TextWrapped("%s", line.text.c_str());
     }
@@ -704,7 +699,7 @@ draw_frame(const FrameTexture& texture, float zoom, ImVec2 room) {
 
 float
 field_column(std::span<const char* const> labels) {
-    const FontScope text(FontRole::Text);
+    const ui::FontScope text(ui::FontRole::Text);
     float widest = 0.0F;
     for (const char* label : labels) {
         widest = std::max(widest, ImGui::CalcTextSize(label).x);
@@ -718,7 +713,7 @@ field_row(const char* label, float column, std::span<float> values, float speed,
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
                         ImVec2(style.FramePadding.x * FIELD_PADDING, style.FramePadding.y * FIELD_PADDING));
     field_label(label, column);
-    const FontScope mono(FontRole::Mono);
+    const ui::FontScope mono(ui::FontRole::Mono);
     bool changed = false;
     ImGui::BeginGroup();
     ImGui::PushID(label);
@@ -747,7 +742,7 @@ field_row(const char* label, float column, std::string_view value) {
     const ImVec2 pad(style.FramePadding.x * FIELD_PADDING, style.FramePadding.y * FIELD_PADDING);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, pad);
     field_label(label, column);
-    const FontScope mono(FontRole::Mono);
+    const ui::FontScope mono(ui::FontRole::Mono);
     const bool clicked = ImGui::InvisibleButton(
         label, ImVec2(std::max(1.0F, ImGui::GetContentRegionAvail().x), ImGui::GetFrameHeight()));
     const ImVec2 min = ImGui::GetItemRectMin();
@@ -762,18 +757,6 @@ field_row(const char* label, float column, std::string_view value) {
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();
     return clicked;
-}
-
-void
-filter_box(ImGuiTextFilter& filter, const char* hint) {
-    if (hint != nullptr) {
-        ImGui::SetNextItemWidth(-1.0F);
-        filter.DrawWithHint("###Filter", hint);
-        return;
-    }
-    constexpr const char FILTER[] = "Filter";
-    ImGui::SetNextItemWidth(-(ImGui::CalcTextSize(FILTER).x + ImGui::GetStyle().ItemInnerSpacing.x));
-    filter.Draw(FILTER);
 }
 
 } // namespace loupe::window

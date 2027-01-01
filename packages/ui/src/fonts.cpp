@@ -1,4 +1,5 @@
-#include "window/fonts.hpp"
+// The text and mono faces, each with Lucide icons.
+#include "ui/fonts.hpp"
 
 #include "IconsLucide.h"
 #include "imgui.h"
@@ -9,13 +10,13 @@
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "imstb_truetype.h"
 
-namespace loupe::window {
+namespace loupe::ui {
 
 namespace {
 
-// Lucide's icons (window/icons.hpp names them), as CMake built them in.
+// Lucide's icons (ui/icons.hpp names them), as CMake built them in.
 constexpr unsigned char ICONS_TTF[] = {
-#include "window/lucide.inc"
+#include "ui/lucide.inc"
 };
 
 // Lucide's private-use block only: the font maps ASCII too, which stays the face's.
@@ -28,10 +29,10 @@ constexpr int CAPITAL = 'H';
 #if LOUPE_LATIN_MODERN
 // Latin Modern Sans and Mono, assets/fonts, as CMake built them in.
 constexpr unsigned char SANS_OTF[] = {
-#include "window/lmsans10_regular.inc"
+#include "ui/lmsans10_regular.inc"
 };
 constexpr unsigned char MONO_OTF[] = {
-#include "window/lmmono10_regular.inc"
+#include "ui/lmmono10_regular.inc"
 };
 // Their size in pixels at a scale of 1: Latin Modern's x-height is small, so
 // this is above ImGui's own 13 to keep the text as tall.
@@ -130,4 +131,4 @@ FontScope::FontScope(FontRole role) {
 
 FontScope::~FontScope() { ImGui::PopFont(); }
 
-} // namespace loupe::window
+} // namespace loupe::ui

@@ -1,4 +1,5 @@
-#include "window/list.hpp"
+// Foldable lists with scrolling rows and their fields.
+#include "ui/list.hpp"
 
 #include <algorithm>
 #include <cfloat>
@@ -6,11 +7,11 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
-#include "window/theme.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
 
-namespace loupe::window {
+namespace loupe::ui {
 
 namespace {
 
@@ -128,4 +129,4 @@ draw_list(FoldedLists& folded, const List& list) {
     return ask;
 }
 
-} // namespace loupe::window
+} // namespace loupe::ui

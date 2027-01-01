@@ -20,8 +20,8 @@
     {"from": "ci", "to": "loupe", "label": "builds, tests, releases"}
   ],
   "detail": "loupe",
-  "scan": ["src", "tests"],
-  "include_roots": ["src", "tests"],
+  "scan": ["src", "packages", "tests"],
+  "include_roots": ["src", "packages/ui/include", "tests"],
   "headers": [".hpp", ".h"],
   "sources": [".cpp"],
   "vendor_includes": "^(SDL3/|imgui|ImGuizmo|ImCurveEdit|ImZoomSlider|implot|volk|vulkan/|nlohmann/|toml[+][+]/|mbedtls/|asset/|core/|hash/|kinematics/|math/|scene/|render_host|scene_viewer)",

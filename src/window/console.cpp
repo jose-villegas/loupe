@@ -6,9 +6,10 @@
 #include <string>
 #include <vector>
 
-#include "window/fonts.hpp"
+#include "ui/filter_box.hpp"
+#include "ui/fonts.hpp"
+#include "ui/theme.hpp"
 #include "window/panels.hpp"
-#include "window/theme.hpp"
 
 namespace loupe::window {
 
@@ -69,7 +70,7 @@ draw_line(const log::Line& line, bool times) {
     const std::string text = shown_line(line, times);
     const bool coloured = line.level != log::Level::Info;
     if (coloured) {
-        ImGui::PushStyleColor(ImGuiCol_Text, line.level == log::Level::Error ? ERROR_COLOUR : WARNING_COLOUR);
+        ImGui::PushStyleColor(ImGuiCol_Text, line.level == log::Level::Error ? ui::ERROR_COLOUR : ui::WARNING_COLOUR);
     }
     ImGui::PushID(static_cast<int>(line.seq));
     // Text, not a label: a line's own "##" would hide what follows it.
@@ -96,7 +97,7 @@ draw_lines(const Console& console) {
     const bool at_bottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY();
     {
         // Ended before EndChild, which checks the font stack is as Begin found it.
-        const FontScope mono(FontRole::Mono);
+        const ui::FontScope mono(ui::FontRole::Mono);
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0));
         ImGuiListClipper clipper;
         clipper.Begin(static_cast<int>(console.rows.size()));
@@ -146,9 +147,9 @@ draw_console(Console& console) {
     ImGui::SameLine();
     const bool copy = ImGui::Button("Copy");
     ImGui::SameLine();
-    checkbox("Time", &console.times);
+    ui::checkbox("Time", &console.times);
     ImGui::SameLine();
-    filter_box(console.filter);
+    ui::filter_box(console.filter);
     filter_rows(console);
     if (copy) {
         std::string text;

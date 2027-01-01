@@ -41,6 +41,12 @@
 #include "record/live_meter.hpp"
 #include "scratch.hpp"
 #include "tools.hpp"
+#include "ui/draw_failure.hpp"
+#include "ui/filter_box.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
+#include "ui/wait_notice.hpp"
 #include "update/update.hpp"
 #include "version.hpp"
 #include "window/asset_inspector.hpp"
@@ -55,10 +61,8 @@
 #include "window/dock_panels.hpp"
 #include "window/editor.hpp"
 #include "window/files.hpp"
-#include "window/flow.hpp"
 #include "window/frame_texture.hpp"
 #include "window/gpu.hpp"
-#include "window/icons.hpp"
 #include "window/left.hpp"
 #include "window/new_project.hpp"
 #include "window/observer.hpp"
@@ -71,8 +75,7 @@
 #include "window/source_fetch.hpp"
 #include "window/source_view.hpp"
 #include "window/store.hpp"
-#include "window/theme.hpp"
-#include "window/wait_notice.hpp"
+#include "window/visuals.hpp"
 
 namespace loupe {
 
@@ -115,10 +118,10 @@ constexpr std::chrono::milliseconds SEEK_SPAN(10);
 // The outliner's line for a recording, which draws no scene file.
 constexpr const char RECORDING_NO_EDITOR[] = "a recording has no scene file to edit";
 
+using ui::tool_button;
 using window::DockPanels;
 using window::Panel;
 using window::Refusal;
-using window::tool_button;
 
 // What opening a scene brought: its pack, ready-made or built, or why there is
 // none, and with a pack, what the editor opens over it.
@@ -421,8 +424,8 @@ has_tracks(const window::Editor* editor) {
 void
 draw_playback(Shown* shown, window::Editor* editor) {
     if (!shown || shown->frames->stream_state()) {
-        window::hint(shown ? "Use the Frame debugger for a recording or live board."
-                           : "Open a scene with a mesh or a pack to play and scrub its frames.");
+        ui::hint(shown ? "Use the Frame debugger for a recording or live board."
+                       : "Open a scene with a mesh or a pack to play and scrub its frames.");
         return;
     }
     ImGui::BeginDisabled(shown->observer.on);
@@ -494,7 +497,7 @@ TimePanels::draw(Shown* shown) {
         if (has_tracks(editor)) {
             window::draw_curves(*editor, *shown->frames, shown->timeline);
         } else {
-            window::hint("Curves needs a track timeline. Edit camera path keys in the Inspector.");
+            ui::hint("Curves needs a track timeline. Edit camera path keys in the Inspector.");
         }
     }
     ImGui::End();
@@ -775,7 +778,7 @@ look_back(Frames& frames, window::SceneLeft& left, bool* ok) {
 
 void
 draw_textures(Shown& shown, bool on) {
-    if (!tool_button("Textures", window::icon::TEXTURES, on, "Textures: show the pack's textures")) {
+    if (!tool_button("Textures", ui::icon::TEXTURES, on, "Textures: show the pack's textures")) {
         return;
     }
     std::string why;
@@ -791,13 +794,13 @@ draw_camera(Shown& shown, Asked& asked) {
     const std::string name = shown.frames->active_camera();
     const float side = ImGui::GetFrameHeight();
     constexpr float MAX_NAME = 8.0F;
-    const auto caption = window::cut_to(
-        window::label_of(name), std::min(ImGui::GetFontSize() * MAX_NAME, ImGui::GetContentRegionAvail().x - 2 * side));
-    const auto label = std::format("{} {}", window::icon::CAMERA, caption);
-    const float width = window::button_width(label.c_str());
+    const auto caption = ui::cut_to(
+        ui::label_of(name), std::min(ImGui::GetFontSize() * MAX_NAME, ImGui::GetContentRegionAvail().x - 2 * side));
+    const auto label = std::format("{} {}", ui::icon::CAMERA, caption);
+    const float width = ui::button_width(label.c_str());
     const bool choice = shown.cameras.size() > 1;
     const float gap = ImGui::GetStyle().FramePadding.y;
-    window::flow(width + (choice ? gap + side : 0));
+    ui::flow(width + (choice ? gap + side : 0));
     const bool following = shown.frames->following();
     const auto tip = std::format("{} {}. Hold the right button to fly.", following ? "Following" : "Return to", name);
     if (tool_button("Camera", label.c_str(), following, tip.c_str(), width) && !following) {
@@ -813,7 +816,7 @@ draw_camera(Shown& shown, Asked& asked) {
     }
     for (const auto& camera : shown.cameras) {
         // manual: data, the pack's cameras
-        if (ImGui::MenuItem(window::label_of(camera).c_str(), nullptr, camera == name)) {
+        if (ImGui::MenuItem(ui::label_of(camera).c_str(), nullptr, camera == name)) {
             asked.follow = camera;
         }
     }
@@ -828,7 +831,7 @@ begin_tools(int count, bool right) {
     const float gap = style.FramePadding.y;
     const float width = static_cast<float>(count) * (side + gap) - gap;
     const float room = ImGui::GetContentRegionAvail().x;
-    window::flow(std::min(width, room));
+    ui::flow(std::min(width, room));
     if (width <= room) {
         if (right) {
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - width);
@@ -852,10 +855,10 @@ draw_settings(Shown& shown) {
     }
     if (shown.editor) {
         if (textures) {
-            window::flow(ImGui::GetFrameHeight());
+            ui::flow(ImGui::GetFrameHeight());
         }
         bool& local = shown.editor->local_axes;
-        if (tool_button("Local axes", window::icon::WORLD, !local,
+        if (tool_button("Local axes", ui::icon::WORLD, !local,
                         local ? "Local axes: switch to world axes" : "World axes: switch to local axes")) {
             local = !local;
         }
@@ -889,7 +892,7 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, Asked& asked) {
         shown.scene.focus |=
             tool_button("Scene", window::SCENE.icon, false, "Scene: fly over the source meshes in a separate tab");
         compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading, compare.fetching);
-        window::flow(ImGui::GetFrameHeight());
+        ui::flow(ImGui::GetFrameHeight());
     }
     window::draw_shot(shown.scene.shot, *shown.frames);
     ImGui::PopStyleVar();
@@ -898,7 +901,7 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, Asked& asked) {
             window::draw_lighting(*shown.compare, *shown.frames);
         }
         if (!shown.compare_why.empty()) {
-            window::draw_failure(shown.compare_why);
+            ui::draw_failure(headline(shown.compare_why), detail(shown.compare_why));
         }
     }
 }
@@ -964,9 +967,9 @@ draw_seek(window::Timeline& timeline, const Frames& frames) {
     const auto done = static_cast<float>(frames.index() - 1 - timeline.from);
     const auto total = static_cast<float>(*timeline.seek_to - timeline.from);
     const auto label = std::format("Seeking frame {}", *timeline.seek_to);
-    const auto notice = window::wait_notice(label, ImGui::GetTime() - *timeline.seeking_since, done / total);
+    const auto notice = ui::wait_notice(label, ImGui::GetTime() - *timeline.seeking_since, done / total);
     ImGui::PushID("seek");
-    if (window::draw_wait_notice(notice, true)) {
+    if (ui::draw_wait_notice(notice, true)) {
         timeline.seek_to.reset();
     }
     ImGui::PopID();
@@ -1165,7 +1168,7 @@ draw_outliner_panel(DockPanels& panels, const Shown* shown, window::Editor* edit
     }
     if (panels.begin(Panel::Outliner)) {
         if (source != nullptr || editor != nullptr || empty != nullptr) {
-            window::filter_box(menu.filter, window::icon::SEARCH);
+            ui::filter_box(menu.filter, ui::icon::SEARCH);
         }
         if (source != nullptr) {
             window::draw_source_outliner(*source, menu.filter);
@@ -1180,7 +1183,7 @@ draw_outliner_panel(DockPanels& panels, const Shown* shown, window::Editor* edit
             ImGui::TextWrapped("%s", menu.why.c_str());
         }
         if (menu.held && editor != nullptr) {
-            window::draw_wait_notice(window::save_notice(*editor));
+            ui::draw_wait_notice(window::save_notice(*editor));
         }
     }
     ImGui::End();
@@ -1577,7 +1580,7 @@ class Window {
     window::Gpu& gpu_;
     window::Store& store_;
     double remembered_s_ = 0; // when remember_window() last ran
-    window::FoldedLists folded_lists_;
+    ui::FoldedLists folded_lists_;
     // A window run's stand-in for -o: autana's close writes the last frame, to
     // stdout without -o, and with it the engine's stdout beside the image
     // (out.bmp.console). Both go here: the image unwanted, until autana can
@@ -1686,7 +1689,7 @@ Window::Window(window::Gpu& gpu, window::Store& store, const Options& options, b
     if (std::optional<window::Arrangement> kept = store_.read<window::Arrangement>(PANELS_PLACE)) {
         panels_.restore(std::move(*kept));
     }
-    folded_lists_ = store_.read<window::FoldedLists>(FOLDED_LISTS_PLACE).value_or(window::FoldedLists{});
+    folded_lists_ = store_.read<ui::FoldedLists>(FOLDED_LISTS_PLACE).value_or(ui::FoldedLists{});
     // The last listing at once, a new one under way: the pool can take seconds to answer.
     if (!scripted_ && !copy_.config.empty()) {
         attach_.list = kept_boards(copy_.config / BOARDS_FILE);
@@ -1858,7 +1861,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     } else {
         window::draw_start(library_, refusal_, reopen_.has_value(), start);
         if (demos_.job.running() && !demos_.job.cancelled() && !demos_.from_dialog) {
-            window::draw_wait_notice(window::wait_notice("Opening the demo project", demos_.job.elapsed_s()));
+            ui::draw_wait_notice(ui::wait_notice("Opening the demo project", demos_.job.elapsed_s()));
         }
         window::draw_attach(attach_);
     }
@@ -2404,7 +2407,7 @@ Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& stat
                                    .what = screen_what(*shown_, status)},
                                   shown_->controls, shown_->timeline);
         } else {
-            window::hint("Open a scene, pack or recording to step through frames, or view a live board.");
+            ui::hint("Open a scene, pack or recording to step through frames, or view a live board.");
         }
     }
     ImGui::End();
@@ -2415,7 +2418,7 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
     bool moved = false;
     if (panels_.begin(Panel::Viewport)) {
         if (leaving_) {
-            window::draw_wait_notice(window::wait_notice("Stopping live view", ImGui::GetTime() - *leaving_));
+            ui::draw_wait_notice(ui::wait_notice("Stopping live view", ImGui::GetTime() - *leaving_));
         }
         draw_build_notice();
         if (shown_) {
@@ -2425,7 +2428,7 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
         } else if (source_) {
             source_ask_ = window::draw_source(*source_);
         } else if (empty_ && !autana_.question()) { // which its meshes wait for
-            window::hint("This scene is empty: drop a mesh from the Project panel on the Outliner");
+            ui::hint("This scene is empty: drop a mesh from the Project panel on the Outliner");
         } else if (opening_) {
             draw_opening(opening_->options.scene);
         } else if (autana_.looking() && !packages_.preparing.running()) {
@@ -2451,10 +2454,10 @@ Window::draw_opening(const std::filesystem::path& scene) {
     const std::string name = utf8(scene.filename());
     const auto fraction = open_progress_.fraction();
     const auto notice = source_job_.running() && !source_job_.cancelled()
-                            ? window::wait_notice("Reading " + name, source_job_.elapsed_s())
-                            : window::wait_notice_at_once(fraction ? "Building renderer" : "Preparing " + name,
-                                                          open_job_.elapsed_s(), fraction);
-    if (window::draw_wait_notice(notice, true)) {
+                            ? ui::wait_notice("Reading " + name, source_job_.elapsed_s())
+                            : ui::wait_notice_at_once(fraction ? "Building renderer" : "Preparing " + name,
+                                                      open_job_.elapsed_s(), fraction);
+    if (ui::draw_wait_notice(notice, true)) {
         stop_opening();
     }
 }
@@ -2474,7 +2477,7 @@ Window::draw_nothing_open() {
     if (demos_.opened && project_) {
         draw_demo_choices(*demos_.opened, project_->work.docs.project);
     } else {
-        window::hint("Double-click a scene or a pack in the Project panel");
+        ui::hint("Double-click a scene or a pack in the Project panel");
     }
 }
 
@@ -2499,7 +2502,7 @@ Window::draw_refusal() {
     } else {
         window::draw_refusal(refusal_);
         if (project_ && is_about(refusal_, project_->work.edits.undo_file())) {
-            window::hint("Edit > Undo takes back the last change to it");
+            ui::hint("Edit > Undo takes back the last change to it");
         }
     }
     draw_recovery();
@@ -2511,7 +2514,7 @@ Window::draw_recovery() {
         ask_demos();
     }
     if ((reopen_ || packages_.preparing.running())
-        && ImGui::Button(window::titled(window::PACKAGES.icon, "Open Packages").data())) {
+        && ImGui::Button(ui::titled(window::PACKAGES.icon, "Open Packages").data())) {
         panels_.bring(Panel::Packages);
     }
     if (offers_bundled() && !packages_.preparing.running()) {
@@ -2534,7 +2537,7 @@ Window::draw_assets(window::ProjectView& view, window::Editor* editor, const std
     // Picking an object in any panel takes the Inspector from the asset.
     const std::string object = selected_object();
     const bool picked = !object.empty() && object != object_before;
-    if (picked || window::clear_selection_key()) {
+    if (picked || ui::clear_selection_key()) {
         view.selected.clear();
     }
 }
@@ -2817,7 +2820,7 @@ Window::take_autana() {
 
 void
 Window::draw_looking() {
-    window::draw_wait_notice(window::wait_notice("Looking at the project's autana", autana_.looking_s()));
+    ui::draw_wait_notice(ui::wait_notice("Looking at the project's autana", autana_.looking_s()));
     if (autana_.looking_s() > LOOK_OFFERS_AFTER_S && ImGui::Button("Use bundled")) {
         use_bundled();
     }

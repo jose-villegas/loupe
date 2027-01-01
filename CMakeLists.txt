@@ -61,6 +61,8 @@ add_subdirectory("${AUTANA_DIR}/launcher/tools/render" autana SYSTEM)
 add_subdirectory(third_party)
 autana_cpp_checks()
 
+include(CTest)
+
 # Everything but the command line. The renderer is loaded at runtime.
 # Its usage requirements stay private, and only src/engine/autana.hpp
 # includes autana's engine headers (tests/include_gate.cmake). autana's math
@@ -212,14 +214,11 @@ add_library(loupe_window OBJECT
     src/window/dock_panels.cpp
     src/window/editor.cpp
     src/window/files.cpp
-    src/window/flow.cpp
-    src/window/fonts.cpp
     src/window/frame_texture.cpp
     src/window/gpu.cpp
     src/window/imports.cpp
     src/window/new_project.cpp
     src/window/mesh_view.cpp
-    src/window/name_field.cpp
     src/window/compare_view.cpp
     src/window/progressive.cpp
     src/window/observer.cpp
@@ -232,10 +231,7 @@ add_library(loupe_window OBJECT
     src/window/outliner.cpp
     src/window/outliner_menu.cpp
     src/window/panels.cpp
-    src/window/expander.cpp
-    src/window/list.cpp
     src/window/path_editor.cpp
-    src/window/theme.cpp
     src/window/timeline_editor.cpp
     src/window/source_fetch.cpp
     src/window/source_view.cpp
@@ -246,32 +242,24 @@ add_library(loupe_window OBJECT
     src/window/shot.cpp
     src/window/store.cpp
     src/window/view_flight.cpp
-    src/window/wait_notice.cpp
     src/window/board_link.cpp
     src/window/wide_pipe.cpp
     src/window/window_place.cpp
     src/window/project_menu.cpp
     src/window/project_panel.cpp
-    src/window/run_window.cpp)
-target_link_libraries(loupe_window PUBLIC loupe_core loupe_draw imgui imguizmo implot icon_font_headers)
+    src/window/run_window.cpp
+    src/window/visuals.cpp)
+target_link_libraries(loupe_window PUBLIC loupe_core loupe_draw ui)
 # Builds FILE into the binary: generated/INC holds its bytes as "0x..," for an array's braces.
 function(loupe_embed file inc)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${file}")
     file(READ "${file}" bytes HEX)
     string(REGEX REPLACE "(..)" "0x\\1," bytes "${bytes}")
-    file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/generated/${inc}" CONTENT "${bytes}\n")
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${inc}" CONTENT "${bytes}\n")
 endfunction()
+add_subdirectory(packages/ui)
 # The window's icon, the app logo, as the bytes of its PNG.
-loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/loupe.png" window/icon_png.inc)
-# The panels' faces, with Lucide's icons merged into each (src/window/fonts.cpp).
-loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/lucide.ttf" window/lucide.inc)
-if(LOUPE_LATIN_MODERN)
-    loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/lmsans10-regular.otf" window/lmsans10_regular.inc)
-    loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/lmmono10-regular.otf" window/lmmono10_regular.inc)
-    set_property(SOURCE src/window/fonts.cpp APPEND PROPERTY COMPILE_DEFINITIONS LOUPE_LATIN_MODERN=1)
-else()
-    set_property(SOURCE src/window/fonts.cpp APPEND PROPERTY COMPILE_DEFINITIONS LOUPE_LATIN_MODERN=0)
-endif()
+loupe_embed("${CMAKE_CURRENT_SOURCE_DIR}/assets/loupe.png" generated/window/icon_png.inc)
 target_include_directories(loupe_window PRIVATE "${CMAKE_BINARY_DIR}/generated")
 
 # A camera path's frame, and the A | B compare; PNGs through SDL.
@@ -313,7 +301,6 @@ endif()
 
 include(cmake/package.cmake)
 
-include(CTest)
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()

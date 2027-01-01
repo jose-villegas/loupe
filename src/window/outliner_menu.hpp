@@ -10,7 +10,7 @@
 #include <string>
 
 #include "imgui.h"
-#include "window/name_field.hpp"
+#include "ui/name_field.hpp"
 
 namespace loupe::window {
 
@@ -31,7 +31,7 @@ struct ObjectAsk {
 struct OutlinerMenu {
     ImGuiTextFilter filter;
     std::string renaming;
-    NameField field;
+    ui::NameField field;
     bool drawn = false;
     std::string why;
     std::optional<ObjectAsk> asked;

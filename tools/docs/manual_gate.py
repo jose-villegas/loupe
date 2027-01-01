@@ -7,10 +7,10 @@ hand:
 
 | Kind | Read from |
 |---|---|
-| window | icons.hpp's window_id()s and named strings, and any ImGui::Begin("...") |
+| window | visuals.hpp's window_id()s and named strings, and any ImGui::Begin("...") |
 | menu | MenuItem and BeginMenu inside the menu bar, and the panels dock_panels.hpp's table names |
-| control | every call of a function that takes `const char* label`, as imgui.h and src/window's headers declare them |
-| key | every ImGuiKey chord under src/ |
+| control | every call of a function that takes `const char* label`, as imgui.h and Loupe's headers declare them |
+| key | every ImGuiKey chord in Loupe's sources |
 | mouse | every IsMouse*(ImGuiMouseButton_*) and IsItemClicked, the wheel and the right-click menus |
 | kind | kind_name(), the suffix table and icon::of() |
 | setting, file, project key | settings.txt's *_KEY= lines, the *_FILE and *_DIR names, PROJECT_KEYS |
@@ -148,7 +148,7 @@ def constants(text: str, names: dict[str, str]) -> dict[str, str]:
     found = {}
     for m in re.finditer(r'constexpr\s+(?:const\s+)?char\s+(\w+)\[\]\s*=\s*"((?:[^"\\]|\\.)*)"', text):
         found[m.group(1)] = m.group(2)
-    for m in re.finditer(r"constexpr\s+auto\s+(\w+)\s*=\s*\w+\(", text):
+    for m in re.finditer(r"constexpr\s+auto\s+(\w+)\s*=\s*(?:ui::)?\w+\(", text):
         found[m.group(1)] = joined_value(arguments(text, m.end(), first_only=False), names)
     return found
 
@@ -199,23 +199,23 @@ def candidates(arg: str, consts: dict[str, str], names: dict[str, str]) -> list[
     return out
 
 
-def scan_names(icons: str) -> dict[str, str]:
-    """The windows icons.hpp names: each window_id(icon, "name"), and each string it spells out."""
-    names = dict(re.findall(r'constexpr\s+auto\s+(\w+)\s*=\s*window_id\(\s*[^,]+,\s*"([^"]+)"\s*\);', icons))
-    names.update(re.findall(r'constexpr const char (\w+)\[\] = "([^"]+)";', icons))
+def scan_names(visuals: str) -> dict[str, str]:
+    """Each window_id(icon, "name") in visuals.hpp, and each string it spells out."""
+    names = dict(re.findall(r'constexpr\s+auto\s+(\w+)\s*=\s*window_id\(\s*[^,]+,\s*"([^"]+)"\s*\);', visuals))
+    names.update(re.findall(r'constexpr const char (\w+)\[\] = "([^"]+)";', visuals))
     return names
 
 
 def label_calls(imgui_h: str, window_headers: list[str]) -> re.Pattern[str]:
     """A call of any function that takes a label: imgui.h's, as ImGui:: or a
-    member (ImGuiTextFilter::Draw), and src/window's own, by name; the menu's left to the menu scanner."""
+    member (ImGuiTextFilter::Draw), and Loupe's own; the menu's left to the menu scanner."""
     imgui = set(re.findall(r"IMGUI_API\s+bool\s+(\w+)\(const char\*\s+label", imgui_h)) - MENU_CALLS
     own = {n for h in window_headers for n in re.findall(r"^\s*bool\s+(\w+)\(const char\*\s+label", h, re.M)}
     if not imgui:
         raise SystemExit("imgui.h declares no function taking a label: the gate's reading of it must follow")
     parts = [rf"(?:ImGui::|\.)(?:{'|'.join(sorted(imgui))})"]
     if own:
-        parts.append(rf"(?<![\w:.])(?:{'|'.join(sorted(own))})")
+        parts.append(rf"(?<![\w:.])(?:ui::)?(?:{'|'.join(sorted(own))})")
     return re.compile(rf"(?:{'|'.join(parts)})\(")
 
 
@@ -317,7 +317,7 @@ def scan_keys(file: str, text: str, pieces: Pieces) -> None:
         pieces.add("key", "+".join([*mods, m.group(2)]), f"{file}:{line_of(text, m.start())}")
 
 
-def scan_kinds(project_cpp: str, pack_hpp: str, icons: str, pieces: Pieces) -> dict[str, list[str]]:
+def scan_kinds(project_cpp: str, pack_hpp: str, visuals: str, icons: str, pieces: Pieces) -> dict[str, list[str]]:
     """Each kind's name, with its suffixes and its Lucide icon as the row must name them."""
     body = re.search(r"kind_name\(AssetKind kind\)\s*\{(.*?)\n\}", project_cpp, re.S).group(1)
     fallback = STRING.findall(body)[-1]
@@ -328,9 +328,10 @@ def scan_kinds(project_cpp: str, pack_hpp: str, icons: str, pieces: Pieces) -> d
     wants: dict[str, list[str]] = {name: [] for name in by_enum.values()}
     for m in re.finditer(r"\.suffix = (?:\"([^\"]+)\"|(\w+)), \.kind = AssetKind::(\w+)", project_cpp):
         wants[by_enum[m.group(3)]].append(m.group(1) or consts[m.group(2)])
-    of = re.search(r"of\(project::AssetKind kind\)\s*\{(.*?)\n\}", icons, re.S).group(1)
-    for m in re.finditer(r"case project::AssetKind::(\w+): return ICON_LC_(\w+);", of):
-        wants[by_enum[m.group(1)]].append(m.group(2).lower().replace("_", "-"))
+    glyphs = dict(re.findall(r"constexpr const char (\w+)\[\] = ICON_LC_(\w+);", icons))
+    of = re.search(r"of\(project::AssetKind kind\)\s*\{(.*?)\n\}", visuals, re.S).group(1)
+    for m in re.finditer(r"case project::AssetKind::(\w+): return (\w+);", of):
+        wants[by_enum[m.group(1)]].append(glyphs[m.group(2)].lower().replace("_", "-"))
     for enum, name in by_enum.items():
         pieces.add("kind", name, f"src/project/project.cpp (AssetKind::{enum})")
     return wants
@@ -344,11 +345,14 @@ def scan(root: Path) -> tuple[Pieces, dict[str, dict[str, list[str]]], list[str]
     def read(path: str) -> str:
         return (root / path).read_text(encoding="utf-8")
 
-    icons = read("src/window/icons.hpp")
-    names = scan_names(icons)
+    visuals_path = "src/window/visuals.hpp"
+    visuals = read(visuals_path)
+    names = scan_names(visuals)
     for name in names.values():
-        pieces.add("window", name, "src/window/icons.hpp")
-    sources = {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8") for p in sorted(root.glob("src/**/*.[ch]pp"))}
+        pieces.add("window", name, visuals_path)
+    sources = {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
+               for folder in ("src", "packages/ui/include", "packages/ui/src")
+               for p in sorted((root / folder).rglob("*.[ch]pp"))}
     # The program's own sources: loupe-storyboard drives the window, it is not a part of it.
     app = {f: t for f, t in sources.items() if not f.startswith("src/storyboard/")}
     arrs = arrays(sources)
@@ -362,7 +366,8 @@ def scan(root: Path) -> tuple[Pieces, dict[str, dict[str, list[str]]], list[str]
             unread += scan_window_code(file, text, names, arrs, calls, pieces)
         scan_keys(file, text, pieces)
 
-    wants = {"kind": scan_kinds(read("src/project/project.cpp"), read("src/pack.hpp"), icons, pieces)}
+    wants = {"kind": scan_kinds(read("src/project/project.cpp"), read("src/pack.hpp"),
+                                visuals, read("packages/ui/include/ui/icons.hpp"), pieces)}
     # Settings: settings.txt's keys and the words each takes; the settings folder's files and folders.
     wants["setting"] = {}
     for file, text in app.items():

@@ -7,12 +7,13 @@
 #include "imgui.h"
 #include "paths.hpp"
 #include "tools.hpp"
-#include "window/flow.hpp"
-#include "window/fonts.hpp"
-#include "window/icons.hpp"
+#include "ui/draw_failure.hpp"
+#include "ui/flow.hpp"
+#include "ui/fonts.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/panels.hpp"
-#include "window/theme.hpp"
-#include "window/wait_notice.hpp"
 
 namespace loupe::window {
 
@@ -97,12 +98,12 @@ draw_row(Packages& panel, size_t row) {
     cell(packages::origin(copy));
     cell(commit_text(copy));
     const bool fits = copy.formats == packages::Formats::Match && copy.incompatible.empty();
-    ImGui::PushStyleColor(ImGuiCol_Text, fits ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : ERROR_COLOUR);
+    ImGui::PushStyleColor(ImGuiCol_Text, fits ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : ui::ERROR_COLOUR);
     cell(formats_text(copy));
     ImGui::PopStyleColor();
     cell(joined(copy.used_by));
     ImGui::TableSetColumnIndex(0);
-    const std::string label = label_of(packages::checkout_label(copy.folder)) + "###copy";
+    const std::string label = ui::label_of(packages::checkout_label(copy.folder)) + "###copy";
     // manual: data, the copy's name, which selects its row
     if (ImGui::Selectable(label.c_str(), panel.selected == row, ImGuiSelectableFlags_SpanAllColumns,
                           ImVec2(0, height))) {
@@ -151,11 +152,11 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
         ImGui::TextDisabled("Moves with Loupe: About updates it");
     } else {
         ImGui::BeginDisabled(running || copy.tree == packages::Tree::Untrusted);
-        panel.refresh = ImGui::Button((label_of(label) + "###Refresh").c_str());
+        panel.refresh = ImGui::Button((ui::label_of(label) + "###Refresh").c_str());
         ImGui::EndDisabled();
     }
     if (copy.added) {
-        flow(button_width("Remove"));
+        ui::flow(ui::button_width("Remove"));
         ImGui::BeginDisabled(panel.refreshing || panel.opening || panel.preparing.running() || panel.fetched.busy());
         panel.remove = ImGui::Button("Remove");
         ImGui::EndDisabled();
@@ -174,9 +175,9 @@ draw_selected(Packages& panel, const packages::Copy& copy, bool running) {
 // while a Refresh moves a checkout. A listing under way leaves it usable.
 void
 draw_use(Packages& panel, const packages::Copy& copy, const std::optional<ProjectAutana>& project) {
-    ImGui::SeparatorText(label_of(packages::checkout_label(copy.folder)).c_str());
+    ImGui::SeparatorText(ui::label_of(packages::checkout_label(copy.folder)).c_str());
     if (!copy.folder.empty()) {
-        const FontScope mono(FontRole::Mono);
+        const ui::FontScope mono(ui::FontRole::Mono);
         ImGui::TextWrapped("%s", shown(copy.folder).c_str());
     }
     const UseOffer offer = use_offer(copy, project);
@@ -211,7 +212,7 @@ draw_trust(Packages& panel) {
     }
     ImGui::EndChild();
     panel.confirmed = ImGui::Button("Trust this checkout");
-    flow(button_width("Cancel"));
+    ui::flow(ui::button_width("Cancel"));
     if (ImGui::Button("Cancel")) {
         panel.confirm.clear();
     }
@@ -274,9 +275,9 @@ use_offer(const packages::Copy& copy, const std::optional<ProjectAutana>& projec
 std::string
 draw_renderer_wait(Packages& panel) {
     const bool cancelled = panel.preparing.cancelled();
-    auto notice = wait_notice(cancelled ? "Cancelling renderer build" : "Building renderer",
-                              panel.preparing.elapsed_s(), cancelled ? std::nullopt : panel.progress.fraction());
-    if (draw_wait_notice(notice, !cancelled)) {
+    auto notice = ui::wait_notice(cancelled ? "Cancelling renderer build" : "Building renderer",
+                                  panel.preparing.elapsed_s(), cancelled ? std::nullopt : panel.progress.fraction());
+    if (ui::draw_wait_notice(notice, !cancelled)) {
         panel.preparing.cancel();
     }
     return notice.text;
@@ -290,7 +291,7 @@ draw_status(Packages& panel) {
     }
     panel.status = renderer_notice(panel);
     if (!panel.failed.empty() && !panel.cancelled) {
-        draw_failure(panel.status);
+        ui::draw_failure(headline(panel.status), detail(panel.status));
     } else if (!panel.status.empty()) {
         ImGui::TextWrapped("%s", headline(panel.status).c_str());
     }
@@ -324,8 +325,8 @@ draw_packages(Packages& panel, const std::optional<ProjectAutana>& project) {
     draw_status(panel);
     const bool running = panel.job.running();
     if (running) {
-        draw_wait_notice(
-            wait_notice(panel.refreshing ? "Refreshing checkout" : "Listing checkouts", panel.job.elapsed_s()));
+        ui::draw_wait_notice(
+            ui::wait_notice(panel.refreshing ? "Refreshing checkout" : "Listing checkouts", panel.job.elapsed_s()));
     }
     draw_table(panel);
     panel.adding.draw();
@@ -336,7 +337,7 @@ draw_packages(Packages& panel, const std::optional<ProjectAutana>& project) {
     }
     if (!panel.refreshing && !panel.refreshed.empty()) {
         if (panel.unkept) {
-            draw_failure(panel.refreshed);
+            ui::draw_failure(headline(panel.refreshed), detail(panel.refreshed));
         } else {
             ImGui::TextWrapped("%s", panel.refreshed.c_str());
         }

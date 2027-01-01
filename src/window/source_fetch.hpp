@@ -11,8 +11,8 @@
 #include <vector>
 
 #include "project/demo_source.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/background_job.hpp"
-#include "window/wait_notice.hpp"
 
 namespace loupe::window {
 
@@ -23,7 +23,7 @@ bool ensure_sources(project::DemoSources& demos, const std::vector<project::Demo
                     const std::stop_token& stop);
 
 // How the fetch of a scene's sources goes: its bar, without words while it is brief; none with none under way.
-using SourceProgress = std::optional<WaitNotice>;
+using SourceProgress = std::optional<ui::WaitNotice>;
 
 class SourceFetch {
   public:

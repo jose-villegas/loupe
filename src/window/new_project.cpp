@@ -6,10 +6,11 @@
 #include "imgui.h"
 #include "paths.hpp"
 #include "project/authoring.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
 #include "window/demo_project.hpp"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
-#include "window/theme.hpp"
+#include "window/visuals.hpp"
 
 namespace fs = std::filesystem;
 
@@ -63,8 +64,8 @@ draw_new_project(NewProject& dialog) {
         ImGui::OpenPopup(NEW_PROJECT.title.data());
         dialog.ask = false;
     }
-    const DialogType type = dialog.why.empty() ? DialogType::None : DialogType::Error;
-    if (begin_modal(NEW_PROJECT.title.data(), type) != Modal::Open) {
+    const ui::DialogType type = dialog.why.empty() ? ui::DialogType::None : ui::DialogType::Error;
+    if (ui::begin_modal(NEW_PROJECT.title.data(), type) != ui::Modal::Open) {
         return;
     }
     const float width = ImGui::GetFontSize() * DIALOG_WIDTH;
@@ -82,7 +83,7 @@ draw_new_project(NewProject& dialog) {
     if (typed) {
         dialog.why.clear();
     }
-    dialog.browse = ImGui::Button(labeled(icon::OPEN, "Browse...").data());
+    dialog.browse = ImGui::Button(ui::labeled(ui::icon::OPEN, "Browse...").data());
     const std::string refused = dialog.location.front() == '\0' ? std::string("Give the folder the project goes in")
                                                                 : project::folder_name_refused(dialog.name.data());
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
@@ -95,11 +96,11 @@ draw_new_project(NewProject& dialog) {
         }
     }
     ImGui::PopTextWrapPos();
-    modal_actions({"Cancel", "Create"});
+    ui::modal_actions({"Cancel", "Create"});
     const bool cancelled = ImGui::Button("Cancel");
     ImGui::SameLine();
     ImGui::BeginDisabled(!refused.empty());
-    dialog.go = accent_button("Create");
+    dialog.go = ui::accent_button("Create");
     ImGui::EndDisabled();
     if (cancelled || dialog.close) {
         ImGui::CloseCurrentPopup();

@@ -3,13 +3,15 @@
 #include <format>
 #include <utility>
 
+#include "failure.hpp"
 #include "imgui.h"
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "scratch.hpp"
-#include "window/flow.hpp"
+#include "ui/draw_failure.hpp"
+#include "ui/flow.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/panels.hpp"
-#include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
 
@@ -24,9 +26,9 @@ constexpr int REVEAL_FRAMES = 3;
 
 bool
 draw_fetch_notice(const packages::FetchProgress& progress, double elapsed_s, bool cancelled) {
-    return draw_wait_notice(wait_notice(cancelled ? "Cancelling" : progress.label(), elapsed_s,
-                                        cancelled ? std::nullopt : progress.fraction()),
-                            !cancelled);
+    return ui::draw_wait_notice(ui::wait_notice(cancelled ? "Cancelling" : progress.label(), elapsed_s,
+                                                cancelled ? std::nullopt : progress.fraction()),
+                                !cancelled);
 }
 
 void
@@ -132,7 +134,7 @@ FetchedRow::draw_newer(const packages::Newer& newer, bool held) {
         pressed_ = Pressed::Take;
     }
     ImGui::EndDisabled();
-    flow(button_width("Not now"));
+    ui::flow(ui::button_width("Not now"));
     if (ImGui::Button("Not now")) {
         pressed_ = Pressed::Keep;
     }
@@ -176,7 +178,7 @@ FetchedRow::draw_said(const packages::Copy& copy) const {
         return;
     }
     if (failed_) {
-        draw_failure(said_);
+        ui::draw_failure(headline(said_), detail(said_));
     } else {
         ImGui::TextWrapped("%s", said_.c_str());
     }
@@ -188,7 +190,7 @@ FetchedRow::draw_removal() {
     if (ImGui::Button("Delete it all")) {
         pressed_ = Pressed::Delete;
     }
-    flow(button_width("Keep it"));
+    ui::flow(ui::button_width("Keep it"));
     if (ImGui::Button("Keep it")) {
         pressed_ = Pressed::Keep;
     }

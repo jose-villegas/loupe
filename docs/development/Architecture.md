@@ -2,16 +2,21 @@
 
 ```mermaid
 flowchart LR
-  cli["loupe"] --> window["loupe_window<br/>SDL3 · Vulkan (volk) · Dear ImGui · ImGuizmo · ImPlot<br/>panels · editor · source view"]
+  cli["loupe"] --> window["loupe_window<br/>SDL3 · Vulkan (volk)<br/>panels · editor · source view"]
   cli --> path["loupe_path<br/>--frame · --compare"]
   cli --> core
   window --> draw["loupe_draw<br/>Vulkan (volk) · source mesh drawing"]
+  window --> ui["ui<br/>Dear ImGui · ImGuizmo · ImPlot"]
   draw --> core
   path --> core
   core["loupe_core<br/>Frames · documents · undo · options · pack · tools · library<br/>project · demos · watcher (toml++) · import read<br/>source meshes (ufbx · fast_obj · cgltf)"]
   core -- "autana_render_library" --> autana["autana_render<br/>bundled or trusted checkout"]
   core -- "pack tool" --> tools["git · build_pack.py · render_compare.py<br/>scene_edit.py · import_edit.py read · bake.py list"]
 ```
+
+| Package | Provides |
+|---|---|
+| [`ui`](../../packages/ui/README.md) | Shared controls, dialogs, fonts, icons and theme. Asset colours, component icons and window IDs belong to `src/window`. |
 
 The [architecture explorer](https://jose-villegas.github.io/loupe/) draws every module
 and include from the sources, rebuilt on each push to `main`.

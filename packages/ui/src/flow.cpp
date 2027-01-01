@@ -1,13 +1,14 @@
-#include "window/flow.hpp"
+// Dialogs and the layout of controls and labels.
+#include "ui/flow.hpp"
 
 #include <algorithm>
 
-#include "IconsLucide.h"
 #include "imgui.h"
 #include "imgui_internal.h"
-#include "window/theme.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
 
-namespace loupe::window {
+namespace loupe::ui {
 
 namespace {
 
@@ -22,12 +23,12 @@ struct DialogIcon {
 DialogIcon
 dialog_icon(DialogType type) {
     switch (type) {
-        case DialogType::Error: return {.glyph = ICON_LC_CIRCLE_X, .name = "error icon", .colour = ERROR_COLOUR};
+        case DialogType::Error: return {.glyph = icon::DIALOG_ERROR, .name = "error icon", .colour = ERROR_COLOUR};
         case DialogType::Warning:
-            return {.glyph = ICON_LC_TRIANGLE_ALERT, .name = "warning icon", .colour = WARNING_COLOUR};
-        case DialogType::Success:
-            return {.glyph = ICON_LC_CIRCLE_CHECK, .name = "success icon", .colour = VALID_COLOUR};
-        case DialogType::Information: return {.glyph = ICON_LC_INFO, .name = "information icon", .colour = INFO_COLOUR};
+            return {.glyph = icon::DIALOG_WARNING, .name = "warning icon", .colour = WARNING_COLOUR};
+        case DialogType::Success: return {.glyph = icon::VALID, .name = "success icon", .colour = VALID_COLOUR};
+        case DialogType::Information:
+            return {.glyph = icon::GENERATED, .name = "information icon", .colour = INFO_COLOUR};
         case DialogType::None: return {};
     }
     return {};
@@ -67,7 +68,7 @@ begin_modal(const char* title, DialogType type, ImTextureData* logo) {
         return open ? Modal::Closed : Modal::Dismissed;
     }
     if (!ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
-        // About closes before the panels read their keys.
+        // Keep Escape from reaching the panels.
         ImGui::SetKeyOwner(ImGuiKey_Escape, ImGui::GetCurrentWindow()->ID, ImGuiInputFlags_LockUntilRelease);
         ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
@@ -171,4 +172,4 @@ hint(const char* text) {
     ImGui::PopStyleColor();
 }
 
-} // namespace loupe::window
+} // namespace loupe::ui

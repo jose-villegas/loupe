@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace loupe::window {
+namespace loupe::ui {
 
 enum class FontRole : uint8_t { Text, Mono };
 
@@ -24,4 +24,4 @@ class FontScope {
     FontScope& operator=(FontScope&&) = delete;
 };
 
-} // namespace loupe::window
+} // namespace loupe::ui

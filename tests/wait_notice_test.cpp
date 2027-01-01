@@ -13,9 +13,9 @@
 #include "checks.hpp"
 #include "imgui.h"
 #include "packages/render_build.hpp"
+#include "ui/fonts.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/compare_view.hpp"
-#include "window/fonts.hpp"
-#include "window/wait_notice.hpp"
 
 namespace {
 
@@ -36,27 +36,30 @@ constexpr float FIXED = 90.0F;
 constexpr float DISPLAY = 1024.0F;
 constexpr float FRAME_S = 1.0F / 60;
 
-using loupe::window::wait_notice;
-using loupe::window::wait_notice_at_once;
-using loupe::window::WaitNotice;
+using loupe::ui::wait_notice;
+using loupe::ui::wait_notice_at_once;
+using loupe::ui::WaitNotice;
 
 bool
 words() {
-    bool ok = check(wait_notice(LABEL, EARLY).text.empty() && wait_notice(LABEL, EARLY, QUARTER).text.empty(),
+    bool ok = check(loupe::ui::wait_notice(LABEL, EARLY).text.empty()
+                        && loupe::ui::wait_notice(LABEL, EARLY, QUARTER).text.empty(),
                     "brief waits show nothing");
-    ok &= check(wait_notice_at_once(LABEL, EARLY).text == LABEL, "but one asked for at once shows");
-    const auto first = wait_notice(LABEL, SHOWN);
-    ok &= check(first.text == LABEL && !first.fraction && wait_notice(LABEL, LATER).text.ends_with("  3 s"),
+    ok &= check(loupe::ui::wait_notice_at_once(LABEL, EARLY).text == LABEL, "but one asked for at once shows");
+    const auto first = loupe::ui::wait_notice(LABEL, SHOWN);
+    ok &= check(first.text == LABEL && !first.fraction && loupe::ui::wait_notice(LABEL, LATER).text.ends_with("  3 s"),
                 "unmeasured work gives no percentage, and its seconds after three");
-    ok &= check(bar_fraction(first) < 0 && bar_fraction(wait_notice(LABEL, SOON)) < bar_fraction(first),
+    ok &= check(loupe::ui::bar_fraction(first) < 0
+                    && loupe::ui::bar_fraction(loupe::ui::wait_notice(LABEL, SOON)) < loupe::ui::bar_fraction(first),
                 "its segment moves on with the clock");
-    ok &= check(bar_fraction(wait_notice(LABEL, LATER, QUARTER)) == QUARTER, "measured work fills its fraction");
+    ok &= check(loupe::ui::bar_fraction(loupe::ui::wait_notice(LABEL, LATER, QUARTER)) == QUARTER,
+                "measured work fills its fraction");
     loupe::packages::BuildProgress steps;
     steps.read("-- Configuring done");
     steps.read("[1/0] invalid");
     ok &= check(!steps.fraction(), "no fraction during configuration");
     steps.read("[1/4] Compiling");
-    const auto quarter = wait_notice(LABEL, LATER, steps.fraction());
+    const auto quarter = loupe::ui::wait_notice(LABEL, LATER, steps.fraction());
     steps.read("[2/4] Compiling");
     steps.read("warning: ignored");
     ok &=
@@ -65,16 +68,16 @@ words() {
     steps.read("[4/4] Linking");
     ok &= check(steps.fraction() == 1.0F, "the last step completes the bar");
     steps.reset();
-    return check(!steps.fraction() && wait_notice(LABEL, 0, steps.fraction()).text.empty(),
+    return check(!steps.fraction() && loupe::ui::wait_notice(LABEL, 0, steps.fraction()).text.empty(),
                  "no indicator remains at idle")
            && ok;
 }
 
 // The room `notice`'s bar, and Cancel when asked for, take from the cursor.
 ImVec2
-drawn(const WaitNotice& notice, bool cancel, float width) {
+drawn(const loupe::ui::WaitNotice& notice, bool cancel, float width) {
     ImGui::BeginGroup();
-    (void)loupe::window::draw_wait_notice(notice, cancel, width);
+    (void)loupe::ui::draw_wait_notice(notice, cancel, width);
     ImGui::EndGroup();
     return ImGui::GetItemRectSize();
 }
@@ -90,16 +93,18 @@ size_stays_put(const std::string& at) {
     bool ok = true;
     const float room = ImGui::GetContentRegionAvail().x;
     for (const bool cancel : {false, true}) {
-        const ImVec2 first = drawn(wait_notice(LABEL, SHOWN), cancel, 0);
+        const ImVec2 first = drawn(loupe::ui::wait_notice(LABEL, SHOWN), cancel, 0);
         ok &= check(first.x <= room && first.y > 0, std::format("{}: cancel {}: inside the panel", at, cancel));
-        ok &= check(same(first, drawn(wait_notice(LABEL, LATER), cancel, 0))
-                        && same(first, drawn(wait_notice(LABEL, LONG, QUARTER), cancel, 0))
-                        && same(first, drawn(wait_notice(LABEL, LONG, 1.0F), cancel, 0)),
+        ok &= check(same(first, drawn(loupe::ui::wait_notice(LABEL, LATER), cancel, 0))
+                        && same(first, drawn(loupe::ui::wait_notice(LABEL, LONG, QUARTER), cancel, 0))
+                        && same(first, drawn(loupe::ui::wait_notice(LABEL, LONG, 1.0F), cancel, 0)),
                     std::format("{}: cancel {}: one size, measured or not", at, cancel));
     }
-    ok &= check(same(loupe::window::wait_size(wait_notice(LABEL, SHOWN)), drawn(wait_notice(LABEL, SHOWN), false, 0)),
+    ok &= check(same(loupe::ui::wait_size(loupe::ui::wait_notice(LABEL, SHOWN)),
+                     drawn(loupe::ui::wait_notice(LABEL, SHOWN), false, 0)),
                 at + ": wait_size() is the size drawn");
-    return check(same(drawn(wait_notice(LABEL, LONG, QUARTER), false, FIXED), {FIXED, ImGui::GetFrameHeight()}),
+    return check(same(drawn(loupe::ui::wait_notice(LABEL, LONG, QUARTER), false, FIXED),
+                      {FIXED, ImGui::GetFrameHeight()}),
                  at + ": a fixed width stays one line")
            && ok;
 }
@@ -147,17 +152,17 @@ cancel_ends_a_read() {
 // room, inside the panel, and of one size whatever is measured.
 bool
 a_row(const std::string& at) {
-    const auto row = [](const WaitNotice& notice) {
+    const auto row = [](const loupe::ui::WaitNotice& notice) {
         ImGui::BeginGroup();
         ImGui::TextUnformatted("p");
-        (void)loupe::window::draw_row_wait(notice, true);
+        (void)loupe::ui::draw_row_wait(notice, true);
         ImGui::EndGroup();
         return ImGui::GetItemRectSize();
     };
-    const ImVec2 first = row(wait_notice(LABEL, SHOWN));
-    bool ok =
-        check(same(first, row(wait_notice(LABEL, LONG, QUARTER))) && same(first, row(wait_notice(LABEL, LONG, 1.0F))),
-              at + ": a row's wait has one size, measured or not");
+    const ImVec2 first = row(loupe::ui::wait_notice(LABEL, SHOWN));
+    bool ok = check(same(first, row(loupe::ui::wait_notice(LABEL, LONG, QUARTER)))
+                        && same(first, row(loupe::ui::wait_notice(LABEL, LONG, 1.0F))),
+                    at + ": a row's wait has one size, measured or not");
     ok &= check(first.x <= ImGui::GetContentRegionAvail().x + 1, at + ": and stays in the panel");
     return check(first.y <= ImGui::GetTextLineHeight(), at + ": and on the row") && ok;
 }
@@ -170,7 +175,7 @@ in_a_window() {
     io.IniFilename = nullptr;
     io.DisplaySize = ImVec2(DISPLAY, DISPLAY);
     io.DeltaTime = FRAME_S;
-    loupe::window::load_fonts();
+    loupe::ui::load_fonts();
     bool ok = true;
     for (const float dpi : DPI_SCALES) {
         ImGui::GetStyle().FontScaleDpi = dpi;

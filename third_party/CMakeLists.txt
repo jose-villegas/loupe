@@ -34,7 +34,8 @@ if(LOUPE_STORYBOARD)
     set(test_engine "${CMAKE_CURRENT_SOURCE_DIR}/imgui_test_engine/imgui_test_engine")
     file(GLOB test_engine_sources "${test_engine}/*.cpp")
     target_sources(imgui PRIVATE ${test_engine_sources})
-    target_include_directories(imgui SYSTEM PUBLIC "${test_engine}" "${PROJECT_SOURCE_DIR}/src/storyboard/config")
+    configure_file("${PROJECT_SOURCE_DIR}/src/storyboard/config/imgui_config.h" imgui_config.h COPYONLY)
+    target_include_directories(imgui SYSTEM PUBLIC "${test_engine}" "${CMAKE_CURRENT_BINARY_DIR}")
     target_compile_definitions(imgui PUBLIC "IMGUI_USER_CONFIG=\"imgui_config.h\"")
 
     # yaml-cpp: the recipes are YAML.
