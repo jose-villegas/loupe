@@ -122,8 +122,7 @@ PathHandles draw_path(Editor& editor, const Frames& frames, const FrameRect& fra
 // The picked key's field rows' labels: its time and its two points.
 constexpr std::array<const char*, 3> KEY_FIELD_LABELS = {"t (s)", "eye", "look_at"};
 // The selected camera's path as a list of its keys, the picked key's time and
-// points under it as field rows starting `column` along (field_column); a .glb
-// path says it is read-only.
-void draw_path_rows(Editor& editor, float column, FoldedLists& folded);
+// points under it as field rows; a .glb path says it is read-only.
+void draw_path_rows(Editor& editor, FoldedLists& folded);
 
 } // namespace loupe::window

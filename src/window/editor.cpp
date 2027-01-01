@@ -533,17 +533,15 @@ draw_inspector(Editor& editor, FoldedLists& folded) {
         if (!editor::placeable(*object)) {
             hint(object->locked.c_str());
         }
-        // One label column for every field row the inspector shows, so all their values start at one x.
-        std::array<const char*, editor::PLACEMENT_FIELDS.size() + KEY_FIELD_LABELS.size()> labels = {};
+        std::array<const char*, editor::PLACEMENT_FIELDS.size()> labels = {};
         for (size_t i = 0; i < editor::PLACEMENT_FIELDS.size(); i++) {
             labels[i] = editor::PLACEMENT_FIELDS[i].name;
         }
-        std::ranges::copy(KEY_FIELD_LABELS, labels.begin() + editor::PLACEMENT_FIELDS.size());
         const float column = field_column(labels);
         ImGui::BeginDisabled(!editor::placeable(*object));
         placement_rows(editor, *object, column);
         ImGui::EndDisabled();
-        draw_path_rows(editor, column, folded);
+        draw_path_rows(editor, folded);
     }
     draw_save_status(editor, folded);
 }

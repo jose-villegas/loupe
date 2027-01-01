@@ -60,15 +60,22 @@ std::optional<size_t>
 draw_entries(const List& list) {
     std::optional<size_t> clicked;
     const ImGuiWindow* panel = ImGui::GetCurrentWindow();
-    const float foot = ImGui::GetFrameHeight() + (2 * ImGui::GetStyle().ItemSpacing.y);
-    const float room = panel->InnerRect.GetHeight() - ImGui::GetCursorPosY() - foot;
+    const ImGuiStyle& style = ImGui::GetStyle();
+    // The foot, and a line of status under the list: with those in sight the panel needs no scrollbar of its own.
+    const float foot =
+        ImGui::GetFrameHeight() + ImGui::GetTextLineHeight() + (4 * style.ItemSpacing.y) + style.WindowPadding.y;
+    const float room = panel->InnerRect.Max.y - ImGui::GetCursorScreenPos().y - panel->Scroll.y - foot;
     const float most = std::max(room, ROWS * ImGui::GetTextLineHeightWithSpacing());
     // Rows and fields keep the ids they would have in the panel itself.
     const ImGuiID ids = panel->IDStack.back();
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ROW_COLOUR);
     ImGui::SetNextWindowSizeConstraints({0, 0}, {FLT_MAX, most});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {style.ItemInnerSpacing.x, style.WindowPadding.y});
     const std::string box = std::format("{} rows", list.name);
-    if (ImGui::BeginChild(box.c_str(), {0, 0}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding)) {
+    const bool drawn =
+        ImGui::BeginChild(box.c_str(), {0, 0}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::PopStyleVar();
+    if (drawn) {
         int* const last = ImGui::GetStateStorage()->GetIntRef(ImGui::GetID("picked"), -1);
         const int picked = list.picked ? static_cast<int>(*list.picked) : -1;
         const bool moved = std::exchange(*last, picked) != picked;

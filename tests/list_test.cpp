@@ -1,12 +1,18 @@
 // The Inspector's list, drawn with no window: what shows open and folded, and
 // what a press asks.
+#include <array>
 #include <string>
 
 #include "checks.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "implot.h"
+#include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/list.hpp"
+#include "window/panels.hpp"
+#include "window/path_editor.hpp"
+#include "window/theme.hpp"
 
 namespace {
 
@@ -57,15 +63,53 @@ click(FoldedLists& folded, const List& list, ImVec2 at) {
     return tick(folded, list).ask;
 }
 
+// A camera's keys in the Inspector at its default size in a 1280 by 800 window, with what stands over the list and
+// the status under it: how wide each of a point's three fields is, and whether the panel scrolls beside the list.
+struct KeysShown {
+    float field = 0;
+    bool scrolls = false;
+};
+
+KeysShown
+keys_at_default_size(List list) {
+    constexpr ImVec2 PANEL{254, 456};
+    constexpr float ABOVE = 168;
+    KeysShown shown;
+    FoldedLists folded;
+    list.fields = [&shown] {
+        std::array<float, 3> eye{-331.8F, 341.2F, 198.4F};
+        for (const char* label : KEY_FIELD_LABELS) {
+            (void)field_row(label, field_column(KEY_FIELD_LABELS), eye, 1.0F, "%.4g");
+            shown.field = (ImGui::GetItemRectSize().x - (2 * ImGui::GetStyle().ItemInnerSpacing.x)) / 3;
+        }
+        ImGui::TextUnformatted("Handle on");
+    };
+    for (int i = 0; i < 4; i++) {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowSize(PANEL);
+        ImGui::Begin("inspector", nullptr, ImGuiWindowFlags_NoTitleBar);
+        ImGui::Dummy({1, ABOVE});
+        (void)draw_list(folded, list);
+        ImGui::Separator();
+        hint("Unsaved changes (Ctrl+S saves)");
+        shown.scrolls = ImGui::GetCurrentWindow()->ScrollbarY;
+        ImGui::End();
+        ImGui::EndFrame();
+    }
+    return shown;
+}
+
 } // namespace
 
 int
 main() {
     ImGui::CreateContext();
+    ImPlot::CreateContext(); // the theme's
     ImGuiIO& io = ImGui::GetIO();
     io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
     io.IniFilename = nullptr;
     io.DisplaySize = {SIDE, SIDE};
+    apply_theme(1);
     load_fonts();
 
     FoldedLists folded;
@@ -100,9 +144,21 @@ main() {
     (void)tick(folded, list);
     check(holds(tick(folded, list), "its fields"), "a row picked elsewhere is scrolled to");
 
+    list.count = 20;
+    list.picked = 10;
+    io.DisplaySize = {1280, 800};
+    const KeysShown keys = keys_at_default_size(list);
+    check(!keys.scrolls, "at the Inspector's default size only the list scrolls");
+    {
+        const FontScope mono(FontRole::Mono);
+        check(keys.field >= ImGui::CalcTextSize("-331.8").x + ImGui::GetStyle().FramePadding.x,
+              "a point's fields hold four digits, a sign and a point");
+    }
+
     list = {.name = "Empty one", .entry = {}, .empty = "Nothing here"};
     (void)tick(folded, list);
     check(holds(tick(folded, list), "Nothing here"), "an empty list says so");
+    ImPlot::DestroyContext();
     ImGui::DestroyContext();
     return check.passed ? 0 : 1;
 }

@@ -164,7 +164,8 @@ point_handle(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& 
 
 // The picked key's time and points as fields, and which point the handle moves. A change drags; letting go ends it.
 void
-key_fields(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& keys, float column) {
+key_fields(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& keys) {
+    const float column = field_column(KEY_FIELD_LABELS);
     CameraKey key = keys[pick.index];
     bool changed = false;
     bool ended = false;
@@ -534,7 +535,7 @@ add_at(const Editor& editor, const std::vector<CameraKey>& keys) {
 } // namespace
 
 void
-draw_path_rows(Editor& editor, float column, FoldedLists& folded) {
+draw_path_rows(Editor& editor, FoldedLists& folded) {
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     if (object == nullptr || !object->path_source) {
         return;
@@ -559,7 +560,7 @@ draw_path_rows(Editor& editor, float column, FoldedLists& folded) {
                                                     .tip = {}};
                                },
                            .picked = pick ? std::optional(pick->index) : std::nullopt,
-                           .fields = [&] { key_fields(editor, *pick, keys, column); },
+                           .fields = [&] { key_fields(editor, *pick, keys); },
                            .add = ListButton{.label = "Add key",
                                              .tip = add.seconds < keys.back().t
                                                         ? std::format("Add a key on the curve at {:.2f} s", add.seconds)
