@@ -74,6 +74,25 @@ struct SceneMarks {
     float scene_size = 0;
 };
 
+// The last edit drag_to() did not take: of which object, and why; empty once one is taken.
+struct Refused {
+    std::string object, why;
+};
+
+// A field of the selected object that a timeline drives, as the timeline has it at its director's time `t_ms`.
+// `typed` in the Inspector, it waits for Key here, which is the edit: until then the scene is not changed.
+struct DrivenField {
+    uint32_t t_ms = 0;
+    std::array<float, 3> timeline{};
+    std::optional<std::array<float, 3>> typed;
+};
+
+// `object`'s driven fields, by name.
+struct DrivenFields {
+    std::string object;
+    std::map<std::string, DrivenField> fields;
+};
+
 // The project's documents and undo stack, the outliner's tree (each
 // object's children and the roots, by index into the scene's objects), the
 // selection, the handle in use (along the object's own axes or the world's),
@@ -92,6 +111,8 @@ struct Editor {
     bool local_axes = true;
     SceneMarks marks;
     std::optional<Drag> drag;
+    Refused refused;
+    DrivenFields driven;
     bool handles_held = false;
     std::map<std::string, editor::GizmoMatrix> sent; // each object's local matrix
     std::string status;
@@ -166,8 +187,14 @@ bool pick_click(const Editor& editor, const FrameRect& frame);
 bool draw_view_cube(const char* id, const ViewCamera& camera, const FrameRect& frame);
 // Draws the editor overlays and handles their clicks and drags.
 void draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, bool show_marks = false);
+// Reads the selected object's driven fields at the time `frames` shows. What was typed is dropped once that time moves
+// or another object is selected.
+void follow_driven(Editor& editor, const Frames& frames);
 // Puts an object somewhere in the engine: Frames::place, or a test's stand-in.
-using PlaceFn = std::function<bool(const std::string& object, const transformf_t& local)>;
+using PlaceFn = std::function<bool(const std::string& object, const transformf_t& local, const Driven& driven)>;
+// Moves the drag on `object` to `now`, starting it from the object's placement. An edit that leaves a scene the pack
+// refuses is not taken, `editor.refused` saying why: every handle and field goes through here.
+void drag_to(Editor& editor, const editor::Object& object, const editor::Placement& now);
 // Places every object whose placement differs from what the engine was last
 // told, the drag's in-progress placement first. False when a place failed; a
 // failed place is tried again on the next sync.

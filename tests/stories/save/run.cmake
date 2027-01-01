@@ -42,6 +42,10 @@ foreach(recipe IN ITEMS quit_save quit_discard quit_cancel switch_save switch_di
     file(READ "${copy}/timeline.scene.toml" scene)
     string(REGEX REPLACE "mesh = \"(\\.[^\"]+)\"" "mesh = \"${FIXTURE}/\\1\"" scene "${scene}")
     string(APPEND scene "\n[[objects]]\nname = \"second\"\n[objects.director]\ntimeline = \"grow\"\nbind = { prop = \"prop\" }\n")
+    if(NOT recipe MATCHES "^(builds|directors)$")
+        # These move the prop, so no timeline drives its position.
+        string(REPLACE "bind = { prop = \"prop\", camera" "bind = { prop = \"second\", camera" scene "${scene}")
+    endif()
     file(WRITE "${copy}/timeline.scene.toml" "${scene}")
     file(WRITE "${copy}/other.scene.toml" "[[objects]]\nname = \"camera\"\n[objects.camera]\n")
     file(READ "${copy}/path.anim.toml" clip)

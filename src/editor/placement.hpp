@@ -21,6 +21,10 @@ mat4f_t to_matrix(const Placement& placement);
 // a zero scale, which a placement cannot hold (transformf_from_mat refuses it).
 std::optional<Placement> to_placement(const mat4f_t& matrix);
 
+// `placement` with the field `track` drives as the track has it at `t_s` seconds, a turn's angles the nearest to those
+// it replaces. The track has keys, and one of PLACEMENT_FIELDS.
+Placement placement_at(const Track& track, float t_s, Placement placement);
+
 // `angles` [pitch, yaw, roll] in degrees as the same turn's angles nearest `before`, so a turn that goes on past
 // pitch 90 or yaw 180 moves its own field on and leaves the others.
 std::array<float, 3> nearest_angles(std::array<float, 3> angles, const std::array<float, 3>& before);

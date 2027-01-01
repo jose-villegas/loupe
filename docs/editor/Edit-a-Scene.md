@@ -57,6 +57,17 @@ beneath its name.
 
 ![The baked meadow selected: the Inspector shows it locked](../shots/editor-baked.png)
 
+Where a [timeline](Timeline.md) drives a field, the field and the picture show
+the timeline's value at the shown time. The Inspector names the director and
+the fields, and that field's handle is grey. A value typed there is no edit of
+the scene: it waits, in the accent colour, for [Key here](Timeline.md), and is
+dropped when the time moves or another object is selected. The other fields
+edit as usual.
+
+An edit that autana could not open again is not taken, and the Inspector says
+why: a scale of 0 or less, an uneven scale on a parent that draws, or one that
+would shear a turned child.
+
 ## Save
 
 **Edit > Save** (Ctrl+S) writes the moved values into the `.scene.toml` with that tool,
