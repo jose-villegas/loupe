@@ -250,10 +250,10 @@ graph TB
   LoupeLoupeC_update@{ shape: rectangle, label: "update" }
   LoupeLoupeC_window@{ shape: rectangle, label: "window" }
   subgraph LoupeLoupeC_engine["\`engine\`"]
+    LoupeLoupeC_engine.M_engine_frame@{ shape: rectangle, label: "engine_frame" }
     LoupeLoupeC_engine.M_frames@{ shape: rectangle, label: "frames" }
     LoupeLoupeC_engine.M_path_curve@{ shape: rectangle, label: "path_curve" }
     LoupeLoupeC_engine.M_renderer@{ shape: rectangle, label: "renderer" }
-    LoupeLoupeC_engine.M_engine_frame@{ shape: rectangle, label: "engine_frame" }
     LoupeLoupeC_engine.M_second_view@{ shape: rectangle, label: "second_view" }
     LoupeLoupeC_engine.M_latest_mean@{ shape: rectangle, label: "latest_mean" }
     LoupeLoupeC_engine.M_autana@{ shape: rectangle, label: "autana" }
@@ -261,6 +261,7 @@ graph TB
   end
   LoupeLoupeC_log@{ shape: rectangle, label: "log" }
   LoupeLoupeC_draw -.-> LoupeLoupeC_engine.M_pose
+  LoupeLoupeC_editor -.-> LoupeLoupeC_engine.M_engine_frame
   LoupeLoupeC_editor -.-> LoupeLoupeC_engine.M_frames
   LoupeLoupeC_editor -.-> LoupeLoupeC_engine.M_path_curve
   LoupeLoupeC_packages -.-> LoupeLoupeC_engine.M_renderer

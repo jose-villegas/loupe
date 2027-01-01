@@ -226,7 +226,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
             width=4.445];
         c_window [fixedsize=true,
             height=2.5,
-            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
             likec4_id="loupe.loupe.c_window",
             likec4_level=1,
             margin="0.223,0.223",
@@ -247,14 +247,14 @@ var e=e=>{switch(e){case`index`:return`digraph {
             width=4.445];
         c_editor [fixedsize=true,
             height=2.5,
-            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2907 lines</FONT></TD></TR></TABLE>>,
+            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2944 lines</FONT></TD></TR></TABLE>>,
             likec4_id="loupe.loupe.c_editor",
             likec4_level=1,
             margin="0.223,0.223",
             width=4.445];
         c_engine [fixedsize=true,
             height=2.5,
-            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
             likec4_id="loupe.loupe.c_engine",
             likec4_level=1,
             margin="0.223,0.223",
@@ -487,7 +487,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
             width=4.445];
         c_window [fixedsize=true,
             height=2.5,
-            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
             likec4_id="loupe.loupe.c_window",
             likec4_level=1,
             margin="0.223,0.223",
@@ -508,7 +508,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
             width=4.445];
         c_editor [fixedsize=true,
             height=2.5,
-            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2907 lines</FONT></TD></TR></TABLE>>,
+            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2944 lines</FONT></TD></TR></TABLE>>,
             likec4_id="loupe.loupe.c_editor",
             likec4_level=1,
             margin="0.223,0.223",
@@ -543,7 +543,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
             width=4.445];
         c_engine [fixedsize=true,
             height=2.5,
-            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
             likec4_id="loupe.loupe.c_engine",
             likec4_level=1,
             margin="0.223,0.223",
@@ -1005,7 +1005,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -1153,7 +1153,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
     }
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -1178,7 +1178,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         weight=2];
     c_engine [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_engine",
         likec4_level=0,
         margin="0.223,0.223",
@@ -1381,7 +1381,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
     }
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -1486,7 +1486,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         weight=2];
     c_engine [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_engine",
         likec4_level=0,
         margin="0.223,0.223",
@@ -1547,6 +1547,17 @@ var e=e=>{switch(e){case`index`:return`digraph {
             margin=40,
             style=filled
         ];
+        m_engine_frame [color="#475569",
+            fillcolor="#64748b",
+            fixedsize=true,
+            fontcolor="#f8fafc",
+            group="loupe.loupe.c_engine",
+            height=2.5,
+            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine_frame</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#cbd5e1">engine_frame.cpp, engine_frame.hpp</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#cbd5e1">The z mirror between autana's fr</FONT></TD></TR></TABLE>>,
+            likec4_id="loupe.loupe.c_engine.m_engine_frame",
+            likec4_level=1,
+            margin="0.223,0.223",
+            width=4.445];
         m_frames [color="#475569",
             fillcolor="#64748b",
             fixedsize=true,
@@ -1576,17 +1587,6 @@ var e=e=>{switch(e){case`index`:return`digraph {
             height=2.5,
             label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">renderer</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#cbd5e1">renderer.cpp, renderer.hpp</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#cbd5e1">A renderer handle owns the nativ</FONT></TD></TR></TABLE>>,
             likec4_id="loupe.loupe.c_engine.m_renderer",
-            likec4_level=1,
-            margin="0.223,0.223",
-            width=4.445];
-        m_engine_frame [color="#475569",
-            fillcolor="#64748b",
-            fixedsize=true,
-            fontcolor="#f8fafc",
-            group="loupe.loupe.c_engine",
-            height=2.5,
-            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine_frame</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#cbd5e1">engine_frame.cpp, engine_frame.hpp</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#cbd5e1">The z mirror between autana's fr</FONT></TD></TR></TABLE>>,
-            likec4_id="loupe.loupe.c_engine.m_engine_frame",
             likec4_level=1,
             margin="0.223,0.223",
             width=4.445];
@@ -1649,11 +1649,16 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_editor [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2907 lines</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2944 lines</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_editor",
         likec4_level=0,
         margin="0.223,0.223",
         width=4.445];
+    c_editor -> m_engine_frame [arrowhead=normal,
+        color="#64748b",
+        fontcolor="#cbd5e1",
+        likec4_id="11o71yt",
+        style=solid];
     c_editor -> m_frames [arrowhead=normal,
         color="#64748b",
         fontcolor="#cbd5e1",
@@ -1765,7 +1770,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -1780,6 +1785,12 @@ var e=e=>{switch(e){case`index`:return`digraph {
         fontcolor="#cbd5e1",
         likec4_id="1yw3zfa",
         style=solid];
+    m_engine_frame -> m_pose [arrowhead=normal,
+        color="#64748b",
+        fontcolor="#cbd5e1",
+        likec4_id=vczyof,
+        style=solid,
+        weight=2];
     m_frames -> c_src [arrowhead=normal,
         color="#64748b",
         fontcolor="#cbd5e1",
@@ -1833,12 +1844,6 @@ var e=e=>{switch(e){case`index`:return`digraph {
         fontcolor="#cbd5e1",
         likec4_id="1g78ao7",
         style=solid];
-    m_engine_frame -> m_pose [arrowhead=normal,
-        color="#64748b",
-        fontcolor="#cbd5e1",
-        likec4_id=vczyof,
-        style=solid,
-        weight=2];
     m_second_view -> c_src [arrowhead=normal,
         color="#64748b",
         fontcolor="#cbd5e1",
@@ -1901,7 +1906,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
     }
     c_editor [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2907 lines</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2944 lines</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_editor",
         likec4_level=0,
         margin="0.223,0.223",
@@ -1914,7 +1919,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_engine [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_engine",
         likec4_level=0,
         margin="0.223,0.223",
@@ -2004,7 +2009,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -2142,7 +2147,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
     }
     c_engine [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_engine",
         likec4_level=0,
         margin="0.223,0.223",
@@ -2192,7 +2197,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -2352,7 +2357,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_engine [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_engine",
         likec4_level=0,
         margin="0.223,0.223",
@@ -2574,7 +2579,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_editor [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2907 lines</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2944 lines</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_editor",
         likec4_level=0,
         margin="0.223,0.223",
@@ -2634,7 +2639,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -2666,7 +2671,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_engine [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_engine",
         likec4_level=0,
         margin="0.223,0.223",
@@ -2858,7 +2863,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
     }
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -2876,7 +2881,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_engine [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_engine",
         likec4_level=0,
         margin="0.223,0.223",
@@ -3052,7 +3057,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -3133,7 +3138,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_engine [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_engine",
         likec4_level=0,
         margin="0.223,0.223",
@@ -3353,7 +3358,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_editor [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2907 lines</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2944 lines</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_editor",
         likec4_level=0,
         margin="0.223,0.223",
@@ -3366,7 +3371,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_engine [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_engine",
         likec4_level=0,
         margin="0.223,0.223",
@@ -3483,7 +3488,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -3698,7 +3703,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
     }
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -4008,7 +4013,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_window [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19926 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">window</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">94 files · 19954 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The window: a scene's frame, a t</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_window",
         likec4_level=0,
         margin="0.223,0.223",
@@ -4026,7 +4031,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_engine [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_engine",
         likec4_level=0,
         margin="0.223,0.223",
@@ -5025,7 +5030,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         weight=2];
     c_editor [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2907 lines</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">editor</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">15 files · 2944 lines</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_editor",
         likec4_level=0,
         margin="0.223,0.223",
@@ -5065,7 +5070,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         weight=2];
     c_engine [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2588 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">engine</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">13 files · 2589 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">The scene and stream providers l</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_engine",
         likec4_level=0,
         margin="0.223,0.223",
@@ -5322,7 +5327,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1770.02,-1128 1449.98,-1128 1449.98,-948 1770.02,-948 1770.02,-1128"/>
 <text xml:space="preserve" text-anchor="start" x="1576.65" y="-1050.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="1548.93" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="1548.93" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="1500.6" y="-1008.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_board -->
@@ -5344,14 +5349,14 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_editor</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="480.02,-828 159.98,-828 159.98,-648 480.02,-648 480.02,-828"/>
 <text xml:space="preserve" text-anchor="start" x="294.99" y="-739.8" font-family="Arial" font-size="20.00" fill="#eff6ff">editor</text>
-<text xml:space="preserve" text-anchor="start" x="262.55" y="-718.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2907 lines</text>
+<text xml:space="preserve" text-anchor="start" x="262.55" y="-718.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2944 lines</text>
 </g>
 <!-- c_engine -->
 <g id="node7" class="node">
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="910.02,-828 589.98,-828 589.98,-648 910.02,-648 910.02,-828"/>
 <text xml:space="preserve" text-anchor="start" x="719.97" y="-750.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="692.55" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="692.55" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="638.7" y="-708.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_log -->
@@ -5584,7 +5589,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="2648.02,-1428 2327.98,-1428 2327.98,-1248 2648.02,-1248 2648.02,-1428"/>
 <text xml:space="preserve" text-anchor="start" x="2454.65" y="-1350.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="2426.93" y="-1329.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="2426.93" y="-1329.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="2378.6" y="-1308.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_board -->
@@ -5606,7 +5611,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_editor</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="816.02,-1128 495.98,-1128 495.98,-948 816.02,-948 816.02,-1128"/>
 <text xml:space="preserve" text-anchor="start" x="630.99" y="-1039.8" font-family="Arial" font-size="20.00" fill="#eff6ff">editor</text>
-<text xml:space="preserve" text-anchor="start" x="598.55" y="-1018.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2907 lines</text>
+<text xml:space="preserve" text-anchor="start" x="598.55" y="-1018.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2944 lines</text>
 </g>
 <!-- c_record -->
 <g id="node8" class="node">
@@ -5643,7 +5648,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1705.02,-2628 1384.98,-2628 1384.98,-2448 1705.02,-2448 1705.02,-2628"/>
 <text xml:space="preserve" text-anchor="start" x="1514.97" y="-2550.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="1487.55" y="-2529.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="1487.55" y="-2529.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="1433.7" y="-2508.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_packages -->
@@ -6144,7 +6149,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="750.04,-780 430,-780 430,-600 750.04,-600 750.04,-780"/>
 <text xml:space="preserve" text-anchor="start" x="556.67" y="-702.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="528.95" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="528.95" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="480.62" y="-660.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_src -->
@@ -6250,7 +6255,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="583.02,-1728 262.98,-1728 262.98,-1548 583.02,-1548 583.02,-1728"/>
 <text xml:space="preserve" text-anchor="start" x="389.65" y="-1650.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="361.93" y="-1629.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="361.93" y="-1629.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="313.6" y="-1608.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_engine -->
@@ -6258,7 +6263,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1606.02,-528 1285.98,-528 1285.98,-348 1606.02,-348 1606.02,-528"/>
 <text xml:space="preserve" text-anchor="start" x="1415.97" y="-450.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="1388.55" y="-429.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="1388.55" y="-429.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="1334.7" y="-408.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_project -->
@@ -6433,7 +6438,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="798.02,-1428 477.98,-1428 477.98,-1248 798.02,-1248 798.02,-1428"/>
 <text xml:space="preserve" text-anchor="start" x="604.65" y="-1350.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="576.93" y="-1329.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="576.93" y="-1329.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="528.6" y="-1308.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_log -->
@@ -6465,7 +6470,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1658.02,-228 1337.98,-228 1337.98,-48 1658.02,-48 1658.02,-228"/>
 <text xml:space="preserve" text-anchor="start" x="1467.97" y="-150.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="1440.55" y="-129.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="1440.55" y="-129.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="1386.7" y="-108.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- m_file_edit&#45;&gt;m_doc -->
@@ -6580,69 +6585,69 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <polygon fill="#194b9e" stroke="#1b3d88" points="2110.02,-8 2110.02,-589.2 4230.02,-589.2 4230.02,-8 2110.02,-8"/>
 <text xml:space="preserve" text-anchor="start" x="2118.02" y="-576.3" font-family="Arial" font-weight="bold" font-size="11.00" fill="#bfdbfe" fill-opacity="0.701961">ENGINE</text>
 </g>
-<!-- m_frames -->
+<!-- m_engine_frame -->
 <g id="node1" class="node">
+<title>m_engine_frame</title>
+<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="2900.04,-528 2580,-528 2580,-348 2900.04,-348 2900.04,-528"/>
+<text xml:space="preserve" text-anchor="start" x="2678.87" y="-450.8" font-family="Arial" font-size="20.00" fill="#f8fafc">engine_frame</text>
+<text xml:space="preserve" text-anchor="start" x="2631.97" y="-429.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">engine_frame.cpp, engine_frame.hpp</text>
+<text xml:space="preserve" text-anchor="start" x="2632.29" y="-408.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">The z mirror between autana&#39;s fr</text>
+</g>
+<!-- m_frames -->
+<g id="node2" class="node">
 <title>m_frames</title>
-<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="3760.04,-528 3440,-528 3440,-348 3760.04,-348 3760.04,-528"/>
-<text xml:space="preserve" text-anchor="start" x="3569.46" y="-450.8" font-family="Arial" font-size="20.00" fill="#f8fafc">frames</text>
-<text xml:space="preserve" text-anchor="start" x="3531.74" y="-429.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">frames.cpp, frames.hpp</text>
-<text xml:space="preserve" text-anchor="start" x="3494.39" y="-408.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">Gfx&#39;s frame from a provider, dra</text>
+<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="3330.04,-528 3010,-528 3010,-348 3330.04,-348 3330.04,-528"/>
+<text xml:space="preserve" text-anchor="start" x="3139.46" y="-450.8" font-family="Arial" font-size="20.00" fill="#f8fafc">frames</text>
+<text xml:space="preserve" text-anchor="start" x="3101.74" y="-429.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">frames.cpp, frames.hpp</text>
+<text xml:space="preserve" text-anchor="start" x="3064.39" y="-408.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">Gfx&#39;s frame from a provider, dra</text>
 </g>
 <!-- m_path_curve -->
-<g id="node2" class="node">
+<g id="node3" class="node">
 <title>m_path_curve</title>
-<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="2900.04,-528 2580,-528 2580,-348 2900.04,-348 2900.04,-528"/>
-<text xml:space="preserve" text-anchor="start" x="2690.54" y="-450.8" font-family="Arial" font-size="20.00" fill="#f8fafc">path_curve</text>
-<text xml:space="preserve" text-anchor="start" x="2647.15" y="-429.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">path_curve.cpp, path_curve.hpp</text>
-<text xml:space="preserve" text-anchor="start" x="2630.37" y="-408.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">A camera path as the clip autana</text>
+<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="2470.04,-528 2150,-528 2150,-348 2470.04,-348 2470.04,-528"/>
+<text xml:space="preserve" text-anchor="start" x="2260.54" y="-450.8" font-family="Arial" font-size="20.00" fill="#f8fafc">path_curve</text>
+<text xml:space="preserve" text-anchor="start" x="2217.15" y="-429.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">path_curve.cpp, path_curve.hpp</text>
+<text xml:space="preserve" text-anchor="start" x="2200.37" y="-408.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">A camera path as the clip autana</text>
 </g>
 <!-- m_renderer -->
-<g id="node3" class="node">
+<g id="node4" class="node">
 <title>m_renderer</title>
 <polygon fill="#64748b" stroke="#475569" stroke-width="0" points="4190.04,-528 3870,-528 3870,-348 4190.04,-348 4190.04,-528"/>
 <text xml:space="preserve" text-anchor="start" x="3992.22" y="-450.8" font-family="Arial" font-size="20.00" fill="#f8fafc">renderer</text>
 <text xml:space="preserve" text-anchor="start" x="3952.33" y="-429.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">renderer.cpp, renderer.hpp</text>
 <text xml:space="preserve" text-anchor="start" x="3919.95" y="-408.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">A renderer handle owns the nativ</text>
 </g>
-<!-- m_engine_frame -->
-<g id="node4" class="node">
-<title>m_engine_frame</title>
-<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="3330.04,-528 3010,-528 3010,-348 3330.04,-348 3330.04,-528"/>
-<text xml:space="preserve" text-anchor="start" x="3108.87" y="-450.8" font-family="Arial" font-size="20.00" fill="#f8fafc">engine_frame</text>
-<text xml:space="preserve" text-anchor="start" x="3061.97" y="-429.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">engine_frame.cpp, engine_frame.hpp</text>
-<text xml:space="preserve" text-anchor="start" x="3062.29" y="-408.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">The z mirror between autana&#39;s fr</text>
-</g>
 <!-- m_second_view -->
 <g id="node5" class="node">
 <title>m_second_view</title>
-<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="2470.04,-528 2150,-528 2150,-348 2470.04,-348 2470.04,-528"/>
-<text xml:space="preserve" text-anchor="start" x="2252.21" y="-450.8" font-family="Arial" font-size="20.00" fill="#f8fafc">second_view</text>
-<text xml:space="preserve" text-anchor="start" x="2206.32" y="-429.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">second_view.cpp, second_view.hpp</text>
-<text xml:space="preserve" text-anchor="start" x="2199.13" y="-408.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">What another camera sees of the</text>
+<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="3760.04,-528 3440,-528 3440,-348 3760.04,-348 3760.04,-528"/>
+<text xml:space="preserve" text-anchor="start" x="3542.21" y="-450.8" font-family="Arial" font-size="20.00" fill="#f8fafc">second_view</text>
+<text xml:space="preserve" text-anchor="start" x="3496.32" y="-429.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">second_view.cpp, second_view.hpp</text>
+<text xml:space="preserve" text-anchor="start" x="3489.13" y="-408.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">What another camera sees of the</text>
 </g>
 <!-- m_latest_mean -->
 <g id="node6" class="node">
 <title>m_latest_mean</title>
-<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="3760.04,-228 3440,-228 3440,-48 3760.04,-48 3760.04,-228"/>
-<text xml:space="preserve" text-anchor="start" x="3545.54" y="-150.8" font-family="Arial" font-size="20.00" fill="#f8fafc">latest_mean</text>
-<text xml:space="preserve" text-anchor="start" x="3551.96" y="-129.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">latest_mean.hpp</text>
-<text xml:space="preserve" text-anchor="start" x="3492.05" y="-108.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">The mean of the latest \`span\` va</text>
+<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="3330.04,-228 3010,-228 3010,-48 3330.04,-48 3330.04,-228"/>
+<text xml:space="preserve" text-anchor="start" x="3115.54" y="-150.8" font-family="Arial" font-size="20.00" fill="#f8fafc">latest_mean</text>
+<text xml:space="preserve" text-anchor="start" x="3121.96" y="-129.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">latest_mean.hpp</text>
+<text xml:space="preserve" text-anchor="start" x="3062.05" y="-108.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">The mean of the latest \`span\` va</text>
 </g>
 <!-- m_autana -->
 <g id="node7" class="node">
 <title>m_autana</title>
-<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="2900.04,-228 2580,-228 2580,-48 2900.04,-48 2900.04,-228"/>
-<text xml:space="preserve" text-anchor="start" x="2709.43" y="-150.8" font-family="Arial" font-size="20.00" fill="#f8fafc">autana</text>
-<text xml:space="preserve" text-anchor="start" x="2707.49" y="-129.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">autana.hpp</text>
-<text xml:space="preserve" text-anchor="start" x="2627.44" y="-108.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">The one place Loupe includes aut</text>
+<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="2470.04,-228 2150,-228 2150,-48 2470.04,-48 2470.04,-228"/>
+<text xml:space="preserve" text-anchor="start" x="2279.43" y="-150.8" font-family="Arial" font-size="20.00" fill="#f8fafc">autana</text>
+<text xml:space="preserve" text-anchor="start" x="2277.49" y="-129.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">autana.hpp</text>
+<text xml:space="preserve" text-anchor="start" x="2197.44" y="-108.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">The one place Loupe includes aut</text>
 </g>
 <!-- m_pose -->
 <g id="node8" class="node">
 <title>m_pose</title>
-<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="3330.04,-228 3010,-228 3010,-48 3330.04,-48 3330.04,-228"/>
-<text xml:space="preserve" text-anchor="start" x="3148.34" y="-150.8" font-family="Arial" font-size="20.00" fill="#f8fafc">pose</text>
-<text xml:space="preserve" text-anchor="start" x="3143.27" y="-129.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">pose.hpp</text>
-<text xml:space="preserve" text-anchor="start" x="3055.6" y="-108.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">Autana&#39;s packages (launcher/pack</text>
+<polygon fill="#64748b" stroke="#475569" stroke-width="0" points="2900.04,-228 2580,-228 2580,-48 2900.04,-48 2900.04,-228"/>
+<text xml:space="preserve" text-anchor="start" x="2718.34" y="-150.8" font-family="Arial" font-size="20.00" fill="#f8fafc">pose</text>
+<text xml:space="preserve" text-anchor="start" x="2713.27" y="-129.8" font-family="Arial" font-size="13.00" fill="#cbd5e1">pose.hpp</text>
+<text xml:space="preserve" text-anchor="start" x="2625.6" y="-108.2" font-family="Arial" font-size="15.00" fill="#cbd5e1">Autana&#39;s packages (launcher/pack</text>
 </g>
 <!-- c_draw -->
 <g id="node9" class="node">
@@ -6654,9 +6659,9 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <!-- c_editor -->
 <g id="node10" class="node">
 <title>c_editor</title>
-<polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="3223.04,-828 2903,-828 2903,-648 3223.04,-648 3223.04,-828"/>
-<text xml:space="preserve" text-anchor="start" x="3038.01" y="-739.8" font-family="Arial" font-size="20.00" fill="#eff6ff">editor</text>
-<text xml:space="preserve" text-anchor="start" x="3005.57" y="-718.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2907 lines</text>
+<polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="2900.04,-828 2580,-828 2580,-648 2900.04,-648 2900.04,-828"/>
+<text xml:space="preserve" text-anchor="start" x="2715.01" y="-739.8" font-family="Arial" font-size="20.00" fill="#eff6ff">editor</text>
+<text xml:space="preserve" text-anchor="start" x="2682.57" y="-718.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2944 lines</text>
 </g>
 <!-- c_packages -->
 <g id="node11" class="node">
@@ -6669,10 +6674,10 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <!-- c_path -->
 <g id="node12" class="node">
 <title>c_path</title>
-<polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="3760.04,-828 3440,-828 3440,-648 3760.04,-648 3760.04,-828"/>
-<text xml:space="preserve" text-anchor="start" x="3580.56" y="-750.8" font-family="Arial" font-size="20.00" fill="#eff6ff">path</text>
-<text xml:space="preserve" text-anchor="start" x="3549.8" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">2 files · 404 lines</text>
-<text xml:space="preserve" text-anchor="start" x="3488.54" y="-708.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">A scene&#39;s camera path from the c</text>
+<polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="3330.04,-828 3010,-828 3010,-648 3330.04,-648 3330.04,-828"/>
+<text xml:space="preserve" text-anchor="start" x="3150.56" y="-750.8" font-family="Arial" font-size="20.00" fill="#eff6ff">path</text>
+<text xml:space="preserve" text-anchor="start" x="3119.8" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">2 files · 404 lines</text>
+<text xml:space="preserve" text-anchor="start" x="3058.54" y="-708.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">A scene&#39;s camera path from the c</text>
 </g>
 <!-- c_project -->
 <g id="node13" class="node">
@@ -6715,10 +6720,10 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <!-- c_window -->
 <g id="node18" class="node">
 <title>c_window</title>
-<polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="2578.04,-828 2258,-828 2258,-648 2578.04,-648 2578.04,-828"/>
-<text xml:space="preserve" text-anchor="start" x="2384.67" y="-750.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="2356.95" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
-<text xml:space="preserve" text-anchor="start" x="2308.62" y="-708.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
+<polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="3760.04,-828 3440,-828 3440,-648 3760.04,-648 3760.04,-828"/>
+<text xml:space="preserve" text-anchor="start" x="3566.67" y="-750.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
+<text xml:space="preserve" text-anchor="start" x="3538.95" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
+<text xml:space="preserve" text-anchor="start" x="3490.62" y="-708.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_log -->
 <g id="node19" class="node">
@@ -6728,149 +6733,155 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <text xml:space="preserve" text-anchor="start" x="4379.8" y="-129.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">2 files · 636 lines</text>
 <text xml:space="preserve" text-anchor="start" x="4325.61" y="-108.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">Loupe&#39;s log: one sink every line</text>
 </g>
-<!-- m_frames&#45;&gt;m_latest_mean -->
+<!-- m_engine_frame&#45;&gt;m_pose -->
 <g id="edge16" class="edge">
+<title>m_engine_frame&#45;&gt;m_pose</title>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M2836.03,-348.4C2836.03,-348.4 2836.03,-238.45 2836.03,-238.45"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2838.66,-238.45 2836.03,-230.95 2833.41,-238.45 2838.66,-238.45"/>
+</g>
+<!-- m_frames&#45;&gt;m_latest_mean -->
+<g id="edge18" class="edge">
 <title>m_frames&#45;&gt;m_latest_mean</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M3653.36,-348.4C3653.36,-348.4 3653.36,-238.45 3653.36,-238.45"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3655.99,-238.45 3653.36,-230.95 3650.74,-238.45 3655.99,-238.45"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M3170.02,-348.4C3170.02,-348.4 3170.02,-238.45 3170.02,-238.45"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3172.65,-238.45 3170.02,-230.95 3167.4,-238.45 3172.65,-238.45"/>
 </g>
 <!-- m_frames&#45;&gt;m_pose -->
-<g id="edge18" class="edge">
+<g id="edge20" class="edge">
 <title>m_frames&#45;&gt;m_pose</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M3440.34,-408C3418.47,-408 3403.35,-408 3403.35,-408 3403.35,-408 3403.35,-138 3403.35,-138 3403.35,-138 3340.37,-138 3340.37,-138"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3340.37,-135.38 3332.87,-138 3340.37,-140.63 3340.37,-135.38"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M3010.34,-408C2988.47,-408 2973.35,-408 2973.35,-408 2973.35,-408 2973.35,-138 2973.35,-138 2973.35,-138 2910.37,-138 2910.37,-138"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2910.37,-135.38 2902.87,-138 2910.37,-140.63 2910.37,-135.38"/>
 </g>
 <!-- m_frames&#45;&gt;c_src -->
-<g id="edge15" class="edge">
+<g id="edge17" class="edge">
 <title>m_frames&#45;&gt;c_src</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M3546.68,-528C3546.68,-573 3546.68,-618 3546.68,-618 3546.68,-618 536.68,-618 536.68,-618 536.68,-618 536.68,-538.53 536.68,-538.53"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="539.31,-538.53 536.68,-531.03 534.06,-538.53 539.31,-538.53"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M3170.02,-527.85C3170.02,-559.8 3170.02,-588 3170.02,-588 3170.02,-588 686.03,-588 686.03,-588 686.03,-588 686.03,-538.38 686.03,-538.38"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="688.66,-538.38 686.03,-530.88 683.41,-538.38 688.66,-538.38"/>
 </g>
 <!-- m_frames&#45;&gt;c_log -->
-<g id="edge17" class="edge">
+<g id="edge19" class="edge">
 <title>m_frames&#45;&gt;c_log</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M3759.93,-438C3791.46,-438 3815.02,-438 3815.02,-438 3815.02,-438 3815.02,-138 3815.02,-138 3815.02,-138 4259.51,-138 4259.51,-138"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="4259.51,-140.63 4267.01,-138 4259.51,-135.38 4259.51,-140.63"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M3329.93,-438C3361.46,-438 3385.02,-438 3385.02,-438 3385.02,-438 3385.02,-138 3385.02,-138 3385.02,-138 4259.64,-138 4259.64,-138"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="4259.64,-140.63 4267.14,-138 4259.64,-135.38 4259.64,-140.63"/>
 </g>
 <!-- m_path_curve&#45;&gt;m_autana -->
-<g id="edge19" class="edge">
+<g id="edge21" class="edge">
 <title>m_path_curve&#45;&gt;m_autana</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M2740.02,-348.4C2740.02,-348.4 2740.02,-238.45 2740.02,-238.45"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2742.65,-238.45 2740.02,-230.95 2737.4,-238.45 2742.65,-238.45"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M2310.02,-348.4C2310.02,-348.4 2310.02,-238.45 2310.02,-238.45"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2312.65,-238.45 2310.02,-230.95 2307.4,-238.45 2312.65,-238.45"/>
 </g>
 <!-- m_path_curve&#45;&gt;m_pose -->
-<g id="edge20" class="edge">
+<g id="edge22" class="edge">
 <title>m_path_curve&#45;&gt;m_pose</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M2899.89,-408C2922.73,-408 2938.67,-408 2938.67,-408 2938.67,-408 2938.67,-138 2938.67,-138 2938.67,-138 2999.76,-138 2999.76,-138"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2999.76,-140.63 3007.26,-138 2999.76,-135.38 2999.76,-140.63"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M2469.93,-438C2501.46,-438 2525.02,-438 2525.02,-438 2525.02,-438 2525.02,-138 2525.02,-138 2525.02,-138 2569.58,-138 2569.58,-138"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2569.58,-140.63 2577.08,-138 2569.58,-135.38 2569.58,-140.63"/>
 </g>
 <!-- m_renderer&#45;&gt;c_packages -->
-<g id="edge21" class="edge">
+<g id="edge23" class="edge">
 <title>m_renderer&#45;&gt;c_packages</title>
 <path fill="none" stroke="#64748b" stroke-width="2" d="M4189.99,-468C4444.54,-468 4913.36,-468 4913.36,-468 4913.36,-468 4913.36,-238.27 4913.36,-238.27"/>
 <polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="4915.99,-238.27 4913.36,-230.77 4910.74,-238.27 4915.99,-238.27"/>
 </g>
 <!-- m_renderer&#45;&gt;c_src -->
-<g id="edge22" class="edge">
+<g id="edge24" class="edge">
 <title>m_renderer&#45;&gt;c_src</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M4083.36,-348.21C4083.36,-328.82 4083.36,-314 4083.36,-314 4083.36,-314 558.02,-314 558.02,-314 558.02,-314 558.02,-337.68 558.02,-337.68"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="555.39,-337.68 558.02,-345.18 560.64,-337.68 555.39,-337.68"/>
-</g>
-<!-- m_engine_frame&#45;&gt;m_pose -->
-<g id="edge23" class="edge">
-<title>m_engine_frame&#45;&gt;m_pose</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M3266.03,-348.4C3266.03,-348.4 3266.03,-238.45 3266.03,-238.45"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3268.66,-238.45 3266.03,-230.95 3263.41,-238.45 3268.66,-238.45"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M3976.68,-527.99C3976.68,-577.1 3976.68,-628 3976.68,-628 3976.68,-628 494.01,-628 494.01,-628 494.01,-628 494.01,-538.52 494.01,-538.52"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="496.63,-538.52 494.01,-531.02 491.38,-538.52 496.63,-538.52"/>
 </g>
 <!-- m_second_view&#45;&gt;c_src -->
-<g id="edge24" class="edge">
+<g id="edge25" class="edge">
 <title>m_second_view&#45;&gt;c_src</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M2204,-527.85C2204,-559.8 2204,-588 2204,-588 2204,-588 643.36,-588 643.36,-588 643.36,-588 643.36,-538.38 643.36,-538.38"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="645.99,-538.38 643.36,-530.88 640.74,-538.38 645.99,-538.38"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M3600.02,-527.98C3600.02,-568.76 3600.02,-608 3600.02,-608 3600.02,-608 558.02,-608 558.02,-608 558.02,-608 558.02,-538.51 558.02,-538.51"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="560.64,-538.5 558.02,-531.01 555.39,-538.51 560.64,-538.5"/>
 </g>
 <!-- c_draw&#45;&gt;m_pose -->
 <g id="edge1" class="edge">
 <title>c_draw&#45;&gt;m_pose</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M1450.02,-348.2C1450.02,-304.81 1450.02,-262 1450.02,-262 1450.02,-262 3138.02,-262 3138.02,-262 3138.02,-262 3138.02,-238.32 3138.02,-238.32"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3140.64,-238.32 3138.02,-230.82 3135.39,-238.32 3140.64,-238.32"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M1450.02,-348.47C1450.02,-311 1450.02,-276 1450.02,-276 1450.02,-276 2708.02,-276 2708.02,-276 2708.02,-276 2708.02,-238.26 2708.02,-238.26"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2710.64,-238.26 2708.02,-230.76 2705.39,-238.26 2710.64,-238.26"/>
+</g>
+<!-- c_editor&#45;&gt;m_engine_frame -->
+<g id="edge2" class="edge">
+<title>c_editor&#45;&gt;m_engine_frame</title>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M2686.68,-648.4C2686.68,-648.4 2686.68,-538.45 2686.68,-538.45"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2689.31,-538.45 2686.68,-530.95 2684.06,-538.45 2689.31,-538.45"/>
 </g>
 <!-- c_editor&#45;&gt;m_frames -->
-<g id="edge2" class="edge">
+<g id="edge3" class="edge">
 <title>c_editor&#45;&gt;m_frames</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M3222.86,-738C3296.02,-738 3366.69,-738 3366.69,-738 3366.69,-738 3366.69,-468 3366.69,-468 3366.69,-468 3429.67,-468 3429.67,-468"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3429.67,-470.63 3437.17,-468 3429.67,-465.38 3429.67,-470.63"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M2899.7,-738C2921.57,-738 2936.69,-738 2936.69,-738 2936.69,-738 2936.69,-468 2936.69,-468 2936.69,-468 2999.67,-468 2999.67,-468"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2999.67,-470.63 3007.17,-468 2999.67,-465.38 2999.67,-470.63"/>
 </g>
 <!-- c_editor&#45;&gt;m_path_curve -->
-<g id="edge3" class="edge">
+<g id="edge4" class="edge">
 <title>c_editor&#45;&gt;m_path_curve</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M2974.33,-648.09C2974.33,-569.55 2974.33,-468 2974.33,-468 2974.33,-468 2910.4,-468 2910.4,-468"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2910.4,-465.38 2902.9,-468 2910.4,-470.63 2910.4,-465.38"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M2580.21,-738C2457.89,-738 2310.02,-738 2310.02,-738 2310.02,-738 2310.02,-538.13 2310.02,-538.13"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2312.65,-538.13 2310.02,-530.63 2307.4,-538.13 2312.65,-538.13"/>
 </g>
 <!-- c_packages&#45;&gt;m_renderer -->
-<g id="edge4" class="edge">
+<g id="edge5" class="edge">
 <title>c_packages&#45;&gt;m_renderer</title>
 <path fill="none" stroke="#64748b" stroke-width="2" d="M4806.68,-227.91C4806.68,-306.45 4806.68,-408 4806.68,-408 4806.68,-408 4200.53,-408 4200.53,-408"/>
 <polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="4200.53,-405.38 4193.03,-408 4200.53,-410.63 4200.53,-405.38"/>
 </g>
 <!-- c_path&#45;&gt;m_frames -->
-<g id="edge5" class="edge">
+<g id="edge6" class="edge">
 <title>c_path&#45;&gt;m_frames</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M3653.36,-648.4C3653.36,-648.4 3653.36,-538.45 3653.36,-538.45"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3655.99,-538.45 3653.36,-530.95 3650.74,-538.45 3655.99,-538.45"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M3250.03,-648.4C3250.03,-648.4 3250.03,-538.45 3250.03,-538.45"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3252.66,-538.45 3250.03,-530.95 3247.41,-538.45 3252.66,-538.45"/>
 </g>
 <!-- c_project&#45;&gt;m_pose -->
-<g id="edge6" class="edge">
+<g id="edge7" class="edge">
 <title>c_project&#45;&gt;m_pose</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M1880.02,-348.28C1880.02,-312.21 1880.02,-279 1880.02,-279 1880.02,-279 3202.02,-279 3202.02,-279 3202.02,-279 3202.02,-238.22 3202.02,-238.22"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3204.65,-238.22 3202.02,-230.72 3199.4,-238.22 3204.65,-238.22"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M1880.02,-348.27C1880.02,-321.91 1880.02,-300 1880.02,-300 1880.02,-300 2772.02,-300 2772.02,-300 2772.02,-300 2772.02,-238.06 2772.02,-238.06"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2774.65,-238.06 2772.02,-230.56 2769.4,-238.06 2774.65,-238.06"/>
 </g>
 <!-- c_record&#45;&gt;m_autana -->
-<g id="edge7" class="edge">
+<g id="edge8" class="edge">
 <title>c_record&#45;&gt;m_autana</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M160.02,-348.26C160.02,-250.54 160.02,-108 160.02,-108 160.02,-108 2569.56,-108 2569.56,-108"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2569.56,-110.63 2577.06,-108 2569.56,-105.38 2569.56,-110.63"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M160.02,-348.26C160.02,-250.54 160.02,-108 160.02,-108 160.02,-108 2139.65,-108 2139.65,-108"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2139.65,-110.63 2147.15,-108 2139.65,-105.38 2139.65,-110.63"/>
 </g>
 <!-- c_source&#45;&gt;m_pose -->
-<g id="edge8" class="edge">
+<g id="edge9" class="edge">
 <title>c_source&#45;&gt;m_pose</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M1020.02,-348.28C1020.02,-297.88 1020.02,-245 1020.02,-245 1020.02,-245 3074.01,-245 3074.01,-245 3074.01,-245 3074.01,-238.34 3074.01,-238.34"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3076.63,-238.34 3074.01,-230.84 3071.38,-238.34 3076.63,-238.34"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M1020.02,-348.27C1020.02,-300.71 1020.02,-252 1020.02,-252 1020.02,-252 2644.01,-252 2644.01,-252 2644.01,-252 2644.01,-238.35 2644.01,-238.35"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2646.63,-238.35 2644.01,-230.85 2641.38,-238.35 2646.63,-238.35"/>
 </g>
 <!-- c_src&#45;&gt;m_frames -->
-<g id="edge9" class="edge">
+<g id="edge10" class="edge">
 <title>c_src&#45;&gt;m_frames</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M622.02,-348.19C622.02,-337.9 622.02,-331 622.02,-331 622.02,-331 3546.68,-331 3546.68,-331 3546.68,-331 3546.68,-337.66 3546.68,-337.66"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3544.06,-337.66 3546.68,-345.16 3549.31,-337.66 3544.06,-337.66"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M622.02,-527.93C622.02,-550.29 622.02,-568 622.02,-568 622.02,-568 3090.01,-568 3090.01,-568 3090.01,-568 3090.01,-538.46 3090.01,-538.46"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3092.64,-538.46 3090.01,-530.96 3087.39,-538.46 3092.64,-538.46"/>
 </g>
 <!-- c_src&#45;&gt;m_renderer -->
-<g id="edge10" class="edge">
+<g id="edge11" class="edge">
 <title>c_src&#45;&gt;m_renderer</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M494.01,-348.3C494.01,-320.49 494.01,-297 494.01,-297 494.01,-297 3976.68,-297 3976.68,-297 3976.68,-297 3976.68,-337.78 3976.68,-337.78"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3974.06,-337.78 3976.68,-345.28 3979.31,-337.78 3974.06,-337.78"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M536.68,-348.18C536.68,-334.05 536.68,-324 536.68,-324 536.68,-324 4030.02,-324 4030.02,-324 4030.02,-324 4030.02,-337.65 4030.02,-337.65"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="4027.4,-337.65 4030.02,-345.15 4032.65,-337.65 4027.4,-337.65"/>
 </g>
 <!-- c_src&#45;&gt;m_autana -->
-<g id="edge11" class="edge">
+<g id="edge12" class="edge">
 <title>c_src&#45;&gt;m_autana</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M686.03,-348.09C686.03,-269.55 686.03,-168 686.03,-168 686.03,-168 2569.6,-168 2569.6,-168"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2569.6,-170.63 2577.1,-168 2569.6,-165.38 2569.6,-170.63"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M643.36,-348.09C643.36,-269.55 643.36,-168 643.36,-168 643.36,-168 2139.69,-168 2139.69,-168"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2139.69,-170.63 2147.19,-168 2139.69,-165.38 2139.69,-170.63"/>
 </g>
 <!-- c_update&#45;&gt;m_renderer -->
-<g id="edge12" class="edge">
+<g id="edge13" class="edge">
 <title>c_update&#45;&gt;m_renderer</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M4030.02,-648.4C4030.02,-648.4 4030.02,-538.45 4030.02,-538.45"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="4032.65,-538.45 4030.02,-530.95 4027.4,-538.45 4032.65,-538.45"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M4083.36,-648.4C4083.36,-648.4 4083.36,-538.45 4083.36,-538.45"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="4085.99,-538.45 4083.36,-530.95 4080.74,-538.45 4085.99,-538.45"/>
 </g>
 <!-- c_window&#45;&gt;m_engine_frame -->
-<g id="edge13" class="edge">
+<g id="edge14" class="edge">
 <title>c_window&#45;&gt;m_engine_frame</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M2524.04,-648C2524.04,-603 2524.04,-558 2524.04,-558 2524.04,-558 3116.52,-558 3116.52,-558 3116.52,-558 3116.52,-538.25 3116.52,-538.25"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3119.15,-538.25 3116.52,-530.75 3113.9,-538.25 3119.15,-538.25"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M3520.01,-648.01C3520.01,-598.9 3520.01,-548 3520.01,-548 3520.01,-548 2793.36,-548 2793.36,-548 2793.36,-548 2793.36,-538.35 2793.36,-538.35"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2795.99,-538.35 2793.36,-530.85 2790.74,-538.35 2795.99,-538.35"/>
 </g>
 <!-- c_window&#45;&gt;m_second_view -->
-<g id="edge14" class="edge">
+<g id="edge15" class="edge">
 <title>c_window&#45;&gt;m_second_view</title>
-<path fill="none" stroke="#64748b" stroke-width="2" d="M2364.02,-648.4C2364.02,-648.4 2364.02,-538.45 2364.02,-538.45"/>
-<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="2366.65,-538.45 2364.02,-530.95 2361.4,-538.45 2366.65,-538.45"/>
+<path fill="none" stroke="#64748b" stroke-width="2" d="M3680.03,-648.4C3680.03,-648.4 3680.03,-538.45 3680.03,-538.45"/>
+<polygon fill="#64748b" stroke="#64748b" stroke-width="2" points="3682.66,-538.45 3680.03,-530.95 3677.41,-538.45 3682.66,-538.45"/>
 </g>
 </g>
 </svg>
@@ -6901,14 +6912,14 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_editor</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="320.04,-780 0,-780 0,-600 320.04,-600 320.04,-780"/>
 <text xml:space="preserve" text-anchor="start" x="135.01" y="-691.8" font-family="Arial" font-size="20.00" fill="#eff6ff">editor</text>
-<text xml:space="preserve" text-anchor="start" x="102.57" y="-670.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2907 lines</text>
+<text xml:space="preserve" text-anchor="start" x="102.57" y="-670.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2944 lines</text>
 </g>
 <!-- c_engine -->
 <g id="node3" class="node">
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="750.04,-780 430,-780 430,-600 750.04,-600 750.04,-780"/>
 <text xml:space="preserve" text-anchor="start" x="559.99" y="-702.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="532.57" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="532.57" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="478.72" y="-660.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_packages -->
@@ -6963,7 +6974,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="3330.04,-780 3010,-780 3010,-600 3330.04,-600 3330.04,-780"/>
 <text xml:space="preserve" text-anchor="start" x="3136.67" y="-702.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="3108.95" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="3108.95" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="3060.62" y="-660.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- m_log&#45;&gt;c_src -->
@@ -7103,7 +7114,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="2440.04,-228 2120,-228 2120,-48 2440.04,-48 2440.04,-228"/>
 <text xml:space="preserve" text-anchor="start" x="2249.99" y="-150.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="2222.57" y="-129.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="2222.57" y="-129.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="2168.72" y="-108.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_project -->
@@ -7134,7 +7145,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1150.04,-1128 830,-1128 830,-948 1150.04,-948 1150.04,-1128"/>
 <text xml:space="preserve" text-anchor="start" x="956.67" y="-1050.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="928.95" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="928.95" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="880.62" y="-1008.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_update -->
@@ -7286,7 +7297,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="750.04,-180 430,-180 430,0 750.04,0 750.04,-180"/>
 <text xml:space="preserve" text-anchor="start" x="559.99" y="-102.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="532.57" y="-81.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="532.57" y="-81.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="478.72" y="-60.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_log -->
@@ -7453,7 +7464,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_editor</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1228.02,-1128 907.98,-1128 907.98,-948 1228.02,-948 1228.02,-1128"/>
 <text xml:space="preserve" text-anchor="start" x="1042.99" y="-1039.8" font-family="Arial" font-size="20.00" fill="#eff6ff">editor</text>
-<text xml:space="preserve" text-anchor="start" x="1010.55" y="-1018.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2907 lines</text>
+<text xml:space="preserve" text-anchor="start" x="1010.55" y="-1018.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2944 lines</text>
 </g>
 <!-- c_source -->
 <g id="node16" class="node">
@@ -7482,7 +7493,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="2518.02,-1128 2197.98,-1128 2197.98,-948 2518.02,-948 2518.02,-1128"/>
 <text xml:space="preserve" text-anchor="start" x="2324.65" y="-1050.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="2296.93" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="2296.93" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="2248.6" y="-1008.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_engine -->
@@ -7490,7 +7501,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="4208.02,-528 3887.98,-528 3887.98,-348 4208.02,-348 4208.02,-528"/>
 <text xml:space="preserve" text-anchor="start" x="4017.97" y="-450.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="3990.55" y="-429.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="3990.55" y="-429.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="3936.7" y="-408.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_log -->
@@ -7734,7 +7745,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="583.02,-780 262.98,-780 262.98,-600 583.02,-600 583.02,-780"/>
 <text xml:space="preserve" text-anchor="start" x="389.65" y="-702.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="361.93" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="361.93" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="313.6" y="-660.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_engine -->
@@ -7742,7 +7753,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="583.02,-180 262.98,-180 262.98,0 583.02,0 583.02,-180"/>
 <text xml:space="preserve" text-anchor="start" x="392.97" y="-102.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="365.55" y="-81.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="365.55" y="-81.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="311.7" y="-60.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_src -->
@@ -7877,7 +7888,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1873.02,-1128 1552.98,-1128 1552.98,-948 1873.02,-948 1873.02,-1128"/>
 <text xml:space="preserve" text-anchor="start" x="1679.65" y="-1050.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="1651.93" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="1651.93" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="1603.6" y="-1008.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_log -->
@@ -7893,7 +7904,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="2918.02,-228 2597.98,-228 2597.98,-48 2918.02,-48 2918.02,-228"/>
 <text xml:space="preserve" text-anchor="start" x="2727.97" y="-150.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="2700.55" y="-129.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="2700.55" y="-129.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="2646.7" y="-108.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_packages -->
@@ -8144,14 +8155,14 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_editor</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1159.04,-1428 839,-1428 839,-1248 1159.04,-1248 1159.04,-1428"/>
 <text xml:space="preserve" text-anchor="start" x="974.01" y="-1339.8" font-family="Arial" font-size="20.00" fill="#eff6ff">editor</text>
-<text xml:space="preserve" text-anchor="start" x="941.57" y="-1318.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2907 lines</text>
+<text xml:space="preserve" text-anchor="start" x="941.57" y="-1318.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2944 lines</text>
 </g>
 <!-- c_engine -->
 <g id="node14" class="node">
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="3524.04,-828 3204,-828 3204,-648 3524.04,-648 3524.04,-828"/>
 <text xml:space="preserve" text-anchor="start" x="3333.99" y="-750.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="3306.57" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="3306.57" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="3252.72" y="-708.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_log -->
@@ -8220,7 +8231,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="4384.04,-828 4064,-828 4064,-648 4384.04,-648 4384.04,-828"/>
 <text xml:space="preserve" text-anchor="start" x="4190.67" y="-750.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="4162.95" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="4162.95" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="4114.62" y="-708.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- m_main&#45;&gt;c_path -->
@@ -8468,7 +8479,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1628.02,-780 1307.98,-780 1307.98,-600 1628.02,-600 1628.02,-780"/>
 <text xml:space="preserve" text-anchor="start" x="1434.65" y="-702.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="1406.93" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="1406.93" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="1358.6" y="-660.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_board -->
@@ -8676,7 +8687,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_window</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1610.04,-780 1290,-780 1290,-600 1610.04,-600 1610.04,-780"/>
 <text xml:space="preserve" text-anchor="start" x="1416.67" y="-702.8" font-family="Arial" font-size="20.00" fill="#eff6ff">window</text>
-<text xml:space="preserve" text-anchor="start" x="1388.95" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19926 lines</text>
+<text xml:space="preserve" text-anchor="start" x="1388.95" y="-681.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">94 files · 19954 lines</text>
 <text xml:space="preserve" text-anchor="start" x="1340.62" y="-660.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The window: a scene&#39;s frame, a t</text>
 </g>
 <!-- c_engine -->
@@ -8684,7 +8695,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1825.04,-180 1505,-180 1505,0 1825.04,0 1825.04,-180"/>
 <text xml:space="preserve" text-anchor="start" x="1634.99" y="-102.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="1607.57" y="-81.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="1607.57" y="-81.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="1553.72" y="-60.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_log -->
@@ -9238,14 +9249,14 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_editor</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="8789.04,-1128 8469,-1128 8469,-948 8789.04,-948 8789.04,-1128"/>
 <text xml:space="preserve" text-anchor="start" x="8604.01" y="-1039.8" font-family="Arial" font-size="20.00" fill="#eff6ff">editor</text>
-<text xml:space="preserve" text-anchor="start" x="8571.57" y="-1018.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2907 lines</text>
+<text xml:space="preserve" text-anchor="start" x="8571.57" y="-1018.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">15 files · 2944 lines</text>
 </g>
 <!-- c_engine -->
 <g id="node60" class="node">
 <title>c_engine</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="9204.04,-828 8884,-828 8884,-648 9204.04,-648 9204.04,-828"/>
 <text xml:space="preserve" text-anchor="start" x="9013.99" y="-750.8" font-family="Arial" font-size="20.00" fill="#eff6ff">engine</text>
-<text xml:space="preserve" text-anchor="start" x="8986.57" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2588 lines</text>
+<text xml:space="preserve" text-anchor="start" x="8986.57" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">13 files · 2589 lines</text>
 <text xml:space="preserve" text-anchor="start" x="8932.72" y="-708.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">The scene and stream providers l</text>
 </g>
 <!-- c_record -->

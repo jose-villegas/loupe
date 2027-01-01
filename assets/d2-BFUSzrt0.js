@@ -407,6 +407,9 @@ LoupeLoupeC_window: {
 LoupeLoupeC_engine: {
   label: "engine"
 
+  M_engine_frame: {
+    label: "engine_frame"
+  }
   M_frames: {
     label: "frames"
   }
@@ -415,9 +418,6 @@ LoupeLoupeC_engine: {
   }
   M_renderer: {
     label: "renderer"
-  }
-  M_engine_frame: {
-    label: "engine_frame"
   }
   M_second_view: {
     label: "second_view"
@@ -437,6 +437,7 @@ LoupeLoupeC_log: {
 }
 
 LoupeLoupeC_draw -> LoupeLoupeC_engine.M_pose
+LoupeLoupeC_editor -> LoupeLoupeC_engine.M_engine_frame
 LoupeLoupeC_editor -> LoupeLoupeC_engine.M_frames
 LoupeLoupeC_editor -> LoupeLoupeC_engine.M_path_curve
 LoupeLoupeC_packages -> LoupeLoupeC_engine.M_renderer
