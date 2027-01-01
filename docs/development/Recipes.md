@@ -18,6 +18,7 @@ build/default/loupe-storyboard --recipe tests/stories/doc_shots/sponza.yaml -o s
 | `-o DIR` | `.` | where its pictures go |
 | `--scale S` | 1 | the panels' scale |
 | `--set NAME=VALUE` | | `${NAME}` in the recipe's steps; repeatable |
+| `--state FILE` | | the window [remembers](../reference/Settings.md#the-settings-folder) in FILE from run to run, as yours does; without it each run starts from the defaults |
 | `--lock-token TOKEN` | | the board hold a live view records inside, as the command holding the board gives it |
 | `--console none\|keep` | `keep` | `none` gives up the storyboard's console first, as Loupe has none |
 
@@ -144,6 +145,8 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `pack_s` | a scene's: building its pack, autana's `build_pack.py` for a `.scene.toml` |
 | `first_frame_s` | a scene's: from its pack built to its first frame in the viewport |
 | `fly_speed` | the speed of the flown camera or observer in scene units per second; 0 while following the scene camera |
+| `camera` | the camera the Viewport looks through, or was flown from |
+| `textures` | whether the scene shows its textures |
 | `tool`, `local_axes` | the selected tool's name and whether the handles use local axes |
 | `marks`, `origin` | whether the icons over the picture and the lines through the origin are switched on |
 | `toolbox_over_picture` | whether the toolbox overlaps the Viewport picture |

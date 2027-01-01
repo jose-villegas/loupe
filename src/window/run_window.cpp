@@ -59,6 +59,7 @@
 #include "window/frame_texture.hpp"
 #include "window/gpu.hpp"
 #include "window/icons.hpp"
+#include "window/left.hpp"
 #include "window/new_project.hpp"
 #include "window/observer.hpp"
 #include "window/outliner_menu.hpp"
@@ -357,6 +358,7 @@ struct Shown {
     // The scene's reference beside it; none when not comparing.
     std::optional<window::CompareView> compare;
     window::SceneView scene;
+    window::SceneLeft left;  // as it opened, and the switches nothing else holds (left_of())
     std::string compare_why; // why the last one asked for did not come
     std::vector<DebugView> views;
     // The editor over the scene file; none for a pack, or where the pack tool misses a program, `editor_why` saying why.
@@ -507,6 +509,10 @@ observe_scene(const Shown& shown, Observed& seen) {
         seen.debug_view = picked->name;
     }
     observe_saved(*shown.frames, seen);
+    if (!shown.frames->stream_state()) {
+        seen.camera = shown.frames->active_camera();
+        seen.textures = shown.frames->textures().value_or(false);
+    }
     if (shown.editor) {
         seen.scene_ready = shown.scene.sources && shown.scene.flight.camera.width > 0;
         if (shown.scene.sources) {
@@ -720,34 +726,54 @@ struct CompareBar {
     window::CompareAsk ask = window::CompareAsk::None;
 };
 
-// Changes what is kept of how the open scene is viewed.
-void
-keep_view(const Shown& shown, const std::filesystem::path& config,
-          const std::function<void(source::ViewSettings&)>& change) {
-    if (!shown.source || config.empty()) {
-        return;
+// How the open scene stands now, for the next time it opens.
+window::SceneLeft
+left_of(const Shown& shown) {
+    window::SceneLeft left = shown.left;
+    left.camera = shown.source ? shown.source->render.camera : "";
+    left.flown = shown.frames->following() ? std::nullopt : std::optional(window::flown_of(shown.camera));
+    left.scene_tab = shown.scene.left;
+    const int view = shown.views.empty() ? -1 : shown.frames->view();
+    if (const auto seen = std::ranges::find(shown.views, view, &DebugView::id); seen != shown.views.end()) {
+        left.view = seen->name;
     }
-    source::ViewSettings settings = source::view_settings(config, shown.source->scene);
-    change(settings);
-    if (std::string why; !source::keep_view_settings(config, shown.source->scene, settings, &why)) {
-        log::error(why);
+    if (shown.editor) {
+        left.marks = shown.editor->marks.shown;
+        left.origin = shown.editor->marks.origin;
+        left.object = shown.editor->selected;
     }
+    return left;
 }
 
-// Keeps the marks' switches once one was clicked.
-void
-keep_marks(Shown& shown, const std::filesystem::path& config) {
-    window::Editor* editor = shown.editor ? &*shown.editor : nullptr;
-    if (editor != nullptr && std::exchange(editor->marks.changed, false)) {
-        keep_view(shown, config, [&marks = editor->marks](source::ViewSettings& kept) {
-            kept.marks = marks.shown;
-            kept.origin = marks.origin;
-        });
+// Shows `frames` through the camera, the flown pose and the debug view it was
+// `left` with, those still there. What it is flown from, started over the scene.
+window::ViewFlight
+look_back(Frames& frames, window::SceneLeft& left, bool* ok) {
+    const std::vector<std::string> cameras = frames.cameras();
+    if (std::ranges::find(cameras, left.camera) != cameras.end()) {
+        *ok &= frames.is_active(left.camera) || frames.choose_camera(left.camera);
+    } else if (!left.camera.empty()) {
+        left.camera.clear();
+        left.flown.reset();
     }
+    window::ViewFlight flight;
+    if (left.flown) {
+        window::start_camera(flight, transformf_identity(), frames.scene_box());
+        window::fly_back(flight, *left.flown);
+        *ok &= frames.view_from(flight.fly.pose);
+    }
+    if (!left.view.empty() && frames.has_views()) {
+        const std::vector<DebugView> views = debug_views();
+        const auto view = std::ranges::find(views, left.view, &DebugView::name);
+        if (view != views.end() && view->id != frames.view()) {
+            *ok &= frames.set_view(view->id);
+        }
+    }
+    return flight;
 }
 
 void
-draw_textures(Shown& shown, const std::filesystem::path& config, bool on) {
+draw_textures(Shown& shown, bool on) {
     if (!tool_button("Textures", window::icon::TEXTURES, on, "Textures: show the pack's textures")) {
         return;
     }
@@ -756,7 +782,7 @@ draw_textures(Shown& shown, const std::filesystem::path& config, bool on) {
         log::error(why);
         return;
     }
-    keep_view(shown, config, [on](source::ViewSettings& kept) { kept.textured = !on; });
+    shown.left.textured = !on;
 }
 
 void
@@ -814,14 +840,14 @@ begin_tools(int count, bool right) {
 }
 
 void
-draw_settings(Shown& shown, const std::filesystem::path& config) {
+draw_settings(Shown& shown) {
     const auto textures = shown.frames->textures();
     if (!textures && !shown.editor) {
         return;
     }
     begin_tools(textures && shown.editor ? 2 : 1, false);
     if (textures) {
-        draw_textures(shown, config, *textures);
+        draw_textures(shown, *textures);
     }
     if (shown.editor) {
         if (textures) {
@@ -837,7 +863,7 @@ draw_settings(Shown& shown, const std::filesystem::path& config) {
 }
 
 void
-draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem::path& config, Asked& asked) {
+draw_viewport_controls(Shown& shown, CompareBar& compare, Asked& asked) {
     int view = shown.frames->view();
     if (!shown.views.empty() && window::draw_view_picker(shown.views, &view)) {
         asked.view = view;
@@ -851,7 +877,7 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem:
     }
     const bool editing = shown.editor && !shown.observer.on;
     if (!shown.observer.on) {
-        draw_settings(shown, config);
+        draw_settings(shown);
         draw_camera(shown, asked);
     }
     begin_tools(editing ? 4 : 2, true);
@@ -965,12 +991,11 @@ draw_corner(Shown& shown, const ImRect& panel, Asked& asked) {
 
 // The frame or comparison, with the editor's handles and tools. True when the observer moved.
 bool
-draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare,
-              const std::filesystem::path& config, Asked& asked) {
+draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare, Asked& asked) {
     if (draw_wait(shown, status) != window::Waiting::Shown) {
         return false;
     }
-    draw_viewport_controls(shown, compare, config, asked);
+    draw_viewport_controls(shown, compare, asked);
     draw_seek(shown.timeline, *shown.frames);
     const bool editing = shown.editor && !shown.observer.on;
     const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -1324,8 +1349,13 @@ class Window {
     }
 
   private:
-    // Has the store write the window's place and the panels' when they changed, looking `every_s` seconds.
+    // Has the store write the window's place, the panels' and what is open when they changed, looking `every_s` seconds.
     void remember_window(double every_s);
+    // Gives the store, and `reselect_`, the open project and scene as they stand.
+    void remember_open();
+    // How `options`' scene was left: by the one just closed when it opens again, else as
+    // remembered. A camera or a view `options` names goes before it.
+    window::SceneLeft left_at(const Options& options) const;
     // Which panels have something to show, for the Window menu; without a project the dock goes.
     void offer_panels();
     // Every panel as the default layout has it, those of the open scene included.
@@ -1364,6 +1394,8 @@ class Window {
     std::string selected_object() const;
     // Opens the project `file`; false, said on the start panel, when it does not read.
     bool open_project(const std::filesystem::path& file);
+    // Opens the scene last open in the project, while it is there, with `options`' flags.
+    void open_last_scene(Options options);
     // Opens the demo project in `folder`, made there first when it is no copy,
     // once it has been refreshed off this thread (take_demos()); then `scene`,
     // one of its scenes, when given. A copy made for the dialog says there why
@@ -1615,21 +1647,11 @@ class Window {
     std::string undo_held_;           // why the last Undo or Redo waits for a save; empty for none
     std::filesystem::path undo_file_; // what it would write
 
-    // The selection and free view to restore when the same scene opens again.
+    // How the scene open last was left, for when it opens again; `object`, when set, is selected in its place.
     struct Reselect {
         std::filesystem::path scene;
         std::string object;
-        std::optional<transformf_t> pose;
-        std::string camera;
-
-        void
-        keep_view(const Shown& shown) {
-            if (shown.source && !shown.frames->following()) {
-                scene = shown.source->scene;
-                camera = shown.source->render.camera;
-                pose = shown.camera.fly.pose;
-            }
-        }
+        std::optional<window::SceneLeft> left;
     } reselect_;
 
     std::filesystem::path outdated_; // the open scene, when a mesh it draws was made since it opened; empty for none
@@ -1700,8 +1722,48 @@ Window::remember_window(double every_s) {
         remembered_s_ = ImGui::GetTime();
         store_.keep(WINDOW_PLACE, gpu_.place());
         store_.keep(PANELS_PLACE, panels_.arrangement());
+        remember_open();
     }
     store_.tick();
+}
+
+void
+Window::remember_open() {
+    if (project_ && !project_->work.docs.project.file.empty()) {
+        if (const std::filesystem::path scene = open_scene_file(); !scene.empty()) {
+            project_->left.scene = utf8(scene);
+        }
+        window::keep(store_, project_->work.docs.project.file, project_->left);
+    }
+    if (!shown_ || shown_->frames->stream_state()) {
+        return;
+    }
+    if (const std::optional<Options>& source = shown_->source) {
+        reselect_.scene = source->scene;
+        reselect_.left = left_of(*shown_);
+        window::keep(store_, source->scene, *reselect_.left);
+    }
+}
+
+window::SceneLeft
+Window::left_at(const Options& options) const {
+    const bool again = reselect_.scene == options.scene;
+    window::SceneLeft left =
+        again && reselect_.left ? *reselect_.left : window::scene_left(store_, folders_.config, options.scene);
+    if (again && !reselect_.object.empty()) {
+        left.object = reselect_.object;
+    }
+    const RenderFlags& asked = options.render;
+    // Opened again, it has the camera it was left with as its own flag.
+    if (!asked.camera.empty() && !(again && asked.camera == left.camera)) {
+        left.camera = asked.camera;
+        left.flown.reset();
+    }
+    left.textured |= !asked.textured.empty();
+    if (!asked.view.empty()) {
+        left.view.clear();
+    }
+    return left;
 }
 
 void
@@ -2039,6 +2101,9 @@ Window::follow_rename(const project::Renamed& renamed) {
         keep_source_settings();
     }
     const std::filesystem::path open = opening_ ? opening_->options.scene : open_scene_file();
+    if (shown_ && shown_->source) { // remembered under its new name
+        shown_->source->scene = project::moved(shown_->source->scene, renamed);
+    }
     if (project::within(renamed.from, open)) {
         open_asset_ = project::moved(open, renamed);
     }
@@ -2307,7 +2372,6 @@ Window::draw_docked(const window::EditMenu& menu) {
     const bool moved = draw_viewport_panel(status, asked);
     draw_selection_panels(object_before, asked);
     if (shown_) {
-        keep_marks(*shown_, folders_.config);
         apply_shown(*shown_, folders_, asked, moved, was_on, menu, &ok_);
     }
 }
@@ -2343,8 +2407,7 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
         draw_build_notice();
         if (shown_) {
             CompareBar compare = {.reading = reference_job_, .fetching = source_progress_};
-            moved =
-                draw_viewport(*shown_, status, compare, scripted_ ? std::filesystem::path{} : folders_.config, asked);
+            moved = draw_viewport(*shown_, status, compare, asked);
             compare_ask_ = compare.ask;
         } else if (source_) {
             source_ask_ = window::draw_source(*source_);
@@ -3287,6 +3350,7 @@ Window::view_asked() {
 
 void
 Window::close() {
+    remember_open();
     if (source_) {
         log::info(std::format("closed {}", utf8(source_->file.filename())));
         source_.reset();
@@ -3310,7 +3374,6 @@ Window::close() {
                 (void)remember(folders_, shown_->saver.file());
             }
         }
-        reselect_.keep_view(*shown_);
         ok_ &= shown_->frames->close();
         if (engine_out_) {
             engine_out_->poll(true);
@@ -3373,7 +3436,10 @@ Window::use_project(project::Project opened) {
     autana_.open(opened);
     // A file opened alone has a project around its folder, which nobody asked to have files written in.
     const bool made = !opened.file.empty() && !project::within(folders_.config / project::UNTITLED_DIR, opened.file);
+    // A scripted window's untitled project has no file.
+    window::ProjectLeft left = opened.file.empty() ? window::ProjectLeft{} : window::project_left(store_, opened.file);
     window::open_view(project_.emplace(), std::move(opened), made);
+    project_->left = std::move(left);
 }
 
 bool
@@ -3464,6 +3530,22 @@ Window::show_demos(const window::DemoProject::Landed& landed) {
         && (landed.opened.refresh != project::DemoRefresh::Refreshed
             || std::filesystem::is_regular_file(scene->scene, error))) {
         open_scene(*scene);
+    } else if (!scene) {
+        open_last_scene({});
+    }
+}
+
+void
+Window::open_last_scene(Options options) {
+    if (!project_ || project_->left.scene.empty()) {
+        return;
+    }
+    options.scene = from_utf8(project_->left.scene);
+    options.checkpoint_mb = checkpoint_mb_;
+    std::error_code error;
+    if (project::contains(project_->work.docs.project, options.scene)
+        && std::filesystem::is_regular_file(options.scene, error)) {
+        open_scene(options);
     }
 }
 
@@ -3515,6 +3597,9 @@ Window::open_file(const Options& asked) {
             open_demos(options.scene.parent_path(), false);
         } else {
             landed_ = open_project(options.scene);
+            if (*landed_) {
+                open_last_scene(options);
+            }
         }
         return;
     }
@@ -3667,8 +3752,7 @@ Window::take_open() {
             camera.clear();
         }
     }
-    const bool textured = !opening->options.render.textured.empty()
-                          || source::view_settings(folders_.config, opening->options.scene).textured;
+    const bool textured = left_at(opening->options).textured;
     std::unique_ptr<Frames> frames =
         built->pack ? open_run(frame_options(opening->options), textured, *built->pack, &refused.why) : nullptr;
     show_opened(opening->options, std::move(frames), refused, opening->asked_at, std::move(built->read));
@@ -3844,7 +3928,8 @@ void
 Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, const Refusal& refused,
                     std::chrono::steady_clock::time_point asked_at, std::optional<editor::SceneRead> read) {
     landed_ = frames != nullptr;
-    const Reselect again = std::exchange(reselect_, {});
+    window::SceneLeft left = left_at(options);
+    reselect_ = {};
     if (frames == nullptr) {
         refuse(options, refused);
         return;
@@ -3858,26 +3943,24 @@ Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, cons
         (void)remember(folders_, options.scene);
     }
     gpu_.set_title(std::format("{}: {}", TITLE, frames->scene_id()));
-    window::ViewFlight camera;
-    if (again.pose && (options.render.camera.empty() || options.render.camera == again.camera)) {
-        window::start_camera(camera, *again.pose, frames->scene_box());
-        ok_ &= frames->view_from(again.pose);
-    }
+    const window::ViewFlight camera = frames->stream_state() ? window::ViewFlight{} : look_back(*frames, left, &ok_);
     shown_.emplace(gpu_, std::move(frames), asked_at);
     shown_->camera = camera;
     time_panels_.open(options.scene, shown_->frames->stream_state().has_value());
     ++scene_opens_;
     shown_->source = options;
+    shown_->source->render.camera = left.camera;
+    shown_->scene.left = left.scene_tab;
+    shown_->left = left;
     if (!read) {
         shown_->editor_why = RECORDING_NO_EDITOR;
     } else if (project_) {
         if (std::optional<window::Editor> made =
                 window::open_editor(std::move(*read), project_->work, &shown_->editor_why)) {
             shown_->editor.emplace(std::move(*made));
-            const source::ViewSettings kept = source::view_settings(folders_.config, options.scene);
-            shown_->editor->marks = {.shown = kept.marks, .origin = kept.origin};
-            if (again.scene == options.scene && project_->work.docs.scene.find(again.object) != nullptr) {
-                shown_->editor->selected = again.object;
+            shown_->editor->marks = {.shown = left.marks, .origin = left.origin};
+            if (project_->work.docs.scene.find(left.object) != nullptr) {
+                shown_->editor->selected = left.object;
             }
         }
         source_fetch_.start(edited_scene());
@@ -4004,17 +4087,17 @@ stand_in(Window& window, Script::Ask& ask) {
 } // namespace
 
 bool
-run_scripted(float content_scale, Script& script, const std::filesystem::path& config, const std::string& lock_token) {
+run_scripted(Script& script, const ScriptedRun& run) {
     std::string why;
     const log::StderrCapture captured;
     const SecondViewsEnd views_end;
-    const std::unique_ptr<window::Gpu> gpu = window::Gpu::open(TITLE, &why, content_scale, true);
+    const std::unique_ptr<window::Gpu> gpu = window::Gpu::open(TITLE, &why, run.content_scale, true);
     if (gpu == nullptr) {
         log::error(why);
         return false;
     }
-    window::Store forgets;
-    Window window(*gpu, forgets, Options{}, true, config, lock_token);
+    window::Store store(run.state);
+    Window window(*gpu, store, Options{}, true, run.config, run.lock_token);
     script.start();
     for (;;) {
         Script::Ask ask = script.before_tick();

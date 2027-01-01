@@ -10,8 +10,8 @@ Run without a scene, the window opens on the
 [Start panel](../reference/windows/Start-Panel.md): autana's demo scenes
 as [a project to edit](Projects.md#the-demo-project), the projects opened last,
 then Open... and the last files for a single scene, pack or recording. A file
-picked there opens in a [project](Projects.md) around its folder, with the
-scene's own defaults. **File > Close Project** goes back to the panel,
+picked there opens in a [project](Projects.md) around its folder, as you last
+left it. **File > Close Project** goes back to the panel,
 ending a live board first ([View a board](../board/View-a-Board.md)).
 
 A `.scene.toml`'s pack builds, and its objects, camera paths and timelines are
@@ -19,6 +19,20 @@ read beside it, while the window goes on: the Viewport says how long that has
 run, and **Cancel** ends it. A scene asked for meanwhile takes its place. A demo
 scene nobody edited needs no build, only the read: it opens on the pack the
 download ships. Packages' Refresh and Use for this project wait for both to end.
+
+## As you left it
+
+A project opens with the scene last open in it, its folders folded as they
+were. A scene opens at its start, seen as you left it:
+
+- through the camera you chose, or from where you had flown. The camera's
+  button is then unlit, and one click returns to it
+- with its debug view, Textures, Marks, Show origin and selected object
+- and [Scene](../reference/windows/Scene.md) where you last flew it
+
+A camera no longer in the scene gives the scene's own, and `--camera` goes
+before both. None of this is in the project's files: it is in
+[the settings folder](../reference/Settings.md#the-settings-folder).
 
 ## Files of another autana
 

@@ -1,6 +1,8 @@
 #include "window/store.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <format>
 #include <fstream>
 #include <sstream>
@@ -8,6 +10,7 @@
 #include <system_error>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "log/log.hpp"
 #include "paths.hpp"
@@ -76,6 +79,24 @@ parse(std::string_view text, std::string* why) {
     return kept;
 }
 
+// Leaves the KEPT_EACH of `kept`'s `level` that were opened last.
+void
+drop_oldest(json& kept, const char* level) {
+    const auto found = kept.find(level);
+    if (found == kept.end() || found->size() <= Store::KEPT_EACH) {
+        return;
+    }
+    std::vector<std::pair<int64_t, std::string>> by_age;
+    for (const auto& [tag, value] : found->items()) {
+        by_age.emplace_back(value.is_object() ? value.value("opened", int64_t{0}) : 0, tag);
+    }
+    std::ranges::sort(by_age);
+    by_age.resize(by_age.size() - Store::KEPT_EACH);
+    for (const auto& [opened, tag] : by_age) {
+        found->erase(tag);
+    }
+}
+
 // Puts `changed` into `file`, over what another Loupe wrote there since, or
 // over `kept` when it cannot be used. Written under a name of this process's
 // own, then renamed over it, so it is whole whoever else writes.
@@ -88,6 +109,9 @@ write(const fs::path& file, json kept, // NOLINT(bugprone-easily-swappable-param
     }
     for (const auto& [place, value] : changed.items()) {
         kept[json::json_pointer(place)] = value;
+    }
+    for (const char* level : {"projects", "scenes"}) {
+        drop_oldest(kept, level);
     }
     const json whole = {{VERSION_KEY, VERSION}, {CHECK_KEY, tag_of(kept)}, {KEPT_KEY, kept}};
     const fs::path own = fs::path(file) += std::format(".{}", own_process());
@@ -102,6 +126,12 @@ write(const fs::path& file, json kept, // NOLINT(bugprone-easily-swappable-param
 }
 
 } // namespace
+
+std::string
+Store::place(std::string_view level, const fs::path& file) {
+    // The letter: a tag of digits alone would be an index into an array.
+    return std::format("/{}/t{}", level, folder_tag(file));
+}
 
 Store::Store(fs::path file) : file_(std::move(file)) {
     if (!keeps()) {

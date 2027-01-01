@@ -348,13 +348,11 @@ draw_marks_buttons(SceneMarks& marks) {
     flow(ImGui::GetFrameHeight());
     if (tool_button("Marks", icon::MARKS, marks.shown, "Marks: show cameras, lights and groups over the picture")) {
         marks.shown = !marks.shown;
-        marks.changed = true;
     }
     flow(ImGui::GetFrameHeight());
     ImGui::BeginDisabled(!marks.shown);
     if (tool_button("Show origin", icon::ORIGIN, marks.origin, "Show origin: draw the world's X, Y and Z axes")) {
         marks.origin = !marks.origin;
-        marks.changed = true;
     }
     ImGui::EndDisabled();
 }

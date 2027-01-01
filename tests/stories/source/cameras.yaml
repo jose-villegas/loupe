@@ -47,7 +47,10 @@
 - loupe.input: {ref: //Timeline/Time, value: "0"}
 - loupe.wait: {until: [{loupe.drawn: ~, eq: 2}], timeout_s: 15}
   check: [{loupe.eye: ~, eq: "${TOUR}"}]
-- loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --dt 100
+- name: Opened again, it has the camera and the object it was left with
+  loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --dt 100
+  check: [{loupe.camera: ~, eq: tour}, {loupe.scene_selected: ~, eq: tour}]
+- loupe.key: Escape
 - loupe.click: //Viewport/Cameras
 - loupe.click: //##Combo_00/tour
 - loupe.wait: 1

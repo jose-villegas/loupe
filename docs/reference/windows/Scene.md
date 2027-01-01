@@ -3,7 +3,7 @@
 Open a `.scene.toml` and click **Scene** in the [Viewport](Viewport.md),
 choose **Window > Scene**, or double-click an [Outliner](Outliner.md) row to
 frame that object.
-Scene opens as a tab beside Viewport. Drag the tab to another dock to see both.
+Scene opens as a tab beside Viewport, where you last flew it. Drag the tab to another dock to see both.
 **Cancel** ends a long read of the sources; click **Scene** to read them again.
 
 ![Scene with the nearer of two copies of one mesh selected](../../shots/scene.png)

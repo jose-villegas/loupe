@@ -8,6 +8,9 @@ The window always works in a project: the folders of assets it lists in the
 build/default/loupe path/to/loupe.project.toml
 ```
 
+It opens with the scene you last had open in it
+([As you left it](Open-a-Scene.md#as-you-left-it)).
+
 ![The demo project with Sponza open: the Project panel under the Outliner, the
 tour selected](../shots/project.png)
 

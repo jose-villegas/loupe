@@ -1,0 +1,36 @@
+# The next run: the project opens with its scene, seen as it was left, at its start.
+- loupe.open: ${PROJECT}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 1}], timeout_s: 120}
+  check:
+    - {loupe.camera: ~, eq: second}
+    - {loupe.fly_speed: ~, gt: 0}
+    - {loupe.eye: ~, eq: "${EYE}"}
+    - {loupe.debug_view: ~, eq: wireframe}
+    - {loupe.origin: ~, eq: true}
+    - {loupe.scene_selected: ~, eq: near}
+    - {loupe.drawn: ~, eq: 2}
+- name: The folder is folded still
+  loupe.absent: //Project/$$1/${PACKS_ROOT}/sponza.apak
+- name: So is the Scene tab's view
+  loupe.click: //Viewport/Scene
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+  check: [{loupe.scene_eye_z: ~, eq: "${SCENE_Z}"}]
+- loupe.click: //Viewport
+- name: One click returns to the camera
+  loupe.click: //Viewport/Camera
+  check: [{loupe.camera: ~, eq: second}, {loupe.fly_speed: ~, eq: 0}]
+- name: The pack has no textures still
+  loupe.click: //Project/$$1/${PACKS_ROOT}
+- loupe.double_click: //Project/$$1/${PACKS_ROOT}/sponza.apak
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 120}
+  check: [{loupe.textures: ~, eq: false}]
+- name: Opened again in the same run, it is as this run left it, its object let go by the click on a file
+  loupe.double_click: //Project/$$0/project/left.scene.toml
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 3}], timeout_s: 120}
+  check: [{loupe.camera: ~, eq: second}, {loupe.fly_speed: ~, eq: 0}, {loupe.scene_selected: ~, eq: ""}]
+- name: Renamed, it is as it was left still
+  loupe.right_click: //Project/$$0/project/left.scene.toml
+- loupe.click: //$FOCUSED/Rename
+- loupe.input: {ref: "//Project/##Name", value: moved}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 4}], timeout_s: 120}
+  check: [{loupe.camera: ~, eq: second}, {loupe.debug_view: ~, eq: wireframe}, {loupe.origin: ~, eq: true}]

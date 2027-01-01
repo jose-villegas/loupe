@@ -239,6 +239,7 @@ add_library(loupe_window OBJECT
     src/window/camera_view.cpp
     src/window/scene_marks.cpp
     src/window/scene_view.cpp
+    src/window/left.cpp
     src/window/shot.cpp
     src/window/store.cpp
     src/window/view_flight.cpp
