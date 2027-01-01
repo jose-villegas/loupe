@@ -269,6 +269,10 @@ class Frames {
     int64_t video_frames_fit() const;
     // Writes what -o and --video ask for; false when the run failed.
     bool close();
+    // Hand a run in its own renderer copy from its opening worker to the window.
+    // The receiving thread adopts it after closing its old run.
+    void release_to_window();
+    bool adopt_on_window(std::string* why);
 
     // A stream's state: whole frames, frames after a drop on the board, and
     // why the stream was refused when it was.
@@ -332,6 +336,11 @@ class Frames {
         Own& operator=(Own&&) = delete;
         State* operator->() const;
 
+        void
+        bind_here() {
+            thread_ = std::this_thread::get_id();
+        }
+
         State&
         operator*() const {
             return *operator->();
@@ -343,6 +352,7 @@ class Frames {
     };
 
     Own state_;
+    RendererPtr in_transit_;
 };
 
 // The frames from a camera path's start to its end, `dt_ms` (> 0) apart.

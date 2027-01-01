@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <future>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -337,6 +338,47 @@ look_elsewhere(loupe::Frames& frames, const std::string& camera) {
     return true;
 }
 
+bool
+hand_off(loupe::Frames& shown, loupe::Options options, const loupe::Frames::BuiltPack& built) {
+    const auto candidate = [&] {
+        return std::async(std::launch::async,
+                          [&] {
+                              std::string why;
+                              auto isolated = built;
+                              isolated.renderer = loupe::second_copy(built.renderer, &why);
+                              if (!isolated.renderer) {
+                                  return std::unique_ptr<loupe::Frames>{};
+                              }
+                              options.out_bmp =
+                                  loupe::utf8(loupe::renderer_file(isolated.renderer).parent_path() / "frame.bmp");
+                              auto frames = loupe::Frames::open(options, isolated, &why);
+                              if (frames && frames->step(frames->dt_ms())) {
+                                  frames->release_to_window();
+                                  return frames;
+                              }
+                              return std::unique_ptr<loupe::Frames>{};
+                          })
+            .get();
+    };
+    auto drop = candidate();
+    if (!check(drop != nullptr, "a candidate opens on another thread")) {
+        return false;
+    }
+    drop.reset();
+    bool ok = check(shown.step(shown.dt_ms()), "discarding a candidate preserves the current run");
+    auto next = candidate();
+    if (!check(next != nullptr, "another candidate opens")) {
+        return false;
+    }
+    ok &= shown.close();
+    std::string why;
+    if (!check(next->adopt_on_window(&why), "the opened candidate transfers to the window: " + why)) {
+        return false;
+    }
+    ok &= check(next->index() == 1 && next->step(next->dt_ms()), "the adopted run draws its next frame");
+    return next->close() && ok;
+}
+
 // `args`: the program, SCENE.apak out.bmp OBJECT CAMERA [SCENE.toml].
 bool
 compares(std::span<char*> args) {
@@ -374,7 +416,7 @@ compares(std::span<char*> args) {
     ok &= no_such_camera(*frames, options, *built);
     ok &= survives_no_copy(*frames, options, *built, camera);
     loupe::SecondView::wait_for_ended();
-    return frames->close() && ok;
+    return hand_off(*frames, options, *built) && ok;
 }
 
 } // namespace

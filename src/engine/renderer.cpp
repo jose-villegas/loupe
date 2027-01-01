@@ -264,6 +264,11 @@ end_run() {
     active.reset();
 }
 
+RendererPtr
+exchange_run(RendererPtr renderer) {
+    return std::exchange(active, std::move(renderer));
+}
+
 const render_library_t&
 engine() {
     if (!active) {
