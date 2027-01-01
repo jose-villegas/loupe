@@ -218,9 +218,16 @@ operation(Handle handle) {
     return ImGuizmo::TRANSLATE;
 }
 
-// Selects the object whose origin lands nearest the click at `mouse`, within PICK_RADIUS_PX.
+// Marks take the click before the picture's picker. The engine's fallback is the nearest origin.
 void
-pick(Editor& editor, const Frames& frames, const MarkCanvas& canvas, ImVec2 mouse) {
+pick(Editor& editor, const Frames& frames, const MarkCanvas& canvas, const std::string& icon,
+     const PickObject& pick_object) {
+    const ImVec2 mouse = ImGui::GetMousePos();
+    if (!icon.empty() || pick_object) {
+        editor.selected = icon.empty() ? pick_object(mouse) : icon;
+        editor.path.key.reset();
+        return;
+    }
     float nearest = PICK_RADIUS_PX * PICK_RADIUS_PX;
     for (const editor::Object& object : editor.work.docs.scene.objects) {
         const auto world = frames.world(object.path);
@@ -895,15 +902,7 @@ draw_handles(Editor& editor, const Frames& frames, const MarkedView& picture, bo
     }
     ImGuizmo::PopID();
     if (clicked && !over_handles && editor.handle_owner == 0 && editor.path.handle_owner == 0) {
-        if (!icon.empty()) {
-            editor.selected = icon;
-            editor.path.key.reset();
-        } else if (pick_object) {
-            editor.selected = pick_object(ImGui::GetMousePos());
-            editor.path.key.reset();
-        } else {
-            pick(editor, frames, canvas, ImGui::GetIO().MousePos);
-        }
+        pick(editor, frames, canvas, icon, pick_object);
     }
     // ImGuizmo clips to the frame alone (its rect, which also places its projection): a frame scrolled past the
     // window's edge would put its handles over the panels beside it, so what they drew keeps to the window too.
