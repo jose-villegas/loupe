@@ -112,7 +112,8 @@ struct Editor {
     std::optional<Drag> drag;
     Refused refused;
     DrivenFields driven;
-    bool handles_held = false;
+    ImGuiID handle_owner = 0;
+    int handle_tick = 0;
     std::map<std::string, editor::GizmoMatrix> sent; // each object's local matrix
     std::string status;
     bool reopens = false;                  // the scene opens again once saved: a save is a step (EditAsk::as_step)
@@ -180,12 +181,20 @@ void draw_inspector(Editor& editor, ui::FoldedLists& folded);
 void draw_save_status(const Editor& editor, ui::FoldedLists& folded);
 const char* tool_name(Handle handle);
 void draw_toolbox(Editor& editor);
+void draw_axes(Editor& editor);
 bool pick_click(const Editor& editor, const FrameRect& frame);
 // The cube in the picture's corner that shows which way `camera` looks; `id` tells
 // each view's from the others. True under the mouse, where a click picks nothing.
 bool draw_view_cube(const char* id, const ViewCamera& camera, const FrameRect& frame);
-// Draws the editor overlays and handles their clicks and drags.
+struct MarkedView;
+using PickObject = std::function<std::string(ImVec2)>;
+// Draws the shared handles in this picture. Without a picker, use the engine's object origins.
+void draw_handles(Editor& editor, const Frames& frames, const MarkedView& picture, bool show_marks,
+                  const PickObject& pick = {}, bool editing = true);
+// The engine picture's camera and depth.
 void draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, bool show_marks = false);
+// Ends a drag whose panel was hidden or stopped editing before it could finish.
+void finish_handles(Editor& editor, bool editing);
 // Reads the selected object's driven fields at the time `frames` shows. What was typed is dropped once that time moves
 // or another object is selected.
 void follow_driven(Editor& editor, const Frames& frames);

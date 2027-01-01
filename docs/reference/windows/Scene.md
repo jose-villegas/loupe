@@ -11,6 +11,9 @@ Scene opens as a tab beside Viewport, where you last flew it. Drag the tab to an
 - **Select:** Click a mesh to select that copy in the Outliner and Inspector,
   or an icon to select a camera, light or group.
   Escape clears the selection.
+- **Look**, **Move**, **Rotate**, **Scale** (Q/W/E/R), **Local axes**:
+  the [Viewport's tools](Viewport.md), shared with Scene. Drag a handle
+  over either picture to move the selection in both. One drag takes one undo.
 - **Frame:** Double-click an Outliner row, or release the right button and
   press **F** over Scene to frame the selection. Framing sets the orbit centre
   and scales flight speed to the object, keeping your viewing direction and
@@ -30,7 +33,7 @@ Scene opens as a tab beside Viewport, where you last flew it. Drag the tab to an
 The cube in the corner shows which way you look.
 
 Flying leaves the scene camera and its path alone. Switch to Viewport for
-handles, the scene camera and Compare.
+the scene camera and Compare.
 
 Scene draws the original meshes and textures on the GPU at their current
 placements. Animated meshes appear in their source pose. Use Viewport to

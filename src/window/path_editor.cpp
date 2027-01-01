@@ -141,8 +141,10 @@ nearest_point(const PathView& view, const std::vector<CameraKey>& keys, const st
 // The move handle on key `index`'s picked `held_point`; a drag moves it, letting go ends the drag in one SetKeys.
 void
 point_handle(Editor& editor, size_t index, KeyPoint held_point, const std::vector<CameraKey>& keys,
-             const mat4f_t& parent, const editor::GizmoMatrix& view, const editor::GizmoMatrix& projection) {
+             const mat4f_t& parent, const editor::GizmoMatrix& view, const editor::GizmoMatrix& projection,
+             ImGuiID view_id, bool interact) {
     editor::GizmoMatrix moved = editor::gizmo(engine_frame(at_point(parent, point_of(keys[index], held_point))));
+    ImGuizmo::Enable(interact);
     if (ImGuizmo::Manipulate(view.data(), projection.data(), ImGuizmo::TRANSLATE, ImGuizmo::WORLD, moved.data())) {
         const mat4f_t local = mat4f_mul(mat4f_invert_affine(parent), engine_frame(editor::from_gizmo(moved)));
         // The mirror is its own inverse: the engine's point back in the keys' frame.
@@ -153,11 +155,14 @@ point_handle(Editor& editor, size_t index, KeyPoint held_point, const std::vecto
                                      editor::rounded(keys_frame.z, editor::UNIT_STEP)};
         editor.path.drag.set(editor.work, editor.selected, editor::with_key(keys, index, key));
     }
-    const bool held = ImGuizmo::IsUsing();
-    if (editor.path.handles_held && !held) {
+    ImGuizmo::Enable(true);
+    if (ImGuizmo::IsUsing()) {
+        editor.path.handle_owner = view_id;
+        editor.handle_tick = ImGui::GetFrameCount();
+    } else if (editor.path.handle_owner == view_id) {
         editor.path.drag.end(editor.work);
+        editor.path.handle_owner = 0;
     }
-    editor.path.handles_held = held;
 }
 
 // Key `index`'s time and points as fields, and which point the handle moves. A change drags; letting go ends it.
@@ -488,9 +493,6 @@ draw_marker(const PathView& view, const std::vector<CameraKey>& keys, uint32_t s
 // A click on the frame, off the handle, near one of `keys`' points picks it; true when one did.
 bool
 click_picks(Editor& editor, const PathView& on_frame, const std::vector<CameraKey>& keys) {
-    if (!pick_click(editor, on_frame.canvas.view.frame) || (editor.handle != Handle::Look && ImGuizmo::IsOver())) {
-        return false;
-    }
     const std::optional<KeyPick> near = nearest_point(on_frame, keys, editor.selected, ImGui::GetIO().MousePos);
     if (near) {
         pick_key(editor.path, *near);
@@ -502,7 +504,7 @@ click_picks(Editor& editor, const PathView& on_frame, const std::vector<CameraKe
 
 PathHandles
 draw_path(Editor& editor, const Frames& frames, const MarkCanvas& canvas, const mat4f_t& view,
-          const mat4f_t& projection) {
+          const mat4f_t& projection, ImGuiID view_id, bool interact, bool clicked) {
     const editor::CameraPath* path = selected_path(editor);
     const std::optional<mat4f_t> parent = path != nullptr ? frames.parent_world(editor.selected) : std::nullopt;
     if (!parent) {
@@ -526,13 +528,10 @@ draw_path(Editor& editor, const Frames& frames, const MarkCanvas& canvas, const 
     bool over_handle = false;
     if (pick && editor.path.key && editor.handle != Handle::Look) {
         point_handle(editor, *pick, editor.path.key->point, keys, *parent, editor::gizmo(view),
-                     editor::gizmo(projection));
-        over_handle = ImGuizmo::IsOver() || editor.path.handles_held;
-    } else if (editor.path.handles_held) {
-        editor.path.drag.end(editor.work);
-        editor.path.handles_held = false;
+                     editor::gizmo(projection), view_id, interact);
+        over_handle = ImGuizmo::IsOver(ImGuizmo::TRANSLATE);
     }
-    if (!editor.path.handles_held && click_picks(editor, on_frame, keys)) {
+    if (clicked && !over_handle && click_picks(editor, on_frame, keys)) {
         return {.stands_in = true, .took_click = true};
     }
     return {.stands_in = pick.has_value(), .took_click = over_handle};

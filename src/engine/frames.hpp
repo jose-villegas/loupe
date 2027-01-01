@@ -140,6 +140,10 @@ class Frames {
     // drawn again with it now. What `driven` names stays as its director has it.
     // False when the scene holds no such object or the redraw failed.
     bool place(const std::string& object, const transformf_t& local, const Driven& driven = {});
+    // Places the object for world queries and the next draw, without drawing a frame.
+    bool stage_place(const std::string& object, const transformf_t& local, const Driven& driven);
+    bool draw_placements();
+    uint64_t placements() const;
     // Where a flown camera stands at a clip time.
     using PoseAt = std::function<transformf_t(uint32_t t_ms)>;
     // Draws every frame, sought or stepped, with `camera`'s clip paused and the camera at pose(time_ms()).
