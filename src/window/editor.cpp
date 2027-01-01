@@ -123,10 +123,10 @@ pack_refuses(const Editor& editor, const editor::Object& edited) {
         const EngineLocal at = engine_local(editor, object);
         transformf_t whole;
         if (!transformf_from_mat(at.local, &whole)) {
-            return "Uneven scale would shear a turned child.";
+            return "Scale all axes the same: a turned child would be skewed.";
         }
         if (has_mesh(object) && gizmo(at.hands) != gizmo(mat4f_identity())) {
-            return "A mesh with children scales evenly.";
+            return "Scale all axes the same: this mesh has children.";
         }
     }
     return {};
@@ -302,11 +302,8 @@ placement_lock_note(const editor::Object& object) {
     if (object.baked) {
         return icon::BAKED.tip;
     }
-    if (editor::placeable(object)) {
-        return {};
-    }
     const bool light = std::ranges::find(object.components, "light") != object.components.end();
-    return light ? std::string_view("Moving this light changes its bake.") : std::string_view(object.locked);
+    return light && !editor::placeable(object) ? std::string_view(icon::BAKED.tip) : std::string_view(object.locked);
 }
 
 // Which fields are driven, and where a typed value waits to be keyed.
@@ -326,7 +323,7 @@ placement_notes(const Editor& editor, const editor::Object& object) {
         const auto& field = editor::PLACEMENT_FIELDS[i];
         const editor::Driver by = driver_of(editor.work.docs, object.path, field.name);
         if (by.camera_path || by.track != nullptr) {
-            fields[by.camera_path ? "its path" : "the timeline " + by.director] |= 1U << i;
+            fields[by.camera_path ? "its timeline" : "the timeline " + by.director] |= 1U << i;
         }
     }
     std::string notes;
@@ -805,8 +802,7 @@ save_notice(const Editor& editor) {
 
 void
 draw_outliner(Editor& editor, OutlinerMenu& menu) {
-    draw_objects(editor.tree, editor.work.docs.scene.objects, menu, editor.selected, &editor.frame_object,
-                 &editor.work.docs);
+    draw_objects(editor.tree, editor.work.docs.scene.objects, menu, editor.selected, &editor.frame_object);
 }
 
 namespace {
@@ -898,7 +894,7 @@ draw_components(Editor& editor, const editor::Object& object, ui::FoldedLists& f
     const auto path = path_component(editor.work.docs, object);
     const auto& timelines = editor.work.docs.timelines;
     for (const auto& key : object.components) {
-        const auto part = icon::component(key, key == "director" && icon::plays_path(editor.work.docs, object.path));
+        const auto part = icon::component(key);
         if (part.key == path) {
             camera_path_panel(editor, object, folded, part);
             continue;

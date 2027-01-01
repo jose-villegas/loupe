@@ -21,7 +21,7 @@ shows the same icons beside the component names.
 | ![](../../icons/box.svg) | Mesh | `mesh_renderer` |
 | ![](../../icons/paw-print.svg) | Rig | `skinned_renderer` |
 | ![](../../icons/folder.svg) | Group | None of the four above |
-| ![](../../icons/clapperboard.svg) | Path for a camera path, Timeline otherwise | `director` |
+| ![](../../icons/clapperboard.svg) | Timeline | `director` |
 | ![](../../icons/activity.svg) | Animation | `animator` |
 | ![](../../icons/link.svg) | Follow | `position_constraint` |
 | ![](../../icons/target.svg) | Aim | `aim_constraint` |

@@ -12,10 +12,6 @@
 #include "project/project.hpp"
 #include "ui/icons.hpp"
 
-namespace loupe::editor {
-struct Docs;
-}
-
 namespace loupe::window {
 
 namespace icon {
@@ -46,7 +42,10 @@ constexpr std::array COMPONENTS = {
               .name = "Rig",
               .primary = true,
               .tip = "A mesh moved by its bones."},
-    Component{.key = "director", .glyph = ui::icon::DEMOS, .name = "Timeline", .tip = "Plays tracks and clips."},
+    Component{.key = "director",
+              .glyph = ui::icon::DEMOS,
+              .name = "Timeline",
+              .tip = "Plays a timeline: keys that move objects or cameras."},
     Component{
         .key = "animator", .glyph = ui::icon::ACTIVITY, .name = "Animation", .tip = "Plays the rig's animation clips."},
     Component{.key = "position_constraint",
@@ -59,20 +58,14 @@ constexpr std::array COMPONENTS = {
 };
 constexpr Component PLACEMENT{
     .key = "placement", .glyph = ui::icon::MOVE, .name = "Placement", .tip = "Sets position, rotation and scale."};
-constexpr Component PATH{.key = "director", .glyph = ui::icon::DEMOS, .name = "Path", .tip = "Plays a camera path."};
 constexpr Component GROUP{
     .key = "", .glyph = ui::icon::FOLDER, .name = "Group", .tip = "Holds objects under a shared placement."};
 constexpr Component BAKED{
     .key = "", .glyph = ui::icon::STAMP, .name = "Baked", .tip = "Locked: its lighting is baked."};
 
-bool plays_path(const editor::Docs& docs, std::string_view director);
-
 // An unknown component borrows its name from the scene.
 inline Component
-component(const std::string& key, bool path = false) {
-    if (path && key == PATH.key) {
-        return PATH;
-    }
+component(const std::string& key) {
     const auto found = std::ranges::find(COMPONENTS, key, &Component::key);
     return found == COMPONENTS.end() ? Component{.key = key, .glyph = ui::icon::COMPONENT, .name = key.c_str()}
                                      : *found;

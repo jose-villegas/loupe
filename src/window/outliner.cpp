@@ -21,14 +21,13 @@ using icon::primary;
 constexpr float SECONDARY_SCALE = 0.9F;
 
 bool
-matches(const ImGuiTextFilter& filter, const std::string& name, std::span<const std::string> components, bool baked,
-        bool path = false) {
+matches(const ImGuiTextFilter& filter, const std::string& name, std::span<const std::string> components, bool baked) {
     std::string text = name;
     if (!primary(components).primary) {
         text += std::format(" {} {}", icon::GROUP.name, icon::GROUP.tip);
     }
     for (const auto& key : components) {
-        const auto part = icon::component(key, path);
+        const auto part = icon::component(key);
         text += std::format(" {} {} {}", key, part.name, part.tip);
     }
     if (baked) {
@@ -47,7 +46,7 @@ tooltip(ImVec2 at, float width, const char* text, const char* tip = "") {
 // Draw the extra icons over the tree item so its whole width still takes the click.
 bool
 row(const std::string& name, std::span<const std::string> components, bool baked, bool selected, bool edited,
-    ImGuiTreeNodeFlags flags, bool path = false) {
+    ImGuiTreeNodeFlags flags) {
     const Component front = primary(components);
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const float gap = ImGui::GetStyle().FramePadding.x;
@@ -94,7 +93,7 @@ row(const std::string& name, std::span<const std::string> components, bool baked
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     for (const auto& key : components) {
         if (key != front.key) {
-            draw(icon::component(key, path));
+            draw(icon::component(key));
         }
     }
     if (baked) {
@@ -113,20 +112,13 @@ struct Rows {
     OutlinerMenu& menu;
     std::string& selected;
     std::string* frame;
-    const editor::Docs* docs;
     std::vector<bool> kept;
-
-    bool
-    plays_path(const editor::Object& object) const {
-        return docs != nullptr && std::ranges::find(object.components, "director") != object.components.end()
-               && icon::plays_path(*docs, object.path);
-    }
 
     bool
     keep(size_t index) {
         const auto& object = objects[index];
         bool found = (!menu.renaming.empty() && menu.renaming == object.path)
-                     || matches(menu.filter, object.path, object.components, object.baked, plays_path(object));
+                     || matches(menu.filter, object.path, object.components, object.baked);
         for (const size_t child : tree.children[index]) {
             found |= keep(child);
         }
@@ -148,8 +140,8 @@ struct Rows {
     bool
     named(const editor::Object& object, ImGuiTreeNodeFlags flags) const {
         const bool edited = menu.renaming == object.path;
-        const bool open = row(object.path, object.components, object.baked, !edited && selected == object.path, edited,
-                              flags, plays_path(object));
+        const bool open =
+            row(object.path, object.components, object.baked, !edited && selected == object.path, edited, flags);
         if (edited) {
             ImGui::SameLine(0.0F, 0.0F);
             draw_object_name(menu);
@@ -174,8 +166,8 @@ struct Rows {
         }
         if (tree.ambiguous[index]) {
             ImGui::PushID(static_cast<int>(index));
-            row(object.path, object.components, object.baked, false, false, flags | ImGuiTreeNodeFlags_NoTreePushOnOpen,
-                plays_path(object));
+            row(object.path, object.components, object.baked, false, false,
+                flags | ImGuiTreeNodeFlags_NoTreePushOnOpen);
             ImGui::PopID();
             return;
         }
@@ -218,9 +210,8 @@ object_tree(std::span<const editor::Object> objects) {
 
 void
 draw_objects(const ObjectTree& tree, std::span<const editor::Object> objects, OutlinerMenu& menu, std::string& selected,
-             std::string* frame, const editor::Docs* docs) {
-    Rows rows{
-        .tree = tree, .objects = objects, .menu = menu, .selected = selected, .frame = frame, .docs = docs, .kept = {}};
+             std::string* frame) {
+    Rows rows{.tree = tree, .objects = objects, .menu = menu, .selected = selected, .frame = frame, .kept = {}};
     if (menu.filter.IsActive()) {
         rows.kept.resize(objects.size());
     }

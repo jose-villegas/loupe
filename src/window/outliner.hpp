@@ -20,7 +20,7 @@ struct ObjectTree {
 
 ObjectTree object_tree(std::span<const editor::Object> objects);
 void draw_objects(const ObjectTree& tree, std::span<const editor::Object> objects, OutlinerMenu& menu,
-                  std::string& selected, std::string* frame, const editor::Docs* docs = nullptr);
+                  std::string& selected, std::string* frame);
 bool mesh_row(const std::string& name, bool selected);
 bool mesh_matches(const ImGuiTextFilter& filter, const std::string& name);
 
