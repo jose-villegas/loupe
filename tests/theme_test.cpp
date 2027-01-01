@@ -9,8 +9,9 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "implot.h"
-#include "window/fonts.hpp"
-#include "window/theme.hpp"
+#include "ui/fonts.hpp"
+#include "ui/theme.hpp"
+#include "window/visuals.hpp"
 // After imgui.h, whose types it uses.
 #include "ImCurveEdit.h"
 #include "ImGuizmo.h"
@@ -77,7 +78,7 @@ struct OneKey final : ImCurveEdit::Delegate {
 
     uint32_t
     GetCurveColor(size_t) override {
-        return HIDDEN;
+        return loupe::ui::HIDDEN;
     }
 
     ImVec2*
@@ -108,26 +109,26 @@ points() {
         const auto graph = ImGui::GetID("graph");
         ImGui::SetCursorScreenPos({100, 100});
         ImCurveEdit::Edit(key, {100, 100}, graph);
-        curve_marks(graph);
+        loupe::ui::curve_marks(graph);
         const auto& vertices = ImGui::GetCurrentWindow()->DC.ChildWindows.back()->DrawList->VtxBuffer;
         const bool found = std::ranges::any_of(vertices, [colour](const ImDrawVert& v) { return v.col == colour; });
         ImGui::End();
         ImGui::Render();
         return found;
     };
-    check(draw(KEY_COLOUR), "normal curve point");
+    check(draw(loupe::ui::KEY_COLOUR), "normal curve point");
     io.AddMousePosEvent(150, 150);
     io.AddMouseButtonEvent(0, true);
     check(draw(ImGui::GetColorU32(ImGuiCol_NavCursor)), "hovered curve point");
     io.AddMouseButtonEvent(0, false);
     io.AddMousePosEvent(110, 110);
-    check(draw(PICKED_KEY_COLOUR), "picked curve point");
+    check(draw(loupe::ui::PICKED_KEY_COLOUR), "picked curve point");
 }
 
 // The last opaque colour the frame drew at `at`, or HIDDEN.
 ImU32
 drawn_at(ImVec2 at) {
-    ImU32 colour = HIDDEN;
+    ImU32 colour = loupe::ui::HIDDEN;
     for (const auto* list : ImGui::GetDrawData()->CmdLists) {
         for (const auto& cmd : list->CmdBuffer) {
             if (!ImRect(cmd.ClipRect).Contains(at)) {
@@ -184,7 +185,7 @@ draw_panels() {
         }
         ImGui::End();
     }
-    panel_frames();
+    loupe::ui::panel_frames();
     ImGui::Render();
 }
 
@@ -266,7 +267,7 @@ draw_closable(Closable& open) {
         ImGui::EndPopup();
     }
     ImGui::End();
-    panel_frames();
+    loupe::ui::panel_frames();
     ImGui::Render();
 }
 
@@ -315,7 +316,7 @@ close_buttons(float scale) {
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     io.IniFilename = nullptr;
     io.DisplaySize = {600 * scale, 600 * scale};
-    load_fonts();
+    loupe::ui::load_fonts();
     Closable open;
     const auto frame = [&open] { draw_closable(open); };
     for (int i = 0; i < 4; ++i) {
@@ -340,11 +341,11 @@ palette() {
     const auto& ink = ImGui::GetStyle().Colors;
     const auto panel = ink[ImGuiCol_WindowBg];
     check(panel.x == panel.y && panel.y == panel.z, "neutral surround");
-    const auto picked = ImGui::ColorConvertU32ToFloat4(PICKED_KEY_COLOUR);
-    check(PICKED_KEY_COLOUR == ImGui::GetColorU32(ImGuiCol_Text)
-              && contrast(picked, ImGui::ColorConvertU32ToFloat4(KEY_COLOUR)) >= 1.25F,
+    const auto picked = ImGui::ColorConvertU32ToFloat4(loupe::ui::PICKED_KEY_COLOUR);
+    check(loupe::ui::PICKED_KEY_COLOUR == ImGui::GetColorU32(ImGuiCol_Text)
+              && contrast(picked, ImGui::ColorConvertU32ToFloat4(loupe::ui::KEY_COLOUR)) >= 1.25F,
           "picked keys are near-white and lighter than gold keys");
-    check(contrast(ImGui::ColorConvertU32ToFloat4(CONTROL_OUTLINE), panel) >= 3, "off controls stand out");
+    check(contrast(ImGui::ColorConvertU32ToFloat4(loupe::ui::CONTROL_OUTLINE), panel) >= 3, "off controls stand out");
     const auto grab = ink[ImGuiCol_SliderGrabActive];
     check(contrast(grab, ink[ImGuiCol_FrameBgActive]) >= 3 && contrast(ink[ImGuiCol_Text], grab) >= 4.5F,
           "dragged scrubber and the value over it");
@@ -360,14 +361,16 @@ palette() {
             readable(file_colour(kind), surface, loupe::project::kind_name(kind));
         }
     }
-    for (auto status : {ERROR_COLOUR, WARNING_COLOUR, VALID_COLOUR}) {
+    for (auto status : {loupe::ui::ERROR_COLOUR, loupe::ui::WARNING_COLOUR, loupe::ui::VALID_COLOUR}) {
         readable(status, ImGuiCol_WindowBg, "status");
     }
-    check(contrast(ImGui::ColorConvertU32ToFloat4(BLOCK_TEXT), ImGui::ColorConvertU32ToFloat4(BLOCK_COLOUR)) >= 4.5F,
+    check(contrast(ImGui::ColorConvertU32ToFloat4(loupe::ui::BLOCK_TEXT),
+                   ImGui::ColorConvertU32ToFloat4(loupe::ui::BLOCK_COLOUR))
+              >= 4.5F,
           "clip names");
     const auto selected = ink[ImGuiCol_Header];
-    const auto hover = ImGui::ColorConvertU32ToFloat4(ROW_HOVER);
-    const auto both = ImGui::ColorConvertU32ToFloat4(SELECTED_ROW_HOVER);
+    const auto hover = ImGui::ColorConvertU32ToFloat4(loupe::ui::ROW_HOVER);
+    const auto both = ImGui::ColorConvertU32ToFloat4(loupe::ui::SELECTED_ROW_HOVER);
     check(luminance(panel) < luminance(hover) && luminance(hover) < luminance(selected)
               && luminance(selected) < luminance(both) && contrast(hover, selected) >= 1.15F
               && contrast(both, selected) >= 1.15F,
@@ -379,13 +382,13 @@ palette() {
         check(contrast(ink[ImGuiCol_NavCursor], fill) >= 3 && contrast(ink[ImGuiCol_CheckMark], fill) >= 3,
               "focus, selection edge and tick");
     }
-    for (auto component : COMPONENT_COLOURS) {
+    for (auto component : loupe::ui::COMPONENT_COLOURS) {
         readable(ImGui::ColorConvertU32ToFloat4(component), ImGuiCol_WindowBg, "axis");
     }
     const auto& axes = ImGuizmo::GetStyle().Colors;
     check(contrast(axes[ImGuizmo::DIRECTION_Y], axes[ImGuizmo::DIRECTION_X]) >= 1.8F
-              && contrast(ImGui::ColorConvertU32ToFloat4(COMPONENT_COLOURS[1]),
-                          ImGui::ColorConvertU32ToFloat4(COMPONENT_COLOURS[0]))
+              && contrast(ImGui::ColorConvertU32ToFloat4(loupe::ui::COMPONENT_COLOURS[1]),
+                          ImGui::ColorConvertU32ToFloat4(loupe::ui::COMPONENT_COLOURS[0]))
                      >= 1.8F,
           "red and green differ in lightness");
 }
@@ -399,7 +402,7 @@ main() {
         ImPlot::CreateContext();
         auto original = ImGui::GetStyle();
         original.ScaleAllSizes(scale);
-        apply_theme(scale);
+        loupe::ui::apply_theme(scale);
         const auto& style = ImGui::GetStyle();
         check(style.FramePadding.x == style.FrameRounding, "labels start at the corner centre");
         check(style.FramePadding.y == original.FramePadding.y && style.ItemSpacing.y == original.ItemSpacing.y,
@@ -417,7 +420,7 @@ main() {
         ImGui::DestroyContext();
         ImGui::CreateContext();
         ImPlot::CreateContext();
-        apply_theme(scale);
+        loupe::ui::apply_theme(scale);
         close_buttons(scale);
         ImPlot::DestroyContext();
         ImGui::DestroyContext();

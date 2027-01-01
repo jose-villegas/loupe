@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <string>
 
-namespace loupe::window {
+namespace loupe::ui {
 
 // The longest name the field holds, in UTF-8 bytes: the 255 characters a
 // file's name may have, each of up to three bytes, and the end.
@@ -33,4 +33,4 @@ NameDone draw_name_field(NameField& field, const std::string& was, const std::st
 // Whether F2 was pressed for the panel being drawn: what it has selected is to be renamed.
 bool rename_key();
 
-} // namespace loupe::window
+} // namespace loupe::ui

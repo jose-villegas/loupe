@@ -37,10 +37,10 @@
 #include "project/import_read.hpp"
 #include "storyboard/check.hpp"
 #include "storyboard/scroll_walk.hpp"
+#include "ui/theme.hpp"
 #include "update/update.hpp"
 #include "version.hpp"
 #include "window/files.hpp"
-#include "window/theme.hpp"
 
 namespace loupe::storyboard {
 
@@ -522,11 +522,11 @@ Runner::draw_dialog_preview(ImGuiTestContext* ctx) {
     if (std::exchange(runner.preview_asked_, false)) {
         ImGui::OpenPopup(TITLE);
     }
-    if (window::begin_modal(TITLE, runner.preview_type_) == window::Modal::Open) {
+    if (ui::begin_modal(TITLE, runner.preview_type_) == ui::Modal::Open) {
         constexpr float WRAP = 22.0F;
-        window::modal_message(runner.preview_text_.c_str(), ImGui::GetFontSize() * WRAP);
-        window::modal_actions({"OK"});
-        if (window::accent_button("OK")) {
+        ui::modal_message(runner.preview_text_.c_str(), ImGui::GetFontSize() * WRAP);
+        ui::modal_actions({"OK"});
+        if (ui::accent_button("OK")) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
@@ -837,7 +837,7 @@ Runner::dialog_preview(ImGuiTestContext* ctx, const nlohmann::json& value, std::
         *why = "loupe.dialog_preview needs {type: success or information, text: TEXT}";
         return false;
     }
-    preview_type_ = type == "success" ? window::DialogType::Success : window::DialogType::Information;
+    preview_type_ = type == "success" ? ui::DialogType::Success : ui::DialogType::Information;
     preview_text_ = text;
     preview_asked_ = true;
     settle(ctx);

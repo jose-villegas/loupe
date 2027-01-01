@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <utility>
 
-#include "window/flow.hpp"
-#include "window/icons.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
 #include "window/scene_marks.hpp"
 
 namespace loupe::window {
@@ -95,7 +95,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
     }
     frame_asked(scene, sources, frames, editor.selected);
     if (scene.flight.diagonal == 0) {
-        hint("No source objects to frame");
+        ui::hint("No source objects to frame");
         return;
     }
     scene.picture_frame = frames.index() - 1;
@@ -169,7 +169,7 @@ draw_scene_view(DockPanels& panels, SceneView& scene, Editor& editor, const Fram
                 scene.why = "The sources were not read. Click Scene to read them.";
             }
         } else {
-            hint(scene.why.c_str());
+            ui::hint(scene.why.c_str());
         }
     }
     ImGui::End();

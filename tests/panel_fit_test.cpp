@@ -22,10 +22,10 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "paths.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/editor.hpp"
 #include "window/panels.hpp"
 #include "window/project_panel.hpp"
-#include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
 
@@ -460,7 +460,7 @@ main(int argc, char** argv) {
     loupe::editor::Work project;
     loupe::window::Editor editor = loupe::window::editor_over(project, doc);
     editor.selected = doc.objects[0].path;
-    loupe::window::FoldedLists folded;
+    loupe::ui::FoldedLists folded;
 
     for (const float width : WIDTHS) {
         const auto debugger = [&](const char* name, const loupe::Frames::StreamState& stream,
@@ -498,10 +498,10 @@ main(int argc, char** argv) {
             int view = frames->view();
             (void)loupe::window::draw_view_picker(views, &view);
         });
-        const loupe::window::WaitNotice moving = loupe::window::wait_notice("Building renderer", WAITED_S);
-        const loupe::window::WaitNotice filled = loupe::window::wait_notice("Building renderer", WAITED_S, 0.33F);
-        (void)fits("wait_moving", width, out, [&] { (void)loupe::window::draw_wait_notice(moving, true); });
-        (void)fits("wait_filled", width, out, [&] { (void)loupe::window::draw_wait_notice(filled, true); });
+        const loupe::ui::WaitNotice moving = loupe::ui::wait_notice("Building renderer", WAITED_S);
+        const loupe::ui::WaitNotice filled = loupe::ui::wait_notice("Building renderer", WAITED_S, 0.33F);
+        (void)fits("wait_moving", width, out, [&] { (void)loupe::ui::draw_wait_notice(moving, true); });
+        (void)fits("wait_filled", width, out, [&] { (void)loupe::ui::draw_wait_notice(filled, true); });
         for (const auto& [name, wait] : wait_shots()) {
             (void)fits(name.c_str(), width, out, [&] { loupe::window::draw_waiting(wait); });
         }

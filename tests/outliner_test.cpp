@@ -4,14 +4,17 @@
 #include <set>
 #include <string>
 
-#include "IconsLucide.h"
 #include "checks.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "ui/fonts.hpp"
+#include "ui/icons.hpp"
 #include "window/editor.hpp"
-#include "window/fonts.hpp"
 
 namespace {
+
+using loupe::ui::labeled;
+namespace icon = loupe::ui::icon;
 
 const loupe::test::Checks check{"outliner"};
 constexpr float WIDTH = 190.0F;
@@ -31,7 +34,7 @@ start(float scale) {
     io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
     io.IniFilename = nullptr;
     io.DisplaySize = {HEIGHT, HEIGHT};
-    loupe::window::load_fonts();
+    loupe::ui::load_fonts();
     ImGui::GetStyle().FontScaleDpi = scale;
     ImGui::NewFrame();
 }
@@ -49,7 +52,7 @@ rows(float scale) {
     loupe::editor::SceneDoc doc;
     doc.objects.push_back(object);
     auto editor = loupe::window::editor_over(work, doc);
-    loupe::window::FoldedLists folded;
+    loupe::ui::FoldedLists folded;
     loupe::window::OutlinerMenu menu;
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const float end = at.x + ImGui::GetContentRegionAvail().x;
@@ -58,10 +61,9 @@ rows(float scale) {
     ImGui::LogToBuffer();
     loupe::window::draw_outliner(editor, menu);
     const std::string row = logged();
-    bool ok =
-        check(row.find(ICON_LC_BOX) < row.find("a_") && row.find("a_") != std::string::npos
-                  && row.find(ICON_LC_STAMP) != std::string::npos && row.find("mesh_renderer") == std::string::npos,
-              "the mesh precedes the name and a stamp marks baked lighting");
+    bool ok = check(row.find(icon::BOX) < row.find("a_") && row.find("a_") != std::string::npos
+                        && row.find(icon::STAMP) != std::string::npos && row.find("mesh_renderer") == std::string::npos,
+                    "the mesh precedes the name and a stamp marks baked lighting");
     float front = end, right = at.x, left = end, last = at.x;
     for (int i = first; i < ink.Size; i++) {
         if (ink[i].col == ImGui::GetColorU32(ImGuiCol_Text)) {
@@ -91,7 +93,7 @@ rows(float scale) {
                 "hover explains the stamp and clicking it selects the object");
     ImGui::LogToBuffer();
     loupe::window::draw_inspector(editor, folded);
-    ok &= check(logged().find(ICON_LC_STAMP " Baked lighting: locked") != std::string::npos,
+    ok &= check(logged().find(labeled(icon::STAMP, "Baked lighting: locked").data()) != std::string::npos,
                 "the Inspector identifies baked lighting with the same stamp");
     ImGui::End();
     ImGui::EndFrame();
@@ -104,16 +106,15 @@ rows(float scale) {
     ImGui::LogToBuffer();
     loupe::window::draw_outliner(editor, menu);
     const std::string mixed = logged();
-    ok &= check(mixed.find(ICON_LC_VIDEO) < mixed.find("eye") && mixed.find(ICON_LC_SUN) != std::string::npos
-                    && mixed.find(ICON_LC_CLAPPERBOARD) != std::string::npos
-                    && mixed.find(ICON_LC_COMPONENT) != std::string::npos,
+    ok &= check(mixed.find(icon::CAMERA) < mixed.find("eye") && mixed.find(icon::SUN) != std::string::npos
+                    && mixed.find(icon::DEMOS) != std::string::npos && mixed.find(icon::COMPONENT) != std::string::npos,
                 "camera takes precedence, retaining the light, director and unknown component");
     editor.selected = item.path;
     ImGui::LogToBuffer();
     loupe::window::draw_inspector(editor, folded);
     const std::string details = logged();
-    ok &= check(details.find(ICON_LC_VIDEO " Camera") != std::string::npos
-                    && details.find(ICON_LC_COMPONENT " future") != std::string::npos,
+    ok &= check(details.find(labeled(icon::CAMERA, "Camera").data()) != std::string::npos
+                    && details.find(labeled(icon::COMPONENT, "future").data()) != std::string::npos,
                 "the Inspector pairs icons with plain names, including an unknown one");
     loupe::editor::Track track;
     track.track = "rider";
@@ -158,18 +159,19 @@ search() {
         return logged();
     };
     const auto child = find("ROCK");
-    ok &= check(child.find(ICON_LC_FOLDER " landscape") != std::string::npos
-                    && child.find(ICON_LC_BOX " rock") != std::string::npos && child.find("calf") == std::string::npos,
+    ok &= check(child.find(labeled(icon::FOLDER, "landscape").data()) != std::string::npos
+                    && child.find(labeled(icon::BOX, "rock").data()) != std::string::npos
+                    && child.find("calf") == std::string::npos,
                 "a matching child keeps its parent");
     for (const char* query : {"animated model", "skinned_renderer", "animator", "mesh,calf,-rock"}) {
         const auto text = find(query);
-        ok &= check(text.find(ICON_LC_PAW_PRINT " calf") != std::string::npos
-                        && text.find(ICON_LC_ACTIVITY) != std::string::npos && text.find("rock") == std::string::npos
+        ok &= check(text.find(labeled(icon::PAW_PRINT, "calf").data()) != std::string::npos
+                        && text.find(icon::ACTIVITY) != std::string::npos && text.find("rock") == std::string::npos
                         && text.find("landscape") == std::string::npos,
                     std::string("only the animated model for ") + query);
     }
     menu.renaming = "rock";
-    loupe::window::edit_name(menu.field, menu.renaming);
+    loupe::ui::edit_name(menu.field, menu.renaming);
     const auto editing = find("calf");
     ok &= check(editing.find("landscape") != std::string::npos && menu.renaming == "rock",
                 "the name field and its parent survive a filter that excludes the object");

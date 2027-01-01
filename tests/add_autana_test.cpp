@@ -17,8 +17,8 @@
 #include "packages/packages.hpp"
 #include "paths.hpp"
 #include "tools.hpp"
+#include "ui/fonts.hpp"
 #include "window/add_autana.hpp"
-#include "window/fonts.hpp"
 
 namespace fs = std::filesystem;
 using loupe::window::AddAutana;
@@ -118,7 +118,7 @@ cancelled_is_no_failure(Case& at) {
     io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
     io.IniFilename = nullptr;
     io.DisplaySize = ImVec2(DISPLAY, DISPLAY);
-    loupe::window::load_fonts();
+    loupe::ui::load_fonts();
     at.add.show("https://127.0.0.1:1/autana.git");
     at.add.add();
     bool ok = check(stepped_until(at, false), "Git is asked");

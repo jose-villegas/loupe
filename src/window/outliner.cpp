@@ -7,9 +7,9 @@
 #include <string_view>
 
 #include "imgui_internal.h"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
-#include "window/theme.hpp"
+#include "ui/flow.hpp"
+#include "ui/theme.hpp"
+#include "window/visuals.hpp"
 
 namespace loupe::window {
 
@@ -49,7 +49,7 @@ row(const std::string& name, std::span<const std::string> components, bool baked
     const Component front = primary(components);
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const float gap = ImGui::GetStyle().FramePadding.x;
-    const float width = text_width(front.glyph);
+    const float width = ui::text_width(front.glyph);
     // The arrow's own cell already leaves a gap before the icon.
     ImGui::PushStyleVarX(ImGuiStyleVar_FramePadding, 0.0F);
     const float start = at.x + ImGui::GetTreeNodeToLabelSpacing();
@@ -57,16 +57,16 @@ row(const std::string& name, std::span<const std::string> components, bool baked
     const size_t count = components.size() - static_cast<size_t>(front.primary) + static_cast<size_t>(baked);
     const float step = width * SECONDARY_SCALE + gap;
     const float extras = end - static_cast<float>(count) * step;
-    const float room = extras - start - width - text_width(" ");
-    const std::string shown = edited || room < text_width("...") ? "" : cut_to(name, room);
+    const float room = extras - start - width - ui::text_width(" ");
+    const std::string shown = edited || room < ui::text_width("...") ? "" : ui::cut_to(name, room);
     if (!edited) {
         flags |= ImGuiTreeNodeFlags_SpanAvailWidth;
     }
-    begin_tree_row(selected);
+    ui::begin_tree_row(selected);
     const char* id = name.empty() ? "##unnamed" : name.c_str();
     // manual: data, the object's name
     const bool open = ImGui::TreeNodeEx(id, flags, "%s %s", front.glyph, shown.c_str());
-    end_tree_row(selected);
+    ui::end_tree_row(selected);
     ImGui::PopStyleVar();
     if (edited || !ImGui::IsItemVisible()) {
         return open;
@@ -238,7 +238,7 @@ mesh_matches(const ImGuiTextFilter& filter, const std::string& name) {
 
 void
 component_names(std::span<const std::string> components) {
-    const auto show = [](Component part) { hint(std::format("{} {}", part.glyph, part.name).c_str()); };
+    const auto show = [](Component part) { ui::hint(std::format("{} {}", part.glyph, part.name).c_str()); };
     if (components.empty()) {
         show(icon::GROUP);
     }

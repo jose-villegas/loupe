@@ -19,12 +19,12 @@
 #include "imgui_internal.h"
 #include "implot.h"
 #include "log/log.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/editor.hpp"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
 #include "window/panels.hpp"
-#include "window/theme.hpp"
-#include "window/wait_notice.hpp"
 // After imgui.h, whose types their headers use without including it.
 #include "ImCurveEdit.h"
 #include "ImZoomSlider.h"
@@ -181,10 +181,10 @@ draw_block(ImRect row, float start, float end, const std::string& name, Timeline
         return;
     }
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(lo, hi, BLOCK_COLOUR, ImGui::GetStyle().FrameRounding);
+    draw->AddRectFilled(lo, hi, ui::BLOCK_COLOUR, ImGui::GetStyle().FrameRounding);
     draw->PushClipRect(lo, hi, true);
     draw->AddText({lo.x + ImGui::GetStyle().FramePadding.x, row.GetCenter().y - ImGui::GetTextLineHeight() / 2},
-                  BLOCK_TEXT, name.c_str());
+                  ui::BLOCK_TEXT, name.c_str());
     draw->PopClipRect();
     if (drawn) {
         drawn->blocks.push_back({.x0 = lo.x, .x1 = hi.x, .clip = name});
@@ -195,7 +195,7 @@ void
 key_diamond(ImDrawList& draw, ImVec2 at, bool picked) {
     const auto [x, y] = at;
     draw.AddQuadFilled({x, y - DIAMOND_PX}, {x + DIAMOND_PX, y}, {x, y + DIAMOND_PX}, {x - DIAMOND_PX, y},
-                       picked ? PICKED_KEY_COLOUR : KEY_COLOUR);
+                       picked ? ui::PICKED_KEY_COLOUR : ui::KEY_COLOUR);
 }
 
 void
@@ -264,12 +264,12 @@ class KeyCurves final : public ImCurveEdit::Delegate {
 
     uint32_t
     GetCurveColor(size_t /*curve*/) override {
-        return HIDDEN;
+        return ui::HIDDEN;
     }
 
     unsigned int
     GetBackgroundColor() override {
-        return ROW_COLOUR;
+        return ui::ROW_COLOUR;
     }
 
     ImVec2*
@@ -436,17 +436,17 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s, Curv
     clip.ClipWith(ImGui::GetCurrentWindow()->InnerClipRect);
     draw_list->PushClipRect(clip.Min, clip.Max, false);
     const float playhead_x = screen(playhead_s * MS_PER_S, min.y).x;
-    draw_list->AddLine({playhead_x, origin.y}, {playhead_x, origin.y + size.y}, NOW_COLOUR, playhead_width());
+    draw_list->AddLine({playhead_x, origin.y}, {playhead_x, origin.y + size.y}, ui::NOW_COLOUR, ui::playhead_width());
     for (size_t c = 0; c < track.width; c++) {
-        draw_list->AddPolyline(lines[c].data(), static_cast<int>(lines[c].size()), COMPONENT_COLOURS[c], 2.0F,
+        draw_list->AddPolyline(lines[c].data(), static_cast<int>(lines[c].size()), ui::COMPONENT_COLOURS[c], 2.0F,
                                ImDrawFlags_None);
         const size_t handles = (c * 2) + 1;
         if (curves.GetPointCount(handles) == 2) {
             const ImVec2* points = curves.GetPoints(handles);
             const editor::TrackKey& key = track.keys[curves.key()];
             const ImVec2 at = screen(key.t * MS_PER_S, key.v[c]);
-            draw_list->AddLine(screen(points[0].x, points[0].y), at, KEY_COLOUR, 1.0F);
-            draw_list->AddLine(at, screen(points[1].x, points[1].y), KEY_COLOUR, 1.0F);
+            draw_list->AddLine(screen(points[0].x, points[0].y), at, ui::KEY_COLOUR, 1.0F);
+            draw_list->AddLine(at, screen(points[1].x, points[1].y), ui::KEY_COLOUR, 1.0F);
         }
     }
     drawn.playhead_x = playhead_x;
@@ -464,11 +464,11 @@ draw_curve(KeyCurves& curves, ImVec2 origin, ImVec2 size, float playhead_s, Curv
 void
 draw_edit_wait(const Editor& editor, float right) {
     const BackgroundJob<BuiltTracks>& building = editor.timeline.building;
-    WaitNotice notice;
+    ui::WaitNotice notice;
     if (editor.saving.running()) {
         notice = save_notice(editor);
     } else if (building.running() && !building.landed()) {
-        notice = wait_notice("Applying the edit", building.elapsed_s());
+        notice = ui::wait_notice("Applying the edit", building.elapsed_s());
     }
     if (notice.text.empty()) {
         return;
@@ -476,7 +476,7 @@ draw_edit_wait(const Editor& editor, float right) {
     ImGui::SameLine();
     const float room =
         std::max(1.0F, std::min(ImGui::GetContentRegionAvail().x, right - ImGui::GetCursorScreenPos().x));
-    draw_wait_notice(notice, false, std::min(room, ImGui::GetFontSize() * EDIT_WAIT_EM));
+    ui::draw_wait_notice(notice, false, std::min(room, ImGui::GetFontSize() * EDIT_WAIT_EM));
 }
 
 // The selected key's index, time and value fields, and its tangents for a
@@ -681,15 +681,15 @@ transport(const TimeAxis& axis, bool playing, float seconds, Reach reach, bool f
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float gap = ImGui::GetStyle().FramePadding.y;
     ImGui::BeginDisabled(first);
-    if (tool_button("Previous frame", icon::STEP_BACK)) {
+    if (ui::tool_button("Previous frame", ui::icon::STEP_BACK)) {
         ask.step = -1;
     }
     ImGui::EndDisabled();
     ImGui::SameLine(0, gap);
-    ask.toggle = playing ? tool_button("Pause", icon::PAUSE) : tool_button("Play", icon::PLAY);
+    ask.toggle = playing ? ui::tool_button("Pause", ui::icon::PAUSE) : ui::tool_button("Play", ui::icon::PLAY);
     ImGui::SameLine(0, gap);
     ImGui::BeginDisabled(last);
-    if (tool_button("Next frame", icon::STEP_FORWARD)) {
+    if (ui::tool_button("Next frame", ui::icon::STEP_FORWARD)) {
         ask.step = 1;
     }
     ImGui::EndDisabled();
@@ -796,13 +796,13 @@ draw_track_row(Editor& editor, size_t index, const TimeAxis& axis, float y) {
     const float height = ImGui::GetFrameHeight();
     ImGui::SetCursorScreenPos({axis.x0 - names_width(), y});
     // manual: data, the timeline's tracks
-    if (selectable_row(name.c_str(), selected, {names_width() - ImGui::GetStyle().ItemSpacing.x, height})) {
+    if (ui::selectable_row(name.c_str(), selected, {names_width() - ImGui::GetStyle().ItemSpacing.x, height})) {
         edit.track = name;
         edit.key = 0;
     }
     ImGui::SetCursorScreenPos({axis.x0, y});
     const ImRect row({axis.x0, y}, {axis.x1, y + height});
-    ImGui::GetWindowDrawList()->AddRectFilled(row.Min, row.Max, selected ? SELECTED_ROW_COLOUR : ROW_COLOUR);
+    ImGui::GetWindowDrawList()->AddRectFilled(row.Min, row.Max, selected ? ui::SELECTED_ROW_COLOUR : ui::ROW_COLOUR);
     ImGui::PushID(static_cast<int>(index));
     const bool clicked = ImGui::InvisibleButton("keys", row.GetSize());
     ImGui::PopID();
@@ -822,8 +822,9 @@ draw_playhead(TimelineDrawn& drawn, float time_s, ImVec2 origin, float bottom) {
     const float top = origin.y + ImGui::GetFrameHeight() * 0.65F;
     if (const float x = axis.x(time_s); x >= axis.x0 && x <= axis.x1) {
         ImDrawList* draw = ImGui::GetWindowDrawList();
-        draw->AddLine({x, top}, {x, bottom}, NOW_COLOUR, playhead_width());
-        draw->AddTriangleFilled({x - DIAMOND_PX, top}, {x + DIAMOND_PX, top}, {x, top + DIAMOND_PX * 1.5F}, NOW_COLOUR);
+        draw->AddLine({x, top}, {x, bottom}, ui::NOW_COLOUR, ui::playhead_width());
+        draw->AddTriangleFilled({x - DIAMOND_PX, top}, {x + DIAMOND_PX, top}, {x, top + DIAMOND_PX * 1.5F},
+                                ui::NOW_COLOUR);
         drawn.playhead_x = x;
     }
 }
@@ -851,14 +852,14 @@ draw_track_rows(Editor& editor, Frames& frames, Timeline& playback, const std::o
     ImGui::SetCursorScreenPos({origin.x, actions});
     draw_track_actions(editor);
     ImGui::SetCursorScreenPos({axis.x0, actions});
-    ImGui::PushStyleColor(ImGuiCol_SliderGrab, ZOOM_GRIP);
-    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ZOOM_ACTIVE);
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab, ui::ZOOM_GRIP);
+    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ui::ZOOM_ACTIVE);
     ImZoomSlider::ImZoomSlider(0.0F, std::max(duration_s, editor::TIME_STEP_S), edit.lo_s, edit.hi_s);
     ImGui::PopStyleColor(2);
     ImGui::SetCursorScreenPos({origin.x, actions});
     ImGui::Dummy({0, height});
     if (const auto refused = edit.refused.find(edit.director); refused != edit.refused.end()) {
-        ImGui::TextColored(ERROR_COLOUR, "Not played: %s", refused->second.c_str());
+        ImGui::TextColored(ui::ERROR_COLOUR, "Not played: %s", refused->second.c_str());
     }
 }
 
@@ -905,10 +906,10 @@ draw_camera_row(Editor& editor, const Frames& frames, const CameraRow& row, floa
     const float height = ImGui::GetTextLineHeightWithSpacing();
     const bool selected = row.camera == edit.camera;
     const CameraKeys* keys = camera_keys(editor, row.camera);
-    const auto name = std::format("{} {} path###{} path", icon::CAMERA, label_of(row.camera), row.camera);
+    const auto name = std::format("{} {} path###{} path", ui::icon::CAMERA, ui::label_of(row.camera), row.camera);
     ImGui::SetCursorScreenPos({axis.x0 - names_width(), y});
     // manual: data, the scene's camera names
-    if (selectable_row(name.c_str(), selected, {names_width() - ImGui::GetStyle().ItemSpacing.x, height})) {
+    if (ui::selectable_row(name.c_str(), selected, {names_width() - ImGui::GetStyle().ItemSpacing.x, height})) {
         editor.selected = row.camera;
     }
     const ImRect strip({axis.x0, y}, {axis.x1, y + height});
@@ -932,7 +933,7 @@ draw_camera_row(Editor& editor, const Frames& frames, const CameraRow& row, floa
         }
     }
     const float mid = strip.GetCenter().y;
-    ImGui::GetWindowDrawList()->AddLine({axis.x0, mid}, {end, mid}, CURVE_COLOUR);
+    ImGui::GetWindowDrawList()->AddLine({axis.x0, mid}, {end, mid}, ui::CURVE_COLOUR);
     draw_keys(*keys, axis, strip, picked_key(editor.path, row.camera, *keys), drawn);
 }
 
@@ -1026,8 +1027,8 @@ draw_scene_rows(Editor* editor, Frames& frames, Timeline& playback) {
         }
     } else {
         ImGui::SetCursorScreenPos({origin.x, bottom});
-        hint(editor ? "No camera paths or tracks. Play or scrub the scene frames."
-                    : "Open the .scene.toml to see camera paths and tracks. This pack plays frames only.");
+        ui::hint(editor ? "No camera paths or tracks. Play or scrub the scene frames."
+                        : "Open the .scene.toml to see camera paths and tracks. This pack plays frames only.");
     }
     draw_playhead(drawn, clock.seconds, origin, bottom);
 }
@@ -1213,13 +1214,13 @@ draw_curves(Editor& editor, Frames& frames, Timeline& playback) {
     editor.timeline.drawn.curves = {};
     const editor::Timeline* timeline = shown_timeline(editor);
     if (timeline == nullptr) {
-        hint("Choose a director and a track in Timeline. Edit camera path keys in the Inspector.");
+        ui::hint("Choose a director and a track in Timeline. Edit camera path keys in the Inspector.");
         return;
     }
     const std::vector<Track>& tracks = editor.timeline.drag.shown(editor.work, editor.timeline.director);
     const std::optional<size_t> at = selected_index(editor, tracks);
     if (!at) {
-        hint("Select a track in the Timeline");
+        ui::hint("Select a track in the Timeline");
         return;
     }
     const Track& track = tracks[*at];
@@ -1229,7 +1230,7 @@ draw_curves(Editor& editor, Frames& frames, Timeline& playback) {
         ImGui::TextDisabled("%s", timeline->object_of(track).c_str());
     }
     if (!track.editable()) {
-        hint("A name track: edit its keys in its keys file");
+        ui::hint("A name track: edit its keys in its keys file");
         return;
     }
     const std::optional<Frames::DirectorClock> clock = frames.director_clock(editor.timeline.director);
@@ -1251,7 +1252,7 @@ draw_curves(Editor& editor, Frames& frames, Timeline& playback) {
         if (c > 0) {
             ImGui::SameLine();
         }
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(COMPONENT_COLOURS[c]), "%s", COMPONENT_NAMES[c]);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ui::COMPONENT_COLOURS[c]), "%s", COMPONENT_NAMES[c]);
     }
     draw_key_fields(editor, curves.track());
     ImGui::NextColumn();
@@ -1265,7 +1266,7 @@ draw_curves(Editor& editor, Frames& frames, Timeline& playback) {
     ImGui::SetCursorScreenPos(origin);
     const ImGuiID graph = ImGui::GetID("graph");
     ImCurveEdit::Edit(curves, size, graph);
-    curve_marks(graph);
+    ui::curve_marks(graph);
     draw_curve(curves, origin, size, editor.timeline.time_s, editor.timeline.drawn.curves);
     if (position) {
         draw_speed_match(axis, curves.track(), nullptr);

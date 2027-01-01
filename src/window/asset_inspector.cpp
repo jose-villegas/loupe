@@ -10,16 +10,19 @@
 #include <utility>
 #include <vector>
 
+#include "failure.hpp"
 #include "imgui.h"
 #include "pack.hpp"
 #include "paths.hpp"
-#include "window/flow.hpp"
-#include "window/fonts.hpp"
-#include "window/icons.hpp"
-#include "window/list.hpp"
+#include "ui/draw_failure.hpp"
+#include "ui/flow.hpp"
+#include "ui/fonts.hpp"
+#include "ui/icons.hpp"
+#include "ui/list.hpp"
+#include "ui/theme.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/panels.hpp"
-#include "window/theme.hpp"
-#include "window/wait_notice.hpp"
+#include "window/visuals.hpp"
 
 namespace fs = std::filesystem;
 
@@ -86,11 +89,11 @@ draw_import_pick(ProjectView& view, const project::Asset& source, const fs::path
 // Whether import_settings accepts the file: "valid" in green, or its refusal in red.
 void
 draw_validity(const project::ImportRead& read) {
-    ImGui::PushStyleColor(ImGuiCol_Text, read.valid ? VALID_COLOUR : ERROR_COLOUR);
+    ImGui::PushStyleColor(ImGuiCol_Text, read.valid ? ui::VALID_COLOUR : ui::ERROR_COLOUR);
     if (read.valid) {
-        ImGui::Text("%s valid", icon::VALID);
+        ImGui::Text("%s valid", ui::icon::VALID);
     } else {
-        ImGui::TextWrapped("%s %s", icon::INVALID, read.error.c_str());
+        ImGui::TextWrapped("%s %s", ui::icon::INVALID, read.error.c_str());
     }
     ImGui::PopStyleColor();
 }
@@ -115,7 +118,7 @@ draw_tables(const project::ImportRead& read) {
         // A table holding only tables, such as [geometry] before geometry.simplify, has them next.
         const bool holds_tables = i + 1 < read.tables.size() && read.tables[i + 1].name.starts_with(table.name + ".");
         if (table.rows.empty() && !holds_tables) {
-            hint("No keys");
+            ui::hint("No keys");
         }
         for (const project::ImportRow& row : table.rows) {
             // manual: data, the import file's keys
@@ -130,15 +133,15 @@ draw_tables(const project::ImportRead& read) {
 
 // The scenes `import` is used by; the one clicked, to open, if any.
 std::optional<fs::path>
-draw_used_by(const project::Asset* import, FoldedLists& folded) {
+draw_used_by(const project::Asset* import, ui::FoldedLists& folded) {
     const std::vector<fs::path> scenes = import == nullptr ? std::vector<fs::path>{} : import->used_by;
     const auto entry = [&scenes](size_t i) {
-        const std::string name = label_of(utf8(scenes[i].filename()));
-        return ListEntry{.label = std::format("{} {}", icon::of(project::AssetKind::Scene), name),
-                         .detail = {},
-                         .tip = "Open " + utf8(scenes[i])};
+        const std::string name = ui::label_of(utf8(scenes[i].filename()));
+        return ui::ListEntry{.label = std::format("{} {}", icon::of(project::AssetKind::Scene), name),
+                             .detail = {},
+                             .tip = "Open " + utf8(scenes[i])};
     };
-    const ListAsk ask = draw_list(
+    const ui::ListAsk ask = ui::draw_list(
         folded, {.name = USED_BY, .count = scenes.size(), .entry = entry, .empty = "No scene in the project uses it"});
     return ask.clicked ? std::optional(scenes[*ask.clicked]) : std::nullopt;
 }
@@ -166,7 +169,7 @@ read_settings(ProbePanel& panel, const fs::path& file, const fs::path& pack, con
         });
     }
     panel.shown = "reading";
-    draw_wait_notice(wait_notice_at_once("Reading probe settings", panel.job.elapsed_s()));
+    ui::draw_wait_notice(ui::wait_notice_at_once("Reading probe settings", panel.job.elapsed_s()));
     return nullptr;
 }
 
@@ -193,7 +196,7 @@ probe_field(const char* label, float column, std::string& value, const std::stri
     ImGui::SetNextItemWidth(-1.0F);
     std::array<char, 64> text{};
     std::copy_n(value.begin(), std::min(value.size(), text.size() - 1), text.begin());
-    const FontScope mono(FontRole::Mono);
+    const ui::FontScope mono(ui::FontRole::Mono);
     const auto flags = ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_CharsScientific;
     ImGui::PushID(label);
     const bool changed = ImGui::InputTextWithHint("##value", fallback.c_str(), text.data(), text.size(), flags);
@@ -232,7 +235,7 @@ probe_rows(ProbePanel& panel, Editor* editor, const editor::ProbeSettings& setti
         }
     }
     if (editor != nullptr && std::ranges::any_of(values, [](const auto& entry) { return entry.second.empty(); })) {
-        hint("Grey values are defaults.");
+        ui::hint("Grey values are defaults.");
     }
 }
 
@@ -241,7 +244,7 @@ probe_view(ProbePanel& panel, Editor& editor, const InspectorScene& scene, const
     const bool toggle = std::exchange(panel.toggle, false);
     const auto row = std::ranges::find(scene.views, "probes", &DebugView::name);
     if (!settings.baked) {
-        hint("No baked probes in this scene.");
+        ui::hint("No baked probes in this scene.");
         panel.shown += " No baked probes";
     } else if (row != scene.views.end()) {
         const int view = scene.frames->view();
@@ -257,7 +260,7 @@ probe_view(ProbePanel& panel, Editor& editor, const InspectorScene& scene, const
 }
 
 void
-probe_status(ProbePanel& panel, const Editor& editor, const editor::ProbeSettings& settings, FoldedLists& folded) {
+probe_status(ProbePanel& panel, const Editor& editor, const editor::ProbeSettings& settings, ui::FoldedLists& folded) {
     if (settings.baked && (settings.values != settings.packed || editor.probe_edit.open())) {
         constexpr const char* older =
             "The light grid is older than these settings. Bake the probes again, then open the scene again.";
@@ -289,7 +292,7 @@ draw_probes(ProjectView& view, const fs::path& folder, const InspectorScene& sce
             return std::nullopt;
         }
         if (!read->settings) {
-            draw_failure(read->why);
+            ui::draw_failure(headline(read->why), detail(read->why));
             panel.shown = read->why;
             return std::nullopt;
         }
@@ -297,8 +300,8 @@ draw_probes(ProjectView& view, const fs::path& folder, const InspectorScene& sce
             panel.shown = name;
             probe_rows(panel, nullptr, *read->settings, name);
             panel.shown += " read-only";
-            hint("Open to edit.");
-            flow(button_width("Open scene"));
+            ui::hint("Open to edit.");
+            ui::flow(ui::button_width("Open scene"));
             if (ImGui::Button("Open scene")) {
                 return owner;
             }
@@ -327,7 +330,7 @@ draw_asset_inspector(ProjectView& view, const fs::path& folder, const InspectorS
     ImGui::SameLine();
     ImGui::TextDisabled("%s", project::kind_name(asset->kind));
     {
-        const FontScope mono(FontRole::Mono);
+        const ui::FontScope mono(ui::FontRole::Mono);
         // Under its root, as the Project panel shows it, the same in any checkout; the whole path on hover.
         const auto index = static_cast<size_t>(asset - view.assets.data());
         const std::string under_root =
@@ -341,7 +344,7 @@ draw_asset_inspector(ProjectView& view, const fs::path& folder, const InspectorS
     const std::optional<fs::path> import = project::shown_import(*asset, view.picked_import);
     if (!import) {
         if (asset->kind == project::AssetKind::Source) {
-            hint("No import in the project names this source");
+            ui::hint("No import in the project names this source");
         }
         return std::nullopt;
     }
@@ -351,17 +354,17 @@ draw_asset_inspector(ProjectView& view, const fs::path& folder, const InspectorS
     ImGui::Spacing();
     const ImportShown* read = shown(view, *import, folder);
     if (read == nullptr) {
-        draw_wait_notice(wait_notice_at_once("Reading the import", view.reading.job.elapsed_s()));
+        ui::draw_wait_notice(ui::wait_notice_at_once("Reading the import", view.reading.job.elapsed_s()));
         return std::nullopt;
     }
     if (!read->read) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ERROR_COLOUR);
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::ERROR_COLOUR);
         ImGui::TextWrapped("%s", read->why.c_str());
         ImGui::PopStyleColor();
         return std::nullopt;
     }
     draw_validity(*read->read);
-    ImGui::TextDisabled("%s Read-only until P2", icon::READ_ONLY);
+    ImGui::TextDisabled("%s Read-only until P2", ui::icon::READ_ONLY);
     draw_tables(*read->read);
     return draw_used_by(asset_at(view, *import), scene.folded);
 }

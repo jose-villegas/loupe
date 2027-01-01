@@ -1,5 +1,5 @@
 // Loupe's dark theme. The frame around the render stays neutral.
-#include "window/theme.hpp"
+#include "ui/theme.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,16 +8,15 @@
 
 #include "imgui_internal.h"
 #include "implot.h"
-#include "window/icons.hpp"
+#include "ui/icons.hpp"
 // After imgui.h, whose types it uses.
 #include "ImGuizmo.h"
 
-namespace loupe::window {
+namespace loupe::ui {
 
 namespace {
 
 constexpr ImU32 TEXT = IM_COL32(240, 239, 237, 255);
-constexpr ImU32 SECONDARY = IM_COL32(195, 195, 195, 255);
 constexpr ImU32 PANEL = IM_COL32(22, 22, 22, 255);
 constexpr ImU32 BAR = IM_COL32(12, 12, 12, 255);
 constexpr ImU32 FIELD = IM_COL32(13, 13, 13, 255);
@@ -40,7 +39,7 @@ void
 controls(ImGuiStyle& style) {
     auto& ink = style.Colors;
     ink[ImGuiCol_Text] = rgba(TEXT);
-    ink[ImGuiCol_TextDisabled] = rgba(SECONDARY);
+    ink[ImGuiCol_TextDisabled] = SECONDARY_COLOUR;
     ink[ImGuiCol_WindowBg] = rgba(PANEL);
     ink[ImGuiCol_ChildBg] = rgba(HIDDEN);
     ink[ImGuiCol_PopupBg] = rgba(IM_COL32(39, 39, 39, 255));
@@ -109,6 +108,7 @@ docks(ImGuiStyle& style) {
 
 const ImVec4 ERROR_COLOUR = rgba(IM_COL32(255, 173, 168, 255));
 const ImVec4 WARNING_COLOUR = rgba(IM_COL32(255, 214, 143, 255));
+const ImVec4 SECONDARY_COLOUR = rgba(IM_COL32(195, 195, 195, 255));
 const ImVec4 VALID_COLOUR = rgba(MINT);
 const ImVec4 INFO_COLOUR = rgba(IM_COL32(139, 184, 255, 255));
 const ImU32 HIDDEN = IM_COL32(0, 0, 0, 0);
@@ -216,17 +216,6 @@ radio_button(const char* label, int* value, int choice) {
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();
     return changed;
-}
-
-ImVec4
-file_colour(project::AssetKind kind) {
-    switch (kind) {
-        case project::AssetKind::Scene: return rgba(MINT);
-        case project::AssetKind::Animation: return rgba(ANIMATION);
-        case project::AssetKind::Keys: return rgba(KEY_COLOUR);
-        case project::AssetKind::Other: return rgba(SECONDARY);
-        default: return ImGui::GetStyleColorVec4(ImGuiCol_Text);
-    }
 }
 
 // Unframed tree rows have square corners. Paint a rounded fill under the label.
@@ -460,4 +449,4 @@ curve_marks(ImGuiID graph) {
     }
 }
 
-} // namespace loupe::window
+} // namespace loupe::ui

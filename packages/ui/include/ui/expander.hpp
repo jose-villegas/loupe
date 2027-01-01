@@ -5,7 +5,7 @@
 #include <functional>
 #include <string>
 
-namespace loupe::window {
+namespace loupe::ui {
 
 struct RowText {
     std::string label;  // its ImGui label, cut where it does not fit
@@ -26,4 +26,4 @@ struct ExpanderAsk {
 // The panel, `content` drawn in it while `open`; `content` is true when it was worked on. The caller opens and closes.
 ExpanderAsk draw_expander(const RowText& header, bool open, bool picked, const std::function<bool()>& content);
 
-} // namespace loupe::window
+} // namespace loupe::ui

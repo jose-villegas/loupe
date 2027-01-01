@@ -15,11 +15,11 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "implot.h"
+#include "ui/fonts.hpp"
+#include "ui/theme.hpp"
 #include "window/editor.hpp"
-#include "window/fonts.hpp"
 #include "window/path_editor.hpp"
 #include "window/project_panel.hpp"
-#include "window/theme.hpp"
 
 namespace {
 
@@ -313,7 +313,7 @@ a_time_past_the_end_is_kept() {
 // One tick of the Inspector on `editor`, `size` large, the mouse at `mouse`; what it is over.
 ImGuiID
 inspector_tick(ImVec2 size, loupe::window::Editor& editor, ImVec2 mouse) {
-    static loupe::window::FoldedLists folded;
+    static loupe::ui::FoldedLists folded;
     ImGui::GetIO().AddMousePosEvent(mouse.x, mouse.y);
     ImGui::NewFrame();
     ImGui::SetNextWindowPos({0, 0});
@@ -378,8 +378,8 @@ struct Gui {
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
         io.IniFilename = nullptr;
         io.DisplaySize = {1280, 800};
-        loupe::window::apply_theme(scale);
-        loupe::window::load_fonts();
+        loupe::ui::apply_theme(scale);
+        loupe::ui::load_fonts();
     }
 
     Gui(const Gui&) = delete;
@@ -521,7 +521,7 @@ a_keys_numbers_fit() {
         }
         float text = 0;
         {
-            const loupe::window::FontScope mono(loupe::window::FontRole::Mono);
+            const loupe::ui::FontScope mono(loupe::ui::FontRole::Mono);
             text = ImGui::CalcTextSize("-331.8").x;
         }
         for (const char* point : {"eye", "look_at"}) {

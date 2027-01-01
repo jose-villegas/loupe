@@ -9,7 +9,7 @@
 
 #include "imgui.h"
 
-namespace loupe::window {
+namespace loupe::ui {
 
 struct WaitNotice {
     std::string text;
@@ -41,4 +41,4 @@ bool draw_row_wait(const WaitNotice& notice, bool cancel = false);
 // The least room that takes after a row's last item, its gap included.
 float row_wait_least(bool cancel);
 
-} // namespace loupe::window
+} // namespace loupe::ui

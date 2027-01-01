@@ -1,4 +1,5 @@
-#include "window/wait_notice.hpp"
+// Progress bars for measured and unmeasured waits.
+#include "ui/wait_notice.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,9 +8,9 @@
 #include <utility>
 
 #include "imgui_internal.h"
-#include "window/flow.hpp"
+#include "ui/flow.hpp"
 
-namespace loupe::window {
+namespace loupe::ui {
 
 namespace {
 
@@ -149,4 +150,4 @@ draw_row_wait(const WaitNotice& notice, bool cancel) {
     return ImGui::SmallButton("Cancel");
 }
 
-} // namespace loupe::window
+} // namespace loupe::ui

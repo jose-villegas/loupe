@@ -23,8 +23,8 @@
 #include "paths.hpp"
 #include "project/project.hpp"
 #include "tools.hpp"
+#include "ui/fonts.hpp"
 #include "window/autana_choice.hpp"
-#include "window/fonts.hpp"
 #include "window/imports.hpp"
 #include "window/project_panel.hpp"
 
@@ -352,7 +352,7 @@ main(int argc, char** argv) {
     ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
     ImGui::GetIO().IniFilename = nullptr;
     ImGui::GetIO().DisplaySize = {DISPLAY, DISPLAY};
-    loupe::window::load_fonts();
+    loupe::ui::load_fonts();
     bool ok = none_before_the_answer(*out);
     ok &= none_for_an_address(*out);
     ok &= the_one_chosen_meanwhile(*out);

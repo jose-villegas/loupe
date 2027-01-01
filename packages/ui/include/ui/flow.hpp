@@ -7,7 +7,7 @@
 
 struct ImTextureData;
 
-namespace loupe::window {
+namespace loupe::ui {
 
 enum class Modal : uint8_t { Closed, Open, Dismissed };
 enum class DialogType : uint8_t { Error, Warning, Success, Information, None };
@@ -38,4 +38,4 @@ std::string label_of(std::string text);
 // `text` in the disabled colour, wrapped at the panel's edge.
 void hint(const char* text);
 
-} // namespace loupe::window
+} // namespace loupe::ui

@@ -8,12 +8,14 @@
 #include "log/log.hpp"
 #include "paths.hpp"
 #include "project/mesh_bake.hpp"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
+#include "ui/filter_box.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/outliner_menu.hpp"
 #include "window/panels.hpp"
-#include "window/theme.hpp"
-#include "window/wait_notice.hpp"
+#include "window/visuals.hpp"
 
 namespace fs = std::filesystem;
 
@@ -142,16 +144,16 @@ folder_node(const Folder& folder, std::set<std::string>& turned, ImGuiTreeNodeFl
     const bool starts_open = (flags & ImGuiTreeNodeFlags_DefaultOpen) != 0;
     ImGui::SetNextItemOpen(force_open || starts_open != turned.contains(path));
     const bool open = ImGui::TreeNodeUpdateNextOpen(ImGui::GetID(name.c_str()), flags);
-    const std::string icon = std::string(open ? icon::FOLDER_OPEN : icon::FOLDER) + " ";
+    const std::string icon = std::string(open ? ui::icon::FOLDER_OPEN : ui::icon::FOLDER) + " ";
     std::string shown = edited ? "" : name;
     if (kept > 0) {
-        shown = cut_to(shown, ImGui::GetContentRegionAvail().x - ImGui::GetTreeNodeToLabelSpacing()
-                                  - text_width(icon.c_str()) - kept);
+        shown = ui::cut_to(shown, ImGui::GetContentRegionAvail().x - ImGui::GetTreeNodeToLabelSpacing()
+                                      - ui::text_width(icon.c_str()) - kept);
     }
-    begin_tree_row(false);
+    ui::begin_tree_row(false);
     // manual: data, the project's folders
     const bool expanded = ImGui::TreeNodeEx(name.c_str(), flags, "%s%s", icon.c_str(), shown.c_str());
-    end_tree_row(false);
+    ui::end_tree_row(false);
     if (expanded == starts_open) {
         turned.erase(path);
     } else {
@@ -190,20 +192,20 @@ drop_row(ProjectView& view, const fs::path& folder) {
 void
 draw_import_state(const ProjectView& view, const project::Asset& asset) {
     const project::ImportQueue::State state = view.imports.queue.state(asset.path);
-    std::string shown = view.unimported.contains(asset.path) ? icon::NOT_IMPORTED : "";
+    std::string shown = view.unimported.contains(asset.path) ? ui::icon::NOT_IMPORTED : "";
     std::string said = "Not imported: " + (state.why.empty() ? "Import, in its menu, makes its mesh" : state.why);
     switch (state.stage) {
         case project::ImportStage::Waiting:
-            shown = icon::WAITING;
+            shown = ui::icon::WAITING;
             said = "Waiting to import";
             break;
         case project::ImportStage::Importing:
             // At once, where the clock was: the row had an icon until now.
-            draw_row_wait(
+            ui::draw_row_wait(
                 {.text = "Importing", .widest = {}, .fraction = {}, .elapsed_s = view.imports.job.elapsed_s()});
             return;
         case project::ImportStage::Failed:
-            shown = icon::INVALID;
+            shown = ui::icon::INVALID;
             said = "Import failed: " + state.why;
             break;
         default: break;
@@ -213,7 +215,7 @@ draw_import_state(const ProjectView& view, const project::Asset& asset) {
     }
     const bool failed = state.stage == project::ImportStage::Failed;
     ImGui::SameLine();
-    ImGui::PushStyleColor(ImGuiCol_Text, failed ? ERROR_COLOUR : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::PushStyleColor(ImGuiCol_Text, failed ? ui::ERROR_COLOUR : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     ImGui::TextUnformatted(shown.c_str());
     ImGui::PopStyleColor();
     if (failed) {
@@ -269,12 +271,12 @@ draw_file(const Rows& rows, size_t index) {
         flags |= ImGuiTreeNodeFlags_SpanAvailWidth;
     }
     const bool selected = !edited && rows.view.selected == asset.path;
-    begin_tree_row(selected);
+    ui::begin_tree_row(selected);
     ImGui::PushStyleColor(ImGuiCol_Text, file_colour(asset.kind));
     // manual: data, the project's files
     ImGui::TreeNodeEx(name.c_str(), flags, "%s %s", icon::of(asset.kind), edited ? "" : name.c_str());
     ImGui::PopStyleColor();
-    end_tree_row(selected);
+    ui::end_tree_row(selected);
     if (edited) {
         ImGui::SameLine(0.0F, 0.0F);
         draw_file_name(rows.view.menu, rows.open);
@@ -297,31 +299,31 @@ reveals(const ProjectView& view, const fs::path& path) {
 }
 
 // The wait for a drop's copy into the row of `folder`, once that lasts; no words for none.
-WaitNotice
+ui::WaitNotice
 copy_notice(const Imports& imports, const fs::path& folder) {
     if (!imports.taking.running() || imports.taking_into != folder) {
         return {};
     }
     const bool cancelled = imports.taking.cancelled();
-    return wait_notice(cancelled ? "Cancelling" : "Copying", imports.taking.elapsed_s(),
-                       cancelled ? std::nullopt : imports.copied.fraction());
+    return ui::wait_notice(cancelled ? "Cancelling" : "Copying", imports.taking.elapsed_s(),
+                           cancelled ? std::nullopt : imports.copied.fraction());
 }
 
 // A folder's row as folder_node() draws it, all of the panel's width, but for a copy's bar and Cancel at its end.
 bool
 folder_row(const Folder& folder, std::set<std::string>& turned, ImGuiTreeNodeFlags flags, bool force_open,
-           const WaitNotice& copy) {
+           const ui::WaitNotice& copy) {
     const bool copies = !copy.text.empty();
     return folder_node(folder, turned,
                        flags | ImGuiTreeNodeFlags_SpanAvailWidth
                            | (copies ? ImGuiTreeNodeFlags_AllowOverlap : ImGuiTreeNodeFlags_None),
-                       force_open, false, copies ? row_wait_least(true) : 0);
+                       force_open, false, copies ? ui::row_wait_least(true) : 0);
 }
 
 // `copy`'s bar and Cancel at the end of its folder's row.
 void
-draw_copy_state(Imports& imports, const WaitNotice& copy) {
-    if (draw_row_wait(copy, !imports.taking.cancelled())) {
+draw_copy_state(Imports& imports, const ui::WaitNotice& copy) {
+    if (ui::draw_row_wait(copy, !imports.taking.cancelled())) {
         imports.taking.cancel();
     }
 }
@@ -333,13 +335,13 @@ draw_copy_end(CopyEnd& end, bool selected) {
         end = {};
     }
     if (!end.failed.empty()) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ERROR_COLOUR);
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::ERROR_COLOUR);
         ImGui::TextWrapped("%s", end.failed.c_str());
         ImGui::PopStyleColor();
         ImGui::SetItemTooltip("%s", end.paths.c_str());
     }
     if (!end.note.empty()) {
-        hint(end.note.c_str());
+        ui::hint(end.note.c_str());
     }
     end.told = true;
 }
@@ -354,7 +356,7 @@ draw_folder(const Rows& rows, const Folder& folder) {
         }
         const bool edited = menu.renaming == sub.path;
         const bool shown = rows.view.filter.IsActive() || reveals(rows.view, sub.path);
-        const WaitNotice copy = copy_notice(rows.view.imports, sub.path);
+        const ui::WaitNotice copy = copy_notice(rows.view.imports, sub.path);
         const bool open = edited ? folder_node(sub, rows.turned, ImGuiTreeNodeFlags_OpenOnArrow, shown, true, 0)
                                  : folder_row(sub, rows.turned, ImGuiTreeNodeFlags_OpenOnArrow, shown, copy);
         if (edited) {
@@ -452,7 +454,7 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
     if (!view.work.docs.project.file.empty()) {
         ImGui::SetItemTooltip("%s", utf8(view.work.docs.project.file).c_str());
     }
-    filter_box(view.filter);
+    ui::filter_box(view.filter);
     apply_filter(view);
     ProjectMenu& menu = view.menu;
     ProjectAsk ask;
@@ -465,7 +467,7 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
         const Folder& root = view.roots[i];
         // Two roots may share a folder name: each keeps its own IDs and open state.
         ImGui::PushID(static_cast<int>(i));
-        const WaitNotice copy = copy_notice(view.imports, root.path);
+        const ui::WaitNotice copy = copy_notice(view.imports, root.path);
         const bool open = folder_row(root, rows.turned, ImGuiTreeNodeFlags_DefaultOpen,
                                      view.filter.IsActive() || reveals(view, root.path), copy);
         drop_row(view, root.path);
@@ -480,7 +482,7 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
     view.reveal.clear(); // gone from sight when the filter leaves it out
     background_menu(menu, view.roots.front().path, view.assets, open_scene);
     drop_below(view);
-    if (!view.selected.empty() && rename_key()) {
+    if (!view.selected.empty() && ui::rename_key()) {
         rename_file(menu, view.selected, view.assets, open_scene);
     } else if (editing && !menu.drawn) { // its row went: filtered out, folded away or deleted
         menu.renaming.clear();
@@ -492,7 +494,7 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
     // Under the rows: above them it would move them between a double-click's two.
     menu.told = menu.renaming.empty() && !menu.why.empty();
     if (menu.told) {
-        hint(menu.why.c_str());
+        ui::hint(menu.why.c_str());
     }
     draw_copy_end(view.imports.copy_end, ask.selected);
     draw_delete_dialog(menu, open_scene);

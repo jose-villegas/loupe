@@ -4,10 +4,11 @@
 
 #include "imgui.h"
 #include "paths.hpp"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
 #include "window/panels.hpp"
-#include "window/theme.hpp"
+#include "window/visuals.hpp"
 
 namespace loupe::window {
 
@@ -51,26 +52,26 @@ draw_question(const AutanaQuestion& question, bool* drop_line) {
     AutanaAnswer answer = AutanaAnswer::None;
     ImGui::TextWrapped("%s", question_text(question).c_str());
     if (question.named) {
-        checkbox("Also remove this line from loupe.project.toml", drop_line);
+        ui::checkbox("Also remove this line from loupe.project.toml", drop_line);
     }
     if (!question.address.empty()) {
         if (question.unfit.empty()) {
             if (ImGui::Button("Fetch...")) {
                 answer = AutanaAnswer::Fetch;
             }
-            flow(button_width("Use bundled"));
+            ui::flow(ui::button_width("Use bundled"));
         }
     } else if (question.unfit.empty()) {
         if (question.trusted ? ImGui::Button("Use it") : ImGui::Button("Trust and use it")) {
             answer = AutanaAnswer::Use;
         }
-        flow(button_width("Use bundled"));
+        ui::flow(ui::button_width("Use bundled"));
     }
     if (ImGui::Button("Use bundled")) {
         answer = AutanaAnswer::Bundled;
     }
-    flow(button_width(titled(PACKAGES.icon, "Open Packages").data()));
-    if (ImGui::Button(titled(PACKAGES.icon, "Open Packages").data())) {
+    ui::flow(ui::button_width(ui::titled(PACKAGES.icon, "Open Packages").data()));
+    if (ImGui::Button(ui::titled(PACKAGES.icon, "Open Packages").data())) {
         answer = AutanaAnswer::Packages;
     }
     return answer;

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "engine/frames.hpp"
+#include "ui/list.hpp"
 #include "window/editor.hpp"
 #include "window/project_panel.hpp"
 
@@ -18,7 +19,7 @@ struct InspectorScene {
     const Frames* frames;
     std::span<const DebugView> views;
     std::optional<int>& pick;
-    FoldedLists& folded;
+    ui::FoldedLists& folded;
 };
 
 // Reads settings off the window's thread, with logs and JSON in `folder`.

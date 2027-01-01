@@ -1,4 +1,4 @@
-# Fails when any file under src/ or tests/ but src/engine/autana.hpp includes a
+# Fails when any file under src/, packages/ or tests/ but src/engine/autana.hpp includes a
 # header of autana's engine. autana's packages (launcher/packages) sit below
 # the engine and depend on nothing above them, so any file may include those. Each include resolves as the compiler finds it:
 # a quoted one beside its file first, then along INCLUDE_DIRS in order.
@@ -6,7 +6,7 @@ file(STRINGS "${INCLUDE_DIRS}" include_dirs)
 file(REAL_PATH "${AUTANA_DIR}" autana)
 file(REAL_PATH "${SOURCE_DIR}/src/engine/autana.hpp" seam)
 file(REAL_PATH "${AUTANA_DIR}/launcher/packages" packages)
-file(GLOB_RECURSE sources "${SOURCE_DIR}/src/*" "${SOURCE_DIR}/tests/*")
+file(GLOB_RECURSE sources "${SOURCE_DIR}/src/*" "${SOURCE_DIR}/packages/*" "${SOURCE_DIR}/tests/*")
 
 set(reaches "")
 foreach(source IN LISTS sources)

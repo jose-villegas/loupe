@@ -35,7 +35,7 @@ rename_object(OutlinerMenu& menu, const std::string& object) {
     menu.renaming = object;
     menu.drawn = true; // its row is, from the next tick
     menu.why.clear();
-    edit_name(menu.field, object);
+    ui::edit_name(menu.field, object);
 }
 
 // The mesh dropped on the panel this tick, if any.
@@ -86,16 +86,16 @@ object_menu(OutlinerMenu& menu, const std::string& object) {
 void
 draw_object_name(OutlinerMenu& menu) {
     menu.drawn = true;
-    const NameDone done = draw_name_field(menu.field, menu.renaming, "");
-    if (done == NameDone::Entered || done == NameDone::Left) {
+    const ui::NameDone done = ui::draw_name_field(menu.field, menu.renaming, "");
+    if (done == ui::NameDone::Entered || done == ui::NameDone::Left) {
         menu.asked =
             ObjectAsk{.task = ObjectTask::Rename, .object = menu.renaming, .name = menu.field.text.data(), .mesh = {}};
     }
-    if (done == NameDone::Dropped) {
+    if (done == ui::NameDone::Dropped) {
         menu.why.clear();
     }
     // One entered stays in its field until the window has taken it: a name refused is edited again.
-    if (done == NameDone::Dropped || done == NameDone::Left) {
+    if (done == ui::NameDone::Dropped || done == ui::NameDone::Left) {
         menu.renaming.clear();
     }
 }
@@ -106,7 +106,7 @@ outliner_background(OutlinerMenu& menu, const std::string& selected, bool lit) {
     if (!std::exchange(menu.drawn, false)) { // its row went: folded away, or its object gone
         menu.renaming.clear();
     }
-    if (!selected.empty() && rename_key()) {
+    if (!selected.empty() && ui::rename_key()) {
         rename_object(menu, selected);
     }
     if (!ImGui::BeginPopupContextWindow("objects",

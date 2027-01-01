@@ -15,12 +15,12 @@
 #include "imgui.h"
 #include "nlohmann/json.hpp"
 #include "packages/packages.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
 #include "update/sha256.hpp"
 #include "version.hpp"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
 #include "window/mesh_view.hpp"
-#include "window/theme.hpp"
 
 namespace loupe::window {
 namespace {
@@ -230,18 +230,19 @@ shot_versions(const Frames::BuiltPack& pack, bool built, const std::filesystem::
 
 void
 draw_shot(Shot& last, const Frames& frames, const ScenePicture* scene) {
-    if (tool_button("Copy Shot", icon::SHOT, false, "Copy Shot: copy the rendered PNG with its camera pose")) {
+    if (ui::tool_button("Copy Shot", ui::icon::SHOT, false, "Copy Shot: copy the rendered PNG with its camera pose")) {
         last.status = copy_shot(last, frames, scene);
     }
-    flow(ImGui::GetFrameHeight());
+    ui::flow(ImGui::GetFrameHeight());
     ImGui::BeginDisabled(last.pose.empty());
-    if (tool_button("Copy Pose", icon::POSE, false, "Copy Pose: replace the clipboard with the last shot's pose")) {
+    if (ui::tool_button("Copy Pose", ui::icon::POSE, false,
+                        "Copy Pose: replace the clipboard with the last shot's pose")) {
         last.status = SDL_SetClipboardText(last.pose.c_str()) ? "Pose copied" : SDL_GetError();
     }
     ImGui::EndDisabled();
     if (!last.status.empty()) {
-        flow(text_width(last.status.c_str()));
-        hint(last.status.c_str());
+        ui::flow(ui::text_width(last.status.c_str()));
+        ui::hint(last.status.c_str());
     }
 }
 

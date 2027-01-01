@@ -7,13 +7,13 @@
 
 #include "checks.hpp"
 #include "imgui.h"
-#include "window/name_field.hpp"
+#include "ui/name_field.hpp"
 #include "window/outliner_menu.hpp"
 
 namespace {
 
-using loupe::window::NameDone;
-using loupe::window::NameField;
+using loupe::ui::NameDone;
+using loupe::ui::NameField;
 
 constexpr const char TEST[] = "name_field_test";
 constexpr loupe::test::Checks check{TEST};
@@ -47,14 +47,14 @@ rest() {
 
 // One tick of a panel with `field` in it, and under it its right-click menu, and of
 // the panel beside it when `other`.
-NameDone
-tick(NameField& field, bool other) {
+loupe::ui::NameDone
+tick(loupe::ui::NameField& field, bool other) {
     ImGui::NewFrame();
     ImGui::SetNextWindowPos(ImVec2(0.0F, 0.0F));
     ImGui::SetNextWindowSize(ROWS);
     ImGui::Begin("Rows");
     filter_box();
-    const NameDone done = loupe::window::draw_name_field(field, "was", "");
+    const loupe::ui::NameDone done = loupe::ui::draw_name_field(field, "was", "");
     if (ImGui::BeginPopupContextWindow()) {
         ImGui::MenuItem("New Folder");
         ImGui::EndPopup();
@@ -71,29 +71,29 @@ tick(NameField& field, bool other) {
 }
 
 // How the field is left within SETTLES ticks; No when it is not.
-NameDone
-settle(NameField& field, bool other) {
+loupe::ui::NameDone
+settle(loupe::ui::NameField& field, bool other) {
     for (int i = 0; i < SETTLES; i++) {
-        if (const NameDone done = tick(field, other); done != NameDone::No) {
+        if (const loupe::ui::NameDone done = tick(field, other); done != loupe::ui::NameDone::No) {
             return done;
         }
     }
-    return NameDone::No;
+    return loupe::ui::NameDone::No;
 }
 
-NameDone
-press(NameField& field, ImGuiKey key) {
+loupe::ui::NameDone
+press(loupe::ui::NameField& field, ImGuiKey key) {
     ImGui::GetIO().AddKeyEvent(key, true);
     ImGui::GetIO().AddKeyEvent(key, false);
     return settle(field, false);
 }
 
 // A field on "was" with `text` typed over it.
-NameField
+loupe::ui::NameField
 typed(const char* text) {
     rest();
-    NameField field;
-    loupe::window::edit_name(field, "was");
+    loupe::ui::NameField field;
+    loupe::ui::edit_name(field, "was");
     (void)settle(field, false);
     ImGui::GetIO().AddInputCharactersUTF8(text);
     (void)settle(field, false);
@@ -102,34 +102,34 @@ typed(const char* text) {
 
 bool
 only_a_person_ends_it() {
-    NameField field = typed("lev");
+    loupe::ui::NameField field = typed("lev");
     bool ok = check(std::string(field.text.data()) == "lev", "what is typed replaces the name");
-    ok &= check(settle(field, true) == NameDone::No && std::string(field.text.data()) == "lev",
+    ok &= check(settle(field, true) == loupe::ui::NameDone::No && std::string(field.text.data()) == "lev",
                 "a panel that opens gives no name");
     ok &= check(ImGui::GetIO().WantTextInput, "and the field has the keyboard again");
     ImGui::GetIO().AddMousePosEvent(ON_OTHER.x, ON_OTHER.y);
     ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, true);
     ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, false);
-    ok &= check(settle(field, true) == NameDone::Left, "a click elsewhere gives it");
+    ok &= check(settle(field, true) == loupe::ui::NameDone::Left, "a click elsewhere gives it");
     field = typed("lev");
-    ok &= check(press(field, ImGuiKey_Enter) == NameDone::Entered, "as does Enter");
+    ok &= check(press(field, ImGuiKey_Enter) == loupe::ui::NameDone::Entered, "as does Enter");
     field = typed("lev");
-    ok &= check(press(field, ImGuiKey_Tab) == NameDone::Entered, "and Tab");
+    ok &= check(press(field, ImGuiKey_Tab) == loupe::ui::NameDone::Entered, "and Tab");
     rest();
     ok &= check(!ImGui::GetIO().WantTextInput, "which goes to no other field");
     field = typed("lev");
     ImGui::GetIO().AddMousePosEvent(UNDER_IT.x, UNDER_IT.y);
     ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Right, true);
     ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Right, false);
-    const NameDone clicked = settle(field, false);
-    ok &= check(clicked == NameDone::Left, std::format("a right-click under it gives {} too, ended {}",
-                                                       field.text.data(), static_cast<int>(clicked)));
+    const loupe::ui::NameDone clicked = settle(field, false);
+    ok &= check(clicked == loupe::ui::NameDone::Left, std::format("a right-click under it gives {} too, ended {}",
+                                                                  field.text.data(), static_cast<int>(clicked)));
     ok &= check(ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup), "and its menu stays open");
     (void)press(field, ImGuiKey_Escape);
     field = typed("lev");
-    ok &= check(press(field, ImGuiKey_Escape) == NameDone::Dropped, "Escape drops it");
+    ok &= check(press(field, ImGuiKey_Escape) == loupe::ui::NameDone::Dropped, "Escape drops it");
     field = typed("was");
-    ok &= check(press(field, ImGuiKey_Enter) == NameDone::Dropped, "as does the name it had");
+    ok &= check(press(field, ImGuiKey_Enter) == loupe::ui::NameDone::Dropped, "as does the name it had");
     return ok;
 }
 
@@ -138,7 +138,7 @@ std::string
 outlined(bool row) {
     loupe::window::OutlinerMenu menu;
     menu.renaming = "lamp";
-    loupe::window::edit_name(menu.field, "lamp");
+    loupe::ui::edit_name(menu.field, "lamp");
     for (int i = 0; i < SETTLES; i++) {
         ImGui::NewFrame();
         ImGui::Begin("Outliner");

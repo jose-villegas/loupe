@@ -9,10 +9,11 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
 #include "window/path_editor.hpp"
-#include "window/theme.hpp"
+#include "window/visuals.hpp"
 
 namespace loupe::window {
 
@@ -189,12 +190,12 @@ draw_rays(const MarkCanvas& canvas, const mat4f_t& world, float reach) {
     const vec3f_t stands = mat4f_apply(&world, {});
     const vec3f_t tip = along(stands, rays, -canvas.length_of(icon_size(true) * DISC, stands));
     const vec3f_t across = vec3f_cross(rays, vec3f_sub(canvas.view.camera.eye, tip));
-    canvas.line(along(tip, rays, -reach), tip, SELECTED_MARK, LINE_PX);
+    canvas.line(along(tip, rays, -reach), tip, ui::SELECTED_MARK, LINE_PX);
     if (vec3f_length(across) > 0) {
         constexpr float HEAD = 0.16F, HALF_WIDTH = 0.08F;
         const vec3f_t back = along(tip, rays, -reach * HEAD), side = vec3f_normalize(across);
-        canvas.line(tip, along(back, side, reach * HALF_WIDTH), SELECTED_MARK, LINE_PX);
-        canvas.line(tip, along(back, side, -reach * HALF_WIDTH), SELECTED_MARK, LINE_PX);
+        canvas.line(tip, along(back, side, reach * HALF_WIDTH), ui::SELECTED_MARK, LINE_PX);
+        canvas.line(tip, along(back, side, -reach * HALF_WIDTH), ui::SELECTED_MARK, LINE_PX);
     }
 }
 
@@ -234,8 +235,8 @@ void
 draw_shape(const MarkCanvas& canvas, const editor::Object& object, const mat4f_t& world,
            const std::optional<ViewCamera>& camera, float reach, bool path) {
     if (camera) {
-        const Pen quiet{.colour = ImGui::GetColorU32(SELECTED_MARK, BESIDE_PATH), .width = ORIGIN_PX};
-        draw_frustum(canvas, *camera, reach, path ? quiet : Pen{.colour = SELECTED_MARK, .width = LINE_PX});
+        const Pen quiet{.colour = ImGui::GetColorU32(ui::SELECTED_MARK, BESIDE_PATH), .width = ORIGIN_PX};
+        draw_frustum(canvas, *camera, reach, path ? quiet : Pen{.colour = ui::SELECTED_MARK, .width = LINE_PX});
     } else if (object.sun) {
         draw_rays(canvas, world, reach);
     } else if (!icon::primary(object.components).primary) {
@@ -260,8 +261,8 @@ draw_icon(const MarkCanvas& canvas, const Icon& icon, bool selected) {
     const ImFontGlyph& glyph = *ImGui::GetFont()->GetFontBaked(size)->FindGlyph(static_cast<ImWchar>(code));
     // Lucide's drawing fills its em square, which stands on the glyph box's lower left.
     const float half = glyph.AdvanceX / 2;
-    const ImU32 ink = toned(selected ? SELECTED_MARK : MARK, icon.behind);
-    canvas.draw.AddCircleFilled(icon.at, size * DISC, MARK_DISC);
+    const ImU32 ink = toned(selected ? ui::SELECTED_MARK : ui::MARK, icon.behind);
+    canvas.draw.AddCircleFilled(icon.at, size * DISC, ui::MARK_DISC);
     if (selected) {
         canvas.draw.AddCircle(icon.at, size * DISC, ink, 0, LINE_PX * canvas.dpi);
     }
@@ -349,13 +350,15 @@ draw_marks(Editor& editor, const Frames& frames, const MarkedView& view) {
 
 void
 draw_marks_buttons(SceneMarks& marks) {
-    flow(ImGui::GetFrameHeight());
-    if (tool_button("Marks", icon::MARKS, marks.shown, "Marks: show cameras, lights and groups over the picture")) {
+    ui::flow(ImGui::GetFrameHeight());
+    if (ui::tool_button("Marks", ui::icon::MARKS, marks.shown,
+                        "Marks: show cameras, lights and groups over the picture")) {
         marks.shown = !marks.shown;
     }
-    flow(ImGui::GetFrameHeight());
+    ui::flow(ImGui::GetFrameHeight());
     ImGui::BeginDisabled(!marks.shown);
-    if (tool_button("Show origin", icon::ORIGIN, marks.origin, "Show origin: draw the world's X, Y and Z axes")) {
+    if (ui::tool_button("Show origin", ui::icon::ORIGIN, marks.origin,
+                        "Show origin: draw the world's X, Y and Z axes")) {
         marks.origin = !marks.origin;
     }
     ImGui::EndDisabled();

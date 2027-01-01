@@ -12,9 +12,9 @@
 #include "engine/engine_frame.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
-#include "window/flow.hpp"
+#include "ui/flow.hpp"
+#include "ui/theme.hpp"
 #include "window/outliner.hpp"
-#include "window/theme.hpp"
 
 namespace loupe::window {
 
@@ -160,13 +160,13 @@ draw_bar(const SourceView& shown) {
         ImGui::EndCombo();
     }
     if (shown.mesh().images_missing > 0) {
-        flow(button_width(LOCATE));
+        ui::flow(ui::button_width(LOCATE));
         ask.locate = ImGui::Button(LOCATE);
         ImGui::SetItemTooltip("%d of its %zu images are not where the file says; pick the folder they are in",
                               shown.mesh().images_missing, shown.mesh().images.size());
     }
     const char* const note = "The source, under Loupe's own light: not what the board draws";
-    flow(text_width(note));
+    ui::flow(ui::text_width(note));
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("%s", note);
     return ask;
@@ -250,7 +250,7 @@ draw_flight(ViewFlight& shown, MeshView& view) {
     }
     const ImTextureRef picture = view.picture();
     if (!view.samples() && picture.GetTexID() == ImTextureID_Invalid) {
-        hint("The graphics card has no room for the picture");
+        ui::hint("The graphics card has no room for the picture");
         return std::nullopt;
     }
     ImGui::Image(picture, {static_cast<float>(width) / pixels.x, static_cast<float>(height) / pixels.y});
@@ -281,7 +281,7 @@ draw_source(SourceView& shown) {
         const std::optional<uint32_t> row = shown.view->drawing().row_at(click->x, click->y);
         select(shown, row ? object_of(shown.mesh(), *row) : std::nullopt);
     }
-    if (shown.selected && clear_selection_key()) {
+    if (shown.selected && ui::clear_selection_key()) {
         select(shown, std::nullopt);
     }
     return ask;
@@ -329,7 +329,7 @@ draw_source_inspector(const SourceView& shown) {
         ImGui::Text("%zu objects", mesh.objects.size());
         ImGui::Text("%zu triangles", mesh.row_of.size());
         ImGui::Text("%zu materials, %zu images", mesh.materials.size(), mesh.images.size());
-        hint("Click an object in the Viewport or the Outliner");
+        ui::hint("Click an object in the Viewport or the Outliner");
         return;
     }
     const size_t index = *shown.selected;

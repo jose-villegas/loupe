@@ -4,22 +4,16 @@
 // codepoint or a Lucide name.
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
 
 #include "IconsLucide.h"
-#include "project/project.hpp"
 
-namespace loupe::window {
+namespace loupe::ui {
 
 namespace icon {
 
-// The Project panel's folders, closed and open.
+// Folders, closed and open.
 constexpr const char FOLDER[] = ICON_LC_FOLDER;
 constexpr const char FOLDER_OPEN[] = ICON_LC_FOLDER_OPEN;
 // The actions'.
@@ -36,7 +30,7 @@ constexpr const char STEP_FORWARD[] = ICON_LC_STEP_FORWARD;
 constexpr const char ADD[] = ICON_LC_PLUS;
 constexpr const char REMOVE[] = ICON_LC_MINUS;
 constexpr const char CLOSE[] = ICON_LC_X;
-// A list in the Inspector, open and folded.
+// An open and a folded row.
 constexpr const char UNFOLDED[] = ICON_LC_CHEVRON_DOWN;
 constexpr const char FOLDED[] = ICON_LC_CHEVRON_RIGHT;
 // A board's: listed, viewed live, recorded, frozen and stepped.
@@ -72,70 +66,37 @@ constexpr const char KEY_VIEW[] = ICON_LC_DIAMOND_PLUS;
 constexpr const char SHOT[] = ICON_LC_CAMERA;
 constexpr const char POSE[] = ICON_LC_CLIPBOARD_COPY;
 
-struct Component {
-    std::string_view key;
-    const char* glyph;
-    const char* name;
-    bool primary = false;
-};
-
-// The first primary component in this order goes before the object's name.
-constexpr std::array COMPONENTS = {
-    Component{.key = "camera", .glyph = ICON_LC_VIDEO, .name = "Camera", .primary = true},
-    Component{.key = "light", .glyph = ICON_LC_SUN, .name = "Light", .primary = true},
-    Component{.key = "mesh_renderer", .glyph = ICON_LC_BOX, .name = "Mesh", .primary = true},
-    Component{.key = "skinned_renderer", .glyph = ICON_LC_PAW_PRINT, .name = "Animated model", .primary = true},
-    Component{.key = "director", .glyph = ICON_LC_CLAPPERBOARD, .name = "Timeline or camera path"},
-    Component{.key = "animator", .glyph = ICON_LC_ACTIVITY, .name = "Animation"},
-    Component{.key = "position_constraint", .glyph = ICON_LC_LINK, .name = "Follows another object"},
-    Component{.key = "aim_constraint", .glyph = ICON_LC_TARGET, .name = "Turns towards another object"},
-    Component{.key = "hinge", .glyph = ICON_LC_ROTATE_CW, .name = "Hinge"},
-};
-constexpr Component GROUP{.key = "", .glyph = FOLDER, .name = "Group"};
-constexpr Component BAKED{.key = "", .glyph = ICON_LC_STAMP, .name = "Baked lighting: locked"};
+// Files, components and window titles.
+constexpr const char SUN[] = ICON_LC_SUN;
+constexpr const char BOX[] = ICON_LC_BOX;
+constexpr const char PAW_PRINT[] = ICON_LC_PAW_PRINT;
+constexpr const char ACTIVITY[] = ICON_LC_ACTIVITY;
+constexpr const char LINK[] = ICON_LC_LINK;
+constexpr const char TARGET[] = ICON_LC_TARGET;
+constexpr const char ROTATE_CW[] = ICON_LC_ROTATE_CW;
+constexpr const char STAMP[] = ICON_LC_STAMP;
+constexpr const char COMPONENT[] = ICON_LC_COMPONENT;
+constexpr const char FILE_INPUT[] = ICON_LC_FILE_INPUT;
+constexpr const char SPLINE[] = ICON_LC_SPLINE;
+constexpr const char LIGHTBULB[] = ICON_LC_LIGHTBULB;
+constexpr const char PACKAGE[] = ICON_LC_PACKAGE;
+constexpr const char FILE[] = ICON_LC_FILE;
+constexpr const char VIEW[] = ICON_LC_VIEW;
+constexpr const char LIST_TREE[] = ICON_LC_LIST_TREE;
+constexpr const char SLIDERS_HORIZONTAL[] = ICON_LC_SLIDERS_HORIZONTAL;
+constexpr const char BUG[] = ICON_LC_BUG;
+constexpr const char CHART_GANTT[] = ICON_LC_CHART_GANTT;
+constexpr const char CHART_SPLINE[] = ICON_LC_CHART_SPLINE;
+constexpr const char SQUARE_TERMINAL[] = ICON_LC_SQUARE_TERMINAL;
+constexpr const char FOLDER_TREE[] = ICON_LC_FOLDER_TREE;
+constexpr const char TRASH_2[] = ICON_LC_TRASH_2;
 constexpr char SEARCH[] = ICON_LC_SEARCH " Search";
 
-// An unknown component borrows its name from the scene.
-inline Component
-component(const std::string& key) {
-    const auto found = std::ranges::find(COMPONENTS, key, &Component::key);
-    return found == COMPONENTS.end() ? Component{.key = key, .glyph = ICON_LC_COMPONENT, .name = key.c_str()} : *found;
-}
-
-// The icon an object with `components` goes by; a group's when none is primary.
-inline Component
-primary(std::span<const std::string> components) {
-    for (const Component& part : COMPONENTS) {
-        if (part.primary && std::ranges::find(components, part.key) != components.end()) {
-            return part;
-        }
-    }
-    return GROUP;
-}
-
-// The Project panel's icon for a file of `kind`.
-constexpr const char*
-of(project::AssetKind kind) {
-    switch (kind) {
-        case project::AssetKind::Scene: return ICON_LC_CLAPPERBOARD;
-        case project::AssetKind::Import: return ICON_LC_FILE_INPUT;
-        case project::AssetKind::Source: return ICON_LC_BOX;
-        case project::AssetKind::Texture: return ICON_LC_IMAGE;
-        case project::AssetKind::Animation:
-        case project::AssetKind::Keys: return ICON_LC_SPLINE;
-        case project::AssetKind::Probes: return ICON_LC_LIGHTBULB;
-        case project::AssetKind::Pack: return ICON_LC_PACKAGE;
-        case project::AssetKind::Recording: return ICON_LC_CIRCLE_DOT;
-        case project::AssetKind::Other: return ICON_LC_FILE;
-    }
-    return ICON_LC_FILE;
-}
+// Dialog status marks.
+constexpr const char DIALOG_ERROR[] = ICON_LC_CIRCLE_X;
+constexpr const char DIALOG_WARNING[] = ICON_LC_TRIANGLE_ALERT;
 
 } // namespace icon
-
-// The panel the window shows without a project: no dock window, so no title,
-// but the ID its buttons and lists sit under.
-constexpr const char START_PANEL[] = "Start panel";
 
 // The strings `parts`, one after another, as one string.
 template <size_t... N>
@@ -168,33 +129,4 @@ titled(const char (&icon)[I], const char (&name)[N]) {
     return joined(icon, " ", name, "###", name);
 }
 
-// A window: its icon, its name, which is its ID, and its title, built from both.
-template <size_t I, size_t N> struct WindowId {
-    const char (&icon)[I];
-    const char (&name)[N];
-    decltype(titled(std::declval<const char (&)[I]>(), std::declval<const char (&)[N]>())) title;
-};
-
-template <size_t I, size_t N>
-consteval WindowId<I, N>
-window_id(const char (&icon)[I], const char (&name)[N]) {
-    return {icon, name, titled(icon, name)};
-}
-
-constexpr auto VIEWPORT = window_id(ICON_LC_VIEW, "Viewport");
-constexpr auto SCENE = window_id(ICON_LC_BOX, "Scene");
-constexpr auto OUTLINER = window_id(ICON_LC_LIST_TREE, "Outliner");
-constexpr auto INSPECTOR = window_id(ICON_LC_SLIDERS_HORIZONTAL, "Inspector");
-constexpr auto DEBUGGER = window_id(ICON_LC_BUG, "Frame debugger");
-constexpr auto TIMELINE = window_id(ICON_LC_CHART_GANTT, "Timeline");
-constexpr auto CURVES = window_id(ICON_LC_CHART_SPLINE, "Curves");
-constexpr auto CONSOLE = window_id(ICON_LC_SQUARE_TERMINAL, "Console");
-constexpr auto PACKAGES = window_id(ICON_LC_PACKAGE, "Packages");
-constexpr auto PROJECT = window_id(ICON_LC_FOLDER_TREE, "Project");
-constexpr auto ABOUT = window_id(ICON_LC_INFO, "About");
-constexpr auto DEMO_PROJECT = window_id(ICON_LC_CLAPPERBOARD, "Demo project");
-constexpr auto NEW_PROJECT = window_id(ICON_LC_FOLDER_PLUS, "New project");
-constexpr auto DELETE_FILE = window_id(ICON_LC_TRASH_2, "Delete file");
-constexpr auto SAVING = window_id(ICON_LC_SAVE, "Saving");
-
-} // namespace loupe::window
+} // namespace loupe::ui

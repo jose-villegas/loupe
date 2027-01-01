@@ -17,7 +17,7 @@
 #include "editor/camera_path.hpp"
 #include "editor/doc.hpp"
 #include "engine/frames.hpp"
-#include "window/list.hpp"
+#include "ui/list.hpp"
 #include "window/panels.hpp"
 
 namespace loupe::window {
@@ -133,6 +133,6 @@ PathHandles draw_path(Editor& editor, const Frames& frames, const MarkCanvas& ca
 constexpr std::array<const char*, 3> KEY_FIELD_LABELS = {"t (s)", "eye", "look_at"};
 // The selected camera's path as a list of its keys, each open one's time and
 // points under it as field rows; a .glb path says it is read-only.
-void draw_path_rows(Editor& editor, FoldedLists& folded);
+void draw_path_rows(Editor& editor, ui::FoldedLists& folded);
 
 } // namespace loupe::window

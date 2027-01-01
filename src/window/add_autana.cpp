@@ -4,14 +4,16 @@
 #include <format>
 #include <utility>
 
+#include "failure.hpp"
 #include "imgui.h"
 #include "paths.hpp"
 #include "scratch.hpp"
+#include "ui/draw_failure.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/fetched_row.hpp"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
 #include "window/panels.hpp"
-#include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
 
@@ -193,15 +195,15 @@ AddAutana::step(const packages::Fetched& store, const packages::RendererTrust& t
 
 void
 AddAutana::draw_field() {
-    ImGui::SetNextItemWidth(-text_width(FIELD) - ImGui::GetStyle().ItemInnerSpacing.x);
+    ImGui::SetNextItemWidth(-ui::text_width(FIELD) - ImGui::GetStyle().ItemInnerSpacing.x);
     const bool entered =
         ImGui::InputTextWithHint(FIELD, HINT, text_.data(), text_.size(), ImGuiInputTextFlags_EnterReturnsTrue);
-    browse_ = ImGui::Button(titled(icon::OPEN, "Browse...").data());
-    flow(button_width("Add"));
+    browse_ = ImGui::Button(ui::titled(ui::icon::OPEN, "Browse...").data());
+    ui::flow(ui::button_width("Add"));
     ImGui::BeginDisabled(stage_ == Stage::Looking);
     pressed_ |= (ImGui::Button("Add") || entered) && stage_ == Stage::Field;
     ImGui::EndDisabled();
-    flow(button_width("Cancel"));
+    ui::flow(ui::button_width("Cancel"));
     if (ImGui::Button("Cancel")) {
         look_.stop();
         stage_ = Stage::Closed;
@@ -214,7 +216,7 @@ void
 AddAutana::draw_picking() {
     constexpr const char LABEL[] = "Branch or tag";
     ImGui::TextWrapped("%s", shown(std::string_view(address_.url)).c_str());
-    ImGui::SetNextItemWidth(-text_width(LABEL) - ImGui::GetStyle().ItemInnerSpacing.x);
+    ImGui::SetNextItemWidth(-ui::text_width(LABEL) - ImGui::GetStyle().ItemInnerSpacing.x);
     if (ImGui::BeginCombo(LABEL, ref_label(listing_.refs[listing_.chosen]).c_str())) {
         ImGuiListClipper rows; // a repository can have thousands
         rows.Begin(static_cast<int>(listing_.refs.size()));
@@ -223,7 +225,7 @@ AddAutana::draw_picking() {
                 const auto i = static_cast<size_t>(row);
                 ImGui::PushID(row);
                 // manual: data, the repository's own branches and tags
-                if (ImGui::Selectable(label_of(ref_label(listing_.refs[i])).c_str(), i == listing_.chosen)) {
+                if (ImGui::Selectable(ui::label_of(ref_label(listing_.refs[i])).c_str(), i == listing_.chosen)) {
                     listing_.chosen = i;
                 }
                 ImGui::PopID();
@@ -232,11 +234,11 @@ AddAutana::draw_picking() {
         ImGui::EndCombo();
     }
     pressed_ |= ImGui::Button("Fetch");
-    flow(button_width("Cancel"));
+    ui::flow(ui::button_width("Cancel"));
     if (ImGui::Button("Cancel")) {
         back({});
     }
-    hint("Fetching brings its files alone. Nothing of it runs until you trust it.");
+    ui::hint("Fetching brings its files alone. Nothing of it runs until you trust it.");
 }
 
 void
@@ -244,12 +246,12 @@ AddAutana::draw_asking() {
     const std::string host = shown(std::string_view(host_of(address_)));
     const bool cancelled = ask_.cancelled();
     const auto notice =
-        wait_notice(cancelled ? "Cancelling" : "Asking " + (host.empty() ? "Git" : host), ask_.elapsed_s());
-    if (draw_wait_notice(notice, !cancelled)) {
+        ui::wait_notice(cancelled ? "Cancelling" : "Asking " + (host.empty() ? "Git" : host), ask_.elapsed_s());
+    if (ui::draw_wait_notice(notice, !cancelled)) {
         ask_.cancel();
     }
     if (ask_.elapsed_s() > SIGN_IN_S && !host.empty()) {
-        hint("Git may be waiting for you to sign in, in a window of its own.");
+        ui::hint("Git may be waiting for you to sign in, in a window of its own.");
     }
 }
 
@@ -276,7 +278,7 @@ AddAutana::draw() {
         case Stage::Fetching: draw_fetching(); break;
     }
     if (!why_.empty()) {
-        draw_failure(why_);
+        ui::draw_failure(headline(why_), detail(why_));
     }
 }
 

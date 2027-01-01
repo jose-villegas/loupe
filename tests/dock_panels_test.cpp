@@ -15,10 +15,10 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "implot.h"
+#include "ui/fonts.hpp"
+#include "ui/theme.hpp"
 #include "window/dock_panels.hpp"
-#include "window/fonts.hpp"
 #include "window/panels.hpp"
-#include "window/theme.hpp"
 
 namespace {
 
@@ -61,8 +61,8 @@ struct Screen {
         io.IniFilename = nullptr;
         io.DisplaySize = SIZE;
         io.DeltaTime = 1.0F; // past a tooltip's delay
-        loupe::window::load_fonts();
-        loupe::window::apply_theme(1);
+        loupe::ui::load_fonts();
+        loupe::ui::apply_theme(1);
         if (kept) {
             panels.restore(*kept);
         }

@@ -11,9 +11,9 @@
 #include "failure.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
-#include "window/fonts.hpp"
-#include "window/panels.hpp"
-#include "window/theme.hpp"
+#include "ui/draw_failure.hpp"
+#include "ui/fonts.hpp"
+#include "ui/theme.hpp"
 
 namespace {
 
@@ -100,14 +100,15 @@ drawn() {
     io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
     io.IniFilename = nullptr;
     io.DisplaySize = ImVec2(DISPLAY, DISPLAY);
-    loupe::window::load_fonts();
+    loupe::ui::load_fonts();
     ImGui::NewFrame();
     ImGui::Begin("failure", nullptr, ImGuiWindowFlags_NoDecoration);
-    const ImU32 red = ImGui::GetColorU32(loupe::window::ERROR_COLOUR);
+    const ImU32 red = ImGui::GetColorU32(loupe::ui::ERROR_COLOUR);
     ImGui::TextUnformatted("before");
     bool ok = check(!drawn_in(red), "nothing is red yet");
     ImGui::LogToBuffer();
-    loupe::window::draw_failure("Not unpacked: the disk is full\nC:/there");
+    constexpr const char WHY[] = "Not unpacked: the disk is full\nC:/there";
+    loupe::ui::draw_failure(loupe::headline(WHY), loupe::detail(WHY));
     const std::string text = ImGui::GetCurrentContext()->LogBuffer.c_str();
     ImGui::LogFinish();
     ok &= check(drawn_in(red), "a failure is in the colour of errors");

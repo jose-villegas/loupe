@@ -9,13 +9,16 @@
 #include <system_error>
 #include <vector>
 
+#include "failure.hpp"
 #include "imgui.h"
 #include "paths.hpp"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
+#include "ui/draw_failure.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/panels.hpp"
-#include "window/theme.hpp"
-#include "window/wait_notice.hpp"
+#include "window/visuals.hpp"
 
 namespace fs = std::filesystem;
 
@@ -100,19 +103,19 @@ draw_demo_dialog(DemoProject& demos) {
         ImGui::OpenPopup(DEMO_PROJECT.title.data());
         demos.ask = false;
     }
-    const DialogType type = demos.why.empty() ? DialogType::None : DialogType::Error;
-    const Modal modal = begin_modal(DEMO_PROJECT.title.data(), type);
+    const ui::DialogType type = demos.why.empty() ? ui::DialogType::None : ui::DialogType::Error;
+    const ui::Modal modal = ui::begin_modal(DEMO_PROJECT.title.data(), type);
     const bool copying = demos.job.running() && demos.from_dialog && !demos.job.cancelled();
-    if (modal == Modal::Dismissed && copying) {
+    if (modal == ui::Modal::Dismissed && copying) {
         demos.job.cancel();
     }
-    if (modal != Modal::Open) {
+    if (modal != ui::Modal::Open) {
         return;
     }
     const float width = ImGui::GetFontSize() * DIALOG_WIDTH;
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
     if (!demos.why.empty()) {
-        draw_failure(demos.why, /*highlight=*/false);
+        ui::draw_failure(headline(demos.why), detail(demos.why), /*highlight=*/false);
         ImGui::Spacing();
     }
     ImGui::TextUnformatted("Open Sponza, Bistro and Capybara in Sponza as a project. "
@@ -122,20 +125,20 @@ draw_demo_dialog(DemoProject& demos) {
     ImGui::BeginDisabled(copying);
     ImGui::SetNextItemWidth(width - ImGui::CalcTextSize("Folder").x - ImGui::GetStyle().ItemInnerSpacing.x);
     ImGui::InputText("Folder", demos.folder.data(), demos.folder.size());
-    demos.browse = ImGui::Button(labeled(icon::OPEN, "Browse...").data());
+    demos.browse = ImGui::Button(ui::labeled(ui::icon::OPEN, "Browse...").data());
     ImGui::EndDisabled();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
     if (copying) {
-        draw_wait_notice(wait_notice("Copying the demo project", demos.job.elapsed_s()), false, width);
+        ui::draw_wait_notice(ui::wait_notice("Copying the demo project", demos.job.elapsed_s()), false, width);
     }
     ImGui::PopTextWrapPos();
     std::error_code error;
     const bool exists = fs::exists(asked_folder(demos) / project::DEMOS_FILE, error);
-    modal_actions({"Cancel", exists ? "Open" : "Copy and open"});
+    ui::modal_actions({"Cancel", exists ? "Open" : "Copy and open"});
     const bool cancelled = ImGui::Button("Cancel");
     ImGui::SameLine();
     ImGui::BeginDisabled(copying || demos.folder.front() == '\0');
-    demos.go = accent_button(exists ? "Open" : "Copy and open");
+    demos.go = ui::accent_button(exists ? "Open" : "Copy and open");
     ImGui::EndDisabled();
     if (cancelled) {
         if (copying) {
@@ -153,14 +156,15 @@ bool
 draw_demo_notice(const project::DemosOpened& opened) {
     switch (opened.refresh) {
         case project::DemoRefresh::Edited:
-            hint(std::format("This Loupe carries other demos than this copy, which was edited and so is left as it is. "
-                             "Edited:{}",
-                             named(opened.edited))
-                     .c_str());
+            ui::hint(
+                std::format("This Loupe carries other demos than this copy, which was edited and so is left as it is. "
+                            "Edited:{}",
+                            named(opened.edited))
+                    .c_str());
             break;
         case project::DemoRefresh::Failed:
-            draw_failure(opened.why);
-            hint("This Loupe carries other demos than this copy, which is left as it is.");
+            ui::draw_failure(headline(opened.why), detail(opened.why));
+            ui::hint("This Loupe carries other demos than this copy, which is left as it is.");
             break;
         case project::DemoRefresh::Current:
         case project::DemoRefresh::Refreshed: return false;
@@ -179,7 +183,7 @@ draw_demo_scenes(const fs::path& root) {
     if (ImGui::Button("Sponza")) {
         return root / "sponza" / "sponza.scene.toml";
     }
-    flow(button_width("Bistro"));
+    ui::flow(ui::button_width("Bistro"));
     if (ImGui::Button("Bistro")) {
         return root / "bistro" / "bistro.scene.toml";
     }

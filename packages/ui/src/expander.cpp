@@ -1,13 +1,14 @@
-#include "window/expander.hpp"
+// Rows and the cards they open.
+#include "ui/expander.hpp"
 
 #include <algorithm>
 
 #include "imgui.h"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
-#include "window/theme.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
 
-namespace loupe::window {
+namespace loupe::ui {
 
 void
 at_right(const std::string& text) {
@@ -60,4 +61,4 @@ draw_expander(const RowText& header, bool open, bool picked, const std::function
     return ask;
 }
 
-} // namespace loupe::window
+} // namespace loupe::ui

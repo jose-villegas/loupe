@@ -14,7 +14,7 @@
 #include "storyboard/check.hpp"
 #include "storyboard/recipe.hpp"
 #include "storyboard/served_sources.hpp"
-#include "window/flow.hpp"
+#include "ui/flow.hpp"
 #include "window/run_window.hpp"
 
 struct ImGuiTestEngine;
@@ -123,7 +123,7 @@ class Runner final : public Script {
     StepMotion motion_;
     int autana_runs_ = 0;
     ServedSources served_;
-    window::DialogType preview_type_ = window::DialogType::None;
+    ui::DialogType preview_type_ = ui::DialogType::None;
     std::string preview_text_;
     bool preview_asked_ = false;
     bool ok_ = true;

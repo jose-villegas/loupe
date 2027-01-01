@@ -22,13 +22,13 @@
 #include "engine/frames.hpp"
 #include "imgui.h"
 #include "scratch.hpp"
+#include "ui/list.hpp"
+#include "ui/wait_notice.hpp"
 #include "window/background_job.hpp"
-#include "window/list.hpp"
 #include "window/outliner.hpp"
 #include "window/panels.hpp"
 #include "window/path_editor.hpp"
 #include "window/timeline_editor.hpp"
-#include "window/wait_notice.hpp"
 // After imgui.h, whose types its header uses without including it.
 #include "ImGuizmo.h"
 
@@ -162,7 +162,7 @@ void step_save(Editor& editor);
 // Waits for every save asked for, for a close that cannot be put off.
 void finish_saves(Editor& editor);
 // The save's wait; empty for none, or a brief one.
-WaitNotice save_notice(const Editor& editor);
+ui::WaitNotice save_notice(const Editor& editor);
 
 enum class Closing : uint8_t { Wait, Save, Leave, Cancel };
 
@@ -177,8 +177,8 @@ void draw_outliner(Editor& editor, OutlinerMenu& menu);
 // The selected object's placement as numbers. An object autana's tool will not
 // place shows why and is read-only; a baked renderer shows a locked badge.
 // Below it, the last save and which bakes it re-keys.
-void draw_inspector(Editor& editor, FoldedLists& folded);
-void draw_save_status(const Editor& editor, FoldedLists& folded);
+void draw_inspector(Editor& editor, ui::FoldedLists& folded);
+void draw_save_status(const Editor& editor, ui::FoldedLists& folded);
 const char* tool_name(Handle handle);
 void draw_toolbox(Editor& editor);
 bool pick_click(const Editor& editor, const FrameRect& frame);

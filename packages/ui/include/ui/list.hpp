@@ -9,9 +9,9 @@
 #include <set>
 #include <string>
 
-#include "window/expander.hpp"
+#include "ui/expander.hpp"
 
-namespace loupe::window {
+namespace loupe::ui {
 
 // The lists folded away, by name.
 using FoldedLists = std::set<std::string>;
@@ -43,4 +43,4 @@ struct ListAsk {
 
 ListAsk draw_list(FoldedLists& folded, const List& list);
 
-} // namespace loupe::window
+} // namespace loupe::ui

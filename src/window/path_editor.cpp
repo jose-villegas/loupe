@@ -12,11 +12,11 @@
 #include "editor/doc.hpp"
 #include "editor/placement.hpp"
 #include "engine/engine_frame.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
 #include "window/editor.hpp"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
 #include "window/scene_marks.hpp"
-#include "window/theme.hpp"
 
 namespace loupe::window {
 
@@ -94,7 +94,7 @@ draw_curve(const PathView& view, const std::vector<CameraKey>& keys) {
     vec3f_t last = at(0);
     for (int i = 1; i <= CURVE_SAMPLES; i++) {
         const vec3f_t next = at(i);
-        view.canvas.line(last, next, CURVE_COLOUR, LINE_PX / view.canvas.dpi);
+        view.canvas.line(last, next, ui::CURVE_COLOUR, LINE_PX / view.canvas.dpi);
         last = next;
     }
 }
@@ -103,7 +103,7 @@ void
 draw_keys(const PathView& view, const std::vector<CameraKey>& keys, std::optional<size_t> picked) {
     const auto& canvas = view.canvas;
     for (size_t i = 0; i < keys.size(); i++) {
-        const ImU32 colour = picked == i ? PICKED_KEY_COLOUR : KEY_COLOUR;
+        const ImU32 colour = picked == i ? ui::PICKED_KEY_COLOUR : ui::KEY_COLOUR;
         const vec3f_t eye = view.world(keys[i].eye), look = view.world(keys[i].look_at);
         canvas.line(eye, look, colour, 1.0F / canvas.dpi);
         if (const auto at = canvas.project(eye)) {
@@ -189,10 +189,10 @@ key_fields(Editor& editor, size_t index, const std::vector<CameraKey>& keys) {
     KeyPoint point = editor.path.key ? editor.path.key->point : KeyPoint::Eye;
     int handle_on = picked ? static_cast<int>(point) : -1;
     ImGui::TextUnformatted("Handle on");
-    flow(check_width("eye"));
-    bool chosen = radio_button("eye##handle", &handle_on, static_cast<int>(KeyPoint::Eye));
-    flow(check_width("look_at"));
-    chosen |= radio_button("look_at##handle", &handle_on, static_cast<int>(KeyPoint::LookAt));
+    ui::flow(ui::check_width("eye"));
+    bool chosen = ui::radio_button("eye##handle", &handle_on, static_cast<int>(KeyPoint::Eye));
+    ui::flow(ui::check_width("look_at"));
+    chosen |= ui::radio_button("look_at##handle", &handle_on, static_cast<int>(KeyPoint::LookAt));
     if (chosen) {
         point = static_cast<KeyPoint>(handle_on);
     }
@@ -392,11 +392,11 @@ draw_key_view(Editor& editor, const Frames& frames) {
         tip = keyed->added ? std::format("Key this view (K): a new key at {:.2f} s", keyed->keys[keyed->index].t)
                            : std::format("Key this view (K): key {} takes it", keyed->index);
     }
-    const std::string label = std::format("{} Key", icon::KEY_VIEW);
-    const float width = button_width(label.c_str());
-    flow(width);
+    const std::string label = std::format("{} Key", ui::icon::KEY_VIEW);
+    const float width = ui::button_width(label.c_str());
+    ui::flow(width);
     ImGui::BeginDisabled(!keyed);
-    editor.path.key_asked |= tool_button("Key this view", label.c_str(), false, tip.c_str(), width);
+    editor.path.key_asked |= ui::tool_button("Key this view", label.c_str(), false, tip.c_str(), width);
     ImGui::EndDisabled();
 }
 
@@ -480,8 +480,8 @@ draw_marker(const PathView& view, const std::vector<CameraKey>& keys, uint32_t s
     const vec3f_t p = pose_on(editor::path_curve(keys), editor::clip_seconds(keys, shown_ms)).position;
     const vec3f_t world = view.world(point(p));
     if (const auto marker = view.canvas.project(world)) {
-        view.canvas.draw.AddCircle(*marker, MARKER_RADIUS_PX, view.canvas.ink(MARKER_RIM, world), 0, LINE_PX * 2);
-        view.canvas.draw.AddCircle(*marker, MARKER_RADIUS_PX, view.canvas.ink(NOW_COLOUR, world), 0, LINE_PX);
+        view.canvas.draw.AddCircle(*marker, MARKER_RADIUS_PX, view.canvas.ink(ui::MARKER_RIM, world), 0, LINE_PX * 2);
+        view.canvas.draw.AddCircle(*marker, MARKER_RADIUS_PX, view.canvas.ink(ui::NOW_COLOUR, world), 0, LINE_PX);
     }
 }
 
@@ -573,42 +573,43 @@ toggle_key(Editor& editor, size_t index, const std::vector<CameraKey>& keys) {
 } // namespace
 
 void
-draw_path_rows(Editor& editor, FoldedLists& folded) {
+draw_path_rows(Editor& editor, ui::FoldedLists& folded) {
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     if (object == nullptr || !object->path_source) {
         return;
     }
     if (object->path_source->keys.empty() || selected_path(editor) == nullptr) {
         ImGui::SeparatorText("Path");
-        hint(object->path_source->keys.empty() ? "This camera's path is a clip from a .glb: shown, not edited here."
-                                               : "This camera's keys file did not read; the status below says why.");
+        ui::hint(object->path_source->keys.empty()
+                     ? "This camera's path is a clip from a .glb: shown, not edited here."
+                     : "This camera's keys file did not read; the status below says why.");
         return;
     }
     // A copy: a field let go of ends the drag these may belong to.
     const std::vector<CameraKey> keys = editor.path.drag.shown(editor.work, editor.selected);
     const std::optional<size_t> pick = picked_key(editor.path, editor.selected, keys);
     const AddAt add = add_at(editor, keys);
-    const ListAsk ask =
-        draw_list(folded, {.name = "Path keys",
-                           .count = keys.size(),
-                           .entry =
-                               [&keys](size_t i) {
-                                   return ListEntry{.label = std::format("Key {}###key{}", i, i),
-                                                    .detail = std::format("{:.3f} s", keys[i].t),
-                                                    .tip = {}};
-                               },
-                           .picked = pick,
-                           .fields = [&](size_t i) { return key_fields(editor, i, keys); },
-                           .open = [&](size_t i) { return editor.path.open_keys.contains(keys[i].id); },
-                           .add = ListButton{.label = "Add key",
-                                             .tip = add.seconds < keys.back().t
-                                                        ? std::format("Add a key on the curve at {:.2f} s", add.seconds)
-                                                        : "Add a key after the last",
-                                             .refusal = add.refusal},
-                           .remove = ListButton{.label = "Delete key",
-                                                .tip = "Delete the picked key",
-                                                .refusal = pick ? editor::delete_refusal(keys, *pick).value_or("")
-                                                                : "pick a key first"}});
+    const ui::ListAsk ask = ui::draw_list(
+        folded, {.name = "Path keys",
+                 .count = keys.size(),
+                 .entry =
+                     [&keys](size_t i) {
+                         return ui::ListEntry{.label = std::format("Key {}###key{}", i, i),
+                                              .detail = std::format("{:.3f} s", keys[i].t),
+                                              .tip = {}};
+                     },
+                 .picked = pick,
+                 .fields = [&](size_t i) { return key_fields(editor, i, keys); },
+                 .open = [&](size_t i) { return editor.path.open_keys.contains(keys[i].id); },
+                 .add = ui::ListButton{.label = "Add key",
+                                       .tip = add.seconds < keys.back().t
+                                                  ? std::format("Add a key on the curve at {:.2f} s", add.seconds)
+                                                  : "Add a key after the last",
+                                       .refusal = add.refusal},
+                 .remove = ui::ListButton{.label = "Delete key",
+                                          .tip = "Delete the picked key",
+                                          .refusal = pick ? editor::delete_refusal(keys, *pick).value_or("")
+                                                          : "pick a key first"}});
     if (ask.clicked) {
         toggle_key(editor, *ask.clicked, keys);
     }

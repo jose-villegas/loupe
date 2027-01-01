@@ -13,9 +13,10 @@
 #include "project/authoring.hpp"
 #include "project/demos.hpp"
 #include "project/file_ops.hpp"
-#include "window/flow.hpp"
-#include "window/icons.hpp"
-#include "window/theme.hpp"
+#include "ui/flow.hpp"
+#include "ui/icons.hpp"
+#include "ui/theme.hpp"
+#include "window/visuals.hpp"
 
 namespace fs = std::filesystem;
 
@@ -59,7 +60,7 @@ names_of_users(const std::vector<project::Asset>& assets, const fs::path& target
 void
 say_named(const std::string& named_by) {
     if (!named_by.empty()) {
-        hint(std::format("Named by {}, which will not find it", named_by).c_str());
+        ui::hint(std::format("Named by {}, which will not find it", named_by).c_str());
     }
 }
 
@@ -257,23 +258,23 @@ rename_file(ProjectMenu& menu, const fs::path& target, const std::vector<project
     menu.suffix = fs::is_directory(target, error) ? std::string() : project::kept_suffix(target);
     menu.was = name.substr(0, name.size() - menu.suffix.size());
     menu.named_by = names_of_users(assets, target);
-    edit_name(menu.field, menu.was);
+    ui::edit_name(menu.field, menu.was);
 }
 
 void
 draw_file_name(ProjectMenu& menu, const OpenScene& open) {
     menu.drawn = true;
-    const NameDone done = draw_name_field(menu.field, menu.was, menu.suffix);
+    const ui::NameDone done = ui::draw_name_field(menu.field, menu.was, menu.suffix);
     say_named(menu.named_by);
     if (!menu.why.empty()) {
-        hint(menu.why.c_str());
+        ui::hint(menu.why.c_str());
     }
-    if (done == NameDone::No) {
+    if (done == ui::NameDone::No) {
         return;
     }
-    if (done == NameDone::Dropped) {
+    if (done == ui::NameDone::Dropped) {
         menu.why.clear();
-    } else if (!give_name(menu, open) && done == NameDone::Entered) {
+    } else if (!give_name(menu, open) && done == ui::NameDone::Entered) {
         menu.field.take_keys = true; // to be tried again
         return;
     }
@@ -285,16 +286,16 @@ draw_delete_dialog(ProjectMenu& menu, const OpenScene& open) {
     if (std::exchange(menu.ask, false)) {
         ImGui::OpenPopup(DELETE_FILE.title.data());
     }
-    const Modal modal = begin_modal(DELETE_FILE.title.data(), DialogType::Warning);
-    if (modal == Modal::Dismissed) {
+    const ui::Modal modal = ui::begin_modal(DELETE_FILE.title.data(), ui::DialogType::Warning);
+    if (modal == ui::Modal::Dismissed) {
         menu.why.clear();
     }
-    if (modal != Modal::Open) {
+    if (modal != ui::Modal::Open) {
         return;
     }
     const float width = ImGui::GetFontSize() * DIALOG_WIDTH;
-    modal_message(std::format("Delete {}? It goes to the system's trash.", utf8(menu.deleting.filename())).c_str(),
-                  width);
+    ui::modal_message(std::format("Delete {}? It goes to the system's trash.", utf8(menu.deleting.filename())).c_str(),
+                      width);
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
     if (!menu.named_by.empty()) {
         ImGui::TextDisabled("%s", std::format("Named by {}, which will not find it", menu.named_by).c_str());
@@ -303,11 +304,11 @@ draw_delete_dialog(ProjectMenu& menu, const OpenScene& open) {
         ImGui::TextUnformatted(menu.why.c_str());
     }
     ImGui::PopTextWrapPos();
-    modal_actions({"Cancel", "Delete"});
+    ui::modal_actions({"Cancel", "Delete"});
     const bool cancelled = ImGui::Button("Cancel");
     ImGui::SameLine();
     bool gone = false;
-    if (accent_button("Delete")) {
+    if (ui::accent_button("Delete")) {
         menu.why = held_by_open(FileTask::Delete, menu.deleting, open);
         gone = menu.why.empty() && project::move_to_trash(menu.deleting, &menu.why);
         menu.done.any |= gone;

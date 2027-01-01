@@ -1,8 +1,7 @@
 // The icons load_fonts() merges in: every codepoint IconsLucide.h names is in
 // every role's face, so the pinned font and header agree and no icon a panel
-// draws falls back to a missing glyph; every asset kind's icon is one of them;
-// a window's title keeps its name as its ID; and an icon is a letter of the
-// text, its em the face's and its middle on the capitals' middle, at any size.
+// draws falls back to a missing glyph. An icon's em is the face's and its
+// middle is on the capitals' middle, at any size.
 #include <charconv>
 #include <cmath>
 #include <cstdio>
@@ -13,13 +12,11 @@
 #include <string_view>
 #include <system_error>
 
-#include "IconsLucide.h"
 #include "checks.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
-#include "project/project.hpp"
-#include "window/fonts.hpp"
-#include "window/icons.hpp"
+#include "ui/fonts.hpp"
+#include "ui/icons.hpp"
 
 // stb_truetype, as ImGui reads fonts, for the faces' own metrics: static and
 // in its own namespace, as ImGui's copy is, since imgui_internal.h names its
@@ -37,8 +34,6 @@ namespace stb {
 
 namespace {
 
-using loupe::window::VIEWPORT;
-
 constexpr int HEX = 16;
 constexpr const char DEFINE[] = "#define ICON_LC_";
 constexpr const char CODEPOINT[] = "// U+";
@@ -47,8 +42,6 @@ const loupe::test::Checks check{"icons"};
 
 // The letter the capitals' middle is measured on, flat at both ends.
 constexpr ImWchar CAPITAL = 'H';
-// Lucide's square: an outline centred in its em box, so its middle is the box's.
-constexpr const char SQUARE[] = ICON_LC_SQUARE;
 // The sizes a face is measured at, as multiples of its own: the UI scales.
 constexpr float SCALES[] = {1.0F, 1.5F, 2.0F};
 // How far an icon's middle may sit from the capitals', in pixels: half a
@@ -102,33 +95,6 @@ header_icons(const std::string& header) {
     return ok;
 }
 
-// Each kind, Scene to Other, the enum's last: its icon is one glyph every face holds.
-bool
-kind_icons() {
-    using loupe::project::AssetKind;
-    bool ok = true;
-    for (int k = 0; k <= static_cast<int>(AssetKind::Other); k++) {
-        const auto kind = static_cast<AssetKind>(k);
-        const char* icon = loupe::window::icon::of(kind);
-        unsigned int codepoint = 0;
-        const int bytes = ImTextCharFromUtf8(&codepoint, icon, nullptr);
-        const bool one = bytes > 0 && icon[bytes] == '\0';
-        ok &= check(one && in_every_face(codepoint),
-                    std::string(loupe::project::kind_name(kind)) + "'s icon is in every face");
-    }
-    return ok;
-}
-
-// A window's title starts with its icon and has its name's ID: a window's ID is its name's hash.
-bool
-titles() {
-    const std::string_view title(VIEWPORT.title.data());
-    bool ok = check(title.starts_with(VIEWPORT.icon), "a title starts with its icon");
-    ok &= check(title.ends_with(" Viewport###Viewport"), "a title ends in ###name");
-    ok &= check(ImHashStr(VIEWPORT.title.data()) == ImHashStr(VIEWPORT.name), "a title's ID is its name's");
-    return ok;
-}
-
 // `face`'s em in pixels at `size`: ImGui sizes a font by its ascent less its
 // descent, so the em is that size times the units per em over that span.
 float
@@ -163,7 +129,8 @@ icon_metrics() {
             ImFontBaked* baked = face->GetFontBaked(size);
             const ImFontGlyph* capital = baked->FindGlyph(CAPITAL);
             unsigned int square = 0;
-            ImTextCharFromUtf8(&square, SQUARE, nullptr);
+            // The square's outline is centred in its em box.
+            ImTextCharFromUtf8(&square, loupe::ui::icon::STOP, nullptr);
             const ImFontGlyph* icon = baked->FindGlyph(static_cast<ImWchar>(square));
             const std::string at = "face " + std::to_string(i) + " at " + std::to_string(baked->Size) + " px: ";
             const float off = middle(icon) - middle(capital);
@@ -188,11 +155,9 @@ run(int argc, char** argv) {
     const std::string header = loupe::test::read_file(argv[1]);
     bool ok = check(!header.empty(), "the header reads");
     ImGui::CreateContext();
-    loupe::window::load_fonts();
+    loupe::ui::load_fonts();
     ok &= check(ImGui::GetIO().Fonts->Fonts.Size > 0, "the faces load");
     ok &= header_icons(header);
-    ok &= kind_icons();
-    ok &= titles();
     ok &= icon_metrics();
     ImGui::DestroyContext();
     return ok ? 0 : 1;
