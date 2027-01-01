@@ -460,6 +460,7 @@ main(int argc, char** argv) {
     loupe::editor::Work project;
     loupe::window::Editor editor = loupe::window::editor_over(project, doc);
     editor.selected = doc.objects[0].path;
+    loupe::window::FoldedLists folded;
 
     for (const float width : WIDTHS) {
         const auto debugger = [&](const char* name, const loupe::Frames::StreamState& stream,
@@ -483,13 +484,13 @@ main(int argc, char** argv) {
         (void)fits("attach", width, out, [&] { loupe::window::draw_attach(attach); });
         editor.checked.reset();
         editor.checking.start([asked = asking.get_future().share()](const std::stop_token&) { return asked.get(); });
-        (void)fits("inspector_checking", width, out, [&] { loupe::window::draw_inspector(editor); });
+        (void)fits("inspector_checking", width, out, [&] { loupe::window::draw_inspector(editor, folded); });
         asking.set_value({.ok = true,
                           .rebake_rows = {"sponza/lightmap  scenes/sponza/sponza.toml changed: sun.direction",
                                           "sponza/probes  scenes/sponza/sponza.toml changed: sun.direction"},
                           .why = ""});
         asking = {};
-        (void)fits("inspector", width, out, [&] { loupe::window::draw_inspector(editor); });
+        (void)fits("inspector", width, out, [&] { loupe::window::draw_inspector(editor, folded); });
         loupe::window::OutlinerMenu outliner_menu;
         (void)fits("outliner", width, out, [&] { loupe::window::draw_outliner(editor, outliner_menu); });
         (void)fits("toolbox", width, out, [&] { loupe::window::draw_toolbox(editor); });

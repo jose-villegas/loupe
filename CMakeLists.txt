@@ -230,6 +230,7 @@ add_library(loupe_window OBJECT
     src/window/outliner.cpp
     src/window/outliner_menu.cpp
     src/window/panels.cpp
+    src/window/list.cpp
     src/window/path_editor.cpp
     src/window/theme.cpp
     src/window/timeline_editor.cpp

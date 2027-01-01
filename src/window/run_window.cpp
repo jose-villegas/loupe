@@ -846,6 +846,9 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem:
     if (!shown.observer.on) {
         draw_settings(shown, config);
         draw_camera(shown, asked);
+        if (editing) {
+            window::draw_key_view(*shown.editor, *shown.frames);
+        }
     }
     begin_tools(editing ? 4 : 2, true);
     if (editing) {
@@ -964,6 +967,9 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         return false;
     }
     draw_viewport_controls(shown, compare, config, asked);
+    if (shown.editor) {
+        window::key_view_key(*shown.editor);
+    }
     draw_seek(shown.timeline, *shown.frames);
     const bool editing = shown.editor && !shown.observer.on;
     const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -1009,6 +1015,10 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
     ask.save |= menu.save;
     window::apply(editor, ask);
     window::step_save(editor);
+    // A seek under way lands first: the view is keyed at the time it was taken to.
+    if (!shown.timeline.seek_to) {
+        window::step_key_view(editor, *shown.frames);
+    }
     if (!shown.observer.on) {
         *ok &= window::sync(editor, [&shown](const std::string& object, const transformf_t& local) {
             return shown.frames->place(object, local);
@@ -1019,6 +1029,9 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
                 return shown.frames->fly(camera, std::move(pose));
             },
             [&shown](const std::string& camera) { return shown.frames->land(camera); });
+        for (const auto& [camera, keys] : editor.path.flown) {
+            shown.frames->cover(static_cast<uint32_t>(std::lround(editor::path_end(keys) * editor::MS_PER_S)));
+        }
         if (editor.scratch != nullptr) {
             *ok &= window::sync_timelines(editor, *shown.frames, editor.scratch->path());
         }
@@ -1162,7 +1175,7 @@ draw_inspector_panel(DockPanels& panels, window::ProjectView* view, const window
         if (view != nullptr && !view->selected.empty()) {
             open = window::draw_asset_inspector(*view, folder, scene);
         } else if (scene.editor != nullptr) {
-            window::draw_inspector(*scene.editor);
+            window::draw_inspector(*scene.editor, scene.folded);
         } else if (source != nullptr) {
             window::draw_source_inspector(*source);
         }
@@ -1526,6 +1539,7 @@ class Window {
     void act_on_update(update::Updater& updater, bool follow_changed);
 
     window::Gpu& gpu_;
+    window::FoldedLists folded_lists_;
     // A window run's stand-in for -o: autana's close writes the last frame, to
     // stdout without -o, and with it the engine's stdout beside the image
     // (out.bmp.console). Both go here: the image unwanted, until autana can
@@ -2263,6 +2277,9 @@ Window::draw_docked(const window::EditMenu& menu) {
     ImGui::DockSpace(dock);
     Asked asked;
     const bool was_on = shown_ && shown_->observer.on;
+    if (shown_ && shown_->editor) {
+        window::follow_frame(shown_->editor->path, *shown_->frames);
+    }
     // Taken before the viewport, whose click may pick an object.
     const std::string object_before = selected_object();
     const std::optional<window::BoardLink::Status> status =
@@ -2450,7 +2467,8 @@ Window::draw_selection_panels(const std::string& object_before, Asked& asked) {
                                          .frames = shown_ ? shown_->frames.get() : nullptr,
                                          .views = shown_ ? std::span<const DebugView>(shown_->views)
                                                          : std::span<const DebugView>{},
-                                         .pick = asked.view};
+                                         .pick = asked.view,
+                                         .folded = folded_lists_};
     if (std::optional<std::filesystem::path> scene =
             draw_inspector_panel(panels_, view, current, source, scratch_.path() / IMPORT_READS)) {
         open_asset_ = std::move(scene);

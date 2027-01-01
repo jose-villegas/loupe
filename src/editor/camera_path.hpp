@@ -73,6 +73,17 @@ float clamp_time(const std::vector<CameraKey>& keys, size_t index, float t);
 // spacing past it when `seconds` is no later than it. None when a key already
 // sits at that millisecond (`seconds` is rounded to TIME_STEP_S). `*added` is the new key's index.
 std::optional<std::vector<CameraKey>> with_key_added(const std::vector<CameraKey>& keys, float seconds, size_t* added);
+
+// Where a view stands and the way it looks, a unit vector, in the keys' frame.
+struct PathView {
+    Point eye{}, forward{};
+};
+
+// `keys` with `view` as key `at`, or as a new key at `seconds` with none. Its look_at stands as far along the view as
+// the path's does there. On a loop a key past the last goes before the closing one, which moves on by its spacing.
+// None, with `why` set, when the path would not build. `*keyed` is the key's index.
+std::optional<std::vector<CameraKey>> with_view(const std::vector<CameraKey>& keys, const PathView& view, float seconds,
+                                                std::optional<size_t> at, size_t* keyed, std::string* why);
 // Why key `index` may not be deleted (the first, or one of the last two); none when it may.
 std::optional<std::string> delete_refusal(const std::vector<CameraKey>& keys, size_t index);
 

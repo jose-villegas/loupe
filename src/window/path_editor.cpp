@@ -14,7 +14,6 @@
 #include "engine/engine_frame.hpp"
 #include "window/editor.hpp"
 #include "window/flow.hpp"
-#include "window/fonts.hpp"
 #include "window/icons.hpp"
 #include "window/theme.hpp"
 
@@ -75,7 +74,7 @@ at_point(const mat4f_t& parent, const editor::Point& point) {
 }
 
 // Where path points land over the frame.
-struct PathView {
+struct OnFrame {
     mat4f_t parent{}, clip_from_world{};
     FrameRect frame;
 
@@ -91,7 +90,7 @@ point(const vec3f_t& value) {
 }
 
 void
-draw_curve(ImDrawList& draw, const PathView& view, const std::vector<CameraKey>& keys) {
+draw_curve(ImDrawList& draw, const OnFrame& view, const std::vector<CameraKey>& keys) {
     const PathCurve curve = editor::path_curve(keys);
     const float end = editor::path_end(keys);
     std::optional<ImVec2> last;
@@ -106,7 +105,7 @@ draw_curve(ImDrawList& draw, const PathView& view, const std::vector<CameraKey>&
 }
 
 void
-draw_keys(ImDrawList& draw, const PathView& view, const std::vector<CameraKey>& keys, std::optional<size_t> picked) {
+draw_keys(ImDrawList& draw, const OnFrame& view, const std::vector<CameraKey>& keys, std::optional<size_t> picked) {
     for (size_t i = 0; i < keys.size(); i++) {
         const ImU32 colour = picked == i ? PICKED_KEY_COLOUR : KEY_COLOUR;
         const std::optional<ImVec2> eye = view.screen(keys[i].eye), look = view.screen(keys[i].look_at);
@@ -124,7 +123,7 @@ draw_keys(ImDrawList& draw, const PathView& view, const std::vector<CameraKey>& 
 
 // The key point nearest `mouse` on screen, within PICK_RADIUS_PX.
 std::optional<KeyPick>
-nearest_point(const PathView& view, const std::vector<CameraKey>& keys, const std::string& camera, ImVec2 mouse) {
+nearest_point(const OnFrame& view, const std::vector<CameraKey>& keys, const std::string& camera, ImVec2 mouse) {
     float nearest = PICK_RADIUS_PX * PICK_RADIUS_PX;
     std::optional<KeyPick> found;
     for (size_t i = 0; i < keys.size(); i++) {
@@ -241,6 +240,150 @@ selected_path(const Editor& editor) {
     return found == editor.work.docs.paths.end() ? nullptr : &found->second;
 }
 
+void
+follow_frame(PathEdit& edit, const Frames& frames) {
+    edit.shown_frame = frames.index() - 1;
+    edit.shown_ms = frames.index() > 0 ? frames.time_ms(edit.shown_frame) : 0;
+    edit.frame_ms = frames.dt_ms();
+}
+
+float
+shown_seconds(const Editor& editor, const std::string& camera) {
+    const PathEdit& edit = editor.path;
+    const std::vector<CameraKey>& keys = edit.drag.shown(editor.work, camera);
+    const bool past = edit.past && edit.past->camera == camera && edit.past->frame == edit.shown_frame
+                      && edit.past->seconds > editor::path_end(keys);
+    return past ? edit.past->seconds : editor::clip_seconds(keys, edit.shown_ms);
+}
+
+std::optional<size_t>
+key_at(const std::vector<CameraKey>& keys, float seconds, float frame_s) {
+    const auto off = [seconds](const CameraKey& key) { return std::abs(key.t - seconds); };
+    const auto nearest = std::ranges::min_element(keys, {}, off);
+    if (nearest == keys.end()) {
+        return std::nullopt;
+    }
+    const float slack = editor::TIME_STEP_S / 2;
+    const float first_s = (static_cast<float>(Frames::FIRST_SEEKABLE + 1) * frame_s) + slack;
+    const bool start = nearest == keys.begin() && seconds <= first_s;
+    const bool end = nearest + 1 == keys.end() && seconds <= nearest->t && off(*nearest) <= frame_s + slack;
+    if (start || end || off(*nearest) <= frame_s / 2) {
+        return static_cast<size_t>(nearest - keys.begin());
+    }
+    return std::nullopt;
+}
+
+namespace {
+
+float
+frame_seconds(const PathEdit& edit) {
+    return static_cast<float>(edit.frame_ms) / editor::MS_PER_S;
+}
+
+// The selected object when it is a camera.
+const editor::Object*
+selected_camera(const Editor& editor) {
+    const editor::Object* object = editor.work.docs.scene.find(editor.selected);
+    const bool camera =
+        object != nullptr && std::ranges::find(object->components, "camera") != object->components.end();
+    return camera ? object : nullptr;
+}
+
+// Why the selection has no path to key; empty when it has.
+std::string
+no_path(const Editor& editor) {
+    const editor::Object* camera = selected_camera(editor);
+    if (camera == nullptr) {
+        return "select the camera whose path takes it";
+    }
+    if (!camera->path_source) {
+        return camera->path + " has no path";
+    }
+    if (camera->path_source->keys.empty()) {
+        return camera->path + "'s path is a clip from a .glb, which is not edited here";
+    }
+    return selected_path(editor) == nullptr ? camera->path + "'s keys file did not read" : "";
+}
+
+// `camera`, seen in the world, in the keys' frame under `parent`.
+editor::PathView
+in_keys(const ViewCamera& camera, const mat4f_t& parent) {
+    const mat4f_t local = mat4f_invert_affine(parent);
+    const vec3f_t ahead = vec3f_add(camera.eye, camera.forward);
+    const vec3f_t eye = engine_frame(mat4f_apply(&local, camera.eye));
+    const vec3f_t forward = vec3f_normalize(vec3f_sub(engine_frame(mat4f_apply(&local, ahead)), eye));
+    return {.eye = point(eye), .forward = point(forward)};
+}
+
+} // namespace
+
+std::optional<ViewKeyed>
+view_keyed(const Editor& editor, const Frames& frames, std::string* why) {
+    *why = no_path(editor);
+    if (!why->empty()) {
+        return std::nullopt;
+    }
+    const std::optional<ViewCamera> camera = frames.view_camera();
+    const std::optional<mat4f_t> parent = frames.parent_world(editor.selected);
+    if (!camera || !parent) {
+        *why = "no camera draws the picture";
+        return std::nullopt;
+    }
+    const std::vector<CameraKey>& keys = editor.path.drag.shown(editor.work, editor.selected);
+    const float seconds = shown_seconds(editor, editor.selected);
+    ViewKeyed keyed;
+    std::optional<std::vector<CameraKey>> with = editor::with_view(
+        keys, in_keys(*camera, *parent), seconds, key_at(keys, seconds, frame_seconds(editor.path)), &keyed.index, why);
+    if (!with) {
+        return std::nullopt;
+    }
+    keyed.keys = std::move(*with);
+    return keyed;
+}
+
+void
+step_key_view(Editor& editor, const Frames& frames) {
+    if (!std::exchange(editor.path.key_asked, false)) {
+        return;
+    }
+    editor.path.drag.end(editor.work);
+    std::string why;
+    std::optional<ViewKeyed> keyed = view_keyed(editor, frames, &why);
+    if (!keyed) {
+        editor.status = "View not keyed: " + why;
+        return;
+    }
+    set_keys(editor, editor.selected, std::move(keyed->keys));
+    editor.path.key = KeyPick{.index = keyed->index, .point = KeyPoint::Eye, .camera = editor.selected};
+}
+
+void
+draw_key_view(Editor& editor, const Frames& frames) {
+    if (selected_camera(editor) == nullptr) {
+        return;
+    }
+    std::string why;
+    const std::optional<ViewKeyed> keyed = view_keyed(editor, frames, &why);
+    std::string tip = "Cannot key this view: " + why;
+    if (keyed) {
+        const bool added = keyed->keys.size() > selected_path(editor)->keys.size();
+        tip = added ? std::format("Key this view (K): a new key at {:.2f} s", keyed->keys[keyed->index].t)
+                    : std::format("Key this view (K): key {} takes it", keyed->index);
+    }
+    const std::string label = std::format("{} Key", icon::KEY_VIEW);
+    const float width = button_width(label.c_str());
+    flow(width);
+    ImGui::BeginDisabled(!keyed);
+    editor.path.key_asked |= tool_button("Key this view", label.c_str(), false, tip.c_str(), width);
+    ImGui::EndDisabled();
+}
+
+void
+key_view_key(Editor& editor) {
+    editor.path.key_asked |= !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(ImGuiKey_K, false)
+                             && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+}
+
 bool
 add_key(Editor& editor, float seconds) {
     const editor::CameraPath* path = selected_path(editor);
@@ -310,7 +453,7 @@ namespace {
 
 // The marker at where the camera stands on `keys`' curve at `shown_ms` of play.
 void
-draw_marker(ImDrawList& draw, const PathView& on_frame, const std::vector<CameraKey>& keys, uint32_t shown_ms) {
+draw_marker(ImDrawList& draw, const OnFrame& on_frame, const std::vector<CameraKey>& keys, uint32_t shown_ms) {
     const transformf_t at = pose_on(editor::path_curve(keys), editor::clip_seconds(keys, shown_ms));
     if (const std::optional<ImVec2> marker = on_frame.screen(point(at.position))) {
         draw.AddCircle(*marker, MARKER_RADIUS_PX, MARKER_RIM, 0, LINE_PX * 2);
@@ -320,7 +463,7 @@ draw_marker(ImDrawList& draw, const PathView& on_frame, const std::vector<Camera
 
 // A click on the frame, off the handle, near one of `keys`' points picks it; true when one did.
 bool
-click_picks(Editor& editor, const PathView& on_frame, const std::vector<CameraKey>& keys) {
+click_picks(Editor& editor, const OnFrame& on_frame, const std::vector<CameraKey>& keys) {
     if (!pick_click(editor, on_frame.frame) || (editor.handle != Handle::Look && ImGuizmo::IsOver())) {
         return false;
     }
@@ -336,14 +479,13 @@ click_picks(Editor& editor, const PathView& on_frame, const std::vector<CameraKe
 PathHandles
 draw_path(Editor& editor, const Frames& frames, const FrameRect& frame, const mat4f_t& view,
           const mat4f_t& projection) {
-    editor.path.shown_ms = frames.index() > 0 ? frames.time_ms(frames.index() - 1) : 0;
     const editor::CameraPath* path = selected_path(editor);
     const std::optional<mat4f_t> parent = path != nullptr ? frames.parent_world(editor.selected) : std::nullopt;
     if (!parent) {
         return {};
     }
     const std::vector<CameraKey>& keys = editor.path.drag.shown(editor.work, editor.selected);
-    const PathView on_frame{.parent = *parent, .clip_from_world = mat4f_mul(projection, view), .frame = frame};
+    const OnFrame on_frame{.parent = *parent, .clip_from_world = mat4f_mul(projection, view), .frame = frame};
     ImDrawList& draw = *ImGui::GetWindowDrawList();
     // Past the frame's edges the projection shows nothing the frame does.
     draw.PushClipRect(frame.min, frame.max, true);
@@ -373,60 +515,70 @@ draw_path(Editor& editor, const Frames& frames, const FrameRect& frame, const ma
 
 namespace {
 
-// A row per key, its time; a click picks it, the handle on the same point as before.
-// The row's id is its index alone, so it stays one row while its time changes.
-void
-key_rows(Editor& editor, const std::vector<CameraKey>& keys, const std::optional<KeyPick>& pick) {
-    const FontScope mono(FontRole::Mono);
-    for (size_t i = 0; i < keys.size(); i++) {
-        const std::string label = std::format("key {}: t = {:.3f} s###key{}", i, keys[i].t, i);
-        // manual: data, the path's keys
-        if (ImGui::Selectable(label.c_str(), pick && pick->index == i)) {
-            editor.path.key =
-                KeyPick{.index = i, .point = pick ? pick->point : KeyPoint::Eye, .camera = editor.selected};
-        }
+// What + does at the shown time: when it adds a key, or why it does not.
+struct AddAt {
+    float seconds = 0;
+    std::string refusal;
+};
+
+AddAt
+add_at(const Editor& editor, const std::vector<CameraKey>& keys) {
+    const float shown = shown_seconds(editor, editor.selected);
+    const std::optional<size_t> at = key_at(keys, shown, frame_seconds(editor.path));
+    if (at && *at + 1 == keys.size()) {
+        return {.seconds = std::max(shown, keys.back().t), .refusal = {}};
     }
+    return {.seconds = shown, .refusal = at ? std::format("Key {} is at this time", *at) : ""};
 }
 
 } // namespace
 
 void
-draw_path_rows(Editor& editor, float column) {
+draw_path_rows(Editor& editor, float column, FoldedLists& folded) {
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     if (object == nullptr || !object->path_source) {
         return;
     }
-    ImGui::SeparatorText("Path");
-    if (object->path_source->keys.empty()) {
-        hint("This camera's path is a clip from a .glb: shown, not edited here.");
+    if (object->path_source->keys.empty() || selected_path(editor) == nullptr) {
+        ImGui::SeparatorText("Path");
+        hint(object->path_source->keys.empty() ? "This camera's path is a clip from a .glb: shown, not edited here."
+                                               : "This camera's keys file did not read; the status below says why.");
         return;
     }
-    if (selected_path(editor) == nullptr) {
-        hint("This camera's keys file did not read; the status below says why.");
-        return;
-    }
-    const std::vector<CameraKey>& keys = editor.path.drag.shown(editor.work, editor.selected);
+    // A copy: a field let go of ends the drag these may belong to.
+    const std::vector<CameraKey> keys = editor.path.drag.shown(editor.work, editor.selected);
     const std::optional<KeyPick> pick = pick_on(editor, editor.selected, keys.size());
-    key_rows(editor, keys, pick);
-    if (pick) {
-        key_fields(editor, *pick, keys, column);
+    const AddAt add = add_at(editor, keys);
+    const ListAsk ask =
+        draw_list(folded, {.name = "Path keys",
+                           .count = keys.size(),
+                           .entry =
+                               [&keys](size_t i) {
+                                   return ListEntry{.label = std::format("Key {}###key{}", i, i),
+                                                    .detail = std::format("{:.3f} s", keys[i].t),
+                                                    .tip = {}};
+                               },
+                           .picked = pick ? std::optional(pick->index) : std::nullopt,
+                           .fields = [&] { key_fields(editor, *pick, keys, column); },
+                           .add = ListButton{.label = "Add key",
+                                             .tip = add.seconds < keys.back().t
+                                                        ? std::format("Add a key on the curve at {:.2f} s", add.seconds)
+                                                        : "Add a key after the last",
+                                             .refusal = add.refusal},
+                           .remove = ListButton{.label = "Delete key",
+                                                .tip = "Delete the picked key",
+                                                .refusal = pick ? editor::delete_refusal(keys, pick->index).value_or("")
+                                                                : "pick a key first"}});
+    if (ask.clicked) {
+        editor.path.key =
+            KeyPick{.index = *ask.clicked, .point = pick ? pick->point : KeyPoint::Eye, .camera = editor.selected};
     }
-    const float at = editor::clip_seconds(keys, editor.path.shown_ms);
-    // labeled()'s, at run time, for the time in it.
-    if (ImGui::Button(std::format("{} Add key at {:.2f} s", icon::ADD, at).c_str())) {
-        (void)add_key(editor, at);
+    if (ask.add) {
+        (void)add_key(editor, add.seconds);
     }
-    ImGui::SameLine();
-    const std::optional<std::string> refusal =
-        pick ? editor::delete_refusal(keys, pick->index) : std::optional<std::string>("pick a key first");
-    ImGui::BeginDisabled(refusal.has_value());
-    if (ImGui::Button(labeled(icon::DELETE, "Delete key").data())) {
+    if (ask.remove) {
         std::string why;
         (void)delete_key(editor, &why);
-    }
-    ImGui::EndDisabled();
-    if (refusal) {
-        ImGui::SetItemTooltip("%s", refusal->c_str());
     }
 }
 

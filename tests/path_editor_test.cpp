@@ -254,6 +254,47 @@ the_scrub_seeks_on_the_shown_lap() {
     return ok;
 }
 
+// Frames a tenth of a second apart, the first that can be shown at 0.2 s.
+bool
+a_frame_stands_for_a_key() {
+    using loupe::window::key_at;
+    const std::vector<CameraKey> keys = walk(); // 0, 5 and 10 s
+    constexpr float FRAME_S = 0.1F;
+    bool ok = check(key_at(keys, 5.04F, FRAME_S) == 1 && key_at(keys, 4.96F, FRAME_S) == 1,
+                    "a frame within half a frame of a key stands for it");
+    ok &= check(!key_at(keys, 5.1F, FRAME_S) && !key_at(keys, 0.3F, FRAME_S) && !key_at(keys, 9.8F, FRAME_S),
+                "a frame further off stands for none");
+    ok &= check(key_at(keys, 0.2F, FRAME_S) == 0, "the first frame that can be shown stands for the first key");
+    ok &= check(key_at(keys, 9.9F, FRAME_S) == 2, "the last frame before the end stands for the last key");
+    ok &= check(!key_at(keys, 10.1F, FRAME_S), "a time picked past the end is a key of its own");
+    return ok;
+}
+
+bool
+a_time_past_the_end_is_kept() {
+    loupe::editor::Work project;
+    loupe::window::Editor editor = two_cameras(project);
+    loupe::window::PathEdit& edit = editor.path;
+    edit.shown_ms = 11900;
+    edit.shown_frame = 118;
+    edit.frame_ms = 100;
+    bool ok = check(std::fabs(loupe::window::shown_seconds(editor, CAMERA) - 1.9F) <= CLOSE,
+                    "a frame past the end is on the next lap");
+    edit.past = {.camera = CAMERA, .seconds = 12.0F, .frame = 118};
+    ok &= check(loupe::window::shown_seconds(editor, CAMERA) == 12.0F, "unless its time was picked past the end");
+    ok &= check(std::fabs(loupe::window::shown_seconds(editor, STREET) - 1.9F) <= CLOSE, "on that camera's path");
+    (void)loupe::window::add_key(editor, 12.0F);
+    ok &= check(loupe::editor::path_end(keys_of(editor, CAMERA)) == 12.0F
+                    && std::fabs(loupe::window::shown_seconds(editor, CAMERA) - 11.9F) <= CLOSE,
+                "once a key stands there, the frame is the last before it");
+    edit.shown_frame = 50;
+    edit.shown_ms = 5100;
+    (void)editor.work.undo();
+    ok &= check(std::fabs(loupe::window::shown_seconds(editor, CAMERA) - 5.1F) <= CLOSE,
+                "another frame shown leaves the time picked");
+    return ok;
+}
+
 } // namespace
 
 int
@@ -264,5 +305,7 @@ main() {
     ok &= cameras_sync_apart();
     ok &= a_key_drag_holds_undo_and_save();
     ok &= the_scrub_seeks_on_the_shown_lap();
+    ok &= a_frame_stands_for_a_key();
+    ok &= a_time_past_the_end_is_kept();
     return ok ? 0 : 1;
 }

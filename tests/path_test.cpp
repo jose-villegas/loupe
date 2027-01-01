@@ -166,5 +166,13 @@ main(int argc, char** argv) {
         ok &= frames->step(frames->dt_ms());
     }
     ok &= check(loupe::test::pixels(*frames) == straight[frames_on_path], "landed, stepped on, the clip's frames");
+
+    const int count = frames->count();
+    const uint32_t longer_ms = frames->time_ms(count - 1) + DT_MS + 1;
+    frames->cover(longer_ms);
+    ok &= check(frames->count() == count + 2 && frames->seek(count + 1) && frames->time_ms(count + 1) >= longer_ms,
+                "a run is lengthened to reach a later time, and seeks there");
+    frames->cover(DT_MS);
+    ok &= check(frames->count() == count + 2, "a time the run reaches changes nothing");
     return frames->close() && ok ? 0 : 1;
 }

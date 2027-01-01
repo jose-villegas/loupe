@@ -90,6 +90,8 @@ class Frames {
     // The run's frame count and dt as it opened: the options', else the provider's defaults.
     // A stream's count is its whole frames so far, and its dt the next frame's.
     int count() const;
+    // Lengthens a scene's run, when it is shorter, to reach `t_ms`.
+    void cover(uint32_t t_ms);
     uint32_t dt_ms() const;
     // Saves checkpoints from here on, so seek() can go back; a command-line run never does.
     // Past `budget_bytes` of them, every other one is dropped and the interval doubles.

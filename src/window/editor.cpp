@@ -163,7 +163,7 @@ collect_check(Editor& editor) {
 
 // What the last save's bake check found, or that it is still asking.
 void
-draw_bake_check(const Editor& editor) {
+draw_bake_check(const Editor& editor, FoldedLists& folded) {
     if (editor.checking.running()) {
         draw_wait_notice(wait_notice("Checking which bakes changed", editor.checking.elapsed_s()));
     } else if (editor.checked) {
@@ -172,11 +172,10 @@ draw_bake_check(const Editor& editor) {
         } else if (editor.checked->rebake_rows.empty()) {
             ImGui::TextWrapped("Re-keys no bakes");
         } else {
-            ImGui::TextWrapped("Re-keys %zu bakes:", editor.checked->rebake_rows.size());
-            for (const std::string& row : editor.checked->rebake_rows) {
-                ImGui::Bullet();
-                ImGui::TextWrapped("%s", row.c_str());
-            }
+            const std::vector<std::string>& rows = editor.checked->rebake_rows;
+            (void)draw_list(folded, {.name = "Re-keyed bakes", .count = rows.size(), .entry = [&rows](size_t i) {
+                                         return ListEntry{.label = rows[i], .detail = {}, .tip = rows[i]};
+                                     }});
         }
     }
 }
@@ -519,7 +518,7 @@ draw_outliner(Editor& editor, OutlinerMenu& menu) {
 }
 
 void
-draw_inspector(Editor& editor) {
+draw_inspector(Editor& editor, FoldedLists& folded) {
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     if (object == nullptr) {
         hint("Select an object in the outliner or the viewport");
@@ -544,20 +543,20 @@ draw_inspector(Editor& editor) {
         ImGui::BeginDisabled(!editor::placeable(*object));
         placement_rows(editor, *object, column);
         ImGui::EndDisabled();
-        draw_path_rows(editor, column);
+        draw_path_rows(editor, column, folded);
     }
-    draw_save_status(editor);
+    draw_save_status(editor, folded);
 }
 
 void
-draw_save_status(const Editor& editor) {
+draw_save_status(const Editor& editor, FoldedLists& folded) {
     ImGui::Separator();
     hint(unsaved(editor) ? "Unsaved changes (Ctrl+S saves)" : "No unsaved changes");
     if (!editor.status.empty()) {
         ImGui::TextWrapped("%s", editor.status.c_str());
     }
     draw_wait_notice(save_notice(editor));
-    draw_bake_check(editor);
+    draw_bake_check(editor, folded);
 }
 
 const char*
