@@ -110,8 +110,9 @@ message_box(DialogType type, std::string_view text) {
     const float icon_width = ImGui::CalcTextSize(icon.glyph).x;
     const float inset = pad.x + icon_width + style.ItemInnerSpacing.x;
     const float wrap = std::max(1.0F, width - inset - pad.x);
-    const char* const end = text.data() + text.size();
-    const float body = ImGui::CalcTextSize(text.data(), end, false, wrap).y;
+    const char* const begin = text.data();
+    const char* const end = begin + text.size();
+    const float body = ImGui::CalcTextSize(begin, end, false, wrap).y;
     const float height = std::max(body, ImGui::GetTextLineHeight()) + 2 * pad.y;
     ImGui::Dummy({width, height});
     const ImVec2 bottom{at.x + width, at.y + height};
@@ -125,7 +126,7 @@ message_box(DialogType type, std::string_view text) {
     ImGui::PushStyleColor(ImGuiCol_Text, icon.colour);
     ImGui::RenderText({at.x + pad.x, at.y + pad.y}, icon.glyph);
     ImGui::PopStyleColor();
-    ImGui::RenderTextWrapped({at.x + inset, at.y + pad.y}, text.data(), end, wrap);
+    ImGui::RenderTextWrapped({at.x + inset, at.y + pad.y}, begin, end, wrap);
     draw.PopClipRect();
 }
 
