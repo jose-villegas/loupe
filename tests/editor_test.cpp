@@ -2,6 +2,7 @@
 // may be placed, placements to and from autana's matrices, the handles'
 // matrices against autana's pinhole, the save's arguments, the read's and the
 // bake list's parses, the outliner's tree, and sync's placing.
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -141,6 +142,28 @@ placement_round_trips() {
     return ok;
 }
 
+// A turn that goes on past pitch 90 or yaw 180 moves its own angle on; the others stay.
+bool
+a_turn_goes_on() {
+    std::array<float, 3> pitched = {80.0F, 20.0F, 30.0F}, yawed = {25.0F, 170.0F, -40.0F};
+    float worst = 0.0F;
+    const auto follow = [&worst](std::array<float, 3>& shown, const std::array<float, 3>& turned) {
+        const auto back = loupe::editor::to_placement(
+            loupe::editor::to_matrix({.position = {}, .rotation_deg = turned, .scale = {1.0F, 1.0F, 1.0F}}));
+        shown = back ? loupe::editor::nearest_angles(back->rotation_deg, shown) : std::array<float, 3>{};
+        for (size_t i = 0; i < shown.size(); i++) {
+            worst = std::fmax(worst, std::fabs(shown[i] - turned[i]));
+        }
+    };
+    for (int step = 1; step <= 40; step++) {
+        const auto on = static_cast<float>(step) * 0.5F;
+        follow(pitched, {80.0F + on, 20.0F, 30.0F});
+        follow(yawed, {25.0F, 170.0F + on, -40.0F});
+    }
+    // Within what the lock takes as upright.
+    return check(worst < 0.1F, "a turn read back step by step goes on past pitch 90 and yaw 180, no field leaping");
+}
+
 bool
 matrices() {
     const mat4f_t matrix = loupe::editor::to_matrix(
@@ -149,7 +172,7 @@ matrices() {
         check(same_matrix(loupe::engine_frame(loupe::engine_frame(matrix)), matrix), "engine_frame twice is no mirror");
     // ImGuizmo reads a column-major float[16]: the translation is elements 12..14.
     const loupe::editor::GizmoMatrix columns = loupe::editor::gizmo(matrix);
-    ok &= check(columns[12] == 1.0F && columns[13] == 2.0F && columns[14] == 3.0F && columns[1] == matrix.m[1][0]
+    ok &= check(columns[12] == 1.0F && columns[13] == 2.0F && columns[14] == -3.0F && columns[1] == matrix.m[1][0]
                     && same_matrix(loupe::editor::from_gizmo(columns), matrix),
                 "the handles' matrix is column-major and comes back as it was");
     // A point the engine's pinhole puts at pixel (px, py) lands there through the handles' matrices.
@@ -276,6 +299,26 @@ sync_retries_a_failed_place() {
     return ok;
 }
 
+// The engine is told where the file's placement stands once the pack mirrors it.
+bool
+sync_places_as_the_pack_does() {
+    loupe::editor::Work project;
+    loupe::window::Editor editor = loupe::window::editor_over(project, two_objects().scene);
+    const Placement moved = {
+        .position = {1.0F, 2.0F, 3.0F}, .rotation_deg = {10.0F, 20.0F, 30.0F}, .scale = {2.0F, 1.0F, 0.5F}};
+    transformf_t told = transformf_identity();
+    editor.work.push(place("capybara", at(0), moved));
+    (void)loupe::window::sync(editor, [&told](const std::string&, const transformf_t& local) {
+        told = local;
+        return true;
+    });
+    // 10, 20 and 30 degrees as the file writes them, in radians.
+    const quatf_t turn = quatf_from_euler({0.17453293F, 0.34906585F, 0.52359878F});
+    const mat4f_t filed = mat4f_from_trs({1.0F, 2.0F, 3.0F}, turn, {2.0F, 1.0F, 0.5F});
+    return check(same_matrix(transformf_compute_matrix(&told), loupe::engine_frame(filed)),
+                 "a moved object goes where the pack puts what the file says");
+}
+
 } // namespace
 
 // A scene's close drops its own edits, done and undone, and keeps the changes to files.
@@ -395,10 +438,12 @@ main() {
     ok &= closing_a_scene_keeps_the_projects_edits();
     ok &= what_autana_locks_stays();
     ok &= placement_round_trips();
+    ok &= a_turn_goes_on();
     ok &= matrices();
     ok &= save_writes_only_what_moved();
     ok &= reads_parse_the_tools_output();
     ok &= outliner_tree_is_built_once();
     ok &= sync_retries_a_failed_place();
+    ok &= sync_places_as_the_pack_does();
     return ok ? 0 : 1;
 }

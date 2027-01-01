@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "editor/doc.hpp"
+#include "editor/placement.hpp"
 #include "editor/scene_tool.hpp"
 #include "engine/frames.hpp"
 #include "imgui.h"
@@ -93,7 +94,7 @@ struct Editor {
     SceneMarks marks;
     std::optional<Drag> drag;
     bool handles_held = false;
-    std::map<std::string, editor::Placement> sent;
+    std::map<std::string, editor::GizmoMatrix> sent; // each object's local matrix
     std::string status;
     bool reopens = false;                  // the scene opens again once saved: a save is a step (EditAsk::as_step)
     std::optional<std::string> saved_from; // the scene's text before the first save no step of the history holds

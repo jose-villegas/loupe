@@ -127,9 +127,10 @@ class Frames {
     // empty with no camera drawing. An observer's start speed is read from it.
     box3f_t scene_box() const;
     // Places the scene object named `object` at `local` (relative to its
-    // parent) from here on: kept across steps and seeks, as every frame is
-    // drawn with it, and the shown frame is drawn again with it now. False when
-    // the scene holds no such object or the redraw failed.
+    // parent, in autana's frame: editor/placement.hpp) from here on: kept across
+    // steps and seeks, as every frame is drawn with it, and the shown frame is
+    // drawn again with it now. False when the scene holds no such object or the
+    // redraw failed.
     bool place(const std::string& object, const transformf_t& local);
     // Where a flown camera stands at a clip time.
     using PoseAt = std::function<transformf_t(uint32_t t_ms)>;

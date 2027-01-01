@@ -32,12 +32,12 @@ republish the downloads. The files use `main` in place of the version
 About, on the window's menu bar, or `loupe --version`, names the build:
 
 ```text
-loupe 0.2.0 (1a2b3c4d5, main build, portable), autana 262e7d0ab
+loupe 0.2.1 (1a2b3c4d5, main build, portable), autana 262e7d0ab
 ```
 
 | Part | Says |
 |---|---|
-| `0.2.0` | the version |
+| `0.2.1` | the version |
 | `1a2b3c4d5` | Loupe's commit |
 | `main build` | the channel it was built for: `release` from a version tag, `main build` from `main`, `local build` from anywhere else (`-DLOUPE_CHANNEL=None`, the default) |
 | `portable` | `installed` for the setup's copy, else `portable` |

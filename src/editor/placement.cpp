@@ -1,6 +1,9 @@
 #include "editor/placement.hpp"
 
 #include <cmath>
+#include <limits>
+
+#include "engine/engine_frame.hpp"
 
 extern "C" {
 #include "math/scalar/math_const.h"
@@ -9,6 +12,9 @@ extern "C" {
 namespace loupe::editor {
 
 namespace {
+
+// Pitch from here on is read back as 90, its roll as 0 (QUATF_EULER_LOCK).
+constexpr float UPRIGHT_DEGREES = 89.942F;
 
 vec3f_t
 vec(const std::array<float, 3>& values) {
@@ -37,7 +43,7 @@ to_transform(const Placement& placement) {
     transformf_set_rotation(&transform,
                             quatf_from_euler(vec3f_scale(vec(placement.rotation_deg), MATH_RADIANS_PER_DEGREE)));
     transformf_set_scale(&transform, vec(placement.scale));
-    return transform;
+    return engine_frame(transform);
 }
 
 mat4f_t
@@ -49,12 +55,37 @@ to_matrix(const Placement& placement) {
 std::optional<Placement>
 to_placement(const mat4f_t& matrix) {
     transformf_t transform;
-    if (!transformf_from_mat(matrix, &transform)) {
+    if (!transformf_from_mat(engine_frame(matrix), &transform)) {
         return std::nullopt;
     }
     return Placement{.position = values(transform.position),
                      .rotation_deg = values(vec3f_scale(quatf_to_euler(transform.rotation), MATH_DEGREES_PER_RADIAN)),
                      .scale = values(transform.scale)};
+}
+
+std::array<float, 3>
+nearest_angles(std::array<float, 3> angles, const std::array<float, 3>& before) {
+    // Upright, yaw and roll turn about one axis: any roll does, so the one before stays and yaw takes the rest.
+    if (std::fabs(angles[0]) > UPRIGHT_DEGREES) {
+        angles[1] += std::copysign(1.0F, angles[0]) * (before[2] - angles[2]);
+        angles[2] = before[2];
+    }
+    std::array<float, 3> nearest = angles;
+    float least = std::numeric_limits<float>::max();
+    // Pitch past upright is the same turn as pitch short of it with yaw and roll half a turn on.
+    for (const std::array<float, 3>& same : {angles, {180.0F - angles[0], angles[1] + 180.0F, angles[2] + 180.0F}}) {
+        std::array<float, 3> near = same;
+        float apart = 0.0F;
+        for (size_t i = 0; i < near.size(); i++) {
+            near[i] = before[i] + std::remainder(same[i] - before[i], 360.0F);
+            apart += std::fabs(near[i] - before[i]);
+        }
+        if (apart < least) {
+            least = apart;
+            nearest = near;
+        }
+    }
+    return nearest;
 }
 
 GizmoMatrix
