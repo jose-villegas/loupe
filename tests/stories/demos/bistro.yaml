@@ -15,7 +15,7 @@
 - name: The camera's first key moved
   loupe.click: //Outliner/camera
 - loupe.click: "//Inspector/###key0"
-- loupe.input: {ref: "//Inspector/eye/$$0", value: "5120"}
+- loupe.input: {ref: "//Inspector/$$0/eye/$$0", value: "5120"}
   check: [{loupe.unsaved: ~, eq: true}]
 - loupe.screenshot: edited.png
 - name: Saved

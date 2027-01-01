@@ -3,9 +3,9 @@
 - loupe.click: //Outliner/camera
 - name: The last key put where the first stands closes the path
   loupe.click: "//Inspector/###key2"
-- loupe.input: {ref: "//Inspector/eye/$$0", value: "0.5"}
-- loupe.input: {ref: "//Inspector/eye/$$1", value: "0.8"}
-- loupe.input: {ref: "//Inspector/eye/$$2", value: "-4"}
+- loupe.input: {ref: "//Inspector/$$2/eye/$$0", value: "0.5"}
+- loupe.input: {ref: "//Inspector/$$2/eye/$$1", value: "0.8"}
+- loupe.input: {ref: "//Inspector/$$2/eye/$$2", value: "-4"}
 - name: Past its end
   loupe.input: {ref: //Timeline/Time, value: "6"}
 - loupe.wait: {until: [{loupe.playhead_ms: ~, near: [6000, 0.01]}], timeout_s: 60}

@@ -33,9 +33,9 @@
   loupe.key: K
   check: [{loupe.key_marks_ms: ~, near: [[0, 2000, 2500, 4000], 0.01]}]
 - loupe.key: escape
-- loupe.absent: "//Inspector/eye/$$0"
+- loupe.absent: "//Inspector/$$2/eye/$$0"
 - loupe.click: //Timeline/camera/keys
-- loupe.visible: "//Inspector/eye/$$0"
+- loupe.visible: "//Inspector/$$2/eye/$$0"
 - loupe.key: ctrl+z
 - loupe.click: //Curves
 - loupe.click: "//loupe/##MenuBar/Window"

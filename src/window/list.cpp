@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cfloat>
 #include <format>
-#include <utility>
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -18,33 +17,6 @@ namespace {
 // Under this many rows of room a list takes its whole height, and its panel scrolls instead of it.
 constexpr float ROWS = 5.0F;
 
-// Greyed text over the last item, at its right.
-void
-at_right(const std::string& text) {
-    const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
-    const ImVec2 size = ImGui::CalcTextSize(text.c_str());
-    ImGui::GetWindowDrawList()->AddText(
-        {max.x - size.x - ImGui::GetStyle().FramePadding.x, (min.y + max.y - size.y) / 2},
-        ImGui::GetColorU32(ImGuiCol_TextDisabled), text.c_str());
-}
-
-bool
-draw_row(const ListEntry& entry, bool picked) {
-    const ImGuiStyle& style = ImGui::GetStyle();
-    const float detail = entry.detail.empty() ? 0 : text_width(entry.detail.c_str()) + (2 * style.FramePadding.x);
-    const float room = ImGui::GetContentRegionAvail().x - style.SelectableRounding - detail;
-    const size_t id = entry.label.find("##");
-    const std::string shown = cut_to(entry.label.substr(0, id), std::max(room, 1.0F));
-    const std::string label = shown + (id == std::string::npos ? "###" + entry.label : entry.label.substr(id));
-    // manual: data, the list's entries
-    const bool clicked = selectable_row(label.c_str(), picked);
-    if (!entry.tip.empty()) {
-        ImGui::SetItemTooltip("%s", entry.tip.c_str());
-    }
-    at_right(entry.detail);
-    return clicked;
-}
-
 bool
 draw_button(const ListButton& button, const char* glyph) {
     const std::string& tip = button.refusal.empty() ? button.tip : button.refusal;
@@ -55,20 +27,27 @@ draw_button(const ListButton& button, const char* glyph) {
     return pressed;
 }
 
-// Entry `i`'s row, with its fields under it when it is the picked one; true when it was clicked.
-bool
+// Entry `i`, a row or, where the list has fields, an expander.
+ExpanderAsk
 draw_entry(const List& list, size_t i, bool scroll_to) {
     const bool picked = list.picked == i;
     ImGui::BeginGroup();
-    const bool clicked = draw_row(list.entry(i), picked);
-    if (picked && list.fields) {
-        list.fields();
+    ExpanderAsk ask;
+    if (list.fields) {
+        ask = draw_expander(list.entry(i), list.open(i), picked, [&list, i] {
+            ImGui::PushID(static_cast<int>(i));
+            const bool worked_on = list.fields(i);
+            ImGui::PopID();
+            return worked_on;
+        });
+    } else {
+        ask.clicked = draw_row(list.entry(i), picked);
     }
     ImGui::EndGroup();
     if (picked && scroll_to) {
         ImGui::ScrollToItem(ImGuiScrollFlags_KeepVisibleEdgeY);
     }
-    return clicked;
+    return ask;
 }
 
 // The entries, in a box that scrolls once it is long and its panel has room. One newly picked is scrolled to, its fields with it.
@@ -92,15 +71,20 @@ draw_entries(const List& list) {
         ImGui::BeginChild(box.c_str(), {0, 0}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
     ImGui::PopStyleVar();
     if (drawn) {
-        int* const last = ImGui::GetStateStorage()->GetIntRef(ImGui::GetID("picked"), -1);
-        const int picked = list.picked ? static_cast<int>(*list.picked) : -1;
-        const bool moved = std::exchange(*last, picked) != picked;
+        const ImGuiID last = ImGui::GetID("picked");
+        int picked = list.picked ? static_cast<int>(*list.picked) : -1;
+        const bool moved = ImGui::GetStateStorage()->GetInt(last, -1) != picked;
         ImGui::PushOverrideID(ids);
         for (size_t i = 0; i < list.count; i++) {
-            if (draw_entry(list, i, moved)) {
+            const ExpanderAsk done = draw_entry(list, i, moved);
+            if (done.clicked) {
                 clicked = i;
             }
+            if (done.worked_on) {
+                picked = static_cast<int>(i); // its field is under the mouse: no scrolling to it
+            }
         }
+        ImGui::GetStateStorage()->SetInt(last, picked);
         if (list.count == 0) {
             hint(list.empty);
         }
