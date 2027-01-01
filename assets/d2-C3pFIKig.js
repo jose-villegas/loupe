@@ -1171,6 +1171,9 @@ LoupeLoupeC_window: {
   M_view_flight: {
     label: "view_flight"
   }
+  M_mesh_view: {
+    label: "mesh_view"
+  }
   M_outliner_menu: {
     label: "outliner_menu"
   }
@@ -1179,9 +1182,6 @@ LoupeLoupeC_window: {
   }
   M_panels: {
     label: "panels"
-  }
-  M_mesh_view: {
-    label: "mesh_view"
   }
   M_frame_texture: {
     label: "frame_texture"
@@ -1267,7 +1267,6 @@ LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_imports
 LoupeLoupeC_window.M_left -> LoupeLoupeC_window.M_view_flight
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_left
 LoupeLoupeC_window.M_shot -> LoupeLoupeC_window.M_mesh_view
-LoupeLoupeC_window.M_view_flight -> LoupeLoupeC_window.M_mesh_view
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_new_project
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_observed
 LoupeLoupeC_window.M_observer -> LoupeLoupeC_window.M_view_flight
@@ -1277,6 +1276,7 @@ LoupeLoupeC_window.M_source_view -> LoupeLoupeC_window.M_outliner
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_packages_panel
 LoupeLoupeC_window.M_scene_marks -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_panels
+LoupeLoupeC_window.M_view_flight -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_scene_marks
 LoupeLoupeC_window.M_scene_marks -> LoupeLoupeC_window.M_path_editor
 LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_project_menu

@@ -659,10 +659,10 @@ graph TB
     LoupeLoupeC_window.M_visuals@{ shape: rectangle, label: "visuals" }
     LoupeLoupeC_window.M_timeline_editor@{ shape: rectangle, label: "timeline_editor" }
     LoupeLoupeC_window.M_view_flight@{ shape: rectangle, label: "view_flight" }
+    LoupeLoupeC_window.M_mesh_view@{ shape: rectangle, label: "mesh_view" }
     LoupeLoupeC_window.M_outliner_menu@{ shape: rectangle, label: "outliner_menu" }
     LoupeLoupeC_window.M_observed@{ shape: rectangle, label: "observed" }
     LoupeLoupeC_window.M_panels@{ shape: rectangle, label: "panels" }
-    LoupeLoupeC_window.M_mesh_view@{ shape: rectangle, label: "mesh_view" }
     LoupeLoupeC_window.M_frame_texture@{ shape: rectangle, label: "frame_texture" }
     LoupeLoupeC_window.M_gpu@{ shape: rectangle, label: "gpu" }
     LoupeLoupeC_window.M_window_place@{ shape: rectangle, label: "window_place" }
@@ -718,7 +718,6 @@ graph TB
   LoupeLoupeC_window.M_left -.-> LoupeLoupeC_window.M_view_flight
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_left
   LoupeLoupeC_window.M_shot -.-> LoupeLoupeC_window.M_mesh_view
-  LoupeLoupeC_window.M_view_flight -.-> LoupeLoupeC_window.M_mesh_view
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_new_project
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_observed
   LoupeLoupeC_window.M_observer -.-> LoupeLoupeC_window.M_view_flight
@@ -728,6 +727,7 @@ graph TB
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_packages_panel
   LoupeLoupeC_window.M_scene_marks -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_panels
+  LoupeLoupeC_window.M_view_flight -.-> LoupeLoupeC_window.M_panels
   LoupeLoupeC_window.M_path_editor -.-> LoupeLoupeC_window.M_scene_marks
   LoupeLoupeC_window.M_scene_marks -.-> LoupeLoupeC_window.M_path_editor
   LoupeLoupeC_window.M_project_panel -.-> LoupeLoupeC_window.M_project_menu
