@@ -1,0 +1,6 @@
+# --camera goes before the camera and the flight remembered; the rest stays.
+- loupe.open: ${SCENE} --camera camera
+  check:
+    - {loupe.camera: ~, eq: camera}
+    - {loupe.fly_speed: ~, eq: 0}
+    - {loupe.debug_view: ~, eq: wireframe}

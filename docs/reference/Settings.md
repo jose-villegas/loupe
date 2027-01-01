@@ -13,12 +13,12 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 | File | Holds |
 |---|---|
 | `settings.txt` | the settings below, one `key=value` per line |
-| `state.json` | the window's size and place, whether it was maximised, and how its [panels](Menus.md#where-panels-start) stand; one that is missing, damaged or another version's gives the defaults, and `loupe.log` says so |
+| `state.json` | the window's size and place, whether it was maximised, how its [panels](Menus.md#where-panels-start) stand and which lists of the [Inspector](windows/Inspector.md) are folded; and for the last 200 projects and 200 scenes opened, [how each was left](../editor/Open-a-Scene.md#as-you-left-it). One that is missing, damaged or another version's gives the defaults, and `loupe.log` says so |
 | `recent.txt` | the last 10 scenes, recordings and source meshes opened, most recent first |
 | `autana.json` | the autana folders you added or had fetched, and the one you chose for each project; one that does not read is kept beside it as `autana.json.bad` ([Packages](windows/Packages.md#which-autana-a-project-uses)) |
 | `trusted-renderers.txt` | the autana folders you trust to run, one per line |
 | `boards.json` | the last board listing, shown at once on the next start ([View a board](../board/View-a-Board.md)) |
-| `sources.json` | each scene's [Textures, Marks and Show origin](windows/Viewport.md) choices and each [source mesh](../editor/Open-a-Source.md)'s Up axis and texture folder |
+| `sources.json` | each [source mesh](../editor/Open-a-Source.md)'s Up axis and texture folder; from an older Loupe also scenes' Textures, Marks and Show origin, taken over as each scene first opens |
 | `projects.txt` | the last 10 projects opened, most recent first |
 | `loupe.log` | every line the [Console](windows/Console.md) shows; the last run's is kept as `loupe-prev.log` |
 | `recordings/` | each board recording, `<board>-<yyyymmdd>-<hhmmss>.framerec` ([Boards](Boards.md)) |

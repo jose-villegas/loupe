@@ -1,0 +1,9 @@
+# The camera and the object remembered are gone from the scene: it opens through its own, with nothing selected.
+- loupe.open: ${PROJECT}
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 1}], timeout_s: 120}
+  check:
+    - {loupe.refusal: ~, eq: ""}
+    - {loupe.camera: ~, eq: camera}
+    - {loupe.fly_speed: ~, eq: 0}
+    - {loupe.scene_selected: ~, eq: ""}
+    - {loupe.debug_view: ~, eq: wireframe}

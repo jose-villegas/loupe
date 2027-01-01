@@ -29,14 +29,14 @@ constexpr float DEFAULT_SCALE = 1.0F;
 constexpr const char CONFIG_DIR[] = "config";
 
 struct Args {
-    std::string recipe, out = ".", lock_token;
+    std::string recipe, out = ".", state, lock_token;
     float scale = DEFAULT_SCALE;
     bool no_console = false;
     std::map<std::string, std::string> names;
 };
 
 const char USAGE[] = "usage: loupe-storyboard --recipe RECIPE.yaml [-o DIR] [--scale S] [--set NAME=VALUE]...\n"
-                     "                        [--lock-token TOKEN] [--console none]\n";
+                     "                        [--state FILE] [--lock-token TOKEN] [--console none]\n";
 
 // A flag and its value into `args`; false for a flag it does not know or a
 // value it cannot take.
@@ -47,6 +47,8 @@ take(Args& args, const std::pair<std::string, std::string>& given) {
         args.recipe = value;
     } else if (flag == "-o") {
         args.out = value;
+    } else if (flag == "--state") {
+        args.state = value;
     } else if (flag == "--lock-token") {
         args.lock_token = value;
     } else if (flag == "--console") {
@@ -103,6 +105,9 @@ main(int argc, char** argv) {
     }
     const std::filesystem::path out = loupe::from_utf8(args->out);
     loupe::storyboard::Runner runner(std::move(*loaded), out, args->names, args->lock_token);
-    const bool ran = loupe::run_scripted(args->scale, runner, out / CONFIG_DIR, args->lock_token);
+    const bool ran = loupe::run_scripted(runner, {.content_scale = args->scale,
+                                                  .config = out / CONFIG_DIR,
+                                                  .state = loupe::from_utf8(args->state),
+                                                  .lock_token = args->lock_token});
     return ran && runner.ok() ? 0 : 1;
 }

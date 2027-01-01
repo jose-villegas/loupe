@@ -18,7 +18,7 @@ name, kind and path. It docks right of the Viewport.
 | `run's timeline drives position` | the fields a director drives, by its name. They show its value at the shown time; one typed waits in the accent colour for [Key here](Timeline.md) |
 | Not taken | why the last edit was not: autana could not have opened the scene with it |
 | Path | a camera on a `.keys.toml` path: one row per key with its time. A click opens the key as a panel with its fields and picks it; another closes it. Several stay open at once. The picked key is the bright one, which the Viewport's handle moves and - removes; changing a field of another open key picks that one. The eye and look_at choice says which point the handle moves. A path from a `.glb` clip is shown, not edited; a keys file that did not read says so |
-| Path keys | the list's header, with the count; a click folds the list away, and back. At its foot, + adds a key on the curve at the shown frame's time, or after the last key from the path's end; - removes the picked key. A greyed one says why on hover |
+| Path keys | the list's header, with the count; a click folds the list away, and back, for the next run too. At its foot, + adds a key on the curve at the shown frame's time, or after the last key from the path's end; - removes the picked key. A greyed one says why on hover |
 | unsaved | `Unsaved changes (Ctrl+S saves)` or `No unsaved changes` |
 | status | what the last save did, or the file it did not write and why |
 | Saving | the scene is being saved; an edit made meanwhile stays unsaved |

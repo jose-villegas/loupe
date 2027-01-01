@@ -41,6 +41,7 @@
 
 - name: The scene once more, through its first camera
   loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --camera camera --dt 100
+- loupe.key: Escape
 - name: Fly a little forward
   loupe.hold: {key: W, ticks: 10, fly: Viewport}
 - name: Pick wireframe and keep flying
@@ -51,6 +52,8 @@
 
 - name: Through the tour
   loupe.open: ../../../third_party/autana/launcher/demo/sponza/sponza.scene.toml --camera tour --dt 100
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/shaded
 - loupe.click: //Outliner/tour
 - loupe.drag: {panel: Inspector, button: middle, by: [0, 0], wheel: -2}
 - loupe.click: "//Inspector/###key3"

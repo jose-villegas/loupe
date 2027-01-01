@@ -35,6 +35,12 @@ key_of(const fs::path& file) {
     return utf8(fs::absolute(file).lexically_normal());
 }
 
+// What is kept for `file`; null for nothing.
+nlohmann::json
+kept_of(const fs::path& config, const fs::path& file) { // NOLINT(bugprone-easily-swappable-parameters): folder, file
+    return config.empty() ? nlohmann::json() : read_kept(config).value(key_of(file), nlohmann::json());
+}
+
 } // namespace
 
 ViewSettings
@@ -42,43 +48,39 @@ view_settings(
     const fs::path& config, // NOLINT(bugprone-easily-swappable-parameters): the settings folder, then the file
     const fs::path& file) {
     ViewSettings settings;
-    if (config.empty()) {
-        return settings;
-    }
-    const nlohmann::json kept = read_kept(config);
-    const auto found = kept.find(key_of(file));
-    if (found == kept.end() || !found->is_object()) {
-        return settings;
-    }
-    const auto text = [&found](const char* key) {
-        const auto value = found->find(key);
-        return value != found->end() && value->is_string() ? value->get<std::string>() : std::string();
+    const nlohmann::json kept = kept_of(config, file);
+    const auto text = [&kept](const char* key) {
+        const auto value = kept.find(key);
+        return value != kept.end() && value->is_string() ? value->get<std::string>() : std::string();
     };
     const auto named = std::ranges::find(UP_NAMES, text(UP));
     if (named != UP_NAMES.end()) {
         settings.up = static_cast<Up>(named - UP_NAMES.begin());
     }
     settings.textures = from_utf8(text(TEXTURES));
-    const auto flag = [&found](const char* key, bool& kept_as) {
-        if (const auto on = found->find(key); on != found->end() && on->is_boolean()) {
-            kept_as = on->get<bool>();
-        }
-    };
-    flag(TEXTURED, settings.textured);
-    flag(MARKS, settings.marks);
-    flag(ORIGIN, settings.origin);
     return settings;
+}
+
+SceneSwitches
+older_switches(const fs::path& config, // NOLINT(bugprone-easily-swappable-parameters): as view_settings()
+               const fs::path& scene) {
+    const nlohmann::json kept = kept_of(config, scene);
+    const auto flag = [&kept](const char* key, bool otherwise) {
+        const auto on = kept.find(key);
+        return on != kept.end() && on->is_boolean() ? on->get<bool>() : otherwise;
+    };
+    SceneSwitches switches;
+    switches.textured = flag(TEXTURED, switches.textured);
+    switches.marks = flag(MARKS, switches.marks);
+    switches.origin = flag(ORIGIN, switches.origin);
+    return switches;
 }
 
 bool
 keep_view_settings(const fs::path& config, // NOLINT(bugprone-easily-swappable-parameters): as view_settings()
                    const fs::path& file, const ViewSettings& settings, std::string* why) {
     nlohmann::json kept = read_kept(config);
-    kept[key_of(file)] = {{UP, UP_NAMES.at(static_cast<size_t>(settings.up))},
-                          {TEXTURES, utf8(settings.textures)},
-                          {TEXTURED, settings.textured},
-                          {MARKS, settings.marks},
-                          {ORIGIN, settings.origin}};
+    kept[key_of(file)] = {{UP, UP_NAMES.at(static_cast<size_t>(settings.up))}, {TEXTURES, utf8(settings.textures)}};
     if (!write_lines(config / SOURCES_FILE, {kept.dump(2)})) {
         *why = std::format("cannot write {}", utf8(config / SOURCES_FILE));
         return false;

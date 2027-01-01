@@ -21,13 +21,16 @@ inline constexpr std::array<const char*, 6> UP_NAMES = {"+Y", "-Y", "+Z", "-Z", 
 struct ViewSettings {
     Up up = Up::PlusY;
     std::filesystem::path textures; // the folder its images were located in; empty for beside it
-    bool textured = true;           // for a scene, show the pack's textures
-    bool marks = true;              // and the marks over its picture
-    bool origin = false;            // with the lines through its origin
+};
+
+// A scene's switches, which older versions kept in the same file.
+struct SceneSwitches {
+    bool textured = true, marks = true, origin = false;
 };
 
 // `file`'s in <config>/sources.json; the defaults when it has none.
 ViewSettings view_settings(const std::filesystem::path& config, const std::filesystem::path& file);
+SceneSwitches older_switches(const std::filesystem::path& config, const std::filesystem::path& scene);
 // Keeps `settings` for `file`; false, with `why` set, when it cannot be written.
 bool keep_view_settings(const std::filesystem::path& config, const std::filesystem::path& file,
                         const ViewSettings& settings, std::string* why);

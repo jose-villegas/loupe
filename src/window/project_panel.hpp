@@ -22,6 +22,7 @@
 #include "window/background_job.hpp"
 #include "window/gpu.hpp"
 #include "window/imports.hpp"
+#include "window/left.hpp"
 #include "window/project_menu.hpp"
 
 namespace loupe::window {
@@ -75,6 +76,7 @@ struct ProjectView {
     std::vector<loupe::project::Asset> assets;
     std::vector<std::string> texts;
     std::vector<Folder> roots;
+    ProjectLeft left; // as it is remembered, kept up while it is open
     std::unique_ptr<loupe::project::Watcher> watcher;
     ImGuiTextFilter filter;
     std::vector<bool> kept;

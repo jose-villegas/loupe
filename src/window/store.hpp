@@ -1,11 +1,14 @@
 // What Loupe remembers between runs, in one JSON file of its settings folder:
 // a value for each place, such as "/loupe/window". A file that is missing,
-// damaged or of another version gives nothing, and the log says so.
+// damaged or of another version gives nothing, and the log says so. What is
+// remembered of a project or a scene is in window/left.hpp, which says how to
+// add to it; anything of Loupe itself gets a place of its own, as the panels.
 #pragma once
 
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include <nlohmann/json.hpp>
 
@@ -15,6 +18,11 @@ namespace loupe::window {
 
 class Store {
   public:
+    // How many projects and how many scenes the file keeps: those `opened` last, by the number of that name in each.
+    static constexpr size_t KEPT_EACH = 200;
+    // `file`'s place among the "projects" or the "scenes".
+    static std::string place(std::string_view level, const std::filesystem::path& file);
+
     // Remembers nothing: a scripted window's.
     Store() = default;
     // Reads `file`, at once: the window opens with what it says.

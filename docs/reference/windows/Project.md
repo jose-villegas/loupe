@@ -7,7 +7,7 @@ icon. It docks under the Outliner.
 
 | Control | Does |
 |---|---|
-| Filter | keeps the files whose path under its root holds it; `a,b` keeps either, `-a` drops `a`. Every folder holding a file kept opens |
+| Filter | keeps the files whose path under its root holds it; `a,b` keeps either, `-a` drops `a`. Every folder holding a file kept opens, and folds again once the filter is cleared |
 
 | On a row | Does |
 |---|---|

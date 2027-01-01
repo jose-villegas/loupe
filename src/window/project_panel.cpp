@@ -130,14 +130,17 @@ apply_filter(ProjectView& view) {
     view.filtered_for = view.filter.InputBuf;
 }
 
-// A folder's row, `name` its ID, open when `force_open`; its icon open or
-// closed as the node is, read as TreeNodeEx reads it; the icon alone while its
-// name is `edited`. `kept` is the room at the row's end its name leaves. Whether it is open.
+// A folder's row, its name as its ID, open when `force_open` or as `turned`
+// has it, which follows it; its icon open or closed as the node is, read as
+// TreeNodeEx reads it; the icon alone while its name is `edited`. `kept` is the
+// room at the row's end its name leaves. Whether it is open.
 bool
-folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open, bool edited, float kept) {
-    if (force_open) {
-        ImGui::SetNextItemOpen(true);
-    }
+folder_node(const Folder& folder, std::set<std::string>& turned, ImGuiTreeNodeFlags flags, bool force_open, bool edited,
+            float kept) {
+    const std::string& name = folder.name;
+    const std::string path = utf8(folder.path);
+    const bool starts_open = (flags & ImGuiTreeNodeFlags_DefaultOpen) != 0;
+    ImGui::SetNextItemOpen(force_open || starts_open != turned.contains(path));
     const bool open = ImGui::TreeNodeUpdateNextOpen(ImGui::GetID(name.c_str()), flags);
     const std::string icon = std::string(open ? icon::FOLDER_OPEN : icon::FOLDER) + " ";
     std::string shown = edited ? "" : name;
@@ -149,6 +152,11 @@ folder_node(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open, 
     // manual: data, the project's folders
     const bool expanded = ImGui::TreeNodeEx(name.c_str(), flags, "%s%s", icon.c_str(), shown.c_str());
     end_tree_row(false);
+    if (expanded == starts_open) {
+        turned.erase(path);
+    } else {
+        turned.insert(path);
+    }
     return expanded;
 }
 
@@ -157,6 +165,7 @@ struct Rows {
     ProjectView& view;
     const OpenScene& open;
     ProjectAsk& ask;
+    std::set<std::string>& turned; // ProjectLeft's; a copy while the filter opens every folder
 };
 
 // Takes `folder` as where files held over the last item's row go, and lights the row.
@@ -300,9 +309,10 @@ copy_notice(const Imports& imports, const fs::path& folder) {
 
 // A folder's row as folder_node() draws it, all of the panel's width, but for a copy's bar and Cancel at its end.
 bool
-folder_row(const std::string& name, ImGuiTreeNodeFlags flags, bool force_open, const WaitNotice& copy) {
+folder_row(const Folder& folder, std::set<std::string>& turned, ImGuiTreeNodeFlags flags, bool force_open,
+           const WaitNotice& copy) {
     const bool copies = !copy.text.empty();
-    return folder_node(name,
+    return folder_node(folder, turned,
                        flags | ImGuiTreeNodeFlags_SpanAvailWidth
                            | (copies ? ImGuiTreeNodeFlags_AllowOverlap : ImGuiTreeNodeFlags_None),
                        force_open, false, copies ? row_wait_least(true) : 0);
@@ -345,8 +355,8 @@ draw_folder(const Rows& rows, const Folder& folder) {
         const bool edited = menu.renaming == sub.path;
         const bool shown = rows.view.filter.IsActive() || reveals(rows.view, sub.path);
         const WaitNotice copy = copy_notice(rows.view.imports, sub.path);
-        const bool open = edited ? folder_node(sub.name, ImGuiTreeNodeFlags_OpenOnArrow, shown, true, 0)
-                                 : folder_row(sub.name, ImGuiTreeNodeFlags_OpenOnArrow, shown, copy);
+        const bool open = edited ? folder_node(sub, rows.turned, ImGuiTreeNodeFlags_OpenOnArrow, shown, true, 0)
+                                 : folder_row(sub, rows.turned, ImGuiTreeNodeFlags_OpenOnArrow, shown, copy);
         if (edited) {
             ImGui::SameLine(0.0F, 0.0F);
             draw_file_name(menu, rows.open);
@@ -376,6 +386,20 @@ drop_below(ProjectView& view) {
     }
 }
 
+// Has what is remembered of the project follow a file or folder renamed.
+void
+follow_left(ProjectLeft& left, const project::Renamed& renamed) {
+    const auto moved = [&renamed](const std::string& path) { return utf8(project::moved(from_utf8(path), renamed)); };
+    if (!left.scene.empty()) {
+        left.scene = moved(left.scene);
+    }
+    std::set<std::string> turned;
+    for (const std::string& folder : left.turned) {
+        turned.insert(moved(folder));
+    }
+    left.turned = std::move(turned);
+}
+
 // What the menus and the dialog did this tick, taken into `ask` and the view.
 void
 take_changes(ProjectView& view, ProjectAsk& ask) {
@@ -387,6 +411,7 @@ take_changes(ProjectView& view, ProjectAsk& ask) {
     if (done.renamed) {
         view.selected = project::moved(view.selected, *done.renamed);
         follow_rename(view, *done.renamed);
+        follow_left(view.left, *done.renamed);
         ask.renamed = std::move(done.renamed);
     }
     if (done.any) { // shown at once: the watch hears it a moment later
@@ -431,7 +456,9 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
     apply_filter(view);
     ProjectMenu& menu = view.menu;
     ProjectAsk ask;
-    const Rows rows = {.view = view, .open = open_scene, .ask = ask};
+    std::set<std::string> filtered = view.left.turned;
+    const Rows rows = {
+        .view = view, .open = open_scene, .ask = ask, .turned = view.filter.IsActive() ? filtered : view.left.turned};
     const bool editing = !menu.renaming.empty();
     menu.drawn = false;
     for (size_t i = 0; i < view.roots.size(); i++) {
@@ -439,7 +466,7 @@ draw_project(ProjectView& view, const OpenScene& open_scene) {
         // Two roots may share a folder name: each keeps its own IDs and open state.
         ImGui::PushID(static_cast<int>(i));
         const WaitNotice copy = copy_notice(view.imports, root.path);
-        const bool open = folder_row(root.name, ImGuiTreeNodeFlags_DefaultOpen,
+        const bool open = folder_row(root, rows.turned, ImGuiTreeNodeFlags_DefaultOpen,
                                      view.filter.IsActive() || reveals(view, root.path), copy);
         drop_row(view, root.path);
         folder_menu(menu, root.path, true, view.assets, open_scene);
