@@ -236,8 +236,8 @@ frame_box(ViewFlight& flight, box3f_t box) {
     start_flight(flight, pose, box, back);
 }
 
-std::optional<Pixel>
-draw_flight(ViewFlight& shown, MeshView& view) {
+std::optional<FrameRect>
+draw_flight_picture(ViewFlight& shown, MeshView& view, bool look) {
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
     const int width = std::max(1, static_cast<int>(room.x * pixels.x));
@@ -254,12 +254,17 @@ draw_flight(ViewFlight& shown, MeshView& view) {
         return std::nullopt;
     }
     ImGui::Image(picture, {static_cast<float>(width) / pixels.x, static_cast<float>(height) / pixels.y});
-    navigate(shown, ImGui::IsWindowFocused());
-    if (ImGui::IsItemClicked() && !ImGui::GetIO().KeyAlt && !shown.flying) {
-        const ImVec2 at = ImGui::GetMousePos();
-        const ImVec2 corner = ImGui::GetItemRectMin();
-        return Pixel{.x = static_cast<int>((at.x - corner.x) * pixels.x),
-                     .y = static_cast<int>((at.y - corner.y) * pixels.y)};
+    navigate(shown, ImGui::IsWindowFocused(), look);
+    return FrameRect{.min = ImGui::GetItemRectMin(), .max = ImGui::GetItemRectMax()};
+}
+
+std::optional<Pixel>
+draw_flight(ViewFlight& shown, MeshView& view) {
+    const auto frame = draw_flight_picture(shown, view);
+    if (frame && ImGui::IsItemClicked() && !ImGui::GetIO().KeyAlt && !shown.flying) {
+        const ImVec2 at = ImGui::GetMousePos(), pixels = ImGui::GetIO().DisplayFramebufferScale;
+        return Pixel{.x = static_cast<int>((at.x - frame->min.x) * pixels.x),
+                     .y = static_cast<int>((at.y - frame->min.y) * pixels.y)};
     }
     return std::nullopt;
 }

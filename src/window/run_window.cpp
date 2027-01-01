@@ -362,6 +362,7 @@ struct Shown {
     // The scene's reference beside it; none when not comparing.
     std::optional<window::CompareView> compare;
     window::SceneView scene;
+    std::chrono::steady_clock::time_point next_placement_draw;
     window::SceneLeft left;  // as it opened, and the switches nothing else holds (left_of())
     std::string compare_why; // why the last one asked for did not come
     std::vector<DebugView> views;
@@ -857,11 +858,7 @@ draw_settings(Shown& shown) {
         if (textures) {
             ui::flow(ImGui::GetFrameHeight());
         }
-        bool& local = shown.editor->local_axes;
-        if (tool_button("Local axes", ui::icon::WORLD, !local,
-                        local ? "Local axes: switch to world axes" : "World axes: switch to local axes")) {
-            local = !local;
-        }
+        window::draw_axes(*shown.editor);
     }
     ImGui::PopStyleVar();
 }
@@ -1049,8 +1046,14 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
     if (!shown.observer.on) {
         *ok &=
             window::sync(editor, [&shown](const std::string& object, const transformf_t& local, const Driven& driven) {
-                return shown.frames->place(object, local, driven);
+                return shown.frames->stage_place(object, local, driven);
             });
+        // Scene reads the engine's placements each tick. Give it ticks between processed draws during its drag.
+        if (!shown.scene.dragging || std::chrono::steady_clock::now() >= shown.next_placement_draw) {
+            *ok &= shown.frames->draw_placements();
+            constexpr auto PLACEMENT_REST = std::chrono::milliseconds(50);
+            shown.next_placement_draw = std::chrono::steady_clock::now() + PLACEMENT_REST;
+        }
         *ok &= window::sync_paths(
             editor,
             [&shown](const std::string& camera, Frames::PoseAt pose) {
@@ -2386,6 +2389,9 @@ Window::draw_docked(const window::EditMenu& menu) {
                                 {.demos = demo_sources_, .fetching = source_progress_});
     }
     const bool moved = draw_viewport_panel(status, asked);
+    if (shown_ && shown_->editor) {
+        window::finish_handles(*shown_->editor);
+    }
     draw_selection_panels(object_before, asked);
     if (shown_) {
         apply_shown(*shown_, folders_, asked, moved, was_on, menu, &ok_);

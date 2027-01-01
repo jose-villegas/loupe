@@ -49,7 +49,7 @@ struct PathEdit {
     std::set<uint32_t> open_keys;
     // While a key is dragged, by its handle or an inspector field: one SetKeys when it ends.
     editor::ListEdit<editor::SetKeys> drag;
-    bool handles_held = false;
+    ImGuiID handle_owner = 0;
     std::map<std::string, std::vector<editor::CameraKey>> packed, flown;
     uint32_t shown_ms = 0, frame_ms = 0;
     int shown_frame = 0;
@@ -128,7 +128,7 @@ struct MarkCanvas;
 // handle on the picked point; a click near a point picks it. `view` and
 // `projection` are the handles' (editor::view_matrix, projection_matrix).
 PathHandles draw_path(Editor& editor, const Frames& frames, const MarkCanvas& canvas, const mat4f_t& view,
-                      const mat4f_t& projection);
+                      const mat4f_t& projection, ImGuiID view_id, bool interact, bool clicked);
 // A key's field rows' labels: its time and its two points.
 constexpr std::array<const char*, 3> KEY_FIELD_LABELS = {"t (s)", "eye", "look_at"};
 // The selected camera's path as a list of its keys, each open one's time and

@@ -81,10 +81,14 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
     const ScenePicture picture{.mesh = *sources.reference, .camera = scene.flight.camera, .frame = scene.picture_frame};
     draw_shot(scene.shot, frames, &picture);
     draw_marks_buttons(editor.marks);
+    ui::flow(ImGui::GetFrameHeight());
+    draw_axes(editor);
     draw_lighting(sources, frames);
     draw_left_out(sources);
-    if (sources.drawn != frames.drawn() || scene.selection != editor.selected) {
+    if (sources.drawn != frames.drawn() || scene.placements != frames.placements()
+        || scene.selection != editor.selected) {
         sources.drawn = frames.drawn();
+        scene.placements = frames.placements();
         scene.selection = editor.selected;
         auto placed = placed_parts(sources.parts, frames, &editor.selected);
         if (!std::ranges::equal(placed, scene.placed, same_placement)) {
@@ -100,18 +104,23 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
     }
     scene.picture_frame = frames.index() - 1;
     MeshView& mesh = *sources.reference;
-    const auto click = draw_flight(scene.flight, mesh);
-    const FrameRect rect{.min = ImGui::GetItemRectMin(), .max = ImGui::GetItemRectMax()};
-    if (editor.marks.shown) {
-        mesh.copy_depth();
-    }
-    const draw::PictureDepth depth = mesh.drawing().depth();
-    const std::string icon =
-        draw_marks(editor, frames, {.camera = scene.flight.camera, .frame = rect, .through = {}, .depth = &depth});
-    if (!draw_view_cube("Scene", scene.flight.camera, rect) && click) {
-        const uint32_t id = icon.empty() ? mesh.drawing().instance_at(click->x, click->y) : 0;
-        editor.selected = id == 0 ? icon : sources.parts.at(id - 1).object;
-        editor.path.key.reset();
+    if (const auto rect = draw_flight_picture(scene.flight, mesh, editor.handle == Handle::Look)) {
+        if (editor.marks.shown || selected_path(editor) != nullptr) {
+            mesh.copy_depth();
+        }
+        const draw::PictureDepth depth = mesh.drawing().depth();
+        const auto pick = [&](ImVec2 at) -> std::string {
+            const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
+            const auto x = static_cast<int>((at.x - rect->min.x) * pixels.x);
+            const auto y = static_cast<int>((at.y - rect->min.y) * pixels.y);
+            const uint32_t id = mesh.drawing().instance_at(x, y);
+            return id == 0 ? std::string{} : sources.parts.at(id - 1).object;
+        };
+        draw_handles(editor, frames, {.camera = scene.flight.camera, .frame = *rect, .through = {}, .depth = &depth},
+                     true, pick);
+        scene.dragging = editor.handle_owner == ImGui::GetID("Handles");
+        ImGui::SetCursorScreenPos(rect->min);
+        draw_toolbox(editor);
     }
     trace_after_layout(sources);
     scene.left = flown_of(scene.flight);
@@ -149,6 +158,7 @@ prepare_sources(const DockPanels& panels, SceneView& scene, const Editor& editor
 void
 draw_scene_view(DockPanels& panels, SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,
                 const std::filesystem::path& config, const SceneSources& from) {
+    scene.dragging = false;
     if (!editor.frame_object.empty()) {
         scene.focus = true;
         scene.frame_object = std::exchange(editor.frame_object, {});

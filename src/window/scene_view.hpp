@@ -21,6 +21,8 @@ struct SceneView {
     std::optional<Flown> left; // where the view was when last shown, for it to start from
     Shot shot;
     int picture_frame = -1;
+    uint64_t placements = 0;
+    bool dragging = false;
     std::vector<draw::MeshPart> placed;
     std::string selection;
 };

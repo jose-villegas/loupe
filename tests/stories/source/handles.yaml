@@ -1,0 +1,35 @@
+# The same object and handles in Scene and Viewport; one undo restores both pictures.
+- loupe.open: ../../moved/moved.scene.toml --camera camera
+- loupe.click: //Viewport/**/Scale (R)
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: viewport-before.png}
+- loupe.double_click: //Outliner/prop
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
+  check: [{loupe.tool: ~, eq: Scale (R)}]
+- loupe.click: //Scene/**/Move (W)
+- loupe.click: //Scene/Local axes
+  check: [{loupe.tool: ~, eq: Move (W)}, {loupe.local_axes: ~, eq: false}]
+- loupe.click: //Scene/Copy Shot
+- loupe.clipboard: {png: scene-before.png}
+- name: Drag Scene's handle on the framed prop
+  loupe.drag: {panel: Scene, button: left, by: [0, -55]}
+  check: [{loupe.unsaved: ~, eq: true}, {loupe.scene_selected: ~, eq: prop}]
+- loupe.click: //Scene/Copy Shot
+- loupe.clipboard: {png: scene-moved.png}
+- loupe.click: //Viewport
+  check: [{loupe.tool: ~, eq: Move (W)}, {loupe.local_axes: ~, eq: false}]
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: viewport-moved.png}
+- loupe.key: ctrl+z
+  check: [{loupe.unsaved: ~, eq: false}]
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: viewport-undone.png}
+- loupe.click: //Scene
+- loupe.click: //Scene/Copy Shot
+- loupe.clipboard: {png: scene-undone.png}
+- loupe.double_click: //Outliner/sun
+- loupe.drag: {panel: Scene, button: left, by: [0, -55]}
+  check: [{loupe.unsaved: ~, eq: false}]
+- loupe.double_click: //Outliner/ridden
+- loupe.drag: {panel: Scene, button: left, by: [0, -55]}
+  check: [{loupe.unsaved: ~, eq: false}]
