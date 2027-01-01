@@ -2,13 +2,13 @@
 # (offscreen.cmake), each on files of its own in OUT: new_project makes a
 # project from the start panel, dismiss closes the dialogs without acting,
 # project_files uses the Project panel's menus, camera rebuilds a scene with
-# two cameras, drop_mesh drops mesh/shape.obj on an empty scene, and drop_files
+# two cameras, moved saves a moved prop by a rename, an addition and a copy, drop_mesh drops mesh/shape.obj on an empty scene, and drop_files
 # drops it on the window from outside the project, then copies another in; drop_waits drops it
 # on a project whose autana is still asked about; import_read picks imports
 # whose reads are held. Each run's output goes in
 # OUT/<recipe>.log; it fails when any run failed, after running them all.
 #
-#   cmake -DSTORYBOARD=... -DOUT=... -P tests/stories/authoring/run.cmake
+#   cmake -DSTORYBOARD=... -DSAME_IMAGE=... -DPYTHON=... -DOUT=... -P tests/stories/authoring/run.cmake
 cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/../../offscreen.cmake")
 
@@ -80,6 +80,39 @@ name = 'shape'
 mesh = '${CMAKE_CURRENT_LIST_DIR}/../../../third_party/autana/launcher/demo/stress/prop.import.toml'
 ")
 story(camera "SCENE=${OUT}/camera/main.scene.toml")
+file(WRITE "${OUT}/moved/main.scene.toml" "
+[[objects]]
+name = 'camera'
+position = [0.0, 1.0, 7.0]
+[objects.camera]
+
+[[objects]]
+name = 'near'
+position = [-0.5, 0.0, 0.5]
+rotation = [0.0, 30.0, 0.0]
+[objects.mesh_renderer]
+mesh = '${CMAKE_CURRENT_LIST_DIR}/../../../third_party/autana/launcher/demo/stress/prop.import.toml'
+")
+story(moved "SCENE=${OUT}/moved/main.scene.toml")
+# What is drawn before a save, then after it.
+foreach(pair "moved renamed" "again added" "turned copied" "again turn-undone"
+             "moved again-undone" "first move-undone")
+    string(REPLACE " " ";" pair "${pair}")
+    list(GET pair 0 before)
+    list(GET pair 1 after)
+    execute_process(COMMAND "${SAME_IMAGE}" "${OUT}/moved-run/${before}.png" "${OUT}/moved-run/${after}.png"
+                    RESULT_VARIABLE same)
+    if(NOT same EQUAL 0)
+        message("moved: FAILED: ${after}.png is not ${before}.png")
+        list(APPEND failed "moved ${after}")
+    endif()
+endforeach()
+execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/outline.py" "${OUT}/moved-run/scene-moved.png"
+                        "${OUT}/moved-run/scene-renamed.png" RESULT_VARIABLE same)
+if(NOT same EQUAL 0)
+    message("moved: FAILED: the renamed prop stands elsewhere in Scene")
+    list(APPEND failed "moved in Scene")
+endif()
 file(WRITE "${OUT}/in/loupe.project.toml" "name = 'files'\nroots = ['files']\n")
 file(WRITE "${OUT}/in/files/props/notes.txt" "kept\n")
 file(WRITE "${OUT}/in/files/main.scene.toml" "[[objects]]\nname = 'camera'\nposition = [0.0, 1.0, 5.0]\n\n[objects.camera]\n")

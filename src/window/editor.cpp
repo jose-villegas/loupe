@@ -4,6 +4,7 @@
 #include <array>
 #include <cfloat>
 #include <chrono>
+#include <cmath>
 #include <format>
 #include <memory>
 #include <string>
@@ -70,6 +71,37 @@ shown_placement(const Editor& editor, const editor::Object& object) {
     return editor.drag && editor.drag->object == object.path ? editor.drag->now : object.local;
 }
 
+// Whether `object` draws a mesh of its own.
+bool
+draws(const editor::Object& object) {
+    return std::ranges::any_of(object.components, [](const std::string& component) {
+        return component == "mesh_renderer" || component == "skinned_renderer";
+    });
+}
+
+// `object`'s local matrix in the engine with what its parent hands down, and the scale it hands its own children: the
+// pack moves a parent's uneven scale into them (autana's scene_asset.py), so the engine holds only even parents.
+struct EngineLocal {
+    mat4f_t handed = mat4f_identity(), local = mat4f_identity(), hands = mat4f_identity();
+};
+
+EngineLocal
+engine_local(const Editor& editor, const editor::Object& object) {
+    const std::vector<editor::Object>& objects = editor.work.docs.scene.objects;
+    EngineLocal out;
+    if (const editor::Object* parent = object.parent.empty() ? nullptr : editor.work.docs.scene.find(object.parent)) {
+        out.handed = engine_local(editor, *parent).hands;
+    }
+    out.local = mat4f_mul(out.handed, editor::to_matrix(shown_placement(editor, object)));
+    transformf_t whole;
+    if (transformf_from_mat(out.local, &whole) && !transformf_scale_is_even(&whole)
+        && std::ranges::find(objects, object.path, &editor::Object::parent) != objects.end()) {
+        out.hands = mat4f_from_trs(vec3f_zero(), quatf_identity(), whole.scale);
+        out.local = mat4f_mul(out.local, mat4f_invert_affine(out.hands));
+    }
+    return out;
+}
+
 // Moves the drag on `object` to `now`, starting it from the object's placement.
 void
 drag_to(Editor& editor, const editor::Object& object, const editor::Placement& now) {
@@ -95,15 +127,21 @@ editor::Placement
 handle_result(Handle handle, const editor::Move& drag) {
     editor::Placement out = drag.before;
     const editor::Placement& moved = drag.after;
-    const auto round = [](const std::array<float, 3>& values, float step) {
-        return std::array<float, 3>{editor::rounded(values[0], step), editor::rounded(values[1], step),
-                                    editor::rounded(values[2], step)};
+    // A value the drag did not move keeps the digits it has.
+    const auto round = [](std::array<float, 3> values, const std::array<float, 3>& before, float step) {
+        for (size_t i = 0; i < values.size(); i++) {
+            values[i] = std::fabs(values[i] - before[i]) < step / 2 ? before[i] : editor::rounded(values[i], step);
+        }
+        return values;
     };
     switch (handle) {
         case Handle::Look: break;
-        case Handle::Move: out.position = round(moved.position, editor::UNIT_STEP); break;
-        case Handle::Rotate: out.rotation_deg = round(moved.rotation_deg, editor::DEGREE_STEP); break;
-        case Handle::Scale: out.scale = round(moved.scale, editor::UNIT_STEP); break;
+        case Handle::Move: out.position = round(moved.position, out.position, editor::UNIT_STEP); break;
+        case Handle::Rotate:
+            out.rotation_deg = round(editor::nearest_angles(moved.rotation_deg, out.rotation_deg), out.rotation_deg,
+                                     editor::DEGREE_STEP);
+            break;
+        case Handle::Scale: out.scale = round(moved.scale, out.scale, editor::UNIT_STEP); break;
     }
     return out;
 }
@@ -218,7 +256,7 @@ editor_over(editor::Work& work, editor::SceneDoc doc) {
     const std::vector<editor::Object>& objects = editor.work.docs.scene.objects;
     editor.tree = object_tree(objects);
     for (const auto& object : objects) {
-        editor.sent[object.path] = object.local;
+        editor.sent[object.path] = editor::gizmo(engine_local(editor, object).local);
     }
     return editor;
 }
@@ -625,8 +663,8 @@ draw_view_cube(const char* id, const ViewCamera& camera, const FrameRect& frame)
     return ImGuizmo::IsViewManipulateHovered();
 }
 
-void
-draw_handles(Editor& editor, const Frames& frames, const MarkedView& picture, bool show_marks) {
+static void
+draw_overlays(Editor& editor, const Frames& frames, const MarkedView& picture, bool show_marks) {
     const FrameRect& frame = picture.frame;
     const ViewCamera& camera = picture.camera;
     const std::string icon = show_marks ? draw_marks(editor, frames, picture) : "";
@@ -643,7 +681,10 @@ draw_handles(Editor& editor, const Frames& frames, const MarkedView& picture, bo
     const MarkCanvas canvas{.view = picture, .draw = *draw, .dpi = ImGui::GetStyle().FontScaleDpi};
     const PathHandles on_path = draw_path(editor, frames, canvas, view, projection);
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
-    const std::optional<mat4f_t> parent = object != nullptr ? frames.parent_world(object->path) : std::nullopt;
+    std::optional<mat4f_t> parent = object != nullptr ? frames.parent_world(object->path) : std::nullopt;
+    if (parent) {
+        parent = mat4f_mul(*parent, engine_local(editor, *object).handed);
+    }
     bool over_handles = on_path.took_click;
     if (editor.handle != Handle::Look && !on_path.stands_in && object != nullptr && parent
         && editor::placeable(*object)) {
@@ -672,6 +713,20 @@ draw_handles(Editor& editor, const Frames& frames, const MarkedView& picture, bo
     }
 }
 
+void
+draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, bool show_marks) {
+    const auto camera = frames.view_camera();
+    if (!camera) {
+        return;
+    }
+    const PictureDepth depth = show_marks ? frames.depth() : PictureDepth{};
+    const std::string through = show_marks && frames.following() ? frames.active_camera() : "";
+    draw_overlays(
+        editor, frames,
+        {.camera = *camera, .frame = frame, .through = through, .depth = depth.camera.width > 0 ? &depth : nullptr},
+        show_marks);
+}
+
 bool
 unsaved(const Editor& editor) {
     return editor.work.docs.unsaved();
@@ -698,13 +753,17 @@ bool
 sync(Editor& editor, const PlaceFn& place) {
     bool ok = true;
     for (const editor::Object& object : editor.work.docs.scene.objects) {
-        const editor::Placement target = shown_placement(editor, object);
-        editor::Placement& sent = editor.sent[object.path];
-        if (sent == target) {
+        const EngineLocal target = engine_local(editor, object);
+        const editor::GizmoMatrix matrix = editor::gizmo(target.local);
+        editor::GizmoMatrix& sent = editor.sent[object.path];
+        // The pack takes no uneven scale on a parent that draws, nor one that shears a child: the object stays.
+        const bool taken = !draws(object) || editor::gizmo(target.hands) == editor::gizmo(mat4f_identity());
+        transformf_t local;
+        if (sent == matrix || !taken || !transformf_from_mat(target.local, &local)) {
             continue;
         }
-        if (place(object.path, editor::to_transform(target))) {
-            sent = target;
+        if (place(object.path, local)) {
+            sent = matrix;
         } else {
             ok = false;
         }

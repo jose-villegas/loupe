@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "editor/doc.hpp"
+#include "editor/placement.hpp"
 #include "editor/scene_tool.hpp"
 #include "engine/frames.hpp"
 #include "imgui.h"
@@ -94,7 +95,7 @@ struct Editor {
     SceneMarks marks;
     std::optional<Drag> drag;
     bool handles_held = false;
-    std::map<std::string, editor::Placement> sent;
+    std::map<std::string, editor::GizmoMatrix> sent; // each object's local matrix
     std::string status;
     bool reopens = false;                  // the scene opens again once saved: a save is a step (EditAsk::as_step)
     std::optional<std::string> saved_from; // the scene's text before the first save no step of the history holds
@@ -165,9 +166,8 @@ bool pick_click(const Editor& editor, const FrameRect& frame);
 // The cube in the picture's corner that shows which way `camera` looks; `id` tells
 // each view's from the others. True under the mouse, where a click picks nothing.
 bool draw_view_cube(const char* id, const ViewCamera& camera, const FrameRect& frame);
-struct MarkedView;
 // Draws the editor overlays and handles their clicks and drags.
-void draw_handles(Editor& editor, const Frames& frames, const MarkedView& picture, bool show_marks);
+void draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, bool show_marks = false);
 // Puts an object somewhere in the engine: Frames::place, or a test's stand-in.
 using PlaceFn = std::function<bool(const std::string& object, const transformf_t& local)>;
 // Places every object whose placement differs from what the engine was last
