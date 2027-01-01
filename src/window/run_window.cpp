@@ -846,9 +846,9 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, const std::filesystem:
     if (!shown.observer.on) {
         draw_settings(shown, config);
         draw_camera(shown, asked);
-        if (editing) {
-            window::draw_key_view(*shown.editor, *shown.frames);
-        }
+    }
+    if (editing) {
+        window::draw_key_view(*shown.editor, *shown.frames);
     }
     begin_tools(editing ? 4 : 2, true);
     if (editing) {
