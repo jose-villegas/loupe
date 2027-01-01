@@ -171,6 +171,11 @@ key_fields(Editor& editor, size_t index, const std::vector<CameraKey>& keys, std
     CameraKey key = keys[index];
     bool changed = false;
     bool ended = false;
+    const auto explain = [&](editor::PathField field) {
+        if (fault_field == field) {
+            ui::message_box(ui::DialogType::Error, refusal);
+        }
+    };
     ImGui::BeginDisabled(index == 0);
     if (field_row(KEY_FIELD_LABELS[0], column, std::span(&key.t, 1), TIME_SPEED, "%.3f")) {
         key.t = editor::clamp_time(keys, index, key.t);
@@ -178,19 +183,13 @@ key_fields(Editor& editor, size_t index, const std::vector<CameraKey>& keys, std
     }
     ended = ImGui::IsItemDeactivatedAfterEdit();
     ImGui::EndDisabled();
-    if (fault_field == editor::PathField::Time) {
-        ui::message_box(ui::DialogType::Error, refusal);
-    }
+    explain(editor::PathField::Time);
     changed |= field_row(KEY_FIELD_LABELS[1], 0, key.eye, POINT_SPEED, "%.4g");
     ended |= ImGui::IsItemDeactivatedAfterEdit();
-    if (fault_field == editor::PathField::Eye) {
-        ui::message_box(ui::DialogType::Error, refusal);
-    }
+    explain(editor::PathField::Eye);
     changed |= field_row(KEY_FIELD_LABELS[2], 0, key.look_at, POINT_SPEED, "%.4g");
     ended |= ImGui::IsItemDeactivatedAfterEdit();
-    if (fault_field == editor::PathField::LookAt) {
-        ui::message_box(ui::DialogType::Error, refusal);
-    }
+    explain(editor::PathField::LookAt);
     if (changed) {
         editor.path_refused = {};
         editor.path.drag.set(editor.work, editor.selected, editor::with_key(keys, index, key));
