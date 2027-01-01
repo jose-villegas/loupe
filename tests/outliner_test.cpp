@@ -122,7 +122,7 @@ rows(float scale) {
     work.docs.timelines["route"].bind = {{"rider", "eye"}};
     work.docs.timelines["route"].tracks = {track};
     ImGui::LogToBuffer();
-    loupe::window::draw_inspector(editor);
+    loupe::window::draw_inspector(editor, folded);
     ok &= check(logged().find("route's timeline drives position") != std::string::npos,
                 "the Inspector says which timeline drives a field");
     ImGui::End();

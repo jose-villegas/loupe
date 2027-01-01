@@ -1082,6 +1082,23 @@ play_built(TimelineEdit& edit, Frames& frames) {
     return false;
 }
 
+// Takes what the Inspector holds typed for the selected object's field `member` into `placement`; false for nothing.
+bool
+take_typed(Editor& editor, const std::string& member, editor::Placement* placement) {
+    const auto field = std::ranges::find_if(editor::PLACEMENT_FIELDS,
+                                            [&](const editor::PlacementField& each) { return member == each.name; });
+    const auto by = editor.driven.fields.find(member);
+    if (field == editor::PLACEMENT_FIELDS.end() || editor.driven.object != editor.selected
+        || by == editor.driven.fields.end()) {
+        return false;
+    }
+    const std::optional<std::array<float, 3>> typed = std::exchange(by->second.typed, std::nullopt);
+    if (typed) {
+        placement->*field->values = *typed;
+    }
+    return typed.has_value();
+}
+
 } // namespace
 
 void
@@ -1125,16 +1142,10 @@ key_here(Editor& editor, std::string* why) {
         *why = std::format("select {} to key its {}", object.empty() ? track.track : object, track.field);
         return false;
     }
-    editor::Placement typed = placed->local;
-    const auto waits = editor.driven.fields.find(track.member());
-    const bool is_typed = editor.driven.object == object && waits != editor.driven.fields.end() && waits->second.typed;
-    for (const editor::PlacementField& field : editor::PLACEMENT_FIELDS) {
-        if (is_typed && track.member() == field.name) {
-            typed.*field.values = *waits->second.typed;
-        }
-    }
+    editor::Placement shown = placed->local;
+    const bool typed = take_typed(editor, track.member(), &shown);
     // Back in the keys file's frame, which is the scene file's.
-    const std::optional<editor::Value> local = field_of(track.member(), engine_frame(editor::to_transform(typed)));
+    const std::optional<editor::Value> local = field_of(track.member(), engine_frame(editor::to_transform(shown)));
     if (!local || !track.editable()) {
         *why = std::format("Key here keys a placement; {} is not one", track.field);
         return false;
@@ -1146,12 +1157,9 @@ key_here(Editor& editor, std::string* why) {
     const float t = near == track.keys.end() ? edit.time_s : near->t;
     size_t index = 0;
     // With nothing typed it keys the curve where it stands. A track without keys has none yet: the object's own place.
-    const bool on_curve = !is_typed && !track.keys.empty();
+    const bool on_curve = !typed && !track.keys.empty();
     const editor::Value value = on_curve ? editor::Curve(track).at(t) : editor::without_offset(track, *local);
     now[*at] = editor::with_key_at(track, t, value, &index);
-    if (is_typed) {
-        waits->second.typed.reset();
-    }
     editor.work.push(std::make_unique<editor::SetTracks>(timeline->director, timeline->tracks, std::move(now)));
     edit.key = static_cast<int>(index);
     return true;

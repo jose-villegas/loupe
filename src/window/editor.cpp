@@ -225,6 +225,17 @@ pick(Editor& editor, const Frames& frames, const mat4f_t& clip_from_world, const
     }
 }
 
+// Takes `values` for the field: a driven one (`by`) keeps them for Key here, another moves the drag.
+void
+take_field(Editor& editor, const editor::Object& object, const editor::PlacementField& field, DrivenField* by,
+           const editor::Placement& values) {
+    if (by != nullptr) {
+        by->typed = values.*field.values;
+    } else {
+        drag_to(editor, object, values);
+    }
+}
+
 // One inspector row per placement field, its values `column` along, dragged or typed. A change moves the drag;
 // letting go ends it. A driven field shows the timeline's value, and keeps what is typed for Key here.
 void
@@ -239,11 +250,7 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
         }
         ImGui::PushStyleColor(ImGuiCol_Text, waits ? SELECTED_MARK : ImGui::GetColorU32(ImGuiCol_Text));
         if (field_row(editor::PLACEMENT_FIELDS[i].name, column, placement.*field.values, FIELD_SPEEDS[i], "%.4g")) {
-            if (by != nullptr) {
-                by->typed = placement.*field.values;
-            } else {
-                drag_to(editor, object, placement);
-            }
+            take_field(editor, object, field, by, placement);
         }
         if (ImGui::IsItemDeactivatedAfterEdit()) {
             end_drag(editor);
@@ -314,12 +321,12 @@ handle_driven(const Editor& editor, const editor::Object& object, Handle handle)
     return false;
 }
 
-// The selected `object`'s handles at `at` under `parent`: a drag moves it, and letting go ends the drag in one edit.
+// The selected `object`'s handles under `parent`: a drag moves it, and letting go ends the drag in one edit.
 // Grey and still where a timeline drives the field. True while the mouse is over them.
 bool
-object_handles(Editor& editor, const editor::Object& object, const mat4f_t& at, const mat4f_t& parent,
-               const GizmoMatrix& view, const GizmoMatrix& projection) {
-    GizmoMatrix moved = gizmo(engine_frame(at));
+object_handles(Editor& editor, const editor::Object& object, const mat4f_t& parent, const GizmoMatrix& view,
+               const GizmoMatrix& projection) {
+    GizmoMatrix moved = gizmo(engine_frame(mat4f_mul(parent, editor::to_matrix(standing(editor, object)))));
     ImGuizmo::Enable(!handle_driven(editor, object, editor.handle));
     const ImGuizmo::MODE mode = editor.local_axes ? ImGuizmo::LOCAL : ImGuizmo::WORLD;
     if (ImGuizmo::Manipulate(view.data(), projection.data(), operation(editor.handle), mode, moved.data())) {
@@ -817,8 +824,7 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, const
     bool over_handles = on_path.took_click;
     if (editor.handle != Handle::Look && !on_path.stands_in && object != nullptr && parent
         && editor::placeable(*object)) {
-        over_handles = object_handles(editor, *object, mat4f_mul(*parent, editor::to_matrix(standing(editor, *object))),
-                                      *parent, gizmo_view, gizmo_projection);
+        over_handles = object_handles(editor, *object, *parent, gizmo_view, gizmo_projection);
     } else if (editor.handles_held) {
         // The object went away or stopped placing mid-drag: the drag ends here.
         end_drag(editor);

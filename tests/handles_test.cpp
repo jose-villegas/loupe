@@ -412,7 +412,8 @@ typed(Stage& stage) {
     for (const uint32_t t_ms : {20U, 40U}) {
         ok &= check(stage.frames.seek_director("route", t_ms), "the route is held");
         look();
-        const auto drawn = loupe::engine_frame(*stage.frames.local_pose("ridden")).position;
+        const auto drawn =
+            loupe::engine_frame(stage.frames.local_pose("ridden").value_or(transformf_identity())).position;
         const std::array<float, 3>& at = shown().timeline;
         ok &= check(vec3f_length(vec3f_sub(drawn, {at[0], at[1], at[2]})) < 1e-4F && !shown().typed,
                     std::format("the field shows the timeline at {} ms", t_ms));

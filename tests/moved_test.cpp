@@ -102,7 +102,8 @@ cases() {
 
 // The scene file opened as Loupe opens it, stepped to where `test` edits it.
 std::unique_ptr<loupe::Frames>
-open_scene(const std::string& scene, const std::string& bmp, const Case& test) {
+open_scene(const std::string& scene, // NOLINT(bugprone-easily-swappable-parameters): the file, then its picture
+           const std::string& bmp, const Case& test) {
     loupe::Options options;
     options.scene = scene;
     options.out_bmp = bmp;

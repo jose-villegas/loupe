@@ -174,7 +174,7 @@ class Frames {
 
     // What place() was told.
     struct Placed {
-        transformf_t local;
+        transformf_t local{};
         Driven driven;
     };
 
