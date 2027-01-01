@@ -81,11 +81,10 @@ struct Refused {
     std::string object, why;
 };
 
-// A field of the selected object that a timeline drives, as the timeline has it at its director's time `t_ms`.
-// `typed` in the Inspector, it waits for Key here, which is the edit: until then the scene is not changed.
+// A field of the selected object at the shown time. A typed timeline value waits for Key here.
 struct DrivenField {
     uint32_t t_ms = 0;
-    std::array<float, 3> timeline{};
+    std::array<float, 3> value{};
     std::optional<std::array<float, 3>> typed;
 };
 

@@ -1,7 +1,7 @@
 # What moved_test moves: a prop of its own, one scaled unevenly, one under a
 # turned and scaled parent, one under an unevenly scaled group, and a skinned
 # capybara mid-walk, under a runtime sun, and a prop whose place a timeline drives
-# until it ends. One camera stands still, one is on a path.
+# until it ends. Two cameras stand still, one is on a path.
 tonemap_white = 0.3
 
 [ambient]
@@ -37,6 +37,13 @@ timeline = "dolly"
 wrap = "loop"
 play = true
 bind = { camera = "dolly" }
+
+[[objects]]
+name = "visitor"
+position = [0.0, 0.8, 3.0]
+[objects.camera]
+half_fov_short_tan = 0.5
+near_z = 0.05
 
 [[objects]]
 name = "prop"

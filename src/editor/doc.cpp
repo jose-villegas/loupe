@@ -39,6 +39,11 @@ driver_of(const Docs& docs, const std::string& object, const std::string& field)
             }
         }
     }
+    if (const Object* camera = docs.scene.find(object);
+        camera != nullptr && camera->path_source && (field == "position" || field == "rotation")
+        && (camera->path_source->keys.empty() || docs.paths.contains(object))) {
+        return {.director = {}, .camera_path = true};
+    }
     return {};
 }
 
