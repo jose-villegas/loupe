@@ -197,7 +197,7 @@ include(cmake/carried_python.cmake)
 
 # A source mesh drawn on a Vulkan device its caller opened: no window, SDL or
 # ImGui, which this library's includes do not reach.
-add_library(loupe_draw STATIC src/draw/depth_copy.cpp src/draw/gpu_device.cpp src/draw/gpu_memory.cpp src/draw/mesh_drawing.cpp
+add_library(loupe_draw STATIC src/draw/image_copy.cpp src/draw/gpu_device.cpp src/draw/gpu_memory.cpp src/draw/mesh_drawing.cpp
                               src/draw/path_trace.cpp src/draw/denoise.cpp src/draw/ray_drawing.cpp)
 target_link_libraries(loupe_draw PUBLIC loupe_core volk::volk)
 # Tracing on the CPU takes ten times as long unoptimized: a minute a sample on Bistro.
@@ -219,6 +219,7 @@ add_library(loupe_window OBJECT
     src/window/imports.cpp
     src/window/new_project.cpp
     src/window/mesh_view.cpp
+    src/window/mesh_outline.cpp
     src/window/compare_view.cpp
     src/window/progressive.cpp
     src/window/observer.cpp

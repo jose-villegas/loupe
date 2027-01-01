@@ -31,6 +31,11 @@
 - loupe.wait: {until: [{loupe.scene_samples: ~, gt: 1}], timeout_s: 60}
 - loupe.click: //Scene/Copy Shot
 - loupe.clipboard: {png: moved.png}
+- loupe.wait: {until: [{loupe.scene_samples: ~, gt: 1}], timeout_s: 60}
+- loupe.keep: {SAMPLES: scene_samples}
+- name: Picking a different object leaves the trace accumulating
+  loupe.click: //Outliner/near/far
+  check: [{loupe.scene_selected: ~, eq: far}, {loupe.scene_samples: ~, ge: "${SAMPLES}"}]
 - loupe.double_click: //Outliner/near
 - loupe.key: Escape
 - loupe.wait: {until: [{loupe.scene_samples: ~, gt: 1}], timeout_s: 60}

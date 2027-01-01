@@ -28,6 +28,8 @@ the window goes on, and **Cancel** ends it.
 Loupe keeps the axis and the folder for each file. To see a source beside the
 scene made from it, [compare the two](Compare-with-Source.md).
 
+An orange dashed outline follows the visible edges of the picked object.
+
 The meshes of the demo project's Bistro and Sponza, `bistro.obj` and
 `sponza.obj`, open once Loupe has fetched them, which it does by itself when
 [their scene opens](Compare-with-Source.md).

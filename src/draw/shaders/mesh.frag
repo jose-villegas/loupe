@@ -4,9 +4,6 @@
 
 const uint CUT_OUT = 1u;
 const uint TINTED = 2u;
-const uint MARKED = 4u;
-const vec3 MARK = vec3(1.0, 0.35, 0.02); // the selection's orange, linear
-const float MARK_SHARE = 0.55;
 const float AMBIENT = 0.35;
 
 layout(push_constant) uniform Draw {
@@ -45,9 +42,6 @@ void main() {
         discard;
     }
     vec3 lit = (draw.flags & TINTED) != 0u ? to_linear(unpackUnorm4x8(tint[drawn]).rgb) : surface.rgb;
-    if ((draw.flags & MARKED) != 0u) {
-        lit = mix(lit, MARK, MARK_SHARE);
-    }
     float facing = 0.5 + 0.5 * dot(normalize(normal), draw.to_light.xyz);
     picture = vec4(to_srgb(clamp(lit * mix(AMBIENT, 1.0, facing), 0.0, 1.0)), 1.0);
     triangle = draw.instance_id != 0u ? draw.instance_id : drawn + 1u;

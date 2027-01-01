@@ -55,6 +55,10 @@ foreach(path IN LISTS recipes)
         execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/handles.py" "${OUT}/handles"
                         COMMAND_ERROR_IS_FATAL ANY)
     endif()
+    if(recipe STREQUAL "scene")
+        execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/outline.py" "${OUT}/scene"
+                        COMMAND_ERROR_IS_FATAL ANY)
+    endif()
     if(recipe STREQUAL "key_view" OR recipe STREQUAL "key_loop")
         execute_process(COMMAND "${PYTHON}" "${CMAKE_CURRENT_LIST_DIR}/key_view.py" "${OUT}/${recipe}"
                         COMMAND_ERROR_IS_FATAL ANY)

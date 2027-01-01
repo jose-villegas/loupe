@@ -408,10 +408,7 @@ Scene::accumulate(Ray ray, Noise& noise, Pixel& pixel, Guide& guide, bool first)
             n = vec3f_scale(n, -1);
         }
         const Vec start = offset_origin(hit, ray);
-        Vec colour = hit.colour;
-        if (depth == 0 && part.selected) {
-            colour = vec3f_add(vec3f_scale(colour, 0.45F), vec3f_scale({1, 0.35F, 0.02F}, 0.55F));
-        }
+        const Vec colour = hit.colour;
         const Vec light = direct(start, n, noise);
         if (depth == 0) {
             surface = colour;

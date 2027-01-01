@@ -137,13 +137,6 @@ object_of(const SourceMesh& mesh, uint32_t row) {
                                        : std::optional(static_cast<size_t>(found - mesh.objects.begin()));
 }
 
-void
-select(SourceView& shown, std::optional<size_t> object) {
-    shown.selected = object;
-    shown.view->drawing().highlight(object ? std::optional(static_cast<uint32_t>(*object)) : std::nullopt);
-    shown.flight.changed = true;
-}
-
 // The Up menu, and what the file lacks with the button that mends it.
 SourceAsk
 draw_bar(const SourceView& shown) {
@@ -258,19 +251,25 @@ draw_flight_picture(ViewFlight& shown, MeshView& view, bool look) {
     return FrameRect{.min = ImGui::GetItemRectMin(), .max = ImGui::GetItemRectMax()};
 }
 
-std::optional<Pixel>
-draw_flight(ViewFlight& shown, MeshView& view) {
-    const auto frame = draw_flight_picture(shown, view);
-    if (frame && ImGui::IsItemClicked() && !ImGui::GetIO().KeyAlt && !shown.flying) {
-        const ImVec2 at = ImGui::GetMousePos(), pixels = ImGui::GetIO().DisplayFramebufferScale;
-        return Pixel{.x = static_cast<int>((at.x - frame->min.x) * pixels.x),
-                     .y = static_cast<int>((at.y - frame->min.y) * pixels.y)};
+static void
+draw_source_picture(SourceView& shown, bool animate) {
+    MeshView& mesh = *shown.view;
+    const auto frame = draw_flight_picture(shown.flight, mesh);
+    if (!frame) {
+        return;
     }
-    return std::nullopt;
+    if (ImGui::IsItemClicked() && !ImGui::GetIO().KeyAlt && !shown.flight.flying) {
+        const ImVec2 at = ImGui::GetMousePos(), pixels = ImGui::GetIO().DisplayFramebufferScale;
+        const auto x = static_cast<int>((at.x - frame->min.x) * pixels.x);
+        const auto y = static_cast<int>((at.y - frame->min.y) * pixels.y);
+        const auto row = mesh.drawing().row_at(x, y);
+        shown.selected = row ? object_of(shown.mesh(), *row) : std::nullopt;
+    }
+    mesh.outline(frame->min, frame->max, {.source_object = shown.selected}, animate);
 }
 
 SourceAsk
-draw_source(SourceView& shown) {
+draw_source(SourceView& shown, bool animate) {
     const SourceAsk ask = draw_bar(shown);
     if (std::exchange(shown.flight.frame_selected, false)) {
         const box3f_t local = shown.selected ? shown.mesh().objects.at(*shown.selected).box : box3f_empty();
@@ -282,12 +281,9 @@ draw_source(SourceView& shown) {
                                                  mat4f_apply(&world, local.hi)));
         }
     }
-    if (const auto click = draw_flight(shown.flight, *shown.view)) {
-        const std::optional<uint32_t> row = shown.view->drawing().row_at(click->x, click->y);
-        select(shown, row ? object_of(shown.mesh(), *row) : std::nullopt);
-    }
+    draw_source_picture(shown, animate);
     if (shown.selected && ui::clear_selection_key()) {
-        select(shown, std::nullopt);
+        shown.selected.reset();
     }
     return ask;
 }
@@ -320,7 +316,7 @@ draw_source_outliner(SourceView& shown, const ImGuiTextFilter& filter) {
             const size_t object = filter.IsActive() ? shown.matches[index] : index;
             ImGui::PushID(static_cast<int>(object)); // two objects may share a name
             if (mesh_row(objects[object].name, shown.selected == object)) {
-                select(shown, object);
+                shown.selected = object;
             }
             ImGui::PopID();
         }

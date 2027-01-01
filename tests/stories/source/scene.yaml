@@ -30,6 +30,16 @@
 - loupe.key: Escape
 - loupe.drag: {panel: Scene, button: left, by: [0, 0]}
   check: [{loupe.scene_selected: ~, eq: far}]
+- loupe.wait: 6
+- loupe.screenshot: {out: selected.png, crop: Scene}
+- loupe.click: //Scene/Copy Shot
+- loupe.clipboard: {png: selected-copy.png}
+- loupe.key: Escape
+- loupe.screenshot: {out: clear.png, crop: Scene}
+- loupe.click: //Scene/Copy Shot
+- loupe.clipboard: {png: clear-copy.png}
+- loupe.drag: {panel: Scene, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, eq: far}]
 - name: The Inspector moves the picked copy out of the picture
   loupe.input: {ref: "//Inspector/position/$$0", value: "30"}
   check: [{loupe.unsaved: ~, eq: true}]

@@ -11,6 +11,7 @@
 #include <span>
 #include <utility>
 #include <vector>
+#include "draw/image_copy.hpp"
 
 #include "draw/gpu_memory.hpp"
 #include "draw/ray_drawing.hpp"
@@ -47,7 +48,6 @@ constexpr VkDeviceSize STAGING_BYTES = VkDeviceSize{64} << 20U;
 // Where an image's texels may start in a staging buffer: a multiple of 4 and of a block's 8 or 16 bytes.
 constexpr VkDeviceSize COPY_ALIGN = 16;
 constexpr uint32_t TINTED = 2;
-constexpr uint32_t MARKED = 4;
 
 // mesh.vert's and mesh.frag's push constants.
 struct Draw {
@@ -277,15 +277,15 @@ struct MeshDrawing::State {
     bool drawn = false;     // `triangles` and `depth` hold a picture's
     ViewCamera drawn_from;  // that picture's camera
     bool depth_due = false; // its depth is not copied yet
-    DepthCopy depth_copy;
+    ImageCopy depth_copy, ids_copy;
+    uint64_t raster_revision = 0, copied_ids = 0;
 
     std::vector<MeshPart> parts;
     std::unique_ptr<RayDrawing> rays;
     bool tinted = false;
-    std::optional<uint32_t> marked; // the object highlight() named
 
     State(const GpuDevice& gpu, source::SourceMesh&& source)
-        : device(gpu), mesh(std::move(source)), depth_copy(gpu),
+        : device(gpu), mesh(std::move(source)), depth_copy(gpu), ids_copy(gpu),
           parts{{.first_object = 0, .objects = static_cast<uint32_t>(mesh.objects.size())}} {}
 
     ~State();
@@ -750,8 +750,7 @@ MeshDrawing::State::record(VkCommandBuffer commands, const ViewCamera& camera, c
         const SourceMaterial& material = mesh.materials.at(range.material);
         draw.colour = material.colour;
         draw.first_triangle = range.first_index / 3;
-        draw.flags = (material.cut_out ? CUT_OUT : 0U) | (tinted ? TINTED : 0U)
-                     | (part.selected || range.object == marked ? MARKED : 0U);
+        draw.flags = (material.cut_out ? CUT_OUT : 0U) | (tinted ? TINTED : 0U);
         vkCmdPushConstants(commands, layout, BOTH, 0, sizeof draw, &draw);
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &surfaces.at(range.material),
                                 0, nullptr);
@@ -849,11 +848,6 @@ MeshDrawing::tint(std::span<const uint32_t> row_colours) {
     s.write_tint_set();
 }
 
-void
-MeshDrawing::highlight(std::optional<uint32_t> object) {
-    state_->marked = object;
-}
-
 bool
 MeshDrawing::resize(int width, int height) {
     return width > 0 && height > 0 && state_->resize(static_cast<uint32_t>(width), static_cast<uint32_t>(height));
@@ -866,20 +860,45 @@ MeshDrawing::record(VkCommandBuffer commands, const ViewCamera& camera) {
         state_->drawn = true;
         state_->drawn_from = camera;
         state_->depth_due = true;
+        ++state_->raster_revision;
     }
 }
 
 void
 MeshDrawing::copy_depth(VkCommandBuffer commands) {
     State& s = *state_;
-    if (s.depth_due && s.depth_copy.record(commands, s.depth, s.drawn_from)) {
+    if (s.depth_due && s.depth_copy.record(commands, s.depth, VK_IMAGE_ASPECT_DEPTH_BIT, s.drawn_from)) {
         s.depth_due = false;
     }
 }
 
 PictureDepth
 MeshDrawing::depth() {
-    return state_->depth_copy.latest();
+    const auto read = state_->depth_copy.latest();
+    return {.camera = read.camera,
+            .values = std::span(static_cast<const float*>(read.pixels), read.count),
+            .stride = static_cast<size_t>(read.camera.width),
+            .near_value = read.camera.near_z};
+}
+
+void
+MeshDrawing::copy_ids(VkCommandBuffer commands) {
+    State& s = *state_;
+    if (s.drawn && s.copied_ids != s.raster_revision
+        && s.ids_copy.record(commands, s.triangles, VK_IMAGE_ASPECT_COLOR_BIT, s.drawn_from, s.raster_revision)) {
+        s.copied_ids = s.raster_revision;
+    }
+}
+
+MeshDrawing::VisibleIds
+MeshDrawing::visible_ids() {
+    const auto read = state_->ids_copy.latest();
+    return {.pixels = {static_cast<const uint32_t*>(read.pixels), read.count}, .revision = read.revision};
+}
+
+uint64_t
+MeshDrawing::raster_revision() const {
+    return state_->raster_revision;
 }
 
 VkImageView
@@ -969,7 +988,7 @@ size_t
 MeshDrawing::memory_bytes() const {
     const State& s = *state_;
     size_t bytes = s.vertices.bytes + s.indices.bytes + s.tints.bytes + s.white.bytes + s.picture.bytes
-                   + s.triangles.bytes + s.depth.bytes + s.depth_copy.memory_bytes();
+                   + s.triangles.bytes + s.depth.bytes + s.depth_copy.memory_bytes() + s.ids_copy.memory_bytes();
     for (const GpuImage& image : s.images) {
         bytes += image.bytes;
     }
