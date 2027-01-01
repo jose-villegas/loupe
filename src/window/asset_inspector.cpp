@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <format>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -15,6 +16,7 @@
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
+#include "window/list.hpp"
 #include "window/panels.hpp"
 #include "window/theme.hpp"
 #include "window/wait_notice.hpp"
@@ -126,24 +128,19 @@ draw_tables(const project::ImportRead& read) {
     }
 }
 
-// The scenes `import` is used by, each a link that opens it; the one clicked, if any.
+// The scenes `import` is used by; the one clicked, to open, if any.
 std::optional<fs::path>
-draw_used_by(const project::Asset* import) {
-    ImGui::SeparatorText(USED_BY);
-    if (import == nullptr || import->used_by.empty()) {
-        hint("No scene in the project uses it");
-        return std::nullopt;
-    }
-    std::optional<fs::path> open;
-    for (const fs::path& scene : import->used_by) {
-        const std::string label = std::string(icon::of(project::AssetKind::Scene)) + " " + utf8(scene.filename());
-        // manual: data, the scenes that use the import
-        if (ImGui::TextLink(label.c_str())) {
-            open = scene;
-        }
-        ImGui::SetItemTooltip("%s", utf8(scene).c_str());
-    }
-    return open;
+draw_used_by(const project::Asset* import, FoldedLists& folded) {
+    const std::vector<fs::path> scenes = import == nullptr ? std::vector<fs::path>{} : import->used_by;
+    const auto entry = [&scenes](size_t i) {
+        const std::string name = label_of(utf8(scenes[i].filename()));
+        return ListEntry{.label = std::format("{} {}", icon::of(project::AssetKind::Scene), name),
+                         .detail = {},
+                         .tip = "Open " + utf8(scenes[i])};
+    };
+    const ListAsk ask = draw_list(
+        folded, {.name = USED_BY, .count = scenes.size(), .entry = entry, .empty = "No scene in the project uses it"});
+    return ask.clicked ? std::optional(scenes[*ask.clicked]) : std::nullopt;
 }
 
 // Ignore a read overtaken by a new selection, scene open or project scan.
@@ -260,7 +257,7 @@ probe_view(ProbePanel& panel, Editor& editor, const InspectorScene& scene, const
 }
 
 void
-probe_status(ProbePanel& panel, const Editor& editor, const editor::ProbeSettings& settings) {
+probe_status(ProbePanel& panel, const Editor& editor, const editor::ProbeSettings& settings, FoldedLists& folded) {
     if (settings.baked && (settings.values != settings.packed || editor.probe_edit.open())) {
         constexpr const char* older =
             "The light grid is older than these settings. Bake the probes again, then open the scene again.";
@@ -268,7 +265,7 @@ probe_status(ProbePanel& panel, const Editor& editor, const editor::ProbeSetting
         panel.shown += " ";
         panel.shown += older;
     }
-    draw_save_status(editor);
+    draw_save_status(editor, folded);
 }
 
 std::optional<fs::path>
@@ -314,7 +311,7 @@ draw_probes(ProjectView& view, const fs::path& folder, const InspectorScene& sce
     const auto& settings = docs.at(name);
     probe_rows(panel, editor, settings, name);
     probe_view(panel, *editor, scene, settings);
-    probe_status(panel, *editor, settings);
+    probe_status(panel, *editor, settings, scene.folded);
     return std::nullopt;
 }
 
@@ -366,7 +363,7 @@ draw_asset_inspector(ProjectView& view, const fs::path& folder, const InspectorS
     draw_validity(*read->read);
     ImGui::TextDisabled("%s Read-only until P2", icon::READ_ONLY);
     draw_tables(*read->read);
-    return draw_used_by(asset_at(view, *import));
+    return draw_used_by(asset_at(view, *import), scene.folded);
 }
 
 std::string

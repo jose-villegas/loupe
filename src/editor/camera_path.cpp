@@ -16,6 +16,8 @@ using Quat = std::array<double, 4>; // xyzw
 constexpr size_t AXES = 3;
 // The fewest keys a path has, as camera_keys.py requires.
 constexpr size_t MIN_KEYS = 2;
+// A view less level than this has no heading worth keeping.
+constexpr float MIN_LEVEL = 1e-3F;
 
 bool
 finite(const Point& point) {
@@ -50,6 +52,23 @@ look_rotation(const Point& eye, const Point& look_at) {
 float
 distance(const Point& a, const Point& b) {
     return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+// How far from the eye look_at stands at `seconds`, between the keys either side.
+float
+reach_at(const std::vector<CameraKey>& keys, float seconds) {
+    const auto next = std::ranges::upper_bound(keys, seconds, {}, &CameraKey::t);
+    const CameraKey& b = next == keys.end() ? keys.back() : *next;
+    const CameraKey& a = next == keys.begin() ? keys.front() : *(next - 1);
+    const float span = b.t - a.t;
+    const float share = span > 0.0F ? std::clamp((seconds - a.t) / span, 0.0F, 1.0F) : 0.0F;
+    return distance(a.eye, a.look_at) + ((distance(b.eye, b.look_at) - distance(a.eye, a.look_at)) * share);
+}
+
+// Rounded as the handles round theirs.
+Point
+rounded_point(const Point& point) {
+    return {rounded(point[0], UNIT_STEP), rounded(point[1], UNIT_STEP), rounded(point[2], UNIT_STEP)};
 }
 
 } // namespace
@@ -144,14 +163,7 @@ clip_seconds(const std::vector<CameraKey>& keys, uint32_t t_ms) {
 CameraKey
 key_on(const PathCurve& curve, const std::vector<CameraKey>& keys, float seconds) {
     const transformf_t pose = pose_on(curve, seconds);
-    // The look distance between the keys either side, by time.
-    const auto next = std::ranges::upper_bound(keys, seconds, {}, &CameraKey::t);
-    const CameraKey& b = next == keys.end() ? keys.back() : *next;
-    const CameraKey& a = next == keys.begin() ? keys.front() : *(next - 1);
-    const float span = b.t - a.t;
-    const float share = span > 0.0F ? std::clamp((seconds - a.t) / span, 0.0F, 1.0F) : 0.0F;
-    const float reach =
-        distance(a.eye, a.look_at) + ((distance(b.eye, b.look_at) - distance(a.eye, a.look_at)) * share);
+    const float reach = reach_at(keys, seconds);
     // glTF's camera looks down its local -Z.
     const vec3f_t forward = quatf_rotate(pose.rotation, vec3f_t{0.0F, 0.0F, -1.0F});
     CameraKey key;
@@ -210,16 +222,48 @@ with_key_added(const std::vector<CameraKey>& keys, float seconds, size_t* added)
     if (seconds - keys[index - 1].t < TIME_STEP_S / 2 || keys[index].t - seconds < TIME_STEP_S / 2) {
         return std::nullopt;
     }
-    // On the curve, its points rounded as the handles round theirs.
     CameraKey key = key_on(path_curve(keys), keys, seconds);
-    for (Point* point : {&key.eye, &key.look_at}) {
-        for (float& value : *point) {
-            value = rounded(value, UNIT_STEP);
-        }
-    }
+    key.eye = rounded_point(key.eye);
+    key.look_at = rounded_point(key.look_at);
     key.id = next_key_id();
     out.insert(out.begin() + static_cast<std::ptrdiff_t>(index), key);
     *added = index;
+    return out;
+}
+
+std::optional<std::vector<CameraKey>>
+with_view(const std::vector<CameraKey>& keys, const PathView& view, float seconds, std::optional<size_t> at,
+          size_t* keyed, std::string* why) {
+    if (std::hypot(view.forward[0], view.forward[2]) < MIN_LEVEL) {
+        *why = std::format("it looks straight {}, which a path cannot", view.forward[1] < 0 ? "down" : "up");
+        return std::nullopt;
+    }
+    if (keys.size() < MIN_KEYS) {
+        *why = "the path has too few keys";
+        return std::nullopt;
+    }
+    CameraKey key = at ? keys[*at] : CameraKey{.t = rounded(seconds, TIME_STEP_S), .id = next_key_id()};
+    const float reach = at ? distance(key.eye, key.look_at) : reach_at(keys, seconds);
+    key.eye = rounded_point(view.eye);
+    key.look_at = rounded_point({view.eye[0] + (view.forward[0] * reach), view.eye[1] + (view.forward[1] * reach),
+                                 view.eye[2] + (view.forward[2] * reach)});
+    std::vector<CameraKey> out;
+    if (at) {
+        *keyed = *at;
+        out = with_key(keys, *at, key);
+    } else {
+        out = keys;
+        if (key.t > keys.back().t && loops(keys)) {
+            out.back().t = rounded(key.t + keys.back().t - keys[keys.size() - 2].t, TIME_STEP_S);
+        }
+        const auto next = std::ranges::upper_bound(out, key.t, {}, &CameraKey::t);
+        *keyed = static_cast<size_t>(next - out.begin());
+        out.insert(next, key);
+    }
+    if (const std::optional<std::string> fault = path_fault(out)) {
+        *why = *fault;
+        return std::nullopt;
+    }
     return out;
 }
 
