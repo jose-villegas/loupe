@@ -13,6 +13,7 @@ it reads. A scripted run (`--ticks`, a recipe) writes none of it.
 | File | Holds |
 |---|---|
 | `settings.txt` | the settings below, one `key=value` per line |
+| `state.json` | the window's size and place, whether it was maximised, and how its [panels](Menus.md#where-panels-start) stand; one that is missing, damaged or another version's gives the defaults, and `loupe.log` says so |
 | `recent.txt` | the last 10 scenes, recordings and source meshes opened, most recent first |
 | `autana.json` | the autana folders you added or had fetched, and the one you chose for each project; one that does not read is kept beside it as `autana.json.bad` ([Packages](windows/Packages.md#which-autana-a-project-uses)) |
 | `trusted-renderers.txt` | the autana folders you trust to run, one per line |

@@ -1,6 +1,7 @@
 # A panel closed by its x comes back from the Window menu to its home, docked
 # or floating, and Reset layout gives back the picture the scene opened with,
-# each time with the Timeline in focus.
+# each time with the Timeline in focus. The next project has the panels as
+# this one left them.
 - loupe.open: props.scene.toml --dt 100 --frames 200
 - loupe.wait: 3
   check: [{loupe.panels: ~, eq: Viewport Outliner Inspector Project Timeline Curves}]
@@ -43,7 +44,7 @@
 - loupe.click: "//$FOCUSED/Timeline"
 - loupe.wait: 2
 - loupe.screenshot: reset.png
-- name: Closed with the project, the Outliner is back in the next one
+- name: Closed before the project, the Outliner stays closed in the next one
   loupe.click: "//Outliner/#CLOSE"
 - loupe.click: "//loupe/##MenuBar/File"
 - loupe.click: "//$FOCUSED/Close Project"
@@ -51,4 +52,8 @@
 - loupe.wait: 2
   check: [{loupe.panels: ~, eq: ""}]
 - loupe.open: props.scene.toml --dt 100 --frames 200
+- loupe.wait: 3
+  check: [{loupe.panels: ~, eq: Viewport Inspector Project Timeline Curves}]
+- loupe.click: "//loupe/##MenuBar/Window"
+- loupe.click: "//$FOCUSED/Outliner"
 - loupe.visible: //Outliner/camera

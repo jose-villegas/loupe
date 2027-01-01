@@ -223,6 +223,7 @@ add_library(loupe_window OBJECT
     src/window/progressive.cpp
     src/window/observer.cpp
     src/window/add_autana.cpp
+    src/window/arrangement.cpp
     src/window/autana_choice.cpp
     src/window/autana_question.cpp
     src/window/fetched_row.cpp
@@ -240,10 +241,12 @@ add_library(loupe_window OBJECT
     src/window/scene_marks.cpp
     src/window/scene_view.cpp
     src/window/shot.cpp
+    src/window/store.cpp
     src/window/view_flight.cpp
     src/window/wait_notice.cpp
     src/window/board_link.cpp
     src/window/wide_pipe.cpp
+    src/window/window_place.cpp
     src/window/project_menu.cpp
     src/window/project_panel.cpp
     src/window/run_window.cpp)

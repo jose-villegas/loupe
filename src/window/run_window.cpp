@@ -69,6 +69,7 @@
 #include "window/scene_view.hpp"
 #include "window/source_fetch.hpp"
 #include "window/source_view.hpp"
+#include "window/store.hpp"
 #include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
@@ -91,6 +92,12 @@ constexpr const char ENGINE[] = "autana";
 constexpr const char IMPORT_READS[] = "imports";
 // Where an unscripted window keeps its log, in the settings folder.
 constexpr const char LOG_FILE[] = "loupe.log";
+// What an unscripted window remembers, in the settings folder, and where in it (window/store.hpp).
+constexpr const char STATE_FILE[] = "state.json";
+constexpr const char WINDOW_PLACE[] = "/loupe/window";
+constexpr const char PANELS_PLACE[] = "/loupe/panels";
+// How often it looks whether they changed.
+constexpr double REMEMBER_EVERY_S = 2;
 // The last board listing, kept in the settings folder to show at once next time.
 constexpr const char BOARDS_FILE[] = "boards.json";
 // Where a board's recordings are kept, in the settings folder.
@@ -1271,10 +1278,11 @@ timeline_naming(const std::map<std::string, editor::Timeline>& timelines, const 
 class Window {
   public:
     // A `scripted` window (--ticks, a recipe) neither updates nor remembers
-    // what it opened; its settings and recordings go in `config` when given,
-    // and View records inside the hold `lock_token` names when given.
-    Window(window::Gpu& gpu, const Options& options, bool scripted, const std::filesystem::path& config = {},
-           const std::string& lock_token = "");
+    // what it opened, and its `store` keeps nothing; its settings and
+    // recordings go in `config` when given, and View records inside the hold
+    // `lock_token` names when given.
+    Window(window::Gpu& gpu, window::Store& store, const Options& options, bool scripted,
+           const std::filesystem::path& config = {}, const std::string& lock_token = "");
     // Opens `options`' file: a loupe.project.toml as the project, or a scene or
     // recording in place of the open one, in the open project when it lies
     // under its roots and in an untitled project around its folder otherwise.
@@ -1329,7 +1337,9 @@ class Window {
     }
 
   private:
-    // Which panels have something to show, for the Window menu.
+    // Has the store write the window's place and the panels' when they changed, looking `every_s` seconds.
+    void remember_window(double every_s);
+    // Which panels have something to show, for the Window menu; without a project the dock goes.
     void offer_panels();
     // Every panel as the default layout has it, those of the open scene included.
     void reset_layout();
@@ -1539,6 +1549,8 @@ class Window {
     void act_on_update(update::Updater& updater, bool follow_changed);
 
     window::Gpu& gpu_;
+    window::Store& store_;
+    double remembered_s_ = 0; // when remember_window() last ran
     window::FoldedLists folded_lists_;
     // A window run's stand-in for -o: autana's close writes the last frame, to
     // stdout without -o, and with it the engine's stdout beside the image
@@ -1648,13 +1660,16 @@ folders_in(const std::filesystem::path& config) {
     return found;
 }
 
-Window::Window(window::Gpu& gpu, const Options& options, bool scripted, const std::filesystem::path& config,
-               const std::string& lock_token)
-    : gpu_(gpu), checkpoint_mb_(options.checkpoint_mb), folders_(folders_in(config)),
+Window::Window(window::Gpu& gpu, window::Store& store, const Options& options, bool scripted,
+               const std::filesystem::path& config, const std::string& lock_token)
+    : gpu_(gpu), store_(store), checkpoint_mb_(options.checkpoint_mb), folders_(folders_in(config)),
       autana_(folders_.config, fetched_in(folders_.config, scripted)),
       copy_{.id = build_id(folders_.exe_dir), .exe = exe_path(), .config = folders_.config}, scripted_(scripted),
       library_(library(folders_)) {
     attach_.lock_token = lock_token;
+    if (std::optional<window::Arrangement> kept = store_.read<window::Arrangement>(PANELS_PLACE)) {
+        panels_.restore(std::move(*kept));
+    }
     // The last listing at once, a new one under way: the pool can take seconds to answer.
     if (!scripted_ && !copy_.config.empty()) {
         attach_.list = kept_boards(copy_.config / BOARDS_FILE);
@@ -1691,6 +1706,16 @@ Window::show_update(update::Copy copy) {
             };
         },
         [](const std::filesystem::path&, const std::vector<std::string>&) { return false; });
+}
+
+void
+Window::remember_window(double every_s) {
+    if (store_.keeps() && ImGui::GetTime() - remembered_s_ >= every_s) {
+        remembered_s_ = ImGui::GetTime();
+        store_.keep(WINDOW_PLACE, gpu_.place());
+        store_.keep(PANELS_PLACE, panels_.arrangement());
+    }
+    store_.tick();
 }
 
 void
@@ -1790,6 +1815,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     list_boards();
     view_asked();
     count_frames();
+    remember_window(REMEMBER_EVERY_S);
     follow(file, start);
 }
 
@@ -2250,6 +2276,9 @@ Window::pick_demo_folder(const std::filesystem::path& picked) {
 
 void
 Window::offer_panels() {
+    if (!project_ && !shown_) {
+        panels_.put_away();
+    }
     const window::Editor* editor = shown_ && shown_->editor ? &*shown_->editor : nullptr;
     const bool stream = shown_ && shown_->frames->stream_state();
     panels_.set_has(Panel::Viewport, project_ || shown_);
@@ -3187,6 +3216,7 @@ Window::draw_console() {
 
 bool
 Window::finish() {
+    remember_window(0);
     // A Refresh, listing or pack build ends its program, and is waited for, before an update restarts Loupe.
     packages_.job.stop();
     packages_.adding.stop();
@@ -3198,6 +3228,7 @@ Window::finish() {
     source_fetch_.stop();
     demos_.job.stop();
     close_project();
+    store_.finish(); // an update restarts Loupe, which reads it
     std::string why;
     if (restart_ && updater_ && !updater_->restart(&why)) {
         log::error(why);
@@ -3339,7 +3370,6 @@ Window::close_project() {
     reopen_.reset();
     reselect_ = {};
     time_panels_.close();
-    panels_.leave_project();
     outliner_ = {};
     autana_.close();
     demos_.opened.reset();
@@ -3945,13 +3975,17 @@ run_window(const Options& options) {
     std::string why;
     const log::StderrCapture captured;
     const SecondViewsEnd views_end;
-    // A run of --ticks is a test's: it never shows on the desktop.
-    const std::unique_ptr<window::Gpu> gpu = window::Gpu::open(TITLE, &why, std::nullopt, options.ticks.has_value());
+    // A run of --ticks is a test's: it never shows on the desktop, and remembers nothing.
+    const bool scripted = options.ticks.has_value();
+    const std::filesystem::path config = scripted ? std::filesystem::path() : window::folders().config;
+    window::Store store(config.empty() ? config : config / STATE_FILE);
+    const std::unique_ptr<window::Gpu> gpu =
+        window::Gpu::open(TITLE, &why, std::nullopt, scripted, store.read<window::WindowPlace>(WINDOW_PLACE));
     if (gpu == nullptr) {
         log::error(why);
         return false;
     }
-    Window window(*gpu, options, options.ticks.has_value());
+    Window window(*gpu, store, options, scripted);
     std::optional<bool> opened = true;
     if (!options.scene.empty()) {
         window.open(options);
@@ -3997,7 +4031,8 @@ run_scripted(float content_scale, Script& script, const std::filesystem::path& c
         log::error(why);
         return false;
     }
-    Window window(*gpu, Options{}, true, config, lock_token);
+    window::Store forgets;
+    Window window(*gpu, forgets, Options{}, true, config, lock_token);
     script.start();
     for (;;) {
         Script::Ask ask = script.before_tick();

@@ -1,10 +1,12 @@
 // The window's panels (window/dock_panels.hpp), drawn headless: each opens at
-// home again wherever it was moved, and the Window menu lists each one.
+// home again wherever it was moved, stands in the next run where this one left
+// it, and the Window menu lists each one.
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <functional>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -20,6 +22,7 @@
 
 namespace {
 
+using loupe::window::Arrangement;
 using loupe::window::DockPanels;
 using loupe::window::Panel;
 using loupe::window::PanelRow;
@@ -42,13 +45,14 @@ window_of(Panel panel) {
     return ImGui::FindWindowByName(row_of(panel).window.title);
 }
 
-// A window of the panels alone, under the menu bar when `menu` is set.
+// A window of the panels alone, under the menu bar when `menu` is set, with no
+// dock on the start panel, `start`; `kept` is what the run before left.
 struct Screen {
     DockPanels panels;
-    bool menu = false, reset = false;
+    bool menu = false, reset = false, start = false;
     std::string said; // the text the last frame's menu drew
 
-    Screen() {
+    explicit Screen(const std::optional<Arrangement>& kept = std::nullopt, bool on_start = false) : start(on_start) {
         ImGui::CreateContext();
         ImPlot::CreateContext();
         ImGuiIO& io = ImGui::GetIO();
@@ -59,8 +63,11 @@ struct Screen {
         io.DeltaTime = 1.0F; // past a tooltip's delay
         loupe::window::load_fonts();
         loupe::window::apply_theme(1);
-        for (const Panel panel : {Panel::Timeline, Panel::Curves}) {
-            panels.set_open(panel, true); // as a scene opens
+        if (kept) {
+            panels.restore(*kept);
+        }
+        if (!start) {
+            open_scene();
         }
         frames();
     }
@@ -73,6 +80,22 @@ struct Screen {
     ~Screen() {
         ImPlot::DestroyContext();
         ImGui::DestroyContext();
+    }
+
+    // The panels a scene opens with, and closes.
+    void
+    open_scene(bool open = true) {
+        for (const Panel panel : {Panel::Timeline, Panel::Curves}) {
+            panels.set_open(panel, open);
+        }
+    }
+
+    // Closes the project, or opens the next one.
+    void
+    go_to_start(bool to) {
+        start = to;
+        open_scene(!to);
+        frames();
     }
 
     void
@@ -91,6 +114,9 @@ struct Screen {
     void
     frame() {
         ImGui::NewFrame();
+        if (start) {
+            panels.put_away();
+        }
         panels.tick();
         ImGui::SetNextWindowPos({});
         ImGui::SetNextWindowSize(SIZE);
@@ -100,12 +126,14 @@ struct Screen {
         if (menu) {
             draw_bar();
         }
-        const ImGuiID dock = ImGui::GetID("panels");
-        panels.lay_out(dock, ImGui::GetContentRegionAvail());
-        ImGui::DockSpace(dock);
+        if (!start) {
+            const ImGuiID dock = ImGui::GetID("panels");
+            panels.lay_out(dock, ImGui::GetContentRegionAvail());
+            ImGui::DockSpace(dock);
+        }
         ImGui::End();
         for (const PanelRow& row : PANELS) {
-            if (panels.is_open(row.panel)) {
+            if (panels.is_open(row.panel) && (!start || row.needs == nullptr)) {
                 (void)panels.begin(row.panel);
                 ImGui::End();
             }
@@ -275,6 +303,142 @@ reset() {
     check(!screen.panels.is_open(Panel::Console), "and closes what the default layout has not");
 }
 
+// How a run left its panels, as its file gives it to the next.
+Arrangement
+kept_by(const Screen& screen) {
+    return nlohmann::json::parse(nlohmann::json(screen.panels.arrangement()).dump()).get<Arrangement>();
+}
+
+// Outliner floated, Project among the Inspector's tabs, Curves beside the
+// Viewport, the Console open and the Packages floating at a place of its own.
+void
+rearrange(Screen& screen) {
+    screen.float_out(Panel::Outliner);
+    screen.drop_on(Panel::Project, Panel::Inspector);
+    screen.drop_on(Panel::Curves, Panel::Viewport);
+    screen.bring(Panel::Console);
+    screen.bring(Panel::Packages);
+    ImGui::SetWindowPos(window_of(Panel::Packages), ImVec2(300, 200));
+    ImGui::SetWindowSize(window_of(Panel::Packages), ImVec2(420, 310));
+    screen.frames();
+}
+
+// Where a panel stands, and whether docked.
+struct Spot {
+    ImRect rect;
+    bool docked = false;
+};
+
+Spot
+spot_of(Panel panel) {
+    return {.rect = window_of(panel)->Rect(), .docked = window_of(panel)->DockIsActive};
+}
+
+// Whether each panel is open and stands as in `wanted`, a panel closed there missing.
+void
+same_panels(const std::string& when, const Screen& screen, const std::map<Panel, Spot>& wanted) {
+    for (const PanelRow& row : PANELS) {
+        const auto there = wanted.find(row.panel);
+        const bool open = screen.panels.is_open(row.panel);
+        const std::string name = when + row.window.name;
+        if (check(open == (there != wanted.end()), name + (open ? " is open" : " is closed")) && open) {
+            const Spot now = spot_of(row.panel);
+            check(same_place(now.rect, there->second.rect) && now.docked == there->second.docked,
+                  name + (now.docked ? " is docked at " : " floats at ") + text_of(now.rect) + ", wanted "
+                      + (there->second.docked ? "docked at " : "floating at ") + text_of(there->second.rect));
+        }
+    }
+}
+
+std::map<Panel, Spot>
+open_panels(const Screen& screen) {
+    std::map<Panel, Spot> found;
+    for (const PanelRow& row : PANELS) {
+        if (screen.panels.is_open(row.panel)) {
+            found[row.panel] = spot_of(row.panel);
+        }
+    }
+    return found;
+}
+
+// The next run has the panels as this one left them, and Reset layout is the default there too.
+void
+next_run() {
+    std::map<Panel, Spot> usual;
+    {
+        const Screen untouched;
+        usual = open_panels(untouched);
+    }
+    std::map<Panel, Spot> left;
+    Arrangement kept;
+    {
+        Screen screen;
+        rearrange(screen);
+        screen.hide(Panel::Inspector);
+        left = open_panels(screen);
+        kept = kept_by(screen);
+    }
+    Screen next(kept);
+    same_panels("in the next run, ", next, left);
+    check(kept_by(next).nodes.dock == kept.nodes.dock, "with the same dock");
+    next.bring(Panel::Inspector);
+    check(window_of(Panel::Inspector)->DockIsActive, "closed in the run before, the Inspector opens docked");
+    next.panels.reset();
+    next.open_scene();
+    next.frames();
+    same_panels("after Reset layout, ", next, usual);
+}
+
+// A panel closed by its x opens at home in the next run, wherever it was.
+void
+home_next_run() {
+    const ImRect home = places(std::array{Panel::Project}).at(Panel::Project);
+    Arrangement kept;
+    {
+        Screen screen;
+        screen.drop_on(Panel::Project, Panel::Inspector);
+        screen.hide(Panel::Project);
+        kept = kept_by(screen);
+    }
+    Screen next(kept);
+    next.bring(Panel::Project);
+    check(same_place(window_of(Panel::Project)->Rect(), home), "closed in the run before, Project opens at home");
+}
+
+// The next project has the panels where the last one left them; so has one
+// opened in the next run, whose start panel shows what floats.
+void
+next_project() {
+    std::map<Panel, Spot> left;
+    Arrangement kept;
+    {
+        Screen screen;
+        rearrange(screen);
+        left = open_panels(screen);
+        screen.go_to_start(true);
+        check(!window_of(Panel::Console)->DockIsActive && window_of(Panel::Console)->Active,
+              "the Console floats over the start panel");
+        kept = kept_by(screen);
+        check(!kept.panels.at("Timeline").open, "Timeline counts as closed, as it opens with a scene");
+        screen.go_to_start(false);
+        same_panels("in the next project, ", screen, left);
+    }
+    {
+        Screen next(kept, true);
+        check(same_place(window_of(Panel::Packages)->Rect(), left.at(Panel::Packages).rect),
+              "Packages floats where it was");
+        ImGui::SetWindowPos(window_of(Panel::Packages), ImVec2(500, 90));
+        next.frames();
+        left[Panel::Packages] = spot_of(Panel::Packages);
+        kept = kept_by(next);
+        next.go_to_start(false);
+        same_panels("in the next run's project, ", next, left);
+    }
+    const Screen last(kept, true);
+    check(same_place(window_of(Panel::Packages)->Rect(), left.at(Panel::Packages).rect),
+          "moved over the start panel, Packages stays there");
+}
+
 // Each panel but the Viewport has an x, docked or floating.
 void
 crosses() {
@@ -393,6 +557,9 @@ main() {
     first_time();
     scene_switch();
     reset();
+    next_run();
+    home_next_run();
+    next_project();
     crosses();
     menu();
     return check.passed ? 0 : 1;

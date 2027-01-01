@@ -36,3 +36,15 @@ The menu only shows a panel; Ctrl+Shift+C and Ctrl+Shift+P show and hide theirs.
 | About (update ready) | | in place of About while an update is ready | opens About, where Restart to update puts it in |
 
 Every key above also works with the menus closed ([Shortcuts](Shortcuts.md)).
+
+## Where panels start
+
+The default layout is a grid of 3 by 3 cells, and each panel's home a rectangle
+of them. The left is for finding things, the middle for the picture, the right
+for the details of what is selected, and the bottom for what runs over time.
+Panels with the same home are tabs.
+
+Drag a panel by its tab to dock it elsewhere or to let it float. Panels stay as
+you left them in the next project and at the next start, as do the window's
+size and place ([Settings](Settings.md)). Those that open with a scene still do.
+A window whose screen is gone opens where it first did.
