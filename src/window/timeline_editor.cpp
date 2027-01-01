@@ -84,20 +84,6 @@ field_of(const std::string& member, const transformf_t& pose) {
     return std::nullopt;
 }
 
-// The identity pose with placement field `member` at `value`.
-transformf_t
-with_field(const std::string& member, const editor::Value& value) {
-    transformf_t pose = transformf_identity();
-    if (member == "position") {
-        transformf_set_position(&pose, vec3f_t{value[0], value[1], value[2]});
-    } else if (member == "rotation") {
-        transformf_set_rotation(&pose, quatf_t{value[0], value[1], value[2], value[3]});
-    } else if (member == "scale") {
-        pose.scale = vec3f_t{value[0], value[1], value[2]};
-    }
-    return pose;
-}
-
 // The largest component's difference of `a` from `b` over `width`; a
 // rotation's from either sign of `b`, the same turn.
 float
@@ -1090,7 +1076,7 @@ key_here(Editor& editor, std::string* why) {
         *why = std::format("select {} to key its {}", object.empty() ? track.track : object, track.field);
         return false;
     }
-    // The Inspector places in autana's frame; a keys file is in glTF's (engine/engine_frame.hpp).
+    // Back in the keys file's frame, which is the scene file's.
     const std::optional<editor::Value> local =
         field_of(track.member(), engine_frame(editor::to_transform(placed->local)));
     if (!local || !track.editable()) {
@@ -1254,15 +1240,12 @@ observe_timeline(const Editor& editor, const Frames& frames, Observed& seen) {
     const std::string member = track.member();
     const editor::Value authored =
         editor::with_offset(track, editor::Curve(track).at(static_cast<float>(seen.director_ms) / MS_PER_S));
-    // In autana's frame, as the Inspector and the engine's pose are.
-    const std::optional<editor::Value> curve = field_of(member, engine_frame(with_field(member, authored)));
-    if (!curve) {
-        return;
-    }
-    seen.curve_v = components(*curve, track.width);
-    if (const std::optional<transformf_t> pose = frames.local_pose(timeline->object_of(track))) {
-        if (const std::optional<editor::Value> local = field_of(member, *pose)) {
-            seen.track_error = difference(*local, *curve, track.width, member == "rotation");
+    const std::optional<transformf_t> pose = frames.local_pose(timeline->object_of(track));
+    // The mirror is its own inverse: the engine's pose back in the keys file's frame.
+    if (const auto local = field_of(member, pose ? engine_frame(*pose) : transformf_identity())) {
+        seen.curve_v = components(authored, track.width);
+        if (pose) {
+            seen.track_error = difference(*local, authored, track.width, member == "rotation");
         }
     }
 }
