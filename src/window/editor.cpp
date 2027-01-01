@@ -219,9 +219,16 @@ operation(Handle handle) {
     return ImGuizmo::TRANSLATE;
 }
 
-// Selects the object whose origin lands nearest the click at `mouse`, within PICK_RADIUS_PX.
+// Marks take the click before the picture's picker. The engine's fallback is the nearest origin.
 void
-pick(Editor& editor, const Frames& frames, const MarkCanvas& canvas, ImVec2 mouse) {
+pick(Editor& editor, const Frames& frames, const MarkCanvas& canvas, const std::string& icon,
+     const PickObject& pick_object) {
+    const ImVec2 mouse = ImGui::GetMousePos();
+    if (!icon.empty() || pick_object) {
+        editor.selected = icon.empty() ? pick_object(mouse) : icon;
+        editor.path.key.reset();
+        return;
+    }
     float nearest = PICK_RADIUS_PX * PICK_RADIUS_PX;
     for (const editor::Object& object : editor.work.docs.scene.objects) {
         const auto world = frames.world(object.path);
@@ -394,11 +401,12 @@ handle_driven(const Editor& editor, const editor::Object& object, Handle handle)
 // Grey and still for a driven field. True while the mouse is over them.
 bool
 object_handles(Editor& editor, const editor::Object& object, const mat4f_t& parent, const GizmoMatrix& view,
-               const GizmoMatrix& projection) {
+               const GizmoMatrix& projection, ImGuiID view_id, bool interact) {
     GizmoMatrix moved = gizmo(engine_frame(mat4f_mul(parent, editor::to_matrix(standing(editor, object)))));
-    ImGuizmo::Enable(!handle_driven(editor, object, editor.handle));
+    ImGuizmo::Enable(interact && !handle_driven(editor, object, editor.handle));
     const ImGuizmo::MODE mode = editor.local_axes ? ImGuizmo::LOCAL : ImGuizmo::WORLD;
-    if (ImGuizmo::Manipulate(view.data(), projection.data(), operation(editor.handle), mode, moved.data())) {
+    const ImGuizmo::OPERATION part = operation(editor.handle);
+    if (ImGuizmo::Manipulate(view.data(), projection.data(), part, mode, moved.data())) {
         const mat4f_t local = mat4f_mul(mat4f_invert_affine(parent), engine_frame(from_gizmo(moved)));
         // A turn about the world's axes under an unevenly scaled parent can shear; a placement cannot hold that.
         if (const std::optional<editor::Placement> placed = editor::to_placement(local)) {
@@ -407,12 +415,14 @@ object_handles(Editor& editor, const editor::Object& object, const mat4f_t& pare
         }
     }
     ImGuizmo::Enable(true);
-    const bool held = ImGuizmo::IsUsing();
-    if (editor.handles_held && !held) {
+    if (ImGuizmo::IsUsing()) {
+        editor.handle_owner = view_id;
+        editor.handle_tick = ImGui::GetFrameCount();
+    } else if (editor.handle_owner == view_id) {
         end_drag(editor);
+        editor.handle_owner = 0;
     }
-    editor.handles_held = held;
-    return ImGuizmo::IsOver();
+    return ImGuizmo::IsOver(part);
 }
 
 } // namespace
@@ -947,7 +957,7 @@ draw_toolbox(Editor& editor) {
         for (size_t i = 0; i < TOOLS.size(); ++i) {
             const Tool& tool = TOOLS[i];
             ImGui::SetCursorPos({pad, y});
-            if (ui::tool_button(tool.name, tool.icon, editor.handle == tool.handle)) {
+            if (ui::tool_button(tool.name, tool.icon, editor.handle == tool.handle) && !dragging(editor)) {
                 editor.handle = tool.handle;
             }
             y += side + pad;
@@ -956,6 +966,16 @@ draw_toolbox(Editor& editor) {
     ImGui::EndChild();
     ImGui::PopStyleVar();
     ImGui::PopStyleColor();
+}
+
+void
+draw_axes(Editor& editor) {
+    bool& local = editor.local_axes;
+    if (ui::tool_button("Local axes", ui::icon::WORLD, !local,
+                        local ? "Local axes: switch to world axes" : "World axes: switch to local axes")
+        && !dragging(editor)) {
+        local = !local;
+    }
 }
 
 bool
@@ -991,22 +1011,43 @@ draw_view_cube(const char* id, const ViewCamera& camera, const FrameRect& frame)
 }
 
 static void
-draw_overlays(Editor& editor, const Frames& frames, const MarkedView& picture, bool show_marks) {
+pick_read_only(Editor& editor, const Frames& frames, const MarkCanvas& canvas, const std::string& icon,
+               const PickObject& pick_object, bool over_cube) {
+    if (!over_cube && pick_click(editor, canvas.view.frame)) {
+        pick(editor, frames, canvas, icon, pick_object);
+    }
+}
+
+void
+draw_handles(Editor& editor, const Frames& frames, const MarkedView& picture, bool show_marks,
+             const PickObject& pick_object, bool editing) {
     const FrameRect& frame = picture.frame;
     const ViewCamera& camera = picture.camera;
     const std::string icon = show_marks ? draw_marks(editor, frames, picture) : "";
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const int first_command = draw->CmdBuffer.Size - 1;
+    const MarkCanvas canvas{.view = picture, .draw = *draw, .dpi = ImGui::GetStyle().FontScaleDpi};
+    const bool over_cube = draw_view_cube(ImGui::GetCurrentWindow()->Name, camera, frame);
+    if (!editing) {
+        pick_read_only(editor, frames, canvas, icon, pick_object, over_cube);
+        return;
+    }
+    follow_driven(editor, frames);
     const mat4f_t view = editor::view_matrix(camera);
     const mat4f_t projection = editor::projection_matrix(camera, camera.near_z * FAR_IN_NEARS);
     const GizmoMatrix gizmo_view = gizmo(view), gizmo_projection = gizmo(projection);
     const ImVec2 min = frame.min, max = frame.max;
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    const int first_command = draw->CmdBuffer.Size - 1;
+    const ImGuiID view_id = ImGui::GetID("Handles");
+    const ImGuiID owner = editor.handle_owner != 0 ? editor.handle_owner : editor.path.handle_owner;
+    const bool interact =
+        owner == view_id || (!over_cube && !ImGui::GetIO().KeyAlt && !ImGui::IsMouseDown(ImGuiMouseButton_Right));
+    const bool clicked = owner == 0 && !over_cube && pick_click(editor, frame);
+    ImGuizmo::PushID(static_cast<int>(view_id));
     ImGuizmo::SetDrawlist(draw);
     ImGuizmo::SetOrthographic(false);
     ImGuizmo::SetRect(min.x, min.y, max.x - min.x, max.y - min.y);
     // A picked key's handle stands in for its camera's own.
-    const MarkCanvas canvas{.view = picture, .draw = *draw, .dpi = ImGui::GetStyle().FontScaleDpi};
-    const PathHandles on_path = draw_path(editor, frames, canvas, view, projection);
+    const PathHandles on_path = draw_path(editor, frames, canvas, view, projection, view_id, interact, clicked);
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     std::optional<mat4f_t> parent = object != nullptr ? frames.parent_world(object->path) : std::nullopt;
     if (parent) {
@@ -1015,20 +1056,11 @@ draw_overlays(Editor& editor, const Frames& frames, const MarkedView& picture, b
     bool over_handles = on_path.took_click;
     if (editor.handle != Handle::Look && !on_path.stands_in && object != nullptr && parent
         && editor::placeable(*object)) {
-        over_handles = object_handles(editor, *object, *parent, gizmo_view, gizmo_projection);
-    } else if (editor.handles_held) {
-        // The object went away or stopped placing mid-drag: the drag ends here.
-        end_drag(editor);
-        editor.handles_held = false;
+        over_handles = object_handles(editor, *object, *parent, gizmo_view, gizmo_projection, view_id, interact);
     }
-    const bool over_cube = draw_view_cube("Viewport", camera, frame);
-    if (pick_click(editor, frame) && !over_handles && !editor.handles_held && !over_cube) {
-        if (icon.empty()) {
-            pick(editor, frames, canvas, ImGui::GetIO().MousePos);
-        } else {
-            editor.selected = icon;
-            editor.path.key.reset();
-        }
+    ImGuizmo::PopID();
+    if (clicked && !over_handles && editor.handle_owner == 0 && editor.path.handle_owner == 0) {
+        pick(editor, frames, canvas, icon, pick_object);
     }
     // ImGuizmo clips to the frame alone (its rect, which also places its projection): a frame scrolled past the
     // window's edge would put its handles over the panels beside it, so what they drew keeps to the window too.
@@ -1042,17 +1074,34 @@ draw_overlays(Editor& editor, const Frames& frames, const MarkedView& picture, b
 
 void
 draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, bool show_marks) {
-    follow_driven(editor, frames);
     const auto camera = frames.view_camera();
     if (!camera) {
         return;
     }
     const PictureDepth depth = show_marks ? frames.depth() : PictureDepth{};
     const std::string through = show_marks && frames.following() ? frames.active_camera() : "";
-    draw_overlays(
+    draw_handles(
         editor, frames,
         {.camera = *camera, .frame = frame, .through = through, .depth = depth.camera.width > 0 ? &depth : nullptr},
         show_marks);
+}
+
+void
+finish_handles(Editor& editor, bool editing) {
+    const ImGuiID owner = editor.handle_owner != 0 ? editor.handle_owner : editor.path.handle_owner;
+    if (owner == 0 || (editing && editor.handle_tick == ImGui::GetFrameCount())) {
+        return;
+    }
+    ImGuizmo::PushID(static_cast<int>(owner));
+    ImGuizmo::Enable(false);
+    ImGuizmo::Enable(true);
+    ImGuizmo::PopID();
+    if (std::exchange(editor.handle_owner, 0) != 0) {
+        end_drag(editor);
+    }
+    if (std::exchange(editor.path.handle_owner, 0) != 0) {
+        editor.path.drag.end(editor.work);
+    }
 }
 
 bool
@@ -1073,8 +1122,8 @@ step_refused(const editor::Docs& docs, const std::filesystem::path& file, const 
 
 bool
 dragging(const Editor& editor) {
-    return editor.drag.has_value() || editor.path.drag.open() || editor.timeline.drag.open()
-           || editor.probe_edit.open();
+    return editor.handle_owner != 0 || editor.path.handle_owner != 0 || editor.drag.has_value()
+           || editor.path.drag.open() || editor.timeline.drag.open() || editor.probe_edit.open();
 }
 
 bool

@@ -79,6 +79,8 @@ struct Frames::State {
     }
 
     uint64_t edited = 0;
+    uint64_t placements = 0;
+    bool placements_pending = false;
     // A stream (open_stream): every frame is drawn from its keyframe, so held
     // and the checkpoints stay empty, and an observer is redrawn as a seek.
     bool stream = false, live = false, observing = false;
@@ -664,6 +666,7 @@ Frames::advance(uint32_t dt_ms) {
     s.hold();
     fly_cameras(dt_ms);
     s.step_engine(dt_ms);
+    s.placements_pending = false;
     if (s.index == std::ssize(s.times)) {
         s.times.push_back((s.times.empty() ? 0 : s.times.back()) + dt_ms);
     }
@@ -903,6 +906,11 @@ Frames::scene_box() const {
 
 bool
 Frames::place(const std::string& object, const transformf_t& local, const Driven& driven) {
+    return stage_place(object, local, driven) && draw_placements();
+}
+
+bool
+Frames::stage_place(const std::string& object, const transformf_t& local, const Driven& driven) {
     const entity_t entity = entity_named(object);
     if (handle_is_none(entity)) {
         return false;
@@ -910,8 +918,19 @@ Frames::place(const std::string& object, const transformf_t& local, const Driven
     const Placed placed{.local = local, .driven = driven};
     state_->edit().placed[object] = placed;
     put_placed(entity, placed);
-    // The redraw sets every placement again before its frame.
-    return redraw_held();
+    ++state_->placements;
+    state_->placements_pending = true;
+    return true;
+}
+
+bool
+Frames::draw_placements() {
+    return !state_->placements_pending || redraw_held();
+}
+
+uint64_t
+Frames::placements() const {
+    return state_->placements;
 }
 
 bool
