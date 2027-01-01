@@ -103,7 +103,7 @@ mesh = '${CMAKE_CURRENT_LIST_DIR}/../../../third_party/autana/launcher/demo/stre
 ")
 story(moved "SCENE=${OUT}/moved/main.scene.toml")
 # What is drawn before a save, then after it.
-foreach(pair "moved renamed" "again added" "turned copied" "again turn-undone"
+foreach(pair "moved behind" "moved renamed" "again added" "turned copied" "again turn-undone"
              "moved again-undone" "first move-undone")
     string(REPLACE " " ";" pair "${pair}")
     list(GET pair 0 before)

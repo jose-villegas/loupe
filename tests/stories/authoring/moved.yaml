@@ -17,16 +17,22 @@
 - loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
 - loupe.click: //Scene/Copy Shot
 - loupe.clipboard: {png: scene-moved.png}
-- loupe.click: "//Scene/#CLOSE"
+- loupe.click: //Viewport
 - name: Renamed
   loupe.right_click: //Outliner/near
 - loupe.click: "//$FOCUSED/Rename"
 - loupe.input: {ref: "//Outliner/##Name", value: prop}
+- loupe.wait: {until: [{loupe.behind: ~, eq: true}], timeout_s: 30}
+  check: [{loupe.screen: ~, eq: scene}, {loupe.behind: ~, eq: true}, {loupe.scene_opens: ~, eq: 1}]
+- loupe.click: //Viewport/Copy Shot
+  check: [{loupe.behind: ~, eq: true}]
+- loupe.clipboard: {png: behind.png}
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 240}
+  check: [{loupe.behind: ~, eq: false}]
 - loupe.click: //Viewport/Copy Shot
 - loupe.clipboard: {png: renamed.png}
 - loupe.click: //Outliner/prop
-- loupe.click: //Viewport/Scene
+- loupe.click: //Scene
 - loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
 - loupe.click: //Scene/Copy Shot
 - loupe.clipboard: {png: scene-renamed.png}
