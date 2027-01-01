@@ -369,7 +369,7 @@ generated_frames(const Folders& at) {
     ok &= expect(cull != views.end() && frames->set_view(cull->id), "the cull view is picked");
     std::optional<transformf_t> pose = frames->observer_pose();
     ok &= expect(pose.has_value(), "the observer has a start pose on a drawn frame");
-    if (!ok) {
+    if (!ok || !pose) {
         return false;
     }
     pose->position.y += 1.0F;
