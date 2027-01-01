@@ -20,6 +20,8 @@
 
 namespace loupe::draw {
 
+using loupe::PictureDepth;
+
 // A mesh and its images, as read off the window's thread.
 struct SourcePicture {
     source::SourceMesh mesh;
