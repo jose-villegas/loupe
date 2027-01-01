@@ -15,6 +15,7 @@ Names a project and makes it. **New Project...** on the
 
 × and Escape also cancel. While typing, Escape leaves the field first.
 
+If creation fails, the dialog shows an error with the reason.
 A folder that holds a project already is refused and left as it is. One that
 holds only assets becomes a project with them in it; when there is a scene
 among them, no `main.scene.toml` is added. **Create** [asks about unsaved

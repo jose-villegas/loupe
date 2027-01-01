@@ -16,9 +16,9 @@ Where a copy of autana's demo scenes goes, and what makes it. The start panel's
 
 × and Escape also cancel. While typing, Escape leaves the field first.
 
-A folder holding other files is refused and left as it is. The dialog says so in
-red, as it does of a copy that failed, such as `Not copied: the disk is full`;
-hovering it shows the full path.
+A folder holding other files is refused and left as it is. The error appears
+above the form, as it does for a copy that failed, such as `Not copied: the disk
+is full`; hovering the message shows the full path.
 
 After opening the project, choose a scene in the Viewport.
 

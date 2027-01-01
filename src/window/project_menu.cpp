@@ -15,6 +15,7 @@
 #include "project/file_ops.hpp"
 #include "window/flow.hpp"
 #include "window/icons.hpp"
+#include "window/theme.hpp"
 
 namespace fs = std::filesystem;
 
@@ -284,16 +285,17 @@ draw_delete_dialog(ProjectMenu& menu, const OpenScene& open) {
     if (std::exchange(menu.ask, false)) {
         ImGui::OpenPopup(DELETE_FILE.title.data());
     }
-    const Modal modal = begin_modal(DELETE_FILE.title.data());
+    const Modal modal = begin_modal(DELETE_FILE.title.data(), DialogType::Warning);
     if (modal == Modal::Dismissed) {
         menu.why.clear();
     }
     if (modal != Modal::Open) {
         return;
     }
-    ImGui::PushTextWrapPos(ImGui::GetFontSize() * DIALOG_WIDTH);
-    ImGui::TextUnformatted(
-        std::format("Delete {}? It goes to the system's trash.", utf8(menu.deleting.filename())).c_str());
+    const float width = ImGui::GetFontSize() * DIALOG_WIDTH;
+    modal_message(std::format("Delete {}? It goes to the system's trash.", utf8(menu.deleting.filename())).c_str(),
+                  width);
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
     if (!menu.named_by.empty()) {
         ImGui::TextDisabled("%s", std::format("Named by {}, which will not find it", menu.named_by).c_str());
     }
@@ -301,14 +303,15 @@ draw_delete_dialog(ProjectMenu& menu, const OpenScene& open) {
         ImGui::TextUnformatted(menu.why.c_str());
     }
     ImGui::PopTextWrapPos();
+    modal_actions({"Cancel", "Delete"});
+    const bool cancelled = ImGui::Button("Cancel");
+    ImGui::SameLine();
     bool gone = false;
-    if (ImGui::Button("Delete")) {
+    if (accent_button("Delete")) {
         menu.why = held_by_open(FileTask::Delete, menu.deleting, open);
         gone = menu.why.empty() && project::move_to_trash(menu.deleting, &menu.why);
         menu.done.any |= gone;
     }
-    ImGui::SameLine();
-    const bool cancelled = ImGui::Button("Cancel");
     if (gone || cancelled) {
         menu.why.clear();
         ImGui::CloseCurrentPopup();

@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <format>
 #include <optional>
 #include <string>
@@ -102,24 +103,14 @@ constexpr int WINDOW_WIDTH = 1280;
 constexpr int WINDOW_HEIGHT = 800;
 // Double-buffered: FIFO presents at the display's refresh.
 constexpr uint32_t MIN_IMAGE_COUNT = 2;
-// Sampled images: imgui's font atlas, and one per added texture (the engine's frame).
-constexpr uint32_t DESCRIPTOR_POOL_SIZE = IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE + 1;
+// Sampled images: ImGui's atlas, the engine's frame and the app logo.
+constexpr uint32_t DESCRIPTOR_POOL_SIZE = IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE + 2;
 // How long a minimized window sleeps between looks at its events.
 constexpr int MINIMIZED_WAIT_MS = 10;
 // The app logo, assets/loupe.png, as CMake built it in.
 constexpr unsigned char ICON_PNG[] = {
 #include "window/icon_png.inc"
 };
-
-// Gives `window` the app logo; a window without it still works.
-void
-set_icon(SDL_Window* window) {
-    SDL_Surface* icon = SDL_LoadPNG_IO(SDL_IOFromConstMem(ICON_PNG, sizeof ICON_PNG), true);
-    if (icon == nullptr || !SDL_SetWindowIcon(window, icon)) {
-        log::warn(std::format("no window icon: {}", SDL_GetError()));
-    }
-    SDL_DestroySurface(icon);
-}
 
 // Every screen's area, without the taskbar.
 std::vector<Area>
@@ -200,6 +191,7 @@ struct Gpu::State {
     bool imgui_vulkan = false;
     // Freed after ImGui's Vulkan backend has freed their images.
     std::vector<std::unique_ptr<ImTextureData>> textures;
+    ImTextureData* app_icon = nullptr;
 
     bool open_instance(std::string* why);
     bool open_device(std::string* why);
@@ -508,9 +500,25 @@ Gpu::open(const char* title, std::string* why, std::optional<float> content_scal
     }
     s.place = place.value_or(WindowPlace{});
     s.take_place();
-    set_icon(s.window);
     if (!s.open_instance(why) || !s.open_device(why) || !s.open_swapchain(why) || !s.open_imgui(content_scale, why)) {
         return nullptr;
+    }
+    const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> icon(
+        SDL_LoadPNG_IO(SDL_IOFromConstMem(ICON_PNG, sizeof ICON_PNG), true), SDL_DestroySurface);
+    if (!icon || !SDL_SetWindowIcon(s.window, icon.get())) {
+        log::warn(std::format("no window icon: {}", SDL_GetError()));
+    }
+    if (icon) {
+        const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> rgba(
+            SDL_ConvertSurface(icon.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
+        if (rgba) {
+            ImTextureData& texture = gpu->add_texture(rgba->w, rgba->h);
+            const auto* pixels = static_cast<const uint8_t*>(rgba->pixels);
+            for (int y = 0; y < rgba->h; ++y, pixels += rgba->pitch) {
+                std::memcpy(texture.GetPixelsAt(0, y), pixels, texture.GetPitch());
+            }
+            s.app_icon = &texture;
+        }
     }
     return gpu;
 }
@@ -654,6 +662,11 @@ Gpu::add_texture(int width, int height) {
     // The backend creates it at the next frame's end and frees it at shutdown.
     ImGui::RegisterUserTexture(texture.get());
     return *texture;
+}
+
+ImTextureData*
+Gpu::app_icon() const {
+    return state_->app_icon;
 }
 
 void

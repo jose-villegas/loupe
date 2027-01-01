@@ -2,14 +2,22 @@
 #pragma once
 
 #include <cstdint>
+#include <initializer_list>
 #include <string>
+
+struct ImTextureData;
 
 namespace loupe::window {
 
 enum class Modal : uint8_t { Closed, Open, Dismissed };
+enum class DialogType : uint8_t { Error, Warning, Success, Information, None };
 
-// Only Open needs EndPopup(). The title bar's close button and Escape dismiss.
-Modal begin_modal(const char* title);
+// Only Open needs modal_actions() and EndPopup(). Escape and the title bar's x dismiss.
+Modal begin_modal(const char* title, DialogType type, ImTextureData* logo = nullptr);
+// A wrapped message aligned with the large icon.
+void modal_message(const char* text, float width);
+// Ends the body and positions the footer's first button. Pass all labels in the row.
+void modal_actions(std::initializer_list<const char*> labels);
 // Escape outside a text field or dialog.
 bool clear_selection_key();
 

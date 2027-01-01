@@ -110,6 +110,7 @@ docks(ImGuiStyle& style) {
 const ImVec4 ERROR_COLOUR = rgba(IM_COL32(255, 173, 168, 255));
 const ImVec4 WARNING_COLOUR = rgba(IM_COL32(255, 214, 143, 255));
 const ImVec4 VALID_COLOUR = rgba(MINT);
+const ImVec4 INFO_COLOUR = rgba(IM_COL32(139, 184, 255, 255));
 const ImU32 HIDDEN = IM_COL32(0, 0, 0, 0);
 const ImU32 KEY_COLOUR = IM_COL32(246, 206, 132, 255);
 const ImU32 PICKED_KEY_COLOUR = TEXT;
@@ -131,6 +132,17 @@ const ImU32 CONTROL_OUTLINE = IM_COL32(112, 112, 112, 255);
 // x, y, z, w. Green is lighter than red on both the graph and the handles.
 const std::array<ImU32, 4> COMPONENT_COLOURS = {IM_COL32(255, 128, 128, 255), IM_COL32(161, 242, 181, 255),
                                                 IM_COL32(139, 184, 255, 255), TEXT};
+
+bool
+accent_button(const char* label) {
+    ImGui::PushStyleColor(ImGuiCol_Button, ACCENT);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(255, 202, 166, 255));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, NOW_COLOUR);
+    ImGui::PushStyleColor(ImGuiCol_Text, FIELD);
+    const bool pressed = ImGui::Button(label); // manual: data
+    ImGui::PopStyleColor(4);
+    return pressed;
+}
 
 bool
 tool_button(const char* label, const char* glyph, bool active, const char* tip, float width) {

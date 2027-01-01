@@ -1,7 +1,14 @@
 - loupe.include: move.yaml
 - loupe.close_window: ~
   check: [{loupe.quit: ~, eq: false}]
-- loupe.click: //Saving/Save
+- loupe.visible: "//Saving/warning icon"
+- loupe.screenshot: {out: saving.png, crop: Saving}
+- loupe.key: Enter
   check: [{loupe.scene_saving: ~, eq: true}, {loupe.quit: ~, eq: false}]
+- loupe.visible: //Saving/Cancel
+- loupe.absent: "//Saving/warning icon"
+- loupe.absent: "//Saving/error icon"
+- loupe.absent: "//Saving/success icon"
+- loupe.absent: "//Saving/information icon"
 - loupe.wait: {until: [{loupe.quit: ~, eq: true}], timeout_s: 60}
   check: [{loupe.unsaved: ~, eq: false}]

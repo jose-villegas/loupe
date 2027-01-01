@@ -25,8 +25,8 @@
 
 namespace loupe::window {
 
-// Why something was not done (failure.hpp): its first line in ERROR_COLOUR, the rest as its tooltip.
-void draw_failure(const std::string& why);
+// The first line, highlighted unless an icon carries the colour; the rest in its tooltip.
+void draw_failure(const std::string& why, bool highlight = true);
 // All of it as the tooltip of the item before, for one with no room for the line.
 void failure_tooltip(const std::string& why);
 
@@ -158,7 +158,7 @@ struct WindowMenu {
 
 // The menu bar: File, Edit, Window, then About, which says when an update is
 // ready. True when the viewer picked another `about.follow`.
-bool draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows);
+bool draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows, ImTextureData* app_icon = nullptr);
 
 // The window without a project: New Project..., Open Project..., Open demo project and the
 // recent projects, then Open... and the recent files; `refusal` says why the

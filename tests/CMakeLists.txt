@@ -585,6 +585,14 @@ if(LOUPE_STORYBOARD)
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/authoring" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/authoring/run.cmake")
     set_tests_properties(authoring PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()
+
+# Icons and dismissal on the real dialogs (stories/dialogs/run.cmake).
+if(LOUPE_STORYBOARD)
+    add_test(NAME dialogs
+             COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
+                     "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/dialogs" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/dialogs/run.cmake")
+    set_tests_properties(dialogs PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
+endif()
 # The demo project, from a copy of the storyboard laid out as the downloads
 # are: copied, opened, edited, refreshed (stories/demos/run.cmake).
 if(LOUPE_STORYBOARD)

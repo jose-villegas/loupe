@@ -1,6 +1,6 @@
 # Saving
 
-Loupe asks before closing a scene with unsaved changes. This includes opening
+Loupe shows a warning before closing a scene with unsaved changes. This includes opening
 another scene or project, restarting to update, and refreshing the autana
 the scene uses.
 
@@ -15,6 +15,6 @@ the scene uses.
 If a save is running, Loupe waits for it. A bar shows its progress. **Cancel**
 keeps the scene open and lets the save finish. If you changed something during
 the save, Loupe asks about those changes before closing. If the save fails,
-the scene stays open and the dialog says why. You can try **Save** again.
+the scene stays open and the dialog shows an error with the reason. You can try **Save** again.
 
 See also: [Edit a scene](../../editor/Edit-a-Scene.md#save).
