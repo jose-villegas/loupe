@@ -1,0 +1,22 @@
+# The wall covers the marker's origin and leaves one edge near its outline.
+[[objects]]
+name = "camera"
+[objects.camera]
+half_fov_short_tan = 0.5
+near_z = 0.05
+background = 0x9CC0E6
+
+[[objects]]
+name = "marker"
+position = [0.0, 0.2, -6.0]
+rotation = [0.0, -90.0, 0.0]
+[objects.camera]
+half_fov_short_tan = 0.5
+near_z = 0.05
+
+[[objects]]
+name = "wall"
+position = [-0.8, 0.0, -3.0]
+scale = [1.0, 1.0, 0.1]
+[objects.mesh_renderer]
+mesh = "../../../third_party/autana/launcher/demo/stress/prop.import.toml"

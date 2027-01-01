@@ -9,18 +9,11 @@
 
 #include "draw/gpu_device.hpp"
 #include "draw/gpu_memory.hpp"
-#include "engine/pose.hpp"
+#include "engine/picture_depth.hpp"
 
 namespace loupe::draw {
 
-// How deep a picture is, top row first: its camera's near plane over the
-// distance ahead, zero over the background.
-struct PictureDepth {
-    ViewCamera camera;
-    std::span<const float> values;
-    // Whether the picture shows something nearer in front of `point`.
-    bool hides(vec3f_t point) const;
-};
+using loupe::PictureDepth;
 
 class DepthCopy {
   public:
@@ -42,7 +35,8 @@ class DepthCopy {
   private:
     struct Slot {
         GpuBuffer buffer;
-        PictureDepth depth; // its values are the buffer's, mapped
+        std::span<const float> values; // the buffer's, mapped
+        ViewCamera camera;
     };
 
     bool make_room(size_t count);
