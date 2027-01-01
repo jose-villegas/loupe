@@ -16,18 +16,18 @@ shows the same icons beside the component names.
 
 | Icon | Meaning | Component in the scene file |
 |---|---|---|
-| Video camera | Camera | `camera` |
-| Sun | Light | `light` |
-| Cube | Mesh | `mesh_renderer` |
-| Paw | Rig | `skinned_renderer` |
-| Folder | Group | None of the four above |
-| Clapperboard | Path for a camera path, Timeline otherwise | `director` |
-| Pulse | Animation | `animator` |
-| Chain | Follow | `position_constraint` |
-| Target | Aim | `aim_constraint` |
-| Circular arrow | Hinge | `hinge` |
-| Four diamonds | Another component | Its name on hover |
-| Stamp | Baked | `bake = true` |
+| ![](../../icons/video.svg) | Camera | `camera` |
+| ![](../../icons/sun.svg) | Light | `light` |
+| ![](../../icons/box.svg) | Mesh | `mesh_renderer` |
+| ![](../../icons/paw-print.svg) | Rig | `skinned_renderer` |
+| ![](../../icons/folder.svg) | Group | None of the four above |
+| ![](../../icons/clapperboard.svg) | Path for a camera path, Timeline otherwise | `director` |
+| ![](../../icons/activity.svg) | Animation | `animator` |
+| ![](../../icons/link.svg) | Follow | `position_constraint` |
+| ![](../../icons/target.svg) | Aim | `aim_constraint` |
+| ![](../../icons/rotate-cw.svg) | Hinge | `hinge` |
+| ![](../../icons/component.svg) | Another component | Its name on hover |
+| ![](../../icons/stamp.svg) | Baked | `bake = true` |
 
 **Search** matches object names, component names and the words on the icons'
 tooltips, ignoring case. As in [Project](Project.md), separate alternatives

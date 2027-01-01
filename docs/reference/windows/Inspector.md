@@ -13,8 +13,8 @@ name, kind and path. It docks right of the Viewport.
 
 | Part | Shows |
 |---|---|
-| name and components | the object's path, then Placement and its other components with their [Outliner icons](Outliner.md). Click a header with an arrow to open or close it. Loupe remembers the folds by component kind |
-| component state | a faint check for Saved, a yellow dot for Modified, or a red triangle for Refused. Hover for the state and, if refused, the reason. A closed panel still shows its icon |
+| name and components | the object's path, then ![](../../icons/move-3d.svg) Placement and its other components with their [Outliner icons](Outliner.md). Click a header with an arrow to open or close it. Loupe remembers the folds by component kind |
+| component state | ![](../../icons/check.svg) Saved, ![](../../icons/dot.svg) Modified, or ![](../../icons/triangle-alert.svg) Refused. Hover for the state and, if refused, the reason. A closed panel still shows its icon |
 | notes | boxed messages say what a Timeline, Path, Follow or Aim drives, or why Placement is locked. A typed timeline value waits in the accent colour for [Key here](Timeline.md). A refused placement says why under its field |
 | Path | a camera on a `.keys.toml` path: one row per key with its time. A click opens the key as a panel with its fields and picks it; another closes it. Several stay open at once. The picked key is the bright one, which the Viewport's handle moves and - removes; changing a field of another open key picks that one. The eye and look_at choice says which point the handle moves. A path from a `.glb` clip is shown, not edited; a keys file that did not read says so |
 | Path keys | the list's header, with the count; a click folds the list away, and back, for the next run too. At its foot, + adds a key on the curve at the shown frame's time, or after the last key from the path's end; - removes the picked key. A greyed one says why on hover |
