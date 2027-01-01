@@ -62,17 +62,6 @@ at_pose(const loupe::Frames& frames, const char* camera, const transformf_t& pos
     return close;
 }
 
-float
-size_of(const std::vector<loupe::editor::CameraKey>& keys) {
-    float most = 1.0F;
-    for (const loupe::editor::CameraKey& key : keys) {
-        for (const float value : key.eye) {
-            most = std::fmax(most, std::fabs(value));
-        }
-    }
-    return most;
-}
-
 bool
 a_run_is_lengthened(loupe::Frames& frames) {
     const int count = frames.count();
@@ -83,6 +72,17 @@ a_run_is_lengthened(loupe::Frames& frames) {
               "a run is lengthened to reach a later time, and seeks there");
     frames.cover(DT_MS);
     return check(frames.count() == count + 2, "a time the run reaches changes nothing") && ok;
+}
+
+float
+size_of(const std::vector<loupe::editor::CameraKey>& keys) {
+    float most = 1.0F;
+    for (const loupe::editor::CameraKey& key : keys) {
+        for (const float value : key.eye) {
+            most = std::fmax(most, std::fabs(value));
+        }
+    }
+    return most;
 }
 
 } // namespace
