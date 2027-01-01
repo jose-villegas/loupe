@@ -22,6 +22,7 @@
 #include "project/lighting.hpp"
 #include "window/flow.hpp"
 #include "window/icons.hpp"
+#include "window/scene_marks.hpp"
 #include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
@@ -69,14 +70,6 @@ is_scene_file(const std::filesystem::path& scene) {
 editor::Placement
 shown_placement(const Editor& editor, const editor::Object& object) {
     return editor.drag && editor.drag->object == object.path ? editor.drag->now : object.local;
-}
-
-// Whether `object` draws a mesh of its own.
-bool
-draws(const editor::Object& object) {
-    return std::ranges::any_of(object.components, [](const std::string& component) {
-        return component == "mesh_renderer" || component == "skinned_renderer";
-    });
 }
 
 // `object`'s local matrix in the engine with what its parent hands down, and the scale it hands its own children: the
@@ -128,7 +121,7 @@ pack_refuses(const Editor& editor, const editor::Object& edited) {
         if (!transformf_from_mat(at.local, &whole)) {
             return std::format("{}'s uneven scale would shear {}, which is turned", object.parent, object.path);
         }
-        if (draws(object) && gizmo(at.hands) != gizmo(mat4f_identity())) {
+        if (has_mesh(object) && gizmo(at.hands) != gizmo(mat4f_identity())) {
             return object.path + " draws and has children, so its scale must be the same on every axis";
         }
     }
@@ -208,14 +201,19 @@ operation(Handle handle) {
 
 // Selects the object whose origin lands nearest the click at `mouse`, within PICK_RADIUS_PX.
 void
-pick(Editor& editor, const Frames& frames, const mat4f_t& clip_from_world, const FrameRect& frame, ImVec2 mouse) {
+pick(Editor& editor, const Frames& frames, const MarkCanvas& canvas, ImVec2 mouse) {
     float nearest = PICK_RADIUS_PX * PICK_RADIUS_PX;
     for (const editor::Object& object : editor.work.docs.scene.objects) {
         const auto world = frames.world(object.path);
         if (!world) {
             continue;
         }
-        if (const std::optional<ImVec2> at = screen_origin(*world, clip_from_world, frame)) {
+        const vec3f_t origin = mat4f_apply(&*world, {});
+        // A covered icon must not be picked by its origin either.
+        if (!has_mesh(object) && canvas.hidden(origin)) {
+            continue;
+        }
+        if (const std::optional<ImVec2> at = canvas.project(origin)) {
             const float dx = at->x - mouse.x, dy = at->y - mouse.y;
             if (dx * dx + dy * dy < nearest) {
                 nearest = dx * dx + dy * dy;
@@ -800,15 +798,13 @@ draw_view_cube(const char* id, const ViewCamera& camera, const FrameRect& frame)
     return ImGuizmo::IsViewManipulateHovered();
 }
 
-void
-draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, const std::string& icon) {
-    follow_driven(editor, frames);
-    const std::optional<ViewCamera> camera = frames.view_camera();
-    if (!camera) {
-        return;
-    }
-    const mat4f_t view = editor::view_matrix(*camera);
-    const mat4f_t projection = editor::projection_matrix(*camera, camera->near_z * FAR_IN_NEARS);
+static void
+draw_overlays(Editor& editor, const Frames& frames, const MarkedView& picture, bool show_marks) {
+    const FrameRect& frame = picture.frame;
+    const ViewCamera& camera = picture.camera;
+    const std::string icon = show_marks ? draw_marks(editor, frames, picture) : "";
+    const mat4f_t view = editor::view_matrix(camera);
+    const mat4f_t projection = editor::projection_matrix(camera, camera.near_z * FAR_IN_NEARS);
     const GizmoMatrix gizmo_view = gizmo(view), gizmo_projection = gizmo(projection);
     const ImVec2 min = frame.min, max = frame.max;
     ImDrawList* draw = ImGui::GetWindowDrawList();
@@ -817,7 +813,8 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, const
     ImGuizmo::SetOrthographic(false);
     ImGuizmo::SetRect(min.x, min.y, max.x - min.x, max.y - min.y);
     // A picked key's handle stands in for its camera's own.
-    const PathHandles on_path = draw_path(editor, frames, frame, view, projection);
+    const MarkCanvas canvas{.view = picture, .draw = *draw, .dpi = ImGui::GetStyle().FontScaleDpi};
+    const PathHandles on_path = draw_path(editor, frames, canvas, view, projection);
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
     std::optional<mat4f_t> parent = object != nullptr ? frames.parent_world(object->path) : std::nullopt;
     if (parent) {
@@ -832,12 +829,13 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, const
         end_drag(editor);
         editor.handles_held = false;
     }
-    const bool over_cube = draw_view_cube("Viewport", *camera, frame);
+    const bool over_cube = draw_view_cube("Viewport", camera, frame);
     if (pick_click(editor, frame) && !over_handles && !editor.handles_held && !over_cube) {
         if (icon.empty()) {
-            pick(editor, frames, mat4f_mul(projection, view), frame, ImGui::GetIO().MousePos);
+            pick(editor, frames, canvas, ImGui::GetIO().MousePos);
         } else {
             editor.selected = icon;
+            editor.path.key.reset();
         }
     }
     // ImGuizmo clips to the frame alone (its rect, which also places its projection): a frame scrolled past the
@@ -850,16 +848,19 @@ draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, const
     }
 }
 
-std::optional<ImVec2>
-screen_origin(const mat4f_t& world, const mat4f_t& clip_from_world, const FrameRect& frame) {
-    const ImVec2 min = frame.min, max = frame.max;
-    const mat4f_t clip = mat4f_mul(clip_from_world, engine_frame(world));
-    const float w = clip.m[3][3];
-    if (w <= 0.0F) {
-        return std::nullopt;
+void
+draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, bool show_marks) {
+    follow_driven(editor, frames);
+    const auto camera = frames.view_camera();
+    if (!camera) {
+        return;
     }
-    const float x = clip.m[0][3] / w, y = clip.m[1][3] / w;
-    return ImVec2(min.x + (x + 1.0F) * 0.5F * (max.x - min.x), min.y + (1.0F - y) * 0.5F * (max.y - min.y));
+    const PictureDepth depth = show_marks ? frames.depth() : PictureDepth{};
+    const std::string through = show_marks && frames.following() ? frames.active_camera() : "";
+    draw_overlays(
+        editor, frames,
+        {.camera = *camera, .frame = frame, .through = through, .depth = depth.camera.width > 0 ? &depth : nullptr},
+        show_marks);
 }
 
 bool

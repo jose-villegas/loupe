@@ -16,6 +16,7 @@
 #include <thread>
 #include <vector>
 
+#include "engine/picture_depth.hpp"
 #include "engine/pose.hpp"
 #include "engine/renderer.hpp"
 #include "options.hpp"
@@ -253,6 +254,9 @@ class Frames {
     // How many frames are drawn; frame() is frame index() - 1.
     int index() const;
     Frame frame() const;
+    // The drawn raster's depth and its camera, until the next draw, restore or close.
+    // Empty when a generated frame has no raster.
+    PictureDepth depth() const;
     // Whether the shown frame is a stream's generated one: warped from the last drawn frame, no meshes of its own.
     bool generated() const;
     // The camera path's length; none without a path.

@@ -1222,6 +1222,24 @@ Frames::world(const std::string& object) const {
     return engine().transform_world_matrix(entity);
 }
 
+static ViewCamera
+picture_camera(const render_view_t& view, int width, int height) {
+    // The raster can scale each axis independently from the displayed picture.
+    const float scale_x = static_cast<float>(width) / static_cast<float>(view.viewport.width);
+    const float scale_y = static_cast<float>(height) / static_cast<float>(view.viewport.height);
+    return {.eye = view.position,
+            .right = vec3f_normalize(view.screen_x),
+            .up = vec3f_scale(vec3f_normalize(view.screen_y), -1.0F),
+            .forward = vec3f_normalize(view.forward),
+            .fx = view.lens.fx * scale_x,
+            .fy = view.lens.fy * scale_y,
+            .cx = view.lens.cx * scale_x,
+            .cy = view.lens.cy * scale_y,
+            .near_z = view.lens.near_z,
+            .width = width,
+            .height = height};
+}
+
 // `camera`'s lens over a `shown`-sized picture, seen from `pose`.
 static std::optional<ViewCamera>
 camera_from(entity_t camera, const transformf_t& pose, const Frame& shown) {
@@ -1234,17 +1252,7 @@ camera_from(entity_t camera, const transformf_t& pose, const Frame& shown) {
         engine().render_view_make(&pose, lens->half_fov_short_tan, lens->near_z,
                                   viewport_t{.width = shown.width, .height = shown.height, .quarter = 0});
     engine().render_view_set_shift(&view, lens->shift);
-    return ViewCamera{.eye = view.position,
-                      .right = vec3f_normalize(view.screen_x),
-                      .up = vec3f_scale(vec3f_normalize(view.screen_y), -1.0F),
-                      .forward = vec3f_normalize(view.forward),
-                      .fx = view.lens.fx,
-                      .fy = view.lens.fy,
-                      .cx = view.lens.cx,
-                      .cy = view.lens.cy,
-                      .near_z = view.lens.near_z,
-                      .width = shown.width,
-                      .height = shown.height};
+    return picture_camera(view, shown.width, shown.height);
 }
 
 std::optional<ViewCamera>
@@ -1326,6 +1334,28 @@ Frames::frame() const {
             .width = image.width,
             .height = image.height,
             .stride = image.stride};
+}
+
+PictureDepth
+Frames::depth() const {
+    const auto* drawing = context();
+    const auto* kept = engine().render_context_info(drawing).kept;
+    transformf_t observer;
+    // The cull observer can draw from a different camera than the editor uses.
+    if (kept == nullptr || engine().render_context_observer_pose(drawing, &observer)) {
+        return {};
+    }
+    const auto depth = engine().render_context_depth(drawing);
+    const image_t& image = depth.image;
+    if (image.pixels == nullptr || image.width == 0 || image.height == 0) {
+        return {};
+    }
+    // The kept camera is already turned into the raster's axes.
+    return {.camera = picture_camera(*kept, image.width, image.height),
+            .values =
+                std::span(static_cast<const uint16_t*>(image.pixels), image_span_bytes(&image) / sizeof(uint16_t)),
+            .stride = image.pitch / sizeof(uint16_t),
+            .near_value = depth.depth_near * R3D_DEPTH_NEAREST};
 }
 
 std::vector<DebugView>

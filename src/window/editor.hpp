@@ -187,10 +187,8 @@ bool pick_click(const Editor& editor, const FrameRect& frame);
 // The cube in the picture's corner that shows which way `camera` looks; `id` tells
 // each view's from the others. True under the mouse, where a click picks nothing.
 bool draw_view_cube(const char* id, const ViewCamera& camera, const FrameRect& frame);
-// The handles on the selected object over the frame drawn at `min`..`max`,
-// and the view cube in its corner; a finished drag pushes one Place edit. A
-// click selects `icon`, the object whose icon is under the mouse (draw_marks), if any.
-void draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, const std::string& icon = {});
+// Draws the editor overlays and handles their clicks and drags.
+void draw_handles(Editor& editor, const Frames& frames, const FrameRect& frame, bool show_marks = false);
 // Reads the selected object's driven fields at the time `frames` shows. What was typed is dropped once that time moves
 // or another object is selected.
 void follow_driven(Editor& editor, const Frames& frames);
@@ -203,9 +201,6 @@ void drag_to(Editor& editor, const editor::Object& object, const editor::Placeme
 // told, the drag's in-progress placement first. False when a place failed; a
 // failed place is tried again on the next sync.
 bool sync(Editor& editor, const PlaceFn& place);
-// Where `world` (unmirrored) puts its origin on screen through `clip_from_world`
-// (projection * view, mirrored world) over `frame`; none behind the eye.
-std::optional<ImVec2> screen_origin(const mat4f_t& world, const mat4f_t& clip_from_world, const FrameRect& frame);
 // Whether anything is edited past the files: a placement, a path or a timeline.
 bool unsaved(const Editor& editor);
 // Why a step that writes `file`, and opens that scene again in place of `open`,
