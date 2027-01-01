@@ -149,7 +149,13 @@ driven_field(Editor& editor, const editor::Object& object, const char* name) {
 editor::Placement
 path_placement(const Frames& frames, const editor::Object& object) {
     const auto local = frames.local_pose(object.path);
-    return local ? editor::to_placement(transformf_compute_matrix(&*local)).value_or(object.local) : object.local;
+    editor::Placement at =
+        local ? editor::to_placement(transformf_compute_matrix(&*local)).value_or(object.local) : object.local;
+    std::ranges::transform(at.position, at.position.begin(),
+                           [](float value) { return editor::rounded(value, editor::UNIT_STEP); });
+    std::ranges::transform(at.rotation_deg, at.rotation_deg.begin(),
+                           [](float value) { return editor::rounded(value, editor::DEGREE_STEP); });
+    return at;
 }
 
 // Where `object` stands in the picture, with its driven fields at the shown time.

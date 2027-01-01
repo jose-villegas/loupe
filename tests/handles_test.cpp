@@ -417,7 +417,7 @@ bool
 camera_path_fields(Stage& stage) {
     stage.editor.selected = "dolly";
     bool ok = true;
-    for (const uint32_t t_ms : {40U, 120U}) {
+    for (const uint32_t t_ms : {40U, 200U}) {
         ok &= check(stage.frames.seek_director("dolly", t_ms), "the dolly's path is held");
         (void)stage.tick({-1.0F, -1.0F}, false);
         const auto& fields = stage.editor.driven.fields;
@@ -433,6 +433,7 @@ camera_path_fields(Stage& stage) {
         }
         ok &= check(matches, std::format("the camera fields show the path's pose at {} ms", t_ms));
     }
+    ok &= check(stage.editor.driven.fields.at("rotation").value[2] == 0.0F, "the key's zero roll shows as zero");
     stage.editor.handle = Handle::Move;
     const Placement before = stage.local("dolly");
     const auto line = line_of(stage, column(stage.world("dolly"), 3), vec3f_unit_x());
@@ -444,6 +445,10 @@ camera_path_fields(Stage& stage) {
         return ImVec2(from.x + line->unit.x * DRAG_PX * part, from.y + line->unit.y * DRAG_PX * part);
     });
     ok &= check(stage.local("dolly") == before && !stage.work.edits.can_undo(), "the dolly's move handle is disabled");
+    stage.work.docs.paths.erase("dolly");
+    (void)stage.tick({-1.0F, -1.0F}, false);
+    ok &= check(stage.editor.driven.fields.contains("position") && stage.editor.driven.fields.contains("rotation"),
+                "the path drives the pose even when its keys could not be read");
     return ok;
 }
 
