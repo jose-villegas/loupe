@@ -7,7 +7,7 @@
 - loupe.hold: {key: W, ticks: 10, fly: Viewport}
 - loupe.keep: {FLOWN: eye}
 - loupe.click: "//Inspector/###key1"
-- loupe.input: {ref: "//Inspector/eye/$$0", value: "6"}
+- loupe.input: {ref: "//Inspector/$$1/eye/$$0", value: "6"}
   check: [{loupe.eye: ~, eq: "${FLOWN}"}, {loupe.unsaved: ~, eq: true}]
 - loupe.click: //Viewport/Camera
   check: [{loupe.eye: ~, near: [[6, 2, 2], 0.001]}, {loupe.unsaved: ~, eq: true}]

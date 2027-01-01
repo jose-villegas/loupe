@@ -928,17 +928,12 @@ draw_camera_row(Editor& editor, const Frames& frames, const CameraRow& row, floa
     }
     if (clicked) {
         if (const auto key = key_near(*keys, axis, ImGui::GetMousePos().x)) {
-            editor.path.key = KeyPick{.index = *key, .point = editor::KeyPoint::Eye, .camera = row.camera};
+            pick_key(editor.path, {.id = (*keys)[*key].id, .point = editor::KeyPoint::Eye, .camera = row.camera});
         }
     }
     const float mid = strip.GetCenter().y;
     ImGui::GetWindowDrawList()->AddLine({axis.x0, mid}, {end, mid}, CURVE_COLOUR);
-    const auto& key = editor.path.key;
-    std::optional<size_t> picked;
-    if (key && key->camera == row.camera) {
-        picked = key->index;
-    }
-    draw_keys(*keys, axis, strip, picked, drawn);
+    draw_keys(*keys, axis, strip, picked_key(editor.path, row.camera, *keys), drawn);
 }
 
 // How far past its last key an editable path's ruler goes on, as a share of the path, and how far Time may be typed.

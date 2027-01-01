@@ -28,7 +28,7 @@
   check: [{loupe.eye: ~, eq: "${KEY}"}, {loupe.fly_speed: ~, eq: 0}]
 - loupe.click: //Outliner/tour
 - loupe.click: "//Inspector/###key1"
-- loupe.input: {ref: "//Inspector/eye/$$0", value: "410"}
+- loupe.input: {ref: "//Inspector/$$1/eye/$$0", value: "410"}
   check: [{loupe.eye: ~, near: [[410, 180, 190], 0.001]}, {loupe.unsaved: ~, eq: true}]
 - loupe.click: //Viewport/Cameras
 - loupe.click: //##Combo_00/visitor

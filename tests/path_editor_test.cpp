@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -81,6 +82,13 @@ keys_of(const loupe::window::Editor& editor, const char* name) {
     return editor.work.docs.paths.at(name).keys;
 }
 
+void
+pick(loupe::window::Editor& editor, size_t index) {
+    loupe::window::pick_key(
+        editor.path,
+        {.id = keys_of(editor, CAMERA).at(index).id, .point = loupe::editor::KeyPoint::Eye, .camera = CAMERA});
+}
+
 bool
 a_drag_is_one_edit() {
     loupe::editor::Work project;
@@ -130,18 +138,19 @@ keys_are_added_and_deleted() {
     loupe::editor::Work project;
     loupe::window::Editor editor = two_cameras(project);
     bool ok = check(loupe::window::add_key(editor, 2.5F) && keys_of(editor, CAMERA).size() == 4 && editor.path.key
-                        && editor.path.key->index == 1 && std::fabs(keys_of(editor, CAMERA)[1].t - 2.5F) <= CLOSE
+                        && editor.path.key->id == keys_of(editor, CAMERA)[1].id
+                        && std::fabs(keys_of(editor, CAMERA)[1].t - 2.5F) <= CLOSE
                         && keys_of(editor, CAMERA)[1].id < FIXED_ID,
                     "a key is added on the curve and picked");
     ok &= check(!loupe::window::add_key(editor, 2.5F) && keys_of(editor, CAMERA).size() == 4,
                 "a second key at the same time is refused");
     ok &= check(editor.work.undo() && keys_of(editor, CAMERA) == walk(), "an add is one undo");
     std::string why;
-    editor.path.key = loupe::window::KeyPick{.index = 0, .point = loupe::editor::KeyPoint::Eye, .camera = CAMERA};
+    pick(editor, 0);
     ok &= check(!loupe::window::delete_key(editor, &why) && !why.empty() && keys_of(editor, CAMERA) == walk(),
                 "the first key is not deleted, and says why");
     (void)loupe::window::add_key(editor, 2.5F);
-    editor.path.key = loupe::window::KeyPick{.index = 1, .point = loupe::editor::KeyPoint::Eye, .camera = CAMERA};
+    pick(editor, 1);
     ok &= check(loupe::window::delete_key(editor, &why) && keys_of(editor, CAMERA) == walk() && !editor.path.key,
                 "an added key is deleted, and the pick with it");
     ok &= check(editor.work.undo() && keys_of(editor, CAMERA).size() == 4, "a delete is one undo");
@@ -316,29 +325,180 @@ inspector_tick(ImVec2 size, loupe::window::Editor& editor, ImVec2 mouse) {
     return ImGui::GetCurrentContext()->HoveredId;
 }
 
-// How wide number `i` of the picked key's `point` is in that Inspector, found with the mouse.
-float
-number_width(loupe::window::Editor& editor, ImVec2 size, const char* point, int i) {
+// Where `item` is in that Inspector, found with the mouse.
+std::optional<ImVec2>
+find(ImVec2 size, loupe::window::Editor& editor, ImGuiID item) {
     constexpr float ROW_STEP = 6;
     constexpr float COLUMN_STEP = 12;
-    const ImGuiID row = ImHashStr(point, 0, ImGui::FindWindowByName("Inspector")->ID);
-    const ImGuiID number = ImHashStr("", 0, ImHashData(&i, sizeof i, row));
     for (float y = 0; y < size.y; y += ROW_STEP) {
         for (float x = 0; x < size.x; x += COLUMN_STEP) {
-            if (inspector_tick(size, editor, {x, y}) != number) {
-                continue;
+            if (inspector_tick(size, editor, {x, y}) == item) {
+                return ImVec2(x, y);
             }
-            float left = x, right = x;
-            while (inspector_tick(size, editor, {left - 1, y}) == number) {
-                left--;
-            }
-            while (inspector_tick(size, editor, {right + 1, y}) == number) {
-                right++;
-            }
-            return right - left + 1;
         }
     }
-    return 0;
+    return std::nullopt;
+}
+
+// Key `key`'s field `label`, and number `i` of its point `label`.
+ImGuiID
+field_id(int key, const char* label) {
+    return ImHashStr(label, 0, ImHashData(&key, sizeof key, ImHashStr("Inspector")));
+}
+
+ImGuiID
+number_id(int key, const char* label, int i) {
+    return ImHashStr("", 0, ImHashData(&i, sizeof i, field_id(key, label)));
+}
+
+// How wide number `i` of key 1's `point` is.
+float
+number_width(loupe::window::Editor& editor, ImVec2 size, const char* point, int i) {
+    const ImGuiID number = number_id(1, point, i);
+    const std::optional<ImVec2> at = find(size, editor, number);
+    if (!at) {
+        return 0;
+    }
+    float left = at->x, right = at->x;
+    while (inspector_tick(size, editor, {left - 1, at->y}) == number) {
+        left--;
+    }
+    while (inspector_tick(size, editor, {right + 1, at->y}) == number) {
+        right++;
+    }
+    return right - left + 1;
+}
+
+// ImGui as a window 1280 by 800 has it, at `scale`.
+struct Gui {
+    explicit Gui(float scale) {
+        ImGui::CreateContext();
+        ImPlot::CreateContext(); // the theme's
+        ImGuiIO& io = ImGui::GetIO();
+        io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+        io.IniFilename = nullptr;
+        io.DisplaySize = {1280, 800};
+        loupe::window::apply_theme(scale);
+        loupe::window::load_fonts();
+    }
+
+    Gui(const Gui&) = delete;
+    Gui(Gui&&) = delete;
+    Gui& operator=(const Gui&) = delete;
+    Gui& operator=(Gui&&) = delete;
+
+    ~Gui() {
+        ImPlot::DestroyContext();
+        ImGui::DestroyContext();
+    }
+};
+
+// An Inspector tall enough for three keys open, worked with the mouse.
+struct Mouse {
+    static constexpr ImVec2 SIZE{400, 790};
+    loupe::window::Editor& editor;
+
+    // Presses `item`, pulls it `by` pixels and lets go.
+    void
+    press(ImGuiID item, ImVec2 by = {}) const {
+        (void)inspector_tick(SIZE, editor, {-1, -1});
+        const std::optional<ImVec2> at = find(SIZE, editor, item);
+        if (!check(at.has_value(), "the item is there to press") || !at) {
+            return;
+        }
+        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+        (void)inspector_tick(SIZE, editor, *at);
+        (void)inspector_tick(SIZE, editor, {at->x + by.x, at->y + by.y});
+        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+        (void)inspector_tick(SIZE, editor, {at->x + by.x, at->y + by.y});
+        // Apart from the next press: two on one row are no double click.
+        ImGui::GetIO().DeltaTime = 1;
+        (void)inspector_tick(SIZE, editor, {-1, -1});
+        ImGui::GetIO().DeltaTime = 1.0F / 60;
+    }
+
+    void
+    row(int key) const {
+        press(ImHashStr(("###key" + std::to_string(key)).c_str(), 0, ImHashStr("Inspector")));
+    }
+
+    // Which keys' fields the Inspector shows, as "02" for the first and third.
+    std::string
+    open() const {
+        std::string shown;
+        for (size_t i = 0; i < keys_of(editor, CAMERA).size(); i++) {
+            if (find(SIZE, editor, number_id(static_cast<int>(i), "eye", 0))) {
+                shown += std::to_string(i);
+            }
+        }
+        return shown;
+    }
+
+    // The picked key's place, -1 with none.
+    int
+    picked() const {
+        const auto at = loupe::window::picked_key(editor.path, CAMERA, keys_of(editor, CAMERA));
+        return at ? static_cast<int>(*at) : -1;
+    }
+};
+
+bool
+keys_open_and_close_apart() {
+    const Gui gui(1);
+    loupe::editor::Work project;
+    loupe::window::Editor editor = two_cameras(project);
+    const Mouse mouse{editor};
+    (void)inspector_tick(Mouse::SIZE, editor, {-1, -1});
+    bool ok = check(mouse.open().empty() && mouse.picked() == -1, "a path's keys start closed");
+    mouse.row(0);
+    mouse.row(1);
+    ok &= check(mouse.open() == "01" && mouse.picked() == 1, "two keys are open, the last one clicked picked");
+    mouse.row(0);
+    ok &= check(mouse.open() == "1" && mouse.picked() == 1, "closing one leaves the other, and the pick");
+    mouse.row(0);
+    ok &= check(mouse.open() == "01" && mouse.picked() == 0, "opened again, it is picked");
+    mouse.row(0);
+    ok &= check(mouse.open() == "1" && mouse.picked() == -1, "closing the picked one unpicks it");
+    return ok;
+}
+
+bool
+a_field_picks_its_key() {
+    const Gui gui(1);
+    loupe::editor::Work project;
+    loupe::window::Editor editor = two_cameras(project);
+    const Mouse mouse{editor};
+    pick(editor, 1);
+    pick(editor, 2);
+    mouse.press(number_id(1, "eye", 0), {40, 0});
+    bool ok = check(mouse.picked() == 1 && mouse.open() == "12", "a field changed picks its key, and closes none");
+    std::vector<CameraKey> others = keys_of(editor, CAMERA);
+    ok &= check(others[1].eye[0] > walk()[1].eye[0], "and changes it");
+    others[1] = walk()[1];
+    ok &= check(others == walk(), "and no other key");
+    mouse.press(field_id(2, "look_at##handle"));
+    ok &= check(mouse.picked() == 2 && editor.path.key && editor.path.key->point == loupe::editor::KeyPoint::LookAt,
+                "a key told to take the handle is picked, the handle on that point");
+    return ok;
+}
+
+bool
+open_keys_stay_through_edits() {
+    const Gui gui(1);
+    loupe::editor::Work project;
+    loupe::window::Editor editor = two_cameras(project);
+    const Mouse mouse{editor};
+    pick(editor, 1);
+    bool ok = check(loupe::window::add_key(editor, 2.5F) && mouse.open() == "12" && mouse.picked() == 1,
+                    "a key added before an open one opens, and the other stays open");
+    ok &= check(editor.work.undo() && mouse.open() == "1" && mouse.picked() == -1,
+                "undone, the other is open still, and not picked in its place");
+    ok &= check(editor.work.redo() && mouse.open() == "12" && mouse.picked() == 1, "redone, it is open and picked");
+    std::string why;
+    ok &= check(loupe::window::delete_key(editor, &why) && mouse.open() == "1" && mouse.picked() == -1,
+                "deleted, the other stays open");
+    ok &= check(editor.work.undo() && mouse.open() == "12", "a delete undone opens the key again");
+    return ok;
 }
 
 // The Inspector as the window opens it, 1280 by 800, at a desktop's 100% and 150%.
@@ -352,17 +512,10 @@ a_keys_numbers_fit() {
     bool ok = true;
     for (const Opened& opened :
          {Opened{.scale = 1.0F, .size = {252, 455}}, Opened{.scale = 1.5F, .size = {250, 430}}}) {
-        ImGui::CreateContext();
-        ImPlot::CreateContext(); // the theme's
-        ImGuiIO& io = ImGui::GetIO();
-        io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
-        io.IniFilename = nullptr;
-        io.DisplaySize = {1280, 800};
-        loupe::window::apply_theme(opened.scale);
-        loupe::window::load_fonts();
+        const Gui gui(opened.scale);
         loupe::editor::Work project;
         loupe::window::Editor editor = two_cameras(project);
-        editor.path.key = {.index = 1, .point = loupe::editor::KeyPoint::Eye, .camera = CAMERA};
+        pick(editor, 1);
         for (int i = 0; i < 4; i++) {
             (void)inspector_tick(opened.size, editor, {-1, -1});
         }
@@ -383,9 +536,16 @@ a_keys_numbers_fit() {
                                                    + std::to_string(opened.scale) + ": " + std::to_string(text) + " in "
                                                    + std::to_string(narrowest));
         }
-        ImPlot::DestroyContext();
-        ImGui::DestroyContext();
     }
+    return ok;
+}
+
+bool
+the_inspector_shows_its_keys() {
+    bool ok = a_keys_numbers_fit();
+    ok &= keys_open_and_close_apart();
+    ok &= a_field_picks_its_key();
+    ok &= open_keys_stay_through_edits();
     return ok;
 }
 
@@ -401,6 +561,6 @@ main() {
     ok &= the_scrub_seeks_on_the_shown_lap();
     ok &= a_frame_stands_for_a_key();
     ok &= a_time_past_the_end_is_kept();
-    ok &= a_keys_numbers_fit();
+    ok &= the_inspector_shows_its_keys();
     return ok ? 0 : 1;
 }

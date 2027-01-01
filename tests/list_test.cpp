@@ -1,5 +1,6 @@
 // The Inspector's list, drawn with no window: what shows open and folded, and
 // what a press asks.
+#include <set>
 #include <string>
 
 #include "checks.hpp"
@@ -8,6 +9,7 @@
 #include "implot.h"
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
+#include "window/icons.hpp"
 #include "window/list.hpp"
 #include "window/panels.hpp"
 #include "window/path_editor.hpp"
@@ -70,11 +72,13 @@ panel_scrolls(List list, float height) {
     constexpr float ABOVE = 168;
     bool scrolls = false;
     FoldedLists folded;
-    list.fields = [] {
+    list.fields = [](size_t) {
         for (const char* label : KEY_FIELD_LABELS) {
             ImGui::TextUnformatted(label);
         }
+        return false;
     };
+    list.open = [picked = list.picked](size_t i) { return picked == i; };
     for (int i = 0; i < 4; i++) {
         ImGui::NewFrame();
         ImGui::SetNextWindowSize({WIDTH, height});
@@ -104,19 +108,40 @@ main() {
     load_fonts();
 
     FoldedLists folded;
+    std::set<size_t> opened{1};
     List list{.name = "Keys",
               .count = 3,
               .entry = [](size_t i) { return ListEntry{.label = "row " + std::to_string(i), .detail = {}, .tip = {}}; },
               .picked = 1,
-              .fields = [] { ImGui::TextUnformatted("its fields"); },
+              .fields =
+                  [](size_t i) {
+                      ImGui::TextUnformatted(("fields of " + std::to_string(i)).c_str());
+                      return false;
+                  },
+              .open = [&opened](size_t i) { return opened.contains(i); },
               .add = ListButton{.label = "Add", .tip = "", .refusal = ""},
               .remove = ListButton{.label = "Remove", .tip = "", .refusal = "why not"}};
     (void)tick(folded, list);
     const Shown open = tick(folded, list);
     check(holds(open, "Keys") && holds(open, "row 0") && holds(open, "row 2"), "an open list shows its rows");
-    check(open.text.find("row 1") < open.text.find("its fields")
-              && open.text.find("its fields") < open.text.find("row 2"),
-          "the picked row's fields stand under it");
+    check(open.text.find("row 1") < open.text.find("fields of 1")
+              && open.text.find("fields of 1") < open.text.find("row 2"),
+          "an open entry's fields stand under its row");
+    check(holds(open, (std::string(icon::UNFOLDED) + " row 1").c_str())
+              && holds(open, (std::string(icon::FOLDED) + " row 0").c_str()),
+          "its row's triangle says so");
+    opened = {0, 2};
+    const Shown two = tick(folded, list);
+    check(holds(two, "fields of 0") && holds(two, "fields of 2") && !holds(two, "fields of 1"),
+          "several are open at once, the picked one or not");
+    opened = {1};
+    List plain = list;
+    plain.fields = {};
+    const Shown rows = tick(folded, plain);
+    check(holds(rows, "row 1") && !holds(rows, (std::string(icon::FOLDED) + " row").c_str())
+              && !holds(rows, "fields of"),
+          "a list without fields has no triangles");
+    (void)tick(folded, list);
 
     const ImVec2 header{SIDE / 2, ImGui::GetStyle().WindowPadding.y + ImGui::GetStyle().ItemSpacing.y + 4};
     (void)click(folded, list, header);
@@ -131,9 +156,10 @@ main() {
     check(tick(folded, list).height < SIDE, "a long list scrolls in its own box, its foot in sight");
 
     list.picked = 150;
+    opened = {150};
     (void)tick(folded, list);
     (void)tick(folded, list);
-    check(holds(tick(folded, list), "its fields"), "a row picked elsewhere is scrolled to");
+    check(holds(tick(folded, list), "fields of 150"), "a row picked elsewhere is scrolled to");
 
     list.count = 20;
     list.picked = 10;
