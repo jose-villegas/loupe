@@ -85,13 +85,18 @@ struct PathView {
     }
 };
 
+editor::Point
+point(const vec3f_t& value) {
+    return {value.x, value.y, value.z};
+}
+
 void
 draw_curve(const PathView& view, const std::vector<CameraKey>& keys) {
     const PathCurve curve = editor::path_curve(keys);
     const float end = editor::path_end(keys);
     const auto at = [&](int sample) {
         const vec3f_t p = pose_on(curve, end * static_cast<float>(sample) / CURVE_SAMPLES).position;
-        return view.world({p.x, p.y, p.z});
+        return view.world(point(p));
     };
     vec3f_t last = at(0);
     for (int i = 1; i <= CURVE_SAMPLES; i++) {
@@ -456,10 +461,10 @@ namespace {
 void
 draw_marker(const PathView& view, const std::vector<CameraKey>& keys, uint32_t shown_ms) {
     const vec3f_t p = pose_on(editor::path_curve(keys), editor::clip_seconds(keys, shown_ms)).position;
-    const vec3f_t point = view.world({p.x, p.y, p.z});
-    if (const auto marker = view.canvas.project(point)) {
-        view.canvas.draw.AddCircle(*marker, MARKER_RADIUS_PX, view.canvas.ink(MARKER_RIM, point), 0, LINE_PX * 2);
-        view.canvas.draw.AddCircle(*marker, MARKER_RADIUS_PX, view.canvas.ink(NOW_COLOUR, point), 0, LINE_PX);
+    const vec3f_t world = view.world(point(p));
+    if (const auto marker = view.canvas.project(world)) {
+        view.canvas.draw.AddCircle(*marker, MARKER_RADIUS_PX, view.canvas.ink(MARKER_RIM, world), 0, LINE_PX * 2);
+        view.canvas.draw.AddCircle(*marker, MARKER_RADIUS_PX, view.canvas.ink(NOW_COLOUR, world), 0, LINE_PX);
     }
 }
 
