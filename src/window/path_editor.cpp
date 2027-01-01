@@ -39,13 +39,6 @@ same_path(const std::vector<CameraKey>& a, const std::vector<CameraKey>& b) {
     });
 }
 
-// The picked key on `camera`'s path, when it is one of its `count` keys.
-std::optional<KeyPick>
-pick_on(const Editor& editor, const std::string& camera, size_t count) {
-    const std::optional<KeyPick>& key = editor.path.key;
-    return key && key->camera == camera && key->index < count ? key : std::nullopt;
-}
-
 // Pushes `after` as `camera`'s keys in one SetKeys.
 void
 set_keys(Editor& editor, const std::string& camera, std::vector<CameraKey> after) {
@@ -137,7 +130,7 @@ nearest_point(const PathView& view, const std::vector<CameraKey>& keys, const st
                 const float dx = at->x - mouse.x, dy = at->y - mouse.y;
                 if (dx * dx + dy * dy < nearest) {
                     nearest = dx * dx + dy * dy;
-                    found = KeyPick{.index = i, .point = which, .camera = camera};
+                    found = KeyPick{.id = keys[i].id, .point = which, .camera = camera};
                 }
             }
         }
@@ -145,20 +138,20 @@ nearest_point(const PathView& view, const std::vector<CameraKey>& keys, const st
     return found;
 }
 
-// The move handle on the picked point; a drag moves it, letting go ends the drag in one SetKeys.
+// The move handle on key `index`'s picked `held_point`; a drag moves it, letting go ends the drag in one SetKeys.
 void
-point_handle(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& keys, const mat4f_t& parent,
-             const editor::GizmoMatrix& view, const editor::GizmoMatrix& projection) {
-    editor::GizmoMatrix moved = editor::gizmo(engine_frame(at_point(parent, point_of(keys[pick.index], pick.point))));
+point_handle(Editor& editor, size_t index, KeyPoint held_point, const std::vector<CameraKey>& keys,
+             const mat4f_t& parent, const editor::GizmoMatrix& view, const editor::GizmoMatrix& projection) {
+    editor::GizmoMatrix moved = editor::gizmo(engine_frame(at_point(parent, point_of(keys[index], held_point))));
     if (ImGuizmo::Manipulate(view.data(), projection.data(), ImGuizmo::TRANSLATE, ImGuizmo::WORLD, moved.data())) {
         const mat4f_t local = mat4f_mul(mat4f_invert_affine(parent), engine_frame(editor::from_gizmo(moved)));
         // The mirror is its own inverse: the engine's point back in the keys' frame.
         const vec3f_t keys_frame = engine_frame(vec3f_t{local.m[0][3], local.m[1][3], local.m[2][3]});
-        CameraKey key = keys[pick.index];
-        point_of(key, pick.point) = {editor::rounded(keys_frame.x, editor::UNIT_STEP),
+        CameraKey key = keys[index];
+        point_of(key, held_point) = {editor::rounded(keys_frame.x, editor::UNIT_STEP),
                                      editor::rounded(keys_frame.y, editor::UNIT_STEP),
                                      editor::rounded(keys_frame.z, editor::UNIT_STEP)};
-        editor.path.drag.set(editor.work, pick.camera, editor::with_key(keys, pick.index, key));
+        editor.path.drag.set(editor.work, editor.selected, editor::with_key(keys, index, key));
     }
     const bool held = ImGuizmo::IsUsing();
     if (editor.path.handles_held && !held) {
@@ -167,16 +160,17 @@ point_handle(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& 
     editor.path.handles_held = held;
 }
 
-// The picked key's time and points as fields, and which point the handle moves. A change drags; letting go ends it.
-void
-key_fields(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& keys) {
+// Key `index`'s time and points as fields, and which point the handle moves. A change drags; letting go ends it.
+// Either picks the key; true when one did.
+bool
+key_fields(Editor& editor, size_t index, const std::vector<CameraKey>& keys) {
     const float column = field_column(KEY_FIELD_LABELS);
-    CameraKey key = keys[pick.index];
+    CameraKey key = keys[index];
     bool changed = false;
     bool ended = false;
-    ImGui::BeginDisabled(pick.index == 0);
+    ImGui::BeginDisabled(index == 0);
     if (field_row(KEY_FIELD_LABELS[0], column, std::span(&key.t, 1), TIME_SPEED, "%.3f")) {
-        key.t = editor::clamp_time(keys, pick.index, key.t);
+        key.t = editor::clamp_time(keys, index, key.t);
         changed = true;
     }
     ended = ImGui::IsItemDeactivatedAfterEdit();
@@ -186,20 +180,26 @@ key_fields(Editor& editor, const KeyPick& pick, const std::vector<CameraKey>& ke
     changed |= field_row(KEY_FIELD_LABELS[2], 0, key.look_at, POINT_SPEED, "%.4g");
     ended |= ImGui::IsItemDeactivatedAfterEdit();
     if (changed) {
-        editor.path.drag.set(editor.work, pick.camera, editor::with_key(keys, pick.index, key));
+        editor.path.drag.set(editor.work, editor.selected, editor::with_key(keys, index, key));
     }
     if (ended) {
         editor.path.drag.end(editor.work);
     }
-    int handle_on = static_cast<int>(pick.point);
+    const bool picked = picked_key(editor.path, editor.selected, keys) == index;
+    KeyPoint point = editor.path.key ? editor.path.key->point : KeyPoint::Eye;
+    int handle_on = picked ? static_cast<int>(point) : -1;
     ImGui::TextUnformatted("Handle on");
     flow(check_width("eye"));
-    radio_button("eye##handle", &handle_on, static_cast<int>(KeyPoint::Eye));
+    bool chosen = radio_button("eye##handle", &handle_on, static_cast<int>(KeyPoint::Eye));
     flow(check_width("look_at"));
-    radio_button("look_at##handle", &handle_on, static_cast<int>(KeyPoint::LookAt));
-    if (editor.path.key) {
-        editor.path.key->point = static_cast<KeyPoint>(handle_on);
+    chosen |= radio_button("look_at##handle", &handle_on, static_cast<int>(KeyPoint::LookAt));
+    if (chosen) {
+        point = static_cast<KeyPoint>(handle_on);
     }
+    if (chosen || changed) {
+        pick_key(editor.path, {.id = key.id, .point = point, .camera = editor.selected});
+    }
+    return chosen || changed;
 }
 
 // Flies or lands `camera` to match its shown keys; true when nothing is left to do.
@@ -244,6 +244,21 @@ const editor::CameraPath*
 selected_path(const Editor& editor) {
     const auto found = editor.work.docs.paths.find(editor.selected);
     return found == editor.work.docs.paths.end() ? nullptr : &found->second;
+}
+
+void
+pick_key(PathEdit& edit, KeyPick pick) {
+    edit.open_keys.insert(pick.id);
+    edit.key = std::move(pick);
+}
+
+std::optional<size_t>
+picked_key(const PathEdit& edit, const std::string& camera, const std::vector<CameraKey>& keys) {
+    if (!edit.key || edit.key->camera != camera) {
+        return std::nullopt;
+    }
+    const auto at = std::ranges::find(keys, edit.key->id, &CameraKey::id);
+    return at == keys.end() ? std::nullopt : std::optional(static_cast<size_t>(at - keys.begin()));
 }
 
 void
@@ -360,8 +375,9 @@ step_key_view(Editor& editor, const Frames& frames) {
         editor.status = "View not keyed: " + why;
         return;
     }
+    const uint32_t id = keyed->keys[keyed->index].id;
     set_keys(editor, editor.selected, std::move(keyed->keys));
-    editor.path.key = KeyPick{.index = keyed->index, .point = KeyPoint::Eye, .camera = editor.selected};
+    pick_key(editor.path, {.id = id, .point = KeyPoint::Eye, .camera = editor.selected});
 }
 
 void
@@ -401,26 +417,27 @@ add_key(Editor& editor, float seconds) {
     if (!keys) {
         return false;
     }
+    const uint32_t id = (*keys)[added].id;
     set_keys(editor, editor.selected, std::move(*keys));
-    editor.path.key = KeyPick{.index = added, .point = KeyPoint::Eye, .camera = editor.selected};
+    pick_key(editor.path, {.id = id, .point = KeyPoint::Eye, .camera = editor.selected});
     return true;
 }
 
 bool
 delete_key(Editor& editor, std::string* why) {
     const editor::CameraPath* path = selected_path(editor);
-    const std::optional<KeyPick> pick =
-        path != nullptr ? pick_on(editor, editor.selected, path->keys.size()) : std::nullopt;
+    const std::optional<size_t> pick =
+        path != nullptr ? picked_key(editor.path, editor.selected, path->keys) : std::nullopt;
     if (!pick) {
         *why = "no key is picked";
         return false;
     }
-    if (const std::optional<std::string> refusal = editor::delete_refusal(path->keys, pick->index)) {
+    if (const std::optional<std::string> refusal = editor::delete_refusal(path->keys, *pick)) {
         *why = *refusal;
         return false;
     }
     std::vector<CameraKey> keys = path->keys;
-    keys.erase(keys.begin() + static_cast<std::ptrdiff_t>(pick->index));
+    keys.erase(keys.begin() + static_cast<std::ptrdiff_t>(*pick));
     set_keys(editor, editor.selected, std::move(keys));
     editor.path.key.reset();
     return true;
@@ -476,7 +493,7 @@ click_picks(Editor& editor, const PathView& on_frame, const std::vector<CameraKe
     }
     const std::optional<KeyPick> near = nearest_point(on_frame, keys, editor.selected, ImGui::GetIO().MousePos);
     if (near) {
-        editor.path.key = near;
+        pick_key(editor.path, *near);
     }
     return near.has_value();
 }
@@ -500,15 +517,16 @@ draw_path(Editor& editor, const Frames& frames, const MarkCanvas& canvas, const 
     if (builds) {
         draw_curve(on_frame, keys);
     }
-    const std::optional<KeyPick> pick = pick_on(editor, editor.selected, keys.size());
-    draw_keys(on_frame, keys, pick ? std::optional(pick->index) : std::nullopt);
+    const std::optional<size_t> pick = picked_key(editor.path, editor.selected, keys);
+    draw_keys(on_frame, keys, pick);
     if (builds) {
         draw_marker(on_frame, keys, editor.path.shown_ms);
     }
     canvas.draw.PopClipRect();
     bool over_handle = false;
-    if (pick && editor.handle != Handle::Look) {
-        point_handle(editor, *pick, keys, *parent, editor::gizmo(view), editor::gizmo(projection));
+    if (pick && editor.path.key && editor.handle != Handle::Look) {
+        point_handle(editor, *pick, editor.path.key->point, keys, *parent, editor::gizmo(view),
+                     editor::gizmo(projection));
         over_handle = ImGuizmo::IsOver() || editor.path.handles_held;
     } else if (editor.path.handles_held) {
         editor.path.drag.end(editor.work);
@@ -538,6 +556,20 @@ add_at(const Editor& editor, const std::vector<CameraKey>& keys) {
     return {.seconds = shown, .refusal = at ? std::format("Key {} is at this time", *at) : ""};
 }
 
+// A click on key `index`'s row: open it closes, its pick with it; closed it opens and is picked.
+void
+toggle_key(Editor& editor, size_t index, const std::vector<CameraKey>& keys) {
+    PathEdit& edit = editor.path;
+    const uint32_t id = keys[index].id;
+    const bool picked = picked_key(edit, editor.selected, keys) == index;
+    if (edit.open_keys.erase(id) == 0) {
+        const KeyPoint point = edit.key ? edit.key->point : KeyPoint::Eye;
+        pick_key(edit, {.id = id, .point = point, .camera = editor.selected});
+    } else if (picked) {
+        edit.key.reset();
+    }
+}
+
 } // namespace
 
 void
@@ -554,7 +586,7 @@ draw_path_rows(Editor& editor, FoldedLists& folded) {
     }
     // A copy: a field let go of ends the drag these may belong to.
     const std::vector<CameraKey> keys = editor.path.drag.shown(editor.work, editor.selected);
-    const std::optional<KeyPick> pick = pick_on(editor, editor.selected, keys.size());
+    const std::optional<size_t> pick = picked_key(editor.path, editor.selected, keys);
     const AddAt add = add_at(editor, keys);
     const ListAsk ask =
         draw_list(folded, {.name = "Path keys",
@@ -565,8 +597,9 @@ draw_path_rows(Editor& editor, FoldedLists& folded) {
                                                     .detail = std::format("{:.3f} s", keys[i].t),
                                                     .tip = {}};
                                },
-                           .picked = pick ? std::optional(pick->index) : std::nullopt,
-                           .fields = [&] { key_fields(editor, *pick, keys); },
+                           .picked = pick,
+                           .fields = [&](size_t i) { return key_fields(editor, i, keys); },
+                           .open = [&](size_t i) { return editor.path.open_keys.contains(keys[i].id); },
                            .add = ListButton{.label = "Add key",
                                              .tip = add.seconds < keys.back().t
                                                         ? std::format("Add a key on the curve at {:.2f} s", add.seconds)
@@ -574,11 +607,10 @@ draw_path_rows(Editor& editor, FoldedLists& folded) {
                                              .refusal = add.refusal},
                            .remove = ListButton{.label = "Delete key",
                                                 .tip = "Delete the picked key",
-                                                .refusal = pick ? editor::delete_refusal(keys, pick->index).value_or("")
+                                                .refusal = pick ? editor::delete_refusal(keys, *pick).value_or("")
                                                                 : "pick a key first"}});
     if (ask.clicked) {
-        editor.path.key =
-            KeyPick{.index = *ask.clicked, .point = pick ? pick->point : KeyPoint::Eye, .camera = editor.selected};
+        toggle_key(editor, *ask.clicked, keys);
     }
     if (ask.add) {
         (void)add_key(editor, add.seconds);

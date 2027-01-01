@@ -526,7 +526,8 @@ path_key(Stage& stage) {
     stage.editor.handle = Handle::Move;
     bool ok = true;
     for (const KeyPoint point : {KeyPoint::Eye, KeyPoint::LookAt}) {
-        stage.editor.path.key = {.index = 1, .point = point, .camera = "dolly"};
+        stage.editor.path.key = {
+            .id = stage.work.docs.paths.at("dolly").keys.at(1).id, .point = point, .camera = "dolly"};
         for (int axis = 0; axis < 3; axis++) {
             ok &= pull_key(stage, point, axis, 1.0F);
             ok &= pull_key(stage, point, axis, -1.0F);

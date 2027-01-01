@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -23,10 +24,10 @@ namespace loupe::window {
 
 struct Editor;
 
-// The picked key, which of its points the handle moves, and the camera whose
-// path it is on: a pick on another camera's path is no pick.
+// The picked key's id, which of its points the handle moves, and the camera
+// whose path it is on: a pick on another camera's path is no pick.
 struct KeyPick {
-    size_t index = 0;
+    uint32_t id = 0;
     editor::KeyPoint point = editor::KeyPoint::Eye;
     std::string camera;
 };
@@ -38,12 +39,14 @@ struct PastEnd {
     int frame = 0;
 };
 
-// The paths' editing state: the pick, the drag, each path as the pack was
+// The paths' editing state: the pick, the ids of the keys open in the
+// Inspector (a deleted one's too: undo brings it back open), the drag, each path as the pack was
 // built with it, what the engine flies each camera on (absent: its own clip),
 // the shown frame, its time of play and a frame's length, where a key is added,
 // and whether the view on screen was asked to be keyed.
 struct PathEdit {
     std::optional<KeyPick> key;
+    std::set<uint32_t> open_keys;
     // While a key is dragged, by its handle or an inspector field: one SetKeys when it ends.
     editor::ListEdit<editor::SetKeys> drag;
     bool handles_held = false;
@@ -58,6 +61,11 @@ struct PathEdit {
 void open_path(Editor& editor, const std::string& camera, editor::CameraPath path);
 // The selected camera's path, when it has one the editor can write.
 const editor::CameraPath* selected_path(const Editor& editor);
+// Picks a key and opens its entry in the Inspector.
+void pick_key(PathEdit& edit, KeyPick pick);
+// Which of `camera`'s `keys` is the picked one, if any.
+std::optional<size_t> picked_key(const PathEdit& edit, const std::string& camera,
+                                 const std::vector<editor::CameraKey>& keys);
 // Takes the shown frame and its time; once a tick, before the panels.
 void follow_frame(PathEdit& edit, const Frames& frames);
 // Where the shown frame stands on `camera`'s path, in seconds: past its end only where that was picked.
@@ -121,9 +129,9 @@ struct MarkCanvas;
 // `projection` are the handles' (editor::view_matrix, projection_matrix).
 PathHandles draw_path(Editor& editor, const Frames& frames, const MarkCanvas& canvas, const mat4f_t& view,
                       const mat4f_t& projection);
-// The picked key's field rows' labels: its time and its two points.
+// A key's field rows' labels: its time and its two points.
 constexpr std::array<const char*, 3> KEY_FIELD_LABELS = {"t (s)", "eye", "look_at"};
-// The selected camera's path as a list of its keys, the picked key's time and
+// The selected camera's path as a list of its keys, each open one's time and
 // points under it as field rows; a .glb path says it is read-only.
 void draw_path_rows(Editor& editor, FoldedLists& folded);
 

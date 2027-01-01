@@ -3,7 +3,7 @@
 A camera whose director plays a `.keys.toml` timeline shows that path when
 selected: the curve the camera flies, each key's eye and look_at joined, and a
 handle on the picked point (a click near a point picks it). The Inspector
-lists the keys and edits the picked key's time, eye and look_at; **+** puts
+lists the keys; click one to open its time, eye and look_at; **+** puts
 one on the curve at the shown frame's time, and **-** removes the picked
 one. A path that loops keeps its ends together. Click or drag the
 [Timeline](../reference/windows/Timeline.md) ruler to seek along it.
