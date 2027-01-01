@@ -15,8 +15,9 @@
   check: [{loupe.key_marks_ms: ~, near: [[0, 5000, 10000, 15000, 20000, 25000, 30000, 35000, 40000, 45000], 0.01]}]
 - loupe.wait: {until: [{loupe.camera_view: ~, eq: tour}], timeout_s: 60}
 - loupe.screenshot: path-keys.png
-- name: Key 3 picked
-  loupe.click: "//Inspector/###key3"
+- name: Key 3 picked, the panel scrolled to it
+  loupe.drag: {panel: Inspector, button: middle, by: [0, 0], wheel: -2}
+- loupe.click: "//Inspector/###key3"
 - loupe.wait: {until: [{loupe.camera_view: ~, eq: tour}], timeout_s: 60}
 - loupe.screenshot: key-picked.png
 
@@ -29,6 +30,7 @@
 - loupe.wait: {until: [{loupe.camera_view: ~, eq: tour}], timeout_s: 60}
 - loupe.screenshot: free-view.png
 - loupe.key: W
+- loupe.drag: {panel: Inspector, button: middle, by: [0, 0], wheel: -2}
 - loupe.click: "//Inspector/###key3"
 - name: Key 3's eye moved across the atrium
   loupe.input: {ref: "//Inspector/eye/$$0", value: "500"}
@@ -53,6 +55,7 @@
 - loupe.click: //Viewport/view
 - loupe.click: //##Combo_00/shaded
 - loupe.click: //Outliner/tour
+- loupe.drag: {panel: Inspector, button: middle, by: [0, 0], wheel: -2}
 - loupe.click: "//Inspector/###key3"
 - loupe.input: {ref: "//Inspector/eye/$$0", value: "500"}
 - name: The frame 18 s along the path

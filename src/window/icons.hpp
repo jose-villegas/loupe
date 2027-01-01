@@ -34,8 +34,11 @@ constexpr const char PAUSE[] = ICON_LC_PAUSE;
 constexpr const char STEP_BACK[] = ICON_LC_STEP_BACK;
 constexpr const char STEP_FORWARD[] = ICON_LC_STEP_FORWARD;
 constexpr const char ADD[] = ICON_LC_PLUS;
-constexpr const char DELETE[] = ICON_LC_TRASH_2;
+constexpr const char REMOVE[] = ICON_LC_MINUS;
 constexpr const char CLOSE[] = ICON_LC_X;
+// A list in the Inspector, open and folded.
+constexpr const char UNFOLDED[] = ICON_LC_CHEVRON_DOWN;
+constexpr const char FOLDED[] = ICON_LC_CHEVRON_RIGHT;
 // A board's: listed, viewed live, recorded, frozen and stepped.
 constexpr const char LIST_BOARDS[] = ICON_LC_REFRESH_CW;
 constexpr const char VIEW_LIVE[] = ICON_LC_MONITOR_PLAY;
@@ -65,6 +68,7 @@ constexpr const char ORIGIN[] = ICON_LC_AXIS_3D;
 constexpr const char TEXTURES[] = ICON_LC_IMAGE;
 constexpr const char CAMERA[] = ICON_LC_VIDEO;
 constexpr const char COMPARE[] = ICON_LC_COLUMNS_2;
+constexpr const char KEY_VIEW[] = ICON_LC_DIAMOND_PLUS;
 constexpr const char SHOT[] = ICON_LC_CAMERA;
 constexpr const char POSE[] = ICON_LC_CLIPBOARD_COPY;
 

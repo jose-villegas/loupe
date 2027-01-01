@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25...3.31)
-# The one version: --version, About, the release's file names and its tag (v0.2.0).
-project(loupe VERSION 0.2.0 LANGUAGES C CXX)
+# The one version: --version, About, the release's file names and its tag (v0.2.1).
+project(loupe VERSION 0.2.1 LANGUAGES C CXX)
 
 set(AUTANA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/autana" CACHE PATH
     "The autana checkout Loupe builds against; the submodule by default")
@@ -231,6 +231,7 @@ add_library(loupe_window OBJECT
     src/window/outliner.cpp
     src/window/outliner_menu.cpp
     src/window/panels.cpp
+    src/window/list.cpp
     src/window/path_editor.cpp
     src/window/theme.cpp
     src/window/timeline_editor.cpp

@@ -41,6 +41,7 @@ struct Frames::State {
     size_t kept_bytes = 0;
     bool said_over = false;
     int index = 0;
+    int added = 0;               // frames cover() put after the run's own
     uint32_t dt_ms = 0;          // the run's, as it opened
     std::vector<uint32_t> times; // each drawn frame's time of play: the dts through it, so replays take each dt again
     std::map<int, render_host_checkpoint_t*> checkpoints; // the state before drawing frame key
@@ -520,7 +521,15 @@ Frames::built() const {
 
 int
 Frames::count() const {
-    return state_->stream ? engine().stream_status().frames : engine().render_host_frame()->count;
+    return state_->stream ? engine().stream_status().frames : engine().render_host_frame()->count + state_->added;
+}
+
+void
+Frames::cover(uint32_t t_ms) {
+    const uint32_t end_ms = state_->stream ? t_ms : time_ms(count() - 1);
+    if (t_ms > end_ms && state_->dt_ms > 0) {
+        state_->added += static_cast<int>((t_ms - end_ms + state_->dt_ms - 1) / state_->dt_ms);
+    }
 }
 
 uint32_t

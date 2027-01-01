@@ -3,12 +3,20 @@
 A camera whose director plays a `.keys.toml` timeline shows that path when
 selected: the curve the camera flies, each key's eye and look_at joined, and a
 handle on the picked point (a click near a point picks it). The Inspector
-lists the keys and edits the picked key's time, eye and look_at; Add key puts
-one on the curve at the shown frame's time, and Delete key removes the picked
+lists the keys and edits the picked key's time, eye and look_at; **+** puts
+one on the curve at the shown frame's time, and **-** removes the picked
 one. A path that loops keeps its ends together. Click or drag the
 [Timeline](../reference/windows/Timeline.md) ruler to seek along it.
 To see the path from outside, hold the right button over the picture and
 press S to fly back. Click the camera name to return.
+
+To key what you see, fly to a view and press **Key** in the Viewport, or K.
+The view goes into the key at the time shown, or into a new key there. You stay
+where you flew. Flying alone changes nothing, and the observer's view is not keyed.
+
+To go on past the last key, click the ruler beyond it or type a later Time, fly
+and press K. The new key ends the path. On a path that loops it goes before the
+closing key, which moves later.
 
 To ride along Sponza's tour, open the arrow beside the camera name in
 the Viewport, choose **tour** and press **Play** in Timeline. Pick a
