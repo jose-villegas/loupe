@@ -1060,6 +1060,9 @@ LoupeLoupeC_window: {
   M_source_view: {
     label: "source_view"
   }
+  M_store: {
+    label: "store"
+  }
   M_project_panel: {
     label: "project_panel"
   }
@@ -1114,6 +1117,9 @@ LoupeLoupeC_window: {
   M_view_flight: {
     label: "view_flight"
   }
+  M_arrangement: {
+    label: "arrangement"
+  }
   M_timeline_editor: {
     label: "timeline_editor"
   }
@@ -1153,6 +1159,9 @@ LoupeLoupeC_window: {
   M_gpu: {
     label: "gpu"
   }
+  M_window_place: {
+    label: "window_place"
+  }
 }
 LoupeLoupeC_board: {
   label: "board"
@@ -1189,6 +1198,7 @@ LoupeLoupeC_src -> LoupeLoupeC_window.M_run_window
 LoupeLoupeC_storyboard -> LoupeLoupeC_window.M_run_window
 LoupeLoupeC_window.M_add_autana -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_packages_panel -> LoupeLoupeC_window.M_add_autana
+LoupeLoupeC_window.M_dock_panels -> LoupeLoupeC_window.M_arrangement
 LoupeLoupeC_window.M_asset_inspector -> LoupeLoupeC_window.M_project_panel
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_asset_inspector
 LoupeLoupeC_window.M_autana_choice -> LoupeLoupeC_window.M_autana_question
@@ -1219,6 +1229,7 @@ LoupeLoupeC_window.M_wait_notice -> LoupeLoupeC_window.M_flow
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_fonts
 LoupeLoupeC_window.M_frame_texture -> LoupeLoupeC_window.M_gpu
 LoupeLoupeC_window.M_panels -> LoupeLoupeC_window.M_frame_texture
+LoupeLoupeC_window.M_gpu -> LoupeLoupeC_window.M_window_place
 LoupeLoupeC_window.M_mesh_view -> LoupeLoupeC_window.M_gpu
 LoupeLoupeC_window.M_theme -> LoupeLoupeC_window.M_icons
 LoupeLoupeC_window.M_imports -> LoupeLoupeC_window.M_project_panel
@@ -1240,6 +1251,7 @@ LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_project_menu
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_scene_view
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_source_fetch
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_source_view
+LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_store
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_scene_marks
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_shot
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_window.M_wait_notice
@@ -1260,6 +1272,7 @@ LoupeLoupeC_window.M_shot -> LoupeLoupeC_packages
 LoupeLoupeC_window.M_shot -> LoupeLoupeC_update
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_project
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_source
+LoupeLoupeC_window.M_store -> LoupeLoupeC_src
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_editor
 `;case`c_storyboard_config`:return`direction: down
 
