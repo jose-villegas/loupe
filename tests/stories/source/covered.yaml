@@ -3,15 +3,15 @@
 - loupe.key: Q
 - loupe.click: //Outliner/marker
 - loupe.screenshot: {out: covered.png, crop: Viewport}
+- loupe.key: Escape
+  check: [{loupe.scene_selected: ~, eq: ""}]
+- name: The wall keeps the click from reaching the camera
+  loupe.drag: {panel: Viewport, button: left, by: [0, 0]}
+  check: [{loupe.scene_selected: ~, ne: marker}]
 - loupe.click: //Outliner/wall
 - loupe.input: {ref: "//Inspector/position/$$0", value: "-2"}
 - loupe.key: Escape
-- name: The click reaches the camera when the wall is moved aside
+- name: The same click reaches the camera when the wall is moved aside
   loupe.drag: {panel: Viewport, button: left, by: [0, 0]}
   check: [{loupe.scene_selected: ~, eq: marker}]
 - loupe.screenshot: {out: exposed.png, crop: Viewport}
-- loupe.key: ctrl+z
-- loupe.key: Escape
-- name: The wall keeps the same click from reaching the camera
-  loupe.drag: {panel: Viewport, button: left, by: [0, 0]}
-  check: [{loupe.scene_selected: ~, ne: marker}]

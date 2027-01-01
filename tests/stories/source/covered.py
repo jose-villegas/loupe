@@ -17,7 +17,7 @@ def tones(name):
 bright = (246, 184, 140)
 dark = (123, 92, 70)
 covered = tones("covered")
-exposed = tones("exposed")
 assert covered.get(dark, 0) >= 4, "covered mark has no dark ink"
+exposed = tones("exposed")
 assert exposed.get(bright, 0) >= 4, "exposed mark has no bright ink"
 assert exposed.get(dark, 0) < covered[dark], "the mark stays dark with the wall moved aside"
