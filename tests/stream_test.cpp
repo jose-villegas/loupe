@@ -58,6 +58,11 @@ constexpr int CUT_FRAMES = KEYFRAME_EVERY + 5;
 const int CUT_SEEKS[] = {KEYFRAME_EVERY, KEYFRAME_EVERY + 3, 0, KEYFRAME_EVERY - 1};
 // A board's own live stream (the README says which scene and pin).
 constexpr const char BOARD_STREAM[] = "board-foliage-near.framerec";
+// A host recording with frame generation on (the README says how), a drawn
+// frame of it that a generated one follows, and seeks back and forth over both.
+constexpr const char GENERATED_STREAM[] = "generated.framerec";
+constexpr int DRAWN = 40;
+const int GENERATED_SEEKS[] = {41, 5, 62, 0, 31, 32};
 
 bool
 expect(bool ok, const char* what) {
@@ -344,6 +349,42 @@ board_stream_played_live(const char* name, const Folders& at) {
     return frames->close() && ok;
 }
 
+// A recording with generated frames: each odd frame but a keyframe's turn says
+// so, a seek onto it draws the forward bytes, and the observer, which a warp
+// cannot follow, shows the drawn frame before it from where that one stood.
+bool
+generated_frames(const Folders& at) {
+    const std::unique_ptr<loupe::Frames> frames = open(at, "generated", at.recordings / GENERATED_STREAM);
+    if (frames == nullptr) {
+        return false;
+    }
+    loupe::test::Straight drawn;
+    bool ok = expect(forward(*frames, &drawn), "a stream with generated frames draws every frame");
+    ok &= expect(loupe::test::same_each(TEST, *frames, GENERATED_SEEKS, drawn, "generated"),
+                 "seeks onto and off generated frames draw the forward bytes");
+    ok &= expect(frames->seek(DRAWN) && !frames->generated(), "a drawn frame is not a generated one");
+    ok &= expect(drawn[DRAWN + 1] != drawn[DRAWN], "the camera moves between them");
+    const std::vector<loupe::DebugView> views = loupe::debug_views();
+    const auto cull = std::ranges::find(views, "cull", &loupe::DebugView::name);
+    ok &= expect(cull != views.end() && frames->set_view(cull->id), "the cull view is picked");
+    std::optional<transformf_t> pose = frames->observer_pose();
+    ok &= expect(pose.has_value(), "the observer has a start pose on a drawn frame");
+    if (!ok) {
+        return false;
+    }
+    pose->position.y += 1.0F;
+    ok &= expect(frames->observe(pose), "it observes the drawn frame");
+    const auto observed = loupe::test::pixels(*frames);
+    ok &= expect(frames->observe(std::nullopt) && frames->seek(DRAWN + 1) && frames->generated(),
+                 "the next is a generated frame");
+    const auto warped = loupe::test::pixels(*frames);
+    ok &= expect(frames->observer_pose().has_value(), "the observer has a start pose on a generated frame");
+    ok &= expect(frames->observe(pose) && loupe::test::pixels(*frames) == observed,
+                 "it shows the drawn frame before, observed");
+    ok &= expect(frames->observe(std::nullopt) && loupe::test::pixels(*frames) == warped && frames->generated(),
+                 "leaving it shows the generated frame again");
+    return frames->close() && ok;
+}
 } // namespace
 
 int
@@ -370,5 +411,6 @@ main(int argc, char** argv) {
         ok &= cut_at_keyframe(name, at);
     }
     ok &= board_stream_played_live(BOARD_STREAM, at);
+    ok &= generated_frames(at);
     return ok ? 0 : 1;
 }
