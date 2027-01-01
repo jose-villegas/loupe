@@ -601,8 +601,9 @@ Runner::run_steps(ImGuiTestContext* ctx) {
             return;
         }
         const std::chrono::duration<double> took = std::chrono::steady_clock::now() - began;
-        std::printf("loupe-storyboard: %s:%d: %s: %.3f s\n", recipe.c_str(), item.line, item.label().c_str(),
-                    took.count());
+        // stderr: while a scene is open, stdout is the engine's to read.
+        std::fprintf(stderr, "loupe-storyboard: %s:%d: %s: %.3f s\n", recipe.c_str(), item.line, item.label().c_str(),
+                     took.count());
     }
 }
 
@@ -888,7 +889,8 @@ Runner::keep(const nlohmann::json& value, std::string* why) {
         }
         const nlohmann::json& seen = fields[wanted];
         names_[name] = text_of(seen);
-        std::printf("loupe-storyboard: %s = %s (loupe.%s)\n", name.c_str(), names_[name].c_str(), wanted.c_str());
+        std::fprintf(stderr, "loupe-storyboard: %s = %s (loupe.%s)\n", name.c_str(), names_[name].c_str(),
+                     wanted.c_str());
     }
     return true;
 }
