@@ -97,6 +97,7 @@ constexpr const char LOG_FILE[] = "loupe.log";
 constexpr const char STATE_FILE[] = "state.json";
 constexpr const char WINDOW_PLACE[] = "/loupe/window";
 constexpr const char PANELS_PLACE[] = "/loupe/panels";
+constexpr const char FOLDED_LISTS_PLACE[] = "/loupe/folded_lists";
 // How often it looks whether they changed.
 constexpr double REMEMBER_EVERY_S = 2;
 // The last board listing, kept in the settings folder to show at once next time.
@@ -1694,6 +1695,7 @@ Window::Window(window::Gpu& gpu, window::Store& store, const Options& options, b
     if (std::optional<window::Arrangement> kept = store_.read<window::Arrangement>(PANELS_PLACE)) {
         panels_.restore(std::move(*kept));
     }
+    folded_lists_ = store_.read<window::FoldedLists>(FOLDED_LISTS_PLACE).value_or(window::FoldedLists{});
     // The last listing at once, a new one under way: the pool can take seconds to answer.
     if (!scripted_ && !copy_.config.empty()) {
         attach_.list = kept_boards(copy_.config / BOARDS_FILE);
@@ -1738,6 +1740,7 @@ Window::remember_window(double every_s) {
         remembered_s_ = ImGui::GetTime();
         store_.keep(WINDOW_PLACE, gpu_.place());
         store_.keep(PANELS_PLACE, panels_.arrangement());
+        store_.keep(FOLDED_LISTS_PLACE, folded_lists_);
         remember_open();
     }
     store_.tick();

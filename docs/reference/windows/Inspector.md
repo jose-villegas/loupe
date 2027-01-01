@@ -16,7 +16,7 @@ name, kind and path. It docks right of the Viewport.
 | name and components | the object's path in the scene, then each component with its [Outliner icon](Outliner.md) |
 | Baked lighting: locked | a baked renderer, which may not move. Every object that may not move says why beneath |
 | Path | a camera on a `.keys.toml` path: one row per key with its time; a click picks it and opens its fields under it. The eye and look_at choice says which point the Viewport's handle moves. A path from a `.glb` clip is shown, not edited; a keys file that did not read says so |
-| Path keys | the list's header, with the count; a click folds the list away, and back. At its foot, + adds a key on the curve at the shown frame's time, or after the last key from the path's end; - removes the picked key. A greyed one says why on hover |
+| Path keys | the list's header, with the count; a click folds the list away, and back, for the next run too. At its foot, + adds a key on the curve at the shown frame's time, or after the last key from the path's end; - removes the picked key. A greyed one says why on hover |
 | unsaved | `Unsaved changes (Ctrl+S saves)` or `No unsaved changes` |
 | status | what the last save did, or the file it did not write and why |
 | Saving | the scene is being saved; an edit made meanwhile stays unsaved |

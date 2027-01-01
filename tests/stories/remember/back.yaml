@@ -34,3 +34,8 @@
 - loupe.input: {ref: "//Project/##Name", value: moved}
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 4}], timeout_s: 120}
   check: [{loupe.camera: ~, eq: second}, {loupe.debug_view: ~, eq: wireframe}, {loupe.origin: ~, eq: true}]
+- name: The Inspector's list is folded still
+  loupe.click: //Outliner/camera
+- loupe.wait: 2
+- loupe.visible: //Inspector/Path keys
+- loupe.absent: "//Inspector/###key0"

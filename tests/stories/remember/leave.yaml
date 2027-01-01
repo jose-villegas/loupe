@@ -29,6 +29,12 @@
 - loupe.click: //Viewport/view
 - loupe.click: //##Combo_00/wireframe
 - loupe.click: //Viewport/Show origin
+- name: A list of the Inspector folded
+  loupe.click: //Outliner/camera
+- loupe.visible: "//Inspector/###key0"
+- loupe.click: //Inspector/Path keys
+- loupe.wait: 2
+- loupe.absent: "//Inspector/###key0"
 - loupe.click: //Outliner/near
 - loupe.input: {ref: //Timeline/Time, value: "1"}
 - loupe.wait: {until: [{loupe.drawn: ~, gt: 2}], timeout_s: 15}
