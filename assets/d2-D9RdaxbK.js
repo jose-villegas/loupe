@@ -146,14 +146,14 @@ LoupeLoupe: {
   C_source: {
     label: "source"
   }
+  C_update: {
+    label: "update"
+  }
   C_engine: {
     label: "engine"
   }
   C_packages: {
     label: "packages"
-  }
-  C_update: {
-    label: "update"
   }
   C_log: {
     label: "log"
@@ -188,6 +188,7 @@ LoupeLoupe.C_record -> LoupeLoupe.C_engine
 LoupeLoupe.C_source -> LoupeLoupe.C_engine
 LoupeLoupe.C_src -> LoupeLoupe.C_engine
 LoupeLoupe.C_tests -> LoupeLoupe.C_engine
+LoupeLoupe.C_update -> LoupeLoupe.C_engine
 LoupeLoupe.C_window -> LoupeLoupe.C_engine
 LoupeLoupe.C_log -> LoupeLoupe.C_src
 LoupeLoupe.C_packages -> LoupeLoupe.C_log
@@ -397,6 +398,9 @@ LoupeLoupeC_source: {
 LoupeLoupeC_src: {
   label: "src"
 }
+LoupeLoupeC_update: {
+  label: "update"
+}
 LoupeLoupeC_window: {
   label: "window"
 }
@@ -414,6 +418,9 @@ LoupeLoupeC_engine: {
   }
   M_engine_frame: {
     label: "engine_frame"
+  }
+  M_second_view: {
+    label: "second_view"
   }
   M_latest_mean: {
     label: "latest_mean"
@@ -440,8 +447,9 @@ LoupeLoupeC_source -> LoupeLoupeC_engine.M_pose
 LoupeLoupeC_src -> LoupeLoupeC_engine.M_autana
 LoupeLoupeC_src -> LoupeLoupeC_engine.M_frames
 LoupeLoupeC_src -> LoupeLoupeC_engine.M_renderer
+LoupeLoupeC_update -> LoupeLoupeC_engine.M_renderer
 LoupeLoupeC_window -> LoupeLoupeC_engine.M_engine_frame
-LoupeLoupeC_window -> LoupeLoupeC_engine.M_renderer
+LoupeLoupeC_window -> LoupeLoupeC_engine.M_second_view
 LoupeLoupeC_engine.M_path_curve -> LoupeLoupeC_engine.M_autana
 LoupeLoupeC_engine.M_engine_frame -> LoupeLoupeC_engine.M_pose
 LoupeLoupeC_engine.M_frames -> LoupeLoupeC_engine.M_latest_mean
@@ -451,6 +459,7 @@ LoupeLoupeC_engine.M_frames -> LoupeLoupeC_log
 LoupeLoupeC_engine.M_frames -> LoupeLoupeC_src
 LoupeLoupeC_engine.M_renderer -> LoupeLoupeC_packages
 LoupeLoupeC_engine.M_renderer -> LoupeLoupeC_src
+LoupeLoupeC_engine.M_second_view -> LoupeLoupeC_src
 `;case`c_log`:return`direction: down
 
 LoupeLoupeC_editor: {
@@ -979,6 +988,9 @@ LoupeLoupeC_update: {
     label: "update"
   }
 }
+LoupeLoupeC_engine: {
+  label: "engine"
+}
 LoupeLoupeC_log: {
   label: "log"
 }
@@ -991,6 +1003,7 @@ LoupeLoupeC_project -> LoupeLoupeC_update.M_update
 LoupeLoupeC_source -> LoupeLoupeC_update.M_sha256
 LoupeLoupeC_storyboard -> LoupeLoupeC_update.M_update
 LoupeLoupeC_window -> LoupeLoupeC_update.M_update
+LoupeLoupeC_update.M_update -> LoupeLoupeC_engine
 LoupeLoupeC_update.M_update -> LoupeLoupeC_log
 LoupeLoupeC_update.M_update -> LoupeLoupeC_packages
 LoupeLoupeC_update.M_update -> LoupeLoupeC_src
@@ -1019,6 +1032,9 @@ LoupeLoupeC_window: {
   }
   M_board_link: {
     label: "board_link"
+  }
+  M_camera_view: {
+    label: "camera_view"
   }
   M_console: {
     label: "console"
@@ -1182,6 +1198,8 @@ LoupeLoupeC_window.M_autana_question -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_window.M_background_job
 LoupeLoupeC_window.M_board_link -> LoupeLoupeC_window.M_wide_pipe
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_board_link
+LoupeLoupeC_window.M_camera_view -> LoupeLoupeC_window.M_gpu
+LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_camera_view
 LoupeLoupeC_window.M_compare_view -> LoupeLoupeC_window.M_progressive
 LoupeLoupeC_window.M_compare_view -> LoupeLoupeC_window.M_view_flight
 LoupeLoupeC_window.M_progressive -> LoupeLoupeC_window.M_compare_view
