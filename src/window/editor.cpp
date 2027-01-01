@@ -254,6 +254,12 @@ take_field(Editor& editor, const editor::Object& object, const editor::Placement
     }
 }
 
+std::string_view
+placement_refusal(const Editor& editor, const editor::Object& object, const char* field) {
+    const auto& refused = editor.refused;
+    return refused.object == object.path && refused.field == field ? std::string_view(refused.why) : std::string_view();
+}
+
 // One inspector row per placement field, its values `column` along, dragged or typed. A change moves the drag;
 // letting go ends it. A timeline field keeps what is typed for Key here. A path field is read-only.
 void
@@ -279,13 +285,21 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
         }
         ImGui::PopStyleColor();
         ImGui::EndDisabled();
-        if (editor.refused.object == object.path && editor.refused.field == field.name) {
-            ui::message_box(ui::DialogType::Error, editor.refused.why);
-        }
+        ui::message_box(ui::DialogType::Error, placement_refusal(editor, object, field.name));
     }
-    if (editor.refused.object == object.path && editor.refused.field == nullptr) {
-        ui::message_box(ui::DialogType::Error, editor.refused.why);
+    ui::message_box(ui::DialogType::Error, placement_refusal(editor, object, nullptr));
+}
+
+std::string_view
+placement_lock_note(const editor::Object& object) {
+    if (object.baked) {
+        return icon::BAKED.tip;
     }
+    if (editor::placeable(object)) {
+        return {};
+    }
+    const bool light = std::ranges::find(object.components, "light") != object.components.end();
+    return light ? std::string_view("Moving this light changes its bake.") : std::string_view(object.locked);
 }
 
 // Which fields are driven, and where a typed value waits to be keyed.
@@ -324,11 +338,8 @@ placement_notes(const Editor& editor, const editor::Object& object) {
     if (std::ranges::find(object.components, "aim_constraint") != object.components.end()) {
         add("Turned by Aim.");
     }
-    if (object.baked) {
-        add(icon::BAKED.tip);
-    } else if (!editor::placeable(object)) {
-        const bool light = std::ranges::find(object.components, "light") != object.components.end();
-        add(light ? "Moving this light changes its bake." : object.locked);
+    if (const auto lock = placement_lock_note(object); !lock.empty()) {
+        add(lock);
     }
     if (editor.driven.object == object.path && std::ranges::any_of(editor.driven.fields, [](const auto& entry) {
             return entry.second.typed.has_value();
@@ -848,10 +859,11 @@ path_component(const editor::Docs& docs, const editor::Object& camera) {
 }
 
 void
-camera_path_panel(Editor& editor, ui::FoldedLists& folded, icon::Component part) {
+camera_path_panel(Editor& editor, const editor::Object& camera, ui::FoldedLists& folded, icon::Component part) {
     ComponentStatus status{.refusal = editor.path_refused.object == editor.selected ? editor.path_refused.why : ""};
     std::optional<editor::PathFaultAt> fault_at;
-    if (const editor::CameraPath* path = selected_path(editor)) {
+    const editor::CameraPath* path = selected_path(editor);
+    if (path != nullptr) {
         const auto& keys = editor.path.drag.shown(editor.work, editor.selected);
         status.modified = keys != path->saved;
         if (status.modified && status.refusal.empty()) {
@@ -859,7 +871,13 @@ camera_path_panel(Editor& editor, ui::FoldedLists& folded, icon::Component part)
         }
     }
     component_panel(folded, part, status, [&] {
-        draw_path_rows(editor, folded, status.refusal, fault_at);
+        if (path != nullptr) {
+            draw_path_rows(editor, folded, status.refusal, fault_at);
+        } else if (camera.path_source->keys.empty()) {
+            ui::message_box(ui::DialogType::Warning, "This clip is read-only.");
+        } else {
+            ui::message_box(ui::DialogType::Error, "Could not read the keys file.");
+        }
         return false;
     });
 }
@@ -872,7 +890,7 @@ draw_components(Editor& editor, const editor::Object& object, ui::FoldedLists& f
     for (const auto& key : object.components) {
         const auto part = icon::component(key, key == "director" && icon::plays_path(editor.work.docs, object.path));
         if (part.key == path) {
-            camera_path_panel(editor, folded, part);
+            camera_path_panel(editor, object, folded, part);
             continue;
         }
         const auto timeline = part.key == "director" ? timelines.find(object.path) : timelines.end();

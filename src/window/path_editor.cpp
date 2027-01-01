@@ -595,16 +595,6 @@ toggle_key(Editor& editor, size_t index, const std::vector<CameraKey>& keys) {
 void
 draw_path_rows(Editor& editor, ui::FoldedLists& folded, std::string_view refusal,
                std::optional<editor::PathFaultAt> fault_at) {
-    const editor::Object* object = editor.work.docs.scene.find(editor.selected);
-    if (object == nullptr || !object->path_source) {
-        return;
-    }
-    if (object->path_source->keys.empty() || selected_path(editor) == nullptr) {
-        const bool clip = object->path_source->keys.empty();
-        ui::message_box(clip ? ui::DialogType::Warning : ui::DialogType::Error,
-                        clip ? "This clip is read-only." : "Could not read the keys file.");
-        return;
-    }
     // A copy: a field let go of ends the drag these may belong to.
     const std::vector<CameraKey> keys = editor.path.drag.shown(editor.work, editor.selected);
     const std::optional<size_t> pick = picked_key(editor.path, editor.selected, keys);

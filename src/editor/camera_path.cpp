@@ -71,6 +71,32 @@ rounded_point(const Point& point) {
     return {rounded(point[0], UNIT_STEP), rounded(point[1], UNIT_STEP), rounded(point[2], UNIT_STEP)};
 }
 
+struct KeyFault {
+    PathField field;
+    const char* text;
+};
+
+std::optional<KeyFault>
+key_fault(const CameraKey& key, const CameraKey* previous) {
+    constexpr auto FINITE = "use finite values.";
+    if (!std::isfinite(key.t)) {
+        return KeyFault{.field = PathField::Time, .text = FINITE};
+    }
+    if (!finite(key.eye)) {
+        return KeyFault{.field = PathField::Eye, .text = FINITE};
+    }
+    if (!finite(key.look_at)) {
+        return KeyFault{.field = PathField::LookAt, .text = FINITE};
+    }
+    if (previous != nullptr ? key.t <= previous->t : key.t != 0.0F) {
+        return KeyFault{.field = PathField::Time, .text = "times rise from zero."};
+    }
+    if (!look_rotation(key.eye, key.look_at)) {
+        return KeyFault{.field = PathField::LookAt, .text = "aim off the eye's vertical."};
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 bool
@@ -96,24 +122,11 @@ path_fault(const std::vector<CameraKey>& keys, std::optional<PathFaultAt>* at) {
         return std::format("a path holds at most {} keys", MAX_CURVE_KEYS);
     }
     for (size_t i = 0; i < keys.size(); i++) {
-        const CameraKey& key = keys[i];
-        const auto fault = [&](PathField field, const char* text) {
+        if (const auto fault = key_fault(keys[i], i == 0 ? nullptr : &keys[i - 1])) {
             if (at != nullptr) {
-                *at = PathFaultAt{.index = i, .field = field};
+                *at = PathFaultAt{.index = i, .field = fault->field};
             }
-            return std::format("Key {}: {}", i, text);
-        };
-        if (!std::isfinite(key.t) || !finite(key.eye) || !finite(key.look_at)) {
-            const auto field = !std::isfinite(key.t) ? PathField::Time
-                               : !finite(key.eye)    ? PathField::Eye
-                                                     : PathField::LookAt;
-            return fault(field, "use finite values.");
-        }
-        if (i == 0 ? key.t != 0.0F : key.t <= keys[i - 1].t) {
-            return fault(PathField::Time, "times rise from zero.");
-        }
-        if (!look_rotation(key.eye, key.look_at)) {
-            return fault(PathField::LookAt, "aim off the eye's vertical.");
+            return std::format("Key {}: {}", i, fault->text);
         }
     }
     return std::nullopt;
