@@ -384,9 +384,9 @@ struct Shown {
     std::optional<double> open_s;
     window::CameraView corner;
 
-    bool
-    editing() const {
-        return editor && !observer.on;
+    window::Editor*
+    active_editor() {
+        return editor && !observer.on ? &*editor : nullptr;
     }
 
     Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened, std::chrono::steady_clock::time_point asked)
@@ -874,23 +874,23 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, Asked& asked) {
     if (!shown.views.empty() && window::draw_view_picker(shown.views, &view)) {
         asked.view = view;
     }
-    if (shown.editing()) {
-        window::draw_marks_buttons(shown.editor->marks);
+    if (auto* editor = shown.active_editor()) {
+        window::draw_marks_buttons(editor->marks);
     }
     window::draw_observer_toggle(*shown.frames, shown.observer);
     if (shown.frames->stream_state()) {
         return;
     }
-    const bool editing = shown.editing();
+    auto* editor = shown.active_editor();
     if (!shown.observer.on) {
         draw_settings(shown);
         draw_camera(shown, asked);
     }
-    if (editing) {
-        window::draw_key_view(*shown.editor, *shown.frames);
+    if (editor) {
+        window::draw_key_view(*editor, *shown.frames);
     }
-    begin_tools(editing ? 4 : 2, true);
-    if (editing) {
+    begin_tools(editor ? 4 : 2, true);
+    if (editor) {
         shown.scene.focus |=
             tool_button("Scene", window::SCENE.icon, false, "Scene: fly over the source meshes in a separate tab");
         compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading, compare.fetching);
@@ -898,7 +898,7 @@ draw_viewport_controls(Shown& shown, CompareBar& compare, Asked& asked) {
     }
     window::draw_shot(shown.scene.shot, *shown.frames);
     ImGui::PopStyleVar();
-    if (editing) {
+    if (editor) {
         if (shown.compare) {
             window::draw_lighting(*shown.compare, *shown.frames);
         }
@@ -980,8 +980,8 @@ draw_seek(window::Timeline& timeline, const Frames& frames) {
 // What the selected camera sees, in the corner of `panel`; a click asks to look through it.
 void
 draw_corner(Shown& shown, const ImRect& panel, Asked& asked) {
-    const bool editing = shown.editing();
-    shown.corner.camera = editing && !shown.compare ? window::corner_camera(*shown.editor, *shown.frames) : "";
+    auto* editor = shown.active_editor();
+    shown.corner.camera = editor && !shown.compare ? window::corner_camera(*editor, *shown.frames) : "";
     if (window::draw_camera_view(shown.corner, shown.frames->frame(), panel)) {
         asked.follow = shown.corner.camera;
     }
@@ -998,10 +998,10 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         window::key_view_key(*shown.editor);
     }
     draw_seek(shown.timeline, *shown.frames);
-    const bool editing = shown.editing();
+    auto* editor = shown.active_editor();
     const ImVec2 at = ImGui::GetCursorScreenPos();
     auto* flight = viewport_flight(shown);
-    const bool look = editing && shown.editor->handle == window::Handle::Look;
+    const bool look = editor && editor->handle == window::Handle::Look;
     if (flight && std::exchange(flight->frame_selected, false)) {
         frame_selection(shown, *flight);
         asked.jump = flight->changed;
@@ -1024,10 +1024,10 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         shown.meter.saw(static_cast<int>(shown.frames->drawn()), now, now);
     }
     shown.toolbox_over_picture = false;
-    if (editing) {
-        window::draw_handles(*shown.editor, *shown.frames, rect, !shown.compare);
+    if (editor) {
+        window::draw_handles(*editor, *shown.frames, rect, !shown.compare);
         ImGui::SetCursorScreenPos({at.x, rect.min.y});
-        window::draw_toolbox(*shown.editor);
+        window::draw_toolbox(*editor);
         shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;
     }
     draw_corner(shown, {{at.x, rect.min.y}, seen.Max}, asked);
@@ -1043,12 +1043,12 @@ edit_tick(window::Editor& editor, Shown& shown, const window::EditMenu& menu, bo
     window::apply(editor, ask);
     window::step_save(editor);
     // The observer's view is not one to key.
-    editor.path.key_asked &= shown.editing();
+    editor.path.key_asked &= shown.active_editor() != nullptr;
     // A seek under way lands first: the view is keyed at the time it was taken to.
     if (!shown.timeline.seek_to) {
         window::step_key_view(editor, *shown.frames);
     }
-    if (shown.editing()) {
+    if (shown.active_editor()) {
         *ok &=
             window::sync(editor, [&shown](const std::string& object, const transformf_t& local, const Driven& driven) {
                 return shown.frames->stage_place(object, local, driven);
@@ -2391,11 +2391,12 @@ Window::draw_docked(const window::EditMenu& menu) {
     source_progress_ = source_fetch_.progress(edited_scene(), ImGui::GetTime());
     if (shown_ && shown_->editor) {
         window::draw_scene_view(panels_, shown_->scene, *shown_->editor, *shown_->frames, gpu_, folders_.config,
-                                {.demos = demo_sources_, .fetching = source_progress_}, shown_->editing());
+                                {.demos = demo_sources_, .fetching = source_progress_},
+                                shown_->active_editor() != nullptr);
     }
     const bool moved = draw_viewport_panel(status, asked);
     if (shown_ && shown_->editor) {
-        window::finish_handles(*shown_->editor, shown_->editing());
+        window::finish_handles(*shown_->editor, shown_->active_editor() != nullptr);
     }
     draw_selection_panels(object_before, asked);
     if (shown_) {
