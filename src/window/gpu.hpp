@@ -62,6 +62,7 @@ class Gpu {
     // A width x height RGBA texture ImGui can draw, uploaded by ImGui's Vulkan
     // backend and freed with the Gpu; ImTextureDataQueueUpload() sends changes.
     ImTextureData& add_texture(int width, int height);
+    ImTextureData* app_icon() const;
     // Frees a texture add_texture() made, once ImGui's Vulkan backend has let it go.
     void drop_texture(ImTextureData& texture);
     // The device the window draws with, for what draws beside ImGui.

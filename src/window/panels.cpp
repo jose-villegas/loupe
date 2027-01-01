@@ -234,7 +234,7 @@ status_line(const update::Status& status) {
 void
 draw_update(About& about) {
     const update::State state = about.status.state;
-    ImGui::PushTextWrapPos(ImGui::GetFontSize() * ABOUT_WRAP_LINES);
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetFontSize() * ABOUT_WRAP_LINES);
     const bool busy = state == update::State::Checking || state == update::State::Downloading;
     if (busy) {
         about.cancel = draw_wait_notice(
@@ -257,8 +257,8 @@ draw_update(About& about) {
 } // namespace
 
 void
-draw_failure(const std::string& why) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ERROR_COLOUR);
+draw_failure(const std::string& why, bool highlight) {
+    ImGui::PushStyleColor(ImGuiCol_Text, highlight ? ERROR_COLOUR : ImGui::GetStyleColorVec4(ImGuiCol_Text));
     ImGui::TextWrapped("%s", headline(why).c_str());
     ImGui::PopStyleColor();
     if (const std::string more = detail(why); !more.empty() && ImGui::BeginItemTooltip()) {
@@ -329,7 +329,7 @@ read_shortcuts(const EditMenu& edit, DockPanels& panels) {
 } // namespace
 
 bool
-draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
+draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows, ImTextureData* app_icon) {
     const EditKeys keys = read_shortcuts(edit, windows.panels);
     // Opened outside the menu bar, whose ID scope the modal is not in.
     about.check_now = false;
@@ -341,7 +341,7 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
     edit.undo |= keys.undo && edit.can_undo;
     edit.redo |= keys.redo && edit.can_redo;
     bool changed = false;
-    if (begin_modal(ABOUT.title.data()) == Modal::Open) {
+    if (begin_modal(ABOUT.title.data(), DialogType::None, app_icon) == Modal::Open) {
         {
             // Both lines carry a commit's hash.
             const FontScope mono(FontRole::Mono);
@@ -364,7 +364,8 @@ draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows) {
         } else {
             ImGui::TextDisabled("A local build does not update");
         }
-        if (ImGui::Button("Close")) {
+        modal_actions({"Close"});
+        if (accent_button("Close")) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();

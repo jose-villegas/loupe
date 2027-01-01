@@ -14,6 +14,7 @@
 #include "window/flow.hpp"
 #include "window/icons.hpp"
 #include "window/panels.hpp"
+#include "window/theme.hpp"
 #include "window/wait_notice.hpp"
 
 namespace fs = std::filesystem;
@@ -99,7 +100,8 @@ draw_demo_dialog(DemoProject& demos) {
         ImGui::OpenPopup(DEMO_PROJECT.title.data());
         demos.ask = false;
     }
-    const Modal modal = begin_modal(DEMO_PROJECT.title.data());
+    const DialogType type = demos.why.empty() ? DialogType::None : DialogType::Error;
+    const Modal modal = begin_modal(DEMO_PROJECT.title.data(), type);
     const bool copying = demos.job.running() && demos.from_dialog && !demos.job.cancelled();
     if (modal == Modal::Dismissed && copying) {
         demos.job.cancel();
@@ -108,36 +110,39 @@ draw_demo_dialog(DemoProject& demos) {
         return;
     }
     const float width = ImGui::GetFontSize() * DIALOG_WIDTH;
-    ImGui::PushTextWrapPos(width);
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
+    if (!demos.why.empty()) {
+        draw_failure(demos.why, /*highlight=*/false);
+        ImGui::Spacing();
+    }
     ImGui::TextUnformatted("Open Sponza, Bistro and Capybara in Sponza as a project. "
                            "The copy in this folder is yours to edit and save.");
     ImGui::TextDisabled("Nothing else needs installing to play or edit a demo.");
     ImGui::PopTextWrapPos();
     ImGui::BeginDisabled(copying);
-    ImGui::SetNextItemWidth(width - ImGui::CalcTextSize("Folder").x);
+    ImGui::SetNextItemWidth(width - ImGui::CalcTextSize("Folder").x - ImGui::GetStyle().ItemInnerSpacing.x);
     ImGui::InputText("Folder", demos.folder.data(), demos.folder.size());
     demos.browse = ImGui::Button(labeled(icon::OPEN, "Browse...").data());
-    ImGui::SameLine();
-    ImGui::BeginDisabled(demos.folder.front() == '\0');
+    ImGui::EndDisabled();
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
+    if (copying) {
+        draw_wait_notice(wait_notice("Copying the demo project", demos.job.elapsed_s()), false, width);
+    }
+    ImGui::PopTextWrapPos();
     std::error_code error;
-    demos.go = fs::exists(asked_folder(demos) / project::DEMOS_FILE, error) ? ImGui::Button("Open")
-                                                                            : ImGui::Button("Copy and open");
-    ImGui::EndDisabled();
-    ImGui::EndDisabled();
+    const bool exists = fs::exists(asked_folder(demos) / project::DEMOS_FILE, error);
+    modal_actions({"Cancel", exists ? "Open" : "Copy and open"});
+    const bool cancelled = ImGui::Button("Cancel");
     ImGui::SameLine();
-    if (ImGui::Button("Cancel")) {
+    ImGui::BeginDisabled(copying || demos.folder.front() == '\0');
+    demos.go = accent_button(exists ? "Open" : "Copy and open");
+    ImGui::EndDisabled();
+    if (cancelled) {
         if (copying) {
             demos.job.cancel();
         }
         ImGui::CloseCurrentPopup();
     }
-    ImGui::PushTextWrapPos(width);
-    if (copying) {
-        draw_wait_notice(wait_notice("Copying the demo project", demos.job.elapsed_s()));
-    } else if (!demos.why.empty()) {
-        draw_failure(demos.why);
-    }
-    ImGui::PopTextWrapPos();
     if (demos.close) {
         ImGui::CloseCurrentPopup();
     }

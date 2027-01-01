@@ -14,6 +14,7 @@
 #include "storyboard/check.hpp"
 #include "storyboard/recipe.hpp"
 #include "storyboard/served_sources.hpp"
+#include "window/flow.hpp"
 #include "window/run_window.hpp"
 
 struct ImGuiTestEngine;
@@ -67,12 +68,14 @@ class Runner final : public Script {
     using Handler = bool(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why);
 
     static void run_steps(ImGuiTestContext* ctx);
+    static void draw_dialog_preview(ImGuiTestContext* ctx);
     // Runs `item`, then its checks; false, with `why` set, when it failed.
     bool step(ImGuiTestContext* ctx, const Item& item, std::string* why);
     // The step `key` on its `value`; false, with `why` set, when it failed or there is none.
     bool run_step(ImGuiTestContext* ctx, const std::string& key, const nlohmann::json& value, std::string* why);
     Handler open;
     Handler screenshot;
+    Handler dialog_preview;
     // N ticks; or, by the wall clock, until checks hold or as long as they do.
     Handler wait;
     // Ticks on until what the window shows is a whole tick drawn after this
@@ -120,6 +123,9 @@ class Runner final : public Script {
     StepMotion motion_;
     int autana_runs_ = 0;
     ServedSources served_;
+    window::DialogType preview_type_ = window::DialogType::None;
+    std::string preview_text_;
+    bool preview_asked_ = false;
     bool ok_ = true;
 };
 

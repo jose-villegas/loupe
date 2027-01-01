@@ -1773,7 +1773,7 @@ Window::tick(std::optional<window::Picture>* picture) {
     panels_.tick();
     offer_panels();
     window::WindowMenu windows{.panels = panels_};
-    const bool follow_changed = window::draw_menu(about_, file, menu, windows);
+    const bool follow_changed = window::draw_menu(about_, file, menu, windows, gpu_.app_icon());
     if (windows.reset) {
         reset_layout();
     }

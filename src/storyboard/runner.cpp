@@ -40,6 +40,7 @@
 #include "update/update.hpp"
 #include "version.hpp"
 #include "window/files.hpp"
+#include "window/theme.hpp"
 
 namespace loupe::storyboard {
 
@@ -509,8 +510,27 @@ Runner::start() {
     ImGuiTestEngine_Start(engine_, ImGui::GetCurrentContext());
     ImGuiTest* test = ImGuiTestEngine_RegisterTest(engine_, "storyboard", "recipe");
     test->TestFunc = &Runner::run_steps;
+    test->GuiFunc = &Runner::draw_dialog_preview;
     test->UserData = this;
     ImGuiTestEngine_QueueTest(engine_, test);
+}
+
+void
+Runner::draw_dialog_preview(ImGuiTestContext* ctx) {
+    auto& runner = *static_cast<Runner*>(ctx->Test->UserData);
+    constexpr const char TITLE[] = "Dialog preview";
+    if (std::exchange(runner.preview_asked_, false)) {
+        ImGui::OpenPopup(TITLE);
+    }
+    if (window::begin_modal(TITLE, runner.preview_type_) == window::Modal::Open) {
+        constexpr float WRAP = 22.0F;
+        window::modal_message(runner.preview_text_.c_str(), ImGui::GetFontSize() * WRAP);
+        window::modal_actions({"OK"});
+        if (window::accent_button("OK")) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
 }
 
 Script::Ask
@@ -616,6 +636,7 @@ Runner::run_step(ImGuiTestContext* ctx, const std::string& key, const nlohmann::
     static constexpr std::array STEPS = {
         Step{.key = OPEN, .run = &Runner::open},
         Step{.key = SCREENSHOT, .run = &Runner::screenshot},
+        Step{.key = "loupe.dialog_preview", .run = &Runner::dialog_preview},
         Step{.key = UPDATE_COPY, .run = &Runner::update_copy},
         Step{.key = WAIT, .run = &Runner::wait},
         Step{.key = AUTANA, .run = &Runner::autana},
@@ -805,6 +826,21 @@ Runner::open(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
         return false;
     }
     ctx->Yield(SETTLE_TICKS);
+    return true;
+}
+
+bool
+Runner::dialog_preview(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    const std::string type = member(value, "type");
+    const std::string text = member(value, "text");
+    if ((type != "success" && type != "information") || text.empty()) {
+        *why = "loupe.dialog_preview needs {type: success or information, text: TEXT}";
+        return false;
+    }
+    preview_type_ = type == "success" ? window::DialogType::Success : window::DialogType::Information;
+    preview_text_ = text;
+    preview_asked_ = true;
+    settle(ctx);
     return true;
 }
 
