@@ -1,0 +1,17 @@
+node = "camera"
+animation = "dolly"
+
+[[keys]]
+t = 0
+eye = [-1.0, 1.5, 8.0]
+look_at = [0.5, 0.0, -1.0]
+
+[[keys]]
+t = 0.2
+eye = [0.2, 1.2, 4.5]
+look_at = [-1.2, -0.4, 3.0]
+
+[[keys]]
+t = 0.5
+eye = [2.0, 1.0, 8.0]
+look_at = [0.0, 0.0, 1.0]

@@ -49,8 +49,7 @@ the same numbers. A double-click adds a key on the curve.
 
 Key here keys the picked track at the shown time from where the Inspector
 places its object, less the track's offset; K does it too. The object must be
-the selected one. A keys file is in glTF's frame, which the pack mirrors in z
-into autana's, so the key is the placement mirrored: a z of -1 keys as 1.
+the selected one.
 
 Once an edit ends, autana builds its tracks in the background; a bar shows in
 both panels after half a second. The director then plays them as a pack would

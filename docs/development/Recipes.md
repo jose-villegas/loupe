@@ -168,7 +168,7 @@ the step has drawn; `loupe.wait` takes the same list. Each is one
 | `track_keys` | its keys, or a clip track's blocks |
 | `director_ms`, `director_playing` | the shown director's time, and whether it plays |
 | `key_ms`, `key_v` | the selected key's time, and its value as the keys file holds it |
-| `curve_v` | the selected track's curve at `director_ms`, its offset on, in autana's frame as the Inspector shows it |
+| `curve_v` | the selected track's curve at `director_ms`, its offset on, as the Inspector shows a placement |
 | `playhead_ms`, `key_marks_ms` | the times the Timeline ruler reads at the playhead and the selected camera or track's visible diamonds, in ms |
 | `block_marks_ms`, `block_clips` | the selected row's blocks: each start and end read through the ruler, and the clip names (`.glb` for a camera clip) |
 | `curve_key_ms`, `curve_playhead_ms` | the times Curves' ruler reads where it drew the picked key and its playhead; none when Curves is not shown |
