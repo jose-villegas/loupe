@@ -248,7 +248,9 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
         if (by != nullptr) {
             placement.*field.values = by->typed.value_or(by->timeline);
         }
-        ImGui::PushStyleColor(ImGuiCol_Text, waits ? SELECTED_MARK : ImGui::GetColorU32(ImGuiCol_Text));
+        // The style's own colour: GetColorU32 would fade a greyed field twice.
+        ImGui::PushStyleColor(ImGuiCol_Text, waits ? ImGui::ColorConvertU32ToFloat4(SELECTED_MARK)
+                                                   : ImGui::GetStyleColorVec4(ImGuiCol_Text));
         if (field_row(editor::PLACEMENT_FIELDS[i].name, column, placement.*field.values, FIELD_SPEEDS[i], "%.4g")) {
             take_field(editor, object, field, by, placement);
         }
