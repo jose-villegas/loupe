@@ -32,7 +32,7 @@ Click **Cancel** to stop on the current frame.
 | Part | Shows |
 |---|---|
 | `/ 3.000 s` | the timeline's length |
-| ruler | click or drag to seek in seconds. A new seek replaces one in progress |
+| ruler | click or drag to seek in seconds. It goes on past the last key of a `.keys.toml` path, for the next key ([Camera paths](../../editor/Camera-Paths.md)). A new seek replaces one in progress |
 | playhead | the peach line at Time, across the ruler and rows |
 | names | click a camera to see its path in the Viewport, or a track to open it in Curves |
 | camera rows | a diamond for each key in a `.keys.toml` path; a bar for a read-only `.glb` clip. Click a diamond to edit its key in the Inspector |

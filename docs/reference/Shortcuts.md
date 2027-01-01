@@ -23,6 +23,7 @@ is read whatever has the keys.
 | Q, E | the same | down, up |
 | F | over the picture with the right button up | frame the selection, or the whole scene or mesh when nothing is selected |
 | K | the [Timeline](windows/Timeline.md) focused | Key here: keys the picked track at the shown time |
+| K | the [Viewport](windows/Viewport.md), or the Timeline's camera rows, focused | keys the view on screen into the selected camera's path |
 
 | Mouse | Where | Does |
 |---|---|---|

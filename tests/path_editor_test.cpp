@@ -2,6 +2,7 @@
 // keys are added and deleted through the undo stack, the engine flies a camera
 // only while its path is not the pack's, and the scrub bar's time maps to the
 // frame on the shown lap.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -10,9 +11,14 @@
 #include "checks.hpp"
 #include "editor/camera_path.hpp"
 #include "engine/engine_frame.hpp"
+#include "imgui.h"
+#include "imgui_internal.h"
+#include "implot.h"
 #include "window/editor.hpp"
+#include "window/fonts.hpp"
 #include "window/path_editor.hpp"
 #include "window/project_panel.hpp"
+#include "window/theme.hpp"
 
 namespace {
 
@@ -254,6 +260,135 @@ the_scrub_seeks_on_the_shown_lap() {
     return ok;
 }
 
+// Frames a tenth of a second apart, the first that can be shown at 0.2 s.
+bool
+a_frame_stands_for_a_key() {
+    using loupe::window::key_at;
+    const std::vector<CameraKey> keys = walk(); // 0, 5 and 10 s
+    constexpr float FRAME_S = 0.1F;
+    bool ok = check(key_at(keys, 5.04F, FRAME_S) == 1 && key_at(keys, 4.96F, FRAME_S) == 1,
+                    "a frame within half a frame of a key stands for it");
+    ok &= check(!key_at(keys, 5.1F, FRAME_S) && !key_at(keys, 0.3F, FRAME_S) && !key_at(keys, 9.8F, FRAME_S),
+                "a frame further off stands for none");
+    ok &= check(key_at(keys, 0.2F, FRAME_S) == 0, "the first frame that can be shown stands for the first key");
+    ok &= check(key_at(keys, 9.9F, FRAME_S) == 2, "the last frame before the end stands for the last key");
+    ok &= check(!key_at(keys, 10.1F, FRAME_S), "a time picked past the end is a key of its own");
+    return ok;
+}
+
+bool
+a_time_past_the_end_is_kept() {
+    loupe::editor::Work project;
+    loupe::window::Editor editor = two_cameras(project);
+    loupe::window::PathEdit& edit = editor.path;
+    edit.shown_ms = 11900;
+    edit.shown_frame = 118;
+    edit.frame_ms = 100;
+    bool ok = check(std::fabs(loupe::window::shown_seconds(editor, CAMERA) - 1.9F) <= CLOSE,
+                    "a frame past the end is on the next lap");
+    edit.past = {.camera = CAMERA, .seconds = 12.0F, .frame = 118};
+    ok &= check(loupe::window::shown_seconds(editor, CAMERA) == 12.0F, "unless its time was picked past the end");
+    ok &= check(std::fabs(loupe::window::shown_seconds(editor, STREET) - 1.9F) <= CLOSE, "on that camera's path");
+    (void)loupe::window::add_key(editor, 12.0F);
+    ok &= check(loupe::editor::path_end(keys_of(editor, CAMERA)) == 12.0F
+                    && std::fabs(loupe::window::shown_seconds(editor, CAMERA) - 11.9F) <= CLOSE,
+                "once a key stands there, the frame is the last before it");
+    edit.shown_frame = 50;
+    edit.shown_ms = 5100;
+    (void)editor.work.undo();
+    ok &= check(std::fabs(loupe::window::shown_seconds(editor, CAMERA) - 5.1F) <= CLOSE,
+                "another frame shown leaves the time picked");
+    return ok;
+}
+
+// One tick of the Inspector on `editor`, `size` large, the mouse at `mouse`; what it is over.
+ImGuiID
+inspector_tick(ImVec2 size, loupe::window::Editor& editor, ImVec2 mouse) {
+    static loupe::window::FoldedLists folded;
+    ImGui::GetIO().AddMousePosEvent(mouse.x, mouse.y);
+    ImGui::NewFrame();
+    ImGui::SetNextWindowPos({0, 0});
+    ImGui::SetNextWindowSize(size);
+    ImGui::Begin("Inspector", nullptr, ImGuiWindowFlags_NoTitleBar);
+    loupe::window::draw_inspector(editor, folded);
+    ImGui::End();
+    ImGui::EndFrame();
+    return ImGui::GetCurrentContext()->HoveredId;
+}
+
+// How wide number `i` of the picked key's `point` is in that Inspector, found with the mouse.
+float
+number_width(loupe::window::Editor& editor, ImVec2 size, const char* point, int i) {
+    constexpr float ROW_STEP = 6;
+    constexpr float COLUMN_STEP = 12;
+    const ImGuiID row = ImHashStr(point, 0, ImGui::FindWindowByName("Inspector")->ID);
+    const ImGuiID number = ImHashStr("", 0, ImHashData(&i, sizeof i, row));
+    for (float y = 0; y < size.y; y += ROW_STEP) {
+        for (float x = 0; x < size.x; x += COLUMN_STEP) {
+            if (inspector_tick(size, editor, {x, y}) != number) {
+                continue;
+            }
+            float left = x, right = x;
+            while (inspector_tick(size, editor, {left - 1, y}) == number) {
+                left--;
+            }
+            while (inspector_tick(size, editor, {right + 1, y}) == number) {
+                right++;
+            }
+            return right - left + 1;
+        }
+    }
+    return 0;
+}
+
+// The Inspector as the window opens it, 1280 by 800, at a desktop's 100% and 150%.
+bool
+a_keys_numbers_fit() {
+    struct Opened {
+        float scale = 1;
+        ImVec2 size;
+    };
+
+    bool ok = true;
+    for (const Opened& opened :
+         {Opened{.scale = 1.0F, .size = {252, 455}}, Opened{.scale = 1.5F, .size = {250, 430}}}) {
+        ImGui::CreateContext();
+        ImPlot::CreateContext(); // the theme's
+        ImGuiIO& io = ImGui::GetIO();
+        io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+        io.IniFilename = nullptr;
+        io.DisplaySize = {1280, 800};
+        loupe::window::apply_theme(opened.scale);
+        loupe::window::load_fonts();
+        loupe::editor::Work project;
+        loupe::window::Editor editor = two_cameras(project);
+        editor.path.key = {.index = 1, .point = loupe::editor::KeyPoint::Eye, .camera = CAMERA};
+        for (int i = 0; i < 4; i++) {
+            (void)inspector_tick(opened.size, editor, {-1, -1});
+        }
+        float text = 0;
+        {
+            const loupe::window::FontScope mono(loupe::window::FontRole::Mono);
+            text = ImGui::CalcTextSize("-331.8").x;
+        }
+        for (const char* point : {"eye", "look_at"}) {
+            ImGuiWindow* panel = ImGui::FindWindowByName("Inspector");
+            ImGui::SetScrollY(panel, panel->ScrollMax.y);
+            (void)inspector_tick(opened.size, editor, {-1, -1});
+            float narrowest = opened.size.x;
+            for (int i = 0; i < 3; i++) {
+                narrowest = std::min(narrowest, number_width(editor, opened.size, point, i));
+            }
+            ok &= check(narrowest >= text + 2, std::string("-331.8 fits in ") + point + " at "
+                                                   + std::to_string(opened.scale) + ": " + std::to_string(text) + " in "
+                                                   + std::to_string(narrowest));
+        }
+        ImPlot::DestroyContext();
+        ImGui::DestroyContext();
+    }
+    return ok;
+}
+
 } // namespace
 
 int
@@ -264,5 +399,8 @@ main() {
     ok &= cameras_sync_apart();
     ok &= a_key_drag_holds_undo_and_save();
     ok &= the_scrub_seeks_on_the_shown_lap();
+    ok &= a_frame_stands_for_a_key();
+    ok &= a_time_past_the_end_is_kept();
+    ok &= a_keys_numbers_fit();
     return ok ? 0 : 1;
 }

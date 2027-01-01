@@ -14,7 +14,7 @@ from autana's `import_edit.py read`, and they are read-only.
 | Import | for a source: the import whose `[source].path` names it, as a list when several do; the Inspector says so when none does |
 | validity | `valid` in green, or in red the reason autana's import checks refuse the file, such as an unknown key; the rows still show |
 | tables | each table in the file's order under its name, one row per key the file sets, its value as the file writes it. An inline table is a table of its own (`geometry.simplify`), and each `[[variants]]` one, `variants[0]` first |
-| Used by | the scenes whose mesh or skinned renderers name the import, each a link that opens it |
+| Used by | the scenes whose mesh or skinned renderers name the import, a click on one opens it |
 
 A value too long for the panel ends in an ellipsis. Hovering shows it whole,
 with its line in the file, and a click copies it. Only the keys the file sets

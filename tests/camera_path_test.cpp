@@ -198,6 +198,48 @@ key_edits_keep_the_path_whole() {
 }
 
 bool
+near_point(const loupe::editor::Point& a, const loupe::editor::Point& b) {
+    return std::fabs(a[0] - b[0]) + std::fabs(a[1] - b[1]) + std::fabs(a[2] - b[2]) <= CLOSE_POSE;
+}
+
+bool
+a_view_becomes_a_key() {
+    using loupe::editor::with_view;
+    const std::vector<CameraKey> open = open_path();
+    const loupe::editor::PathView view{.eye = {7, 2, 1}, .forward = {0, 0, -1}};
+    size_t keyed = 9;
+    std::string why;
+    const auto into = with_view(open, view, 2.5F, 1, &keyed, &why);
+    const float own = std::sqrt(26.0F); // how far key 1 looked
+    bool ok = check(into && keyed == 1 && into->size() == 3 && (*into)[1].eye == view.eye
+                        && near_point((*into)[1].look_at, {7, 2, 1 - own}) && (*into)[1].id == open[1].id
+                        && (*into)[1].t == open[1].t && (*into)[0] == open[0] && (*into)[2] == open[2],
+                    "a view put into a key keeps its time, id and look distance, and leaves the others");
+    const auto added = with_view(open, view, 1.0F, std::nullopt, &keyed, &why);
+    ok &= check(added && keyed == 1 && added->size() == 4 && (*added)[1].t == 1.0F && (*added)[1].eye == view.eye
+                    && (*added)[1].id < FIXED_ID && (*added)[2] == open[1],
+                "a view between two keys is a new one between them");
+    const auto later = with_view(open, view, 8.0F, std::nullopt, &keyed, &why);
+    ok &= check(later && keyed == 3 && later->back().t == 8.0F && later->back().eye == view.eye,
+                "a view past the last key is the new last one, at the time asked");
+
+    const std::vector<CameraKey> loop = loop_path();
+    const auto round = with_view(loop, view, 15.0F, 3, &keyed, &why);
+    ok &= check(round && loupe::editor::loops(*round) && round->front().eye == view.eye,
+                "a view put into a loop's closing key keeps it closed");
+    const auto longer = with_view(loop, view, 20.0F, std::nullopt, &keyed, &why);
+    ok &= check(longer && loupe::editor::loops(*longer) && keyed == 3 && longer->size() == 5
+                    && (*longer)[3].eye == view.eye && (*longer)[3].t == 20.0F && longer->back().t == 25.0F
+                    && longer->back().id == loop.back().id,
+                "past a loop's end it goes before the closing key, which moves on by its spacing");
+
+    ok &= check(!with_view(open, {.eye = {7, 2, 1}, .forward = {0, -1, 0}}, 1.0F, std::nullopt, &keyed, &why)
+                    && why.find("down") != std::string::npos,
+                "a view straight down is refused, saying so");
+    return ok;
+}
+
+bool
 set_keys_is_one_undo() {
     loupe::editor::Docs docs;
     docs.paths["tour"] = {.keys_toml = "tour.keys.toml", .keys = open_path(), .saved = open_path()};
@@ -274,6 +316,7 @@ main() {
     ok &= poses_lie_on_the_keys();
     ok &= clip_time_laps_at_the_last_key();
     ok &= key_edits_keep_the_path_whole();
+    ok &= a_view_becomes_a_key();
     ok &= set_keys_is_one_undo();
     ok &= tool_calls_are_scene_edits();
     return ok ? 0 : 1;

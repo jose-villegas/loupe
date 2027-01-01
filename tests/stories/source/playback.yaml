@@ -18,16 +18,25 @@
 - loupe.keep: {STOPPED: drawn}
 - loupe.wait: 5
   check: [{loupe.drawn: ~, eq: "${STOPPED}"}]
-- loupe.click: //Timeline/ruler
+- loupe.input: {ref: //Timeline/Time, value: "2"}
 - loupe.wait: {until: [{loupe.drawn: ~, eq: 125}], timeout_s: 60}
 - loupe.wait: 2
   check: [{loupe.playhead_ms: ~, near: [2000, 0.01]}, {loupe.eye: ~, near: [[4, 2, 2], 0.001]}]
+- name: The ruler goes on a quarter past the last key, so its middle is 2.5 s
+  loupe.click: //Timeline/ruler
+- loupe.wait: {until: [{loupe.playhead_ms: ~, near: [2500, 0.01]}], timeout_s: 60}
 - loupe.click: //Project/$$0/source/props.scene.toml
   check: [{loupe.project_selected: ~, eq: props.scene.toml}]
 - loupe.click: //Timeline/**/camera path
   check: [{loupe.scene_selected: ~, eq: camera}, {loupe.project_selected: ~, eq: ""}, {loupe.unsaved: ~, eq: false}]
+- name: A key made at 2.5 s, in the middle of its row, is picked by a click
+  loupe.key: K
+  check: [{loupe.key_marks_ms: ~, near: [[0, 2000, 2500, 4000], 0.01]}]
+- loupe.key: escape
+- loupe.absent: "//Inspector/eye/$$0"
 - loupe.click: //Timeline/camera/keys
 - loupe.visible: "//Inspector/eye/$$0"
+- loupe.key: ctrl+z
 - loupe.click: //Curves
 - loupe.click: "//loupe/##MenuBar/Window"
 - loupe.click: //$FOCUSED/Timeline

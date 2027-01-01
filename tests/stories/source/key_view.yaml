@@ -1,0 +1,67 @@
+# The view flown to becomes a key of the selected camera's path, in it and past its end.
+- loupe.open: props.scene.toml --dt 100
+- loupe.absent: //Viewport/Key this view
+- loupe.click: //Outliner/camera
+- loupe.input: {ref: //Timeline/Time, value: "1"}
+- loupe.wait: {until: [{loupe.drawn: ~, eq: 10}], timeout_s: 30}
+- loupe.hold: {key: S, ticks: 20, fly: Viewport}
+- loupe.drag: {panel: Viewport, button: right, by: [40, 10]}
+- loupe.keep: {FLOWN: eye}
+- name: Flying alone writes no key
+  loupe.wait: 3
+  check: [{loupe.unsaved: ~, eq: false}]
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: flown.png}
+- name: Keyed, the view stays and the path has a key at 1 s
+  loupe.click: //Viewport/Key this view
+  check:
+    - {loupe.eye: ~, eq: "${FLOWN}"}
+    - {loupe.unsaved: ~, eq: true}
+    - {loupe.key_marks_ms: ~, near: [[0, 1000, 2000, 4000], 0.01]}
+- name: Through the camera the picture is the one flown to
+  loupe.click: //Viewport/Camera
+- loupe.wait: 2
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: through.png}
+- name: One undo takes it back
+  loupe.key: ctrl+z
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.key_marks_ms: ~, near: [[0, 2000, 4000], 0.01]}]
+
+- name: Past the last key, where the ruler goes on and Time may be typed
+  loupe.input: {ref: //Timeline/Time, value: "6"}
+- loupe.wait: {until: [{loupe.playhead_ms: ~, near: [6000, 0.01]}], timeout_s: 30}
+- loupe.hold: {key: W, ticks: 10, fly: Viewport}
+- loupe.keep: {LATER: eye}
+- loupe.key: K
+  check: [{loupe.key_marks_ms: ~, near: [[0, 2000, 4000, 6000], 0.01]}, {loupe.eye: ~, eq: "${LATER}"}]
+- name: The same key again at the same time
+  loupe.hold: {key: W, ticks: 5, fly: Viewport}
+- loupe.key: K
+  check: [{loupe.key_marks_ms: ~, near: [[0, 2000, 4000, 6000], 0.01]}]
+
+- name: The list folds away, and stays so
+  loupe.click: //Inspector/Path keys
+- loupe.wait: 2
+- loupe.absent: "//Inspector/###key0"
+- loupe.click: //Outliner/near
+- loupe.click: //Outliner/camera
+- loupe.absent: "//Inspector/###key0"
+- loupe.click: //Inspector/Path keys
+- loupe.wait: 2
+- name: Unfolded, it shows the picked key
+  loupe.visible: "//Inspector/###key3"
+
+- name: Under the observer the view is not the camera's, so neither the button nor K keys it
+  loupe.key: ctrl+z
+- loupe.key: ctrl+z
+- loupe.click: //Viewport/view
+- loupe.click: //##Combo_00/cull
+- loupe.check: //Viewport/observer
+- loupe.absent: //Viewport/Key this view
+- loupe.hold: {key: W, ticks: 5, fly: Viewport}
+- loupe.key: K
+- loupe.wait: 2
+  check: [{loupe.unsaved: ~, eq: false}]
+- loupe.uncheck: //Viewport/observer
+- loupe.wait: 2
+  check: [{loupe.unsaved: ~, eq: false}, {loupe.key_marks_ms: ~, near: [[0, 2000, 4000], 0.01]}]

@@ -49,6 +49,7 @@ rows(float scale) {
     loupe::editor::SceneDoc doc;
     doc.objects.push_back(object);
     auto editor = loupe::window::editor_over(work, doc);
+    loupe::window::FoldedLists folded;
     loupe::window::OutlinerMenu menu;
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const float end = at.x + ImGui::GetContentRegionAvail().x;
@@ -89,7 +90,7 @@ rows(float scale) {
     ok &= check(logged().find("Baked lighting: locked") != std::string::npos && editor.selected == object.path,
                 "hover explains the stamp and clicking it selects the object");
     ImGui::LogToBuffer();
-    loupe::window::draw_inspector(editor);
+    loupe::window::draw_inspector(editor, folded);
     ok &= check(logged().find(ICON_LC_STAMP " Baked lighting: locked") != std::string::npos,
                 "the Inspector identifies baked lighting with the same stamp");
     ImGui::End();
@@ -109,7 +110,7 @@ rows(float scale) {
                 "camera takes precedence, retaining the light, director and unknown component");
     editor.selected = item.path;
     ImGui::LogToBuffer();
-    loupe::window::draw_inspector(editor);
+    loupe::window::draw_inspector(editor, folded);
     const std::string details = logged();
     ok &= check(details.find(ICON_LC_VIDEO " Camera") != std::string::npos
                     && details.find(ICON_LC_COMPONENT " future") != std::string::npos,

@@ -62,6 +62,18 @@ at_pose(const loupe::Frames& frames, const char* camera, const transformf_t& pos
     return close;
 }
 
+bool
+a_run_is_lengthened(loupe::Frames& frames) {
+    const int count = frames.count();
+    const uint32_t longer_ms = frames.time_ms(count - 1) + DT_MS + 1;
+    frames.cover(longer_ms);
+    const bool ok =
+        check(frames.count() == count + 2 && frames.seek(count + 1) && frames.time_ms(count + 1) >= longer_ms,
+              "a run is lengthened to reach a later time, and seeks there");
+    frames.cover(DT_MS);
+    return check(frames.count() == count + 2, "a time the run reaches changes nothing") && ok;
+}
+
 float
 size_of(const std::vector<loupe::editor::CameraKey>& keys) {
     float most = 1.0F;
@@ -166,5 +178,6 @@ main(int argc, char** argv) {
         ok &= frames->step(frames->dt_ms());
     }
     ok &= check(loupe::test::pixels(*frames) == straight[frames_on_path], "landed, stepped on, the clip's frames");
+    ok &= a_run_is_lengthened(*frames);
     return frames->close() && ok ? 0 : 1;
 }

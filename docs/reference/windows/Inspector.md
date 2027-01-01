@@ -9,8 +9,6 @@ name, kind and path. It docks right of the Viewport.
 |---|---|
 | position, rotation, scale | the object's placement, rotation in degrees; drag or Ctrl+click to type. Greyed for an object that may not move |
 | t (s), eye, look_at | the picked key of a camera's path: its time and its two points |
-| Add key at … s | adds a key on the curve at the shown frame's time |
-| Delete key | removes the picked key; greyed, with the reason on hover, with no key picked, for the first key, or on a two-key path |
 | Import | for a source picked in the Project panel that several imports name: which import's settings show |
 
 | Part | Shows |
@@ -19,11 +17,12 @@ name, kind and path. It docks right of the Viewport.
 | Baked lighting: locked | a baked renderer, which may not move. Every object that may not move says why beneath |
 | `run's timeline drives position` | the fields a director drives, by its name. They show its value at the shown time; one typed waits in the accent colour for [Key here](Timeline.md) |
 | Not taken | why the last edit was not: autana could not have opened the scene with it |
-| Path | a camera on a `.keys.toml` path: one row per key, `key 3: t = 12.000 s`; a click picks it. The eye and look_at choice says which point the Viewport's handle moves. A path from a `.glb` clip is shown, not edited; a keys file that did not read says so |
+| Path | a camera on a `.keys.toml` path: one row per key with its time; a click picks it and opens its fields under it. The eye and look_at choice says which point the Viewport's handle moves. A path from a `.glb` clip is shown, not edited; a keys file that did not read says so |
+| Path keys | the list's header, with the count; a click folds the list away, and back. At its foot, + adds a key on the curve at the shown frame's time, or after the last key from the path's end; - removes the picked key. A greyed one says why on hover |
 | unsaved | `Unsaved changes (Ctrl+S saves)` or `No unsaved changes` |
 | status | what the last save did, or the file it did not write and why |
 | Saving | the scene is being saved; an edit made meanwhile stays unsaved |
-| bake check | the bakes the last save re-keys |
+| bake check | a list of the bakes the last save re-keys |
 
 A file picked in the Project panel shows instead its icon, name and kind, its
 path under its root (the whole path on hover), and for an import or a source
