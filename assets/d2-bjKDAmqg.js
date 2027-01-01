@@ -1119,9 +1119,6 @@ LoupeLoupeC_window: {
   M_outliner: {
     label: "outliner"
   }
-  M_theme: {
-    label: "theme"
-  }
   M_project_menu: {
     label: "project_menu"
   }
@@ -1143,9 +1140,6 @@ LoupeLoupeC_window: {
   M_outliner_menu: {
     label: "outliner_menu"
   }
-  M_icons: {
-    label: "icons"
-  }
   M_name_field: {
     label: "name_field"
   }
@@ -1158,11 +1152,17 @@ LoupeLoupeC_window: {
   M_panels: {
     label: "panels"
   }
+  M_theme: {
+    label: "theme"
+  }
   M_fonts: {
     label: "fonts"
   }
   M_frame_texture: {
     label: "frame_texture"
+  }
+  M_icons: {
+    label: "icons"
   }
   M_gpu: {
     label: "gpu"
@@ -1192,14 +1192,14 @@ LoupeLoupeC_draw: {
 LoupeLoupeC_editor: {
   label: "editor"
 }
-LoupeLoupeC_project: {
-  label: "project"
-}
 LoupeLoupeC_engine: {
   label: "engine"
 }
 LoupeLoupeC_record: {
   label: "record"
+}
+LoupeLoupeC_project: {
+  label: "project"
 }
 
 LoupeLoupeC_src -> LoupeLoupeC_window.M_run_window
@@ -1233,6 +1233,7 @@ LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_editor
 LoupeLoupeC_window.M_fetched_row -> LoupeLoupeC_window.M_panels
 LoupeLoupeC_window.M_packages_panel -> LoupeLoupeC_window.M_fetched_row
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_files
+LoupeLoupeC_window.M_flow -> LoupeLoupeC_window.M_theme
 LoupeLoupeC_window.M_list -> LoupeLoupeC_window.M_flow
 LoupeLoupeC_window.M_wait_notice -> LoupeLoupeC_window.M_flow
 LoupeLoupeC_window.M_panels -> LoupeLoupeC_window.M_fonts
@@ -1243,7 +1244,6 @@ LoupeLoupeC_window.M_mesh_view -> LoupeLoupeC_window.M_gpu
 LoupeLoupeC_window.M_theme -> LoupeLoupeC_window.M_icons
 LoupeLoupeC_window.M_imports -> LoupeLoupeC_window.M_project_panel
 LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_imports
-LoupeLoupeC_window.M_list -> LoupeLoupeC_window.M_theme
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_list
 LoupeLoupeC_window.M_shot -> LoupeLoupeC_window.M_mesh_view
 LoupeLoupeC_window.M_view_flight -> LoupeLoupeC_window.M_mesh_view
@@ -1281,7 +1281,6 @@ LoupeLoupeC_window.M_project_menu -> LoupeLoupeC_src
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_board
 LoupeLoupeC_window.M_shot -> LoupeLoupeC_packages
 LoupeLoupeC_window.M_shot -> LoupeLoupeC_update
-LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_project
 LoupeLoupeC_window.M_source_fetch -> LoupeLoupeC_source
 LoupeLoupeC_window.M_store -> LoupeLoupeC_src
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_editor
