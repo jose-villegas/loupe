@@ -19,6 +19,9 @@ def write_archive(source: Path, export: Path, destination: Path) -> None:
     # The model's .blend as autana's lock has it exported, so drawing it needs no Blender.
     files[walk + "capybara.glb"] = export.read_bytes()
     files[walk + "sponza.textures.toml"] = files["sponza/sponza.textures.toml"]
+    # The capybaras share the atrium's probe grid.
+    if "sponza/sponza.probes.toml" in files:
+        files[walk + "sponza.probes.toml"] = files["sponza/sponza.probes.toml"]
     # The scene's weld is in its meshes' keys, where autana has one.
     if "sponza/sponza.weld.toml" in files:
         files[walk + "sponza.weld.toml"] = files["sponza/sponza.weld.toml"]

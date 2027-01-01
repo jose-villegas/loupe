@@ -77,6 +77,7 @@ add_library(loupe_core OBJECT
     src/editor/scene_tool.cpp
     src/engine/engine_frame.cpp
     src/engine/frames.cpp
+    src/engine/picture_depth.cpp
     src/engine/renderer.cpp
     src/engine/second_view.cpp
     src/engine/path_curve.cpp

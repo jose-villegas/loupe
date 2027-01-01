@@ -78,11 +78,12 @@ struct PathHandles {
     bool took_click = false;
 };
 
+struct MarkCanvas;
 // The selected camera's path over the frame: the curve, each key's eye and
 // look_at joined, the picked key bright, a marker at the shown time, and the
 // handle on the picked point; a click near a point picks it. `view` and
 // `projection` are the handles' (editor::view_matrix, projection_matrix).
-PathHandles draw_path(Editor& editor, const Frames& frames, const FrameRect& frame, const mat4f_t& view,
+PathHandles draw_path(Editor& editor, const Frames& frames, const MarkCanvas& canvas, const mat4f_t& view,
                       const mat4f_t& projection);
 // The picked key's field rows' labels: its time and its two points.
 constexpr std::array<const char*, 3> KEY_FIELD_LABELS = {"t (s)", "eye", "look_at"};

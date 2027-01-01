@@ -942,15 +942,18 @@ draw_seek(window::Timeline& timeline, const Frames& frames) {
     ImGui::PopID();
 }
 
-// The marks over the frame, none in a comparison. The object whose icon is under the mouse, if any.
-std::string
-draw_frame_marks(window::Editor& editor, const Shown& shown, const window::FrameRect& rect) {
+void
+draw_frame_overlays(Shown& shown, const window::FrameRect& rect) {
     const auto camera = shown.frames->view_camera();
-    if (!camera || shown.compare) {
-        return {};
+    if (!camera) {
+        return;
     }
+    const PictureDepth depth = shown.compare ? PictureDepth{} : shown.frames->depth();
     const std::string through = shown.frames->following() ? shown.frames->active_camera() : "";
-    return window::draw_marks(editor, *shown.frames, {.camera = *camera, .frame = rect, .through = through});
+    window::draw_handles(
+        *shown.editor, *shown.frames,
+        {.camera = *camera, .frame = rect, .through = through, .depth = depth.camera.width > 0 ? &depth : nullptr},
+        !shown.compare);
 }
 
 // What the selected camera sees, in the corner of `panel`; a click asks to look through it.
@@ -999,7 +1002,7 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
     }
     shown.toolbox_over_picture = false;
     if (editing) {
-        window::draw_handles(*shown.editor, *shown.frames, rect, draw_frame_marks(*shown.editor, shown, rect));
+        draw_frame_overlays(shown, rect);
         ImGui::SetCursorScreenPos({at.x, rect.min.y});
         window::draw_toolbox(*shown.editor);
         shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;

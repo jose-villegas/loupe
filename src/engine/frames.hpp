@@ -16,6 +16,7 @@
 #include <thread>
 #include <vector>
 
+#include "engine/picture_depth.hpp"
 #include "engine/pose.hpp"
 #include "engine/renderer.hpp"
 #include "options.hpp"
@@ -239,6 +240,9 @@ class Frames {
     // How many frames are drawn; frame() is frame index() - 1.
     int index() const;
     Frame frame() const;
+    // The drawn raster's depth and its camera, until the next draw, restore or close.
+    // Empty when a generated frame has no raster.
+    PictureDepth depth() const;
     // The camera path's length; none without a path.
     std::optional<uint32_t> path_ms() const;
     // The most frames of this run's size one --video holds.

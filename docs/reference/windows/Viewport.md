@@ -71,7 +71,7 @@ says why. Reopen the scene to try the textures again.
 
 | On the frame | Does |
 |---|---|
-| click | selects the object whose icon is under the pointer, else the one whose origin lies nearest, or a path's key near the click; on a source mesh, the object under the pointer |
+| click | selects an uncovered icon or path key near the pointer, or the object whose origin lies nearest; on a source mesh, selects the object under the pointer |
 | click the small picture | looks through the selected camera ([What a camera sees](#what-a-camera-sees)) |
 | drag a handle | moves, turns or scales the object, or a key's eye or look_at |
 
@@ -89,9 +89,9 @@ selected object also shows its shape:
 | directional light | an arrow the way its rays go |
 | group | its own axes |
 
-The camera you look through has no icon. Objects at the same place have
-theirs side by side. In Scene, what lies behind a mesh is darker, and the mesh
-in front takes the click. The Viewport shows every mark as in front.
+The camera you look through has no icon. Objects at the same place have theirs
+side by side. In both views, marks behind geometry are darker and do not take
+clicks. Frames without depth show every mark as in front.
 
 **Marks** and **Show origin** are the same switches in both views. Marks are
 never in a copied shot, and Compare does not draw them.

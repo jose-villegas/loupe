@@ -4,24 +4,6 @@
 
 namespace loupe::draw {
 
-bool
-PictureDepth::hides(vec3f_t point) const {
-    // What stands on a surface is not behind it.
-    constexpr float SLACK = 1.01F;
-    const vec3f_t to = vec3f_sub(point, camera.eye);
-    const float ahead = vec3f_dot(to, camera.forward);
-    if (values.empty() || ahead <= camera.near_z) {
-        return false;
-    }
-    const float x = camera.cx + (camera.fx * vec3f_dot(to, camera.right) / ahead);
-    const float y = camera.cy - (camera.fy * vec3f_dot(to, camera.up) / ahead);
-    if (x < 0 || y < 0 || x >= static_cast<float>(camera.width) || y >= static_cast<float>(camera.height)) {
-        return false;
-    }
-    const size_t at = (static_cast<size_t>(y) * static_cast<size_t>(camera.width)) + static_cast<size_t>(x);
-    return values[at] > camera.near_z / ahead * SLACK;
-}
-
 DepthCopy::DepthCopy(const GpuDevice& gpu) : gpu_(gpu) {
     VkEventCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_EVENT_CREATE_INFO;
@@ -34,7 +16,7 @@ DepthCopy::~DepthCopy() { vkDestroyEvent(gpu_.device, done_, nullptr); }
 
 bool
 DepthCopy::make_room(size_t count) {
-    if (next_.buffer.handle != VK_NULL_HANDLE && next_.depth.values.size() == count) {
+    if (next_.buffer.handle != VK_NULL_HANDLE && next_.values.size() == count) {
         return true;
     }
     constexpr VkMemoryPropertyFlags SEEN = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -52,7 +34,7 @@ DepthCopy::make_room(size_t count) {
         next_ = {};
         return false;
     }
-    next_.depth.values = {static_cast<const float*>(mapped), count};
+    next_.values = {static_cast<const float*>(mapped), count};
     return true;
 }
 
@@ -85,7 +67,7 @@ DepthCopy::record(VkCommandBuffer commands, const GpuImage& depth, const ViewCam
                          VK_PIPELINE_STAGE_HOST_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &written, 0, nullptr, 0,
                          nullptr);
     vkCmdSetEvent(commands, done_, VK_PIPELINE_STAGE_TRANSFER_BIT);
-    next_.depth.camera = camera;
+    next_.camera = camera;
     under_way_ = true;
     return true;
 }
@@ -93,7 +75,10 @@ DepthCopy::record(VkCommandBuffer commands, const GpuImage& depth, const ViewCam
 PictureDepth
 DepthCopy::latest() {
     collect();
-    return shown_.depth;
+    return {.camera = shown_.camera,
+            .values = shown_.values,
+            .stride = static_cast<size_t>(shown_.camera.width),
+            .near_value = shown_.camera.near_z};
 }
 
 size_t

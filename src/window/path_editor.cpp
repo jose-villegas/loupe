@@ -16,6 +16,7 @@
 #include "window/flow.hpp"
 #include "window/fonts.hpp"
 #include "window/icons.hpp"
+#include "window/scene_marks.hpp"
 #include "window/theme.hpp"
 
 namespace loupe::window {
@@ -76,48 +77,43 @@ at_point(const mat4f_t& parent, const editor::Point& point) {
 
 // Where path points land over the frame.
 struct PathView {
-    mat4f_t parent{}, clip_from_world{};
-    FrameRect frame;
+    const mat4f_t& parent;
+    const MarkCanvas& canvas;
 
-    std::optional<ImVec2>
-    screen(const editor::Point& point) const {
-        return screen_origin(at_point(parent, point), clip_from_world, frame);
+    vec3f_t
+    world(const editor::Point& point) const {
+        return mat4f_apply(&parent, engine_frame(vec3f_t{point[0], point[1], point[2]}));
     }
 };
 
-editor::Point
-point(const vec3f_t& value) {
-    return {value.x, value.y, value.z};
-}
-
 void
-draw_curve(ImDrawList& draw, const PathView& view, const std::vector<CameraKey>& keys) {
+draw_curve(const PathView& view, const std::vector<CameraKey>& keys) {
     const PathCurve curve = editor::path_curve(keys);
     const float end = editor::path_end(keys);
-    std::optional<ImVec2> last;
-    for (int i = 0; i <= CURVE_SAMPLES; i++) {
-        const std::optional<ImVec2> at =
-            view.screen(point(pose_on(curve, end * static_cast<float>(i) / CURVE_SAMPLES).position));
-        if (last && at) {
-            draw.AddLine(*last, *at, CURVE_COLOUR, LINE_PX);
-        }
-        last = at;
+    const auto at = [&](int sample) {
+        const vec3f_t p = pose_on(curve, end * static_cast<float>(sample) / CURVE_SAMPLES).position;
+        return view.world({p.x, p.y, p.z});
+    };
+    vec3f_t last = at(0);
+    for (int i = 1; i <= CURVE_SAMPLES; i++) {
+        const vec3f_t next = at(i);
+        view.canvas.line(last, next, CURVE_COLOUR, LINE_PX / view.canvas.dpi);
+        last = next;
     }
 }
 
 void
-draw_keys(ImDrawList& draw, const PathView& view, const std::vector<CameraKey>& keys, std::optional<size_t> picked) {
+draw_keys(const PathView& view, const std::vector<CameraKey>& keys, std::optional<size_t> picked) {
+    const auto& canvas = view.canvas;
     for (size_t i = 0; i < keys.size(); i++) {
         const ImU32 colour = picked == i ? PICKED_KEY_COLOUR : KEY_COLOUR;
-        const std::optional<ImVec2> eye = view.screen(keys[i].eye), look = view.screen(keys[i].look_at);
-        if (eye && look) {
-            draw.AddLine(*eye, *look, colour);
+        const vec3f_t eye = view.world(keys[i].eye), look = view.world(keys[i].look_at);
+        canvas.line(eye, look, colour, 1.0F / canvas.dpi);
+        if (const auto at = canvas.project(eye)) {
+            canvas.draw.AddCircleFilled(*at, EYE_RADIUS_PX, canvas.ink(colour, eye));
         }
-        if (eye) {
-            draw.AddCircleFilled(*eye, EYE_RADIUS_PX, colour);
-        }
-        if (look) {
-            draw.AddCircle(*look, LOOK_RADIUS_PX, colour);
+        if (const auto at = canvas.project(look)) {
+            canvas.draw.AddCircle(*at, LOOK_RADIUS_PX, canvas.ink(colour, look));
         }
     }
 }
@@ -129,7 +125,11 @@ nearest_point(const PathView& view, const std::vector<CameraKey>& keys, const st
     std::optional<KeyPick> found;
     for (size_t i = 0; i < keys.size(); i++) {
         for (const KeyPoint which : {KeyPoint::Eye, KeyPoint::LookAt}) {
-            if (const std::optional<ImVec2> at = view.screen(point_of(keys[i], which))) {
+            const vec3f_t point = view.world(point_of(keys[i], which));
+            if (view.canvas.hidden(point)) {
+                continue;
+            }
+            if (const auto at = view.canvas.project(point)) {
                 const float dx = at->x - mouse.x, dy = at->y - mouse.y;
                 if (dx * dx + dy * dy < nearest) {
                     nearest = dx * dx + dy * dy;
@@ -310,18 +310,19 @@ namespace {
 
 // The marker at where the camera stands on `keys`' curve at `shown_ms` of play.
 void
-draw_marker(ImDrawList& draw, const PathView& on_frame, const std::vector<CameraKey>& keys, uint32_t shown_ms) {
-    const transformf_t at = pose_on(editor::path_curve(keys), editor::clip_seconds(keys, shown_ms));
-    if (const std::optional<ImVec2> marker = on_frame.screen(point(at.position))) {
-        draw.AddCircle(*marker, MARKER_RADIUS_PX, MARKER_RIM, 0, LINE_PX * 2);
-        draw.AddCircle(*marker, MARKER_RADIUS_PX, NOW_COLOUR, 0, LINE_PX);
+draw_marker(const PathView& view, const std::vector<CameraKey>& keys, uint32_t shown_ms) {
+    const vec3f_t p = pose_on(editor::path_curve(keys), editor::clip_seconds(keys, shown_ms)).position;
+    const vec3f_t point = view.world({p.x, p.y, p.z});
+    if (const auto marker = view.canvas.project(point)) {
+        view.canvas.draw.AddCircle(*marker, MARKER_RADIUS_PX, view.canvas.ink(MARKER_RIM, point), 0, LINE_PX * 2);
+        view.canvas.draw.AddCircle(*marker, MARKER_RADIUS_PX, view.canvas.ink(NOW_COLOUR, point), 0, LINE_PX);
     }
 }
 
 // A click on the frame, off the handle, near one of `keys`' points picks it; true when one did.
 bool
 click_picks(Editor& editor, const PathView& on_frame, const std::vector<CameraKey>& keys) {
-    if (!pick_click(editor, on_frame.frame) || (editor.handle != Handle::Look && ImGuizmo::IsOver())) {
+    if (!pick_click(editor, on_frame.canvas.view.frame) || (editor.handle != Handle::Look && ImGuizmo::IsOver())) {
         return false;
     }
     const std::optional<KeyPick> near = nearest_point(on_frame, keys, editor.selected, ImGui::GetIO().MousePos);
@@ -334,7 +335,7 @@ click_picks(Editor& editor, const PathView& on_frame, const std::vector<CameraKe
 } // namespace
 
 PathHandles
-draw_path(Editor& editor, const Frames& frames, const FrameRect& frame, const mat4f_t& view,
+draw_path(Editor& editor, const Frames& frames, const MarkCanvas& canvas, const mat4f_t& view,
           const mat4f_t& projection) {
     editor.path.shown_ms = frames.index() > 0 ? frames.time_ms(frames.index() - 1) : 0;
     const editor::CameraPath* path = selected_path(editor);
@@ -343,20 +344,20 @@ draw_path(Editor& editor, const Frames& frames, const FrameRect& frame, const ma
         return {};
     }
     const std::vector<CameraKey>& keys = editor.path.drag.shown(editor.work, editor.selected);
-    const PathView on_frame{.parent = *parent, .clip_from_world = mat4f_mul(projection, view), .frame = frame};
-    ImDrawList& draw = *ImGui::GetWindowDrawList();
+    const PathView on_frame{.parent = *parent, .canvas = canvas};
+    const FrameRect& frame = canvas.view.frame;
     // Past the frame's edges the projection shows nothing the frame does.
-    draw.PushClipRect(frame.min, frame.max, true);
+    canvas.draw.PushClipRect(frame.min, frame.max, true);
     const bool builds = !editor::path_fault(keys);
     if (builds) {
-        draw_curve(draw, on_frame, keys);
+        draw_curve(on_frame, keys);
     }
     const std::optional<KeyPick> pick = pick_on(editor, editor.selected, keys.size());
-    draw_keys(draw, on_frame, keys, pick ? std::optional(pick->index) : std::nullopt);
+    draw_keys(on_frame, keys, pick ? std::optional(pick->index) : std::nullopt);
     if (builds) {
-        draw_marker(draw, on_frame, keys, editor.path.shown_ms);
+        draw_marker(on_frame, keys, editor.path.shown_ms);
     }
-    draw.PopClipRect();
+    canvas.draw.PopClipRect();
     bool over_handle = false;
     if (pick && editor.handle != Handle::Look) {
         point_handle(editor, *pick, keys, *parent, editor::gizmo(view), editor::gizmo(projection));
