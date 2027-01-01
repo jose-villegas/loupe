@@ -22,10 +22,12 @@ struct DialogIcon {
 DialogIcon
 dialog_icon(DialogType type) {
     switch (type) {
-        case DialogType::Error: return {ICON_LC_CIRCLE_X, "error icon", ERROR_COLOUR};
-        case DialogType::Warning: return {ICON_LC_TRIANGLE_ALERT, "warning icon", WARNING_COLOUR};
-        case DialogType::Success: return {ICON_LC_CIRCLE_CHECK, "success icon", VALID_COLOUR};
-        case DialogType::Information: return {ICON_LC_INFO, "information icon", INFO_COLOUR};
+        case DialogType::Error: return {.glyph = ICON_LC_CIRCLE_X, .name = "error icon", .colour = ERROR_COLOUR};
+        case DialogType::Warning:
+            return {.glyph = ICON_LC_TRIANGLE_ALERT, .name = "warning icon", .colour = WARNING_COLOUR};
+        case DialogType::Success:
+            return {.glyph = ICON_LC_CIRCLE_CHECK, .name = "success icon", .colour = VALID_COLOUR};
+        case DialogType::Information: return {.glyph = ICON_LC_INFO, .name = "information icon", .colour = INFO_COLOUR};
         case DialogType::None: return {};
     }
     return {};

@@ -501,7 +501,18 @@ finish_saves(Editor& editor) {
     }
 }
 
-static void
+static DialogType
+save_dialog_type(const Editor* editor) {
+    if (editor == nullptr || saving(*editor)) {
+        return DialogType::None;
+    }
+    if (!editor->save_failed.empty()) {
+        return DialogType::Error;
+    }
+    return unsaved(*editor) ? DialogType::Warning : DialogType::None;
+}
+
+static Closing
 draw_save_question(const Editor& editor) {
     std::string message;
     if (!editor.save_failed.empty()) {
@@ -509,52 +520,45 @@ draw_save_question(const Editor& editor) {
     }
     message += std::format("Save changes to {}?", utf8(editor.work.docs.scene.toml.filename()));
     modal_message(message.c_str(), ImGui::GetFontSize() * SAVING_WIDTH);
+    modal_actions({"Cancel", "Don't save", "Save"});
+    const bool cancel = ImGui::Button("Cancel");
+    ImGui::SameLine();
+    const bool leave = ImGui::Button("Don't save");
+    ImGui::SameLine();
+    const bool save = accent_button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    if (cancel) {
+        return Closing::Cancel;
+    }
+    if (save) {
+        return Closing::Save;
+    }
+    return leave ? Closing::Leave : Closing::Wait;
+}
+
+static Closing
+draw_save_progress(const Editor* editor) {
+    if (editor != nullptr) {
+        draw_wait_notice(
+            wait_notice_at_once("Saving " + utf8(editor->work.docs.scene.toml.filename()), editor->saving.elapsed_s()),
+            false, ImGui::GetFontSize() * SAVING_WIDTH);
+    }
+    modal_actions({"Cancel"});
+    return accent_button("Cancel") ? Closing::Cancel : Closing::Wait;
 }
 
 Closing
 draw_saving(const Editor* editor) {
     const char* const title = SAVING.title.data();
-    const bool asking = editor != nullptr && !saving(*editor) && (unsaved(*editor) || !editor->save_failed.empty());
-    if (asking || (editor != nullptr && !save_notice(*editor).text.empty())) {
-        if (!ImGui::IsPopupOpen(title)) {
-            ImGui::OpenPopup(title);
-        }
+    const DialogType type = save_dialog_type(editor);
+    const bool asking = type != DialogType::None;
+    if ((asking || (editor != nullptr && !save_notice(*editor).text.empty())) && !ImGui::IsPopupOpen(title)) {
+        ImGui::OpenPopup(title);
     }
-    const DialogType type = !asking                       ? DialogType::None
-                            : editor->save_failed.empty() ? DialogType::Warning
-                                                          : DialogType::Error;
     const Modal modal = begin_modal(title, type);
     if (modal != Modal::Open) {
         return modal == Modal::Dismissed ? Closing::Cancel : Closing::Wait;
     }
-    Closing pressed = Closing::Wait;
-    if (asking) {
-        draw_save_question(*editor);
-        modal_actions({"Cancel", "Don't save", "Save"});
-        const bool cancel = ImGui::Button("Cancel");
-        ImGui::SameLine();
-        const bool leave = ImGui::Button("Don't save");
-        ImGui::SameLine();
-        const bool save = accent_button("Save") || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
-        if (save) {
-            pressed = Closing::Save;
-        } else if (leave) {
-            pressed = Closing::Leave;
-        }
-        if (cancel) {
-            pressed = Closing::Cancel;
-        }
-    } else {
-        if (editor != nullptr) {
-            draw_wait_notice(wait_notice_at_once("Saving " + utf8(editor->work.docs.scene.toml.filename()),
-                                                 editor->saving.elapsed_s()),
-                             false, ImGui::GetFontSize() * SAVING_WIDTH);
-        }
-        modal_actions({"Cancel"});
-        if (accent_button("Cancel")) {
-            pressed = Closing::Cancel;
-        }
-    }
+    const Closing pressed = asking ? draw_save_question(*editor) : draw_save_progress(editor);
     if (editor == nullptr || pressed == Closing::Cancel || pressed == Closing::Leave) {
         ImGui::CloseCurrentPopup();
     }

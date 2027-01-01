@@ -514,8 +514,8 @@ Gpu::open(const char* title, std::string* why, std::optional<float> content_scal
         if (rgba) {
             ImTextureData& texture = gpu->add_texture(rgba->w, rgba->h);
             const auto* pixels = static_cast<const uint8_t*>(rgba->pixels);
-            for (int y = 0; y < rgba->h; ++y) {
-                std::memcpy(texture.GetPixelsAt(0, y), pixels + (y * rgba->pitch), texture.GetPitch());
+            for (int y = 0; y < rgba->h; ++y, pixels += rgba->pitch) {
+                std::memcpy(texture.GetPixelsAt(0, y), pixels, texture.GetPitch());
             }
             s.app_icon = &texture;
         }
