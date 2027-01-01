@@ -75,7 +75,7 @@ class MeshDrawing {
 
     struct VisibleIds {
         std::span<const uint32_t> pixels;
-        uint64_t revision;
+        uint64_t revision = 0;
     };
 
     void copy_ids(VkCommandBuffer commands);

@@ -1,3 +1,4 @@
+// The dashed selection overlay, traced around the visible pixels of a mesh.
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "window/mesh_view.hpp"
 
@@ -54,9 +55,10 @@ boundaries(std::span<const uint8_t> mask, size_t width, size_t height) {
 }
 
 size_t
-next_edge(uint8_t choices, size_t incoming) {
+next_edge(uint8_t choices, // NOLINT(bugprone-easily-swappable-parameters): available edge bits
+          size_t incoming) {
     // At a diagonal contact, turn right to keep the two islands separate.
-    for (size_t turn : {1U, 0U, 3U, 2U}) {
+    for (const size_t turn : {1U, 0U, 3U, 2U}) {
         const size_t choice = (incoming + turn) % EDGE.size();
         if ((choices & EDGE[choice]) != 0) {
             return choice;
@@ -66,7 +68,9 @@ next_edge(uint8_t choices, size_t incoming) {
 }
 
 std::vector<ImVec2>
-follow(std::vector<uint8_t>& edges, size_t stride, size_t start) {
+follow(std::vector<uint8_t>& edges,
+       size_t stride, // NOLINT(bugprone-easily-swappable-parameters): row length, then starting offset
+       size_t start) {
     const auto row = static_cast<ptrdiff_t>(stride);
     const std::array<ptrdiff_t, 4> step{1, row, -1, -row};
     std::vector<ImVec2> points;
@@ -75,7 +79,8 @@ follow(std::vector<uint8_t>& edges, size_t stride, size_t start) {
     size_t direction = next_edge(edges.at(corner), 0);
     do {
         if (direction != last) {
-            points.emplace_back(static_cast<float>(corner % stride), static_cast<float>(corner / stride));
+            const size_t y = corner / stride;
+            points.emplace_back(static_cast<float>(corner % stride), static_cast<float>(y));
         }
         edges[corner] ^= EDGE[direction];
         corner = static_cast<size_t>(static_cast<ptrdiff_t>(corner) + step[direction]);
@@ -133,23 +138,23 @@ Dash::segment(ImVec2 from, ImVec2 to) {
 }
 
 void
-draw_contours(const Contours& paths, ImVec2 min, ImVec2 max, ImVec2 pixel, bool animate) {
+draw_contours(const Contours& paths, const ImRect& rect, ImVec2 pixel, bool animate) {
     constexpr ImU32 RIM = IM_COL32(39, 27, 21, 255);
     ImDrawList& draw = *ImGui::GetWindowDrawList();
     const float scale = ImGui::GetStyle().FontScaleDpi * ImGui::GetStyle().FontScaleMain;
     const float phase =
         animate ? static_cast<float>(std::fmod(12.0 - std::fmod(ImGui::GetTime() * 8.0, 12.0), 12.0)) : 0.0F;
-    draw.PushClipRect(min, max, true);
+    draw.PushClipRect(rect.Min, rect.Max, true);
     for (const auto& points : paths) {
         for (const ImVec2 p : points) {
-            draw.PathLineTo(min + p * pixel);
+            draw.PathLineTo(rect.Min + p * pixel);
         }
         draw.PathStroke(RIM, 2.8F * scale, ImDrawFlags_Closed);
 
         Dash dash{.draw = draw, .phase = phase * scale, .scale = scale};
-        ImVec2 from = min + points.back() * pixel;
+        ImVec2 from = rect.Min + points.back() * pixel;
         for (const ImVec2 p : points) {
-            const ImVec2 to = min + p * pixel;
+            const ImVec2 to = rect.Min + p * pixel;
             dash.segment(from, to);
             from = to;
         }
@@ -181,7 +186,7 @@ MeshView::outline(ImVec2 min, ImVec2 max, Selection selection, bool animate) {
         outline_revision_ = ids.revision;
         outlined_ = selection;
     }
-    draw_contours(contours_, min, max, (max - min) / ImVec2(static_cast<float>(width_), static_cast<float>(height_)),
+    draw_contours(contours_, {min, max}, (max - min) / ImVec2(static_cast<float>(width_), static_cast<float>(height_)),
                   animate);
 }
 
