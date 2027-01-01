@@ -387,6 +387,13 @@ if(LOUPE_PINNED_TOOLS)
     target_link_libraries(scene_save_test PRIVATE loupe_core loupe_window)
     add_test(NAME scene_save COMMAND scene_save_test "${capybara_copy}/capybara.scene.toml")
     set_tests_properties(scene_save PROPERTIES FIXTURES_REQUIRED scene_save_copy)
+    # On a copy of tests/moved: each edit's picture against the saved scene's opened again, and the handles dragged.
+    foreach(edits IN ITEMS moved handles)
+        add_executable(${edits}_test ${edits}_test.cpp)
+        target_link_libraries(${edits}_test PRIVATE loupe_core loupe_window)
+        add_test(NAME ${edits} COMMAND ${edits}_test "${CMAKE_CURRENT_SOURCE_DIR}/moved"
+                                       "${CMAKE_CURRENT_BINARY_DIR}/${edits}_scene" "${demo}")
+    endforeach()
     # What the editor opens a scene with, in one run of scene_edit.py.
     add_executable(scene_read_test scene_read_test.cpp)
     target_link_libraries(scene_read_test PRIVATE loupe_core)
@@ -574,6 +581,7 @@ endif()
 if(LOUPE_STORYBOARD)
     add_test(NAME authoring
              COMMAND "${CMAKE_COMMAND}" "-DSTORYBOARD=$<TARGET_FILE:loupe-storyboard>"
+                     "-DSAME_IMAGE=$<TARGET_FILE:same_image>" "-DPYTHON=${Python3_EXECUTABLE}"
                      "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/authoring" -P "${CMAKE_CURRENT_SOURCE_DIR}/stories/authoring/run.cmake")
     set_tests_properties(authoring PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP:")
 endif()

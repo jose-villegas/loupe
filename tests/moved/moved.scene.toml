@@ -1,0 +1,91 @@
+# What moved_test moves: a prop of its own, one scaled unevenly, one under a
+# turned and scaled parent, one under an unevenly scaled group, and a skinned
+# capybara mid-walk, under a runtime sun. One camera stands still, one is on a path.
+tonemap_white = 0.3
+
+[ambient]
+color = [0.85, 0.9, 1.0]
+intensity = 0.35
+
+[[objects]]
+name = "sun"
+rotation = [40.0, 30.0, 0.0]
+[objects.light]
+type = "directional"
+mode = "realtime"
+color = [1.0, 0.95, 0.85]
+intensity = 1.6
+
+[[objects]]
+name = "camera"
+position = [0.0, 1.0, 9.0]
+rotation = [-4.0, 5.0, 0.0]
+[objects.camera]
+half_fov_short_tan = 0.5
+near_z = 0.05
+background = 0x9CC0E6
+
+[[objects]]
+name = "dolly"
+[objects.camera]
+half_fov_short_tan = 0.5
+near_z = 0.05
+background = 0x9CC0E6
+[objects.director]
+timeline = "dolly"
+wrap = "loop"
+play = true
+bind = { camera = "dolly" }
+
+[[objects]]
+name = "prop"
+position = [-1.5, 0.0, 0.5]
+rotation = [10.0, 30.0, -20.0]
+[objects.mesh_renderer]
+mesh = "../../third_party/autana/launcher/demo/stress/prop.import.toml"
+
+[[objects]]
+name = "uneven"
+position = [1.5, 0.0, 0.0]
+rotation = [15.0, 90.0, 5.0]
+scale = [0.4, 1.0, 0.7]
+[objects.mesh_renderer]
+mesh = "../../third_party/autana/launcher/demo/stress/prop.import.toml"
+
+[[objects]]
+name = "holder"
+position = [0.5, 1.8, -1.0]
+rotation = [20.0, 65.0, 10.0]
+scale = [0.6, 0.6, 0.6]
+
+[[objects]]
+name = "held"
+parent = "holder"
+position = [0.5, 0.2, 1.0]
+rotation = [0.0, 40.0, 0.0]
+scale = [0.8, 1.0, 0.5]
+[objects.mesh_renderer]
+mesh = "../../third_party/autana/launcher/demo/stress/prop.import.toml"
+
+[[objects]]
+name = "stretched"
+position = [-1.0, 2.0, -2.0]
+rotation = [0.0, 25.0, 0.0]
+scale = [0.5, 0.8, 0.4]
+
+[[objects]]
+name = "inside"
+parent = "stretched"
+position = [0.5, 0.2, 0.5]
+[objects.mesh_renderer]
+mesh = "../../third_party/autana/launcher/demo/stress/prop.import.toml"
+
+[[objects]]
+name = "capybara"
+position = [0.2, -1.2, 3.0]
+rotation = [0.0, 50.0, 0.0]
+[objects.skinned_renderer]
+mesh = "../../third_party/autana/launcher/demo/capybara/capybara.import.toml"
+[objects.animator]
+default_clip = "walk"
+wrap = "loop"
