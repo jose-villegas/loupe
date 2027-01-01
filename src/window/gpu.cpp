@@ -137,8 +137,9 @@ screens() {
     return found;
 }
 
-SDL_Window*
-create_window(const char* title, bool hidden, const std::optional<WindowPlace>& place) {
+// What the window is made with: at `place` when that is on a screen. The caller destroys them.
+SDL_PropertiesID
+window_properties(const char* title, bool hidden, const std::optional<WindowPlace>& place) {
     const SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title);
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, WINDOW_WIDTH);
@@ -154,9 +155,7 @@ create_window(const char* title, bool hidden, const std::optional<WindowPlace>& 
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, place->area.height);
         SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_MAXIMIZED_BOOLEAN, place->maximised);
     }
-    SDL_Window* window = SDL_CreateWindowWithProperties(props);
-    SDL_DestroyProperties(props);
-    return window;
+    return props;
 }
 
 // Past setup, a Vulkan error leaves no window to go on with.
@@ -500,7 +499,9 @@ Gpu::open(const char* title, std::string* why, std::optional<float> content_scal
     auto state = std::make_unique<State>();
     std::unique_ptr<Gpu> gpu(new Gpu(std::move(state)));
     State& s = *gpu->state_;
-    s.window = create_window(title, hidden, place);
+    const SDL_PropertiesID props = window_properties(title, hidden, place);
+    s.window = SDL_CreateWindowWithProperties(props);
+    SDL_DestroyProperties(props);
     if (s.window == nullptr) {
         *why = std::format("no window: {}", SDL_GetError());
         return nullptr;
