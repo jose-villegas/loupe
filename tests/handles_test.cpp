@@ -401,6 +401,57 @@ driven(Stage& stage) {
     return ok;
 }
 
+bool
+camera_handles(Stage& stage) {
+    stage.editor.selected = "visitor";
+    stage.editor.local_axes = false;
+    const Pull pull = {.object = "visitor", .local = false};
+    stage.editor.handle = Handle::Move;
+    bool ok = move(stage, pull);
+    stage.editor.handle = Handle::Rotate;
+    ok &= turn(stage, pull);
+    return ok;
+}
+
+bool
+camera_path_fields(Stage& stage) {
+    stage.editor.selected = "dolly";
+    bool ok = true;
+    for (const uint32_t t_ms : {40U, 200U}) {
+        ok &= check(stage.frames.seek_director("dolly", t_ms), "the dolly's path is held");
+        (void)stage.tick({-1.0F, -1.0F}, false);
+        const auto& fields = stage.editor.driven.fields;
+        if (!check(fields.contains("position") && fields.contains("rotation") && !fields.contains("scale"),
+                   "the camera path drives position and rotation only")) {
+            return false;
+        }
+        const Placement placement{.position = fields.at("position").value, .rotation_deg = fields.at("rotation").value};
+        const mat4f_t shown = loupe::editor::to_matrix(placement), world = stage.world("dolly");
+        bool matches = true;
+        for (int c = 0; c < 4; c++) {
+            matches &= vec3f_length(vec3f_sub(column(shown, c), column(world, c))) < 1e-4F;
+        }
+        ok &= check(matches, std::format("the camera fields show the path's pose at {} ms", t_ms));
+    }
+    ok &= check(stage.editor.driven.fields.at("rotation").value[2] == 0.0F, "the key's zero roll shows as zero");
+    stage.editor.handle = Handle::Move;
+    const Placement before = stage.local("dolly");
+    const auto line = line_of(stage, column(stage.world("dolly"), 3), vec3f_unit_x());
+    if (!check(line.has_value(), "the dolly's move axis projects on screen") || !line) {
+        return false;
+    }
+    const ImVec2 from(line->at.x + line->unit.x * 50.0F, line->at.y + line->unit.y * 50.0F);
+    stage.drag(from, [&](float part) {
+        return ImVec2(from.x + line->unit.x * DRAG_PX * part, from.y + line->unit.y * DRAG_PX * part);
+    });
+    ok &= check(stage.local("dolly") == before && !stage.work.edits.can_undo(), "the dolly's move handle is disabled");
+    stage.work.docs.paths.erase("dolly");
+    (void)stage.tick({-1.0F, -1.0F}, false);
+    ok &= check(stage.editor.driven.fields.contains("position") && stage.editor.driven.fields.contains("rotation"),
+                "the path drives the pose even when its keys could not be read");
+    return ok;
+}
+
 // A driven field shows what its timeline draws at each time. What is typed there waits, no edit of the scene, until
 // the time moves or another object is selected.
 bool
@@ -414,7 +465,7 @@ typed(Stage& stage) {
         look();
         const auto drawn =
             loupe::engine_frame(stage.frames.local_pose("ridden").value_or(transformf_identity())).position;
-        const std::array<float, 3>& at = shown().timeline;
+        const std::array<float, 3>& at = shown().value;
         ok &= check(vec3f_length(vec3f_sub(drawn, {at[0], at[1], at[2]})) < 1e-4F && !shown().typed,
                     std::format("the field shows the timeline at {} ms", t_ms));
         shown().typed = {1.0F, 2.0F, 3.0F};
@@ -518,6 +569,8 @@ run(char** argv) {
         ok &= driven(stage);
         ok &= typed(stage);
         ok &= path_key(stage);
+        ok &= camera_handles(stage);
+        ok &= camera_path_fields(stage);
     }
     ImGui::DestroyContext();
     return frames->close() && ok ? 0 : 1;

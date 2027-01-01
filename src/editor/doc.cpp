@@ -39,6 +39,17 @@ driver_of(const Docs& docs, const std::string& object, const std::string& field)
             }
         }
     }
+    const Object* camera = docs.scene.find(object);
+    if (camera == nullptr || !camera->path_source || (field != "position" && field != "rotation")) {
+        return {};
+    }
+    // Track-form keys drive only the fields listed in their tracks.
+    const auto& keys = camera->path_source->keys;
+    if (keys.empty() || std::ranges::none_of(docs.timelines, [&keys](const auto& entry) {
+            return entry.second.keys_toml == keys;
+        })) {
+        return {.director = {}, .camera_path = true};
+    }
     return {};
 }
 

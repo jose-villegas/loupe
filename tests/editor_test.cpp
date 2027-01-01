@@ -361,8 +361,12 @@ what_the_pack_refuses_is_not_taken() {
 bool
 a_track_drives_its_field() {
     loupe::editor::Docs docs;
+    auto& camera = docs.scene.objects.emplace_back();
+    camera.path = "eye";
+    camera.path_source = loupe::editor::PathSource{.keys = "route.keys.toml"};
     loupe::editor::Timeline& route = docs.timelines["route"];
-    route.bind = {{"rider", "capybara"}};
+    route.keys_toml = camera.path_source->keys;
+    route.bind = {{"rider", "eye"}};
     const auto track = [](const char* field) {
         loupe::editor::Track out;
         out.track = "rider";
@@ -371,10 +375,10 @@ a_track_drives_its_field() {
         return out;
     };
     route.tracks = {track("position"), track("TRNS.scale"), track("HNGE.rotation")};
-    return check(loupe::editor::driver_of(docs, "capybara", "position").director == "route"
-                     && loupe::editor::driver_of(docs, "capybara", "scale").director == "route"
-                     && loupe::editor::driver_of(docs, "capybara", "rotation").track == nullptr
-                     && loupe::editor::driver_of(docs, "other", "position").track == nullptr,
+    const loupe::editor::Driver rotation = loupe::editor::driver_of(docs, "eye", "rotation");
+    return check(loupe::editor::driver_of(docs, "eye", "position").director == "route"
+                     && loupe::editor::driver_of(docs, "eye", "scale").director == "route" && rotation.track == nullptr
+                     && !rotation.camera_path && loupe::editor::driver_of(docs, "other", "position").track == nullptr,
                  "a track drives its object's field and no other");
 }
 

@@ -16,6 +16,7 @@ name, kind and path. It docks right of the Viewport.
 | name and components | the object's path in the scene, then each component with its [Outliner icon](Outliner.md) |
 | Baked lighting: locked | a baked renderer, which may not move. Every object that may not move says why beneath |
 | `run's timeline drives position` | the fields a director drives, by its name. They show its value at the shown time; one typed waits in the accent colour for [Key here](Timeline.md) |
+| `tour's camera path drives position, rotation` | the camera's pose at the shown time. Change it with Path keys |
 | Not taken | why the last edit was not: autana could not have opened the scene with it |
 | Path | a camera on a `.keys.toml` path: one row per key with its time. A click opens the key as a panel with its fields and picks it; another closes it. Several stay open at once. The picked key is the bright one, which the Viewport's handle moves and - removes; changing a field of another open key picks that one. The eye and look_at choice says which point the handle moves. A path from a `.glb` clip is shown, not edited; a keys file that did not read says so |
 | Path keys | the list's header, with the count; a click folds the list away, and back, for the next run too. At its foot, + adds a key on the curve at the shown frame's time, or after the last key from the path's end; - removes the picked key. A greyed one says why on hover |
