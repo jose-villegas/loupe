@@ -158,7 +158,7 @@ struct WindowMenu {
 
 // The menu bar: File, Edit, Window, then About, which says when an update is
 // ready. True when the viewer picked another `about.follow`.
-bool draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows, ImTextureData* app_icon);
+bool draw_menu(About& about, FileMenu& file, EditMenu& edit, WindowMenu& windows, ImTextureData* app_icon = nullptr);
 
 // The window without a project: New Project..., Open Project..., Open demo project and the
 // recent projects, then Open... and the recent files; `refusal` says why the
