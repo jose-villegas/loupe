@@ -303,7 +303,7 @@ a_time_past_the_end_is_kept() {
 
 // One tick of the Inspector on `editor`, `size` large, the mouse at `mouse`; what it is over.
 ImGuiID
-inspector_tick(loupe::window::Editor& editor, ImVec2 size, ImVec2 mouse) {
+inspector_tick(ImVec2 size, loupe::window::Editor& editor, ImVec2 mouse) {
     static loupe::window::FoldedLists folded;
     ImGui::GetIO().AddMousePosEvent(mouse.x, mouse.y);
     ImGui::NewFrame();
@@ -325,14 +325,14 @@ number_width(loupe::window::Editor& editor, ImVec2 size, const char* point, int 
     const ImGuiID number = ImHashStr("", 0, ImHashData(&i, sizeof i, row));
     for (float y = 0; y < size.y; y += ROW_STEP) {
         for (float x = 0; x < size.x; x += COLUMN_STEP) {
-            if (inspector_tick(editor, size, {x, y}) != number) {
+            if (inspector_tick(size, editor, {x, y}) != number) {
                 continue;
             }
             float left = x, right = x;
-            while (inspector_tick(editor, size, {left - 1, y}) == number) {
+            while (inspector_tick(size, editor, {left - 1, y}) == number) {
                 left--;
             }
-            while (inspector_tick(editor, size, {right + 1, y}) == number) {
+            while (inspector_tick(size, editor, {right + 1, y}) == number) {
                 right++;
             }
             return right - left + 1;
@@ -345,7 +345,7 @@ number_width(loupe::window::Editor& editor, ImVec2 size, const char* point, int 
 bool
 a_keys_numbers_fit() {
     struct Opened {
-        float scale;
+        float scale = 1;
         ImVec2 size;
     };
 
@@ -364,7 +364,7 @@ a_keys_numbers_fit() {
         loupe::window::Editor editor = two_cameras(project);
         editor.path.key = {.index = 1, .point = loupe::editor::KeyPoint::Eye, .camera = CAMERA};
         for (int i = 0; i < 4; i++) {
-            (void)inspector_tick(editor, opened.size, {-1, -1});
+            (void)inspector_tick(opened.size, editor, {-1, -1});
         }
         float text = 0;
         {
@@ -374,7 +374,7 @@ a_keys_numbers_fit() {
         for (const char* point : {"eye", "look_at"}) {
             ImGuiWindow* panel = ImGui::FindWindowByName("Inspector");
             ImGui::SetScrollY(panel, panel->ScrollMax.y);
-            (void)inspector_tick(editor, opened.size, {-1, -1});
+            (void)inspector_tick(opened.size, editor, {-1, -1});
             float narrowest = opened.size.x;
             for (int i = 0; i < 3; i++) {
                 narrowest = std::min(narrowest, number_width(editor, opened.size, point, i));
