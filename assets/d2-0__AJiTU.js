@@ -1104,6 +1104,9 @@ LoupeLoupeC_window: {
   M_editor: {
     label: "editor"
   }
+  M_left: {
+    label: "left"
+  }
   M_scene_marks: {
     label: "scene_marks"
   }
@@ -1125,14 +1128,14 @@ LoupeLoupeC_window: {
   M_progressive: {
     label: "progressive"
   }
-  M_view_flight: {
-    label: "view_flight"
-  }
   M_arrangement: {
     label: "arrangement"
   }
   M_timeline_editor: {
     label: "timeline_editor"
+  }
+  M_view_flight: {
+    label: "view_flight"
   }
   M_flow: {
     label: "flow"
@@ -1143,14 +1146,14 @@ LoupeLoupeC_window: {
   M_name_field: {
     label: "name_field"
   }
-  M_mesh_view: {
-    label: "mesh_view"
-  }
   M_observed: {
     label: "observed"
   }
   M_panels: {
     label: "panels"
+  }
+  M_mesh_view: {
+    label: "mesh_view"
   }
   M_theme: {
     label: "theme"
@@ -1244,6 +1247,8 @@ LoupeLoupeC_window.M_mesh_view -> LoupeLoupeC_window.M_gpu
 LoupeLoupeC_window.M_theme -> LoupeLoupeC_window.M_icons
 LoupeLoupeC_window.M_imports -> LoupeLoupeC_window.M_project_panel
 LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_imports
+LoupeLoupeC_window.M_left -> LoupeLoupeC_window.M_view_flight
+LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_left
 LoupeLoupeC_window.M_path_editor -> LoupeLoupeC_window.M_list
 LoupeLoupeC_window.M_shot -> LoupeLoupeC_window.M_mesh_view
 LoupeLoupeC_window.M_view_flight -> LoupeLoupeC_window.M_mesh_view
