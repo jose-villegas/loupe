@@ -8,7 +8,7 @@ and link `ui`.
 | `draw_failure.hpp` | A failure line with an optional tooltip. |
 | `expander.hpp` | A row and the card it opens. |
 | `filter_box.hpp` | A panel-wide text filter. |
-| `flow.hpp` | Dialogs, inline layout, text measurement and labels from data. |
+| `flow.hpp` | Dialogs, message boxes, inline layout, text measurement and labels from data. |
 | `fonts.hpp` | Font loading and scoped text or mono faces. |
 | `icons.hpp` | Lucide glyphs and compile-time labels. |
 | `list.hpp` | A foldable, scrolling list with optional fields and buttons. |

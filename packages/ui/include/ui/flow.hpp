@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <string>
+#include <string_view>
 
 struct ImTextureData;
 
@@ -16,6 +17,8 @@ enum class DialogType : uint8_t { Error, Warning, Success, Information, None };
 Modal begin_modal(const char* title, DialogType type, ImTextureData* logo = nullptr);
 // A wrapped message aligned with the large icon.
 void modal_message(const char* text, float width);
+// A wrapped note in its own box, with the dialog kind's icon and colour.
+void message_box(DialogType type, std::string_view text);
 // Ends the body and positions the footer's first button. Pass all labels in the row.
 void modal_actions(std::initializer_list<const char*> labels);
 // Escape outside a text field or dialog.

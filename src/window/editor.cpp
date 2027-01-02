@@ -22,6 +22,7 @@
 #include "paths.hpp"
 #include "project/lighting.hpp"
 #include "ui/draw_failure.hpp"
+#include "ui/expander.hpp"
 #include "ui/flow.hpp"
 #include "ui/icons.hpp"
 #include "ui/theme.hpp"
@@ -112,7 +113,7 @@ at_or_under(const editor::SceneDoc& scene, const editor::Object* object, const s
 std::string
 pack_refuses(const Editor& editor, const editor::Object& edited) {
     if (std::ranges::any_of(shown_placement(editor, edited).scale, [](float scale) { return scale <= 0.0F; })) {
-        return "a scale must be above 0";
+        return "Scale must be above 0.";
     }
     const editor::SceneDoc& scene = editor.work.docs.scene;
     for (const editor::Object& object : scene.objects) {
@@ -122,10 +123,10 @@ pack_refuses(const Editor& editor, const editor::Object& edited) {
         const EngineLocal at = engine_local(editor, object);
         transformf_t whole;
         if (!transformf_from_mat(at.local, &whole)) {
-            return std::format("{}'s uneven scale would shear {}, which is turned", object.parent, object.path);
+            return "Scale all axes the same: a turned child would be skewed.";
         }
         if (has_mesh(object) && gizmo(at.hands) != gizmo(mat4f_identity())) {
-            return object.path + " draws and has children, so its scale must be the same on every axis";
+            return "Scale all axes the same: this mesh has children.";
         }
     }
     return {};
@@ -260,6 +261,12 @@ take_field(Editor& editor, const editor::Object& object, const editor::Placement
     }
 }
 
+std::string_view
+placement_refusal(const Editor& editor, const editor::Object& object, const char* field) {
+    const auto& refused = editor.refused;
+    return refused.object == object.path && refused.field == field ? std::string_view(refused.why) : std::string_view();
+}
+
 // One inspector row per placement field, its values `column` along, dragged or typed. A change moves the drag;
 // letting go ends it. A timeline field keeps what is typed for Key here. A path field is read-only.
 void
@@ -272,7 +279,8 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
         if (by != nullptr) {
             placement.*field.values = by->typed.value_or(by->value);
         }
-        ImGui::BeginDisabled(driver_of(editor.work.docs, object.path, field.name).camera_path);
+        ImGui::BeginDisabled(!editor::placeable(object)
+                             || driver_of(editor.work.docs, object.path, field.name).camera_path);
         // The style's own colour: GetColorU32 would fade a greyed field twice.
         ImGui::PushStyleColor(ImGuiCol_Text, waits ? ImGui::ColorConvertU32ToFloat4(ui::SELECTED_MARK)
                                                    : ImGui::GetStyleColorVec4(ImGuiCol_Text));
@@ -282,31 +290,67 @@ placement_rows(Editor& editor, const editor::Object& object, float column) {
         if (ImGui::IsItemDeactivatedAfterEdit()) {
             end_drag(editor);
         }
-        if (waits) {
-            ImGui::TextWrapped("Key here keys this %s", field.name);
-        }
         ImGui::PopStyleColor();
         ImGui::EndDisabled();
+        ui::message_box(ui::DialogType::Error, placement_refusal(editor, object, field.name));
     }
-    if (editor.refused.object == object.path && !editor.refused.why.empty()) {
-        ui::hint(("Not taken: " + editor.refused.why).c_str());
-    }
+    ui::message_box(ui::DialogType::Error, placement_refusal(editor, object, nullptr));
 }
 
-// Which fields each timeline or camera path drives.
-void
-driven_lines(const Editor& editor, const editor::Object& object) {
-    std::map<std::string, std::string> fields;
-    for (const editor::PlacementField& field : editor::PLACEMENT_FIELDS) {
+std::string_view
+placement_lock_note(const editor::Object& object) {
+    if (object.baked) {
+        return icon::BAKED.tip;
+    }
+    const bool light = std::ranges::find(object.components, "light") != object.components.end();
+    return light && !editor::placeable(object) ? std::string_view(icon::BAKED.tip) : std::string_view(object.locked);
+}
+
+// Which fields are driven, and where a typed value waits to be keyed.
+std::string
+placement_notes(const Editor& editor, const editor::Object& object) {
+    // Bits for position, rotation and scale, in placement field order.
+    constexpr std::array ACTIONS = {"",
+                                    "Moved",
+                                    "Turned",
+                                    "Moved and turned",
+                                    "Scaled",
+                                    "Moved and scaled",
+                                    "Turned and scaled",
+                                    "Moved, turned and scaled"};
+    std::map<std::string, unsigned> fields;
+    for (size_t i = 0; i < editor::PLACEMENT_FIELDS.size(); ++i) {
+        const auto& field = editor::PLACEMENT_FIELDS[i];
         const editor::Driver by = driver_of(editor.work.docs, object.path, field.name);
         if (by.camera_path || by.track != nullptr) {
-            std::string& names = fields[by.camera_path ? object.path + "'s camera path" : by.director + "'s timeline"];
-            names += (names.empty() ? "" : ", ") + std::string(field.name);
+            fields[by.camera_path ? "its timeline" : "the timeline " + by.director] |= 1U << i;
         }
     }
-    for (const auto& [source, names] : fields) {
-        ui::hint(std::format("{} drives {}", source, names).c_str());
+    std::string notes;
+    const auto add = [&notes](std::string_view text) {
+        if (!notes.empty()) {
+            notes += '\n';
+        }
+        notes += text;
+    };
+    for (const auto& [source, driven] : fields) {
+        add(std::format("{} by {}.", ACTIONS[driven], source));
     }
+    if (std::ranges::find(object.components, "position_constraint") != object.components.end()) {
+        add("Moved by Follow.");
+    }
+    if (std::ranges::find(object.components, "aim_constraint") != object.components.end()) {
+        add("Turned by Aim.");
+    }
+    if (const auto lock = placement_lock_note(object); !lock.empty()) {
+        add(lock);
+    }
+    if (editor.driven.object == object.path && std::ranges::any_of(editor.driven.fields, [](const auto& entry) {
+            return entry.second.typed.has_value();
+        })) {
+        add("Use Key here to keep the typed value.");
+    }
+    return notes;
 }
 
 // The bake check's result, once it is in.
@@ -382,6 +426,7 @@ object_handles(Editor& editor, const editor::Object& object, const mat4f_t& pare
 
 void
 drag_to(Editor& editor, const editor::Object& object, const editor::Placement& now) {
+    const auto current = shown_placement(editor, object);
     const std::optional<Drag> before = editor.drag;
     if (!editor.drag || editor.drag->object != object.path) {
         editor.drag = Drag{.object = object.path, .before = object.local, .now = now};
@@ -390,6 +435,11 @@ drag_to(Editor& editor, const editor::Object& object, const editor::Placement& n
     }
     editor.refused = {.object = object.path, .why = pack_refuses(editor, object)};
     if (!editor.refused.why.empty()) {
+        const auto field = std::ranges::find_if(
+            editor::PLACEMENT_FIELDS, [&](const auto& part) { return now.*part.values != current.*part.values; });
+        if (field != editor::PLACEMENT_FIELDS.end()) {
+            editor.refused.field = field->name;
+        }
         editor.drag = before;
     }
 }
@@ -505,12 +555,16 @@ edit_keys(Editor& editor) {
 }
 
 bool
-undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo) {
+undo_redo(editor::Work& work, Editor* editor, bool undo, bool redo) {
     if (editor != nullptr && dragging(*editor)) {
         return false;
     }
     const bool undone = undo && work.undo();
     const bool redone = redo && work.redo();
+    if ((undone || redone) && editor != nullptr) {
+        editor->refused = {};
+        editor->path_refused = {};
+    }
     return undone || redone;
 }
 
@@ -751,6 +805,109 @@ draw_outliner(Editor& editor, OutlinerMenu& menu) {
     draw_objects(editor.tree, editor.work.docs.scene.objects, menu, editor.selected, &editor.frame_object);
 }
 
+namespace {
+
+struct ComponentStatus {
+    bool modified = false;
+    std::string refusal = {};
+};
+
+void
+component_panel(ui::FoldedLists& folded, icon::Component part, const ComponentStatus& status,
+                const std::function<bool()>& content = {}) {
+    const std::string key = std::format("component:{}", part.key);
+    const bool open = !folded.contains(key);
+    const bool refused = !status.refusal.empty();
+    const char* state = refused ? "Refused" : status.modified ? "Modified" : "Saved";
+    const char* mark = refused ? ui::icon::DIALOG_WARNING : status.modified ? ui::icon::DOT : ui::icon::CHECK;
+    const std::string state_tip = refused ? std::format("{}\n{}", state, status.refusal) : state;
+    ImVec4 faint = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+    faint.w *= 0.45F;
+    const ui::RowText header{
+        .label = std::format("{} {}###{}", part.glyph, ui::label_of(part.name), key),
+        .detail = mark,
+        .tip = part.tip,
+        .detail_colour = refused           ? ImGui::GetColorU32(ui::ERROR_COLOUR)
+                         : status.modified ? ImGui::GetColorU32(ui::WARNING_COLOUR)
+                                           : ImGui::GetColorU32(faint),
+        .detail_tip = state_tip,
+    };
+    if (ui::draw_expander(header, open, false, content).clicked) {
+        if (open) {
+            folded.insert(key);
+        } else {
+            folded.erase(key);
+        }
+    }
+}
+
+void
+placement_panel(Editor& editor, const editor::Object& object, ui::FoldedLists& folded) {
+    const ComponentStatus status{.modified = shown_placement(editor, object) != object.saved,
+                                 .refusal = editor.refused.object == object.path ? editor.refused.why : ""};
+    component_panel(folded, icon::PLACEMENT, status, [&] {
+        ui::message_box(ui::DialogType::Information, placement_notes(editor, object));
+        std::array<const char*, editor::PLACEMENT_FIELDS.size()> labels = {};
+        std::ranges::transform(editor::PLACEMENT_FIELDS, labels.begin(), &editor::PlacementField::name);
+        placement_rows(editor, object, field_column(labels));
+        return false;
+    });
+}
+
+// The director on the camera itself owns its path; a camera bound from another object shows its own keys.
+std::string_view
+path_component(const editor::Docs& docs, const editor::Object& camera) {
+    if (!camera.path_source
+        || (!docs.paths.contains(camera.path) && docs.timelines.contains(camera.path_source->director))) {
+        return {};
+    }
+    return camera.path_source->director == camera.path ? "director" : "camera";
+}
+
+void
+camera_path_panel(Editor& editor, const editor::Object& camera, ui::FoldedLists& folded, icon::Component part) {
+    ComponentStatus status{.refusal = editor.path_refused.object == editor.selected ? editor.path_refused.why : ""};
+    std::optional<editor::PathFaultAt> fault_at;
+    const editor::CameraPath* path = selected_path(editor);
+    if (path != nullptr) {
+        const auto& keys = editor.path.drag.shown(editor.work, editor.selected);
+        status.modified = keys != path->saved;
+        if (status.modified && status.refusal.empty()) {
+            status.refusal = editor::path_fault(keys, &fault_at).value_or("");
+        }
+    }
+    component_panel(folded, part, status, [&] {
+        if (path != nullptr) {
+            draw_path_rows(editor, folded, status.refusal, fault_at);
+        } else if (camera.path_source->keys.empty()) {
+            ui::message_box(ui::DialogType::Warning, "This clip is read-only.");
+        } else {
+            ui::message_box(ui::DialogType::Error, "Could not read the keys file.");
+        }
+        return false;
+    });
+}
+
+void
+draw_components(Editor& editor, const editor::Object& object, ui::FoldedLists& folded) {
+    placement_panel(editor, object, folded);
+    const auto path = path_component(editor.work.docs, object);
+    const auto& timelines = editor.work.docs.timelines;
+    for (const auto& key : object.components) {
+        const auto part = icon::component(key);
+        if (part.key == path) {
+            camera_path_panel(editor, object, folded, part);
+            continue;
+        }
+        const auto timeline = part.key == "director" ? timelines.find(object.path) : timelines.end();
+        const bool modified = timeline != timelines.end()
+                              && editor.timeline.drag.shown(editor.work, object.path) != timeline->second.saved;
+        component_panel(folded, part, {.modified = modified});
+    }
+}
+
+} // namespace
+
 void
 draw_inspector(Editor& editor, ui::FoldedLists& folded) {
     const editor::Object* object = editor.work.docs.scene.find(editor.selected);
@@ -758,37 +915,22 @@ draw_inspector(Editor& editor, ui::FoldedLists& folded) {
         ui::hint("Select an object in the outliner or the viewport");
     } else {
         ImGui::TextWrapped("%s", object->path.c_str());
-        component_names(object->components);
-        if (object->baked) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ui::WARNING_COLOUR);
-            ImGui::TextWrapped("%s %s", icon::BAKED.glyph, icon::BAKED.name);
-            ImGui::PopStyleColor();
-        }
-        if (!editor::placeable(*object)) {
-            ui::hint(object->locked.c_str());
-        }
-        std::array<const char*, editor::PLACEMENT_FIELDS.size()> labels = {};
-        for (size_t i = 0; i < editor::PLACEMENT_FIELDS.size(); i++) {
-            labels[i] = editor::PLACEMENT_FIELDS[i].name;
-        }
-        const float column = field_column(labels);
-        driven_lines(editor, *object);
-        ImGui::BeginDisabled(!editor::placeable(*object));
-        placement_rows(editor, *object, column);
-        ImGui::EndDisabled();
-        draw_path_rows(editor, folded);
+        draw_components(editor, *object, folded);
     }
     draw_save_status(editor, folded);
 }
 
 void
 draw_save_status(const Editor& editor, ui::FoldedLists& folded) {
+    const ui::WaitNotice notice = save_notice(editor);
+    if (editor.status.empty() && notice.text.empty() && !editor.checking.running() && !editor.checked) {
+        return;
+    }
     ImGui::Separator();
-    ui::hint(unsaved(editor) ? "Unsaved changes (Ctrl+S saves)" : "No unsaved changes");
     if (!editor.status.empty()) {
         ImGui::TextWrapped("%s", editor.status.c_str());
     }
-    ui::draw_wait_notice(save_notice(editor));
+    ui::draw_wait_notice(notice);
     draw_bake_check(editor, folded);
 }
 

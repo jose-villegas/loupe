@@ -24,21 +24,22 @@ bool
 matches(const ImGuiTextFilter& filter, const std::string& name, std::span<const std::string> components, bool baked) {
     std::string text = name;
     if (!primary(components).primary) {
-        text += std::format(" {}", icon::GROUP.name);
+        text += std::format(" {} {}", icon::GROUP.name, icon::GROUP.tip);
     }
     for (const auto& key : components) {
-        text += std::format(" {} {}", key, icon::component(key).name);
+        const auto part = icon::component(key);
+        text += std::format(" {} {} {}", key, part.name, part.tip);
     }
     if (baked) {
-        text += std::format(" {}", icon::BAKED.name);
+        text += std::format(" {} {}", icon::BAKED.name, icon::BAKED.tip);
     }
     return filter.PassFilter(text.c_str());
 }
 
 void
-tooltip(ImVec2 at, float width, const char* text) {
+tooltip(ImVec2 at, float width, const char* text, const char* tip = "") {
     if (ImGui::IsItemHovered() && ImGui::IsMouseHoveringRect(at, {at.x + width, at.y + ImGui::GetTextLineHeight()})) {
-        ImGui::SetTooltip("%s", text);
+        ImGui::SetTooltip("%s%s%s", text, *tip == '\0' ? "" : "\n", tip);
     }
 }
 
@@ -71,7 +72,7 @@ row(const std::string& name, std::span<const std::string> components, bool baked
     if (edited || !ImGui::IsItemVisible()) {
         return open;
     }
-    tooltip({start, at.y}, width, front.name);
+    tooltip({start, at.y}, width, front.name, front.tip);
     if (shown != name) {
         tooltip({extras - room, at.y}, room, name.c_str());
     }
@@ -85,7 +86,7 @@ row(const std::string& name, std::span<const std::string> components, bool baked
     const auto draw = [&](Component part) {
         if (x >= start + width) {
             ImGui::RenderText({x, y}, part.glyph);
-            tooltip({x, y}, step - gap, part.name);
+            tooltip({x, y}, step - gap, part.name, part.tip);
         }
         x += step;
     };
@@ -234,17 +235,6 @@ mesh_row(const std::string& name, bool selected) {
 bool
 mesh_matches(const ImGuiTextFilter& filter, const std::string& name) {
     return matches(filter, name, MESH, false);
-}
-
-void
-component_names(std::span<const std::string> components) {
-    const auto show = [](Component part) { ui::hint(std::format("{} {}", part.glyph, part.name).c_str()); };
-    if (components.empty()) {
-        show(icon::GROUP);
-    }
-    for (const auto& key : components) {
-        show(icon::component(key));
-    }
 }
 
 } // namespace loupe::window

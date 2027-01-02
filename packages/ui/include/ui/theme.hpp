@@ -24,7 +24,7 @@ bool checkbox(const char* label, bool* value);
 bool radio_button(const char* label, int* value, int choice);
 void begin_tree_row(bool selected);
 void end_tree_row(bool selected);
-bool selectable_row(const char* label, bool selected, ImVec2 size = {});
+bool selectable_row(const char* label, bool selected, ImVec2 size = {}, ImGuiSelectableFlags flags = 0);
 float playhead_width();
 void panel_frames();
 void curve_marks(ImGuiID graph);
