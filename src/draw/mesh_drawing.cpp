@@ -11,9 +11,9 @@
 #include <span>
 #include <utility>
 #include <vector>
-#include "draw/image_copy.hpp"
 
 #include "draw/gpu_memory.hpp"
+#include "draw/image_copy.hpp"
 #include "draw/ray_drawing.hpp"
 
 namespace loupe::draw {

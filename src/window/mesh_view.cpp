@@ -58,6 +58,8 @@ MeshView::draw(const ViewCamera& camera) {
         shown_ = ImGui_ImplVulkan_AddTexture(drawing_->picture(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         width_ = camera.width;
         height_ = camera.height;
+        contours_.clear();
+        outline_after_ = drawing_->raster_revision();
     }
     waiting_ = true;
     gpu_.before_panels([this, camera](VkCommandBuffer commands) {

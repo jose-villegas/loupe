@@ -78,6 +78,7 @@ class MeshView {
     bool tracing_ = false;
     Selection outlined_;
     uint64_t outline_revision_ = 0;
+    uint64_t outline_after_ = 0; // older copies no longer match the outline's size or selection
     std::vector<std::vector<ImVec2>> contours_;
 };
 

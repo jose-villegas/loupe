@@ -81,13 +81,9 @@ draw_picture(SceneView& scene, CompareView& sources, Editor& editor, const Frame
     if (!rect) {
         return;
     }
-    if (!editor.selected.empty()) {
-        const auto part = std::ranges::find(sources.parts, editor.selected, &ReferencePart::object);
-        if (part != sources.parts.end()) {
-            mesh.outline(rect->min, rect->max, {.instance = static_cast<uint32_t>(part - sources.parts.begin() + 1)},
-                         animate);
-        }
-    }
+    const auto part = std::ranges::find(sources.parts, editor.selected, &ReferencePart::object);
+    const auto selected = part == sources.parts.end() ? 0U : static_cast<uint32_t>(part - sources.parts.begin() + 1);
+    mesh.outline(rect->min, rect->max, {.instance = selected}, animate);
     if (editor.marks.shown || selected_path(editor) != nullptr) {
         mesh.copy_depth();
     }

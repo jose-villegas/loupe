@@ -107,6 +107,8 @@ class Runner final : public Script {
     // Asks the window for `request` and yields ticks until it is done; why it
     // failed, or empty when it was done.
     std::string request(ImGuiTestContext* ctx, Request request);
+    // Take a picture without moving the mouse, while an input is still held.
+    bool capture_held(ImGuiTestContext* ctx, const nlohmann::json& value, const std::string& panel, std::string* why);
 
     Recipe recipe_;
     std::filesystem::path out_dir_;

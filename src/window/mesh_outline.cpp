@@ -167,24 +167,27 @@ draw_contours(const Contours& paths, const ImRect& rect, ImVec2 pixel, bool anim
 
 void
 MeshView::outline(ImVec2 min, ImVec2 max, Selection selection, bool animate) {
+    const uint64_t raster = drawing_->raster_revision();
+    if (outlined_ != selection) {
+        contours_.clear();
+        outlined_ = selection;
+        outline_revision_ = 0;
+        // A copy left over from before a long period without a selection is stale.
+        outline_after_ = std::max(outline_after_, std::max(raster, uint64_t{1}) - 1);
+    }
     if ((selection.instance == 0 && !selection.source_object) || !ImGui::IsItemVisible()) {
         return;
     }
-    if (waiting_ || drawing_->raster_revision() != outline_revision_) {
+    if (waiting_ || raster != outline_revision_) {
         gpu_.before_panels([this](VkCommandBuffer commands) { drawing_->copy_ids(commands); });
     }
-    if (waiting_) {
-        return;
-    }
-    if (drawing_->raster_revision() != outline_revision_ || outlined_ != selection) {
-        const auto ids = drawing_->visible_ids();
-        const auto width = static_cast<size_t>(width_), height = static_cast<size_t>(height_);
-        if (ids.revision != drawing_->raster_revision() || ids.pixels.size() != width * height) {
-            return;
-        }
+    // The raster for this tick is still queued. Keep its predecessor's contour
+    // until the asynchronous copy of a newer raster arrives.
+    const auto ids = drawing_->visible_ids();
+    const auto width = static_cast<size_t>(width_), height = static_cast<size_t>(height_);
+    if (ids.revision != outline_revision_ && ids.revision > outline_after_ && ids.pixels.size() == width * height) {
         contours_ = contours(selected_pixels(ids.pixels, drawing_->mesh(), selection), width, height);
         outline_revision_ = ids.revision;
-        outlined_ = selection;
     }
     draw_contours(contours_, {min, max}, (max - min) / ImVec2(static_cast<float>(width_), static_cast<float>(height_)),
                   animate);
