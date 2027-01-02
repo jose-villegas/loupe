@@ -636,6 +636,7 @@ Runner::run_step(ImGuiTestContext* ctx, const std::string& key, const nlohmann::
     static constexpr std::array STEPS = {
         Step{.key = OPEN, .run = &Runner::open},
         Step{.key = SCREENSHOT, .run = &Runner::screenshot},
+        Step{.key = "loupe.layout", .run = &Runner::layout},
         Step{.key = "loupe.dialog_preview", .run = &Runner::dialog_preview},
         Step{.key = UPDATE_COPY, .run = &Runner::update_copy},
         Step{.key = WAIT, .run = &Runner::wait},
@@ -841,6 +842,29 @@ Runner::dialog_preview(ImGuiTestContext* ctx, const nlohmann::json& value, std::
     preview_text_ = text;
     preview_asked_ = true;
     settle(ctx);
+    return true;
+}
+
+bool
+Runner::layout(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* why) {
+    if (!value.is_array() || value.empty()) {
+        *why = "loupe.layout needs a list of items";
+        return false;
+    }
+    for (const auto& entry : value) {
+        const std::string ref = entry.is_string() ? entry.get<std::string>() : "";
+        if (ref.empty() || !ctx->ItemExists(ref.c_str())) {
+            *why = "loupe.layout cannot find item " + ref;
+            return false;
+        }
+        const ImRect rect = ctx->ItemInfo(ref.c_str()).RectFull;
+        const std::array position{rect.Min.x, rect.Min.y, rect.Max.x, rect.Max.y};
+        const auto [saved, first] = item_rects_.try_emplace(ref, position);
+        if (!first && saved->second != position) {
+            *why = "loupe.layout moved or resized " + ref;
+            return false;
+        }
+    }
     return true;
 }
 

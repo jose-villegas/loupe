@@ -12,6 +12,8 @@ and link `ui`.
 | `fonts.hpp` | Font loading and scoped text or mono faces. |
 | `icons.hpp` | Lucide glyphs and compile-time labels. |
 | `list.hpp` | A foldable, scrolling list with optional fields and buttons. |
+| `message.hpp` | Information, warning and error styles, and fixed-width message marks with an icon or spinner and an optional tooltip. |
 | `name_field.hpp` | In-place name editing. |
+| `spinner.hpp` | A ten-frame braille dot spinner drawn without a font glyph. |
 | `theme.hpp` | The palette, styling and themed controls. |
 | `wait_notice.hpp` | Progress bars for waits with or without a known total. |

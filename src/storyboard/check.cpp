@@ -321,7 +321,7 @@ observed_fields(const Observed& observed, const StepMotion& motion) {
         {"fly_speed", observed.fly_speed},
         {"draw_ms", observed.draw_ms},
         {"frame_current", observed.frame_current},
-        {"behind", observed.behind},
+        {"frame_stale", observed.frame_stale},
         {"frame_visible", known(observed.frame_visible)},
         {"source_objects", observed.source_objects},
         {"source_triangles", observed.source_triangles},

@@ -4,4 +4,6 @@
   loupe.open: ../../recordings/board-foliage-near.framerec
 - name: Frame 100
   loupe.input: {ref: "//Frame debugger/##frame", value: "100"}
+  check: [{loupe.drawn: ~, eq: 101}]
+- loupe.visible: //Viewport/view
 - loupe.screenshot: board-replay.png

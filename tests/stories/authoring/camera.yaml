@@ -28,7 +28,7 @@
 - loupe.wait: {until: [{loupe.opening: ~, eq: true}], timeout_s: 60}
 - loupe.visible: //Timeline
 - loupe.absent: //Curves
-  check: [{loupe.opening: ~, eq: true}, {loupe.behind: ~, eq: true}]
+  check: [{loupe.opening: ~, eq: true}, {loupe.frame_stale: ~, eq: true}]
 - loupe.keep: {TIME: playhead_ms}
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 120}
   check:

@@ -43,8 +43,7 @@ constexpr const char FREEZE[] = ICON_LC_SNOWFLAKE;
 // One being made has a bar, one that failed INVALID.
 constexpr const char WAITING[] = ICON_LC_CLOCK;
 constexpr const char NOT_IMPORTED[] = ICON_LC_CIRCLE_DASHED;
-// The Frame debugger's note on a generated frame.
-constexpr const char GENERATED[] = ICON_LC_INFO;
+constexpr const char INFO[] = ICON_LC_INFO;
 // The Inspector's validity line for an import: accepted, or refused.
 constexpr const char VALID[] = ICON_LC_CIRCLE_CHECK;
 constexpr const char CHECK[] = ICON_LC_CHECK;

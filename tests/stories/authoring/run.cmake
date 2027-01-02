@@ -87,7 +87,13 @@ name = 'shape'
 [objects.mesh_renderer]
 mesh = '${CMAKE_CURRENT_LIST_DIR}/../../../third_party/autana/launcher/demo/stress/prop.import.toml'
 ")
+file(MAKE_DIRECTORY "${OUT}/rebuild" "${OUT}/bad-project")
+file(COPY "${OUT}/camera/main.scene.toml" DESTINATION "${OUT}/rebuild")
 story(camera "SCENE=${OUT}/camera/main.scene.toml")
+file(WRITE "${OUT}/bad-project/loupe.project.toml" "roots = [\n")
+set(ENV{PYTHONPATH} "${CMAKE_CURRENT_LIST_DIR}/../scene/held_build")
+story(rebuild "SCENE=${OUT}/rebuild/main.scene.toml" "BAD_PROJECT=${OUT}/bad-project/loupe.project.toml")
+unset(ENV{PYTHONPATH})
 file(WRITE "${OUT}/moved/main.scene.toml" "
 [[objects]]
 name = 'camera'
@@ -103,7 +109,7 @@ mesh = '${CMAKE_CURRENT_LIST_DIR}/../../../third_party/autana/launcher/demo/stre
 ")
 story(moved "SCENE=${OUT}/moved/main.scene.toml")
 # What is drawn before a save, then after it.
-foreach(pair "moved behind" "moved renamed" "again added" "turned copied" "again turn-undone"
+foreach(pair "moved updating" "moved renamed" "again added" "turned copied" "again turn-undone"
              "moved again-undone" "first move-undone" "move-undone refused")
     string(REPLACE " " ";" pair "${pair}")
     list(GET pair 0 before)
