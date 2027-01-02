@@ -71,6 +71,9 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.clipboard: {toml: FILE, key: KEY}` | fails unless the clipboard holds exactly the value at KEY (`variants[0].triangles`) of the TOML file FILE, relative to the recipe, as a click on its Inspector row copies it; a file that changes needs no edit to the recipe |
 | `loupe.screenshot: OUT.png` or `{out: OUT.png, crop: PANEL}` | moves the mouse off the window, lets 4 ticks settle, and writes the window, or the panel PANEL names, under `-o` |
 
+`loupe.hold` and `loupe.drag` accept `capture: OUT.png` to save a picture
+before releasing the input, cropped to the named panel when there is one.
+
 Every tick stands for 1/30 s, whatever the machine, so a held key moves as far
 anywhere.
 

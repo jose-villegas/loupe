@@ -981,6 +981,7 @@ Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
     motion_ = {
         .eye = observed_.eye, .forward = observed_.forward, .held_s = (*ticks - settle) * static_cast<double>(TICK_S)};
     ctx->Yield(*ticks - settle);
+    const bool captured = capture_held(ctx, value, fly, why);
     motion_.end_eye = observed_.eye;
     motion_.end_forward = observed_.forward;
     // KeyUp can advance several frames of a fast GPU's accumulation.
@@ -989,7 +990,7 @@ Runner::hold(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
     if (!fly.empty()) {
         ctx->MouseUp(ImGuiMouseButton_Right);
     }
-    return true;
+    return captured;
 }
 
 bool
@@ -1025,13 +1026,35 @@ Runner::drag(ImGuiTestContext* ctx, const nlohmann::json& value, std::string* wh
         }
         ctx->MouseWheelY(static_cast<float>(*wheel));
     }
-    ctx->MouseMoveToPos(from + ImVec2(static_cast<float>(*dx), static_cast<float>(*dy)));
+    const ImVec2 delta(static_cast<float>(*dx), static_cast<float>(*dy));
+    if (value.contains("capture")) {
+        ctx->MouseMoveToPos(from + delta * 0.75F);
+        ctx->MouseTeleportToPos(from + delta, ImGuiTestOpFlags_NoYield);
+        ctx->Yield(); // the drag stages the move before the captured picture draws it
+    } else {
+        ctx->MouseMoveToPos(from + delta);
+    }
+    const bool captured = capture_held(ctx, value, panel_name, why);
     ctx->MouseUp(button->second);
     // The turn reaches the shown frame.
     ctx->Yield(SETTLE_TICKS);
     motion_.end_eye = observed_.eye;
     motion_.end_forward = observed_.forward;
-    return true;
+    return captured;
+}
+
+bool
+Runner::capture_held(ImGuiTestContext* ctx, const nlohmann::json& value, const std::string& panel, std::string* why) {
+    if (!value.contains("capture")) {
+        return true;
+    }
+    const auto out = from_utf8(member(value, "capture"));
+    if (out.extension() != ".png") {
+        *why = "capture needs a PNG filename";
+        return false;
+    }
+    *why = request(ctx, Shot{.out = out_dir_ / out, .crop = panel});
+    return why->empty();
 }
 
 std::string

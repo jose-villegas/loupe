@@ -12,7 +12,7 @@ namespace {
 
 bool
 same_placement(const draw::MeshPart& a, const draw::MeshPart& b) {
-    return a.instance_id == b.instance_id && a.selected == b.selected && draw::same_geometry(a, b);
+    return a.instance_id == b.instance_id && draw::same_geometry(a, b);
 }
 
 box3f_t
@@ -75,16 +75,19 @@ frame_asked(SceneView& scene, const CompareView& sources, const Frames& frames, 
 }
 
 void
-draw_picture(SceneView& scene, CompareView& sources, Editor& editor, const Frames& frames, bool editing) {
+draw_picture(SceneView& scene, CompareView& sources, Editor& editor, const Frames& frames, bool editing, bool animate) {
     MeshView& mesh = *sources.reference;
     const auto rect = draw_flight_picture(scene.flight, mesh, editing && editor.handle == Handle::Look);
     if (!rect) {
         return;
     }
+    const auto part = std::ranges::find(sources.parts, editor.selected, &ReferencePart::object);
+    const auto selected = part == sources.parts.end() ? 0U : static_cast<uint32_t>(part - sources.parts.begin() + 1);
+    mesh.outline(rect->min, rect->max, {.instance = selected}, animate);
     if (editor.marks.shown || selected_path(editor) != nullptr) {
         mesh.copy_depth();
     }
-    const draw::PictureDepth depth = mesh.drawing().depth();
+    const PictureDepth depth = mesh.drawing().depth();
     const auto pick = [&](ImVec2 at) -> std::string {
         const ImVec2 pixels = ImGui::GetIO().DisplayFramebufferScale;
         const auto x = static_cast<int>((at.x - rect->min.x) * pixels.x);
@@ -102,7 +105,7 @@ draw_picture(SceneView& scene, CompareView& sources, Editor& editor, const Frame
 }
 
 void
-draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames& frames, bool editing) {
+draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames& frames, bool editing, bool animate) {
     // The texture still holds the previous tick's picture. Navigation may
     // already have moved the flight beyond the camera used to draw it.
     const ScenePicture picture{.mesh = *sources.reference, .camera = scene.flight.camera, .frame = scene.picture_frame};
@@ -114,12 +117,10 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
     }
     draw_lighting(sources, frames);
     draw_left_out(sources);
-    if (sources.drawn != frames.drawn() || scene.placements != frames.placements()
-        || scene.selection != editor.selected) {
+    if (sources.drawn != frames.drawn() || scene.placements != frames.placements()) {
         sources.drawn = frames.drawn();
         scene.placements = frames.placements();
-        scene.selection = editor.selected;
-        auto placed = placed_parts(sources.parts, frames, &editor.selected);
+        auto placed = placed_parts(sources.parts, frames, true);
         if (!std::ranges::equal(placed, scene.placed, same_placement)) {
             scene.placed = std::move(placed);
             sources.reference->drawing().place(scene.placed);
@@ -132,7 +133,7 @@ draw_placed(SceneView& scene, CompareView& sources, Editor& editor, const Frames
         return;
     }
     scene.picture_frame = frames.index() - 1;
-    draw_picture(scene, sources, editor, frames, editing);
+    draw_picture(scene, sources, editor, frames, editing, animate);
     trace_after_layout(sources);
     scene.left = flown_of(scene.flight);
 }
@@ -168,7 +169,7 @@ prepare_sources(const DockPanels& panels, SceneView& scene, const Editor& editor
 
 void
 draw_scene_view(DockPanels& panels, SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,
-                const std::filesystem::path& config, const SceneSources& from, bool editing) {
+                const std::filesystem::path& config, const SceneSources& from, bool editing, bool animate) {
     scene.dragging = false;
     if (!editor.frame_object.empty()) {
         scene.focus = true;
@@ -183,7 +184,7 @@ draw_scene_view(DockPanels& panels, SceneView& scene, Editor& editor, const Fram
     }
     if (panels.begin(Panel::Scene)) {
         if (scene.sources) {
-            draw_placed(scene, *scene.sources, editor, frames, editing);
+            draw_placed(scene, *scene.sources, editor, frames, editing, animate);
         } else if (scene.job.running()) {
             if (draw_reading(scene.job, "Reading the scene's sources", from.fetching)) {
                 // Said until Scene is asked for again, which reads anew.

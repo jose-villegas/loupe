@@ -1,6 +1,6 @@
 // A source mesh shown in the window: the nearest surface shows; a cut-out's
 // hole shows what is behind; a pixel names its triangle's row in the file; and
-// a tint, a highlight and a DirectX block texture colour the pixels they should.
+// a tint and a DirectX block texture colour the pixels they should.
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -119,12 +119,6 @@ surfaces(Gpu& gpu, bool unpack) {
         is(*tinted, 112, Channel::Blue, "the hole stays a hole under a tint");
     }
     view->drawing().tint({});
-    view->drawing().highlight(0);
-    if (const std::optional<Picture> marked = tick(gpu, *view, CAMERA)) {
-        check(pixel(*marked, 20, SIDE / 2)[0] > 120, "the highlighted wall turns orange");
-        is(*marked, 75, Channel::Red, "the square before it does not change");
-    }
-    view->drawing().highlight(std::nullopt);
     mat4f_t aside = mat4f_identity();
     aside.m[0][3] = 100.0F;
     view->drawing().place({{.first_object = 0, .objects = 3, .to_world = aside}});

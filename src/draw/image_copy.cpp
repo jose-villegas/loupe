@@ -1,10 +1,10 @@
-#include "draw/depth_copy.hpp"
+#include "draw/image_copy.hpp"
 
-#include <cstddef>
+#include <utility>
 
 namespace loupe::draw {
 
-DepthCopy::DepthCopy(const GpuDevice& gpu) : gpu_(gpu) {
+ImageCopy::ImageCopy(const GpuDevice& gpu) : gpu_(gpu) {
     VkEventCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_EVENT_CREATE_INFO;
     if (vkCreateEvent(gpu_.device, &info, nullptr, &done_) != VK_SUCCESS) {
@@ -12,18 +12,18 @@ DepthCopy::DepthCopy(const GpuDevice& gpu) : gpu_(gpu) {
     }
 }
 
-DepthCopy::~DepthCopy() { vkDestroyEvent(gpu_.device, done_, nullptr); }
+ImageCopy::~ImageCopy() { vkDestroyEvent(gpu_.device, done_, nullptr); }
 
 bool
-DepthCopy::make_room(size_t count) {
-    if (next_.buffer.handle != VK_NULL_HANDLE && next_.values.size() == count) {
+ImageCopy::make_room(size_t count) {
+    if (next_.buffer.handle != VK_NULL_HANDLE && next_.read.count == count) {
         return true;
     }
     constexpr VkMemoryPropertyFlags SEEN = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
     next_ = {};
     // Uncached memory is slow to read.
     for (const VkMemoryPropertyFlags where : {SEEN | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, SEEN}) {
-        next_.buffer = GpuBuffer(gpu_, count * sizeof(float), VK_BUFFER_USAGE_TRANSFER_DST_BIT, where);
+        next_.buffer = GpuBuffer(gpu_, count * sizeof(uint32_t), VK_BUFFER_USAGE_TRANSFER_DST_BIT, where);
         if (next_.buffer.handle != VK_NULL_HANDLE) {
             break;
         }
@@ -34,12 +34,12 @@ DepthCopy::make_room(size_t count) {
         next_ = {};
         return false;
     }
-    next_.values = {static_cast<const float*>(mapped), count};
+    next_.read = {.pixels = mapped, .count = count, .camera = {}};
     return true;
 }
 
 void
-DepthCopy::collect() {
+ImageCopy::collect() {
     if (under_way_ && vkGetEventStatus(gpu_.device, done_) == VK_EVENT_SET) {
         std::swap(shown_, next_);
         under_way_ = false;
@@ -47,18 +47,19 @@ DepthCopy::collect() {
 }
 
 bool
-DepthCopy::record(VkCommandBuffer commands, const GpuImage& depth, const ViewCamera& camera) {
+ImageCopy::record(VkCommandBuffer commands, const GpuImage& image, VkImageAspectFlags aspect, const ViewCamera& camera,
+                  uint64_t revision) {
     collect();
-    const ImageShape& shape = depth.shape;
+    const ImageShape& shape = image.shape;
     if (under_way_ || done_ == VK_NULL_HANDLE || !make_room(static_cast<size_t>(shape.width) * shape.height)
         || vkResetEvent(gpu_.device, done_) != VK_SUCCESS) {
         return false;
     }
     VkBufferImageCopy copy = {};
-    copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+    copy.imageSubresource.aspectMask = aspect;
     copy.imageSubresource.layerCount = 1;
     copy.imageExtent = {.width = shape.width, .height = shape.height, .depth = 1};
-    vkCmdCopyImageToBuffer(commands, depth.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, next_.buffer.handle, 1, &copy);
+    vkCmdCopyImageToBuffer(commands, image.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, next_.buffer.handle, 1, &copy);
     VkMemoryBarrier written = {};
     written.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     written.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -67,22 +68,20 @@ DepthCopy::record(VkCommandBuffer commands, const GpuImage& depth, const ViewCam
                          VK_PIPELINE_STAGE_HOST_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &written, 0, nullptr, 0,
                          nullptr);
     vkCmdSetEvent(commands, done_, VK_PIPELINE_STAGE_TRANSFER_BIT);
-    next_.camera = camera;
+    next_.read.camera = camera;
+    next_.read.revision = revision;
     under_way_ = true;
     return true;
 }
 
-PictureDepth
-DepthCopy::latest() {
+ImageCopy::Read
+ImageCopy::latest() {
     collect();
-    return {.camera = shown_.camera,
-            .values = shown_.values,
-            .stride = static_cast<size_t>(shown_.camera.width),
-            .near_value = shown_.camera.near_z};
+    return shown_.read;
 }
 
 size_t
-DepthCopy::memory_bytes() const {
+ImageCopy::memory_bytes() const {
     return shown_.buffer.bytes + next_.buffer.bytes;
 }
 

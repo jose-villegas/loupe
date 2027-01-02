@@ -51,7 +51,7 @@ struct SourceAsk {
 };
 
 // The Viewport: the Up menu, what is missing, and the picture, flown as the observer is; a click selects an object.
-SourceAsk draw_source(SourceView& shown);
+SourceAsk draw_source(SourceView& shown, bool animate);
 // The Outliner: the file's objects, in its order.
 void draw_source_outliner(SourceView& shown, const ImGuiTextFilter& filter);
 // The Inspector: the selected object's triangles, size and materials, or the file's totals.

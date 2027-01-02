@@ -31,7 +31,7 @@ class MeshView {
     MeshView(MeshView&&) = delete;
     MeshView& operator=(MeshView&&) = delete;
 
-    // What it draws: where it stands, its colours, the object marked.
+    // What it draws: where it stands and its colours.
     draw::MeshDrawing& drawing() const;
     // Draws through `camera`, at its size, with the window's next frame.
     void draw(const ViewCamera& camera);
@@ -39,6 +39,15 @@ class MeshView {
     bool waiting() const;
     // Has the last picture's depth copied with the window's next frame, for drawing().depth(): ask every frame.
     void copy_depth();
+
+    struct Selection {
+        uint32_t instance = 0;
+        std::optional<size_t> source_object = {};
+        bool operator==(const Selection&) const = default;
+    };
+
+    // Draws over the displayed picture, leaving its texture and trace samples alone.
+    void outline(ImVec2 min, ImVec2 max, Selection selection, bool animate);
     // The last picture drawn, for ImGui::Image.
     ImTextureRef picture() const;
     // A refinement replaces only the colour picture. Picking keeps its raster IDs.
@@ -67,6 +76,10 @@ class MeshView {
     ImTextureData* refined_ = nullptr;
     int samples_ = 0;
     bool tracing_ = false;
+    Selection outlined_;
+    uint64_t outline_revision_ = 0;
+    uint64_t outline_after_ = 0; // older copies no longer match the outline's size or selection
+    std::vector<std::vector<ImVec2>> contours_;
 };
 
 } // namespace loupe::window

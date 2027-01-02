@@ -54,7 +54,7 @@ vec4 surface(uint face, vec2 bary) {
 }
 
 struct Hit { vec3 start, normal, colour; float depth; };
-bool trace(vec3 origin, vec3 dir, float nearZ, float limit, bool shadow, bool primary, out Hit hit) {
+bool trace(vec3 origin, vec3 dir, float nearZ, float limit, bool shadow, out Hit hit) {
     rayQueryEXT q;
     uint flags = shadow ? gl_RayFlagsTerminateOnFirstHitEXT : 0u;
     rayQueryInitializeEXT(q, scene, flags, 255, origin, nearZ, dir, limit);
@@ -81,8 +81,6 @@ bool trace(vec3 origin, vec3 dir, float nearZ, float limit, bool shadow, bool pr
     hit.start = point + (dot(plane, dir) > 0.0 ? -plane : plane) * offset;
     hit.depth = rayQueryGetIntersectionTEXT(q, true);
     hit.colour = surface(face, bary).rgb;
-    if (primary && rayQueryGetIntersectionInstanceShaderBindingTableRecordOffsetEXT(q, true) != 0)
-        hit.colour = mix(hit.colour, vec3(1.0,0.35,0.02), 0.55);
     return true;
 }
 const float FAR = 1e30;
@@ -107,7 +105,7 @@ vec3 direct(Hit hit) {
         }
         float cosine = dot(hit.normal, dir);
         Hit blocker;
-        if (cosine > 0.0 && !trace(hit.start, dir, 0.0, distanceToLight, true, false, blocker))
+        if (cosine > 0.0 && !trace(hit.start, dir, 0.0, distanceToLight, true, blocker))
             sum += light.power.rgb * cosine * weight;
     }
     return sum;
@@ -121,7 +119,7 @@ void samplePath(ivec2 pixel, uint i) {
     Pixel p;
     p.direct = vec4(view.sky.rgb,0.0);
     p.albedo = p.incident = p.indirect = vec4(0.0);
-    if (trace(view.eye.xyz,dir,view.eye.w,FAR,false,true,hit)) {
+    if (trace(view.eye.xyz,dir,view.eye.w,FAR,false,hit)) {
         p.direct = vec4(hit.colour * direct(hit),hit.depth);
         p.albedo = vec4(hit.colour,hit.normal.x);
         p.incident.w = hit.normal.y;
@@ -131,7 +129,7 @@ void samplePath(ivec2 pixel, uint i) {
         for (int j=0;j<bounces;++j) {
             vec3 origin = hit.start;
             vec3 bounce = normalize(hit.normal + sphere());
-            if (!trace(origin,bounce,0.0,FAR,false,false,hit)) {
+            if (!trace(origin,bounce,0.0,FAR,false,hit)) {
                 p.incident.rgb += throughput * view.sky.rgb;
                 break;
             }

@@ -206,7 +206,7 @@ open_compare(Gpu& gpu, ReferenceRead read, std::string* why) {
 }
 
 std::vector<draw::MeshPart>
-placed_parts(const std::vector<ReferencePart>& parts, const Frames& frames, const std::string* selected) {
+placed_parts(const std::vector<ReferencePart>& parts, const Frames& frames, bool instance_ids) {
     std::vector<draw::MeshPart> standing;
     uint32_t id = 0;
     for (const ReferencePart& part : parts) {
@@ -215,8 +215,7 @@ placed_parts(const std::vector<ReferencePart>& parts, const Frames& frames, cons
             standing.push_back({.first_object = part.first_object,
                                 .objects = part.objects,
                                 .to_world = mat4f_mul(*world, part.to_object),
-                                .instance_id = selected == nullptr ? 0U : id,
-                                .selected = selected != nullptr && part.object == *selected});
+                                .instance_id = instance_ids ? id : 0U});
         }
     }
     return standing;

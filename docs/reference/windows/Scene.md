@@ -10,6 +10,7 @@ Scene opens as a tab beside Viewport, where you last flew it. Drag the tab to an
 
 - **Select:** Click a mesh to select that copy in the Outliner and Inspector,
   or an icon to select a camera, light or group.
+  An orange dashed outline follows the selected mesh's visible edges.
   Escape clears the selection.
 - **Look**, **Move**, **Rotate**, **Scale** (Q/W/E/R), **Local axes**:
   the [Viewport's tools](Viewport.md), shared with Scene. Drag a handle
@@ -23,7 +24,7 @@ Scene opens as a tab beside Viewport, where you last flew it. Drag the tab to an
   shown in the corner. Release the button to stop.
 - **Inspect:** Scroll to zoom, middle-drag to pan, Alt+left-drag to orbit
   or Alt+right-drag to zoom.
-- **Copy Shot:** Copy the displayed picture with its own camera and pixel size.
+- **Copy Shot:** Copy the displayed picture with its own camera and pixel size, without selection marks.
   See [replaying a shot](Viewport.md#copy-shot) for the pose and size limits.
 - **Marks**, **Show origin:** The Viewport's own switches for
   [the icons and the world's axes](Viewport.md#marks).
