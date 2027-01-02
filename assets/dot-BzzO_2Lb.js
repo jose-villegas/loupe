@@ -292,7 +292,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
             width=4.445];
         c_ui [fixedsize=true,
             height=2.5,
-            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">19 files · 1730 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">Loupe's shared ImGui controls, i</FONT></TD></TR></TABLE>>,
+            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">19 files · 1736 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">Loupe's shared ImGui controls, i</FONT></TD></TR></TABLE>>,
             likec4_id="loupe.loupe.c_ui",
             likec4_level=1,
             margin="0.223,0.223",
@@ -539,7 +539,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
             width=4.445];
         c_ui [fixedsize=true,
             height=2.5,
-            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">19 files · 1730 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">Loupe's shared ImGui controls, i</FONT></TD></TR></TABLE>>,
+            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">19 files · 1736 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">Loupe's shared ImGui controls, i</FONT></TD></TR></TABLE>>,
             likec4_id="loupe.loupe.c_ui",
             likec4_level=1,
             margin="0.223,0.223",
@@ -3827,7 +3827,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_ui [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">19 files · 1730 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">Loupe's shared ImGui controls, i</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">19 files · 1736 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">Loupe's shared ImGui controls, i</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_ui",
         likec4_level=0,
         margin="0.223,0.223",
@@ -4021,7 +4021,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         ];
         c_src [fixedsize=true,
             height=2.5,
-            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui/src</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">9 files · 1311 lines</FONT></TD></TR></TABLE>>,
+            label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui/src</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">9 files · 1317 lines</FONT></TD></TR></TABLE>>,
             likec4_id="loupe.loupe.c_ui.c_src",
             likec4_level=1,
             margin="0.223,0.223",
@@ -4147,7 +4147,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_src [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui/src</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">9 files · 1311 lines</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui/src</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">9 files · 1317 lines</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_ui.c_src",
         likec4_level=0,
         margin="0.223,0.223",
@@ -4375,7 +4375,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_src [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui/src</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">9 files · 1311 lines</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui/src</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">9 files · 1317 lines</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_ui.c_src",
         likec4_level=0,
         margin="0.223,0.223",
@@ -5599,7 +5599,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
         style=solid];
     c_ui [fixedsize=true,
         height=2.5,
-        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">19 files · 1730 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">Loupe's shared ImGui controls, i</FONT></TD></TR></TABLE>>,
+        label=<<TABLE BORDER="0" CELLPADDING="0" CELLSPACING="4"><TR><TD><FONT POINT-SIZE="20">ui</FONT></TD></TR><TR><TD><FONT POINT-SIZE="13" COLOR="#bfdbfe">19 files · 1736 lines</FONT></TD></TR><TR><TD><FONT POINT-SIZE="15" COLOR="#bfdbfe">Loupe's shared ImGui controls, i</FONT></TD></TR></TABLE>>,
         likec4_id="loupe.loupe.c_ui",
         likec4_level=0,
         margin="0.223,0.223",
@@ -6122,7 +6122,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_ui</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="3060.02,-828 2739.98,-828 2739.98,-648 3060.02,-648 3060.02,-828"/>
 <text xml:space="preserve" text-anchor="start" x="2892.22" y="-750.8" font-family="Arial" font-size="20.00" fill="#eff6ff">ui</text>
-<text xml:space="preserve" text-anchor="start" x="2842.55" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">19 files · 1730 lines</text>
+<text xml:space="preserve" text-anchor="start" x="2842.55" y="-729.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">19 files · 1736 lines</text>
 <text xml:space="preserve" text-anchor="start" x="2792.68" y="-708.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">Loupe&#39;s shared ImGui controls, i</text>
 </g>
 <!-- c_source -->
@@ -6366,7 +6366,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_ui</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="4104.02,-1128 3783.98,-1128 3783.98,-948 4104.02,-948 4104.02,-1128"/>
 <text xml:space="preserve" text-anchor="start" x="3936.22" y="-1050.8" font-family="Arial" font-size="20.00" fill="#eff6ff">ui</text>
-<text xml:space="preserve" text-anchor="start" x="3886.55" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">19 files · 1730 lines</text>
+<text xml:space="preserve" text-anchor="start" x="3886.55" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">19 files · 1736 lines</text>
 <text xml:space="preserve" text-anchor="start" x="3836.68" y="-1008.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">Loupe&#39;s shared ImGui controls, i</text>
 </g>
 <!-- c_project -->
@@ -9281,7 +9281,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_ui</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="2088.02,-480 1767.98,-480 1767.98,-300 2088.02,-300 2088.02,-480"/>
 <text xml:space="preserve" text-anchor="start" x="1920.22" y="-402.8" font-family="Arial" font-size="20.00" fill="#eff6ff">ui</text>
-<text xml:space="preserve" text-anchor="start" x="1870.55" y="-381.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">19 files · 1730 lines</text>
+<text xml:space="preserve" text-anchor="start" x="1870.55" y="-381.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">19 files · 1736 lines</text>
 <text xml:space="preserve" text-anchor="start" x="1820.68" y="-360.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">Loupe&#39;s shared ImGui controls, i</text>
 </g>
 <!-- c_update -->
@@ -9442,7 +9442,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_src</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="368.02,-228 47.98,-228 47.98,-48 368.02,-48 368.02,-228"/>
 <text xml:space="preserve" text-anchor="start" x="184.11" y="-139.8" font-family="Arial" font-size="20.00" fill="#eff6ff">ui/src</text>
-<text xml:space="preserve" text-anchor="start" x="154.16" y="-118.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">9 files · 1311 lines</text>
+<text xml:space="preserve" text-anchor="start" x="154.16" y="-118.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">9 files · 1317 lines</text>
 </g>
 <!-- c_include -->
 <g id="node2" class="node">
@@ -9527,7 +9527,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_src</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="1180.04,-520 860,-520 860,-340 1180.04,-340 1180.04,-520"/>
 <text xml:space="preserve" text-anchor="start" x="996.13" y="-431.8" font-family="Arial" font-size="20.00" fill="#eff6ff">ui/src</text>
-<text xml:space="preserve" text-anchor="start" x="966.18" y="-410.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">9 files · 1311 lines</text>
+<text xml:space="preserve" text-anchor="start" x="966.18" y="-410.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">9 files · 1317 lines</text>
 </g>
 <!-- c_storyboard&#45;&gt;c_ui -->
 <g id="edge1" class="edge">
@@ -9663,7 +9663,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_src</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="2088.02,-828 1767.98,-828 1767.98,-648 2088.02,-648 2088.02,-828"/>
 <text xml:space="preserve" text-anchor="start" x="1904.11" y="-739.8" font-family="Arial" font-size="20.00" fill="#eff6ff">ui/src</text>
-<text xml:space="preserve" text-anchor="start" x="1874.16" y="-718.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">9 files · 1311 lines</text>
+<text xml:space="preserve" text-anchor="start" x="1874.16" y="-718.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">9 files · 1317 lines</text>
 </g>
 <!-- m_list&#45;&gt;m_expander -->
 <g id="edge21" class="edge">
@@ -10517,7 +10517,7 @@ var e=e=>{switch(e){case`index`:return`digraph {
 <title>c_ui</title>
 <polygon fill="#3b82f6" stroke="#2563eb" stroke-width="0" points="10064.04,-1128 9744,-1128 9744,-948 10064.04,-948 10064.04,-1128"/>
 <text xml:space="preserve" text-anchor="start" x="9896.24" y="-1050.8" font-family="Arial" font-size="20.00" fill="#eff6ff">ui</text>
-<text xml:space="preserve" text-anchor="start" x="9846.57" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">19 files · 1730 lines</text>
+<text xml:space="preserve" text-anchor="start" x="9846.57" y="-1029.8" font-family="Arial" font-size="13.00" fill="#bfdbfe">19 files · 1736 lines</text>
 <text xml:space="preserve" text-anchor="start" x="9796.7" y="-1008.2" font-family="Arial" font-size="15.00" fill="#bfdbfe">Loupe&#39;s shared ImGui controls, i</text>
 </g>
 <!-- c_log -->
