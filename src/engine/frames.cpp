@@ -521,11 +521,41 @@ Frames::open_stream(const Options& options, const std::filesystem::path& packs, 
 
 Frames::~Frames() {
     try {
+        if (in_transit_) {
+            // A cancelled or superseded candidate may be dropped with the old run still bound here.
+            const auto* previous_provider = std::exchange(provider, nullptr);
+            RendererPtr previous = exchange_run(std::move(in_transit_));
+            state_.bind_here();
+            (void)close();
+            (void)exchange_run(std::move(previous));
+            provider = previous_provider;
+            return;
+        }
         (void)close();
     } catch (const std::exception& error) { // closed on a thread other than its own
         log::error(std::format("cannot close {}: {}", state_->id, error.what()));
         std::terminate();
     }
+}
+
+void
+Frames::release_to_window() {
+    if (!state_->open || state_->stream) {
+        throw std::logic_error("only an open scene can be handed to the window");
+    }
+    provider = nullptr;
+    in_transit_ = exchange_run();
+}
+
+bool
+Frames::adopt_on_window(std::string* why) {
+    if (!in_transit_ || !begin_run(in_transit_, why)) {
+        return false;
+    }
+    in_transit_.reset();
+    state_.bind_here();
+    provider = engine().render_scene_provider();
+    return true;
 }
 
 const std::string&

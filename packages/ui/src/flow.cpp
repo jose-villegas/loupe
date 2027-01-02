@@ -6,6 +6,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "ui/icons.hpp"
+#include "ui/message.hpp"
 #include "ui/theme.hpp"
 
 namespace loupe::ui {
@@ -21,14 +22,18 @@ struct DialogIcon {
 };
 
 DialogIcon
+dialog_icon(MessageType type, const char* name) {
+    const auto style = message_style(type);
+    return {.glyph = style.glyph, .name = name, .colour = style.colour};
+}
+
+DialogIcon
 dialog_icon(DialogType type) {
     switch (type) {
-        case DialogType::Error: return {.glyph = icon::DIALOG_ERROR, .name = "error icon", .colour = ERROR_COLOUR};
-        case DialogType::Warning:
-            return {.glyph = icon::DIALOG_WARNING, .name = "warning icon", .colour = WARNING_COLOUR};
+        case DialogType::Error: return dialog_icon(MessageType::Error, "error icon");
+        case DialogType::Warning: return dialog_icon(MessageType::Warning, "warning icon");
         case DialogType::Success: return {.glyph = icon::VALID, .name = "success icon", .colour = VALID_COLOUR};
-        case DialogType::Information:
-            return {.glyph = icon::GENERATED, .name = "information icon", .colour = INFO_COLOUR};
+        case DialogType::Information: return {.glyph = icon::INFO, .name = "information icon", .colour = INFO_COLOUR};
         case DialogType::None: return {};
     }
     return {};

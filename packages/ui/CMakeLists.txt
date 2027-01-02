@@ -6,7 +6,9 @@ add_library(ui STATIC
     src/flow.cpp
     src/fonts.cpp
     src/list.cpp
+    src/message.cpp
     src/name_field.cpp
+    src/spinner.cpp
     src/theme.cpp
     src/wait_notice.cpp)
 target_include_directories(ui PUBLIC include PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -24,4 +26,8 @@ if(BUILD_TESTING)
     target_link_libraries(icons_test PRIVATE ui)
     target_include_directories(icons_test PRIVATE "${PROJECT_SOURCE_DIR}/tests")
     add_test(NAME icons COMMAND icons_test "${PROJECT_SOURCE_DIR}/third_party/IconFontCppHeaders/IconsLucide.h")
+    add_executable(message_test tests/message_test.cpp)
+    target_link_libraries(message_test PRIVATE ui)
+    target_include_directories(message_test PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+    add_test(NAME message_mark COMMAND message_test)
 endif()

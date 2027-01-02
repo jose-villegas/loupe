@@ -105,6 +105,7 @@ struct Observed {
     std::string source_fetch; // the bar of a demo's source being fetched; empty with none, or a brief one
     // Whether the viewport shows the engine's latest frame: none drawn since its last upload.
     bool frame_current = true;
+    bool frame_stale = false;
     // The share of the drawn image's height inside the Viewport, 1 with none of it scrolled away; none with no image.
     std::optional<double> frame_visible;
     // The shown camera and the scene's scale. Flight speed is zero while following the camera.

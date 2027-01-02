@@ -19,15 +19,22 @@
 - loupe.click: "//loupe/##MenuBar/Window"
 - loupe.click: "//$FOCUSED/Frame debugger"
 - loupe.click: //Timeline
+- loupe.click: //Timeline/Next frame
+- loupe.wait: 3
+  check: [{loupe.playhead_ms: ~, gt: 32}]
 - loupe.right_click: //Outliner/shape
 - loupe.click: "//$FOCUSED/Rename"
 - loupe.input: {ref: "//Outliner/##Name", value: pyramid}
 - loupe.wait: {until: [{loupe.opening: ~, eq: true}], timeout_s: 60}
 - loupe.visible: //Timeline
 - loupe.absent: //Curves
-  check: [{loupe.opening: ~, eq: true}]
+  check: [{loupe.opening: ~, eq: true}, {loupe.frame_stale: ~, eq: true}]
+- loupe.keep: {TIME: playhead_ms}
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 120}
-  check: [{loupe.unsaved: ~, eq: false}, {loupe.eye: ~, near: [[3, 1, -5], 0.001]}]
+  check:
+    - {loupe.unsaved: ~, eq: false}
+    - {loupe.eye: ~, near: [[3, 1, -5], 0.001]}
+    - {loupe.playhead_ms: ~, eq: "${TIME}"}
 - loupe.visible: //Timeline/Play
 - loupe.absent: //Curves
 - loupe.click: "//Frame debugger"

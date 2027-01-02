@@ -27,6 +27,8 @@ const std::string& renderer_version(const RendererPtr& renderer);
 // A run belongs to the thread that begins it: engine() on any other throws.
 bool begin_run(const RendererPtr& renderer, std::string* why);
 void end_run();
+// Transfers only Loupe's dispatch binding; the native run remains open.
+RendererPtr exchange_run(RendererPtr renderer = {});
 
 #if defined(_WIN32)
 constexpr char RENDER_FILE[] = "autana_render.dll";

@@ -52,6 +52,7 @@ how long it took. `${NAME}` in a step takes the value of `--set NAME=VALUE`.
 | `loupe.copy_file: {from: FILE, to: FILE}` | copies a file as another program would, over one there |
 | `loupe.visible: ITEM` | checks that the whole item fits inside its panel without scrolling to it |
 | `loupe.absent: ITEM` | checks that the window did not draw this item |
+| `loupe.layout: [ITEM, ...]` | records each item's rectangle the first time and checks it has not moved or resized every later time |
 | `loupe.check: ITEM`, `loupe.uncheck: ITEM` | sets a checkbox, clicking it only when it is not so already |
 | `loupe.input: {ref: ITEM, value: TEXT}` | Ctrl+clicks a field or slider and types TEXT, then Enter; a three-number field's first is `ITEM/$$0` |
 | `loupe.key: CHORD` | presses a key or chord in ImGui's key names, such as `Escape` or `ctrl+z` |

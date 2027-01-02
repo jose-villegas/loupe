@@ -50,7 +50,7 @@ counts_line(const Frames::StreamState& stream) {
 // Beside the counts, so stepping onto a generated frame moves no control.
 void
 generated_note() {
-    static constexpr auto NOTE = ui::labeled(ui::icon::GENERATED, "Generated from the last drawn frame");
+    static constexpr auto NOTE = ui::labeled(ui::icon::INFO, "Generated from the last drawn frame");
     ui::flow(ui::text_width(NOTE.data()));
     ImGui::TextDisabled("%s", NOTE.data());
     // Text has no ID; a recipe needs one.

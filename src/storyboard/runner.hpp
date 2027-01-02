@@ -4,6 +4,7 @@
 // asks the window between ticks (run_scripted).
 #pragma once
 
+#include <array>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -75,6 +76,8 @@ class Runner final : public Script {
     bool run_step(ImGuiTestContext* ctx, const std::string& key, const nlohmann::json& value, std::string* why);
     Handler open;
     Handler screenshot;
+    // Each named item's rectangle must match the first time this step named it.
+    Handler layout;
     Handler dialog_preview;
     // N ticks; or, by the wall clock, until checks hold or as long as they do.
     Handler wait;
@@ -118,6 +121,7 @@ class Runner final : public Script {
     std::string pending_why_;
     bool opening_ = false; // the window took pending_'s open, and its scene's pack is building
     std::map<std::string, std::string> names_;
+    std::map<std::string, std::array<float, 4>> item_rects_;
     std::string lock_token_;
     // What the last tick left on screen.
     Observed observed_;

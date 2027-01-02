@@ -1,0 +1,30 @@
+# A slow rebuild leaves the Viewport's controls in place, and an unreadable
+# project does not abandon the scene that was being rebuilt.
+- loupe.open: ["${SCENE}"]
+- loupe.click: //Outliner/camera
+- loupe.layout: &toolbar
+    - //Viewport/Marks
+    - //Viewport/Show origin
+    - //Viewport/Key this view
+    - //Viewport/Scene
+    - //Viewport/Compare
+    - //Viewport/Copy Shot
+    - //Viewport/**/Move (W)
+- loupe.right_click: //Outliner
+- loupe.click: "//$FOCUSED/Add Camera"
+- loupe.wait: {until: [{loupe.frame_stale: ~, eq: true}], timeout_s: 15}
+- loupe.wait: {while: [{loupe.frame_stale: ~, eq: true}], for_s: 1}
+- loupe.layout: *toolbar
+- loupe.absent: //Viewport/Cancel
+- loupe.click: //Viewport/Scene
+- loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 15}
+- loupe.visible: //Scene/Copy Shot
+- loupe.click: //Viewport
+- loupe.pick: "${BAD_PROJECT}"
+- loupe.click: "//loupe/##MenuBar/File"
+- loupe.click: "//$FOCUSED/Open Project..."
+- loupe.wait: {until: [{loupe.refusal: ~, ne: ""}], timeout_s: 15}
+  check: [{loupe.frame_stale: ~, eq: true}, {loupe.opening: ~, eq: true}]
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 30}
+  check: [{loupe.frame_stale: ~, eq: false}, {loupe.refusal: ~, eq: ""}]
+- loupe.layout: *toolbar

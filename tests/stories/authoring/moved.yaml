@@ -17,16 +17,22 @@
 - loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
 - loupe.click: //Scene/Copy Shot
 - loupe.clipboard: {png: scene-moved.png}
-- loupe.click: "//Scene/#CLOSE"
+- loupe.click: //Viewport
 - name: Renamed
   loupe.right_click: //Outliner/near
 - loupe.click: "//$FOCUSED/Rename"
 - loupe.input: {ref: "//Outliner/##Name", value: prop}
+- loupe.wait: {until: [{loupe.frame_stale: ~, eq: true}], timeout_s: 30}
+  check: [{loupe.screen: ~, eq: scene}, {loupe.frame_stale: ~, eq: true}, {loupe.scene_opens: ~, eq: 1}]
+- loupe.click: //Viewport/Copy Shot
+  check: [{loupe.frame_stale: ~, eq: true}]
+- loupe.clipboard: {png: updating.png}
 - loupe.wait: {until: [{loupe.scene_opens: ~, eq: 2}], timeout_s: 240}
+  check: [{loupe.frame_stale: ~, eq: false}]
 - loupe.click: //Viewport/Copy Shot
 - loupe.clipboard: {png: renamed.png}
 - loupe.click: //Outliner/prop
-- loupe.click: //Viewport/Scene
+- loupe.click: //Scene
 - loupe.wait: {until: [{loupe.scene_ready: ~, eq: true}], timeout_s: 60}
 - loupe.click: //Scene/Copy Shot
 - loupe.clipboard: {png: scene-renamed.png}
@@ -73,3 +79,21 @@
 - loupe.click: //Viewport/Copy Shot
 - loupe.clipboard: {png: move-undone.png}
   check: [{loupe.refusal: ~, eq: ""}]
+- loupe.layout: &viewport_tools
+    - //Viewport/Marks
+    - //Viewport/Show origin
+    - //Viewport/Scene
+    - //Viewport/Compare
+    - //Viewport/Copy Shot
+    - //Viewport/**/Move (W)
+- name: The renderer refuses a scene without a camera, so the existing picture stays
+  loupe.right_click: //Outliner/camera
+- loupe.click: "//$FOCUSED/Delete"
+- loupe.wait: {until: [{loupe.opening: ~, eq: false}], timeout_s: 30}
+  check: [{loupe.screen: ~, eq: scene}, {loupe.frame_stale: ~, eq: true}, {loupe.refusal: ~, ne: ""}]
+- loupe.layout: *viewport_tools
+- loupe.click: //Viewport/Copy Shot
+- loupe.clipboard: {png: refused.png}
+- loupe.key: ctrl+z
+- loupe.wait: {until: [{loupe.scene_opens: ~, eq: 11}], timeout_s: 120}
+  check: [{loupe.frame_stale: ~, eq: false}, {loupe.refusal: ~, eq: ""}]

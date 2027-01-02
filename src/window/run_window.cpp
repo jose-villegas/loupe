@@ -45,6 +45,7 @@
 #include "ui/filter_box.hpp"
 #include "ui/flow.hpp"
 #include "ui/icons.hpp"
+#include "ui/message.hpp"
 #include "ui/theme.hpp"
 #include "ui/wait_notice.hpp"
 #include "update/update.hpp"
@@ -123,6 +124,18 @@ using window::DockPanels;
 using window::Panel;
 using window::Refusal;
 
+struct Rebuilding {
+    window::SceneLeft left;
+    uint32_t time_ms = 0;
+};
+
+struct PreparedScene {
+    std::unique_ptr<Frames> frames;
+    window::SceneLeft left;
+    window::ViewFlight camera;
+    std::string out_bmp;
+};
+
 // What opening a scene brought: its pack, ready-made or built, or why there is
 // none, and with a pack, what the editor opens over it.
 struct Built {
@@ -131,6 +144,7 @@ struct Built {
     bool ready_made = false;
     Refusal refused;
     editor::SceneRead read;
+    std::optional<PreparedScene> prepared;
 };
 
 // `scene`'s pack, off the window's thread: `sample`, the ready-made one, while
@@ -371,6 +385,7 @@ struct Shown {
     std::string editor_why;
     // What opened a scene or a recording, which Refresh opens again after moving its checkout; none for a board.
     std::optional<Options> source;
+    bool stale = false;
     bool ready_made = false; // opened from an existing sample or matching firmware pack
     // A live stream's pace; when the bytes last taken began to arrive; when it opened.
     LiveMeter meter;
@@ -385,8 +400,13 @@ struct Shown {
     window::CameraView corner;
 
     window::Editor*
-    active_editor() {
+    viewport_editor() {
         return editor && !observer.on ? &*editor : nullptr;
+    }
+
+    window::Editor*
+    active_editor() {
+        return stale ? nullptr : viewport_editor();
     }
 
     Shown(window::Gpu& gpu, std::unique_ptr<Frames> opened, std::chrono::steady_clock::time_point asked)
@@ -434,7 +454,7 @@ draw_playback(Shown* shown, window::Editor* editor) {
                        : "Open a scene with a mesh or a pack to play and scrub its frames.");
         return;
     }
-    ImGui::BeginDisabled(shown->observer.on);
+    ImGui::BeginDisabled(shown->observer.on || shown->stale);
     window::draw_timeline(editor, *shown->frames, shown->timeline);
     ImGui::EndDisabled();
 }
@@ -501,7 +521,9 @@ TimePanels::draw(Shown* shown) {
     }
     if (panels.begin(Panel::Curves, ImGuiWindowFlags_NoFocusOnAppearing)) {
         if (has_tracks(editor)) {
+            ImGui::BeginDisabled(shown->stale);
             window::draw_curves(*editor, *shown->frames, shown->timeline);
+            ImGui::EndDisabled();
         } else {
             ui::hint("Curves needs a track timeline. Edit camera path keys in the Inspector.");
         }
@@ -549,6 +571,7 @@ observe_scene(const Shown& shown, Observed& seen) {
     seen.fps = shown.meter.fps(std::chrono::steady_clock::now());
     seen.draw_ms = shown.frames->draw_ms();
     seen.frame_current = shown.frames->drawn() == shown.uploaded;
+    seen.frame_stale = shown.stale;
     seen.shot_status = shown.scene.shot.status;
     seen.frame_visible = shown.frame_visible;
     seen.toolbox_over_picture = shown.toolbox_over_picture;
@@ -755,6 +778,19 @@ left_of(const Shown& shown) {
     return left;
 }
 
+void
+apply_open_flags(window::SceneLeft& left, const RenderFlags& asked, bool again) {
+    // A rebuild's camera flag normally names the camera already in use.
+    if (!asked.camera.empty() && !(again && asked.camera == left.camera)) {
+        left.camera = asked.camera;
+        left.flown.reset();
+    }
+    left.textured |= !asked.textured.empty();
+    if (!asked.view.empty()) {
+        left.view.clear();
+    }
+}
+
 // Shows `frames` through the camera, the flown pose and the debug view it was
 // `left` with, those still there. What it is flown from, started over the scene.
 window::ViewFlight
@@ -780,6 +816,49 @@ look_back(Frames& frames, window::SceneLeft& left, bool* ok) {
         }
     }
     return flight;
+}
+
+// Engine work on a private renderer, including replay to the time the old picture shows.
+void
+prepare_rebuild(Built& built, Options options, Rebuilding rebuild, const std::stop_token& stop) {
+    if (!built.pack || !built.read.scene || stop.stop_requested()) {
+        return;
+    }
+    Frames::BuiltPack isolated = *built.pack;
+    isolated.renderer = second_copy(isolated.renderer, &built.refused.why);
+    if (!isolated.renderer) {
+        return;
+    }
+    options.out_bmp = utf8(renderer_file(isolated.renderer).parent_path() / FRAME_BMP);
+    constexpr size_t REPLAY_CHECKPOINT_MB = 64;
+    options.checkpoint_mb = std::min(options.checkpoint_mb.value_or(DEFAULT_CHECKPOINT_MB), REPLAY_CHECKPOINT_MB);
+    const auto* chosen = built.read.scene->find(rebuild.left.camera);
+    options.render.camera = chosen && std::ranges::find(chosen->components, "camera") != chosen->components.end()
+                                ? rebuild.left.camera
+                                : "";
+    auto frames = open_run(options, rebuild.left.textured, isolated, &built.refused.why);
+    if (!frames) {
+        return;
+    }
+    while (!stop.stop_requested() && frames->index() < frames->count()
+           && frames->time_ms(frames->index() - 1) < rebuild.time_ms) {
+        if (!frames->step(frames->dt_ms())) {
+            built.refused.why = "could not draw the replacement scene at the current time";
+            return;
+        }
+    }
+    if (stop.stop_requested()) {
+        return;
+    }
+    bool ok = true;
+    const auto camera = look_back(*frames, rebuild.left, &ok);
+    if (!ok) {
+        built.refused.why = "could not restore the view in the replacement scene";
+        return;
+    }
+    frames->release_to_window();
+    built.prepared = PreparedScene{
+        .frames = std::move(frames), .left = std::move(rebuild.left), .camera = camera, .out_bmp = options.out_bmp};
 }
 
 void
@@ -870,47 +949,54 @@ draw_settings(Shown& shown) {
 
 void
 draw_viewport_controls(Shown& shown, CompareBar& compare, Asked& asked) {
+    auto* editor = shown.viewport_editor();
+    const bool stream = shown.frames->stream_state().has_value();
+    ImGui::BeginDisabled(shown.stale);
     int view = shown.frames->view();
     if (!shown.views.empty() && window::draw_view_picker(shown.views, &view)) {
         asked.view = view;
     }
-    if (auto* editor = shown.active_editor()) {
+    if (editor) {
         window::draw_marks_buttons(editor->marks);
     }
     window::draw_observer_toggle(*shown.frames, shown.observer);
-    if (shown.frames->stream_state()) {
-        return;
-    }
-    auto* editor = shown.active_editor();
-    if (!shown.observer.on) {
+    if (!stream && !shown.observer.on) {
         draw_settings(shown);
         draw_camera(shown, asked);
     }
     if (editor) {
         window::draw_key_view(*editor, *shown.frames);
     }
+    ImGui::EndDisabled();
+    if (stream) {
+        return;
+    }
     begin_tools(editor ? 4 : 2, true);
     if (editor) {
         shown.scene.focus |=
             tool_button("Scene", window::SCENE.icon, false, "Scene: fly over the source meshes in a separate tab");
+        ImGui::BeginDisabled(shown.stale);
         compare.ask = window::draw_compare_menu(shown.compare.has_value(), compare.reading, compare.fetching);
+        ImGui::EndDisabled();
         ui::flow(ImGui::GetFrameHeight());
     }
     window::draw_shot(shown.scene.shot, *shown.frames);
     ImGui::PopStyleVar();
     if (editor) {
+        ImGui::BeginDisabled(shown.stale);
         if (shown.compare) {
             window::draw_lighting(*shown.compare, *shown.frames);
         }
         if (!shown.compare_why.empty()) {
             ui::draw_failure(headline(shown.compare_why), detail(shown.compare_why));
         }
+        ImGui::EndDisabled();
     }
 }
 
 window::ViewFlight*
 viewport_flight(Shown& shown) {
-    if (!shown.observer.on && shown.frames->stream_state()) {
+    if (shown.stale || (!shown.observer.on && shown.frames->stream_state())) {
         return nullptr;
     }
     auto& flight = shown.observer.on ? shown.observer.flight : shown.camera;
@@ -987,17 +1073,31 @@ draw_corner(Shown& shown, const ImRect& panel, Asked& asked) {
     }
 }
 
-// The frame or comparison, with the editor's handles and tools. True when the observer moved.
-bool
-draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare, Asked& asked) {
-    if (draw_wait(shown, status) != window::Waiting::Shown) {
-        return false;
+void
+draw_frame_controls(Shown& shown) {
+    if (shown.stale) {
+        return;
     }
-    draw_viewport_controls(shown, compare, asked);
     if (shown.editor) {
         window::key_view_key(*shown.editor);
     }
     draw_seek(shown.timeline, *shown.frames);
+}
+
+struct DrawnViewport {
+    bool observer_moved = false;
+    std::optional<ImVec2> notice_at = {};
+};
+
+// The frame or comparison, with the editor's handles and tools.
+DrawnViewport
+draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& status, CompareBar& compare, Asked& asked,
+              const std::optional<ui::MessageMark>& mark) {
+    if (draw_wait(shown, status) != window::Waiting::Shown) {
+        return {};
+    }
+    draw_viewport_controls(shown, compare, asked);
+    draw_frame_controls(shown);
     auto* editor = shown.active_editor();
     const ImVec2 at = ImGui::GetCursorScreenPos();
     auto* flight = viewport_flight(shown);
@@ -1024,14 +1124,24 @@ draw_viewport(Shown& shown, const std::optional<window::BoardLink::Status>& stat
         shown.meter.saw(static_cast<int>(shown.frames->drawn()), now, now);
     }
     shown.toolbox_over_picture = false;
+    ImVec2 notice_at = at;
     if (editor) {
         window::draw_handles(*editor, *shown.frames, rect, !shown.compare);
+    }
+    if (auto* tools = shown.viewport_editor()) {
         ImGui::SetCursorScreenPos({at.x, rect.min.y});
-        window::draw_toolbox(*editor);
+        ImGui::BeginDisabled(shown.stale);
+        window::draw_toolbox(*tools);
+        ImGui::EndDisabled();
         shown.toolbox_over_picture = ImGui::GetItemRectMax().x > rect.min.x;
+        notice_at.x = ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x;
     }
     draw_corner(shown, {{at.x, rect.min.y}, seen.Max}, asked);
-    return shown.observer.on && shown.observer.flight.changed;
+    if (mark && rect.max.y - rect.min.y >= ImGui::GetFrameHeight()) {
+        const ImVec2 pad = ImGui::GetStyle().FramePadding;
+        ui::draw_message_mark(*mark, {rect.min.x + pad.x, rect.max.y - pad.y}, rect.max.x - rect.min.x - 2 * pad.x);
+    }
+    return {.observer_moved = shown.observer.on && shown.observer.flight.changed, .notice_at = notice_at};
 }
 
 // The editor's tick: its keys and the Edit menu applied, its save stepped, then its
@@ -1385,6 +1495,8 @@ class Window {
     bool draw_viewport_panel(const std::optional<window::BoardLink::Status>& status, Asked& asked);
     // The scene or source being opened, how long it has taken, and Cancel.
     void draw_opening(const std::filesystem::path& scene);
+    std::optional<ui::MessageMark> rebuild_mark(const Shown& shown) const;
+    void draw_rebuild_refusal(const Shown& shown, std::optional<ImVec2> at);
     // The Viewport with no scene: the refusal, what kept a demo project from
     // its refresh, or a hint, each with the buttons that mend it.
     void draw_refusal();
@@ -1471,12 +1583,16 @@ class Window {
     // (take_open()).
     void open_scene(const Options& options);
     bool waiting_for_packages(const Options& options);
+    void start_open();
+    struct Opening;
+    void take_rebuild(const Opening& opening, Built built);
     // Takes the open's build once it has landed, and shows its scene.
     void take_open();
     // Shows `frames`, `options`' scene opened `asked_at`, as the open one, its
     // editor over what was `read`, none for a recording; refused for `why` when null.
     void show_opened(const Options& options, std::unique_ptr<Frames> frames, const Refusal& refused,
-                     std::chrono::steady_clock::time_point asked_at, std::optional<editor::SceneRead> read = {});
+                     std::chrono::steady_clock::time_point asked_at, std::optional<editor::SceneRead> read = {},
+                     std::optional<PreparedScene> prepared = {});
     // Opens `options`' source file in place of the open scene, read off this thread (take_source()).
     void open_source(const Options& options, std::chrono::steady_clock::time_point asked_at);
     // Takes the source file once it has been read, and shows it.
@@ -1490,7 +1606,7 @@ class Window {
     void locate_textures(const std::filesystem::path& folder);
     void keep_source_settings();
     // Stops a scene or a demo project opening, so nothing opens when its work lands.
-    void stop_opening();
+    void stop_opening(bool keep_rebuild = false);
     // `options` as a scene opens with in this window: its frames written to the scratch folder.
     Options frame_options(const Options& options) const;
     // Writes the open project where Save Project As... picked, as loupe.project.toml.
@@ -1640,6 +1756,7 @@ class Window {
         Options options;
         std::chrono::steady_clock::time_point asked_at;
         bool rebuilding = false;
+        std::optional<Rebuilding> replacement = {};
     };
 
     std::optional<Opening> opening_;
@@ -1774,16 +1891,7 @@ Window::left_at(const Options& options) const {
     if (again && !reselect_.object.empty()) {
         left.object = reselect_.object;
     }
-    const RenderFlags& asked = options.render;
-    // Opened again, it has the camera it was left with as its own flag.
-    if (!asked.camera.empty() && !(again && asked.camera == left.camera)) {
-        left.camera = asked.camera;
-        left.flown.reset();
-    }
-    left.textured |= !asked.textured.empty();
-    if (!asked.view.empty()) {
-        left.view.clear();
-    }
+    apply_open_flags(left, options.render, again);
     return left;
 }
 
@@ -2172,6 +2280,9 @@ Window::open_empty(const Options& options) {
     if (!outline || outline->draws) {
         return false;
     }
+    if (shown_) {
+        close();
+    }
     empty_.emplace();
     empty_->options = options;
     empty_->update(std::move(*outline));
@@ -2212,10 +2323,13 @@ Window::follow_imports() {
     if (!opened || opened->scene != outdated_) {
         outdated_.clear(); // one opened since has the new mesh
     }
-    if (!opened || opening_) {
+    if (!opened) {
         return;
     }
     outdate(made, opened->scene);
+    if (opening_) {
+        return;
+    }
     if (!outdated_.empty() && !scene_unsaved() && !packages_.refreshing && !in_hand()) {
         outdated_.clear();
         reselect_.scene = opened->scene;
@@ -2399,7 +2513,7 @@ Window::draw_docked(const window::EditMenu& menu) {
         window::finish_handles(*shown_->editor, shown_->active_editor() != nullptr);
     }
     draw_selection_panels(object_before, asked);
-    if (shown_) {
+    if (shown_ && !shown_->stale) {
         apply_shown(*shown_, folders_, asked, moved, was_on, menu, &ok_);
     }
 }
@@ -2411,6 +2525,7 @@ Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& stat
     }
     if (panels_.begin(Panel::Debugger)) {
         if (shown_) {
+            ImGui::BeginDisabled(shown_->stale);
             window::draw_debugger({.frames = *shown_->frames,
                                    .observing = shown_->observer.on,
                                    .stream = shown_->frames->stream_state(),
@@ -2418,6 +2533,7 @@ Window::draw_debugger_panel(const std::optional<window::BoardLink::Status>& stat
                                    .saving = shown_->saver.state(),
                                    .what = screen_what(*shown_, status)},
                                   shown_->controls, shown_->timeline);
+            ImGui::EndDisabled();
         } else {
             ui::hint("Open a scene, pack or recording to step through frames, or view a live board.");
         }
@@ -2435,8 +2551,10 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
         draw_build_notice();
         if (shown_) {
             CompareBar compare = {.reading = reference_job_, .fetching = source_progress_};
-            moved = draw_viewport(*shown_, status, compare, asked);
+            const auto view = draw_viewport(*shown_, status, compare, asked, rebuild_mark(*shown_));
+            moved = view.observer_moved;
             compare_ask_ = compare.ask;
+            draw_rebuild_refusal(*shown_, view.notice_at);
         } else if (source_) {
             source_ask_ = window::draw_source(*source_, !scripted_);
         } else if (empty_ && !autana_.question()) { // which its meshes wait for
@@ -2471,6 +2589,36 @@ Window::draw_opening(const std::filesystem::path& scene) {
                                                       open_job_.elapsed_s(), fraction);
     if (ui::draw_wait_notice(notice, true)) {
         stop_opening();
+    }
+}
+
+std::optional<ui::MessageMark>
+Window::rebuild_mark(const Shown& shown) const {
+    if (!shown.stale) {
+        return std::nullopt;
+    }
+    if (!opening_ && !waiting_) {
+        return ui::MessageMark{.type = ui::MessageType::Error, .text = "Not updated", .tooltip = refusal_.why};
+    }
+    const auto elapsed =
+        opening_ ? std::chrono::steady_clock::now() - opening_->asked_at : std::chrono::steady_clock::duration::zero();
+    const auto fraction = open_job_.cancelled() ? std::nullopt : open_progress_.fraction();
+    auto notice = ui::wait_notice_at_once("Updating", std::chrono::duration<double>(elapsed).count(), fraction);
+    const auto phase = scripted_ ? 0 : std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count();
+    return ui::MessageMark{.type = ui::MessageType::Info,
+                           .text = std::move(notice.text),
+                           .widest = std::move(notice.widest),
+                           .spinner_ms = phase};
+}
+
+void
+Window::draw_rebuild_refusal(const Shown& shown, std::optional<ImVec2> at) {
+    if (at && shown.stale && !opening_ && !waiting_ && !refusal_.why.empty()) {
+        // Put the reason beside the toolbox after laying out the picture, so neither shifts.
+        ImGui::SetCursorScreenPos(*at);
+        ImGui::BeginGroup();
+        draw_refusal();
+        ImGui::EndGroup();
     }
 }
 
@@ -2572,9 +2720,11 @@ Window::draw_selection_panels(const std::string& object_before, Asked& asked) {
                                                          : std::span<const DebugView>{},
                                          .pick = asked.view,
                                          .folded = folded_lists_};
-    if (std::optional<std::filesystem::path> scene =
-            draw_inspector_panel(panels_, view, current, source, scratch_.path() / IMPORT_READS)) {
-        open_asset_ = std::move(scene);
+    ImGui::BeginDisabled(shown_ && shown_->stale && editor != nullptr);
+    const auto scene = draw_inspector_panel(panels_, view, current, source, scratch_.path() / IMPORT_READS);
+    ImGui::EndDisabled();
+    if (scene) {
+        open_asset_ = scene;
     }
     if (editor != nullptr && (view == nullptr || !view->probes.editable)) {
         editor->probe_edit.end(editor->work);
@@ -2741,7 +2891,7 @@ Window::edit_menu() const {
     return {.shown = true,
             .can_undo = !packages_.refreshing && !packages_.opening && project_->work.edits.can_undo(),
             .can_redo = !packages_.refreshing && !packages_.opening && project_->work.edits.can_redo(),
-            .can_save = shown_ && shown_->editor && !window::dragging(*shown_->editor)};
+            .can_save = shown_ && !shown_->stale && shown_->editor && !window::dragging(*shown_->editor)};
 }
 
 bool
@@ -3477,7 +3627,7 @@ Window::open_project(const std::filesystem::path& file) {
     std::optional<project::Project> read = project::read_project(file, &why);
     if (!read) {
         say_refusal({.why = why});
-        stop_opening();
+        stop_opening(true);
         return false;
     }
     refusal_ = {};
@@ -3508,7 +3658,7 @@ Window::open_demos(const std::filesystem::path& folder, bool from_dialog, std::o
     if (project::read_demos(folder)) {
         close_project();
     }
-    stop_opening();
+    stop_opening(true);
     refusal_ = {};
     landed_.reset();
     demos_.scene = std::move(scene);
@@ -3689,7 +3839,15 @@ Window::open_scene(const Options& options) {
     }
     const auto asked_at = std::chrono::steady_clock::now();
     const bool rebuilding = options.scene == open_scene_file();
-    close();
+    std::optional<Rebuilding> replacement;
+    if (rebuilding && shown_ && shown_->editor && options.record.empty() && options.out_video.empty()) {
+        replacement =
+            Rebuilding{.left = left_of(*shown_), .time_ms = shown_->frames->time_ms(shown_->frames->index() - 1)};
+        apply_open_flags(replacement->left, options.render, true);
+        shown_->stale = true;
+    } else {
+        close();
+    }
     time_panels_.leave(options.scene);
     if (reselect_.scene != options.scene) {
         reselect_ = {};
@@ -3733,21 +3891,39 @@ Window::open_scene(const Options& options) {
     if (open_empty(options)) {
         return;
     }
-    const std::filesystem::path& scene = options.scene;
+    opening_ = Opening{
+        .options = options, .asked_at = asked_at, .rebuilding = rebuilding, .replacement = std::move(replacement)};
+    refusal_ = {};
+    landed_.reset();
+    if (!open_job_.running()) {
+        start_open();
+    }
+}
+
+void
+Window::start_open() {
+    if (!opening_ || project::kind_of(opening_->options.scene) == project::AssetKind::Source) {
+        return;
+    }
+    const auto& scene = opening_->options.scene;
     // The ready-made packs are the bundled autana's work: a project on another checkout builds its own.
     const std::optional<ScenePack> sample =
         utf8(scene.filename()).ends_with(SCENE_SUFFIX) && packages::is_bundled(tool_checkout())
             ? sample_for(folders_, scene, copy_.id.autana_commit)
             : std::nullopt;
-    opening_ = Opening{.options = options, .asked_at = asked_at, .rebuilding = rebuilding};
-    landed_.reset();
     if (project_) {
         window::give_way(*project_, scene);
     }
     // The checkouts are taken here, so the build reads nothing this thread sets.
+    open_progress_.reset();
     open_job_.start([trust = autana_.trusted(), scene, checkout = tool_checkout(), sample,
+                     options = frame_options(opening_->options), replacement = opening_->replacement,
                      &progress = open_progress_](const std::stop_token& stop) {
-        return build_and_read(trust, scene, checkout, sample, stop, progress);
+        Built built = build_and_read(trust, scene, checkout, sample, stop, progress);
+        if (replacement) {
+            prepare_rebuild(built, options, *replacement, stop);
+        }
+        return built;
     });
 }
 
@@ -3755,12 +3931,21 @@ void
 Window::take_open() {
     const bool cancelled = open_job_.cancelled();
     std::optional<Built> built = open_job_.take();
-    if (!built || cancelled) { // `opening_` may be another file's by now
+    if (!built) {
+        return;
+    }
+    if (cancelled) {
+        built.reset();
+        start_open();
         return;
     }
     // None for a build stopped before it landed.
     std::optional<Opening> opening = std::exchange(opening_, std::nullopt);
     if (!opening) {
+        return;
+    }
+    if (opening->replacement) {
+        take_rebuild(*opening, std::move(*built));
         return;
     }
     Refusal refused = built->refused;
@@ -3788,6 +3973,38 @@ Window::take_open() {
     if (shown_) {
         shown_->ready_made = built->ready_made;
         shown_->scene.shot.versions = std::move(built->versions);
+    }
+}
+
+void
+Window::take_rebuild(const Opening& opening, Built built) {
+    if (!built.prepared || !built.read.scene) {
+        landed_ = false;
+        if (built.refused.why.empty()) {
+            built.refused.why = built.read.why.empty() ? "could not read the rebuilt scene" : built.read.why;
+        }
+        refuse(opening.options, built.refused);
+        return;
+    }
+    const bool scene_open = panels_.is_open(Panel::Scene);
+    const bool playing = shown_ && shown_->timeline.playing;
+    auto prepared = std::move(*built.prepared);
+    prepared.left.object = selected_object();
+    close();
+    std::string why;
+    if (!prepared.frames->adopt_on_window(&why)) {
+        landed_ = false;
+        refuse(opening.options, {.why = why});
+        return;
+    }
+    prepared.frames->keep_checkpoints(opening.options.checkpoint_mb.value_or(DEFAULT_CHECKPOINT_MB) * MIB);
+    auto frames = std::move(prepared.frames);
+    show_opened(opening.options, std::move(frames), {}, opening.asked_at, std::move(built.read), std::move(prepared));
+    if (shown_) {
+        shown_->ready_made = built.ready_made;
+        shown_->scene.shot.versions = std::move(built.versions);
+        shown_->timeline.playing = playing;
+        panels_.set_open(Panel::Scene, scene_open);
     }
 }
 
@@ -3935,15 +4152,15 @@ Window::keep_source_settings() {
 }
 
 void
-Window::stop_opening() {
-    if (opening_) {
+Window::stop_opening(bool keep_rebuild) {
+    if (opening_ && !(keep_rebuild && opening_->replacement)) {
         log::info(std::format("stopped opening {}", utf8(opening_->options.scene.filename())));
         open_job_.cancel();
         source_job_.cancel();
         opening_.reset();
         landed_ = false;
     }
-    if (waiting_) {
+    if (waiting_ && !(keep_rebuild && shown_ && shown_->stale)) {
         waiting_.reset();
         landed_ = false;
     }
@@ -3955,9 +4172,10 @@ Window::stop_opening() {
 
 void
 Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, const Refusal& refused,
-                    std::chrono::steady_clock::time_point asked_at, std::optional<editor::SceneRead> read) {
+                    std::chrono::steady_clock::time_point asked_at, std::optional<editor::SceneRead> read,
+                    std::optional<PreparedScene> prepared) {
     landed_ = frames != nullptr;
-    window::SceneLeft left = left_at(options);
+    window::SceneLeft left = prepared ? std::move(prepared->left) : left_at(options);
     reselect_ = {};
     if (frames == nullptr) {
         refuse(options, refused);
@@ -3966,13 +4184,16 @@ Window::show_opened(const Options& options, std::unique_ptr<Frames> frames, cons
     refusal_ = {};
     reopen_.reset();
     log::info(std::format("opened {} from {}", frames->scene_id(), utf8(options.scene.filename())));
-    engine_out_.emplace(from_utf8(frame_options(options).out_bmp + ENGINE_OUT_SUFFIX), ENGINE);
+    engine_out_.emplace(from_utf8((prepared ? prepared->out_bmp : frame_options(options).out_bmp) + ENGINE_OUT_SUFFIX),
+                        ENGINE);
 
     if (!scripted_) {
         (void)remember(folders_, options.scene);
     }
     gpu_.set_title(std::format("{}: {}", TITLE, frames->scene_id()));
-    const window::ViewFlight camera = frames->stream_state() ? window::ViewFlight{} : look_back(*frames, left, &ok_);
+    const window::ViewFlight camera = prepared                 ? prepared->camera
+                                      : frames->stream_state() ? window::ViewFlight{}
+                                                               : look_back(*frames, left, &ok_);
     shown_.emplace(gpu_, std::move(frames), asked_at);
     shown_->camera = camera;
     time_panels_.open(options.scene, shown_->frames->stream_state().has_value());

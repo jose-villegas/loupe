@@ -29,6 +29,7 @@
 - name: Another opening of the scene has them as they were left
   loupe.open: props.scene.toml
   check: [{loupe.marks: ~, eq: false}, {loupe.origin: ~, eq: true}]
+- loupe.click: //Viewport
 - loupe.click: //Viewport/Marks
 - loupe.click: //Viewport/Show origin
   check: [{loupe.marks: ~, eq: true}, {loupe.origin: ~, eq: false}]

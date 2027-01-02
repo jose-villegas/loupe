@@ -47,6 +47,11 @@ Reloading or rebuilding the scene keeps your viewpoint. If you fly up to an
 animal far from the scene camera, it still moves in the steps that camera
 gives it.
 
+When an edit rebuilds the scene, Viewport keeps the last frame in place with an
+spinning **Updating** mark. The replacement opens in the background and takes over at the
+same playback time. If it cannot open, the frame is marked **Not updated** and
+Viewport explains why.
+
 Choosing a camera keeps the playback time, selection and edits. It changes
 only the view. Loupe keeps that camera when it rebuilds the scene if the
 camera still exists. `--camera NAME` starts in the same view.
