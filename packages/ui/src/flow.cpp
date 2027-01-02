@@ -86,9 +86,7 @@ begin_modal(const char* title, DialogType type, ImTextureData* logo) {
 void
 modal_message(const char* text, float width) {
     const float height = ImGui::CalcTextSize(text, nullptr, false, width).y;
-    // The Lucide mark sits a little below the middle of its line box.
-    constexpr float ICON_CENTRE = 0.56F;
-    const float centre = ImGui::GetFontSize() * ICON_SCALE * ICON_CENTRE;
+    const float centre = ImGui::GetFontSize() * ICON_SCALE / 2;
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::max(0.0F, centre - (height / 2)));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
     ImGui::TextUnformatted(text);

@@ -152,8 +152,12 @@ tool_button(const char* label, const char* glyph, bool active, const char* tip, 
     }
     const float side = ImGui::GetFrameHeight();
     const auto id = std::format("{}###{}", glyph, label);
+    // A square leaves no room for padding around an icon, and ImGui then no
+    // longer centres it.
+    ImGui::PushStyleVarX(ImGuiStyleVar_FramePadding, 0.0F);
     // manual: data, the tool's icon and stable name
     const bool clicked = ImGui::Button(id.c_str(), {width > 0 ? width : side, side});
+    ImGui::PopStyleVar();
     ImGui::PopStyleColor(active ? 2 : 1);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled)) {
         ImGui::SetTooltip("%s", tip ? tip : label);
