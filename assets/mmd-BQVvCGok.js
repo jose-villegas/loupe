@@ -187,7 +187,7 @@ graph TB
     LoupeLoupeC_draw.M_path_trace@{ shape: rectangle, label: "path_trace" }
     LoupeLoupeC_draw.M_denoise@{ shape: rectangle, label: "denoise" }
     LoupeLoupeC_draw.M_mesh_drawing@{ shape: rectangle, label: "mesh_drawing" }
-    LoupeLoupeC_draw.M_depth_copy@{ shape: rectangle, label: "depth_copy" }
+    LoupeLoupeC_draw.M_image_copy@{ shape: rectangle, label: "image_copy" }
     LoupeLoupeC_draw.M_ray_drawing@{ shape: rectangle, label: "ray_drawing" }
     LoupeLoupeC_draw.M_gpu_memory@{ shape: rectangle, label: "gpu_memory" }
     LoupeLoupeC_draw.M_gpu_device@{ shape: rectangle, label: "gpu_device" }
@@ -197,14 +197,14 @@ graph TB
   LoupeLoupeC_engine@{ shape: rectangle, label: "engine" }
   LoupeLoupeC_window -.-> LoupeLoupeC_draw.M_path_trace
   LoupeLoupeC_draw.M_path_trace -.-> LoupeLoupeC_draw.M_denoise
-  LoupeLoupeC_draw.M_depth_copy -.-> LoupeLoupeC_draw.M_gpu_memory
-  LoupeLoupeC_draw.M_mesh_drawing -.-> LoupeLoupeC_draw.M_depth_copy
   LoupeLoupeC_draw.M_gpu_memory -.-> LoupeLoupeC_draw.M_gpu_device
+  LoupeLoupeC_draw.M_image_copy -.-> LoupeLoupeC_draw.M_gpu_memory
+  LoupeLoupeC_draw.M_mesh_drawing -.-> LoupeLoupeC_draw.M_image_copy
   LoupeLoupeC_draw.M_mesh_drawing -.-> LoupeLoupeC_draw.M_ray_drawing
   LoupeLoupeC_draw.M_path_trace -.-> LoupeLoupeC_draw.M_mesh_drawing
   LoupeLoupeC_draw.M_ray_drawing -.-> LoupeLoupeC_draw.M_mesh_drawing
   LoupeLoupeC_draw.M_denoise -.-> LoupeLoupeC_engine
-  LoupeLoupeC_draw.M_depth_copy -.-> LoupeLoupeC_engine
+  LoupeLoupeC_draw.M_image_copy -.-> LoupeLoupeC_engine
   LoupeLoupeC_draw.M_mesh_drawing -.-> LoupeLoupeC_project
   LoupeLoupeC_draw.M_mesh_drawing -.-> LoupeLoupeC_source
 `;case`c_editor`:return`---
@@ -624,6 +624,7 @@ graph TB
   subgraph LoupeLoupeC_window["\`window\`"]
     LoupeLoupeC_window.M_run_window@{ shape: rectangle, label: "run_window" }
     LoupeLoupeC_window.M_imports@{ shape: rectangle, label: "imports" }
+    LoupeLoupeC_window.M_mesh_outline@{ shape: rectangle, label: "mesh_outline" }
     LoupeLoupeC_window.M_path_editor@{ shape: rectangle, label: "path_editor" }
     LoupeLoupeC_window.M_asset_inspector@{ shape: rectangle, label: "asset_inspector" }
     LoupeLoupeC_window.M_autana_choice@{ shape: rectangle, label: "autana_choice" }
@@ -717,6 +718,7 @@ graph TB
   LoupeLoupeC_window.M_project_panel -.-> LoupeLoupeC_window.M_imports
   LoupeLoupeC_window.M_left -.-> LoupeLoupeC_window.M_view_flight
   LoupeLoupeC_window.M_scene_view -.-> LoupeLoupeC_window.M_left
+  LoupeLoupeC_window.M_mesh_outline -.-> LoupeLoupeC_window.M_mesh_view
   LoupeLoupeC_window.M_shot -.-> LoupeLoupeC_window.M_mesh_view
   LoupeLoupeC_window.M_run_window -.-> LoupeLoupeC_window.M_new_project
   LoupeLoupeC_window.M_timeline_editor -.-> LoupeLoupeC_window.M_observed

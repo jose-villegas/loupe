@@ -286,8 +286,8 @@ LoupeLoupeC_draw: {
   M_mesh_drawing: {
     label: "mesh_drawing"
   }
-  M_depth_copy: {
-    label: "depth_copy"
+  M_image_copy: {
+    label: "image_copy"
   }
   M_ray_drawing: {
     label: "ray_drawing"
@@ -311,14 +311,14 @@ LoupeLoupeC_engine: {
 
 LoupeLoupeC_window -> LoupeLoupeC_draw.M_path_trace
 LoupeLoupeC_draw.M_path_trace -> LoupeLoupeC_draw.M_denoise
-LoupeLoupeC_draw.M_depth_copy -> LoupeLoupeC_draw.M_gpu_memory
-LoupeLoupeC_draw.M_mesh_drawing -> LoupeLoupeC_draw.M_depth_copy
 LoupeLoupeC_draw.M_gpu_memory -> LoupeLoupeC_draw.M_gpu_device
+LoupeLoupeC_draw.M_image_copy -> LoupeLoupeC_draw.M_gpu_memory
+LoupeLoupeC_draw.M_mesh_drawing -> LoupeLoupeC_draw.M_image_copy
 LoupeLoupeC_draw.M_mesh_drawing -> LoupeLoupeC_draw.M_ray_drawing
 LoupeLoupeC_draw.M_path_trace -> LoupeLoupeC_draw.M_mesh_drawing
 LoupeLoupeC_draw.M_ray_drawing -> LoupeLoupeC_draw.M_mesh_drawing
 LoupeLoupeC_draw.M_denoise -> LoupeLoupeC_engine
-LoupeLoupeC_draw.M_depth_copy -> LoupeLoupeC_engine
+LoupeLoupeC_draw.M_image_copy -> LoupeLoupeC_engine
 LoupeLoupeC_draw.M_mesh_drawing -> LoupeLoupeC_project
 LoupeLoupeC_draw.M_mesh_drawing -> LoupeLoupeC_source
 `;case`c_editor`:return`direction: down
@@ -1066,6 +1066,9 @@ LoupeLoupeC_window: {
   M_imports: {
     label: "imports"
   }
+  M_mesh_outline: {
+    label: "mesh_outline"
+  }
   M_path_editor: {
     label: "path_editor"
   }
@@ -1266,6 +1269,7 @@ LoupeLoupeC_window.M_imports -> LoupeLoupeC_window.M_project_panel
 LoupeLoupeC_window.M_project_panel -> LoupeLoupeC_window.M_imports
 LoupeLoupeC_window.M_left -> LoupeLoupeC_window.M_view_flight
 LoupeLoupeC_window.M_scene_view -> LoupeLoupeC_window.M_left
+LoupeLoupeC_window.M_mesh_outline -> LoupeLoupeC_window.M_mesh_view
 LoupeLoupeC_window.M_shot -> LoupeLoupeC_window.M_mesh_view
 LoupeLoupeC_window.M_run_window -> LoupeLoupeC_window.M_new_project
 LoupeLoupeC_window.M_timeline_editor -> LoupeLoupeC_window.M_observed
