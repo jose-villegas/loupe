@@ -1,3 +1,4 @@
+// Checks message styles, the spinner's cadence and dots, and the mark's fixed layout.
 #include <algorithm>
 #include <array>
 #include <bit>

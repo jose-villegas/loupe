@@ -1,3 +1,4 @@
+// Theme colours and backed message marks shared by the window's panels.
 #include "ui/message.hpp"
 
 #include <algorithm>

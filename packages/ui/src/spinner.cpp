@@ -1,3 +1,4 @@
+// The braille spinner's ten cells, drawn as pixel-aligned dots.
 #include "ui/spinner.hpp"
 
 #include <algorithm>
