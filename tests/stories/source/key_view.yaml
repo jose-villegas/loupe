@@ -39,6 +39,8 @@
 - loupe.key: K
   check: [{loupe.key_marks_ms: ~, near: [[0, 2000, 4000, 6000], 0.01]}]
 
+- name: Fold Placement to leave room for every key
+  loupe.click: "//Inspector/###component:placement"
 - name: The list folds away, and stays so
   loupe.click: //Inspector/Path keys
 - loupe.wait: 2

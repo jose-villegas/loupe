@@ -64,7 +64,7 @@ ReferenceRead read_reference(const ReferenceAsk& ask, const std::stop_token& sto
 
 // Place the reference in the live scene. For Scene, tag each placement for picking and mark the selection.
 std::vector<draw::MeshPart> placed_parts(const std::vector<ReferencePart>& parts, const Frames& frames,
-                                         const std::string* selected = nullptr);
+                                         bool instance_ids = false);
 
 struct CompareView {
     size_t signature = 0;

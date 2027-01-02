@@ -24,7 +24,6 @@ struct SceneView {
     uint64_t placements = 0;
     bool dragging = false;
     std::vector<draw::MeshPart> placed;
-    std::string selection;
 };
 
 // What fetches a demo scene's sources before they are read, and how that goes this tick.
@@ -34,6 +33,6 @@ struct SceneSources {
 };
 
 void draw_scene_view(DockPanels& panels, SceneView& scene, Editor& editor, const Frames& frames, Gpu& gpu,
-                     const std::filesystem::path& config, const SceneSources& from, bool editing);
+                     const std::filesystem::path& config, const SceneSources& from, bool editing, bool animate);
 
 } // namespace loupe::window

@@ -42,6 +42,7 @@ same_path(const std::vector<CameraKey>& a, const std::vector<CameraKey>& b) {
 // Pushes `after` as `camera`'s keys in one SetKeys.
 void
 set_keys(Editor& editor, const std::string& camera, std::vector<CameraKey> after) {
+    editor.path_refused = {};
     editor.work.push(
         std::make_unique<editor::SetKeys>(camera, editor.work.docs.paths.at(camera).keys, std::move(after)));
 }
@@ -153,6 +154,7 @@ point_handle(Editor& editor, size_t index, KeyPoint held_point, const std::vecto
         point_of(key, held_point) = {editor::rounded(keys_frame.x, editor::UNIT_STEP),
                                      editor::rounded(keys_frame.y, editor::UNIT_STEP),
                                      editor::rounded(keys_frame.z, editor::UNIT_STEP)};
+        editor.path_refused = {};
         editor.path.drag.set(editor.work, editor.selected, editor::with_key(keys, index, key));
     }
     ImGuizmo::Enable(true);
@@ -168,11 +170,17 @@ point_handle(Editor& editor, size_t index, KeyPoint held_point, const std::vecto
 // Key `index`'s time and points as fields, and which point the handle moves. A change drags; letting go ends it.
 // Either picks the key; true when one did.
 bool
-key_fields(Editor& editor, size_t index, const std::vector<CameraKey>& keys) {
+key_fields(Editor& editor, size_t index, const std::vector<CameraKey>& keys, std::string_view refusal,
+           std::optional<editor::PathField> fault_field) {
     const float column = field_column(KEY_FIELD_LABELS);
     CameraKey key = keys[index];
     bool changed = false;
     bool ended = false;
+    const auto explain = [&](editor::PathField field) {
+        if (fault_field == field) {
+            ui::message_box(ui::DialogType::Error, refusal);
+        }
+    };
     ImGui::BeginDisabled(index == 0);
     if (field_row(KEY_FIELD_LABELS[0], column, std::span(&key.t, 1), TIME_SPEED, "%.3f")) {
         key.t = editor::clamp_time(keys, index, key.t);
@@ -180,11 +188,15 @@ key_fields(Editor& editor, size_t index, const std::vector<CameraKey>& keys) {
     }
     ended = ImGui::IsItemDeactivatedAfterEdit();
     ImGui::EndDisabled();
+    explain(editor::PathField::Time);
     changed |= field_row(KEY_FIELD_LABELS[1], 0, key.eye, POINT_SPEED, "%.4g");
     ended |= ImGui::IsItemDeactivatedAfterEdit();
+    explain(editor::PathField::Eye);
     changed |= field_row(KEY_FIELD_LABELS[2], 0, key.look_at, POINT_SPEED, "%.4g");
     ended |= ImGui::IsItemDeactivatedAfterEdit();
+    explain(editor::PathField::LookAt);
     if (changed) {
+        editor.path_refused = {};
         editor.path.drag.set(editor.work, editor.selected, editor::with_key(keys, index, key));
     }
     if (ended) {
@@ -352,7 +364,7 @@ view_keyed(const Editor& editor, const Frames& frames, std::string* why) {
     const std::optional<ViewCamera> camera = frames.view_camera();
     const std::optional<mat4f_t> parent = frames.parent_world(editor.selected);
     if (!camera || !parent) {
-        *why = "no camera draws the picture";
+        *why = "No camera draws this view.";
         return std::nullopt;
     }
     const std::vector<CameraKey>& keys = editor.path.drag.shown(editor.work, editor.selected);
@@ -377,7 +389,15 @@ step_key_view(Editor& editor, const Frames& frames) {
     std::string why;
     std::optional<ViewKeyed> keyed = view_keyed(editor, frames, &why);
     if (!keyed) {
-        editor.status = "View not keyed: " + why;
+        const editor::Object* camera = selected_camera(editor);
+        if (selected_path(editor) != nullptr) {
+            editor.path_refused = {.object = editor.selected, .why = why};
+        } else if (camera != nullptr && camera->path_source) {
+            // The component already says why it is read-only.
+            return;
+        } else {
+            editor.status = "View not keyed: " + why;
+        }
         return;
     }
     const uint32_t id = keyed->keys[keyed->index].id;
@@ -572,43 +592,43 @@ toggle_key(Editor& editor, size_t index, const std::vector<CameraKey>& keys) {
 } // namespace
 
 void
-draw_path_rows(Editor& editor, ui::FoldedLists& folded) {
-    const editor::Object* object = editor.work.docs.scene.find(editor.selected);
-    if (object == nullptr || !object->path_source) {
-        return;
-    }
-    if (object->path_source->keys.empty() || selected_path(editor) == nullptr) {
-        ImGui::SeparatorText("Path");
-        ui::hint(object->path_source->keys.empty()
-                     ? "This camera's path is a clip from a .glb: shown, not edited here."
-                     : "This camera's keys file did not read; the status below says why.");
-        return;
-    }
+draw_path_rows(Editor& editor, ui::FoldedLists& folded, std::string_view refusal,
+               std::optional<editor::PathFaultAt> fault_at) {
     // A copy: a field let go of ends the drag these may belong to.
     const std::vector<CameraKey> keys = editor.path.drag.shown(editor.work, editor.selected);
     const std::optional<size_t> pick = picked_key(editor.path, editor.selected, keys);
     const AddAt add = add_at(editor, keys);
+    bool showed_refusal = false;
     const ui::ListAsk ask = ui::draw_list(
-        folded, {.name = "Path keys",
-                 .count = keys.size(),
-                 .entry =
-                     [&keys](size_t i) {
-                         return ui::ListEntry{.label = std::format("Key {}###key{}", i, i),
-                                              .detail = std::format("{:.3f} s", keys[i].t),
-                                              .tip = {}};
-                     },
-                 .picked = pick,
-                 .fields = [&](size_t i) { return key_fields(editor, i, keys); },
-                 .open = [&](size_t i) { return editor.path.open_keys.contains(keys[i].id); },
-                 .add = ui::ListButton{.label = "Add key",
-                                       .tip = add.seconds < keys.back().t
-                                                  ? std::format("Add a key on the curve at {:.2f} s", add.seconds)
-                                                  : "Add a key after the last",
-                                       .refusal = add.refusal},
-                 .remove = ui::ListButton{.label = "Delete key",
-                                          .tip = "Delete the picked key",
-                                          .refusal = pick ? editor::delete_refusal(keys, *pick).value_or("")
-                                                          : "pick a key first"}});
+        folded,
+        {.name = "Path keys",
+         .count = keys.size(),
+         .entry =
+             [&keys](size_t i) {
+                 return ui::ListEntry{.label = std::format("Key {}###key{}", i, i),
+                                      .detail = std::format("{:.3f} s", keys[i].t),
+                                      .tip = {}};
+             },
+         .picked = pick,
+         .fields =
+             [&](size_t i) {
+                 const bool here = fault_at && fault_at->index == i;
+                 showed_refusal |= here;
+                 return key_fields(editor, i, keys, refusal, here ? std::optional(fault_at->field) : std::nullopt);
+             },
+         .open = [&](size_t i) { return editor.path.open_keys.contains(keys[i].id); },
+         .add = ui::ListButton{.label = "Add key",
+                               .tip = add.seconds < keys.back().t
+                                          ? std::format("Add a key on the curve at {:.2f} s", add.seconds)
+                                          : "Add a key after the last",
+                               .refusal = add.refusal},
+         .remove =
+             ui::ListButton{.label = "Delete key",
+                            .tip = "Delete the picked key",
+                            .refusal = pick ? editor::delete_refusal(keys, *pick).value_or("") : "pick a key first"}});
+    if (!showed_refusal) {
+        ui::message_box(ui::DialogType::Error, refusal);
+    }
     if (ask.clicked) {
         toggle_key(editor, *ask.clicked, keys);
     }

@@ -268,6 +268,7 @@ probe_status(ProbePanel& panel, const Editor& editor, const editor::ProbeSetting
         panel.shown += " ";
         panel.shown += older;
     }
+    ui::hint(unsaved(editor) ? "Unsaved changes (Ctrl+S saves)" : "No unsaved changes");
     draw_save_status(editor, folded);
 }
 

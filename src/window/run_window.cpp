@@ -2492,7 +2492,7 @@ Window::draw_docked(const window::EditMenu& menu) {
     if (shown_ && shown_->editor) {
         window::draw_scene_view(panels_, shown_->scene, *shown_->editor, *shown_->frames, gpu_, folders_.config,
                                 {.demos = demo_sources_, .fetching = source_progress_},
-                                shown_->active_editor() != nullptr);
+                                shown_->active_editor() != nullptr, !scripted_);
     }
     const bool moved = draw_viewport_panel(status, asked);
     if (shown_ && shown_->editor) {
@@ -2540,7 +2540,7 @@ Window::draw_viewport_panel(const std::optional<window::BoardLink::Status>& stat
             moved = draw_viewport(*shown_, status, compare, asked);
             compare_ask_ = compare.ask;
         } else if (source_) {
-            source_ask_ = window::draw_source(*source_);
+            source_ask_ = window::draw_source(*source_, !scripted_);
         } else if (empty_ && !autana_.question()) { // which its meshes wait for
             ui::hint("This scene is empty: drop a mesh from the Project panel on the Outliner");
         } else if (opening_) {

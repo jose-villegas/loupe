@@ -318,7 +318,7 @@ def scan_keys(file: str, text: str, pieces: Pieces) -> None:
 
 
 def scan_kinds(project_cpp: str, pack_hpp: str, visuals: str, icons: str, pieces: Pieces) -> dict[str, list[str]]:
-    """Each kind's name, with its suffixes and its Lucide icon as the row must name them."""
+    """Each kind's name, suffixes and Lucide image as the row must show them."""
     body = re.search(r"kind_name\(AssetKind kind\)\s*\{(.*?)\n\}", project_cpp, re.S).group(1)
     fallback = STRING.findall(body)[-1]
     by_enum = {}
@@ -331,7 +331,8 @@ def scan_kinds(project_cpp: str, pack_hpp: str, visuals: str, icons: str, pieces
     glyphs = dict(re.findall(r"constexpr const char (\w+)\[\] = ICON_LC_(\w+);", icons))
     of = re.search(r"of\(project::AssetKind kind\)\s*\{(.*?)\n\}", visuals, re.S).group(1)
     for m in re.finditer(r"case project::AssetKind::(\w+): return (\w+);", of):
-        wants[by_enum[m.group(1)]].append(glyphs[m.group(2)].lower().replace("_", "-"))
+        glyph = glyphs[m.group(2)].lower().replace("_", "-")
+        wants[by_enum[m.group(1)]].append(f"![](../icons/{glyph}.svg)")
     for enum, name in by_enum.items():
         pieces.add("kind", name, f"src/project/project.cpp (AssetKind::{enum})")
     return wants
@@ -538,8 +539,9 @@ def compare(
             if row is None:
                 continue
             for word in words:
-                if f"`{word}`" not in row:
-                    problems.append(f"{kind} {piece!r}: its row does not name `{word}`")
+                expected = word if word.startswith("![") else f"`{word}`"
+                if expected not in row:
+                    problems.append(f"{kind} {piece!r}: its row does not show {expected!r}")
     return problems
 
 

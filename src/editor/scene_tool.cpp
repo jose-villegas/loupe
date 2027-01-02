@@ -211,7 +211,7 @@ bind_paths(SceneDoc& doc, const Roles& roles) {
     for (const DirectorSource& director : roles.directors) {
         for (const auto& [track, name] : director.bind) {
             if (Object* object = doc.find(name); object != nullptr && roles.cameras.contains(name)) {
-                object->path_source = PathSource{.keys = director.keys};
+                object->path_source = PathSource{.keys = director.keys, .director = director.director};
             }
         }
     }

@@ -12,7 +12,7 @@
 - loupe.click: //Scene/Copy Shot
 - loupe.clipboard: {png: scene-before.png}
 - name: Drag Scene's handle on the framed prop
-  loupe.drag: {panel: Scene, button: left, by: [0, -55]}
+  loupe.drag: {panel: Scene, button: left, by: [0, -55], capture: during-drag.png}
   check: [{loupe.unsaved: ~, eq: true}, {loupe.scene_selected: ~, eq: prop}]
 - loupe.click: //Scene/Copy Shot
 - loupe.clipboard: {png: scene-moved.png}
@@ -27,6 +27,7 @@
 - loupe.click: //Scene
 - loupe.click: //Scene/Copy Shot
 - loupe.clipboard: {png: scene-undone.png}
+- loupe.hold: {key: W, ticks: 12, fly: Scene, capture: during-flight.png}
 - loupe.double_click: //Outliner/sun
 - loupe.drag: {panel: Scene, button: left, by: [0, -55]}
   check: [{loupe.unsaved: ~, eq: false}]

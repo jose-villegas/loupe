@@ -71,6 +71,32 @@ rounded_point(const Point& point) {
     return {rounded(point[0], UNIT_STEP), rounded(point[1], UNIT_STEP), rounded(point[2], UNIT_STEP)};
 }
 
+struct KeyFault {
+    PathField field;
+    const char* text;
+};
+
+std::optional<KeyFault>
+key_fault(const CameraKey& key, const CameraKey* previous) {
+    constexpr auto FINITE = "use finite values.";
+    if (!std::isfinite(key.t)) {
+        return KeyFault{.field = PathField::Time, .text = FINITE};
+    }
+    if (!finite(key.eye)) {
+        return KeyFault{.field = PathField::Eye, .text = FINITE};
+    }
+    if (!finite(key.look_at)) {
+        return KeyFault{.field = PathField::LookAt, .text = FINITE};
+    }
+    if (previous != nullptr ? key.t <= previous->t : key.t != 0.0F) {
+        return KeyFault{.field = PathField::Time, .text = "times rise from zero."};
+    }
+    if (!look_rotation(key.eye, key.look_at)) {
+        return KeyFault{.field = PathField::LookAt, .text = "aim off the eye's vertical."};
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 bool
@@ -85,7 +111,10 @@ loops(const std::vector<CameraKey>& keys) {
 }
 
 std::optional<std::string>
-path_fault(const std::vector<CameraKey>& keys) {
+path_fault(const std::vector<CameraKey>& keys, std::optional<PathFaultAt>* at) {
+    if (at != nullptr) {
+        at->reset();
+    }
     if (keys.size() < MIN_KEYS) {
         return "a path needs at least two keys";
     }
@@ -93,15 +122,11 @@ path_fault(const std::vector<CameraKey>& keys) {
         return std::format("a path holds at most {} keys", MAX_CURVE_KEYS);
     }
     for (size_t i = 0; i < keys.size(); i++) {
-        const CameraKey& key = keys[i];
-        if (!std::isfinite(key.t) || !finite(key.eye) || !finite(key.look_at)) {
-            return std::format("key {}: its time and points must be finite numbers", i);
-        }
-        if (i == 0 ? key.t != 0.0F : key.t <= keys[i - 1].t) {
-            return std::format("key {}: times must start at zero and increase strictly", i);
-        }
-        if (!look_rotation(key.eye, key.look_at)) {
-            return std::format("key {}: look_at must differ from eye and not lie straight above or below it", i);
+        if (const auto fault = key_fault(keys[i], i == 0 ? nullptr : &keys[i - 1])) {
+            if (at != nullptr) {
+                *at = PathFaultAt{.index = i, .field = fault->field};
+            }
+            return std::format("Key {}: {}", i, fault->text);
         }
     }
     return std::nullopt;
@@ -235,11 +260,11 @@ std::optional<std::vector<CameraKey>>
 with_view(const std::vector<CameraKey>& keys, const PathView& view, float seconds, std::optional<size_t> at,
           size_t* keyed, std::string* why) {
     if (std::hypot(view.forward[0], view.forward[2]) < MIN_LEVEL) {
-        *why = std::format("it looks straight {}, which a path cannot", view.forward[1] < 0 ? "down" : "up");
+        *why = "A path cannot look straight up or down.";
         return std::nullopt;
     }
     if (keys.size() < MIN_KEYS) {
-        *why = "the path has too few keys";
+        *why = "A path needs at least two keys.";
         return std::nullopt;
     }
     CameraKey key = at ? keys[*at] : CameraKey{.t = rounded(seconds, TIME_STEP_S), .id = next_key_id()};

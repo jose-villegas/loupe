@@ -166,11 +166,6 @@ Geometry::allocate(const GpuDevice& gpu, const RaySource& source, const MeshPart
     return tree.allocate(gpu, geometry, total / 3, BOTTOM);
 }
 
-bool
-same_instance(const MeshPart& a, const MeshPart& b) {
-    return a.selected == b.selected && same_geometry(a, b);
-}
-
 constexpr std::array TYPES{VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,
                            VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
                            VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
@@ -354,7 +349,6 @@ RayDrawing::State::place(std::span<const MeshPart> placed) {
         }
         instance.instanceCustomIndex = model.first & MAX_OFFSET;
         instance.mask = 255;
-        instance.instanceShaderBindingTableRecordOffset = part.selected ? 1 : 0;
         instance.accelerationStructureReference = model.tree.location;
         instances.push_back(instance);
     }
@@ -473,7 +467,7 @@ RayDrawing::drop_target() {
 bool
 RayDrawing::prepare(std::span<const MeshPart> parts, const GpuImage& target) {
     auto& s = *state_;
-    const bool changed = !std::ranges::equal(s.parts, parts, same_instance);
+    const bool changed = !std::ranges::equal(s.parts, parts, same_geometry);
     const bool rebind = !s.target || s.parts.size() != parts.size();
     if (parts.empty() || (changed && !s.place(parts))) {
         return false;

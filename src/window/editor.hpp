@@ -77,6 +77,7 @@ struct SceneMarks {
 // The last edit drag_to() did not take: of which object, and why; empty once one is taken.
 struct Refused {
     std::string object, why;
+    const char* field = nullptr;
 };
 
 // A field of the selected object at the shown time. A typed timeline value waits for Key here.
@@ -111,6 +112,7 @@ struct Editor {
     SceneMarks marks;
     std::optional<Drag> drag;
     Refused refused;
+    Refused path_refused;
     DrivenFields driven;
     ImGuiID handle_owner = 0;
     int handle_tick = 0;
@@ -148,7 +150,7 @@ Editor editor_over(editor::Work& work, editor::SceneDoc doc);
 EditAsk edit_keys(Editor& editor);
 // The project's undo, then redo, as asked; neither while `editor`, the open
 // scene's, if any, has a drag under way, which ends first. Whether it did.
-bool undo_redo(editor::Work& work, const Editor* editor, bool undo, bool redo);
+bool undo_redo(editor::Work& work, Editor* editor, bool undo, bool redo);
 // Takes `ask`'s save, which step_save() starts.
 void apply(Editor& editor, const EditAsk& ask);
 // Whether a save is under way or waits for one that is.
@@ -174,9 +176,7 @@ void keep_saves(Editor& editor);
 
 // The scene's objects by parent; a click selects, a right-click opens `menu`.
 void draw_outliner(Editor& editor, OutlinerMenu& menu);
-// The selected object's placement as numbers. An object autana's tool will not
-// place shows why and is read-only; a baked renderer shows a locked badge.
-// Below it, the last save and which bakes it re-keys.
+// The selected object's component panels, then the last save and its bake check.
 void draw_inspector(Editor& editor, ui::FoldedLists& folded);
 void draw_save_status(const Editor& editor, ui::FoldedLists& folded);
 const char* tool_name(Handle handle);
