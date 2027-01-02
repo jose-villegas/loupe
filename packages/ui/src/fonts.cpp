@@ -62,17 +62,18 @@ em_per_span(const stbtt_fontinfo& info) {
     return stbtt_ScaleForPixelHeight(&info, 1.0F) / stbtt_ScaleForMappingEmToPixels(&info, 1.0F);
 }
 
-// Merges the icons into `face`, the face added last. The icons' em box, their
+// Raises `face` so its capitals' middle is its line's, which ImGui takes from
+// the ascent and descent, then merges the icons into it: their em box, their
 // font's ascent down to its descent, is the face's em tall with its middle on
-// the face's capitals' middle. Pixels are at the face's size, which ImGui
-// scales a merged font's size and offset from.
+// the capitals'. Pixels are at the face's size, which ImGui scales a merged
+// font's size and offset from.
 void
 merge_icons(ImFont* face) {
     // ImGui's own font is at ImGui's own size, which it marks implicit and so
     // refuses a font merged at a size or offset of its own: the size is fixed
     // from here, as a face's added at a size is.
     face->Flags &= ~ImFontFlags_ImplicitRefSize;
-    const ImFontConfig& text = *face->Sources[0];
+    ImFontConfig& text = *face->Sources[0];
     stbtt_fontinfo text_info;
     if (!open(text.FontData, static_cast<int>(text.FontNo), text_info)) {
         return;
@@ -85,15 +86,18 @@ merge_icons(ImFont* face) {
     int right = 0;
     int top = 0;
     stbtt_GetCodepointBox(&text_info, CAPITAL, &left, &bottom, &right, &top);
+    int ascent = 0;
+    int descent = 0;
+    int gap = 0;
+    stbtt_GetFontVMetrics(&text_info, &ascent, &descent, &gap);
+    const float half_capital = text_scale * static_cast<float>(bottom + top) / 2.0F;
+    text.GlyphOffset.y = (face->LegacySize / 2.0F) - (text_scale * static_cast<float>(ascent)) + half_capital;
     // The capitals' middle, down from the baseline as ImGui's offsets go.
-    const float capitals = text.GlyphOffset.y - (text_scale * static_cast<float>(bottom + top) / 2.0F);
+    const float capitals = text.GlyphOffset.y - half_capital;
     stbtt_fontinfo info;
     if (!open(ICONS_TTF, 0, info)) {
         return;
     }
-    int ascent = 0;
-    int descent = 0;
-    int gap = 0;
     stbtt_GetFontVMetrics(&info, &ascent, &descent, &gap);
     const float pixels = em / em_per_span(info);
     const float scale = pixels * stbtt_ScaleForPixelHeight(&info, 1.0F);
