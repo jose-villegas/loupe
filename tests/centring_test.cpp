@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <functional>
 
@@ -20,7 +21,7 @@ namespace {
 
 namespace icon = loupe::ui::icon;
 
-loupe::test::Tally check{"centring"};
+loupe::test::Tally check{.test = "centring"};
 
 constexpr float SCALES[] = {1.0F, 1.25F, 1.5F, 2.0F};
 // Half a pixel for ImGui's whole-pixel positions, half for the ink's own.
@@ -77,7 +78,7 @@ glyphs_in(const ImRect& box) {
     return found;
 }
 
-enum class Axes { Down, Both };
+enum class Axes : std::uint8_t { Down, Both };
 
 void
 centred(const std::string& what, const ImRect& ink, const ImRect& box, Axes axes) {
